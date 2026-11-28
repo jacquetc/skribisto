@@ -21,6 +21,10 @@
 //!   deleted the file the other had handed over. Under the key, one folder per resource
 //!   keeps two resources sharing a name apart, and the real name lets the other
 //!   application show the name the writer knows.
+//! - **A picture of a text** opens as a copy in either shape, under the same `<key>` and a
+//!   `<uid>` minted for the hand-over: its stored file is named by the hash of its bytes
+//!   and must never change. An edit comes back as a new picture the text is pointed at
+//!   (see `crate::resources::text_pictures`).
 //!
 //! So every file handed over is remembered here with what the project holds for it: the
 //! hash of those bytes, and the size and modification time at which the file last had

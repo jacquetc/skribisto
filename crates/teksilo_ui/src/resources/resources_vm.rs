@@ -1184,10 +1184,23 @@ impl ResourcesViewModel {
     /// The image viewer's Open in another app for a list that mixes pictures of the text
     /// with picture resources (the Gallery): a resource goes through
     /// [`Self::open_file`], so a single-file project opens a copy and gets the edit
-    /// back; anything else is left to the viewer.
+    /// back; a picture of a note's text goes through
+    /// [`ResourcesSession::open_picture`](crate::resources::ResourcesSession::open_picture),
+    /// so its edit comes back into that note; anything else is left to the viewer.
     pub fn viewer_opener(&self) -> crate::picture_viewer::OpenElsewhereFn {
         let vm = self.clone();
         Rc::new(move |c, entry| {
+            // A picture of a note's text (the Gallery shows them beside the resources):
+            // through a copy, whose edit comes back into that note's text.
+            if entry.file.is_none()
+                && let Some(item) = &entry.item
+                && crate::shared::picture_cache::asset_hash(&entry.src).is_some()
+            {
+                vm.inner
+                    .session
+                    .open_picture(c, &entry.src, Some(item.item_id), None);
+                return true;
+            }
             let Some(row) = links::resource_uid(&entry.src)
                 .and_then(|uid| vm.inner.session.model().by_uid(uid))
             else {

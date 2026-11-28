@@ -45,6 +45,14 @@
 //! not routed that way and is one window's own: it waits on that window's
 //! [`ResourcesViewModel`](crate::resources::ResourcesViewModel), not here.
 //!
+//! ## The pictures of a text
+//!
+//! A picture of the text opened in another application goes through a copy in the
+//! same place and is watched by the same [`OpenedFiles`], so the same pickup, at the
+//! same moments, brings its edit back: as a new picture the text is pointed at, an edit
+//! of the text its own Undo takes back (see [`crate::resources::text_pictures`]). No
+//! notice is raised for it: the change is there in the text, where the writer is.
+//!
 //! Not a view-model: per-project state and the file work around it.
 
 use std::cell::RefCell;
@@ -52,10 +60,15 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use frontend::AppContext;
+use teksilo::prelude::{EventContext, EventContextToastExt, tr};
+use teksilo::widgets::Toast;
+use teksilo::widgets::rich_text::EditorHandle;
 
 use crate::app_ids::AppIds;
-use crate::models::{FileFacts, ResourceRow, ResourcesListModel};
+use crate::models::{FileFacts, OpenDocsStore, ResourceRow, ResourcesListModel};
 use crate::resources::opened_files::{self, OpenCopy, OpenedFiles, OpenedWhere};
+use crate::resources::text_pictures::TextPictures;
+use crate::toast_scope::ToastWorkExt;
 
 /// A change picked up, waiting for a window to say so.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,9 +93,11 @@ pub struct UndoChange {
 
 struct Inner {
     app_ctx: Rc<AppContext>,
+    ids: AppIds,
     model: ResourcesListModel,
     opened: OpenedFiles,
     notices: RefCell<Vec<ChangeNotice>>,
+    pictures: TextPictures,
 }
 
 /// The Resources feature's per-project state. Cheap to clone; clones share it.
@@ -104,9 +119,11 @@ impl ResourcesSession {
         Self {
             inner: Rc::new(Inner {
                 app_ctx: app_ctx.clone(),
+                ids: ids.clone(),
                 model: ResourcesListModel::new(app_ctx, ids),
                 opened: OpenedFiles::new(),
                 notices: RefCell::new(Vec::new()),
+                pictures: TextPictures::default(),
             }),
         }
     }
@@ -130,6 +147,30 @@ impl ResourcesSession {
     pub fn pickup_changes(&self) -> bool {
         let mut picked = false;
         for changed in self.inner.opened.changed() {
+            if let Some(text) = self.inner.pictures.text(changed.uid) {
+                match self.inner.pictures.take(
+                    &self.inner.app_ctx,
+                    &self.inner.ids,
+                    changed.uid,
+                    &text,
+                    &changed.path,
+                ) {
+                    Ok((hash, rewrote)) => {
+                        // Settled on what was read, which a save meanwhile may have
+                        // moved past `changed.hash`: the next look then reads it again.
+                        self.inner
+                            .opened
+                            .settle(&changed.path, changed.stamp, &hash);
+                        picked |= rewrote;
+                    }
+                    // Not settled: tried again at the next pickup, and kept by the close.
+                    Err(e) => eprintln!(
+                        "pictures: the edit in {} was not taken in: {e}",
+                        changed.path.display()
+                    ),
+                }
+                continue;
+            }
             // Not settled: tried again at the next pickup, and kept by the close.
             let Some(row) = self.inner.model.by_uid(changed.uid) else {
                 continue;
@@ -211,6 +252,72 @@ impl ResourcesSession {
                 Ok(copy)
             }
         }
+    }
+
+    /// Where the pictures of the project's texts are found: the text a picture edited
+    /// in another application is rewritten in (see [`crate::resources::text_pictures`]).
+    pub fn attach_open_docs(&self, docs: &OpenDocsStore) {
+        self.inner.pictures.attach_open_docs(docs);
+    }
+
+    /// Open the picture `src` of a text in the application the desktop opens such files
+    /// with, through a copy, so that what the writer saves there comes back into that
+    /// text: the item `item`'s, else the one `editor` shows. A failure is said in a toast.
+    ///
+    /// A picture whose file is not in the project (a hand-typed path, an address on the
+    /// web, a file gone) opens nothing, as a blank picture's open always has.
+    pub fn open_picture(
+        &self,
+        ctx: &mut EventContext,
+        src: &str,
+        item: Option<u64>,
+        editor: Option<&EditorHandle>,
+    ) {
+        if !self.inner.pictures.has_file(src) {
+            return;
+        }
+        let opened = crate::identity::app_paths()
+            .map(|p| p.data_dir().to_path_buf())
+            .ok_or_else(|| tr!(resources_no_data_folder()).resolve_now())
+            .and_then(|data| {
+                self.open_picture_copy(src, item, editor, &data)
+                    .map_err(|e| e.to_string())
+            });
+        match opened {
+            Ok(copy) => crate::shell::process::open_in_default_app(&copy.to_string_lossy()),
+            Err(e) => {
+                ctx.show_toast(
+                    Toast::error(tr!(resources_open_failed(error = e)))
+                        .scoped_id("resources.failed", self.inner.ids.work_id.get()),
+                );
+            }
+        }
+    }
+
+    /// The copy the picture `src` of a text opens through, made under `data_dir` and the
+    /// project's own folder there, and remembered so that an edit in it comes back into
+    /// the item `item`'s text, else into the one `editor` shows.
+    pub fn open_picture_copy(
+        &self,
+        src: &str,
+        item: Option<u64>,
+        editor: Option<&EditorHandle>,
+        data_dir: &Path,
+    ) -> std::io::Result<PathBuf> {
+        let work_id = self
+            .inner
+            .ids
+            .work_id
+            .get()
+            .ok_or_else(|| std::io::Error::other("no project is open"))?;
+        let key = crate::media_paths::project_key(&self.inner.app_ctx, work_id);
+        self.inner.pictures.open_copy(
+            &self.inner.app_ctx,
+            &self.inner.opened,
+            (src, item, editor),
+            data_dir,
+            &key,
+        )
     }
 
     /// A single-file project's copy changed: it becomes the stored file.

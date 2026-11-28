@@ -514,10 +514,15 @@ fn register_editing(ctx: &mut BuildContext, deps: &CommandDeps) {
 /// trash is still the writer's to look at. The viewer gets every picture of that text, in
 /// document order, and starts on the clicked one, so the arrow keys walk the text's
 /// pictures the way a reader would.
+///
+/// Open in another app, from the menu or from the viewer, hands over a copy, and what the
+/// writer saves there comes back into the text (see `ResourcesSession::open_picture`).
+/// Bringing it back does write, so a trashed text keeps the edit in the copy instead.
 fn register_viewing(ctx: &mut BuildContext, deps: &CommandDeps) {
     let view_format = deps.format.clone();
     let view_docs = deps.session.open_docs.clone();
     let view_ctx = deps.app_ctx.clone();
+    let view_resources = deps.session.resources.clone();
     ctx.register_action_global(Action::new("image.view").on_invoke(
         move |_intent, c: &mut EventContext| {
             let Some((handle, image)) = resolve_clicked(&view_format) else {
@@ -528,26 +533,38 @@ fn register_viewing(ctx: &mut BuildContext, deps: &CommandDeps) {
                 &view_ctx,
                 crate::picture_viewer::ViewerEntry::from_images(&pictures, None),
             );
-            crate::picture_viewer::present(c, entries, image.index, view_docs.media_dir());
+            let resources = view_resources.clone();
+            let item = view_format.target_item();
+            // Weak: the viewer may outlive the editor, and must not keep it alive.
+            let editor = handle.downgrade();
+            let opener: crate::picture_viewer::OpenElsewhereFn =
+                std::rc::Rc::new(move |c, entry| {
+                    // A reference outside the project's pictures is never handed over.
+                    if crate::shared::picture_cache::asset_hash(&entry.src).is_none() {
+                        return false;
+                    }
+                    let editor = editor.upgrade();
+                    resources.open_picture(c, &entry.src, item, editor.as_ref());
+                    true
+                });
+            crate::picture_viewer::present_with_opener(
+                c,
+                entries,
+                image.index,
+                view_docs.media_dir(),
+                opener,
+            );
         },
     ));
 
     let open_format = deps.format.clone();
-    let open_docs = deps.session.open_docs.clone();
+    let open_resources = deps.session.resources.clone();
     ctx.register_action_global(Action::new("image.open_externally").on_invoke(
-        move |_intent, _c: &mut EventContext| {
-            let Some((_, image)) = resolve_clicked(&open_format) else {
+        move |_intent, c: &mut EventContext| {
+            let Some((handle, image)) = resolve_clicked(&open_format) else {
                 return;
             };
-            // Only a project picture's own file, never a path the prose names: nothing
-            // typed into a document can make this launch an arbitrary file.
-            let Some(path) =
-                crate::shared::picture_cache::asset_path(&open_docs.media_dir(), &image.src)
-                    .filter(|p| p.exists())
-            else {
-                return;
-            };
-            crate::shell::process::open_in_default_app(&path.to_string_lossy());
+            open_resources.open_picture(c, &image.src, open_format.target_item(), Some(&handle));
         },
     ));
 }

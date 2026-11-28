@@ -1,3 +1,9 @@
+Version: 3.5.2
+Date: 2026-11-28
+Type: stable
+Description:
+- "A picture in your text that you open in another app, edit and save there now changes in your text as soon as you come back to Skribisto. The text kept showing the picture as it was, and inserting the original picture again could bring back the edited one. Undo in the text puts the previous picture back. The same picture placed in another text stays as it was"
+---
 Version: 3.5.1
 Date: 2026-11-26
 Type: stable

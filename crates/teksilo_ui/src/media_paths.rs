@@ -68,6 +68,14 @@ pub fn project_resources_dir(
     skrib_format::media::resources_dir(std::path::Path::new(&project), &uid, media_root, &uid)
 }
 
+/// The folder name the open Work `work_id` goes by under the app's data, where the
+/// project is now (`skrib_format::media::project_key`): what the copies it hands to
+/// other applications are kept under, `<data>/open/<key>/`.
+pub fn project_key(app_ctx: &frontend::AppContext, work_id: u64) -> String {
+    let (project, uid) = project_place(app_ctx, work_id);
+    skrib_format::media::project_key(std::path::Path::new(&project), &uid, &uid)
+}
+
 /// The path the open Work `work_id` is saved at, and its `unique_id`: the two its
 /// directories are resolved from.
 fn project_place(app_ctx: &frontend::AppContext, work_id: u64) -> (String, String) {

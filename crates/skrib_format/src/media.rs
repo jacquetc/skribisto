@@ -151,6 +151,19 @@ pub fn resources_dir(
     if let Some(root) = folder_project_root(project_path) {
         return root.join(crate::slug::RESOURCES_DIR);
     }
+    data_root.join(crate::slug::RESOURCES_DIR).join(project_key(
+        project_path,
+        unique_id,
+        fallback_key,
+    ))
+}
+
+/// The one folder name a project goes by under the app's data while it is open: its
+/// `unique_id` (or `fallback_key` for a project never saved) and the first 16 hex digits
+/// of the blake3 of its path, `<id>-<place>`. What a single-file project's resources
+/// folder is named ([`resources_dir`]), for the reason given there, and what the copies
+/// handed to other applications are kept under, for either shape.
+pub fn project_key(project_path: &Path, unique_id: &str, fallback_key: &str) -> String {
     let key = if unique_id.trim().is_empty() {
         fallback_key
     } else {
@@ -158,11 +171,7 @@ pub fn resources_dir(
     };
     let place = crate::shape::canonical_project_path(&project_path.to_string_lossy());
     let place = blake3::hash(place.as_bytes()).to_hex();
-    data_root.join(crate::slug::RESOURCES_DIR).join(format!(
-        "{}-{}",
-        sanitize_key(key),
-        &place[..16]
-    ))
+    format!("{}-{}", sanitize_key(key), &place[..16])
 }
 
 /// Resource directories use exactly the lowercase, hyphenated UID written by the format.

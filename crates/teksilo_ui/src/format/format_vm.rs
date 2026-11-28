@@ -966,6 +966,21 @@ impl FormatViewModel {
             .and_then(|e| e.width)
     }
 
+    /// The binder item whose text the editor commands act on is showing: the focused
+    /// registered editor's, else the one the menu is sticky on. `None` when neither is
+    /// known, or the editor shows no one item's text (the scratchpad's names none).
+    pub fn target_item(&self) -> Option<EntityId> {
+        let id = self
+            .focused_registered()
+            .map(|(id, _, _)| id)
+            .or_else(|| self.sticky.borrow().as_ref().map(|(id, _, _)| *id))?;
+        self.registry
+            .borrow()
+            .iter()
+            .find(|e| e.id == id)
+            .and_then(|e| e.item)
+    }
+
     /// Give an already-registered editor its footnote door. Separate from
     /// [`register`](Self::register) because only some surfaces have one, and
     /// they learn it from a different source than their handle.

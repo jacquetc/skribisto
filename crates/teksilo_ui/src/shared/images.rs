@@ -390,6 +390,29 @@ pub fn land(
     if media_dir != stored_in {
         store(image, media_dir)?;
     }
+    record(app_ctx, ids, image)?;
+    // Registered before the insertion relays out, or the first paint draws nothing.
+    handle.add_image_resource(&image.relative_path(), &image.mime_type, &image.bytes);
+    match landing.at {
+        // The text may have shortened while the picture was read.
+        Some(at) => {
+            let at = at.min(handle.to_plain_text().chars().count());
+            handle.select_range(at, at);
+        }
+        // Under "Always forward", after a selection rather than over it.
+        None => crate::shared::editor_writes::collapse_selection_before_insert(&handle),
+    }
+    handle.insert_djot(&image.djot(alt, image.width, image.height));
+    Ok(Some(handle))
+}
+
+/// Record `image`, already [`store`]d, as an `Asset` of the Work `ids` has open, unless
+/// one with the same bytes already is.
+pub fn record(
+    app_ctx: &frontend::AppContext,
+    ids: &crate::app_ids::AppIds,
+    image: &PendingImage,
+) -> Result<(), ImageError> {
     let work_id = ids.work_id.get().unwrap_or_default();
     if !work_has_asset(app_ctx, work_id, &image.content_hash) {
         frontend::commands::asset_commands::create_asset(
@@ -413,19 +436,7 @@ pub fn land(
         )
         .map_err(|_| ImageError::NotRecorded)?;
     }
-    // Registered before the insertion relays out, or the first paint draws nothing.
-    handle.add_image_resource(&image.relative_path(), &image.mime_type, &image.bytes);
-    match landing.at {
-        // The text may have shortened while the picture was read.
-        Some(at) => {
-            let at = at.min(handle.to_plain_text().chars().count());
-            handle.select_range(at, at);
-        }
-        // Under "Always forward", after a selection rather than over it.
-        None => crate::shared::editor_writes::collapse_selection_before_insert(&handle),
-    }
-    handle.insert_djot(&image.djot(alt, image.width, image.height));
-    Ok(Some(handle))
+    Ok(())
 }
 
 /// Say why a picture did not go in, in a toast of the Work it was asked for.

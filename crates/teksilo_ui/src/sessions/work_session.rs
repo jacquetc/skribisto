@@ -256,6 +256,8 @@ impl WorkSession {
         // store before every save, so the save writes it, and before a close asks whether
         // anything is unsaved, so the close saves it.
         let resources = crate::resources::ResourcesSession::new(app_ctx.clone(), ids.clone());
+        // A picture of a text edited in another application comes back into that text.
+        resources.attach_open_docs(&open_docs);
         {
             let resources = resources.clone();
             save_state.on_outside_changes(Rc::new(move || resources.pickup_changes()));

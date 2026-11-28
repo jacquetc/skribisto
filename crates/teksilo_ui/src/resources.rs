@@ -33,6 +33,7 @@ pub mod row;
 pub mod session;
 pub mod sizes;
 pub mod text_drop;
+mod text_pictures;
 pub mod unattached;
 
 use std::cell::RefCell;
