@@ -565,7 +565,11 @@ mod imp {
                                 .flatten()
                                 .map(|it| (it.id, it))
                                 .collect();
-                        all.extend(ids.into_iter().filter_map(|id| by_id.get(&id).cloned()));
+                        all.extend(
+                            ids.into_iter()
+                                .filter_map(|id| by_id.get(&id).cloned())
+                                .map(|it| (*bid, it)),
+                        );
                     }
                     crate::models::numbers_for_items(ctx, work_id, &all)
                 };
@@ -581,7 +585,7 @@ mod imp {
                             .map(skribisto_model::numbering::Numbered::number),
                         fallback_label: crate::models::fallback_label_for(
                             &flat[i],
-                            numbers.get(&flat[i].id),
+                            &numbers,
                             &work_langs,
                         ),
                         reading: None,

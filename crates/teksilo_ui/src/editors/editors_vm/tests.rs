@@ -109,8 +109,8 @@ fn a_row_with_no_title_of_its_own_is_captioned_by_its_generated_name() {
         EditorsViewModel::caption_of("   ", chapter_3()).resolve_now(),
         "Chapter 3"
     );
-    // A scene or a note has no name to generate. The tree leaves that row blank; a
-    // tab cannot, or there would be nothing left to click.
+    // A note has no name to generate. The tree leaves that row blank; a tab cannot,
+    // or there would be nothing left to click.
     assert_eq!(
         EditorsViewModel::caption_of("", None).resolve_now(),
         tr!(untitled()).resolve_now()
@@ -251,16 +251,63 @@ mod captions {
         );
     }
 
-    /// A scene has no generated name, so an unnamed one keeps the "Untitled" fallback.
+    /// An untitled scene is named by its place in its chapter: a flat chapter's own text
+    /// is scene 1, so the first scene row after it is "Scene 2". The tab menu's header
+    /// row says the same.
     #[test]
-    fn an_untitled_scene_still_falls_back_to_untitled() {
+    fn an_untitled_scene_is_named_by_its_place_in_its_chapter() {
+        let vm = editors();
+        let binder = seed_work(&vm);
+        seed_item(&vm, binder, "", BinderItemSubRole::ChapterScene, -1);
+        let id = seed_item(&vm, binder, "", BinderItemSubRole::Scene, -1);
+        vm.open_in(Side::Primary, id, "");
+        assert_eq!(
+            caption_of_tab(&vm, Side::Primary, id).as_deref(),
+            Some("Scene 2")
+        );
+        let tab = vm
+            .find_open(Side::Primary, id)
+            .expect("the scene's tab is open");
+        assert_eq!(
+            vm.tab_caption(Side::Primary, tab).as_deref(),
+            Some("Scene 2")
+        );
+    }
+
+    /// A scene in no chapter has no ordinal: its tab reads the bare word, not "Untitled".
+    #[test]
+    fn an_untitled_scene_outside_a_chapter_reads_scene() {
         let vm = editors();
         let binder = seed_work(&vm);
         let id = seed_item(&vm, binder, "", BinderItemSubRole::Scene, -1);
         vm.open_in(Side::Primary, id, "");
         assert_eq!(
-            caption_of_tab(&vm, Side::Primary, id),
-            Some(tr!(untitled()).resolve_now())
+            caption_of_tab(&vm, Side::Primary, id).as_deref(),
+            Some("Scene")
+        );
+    }
+
+    /// **Inserting a scene above renames the open tab**, exactly as a chapter does: the
+    /// open scene is not touched, only its place in the chapter changes.
+    #[test]
+    fn inserting_a_scene_above_renames_the_open_scene_tab() {
+        let vm = editors();
+        let binder = seed_work(&vm);
+        seed_item(&vm, binder, "", BinderItemSubRole::ChapterScene, -1);
+        let open = seed_item(&vm, binder, "", BinderItemSubRole::Scene, -1);
+        vm.open_in(Side::Primary, open, "");
+        assert_eq!(
+            caption_of_tab(&vm, Side::Primary, open).as_deref(),
+            Some("Scene 2")
+        );
+
+        // Index 1: right after the chapter, above the open scene.
+        seed_item(&vm, binder, "A titled scene", BinderItemSubRole::Scene, 1);
+        vm.refresh_captions();
+        assert_eq!(
+            caption_of_tab(&vm, Side::Primary, open).as_deref(),
+            Some("Scene 3"),
+            "a titled scene above still takes an ordinal"
         );
     }
 

@@ -18,7 +18,7 @@ use common::entities::{BinderItemRole, BinderItemSubRole, ContentRole};
 use skribisto_model::content_allowed;
 
 /// Translated words the UI passes in `NewWorkDto.labels`, in this fixed order:
-/// `[Manuscript, Notes, Research, Notebook, <retired>, Scene, Note, Front matter, Back
+/// `[Manuscript, Notes, Research, Notebook, <retired>, <retired>, Note, Front matter, Back
 /// matter, Characters, Places]`. Missing or empty entries fall back to the English word,
 /// so a short list can't panic.
 ///
@@ -31,6 +31,10 @@ use skribisto_model::content_allowed;
 /// the slot stays occupied rather than being reclaimed, so a `labels` list assembled by
 /// an older caller still lines up. The UI sends a placeholder there.
 ///
+/// **Slot 5 is retired** the same way. It held the word "Scene", written into each
+/// chapter's first scene as "Scene 1" in the interface language. A scene is born untitled
+/// now, and the binder names it by its place in its chapter, in the manuscript's language.
+///
 /// These are binder and folder names — organising scaffolding, in the *interface*
 /// language. Structural titles are not here and never will be: a chapter is named by the
 /// manuscript's own numbering, in the language it is *written* in, and the paratext item
@@ -41,7 +45,6 @@ pub struct TemplateLabels {
     pub notes: String,
     pub research: String,
     pub notebook: String,
-    pub scene: String,
     pub note: String,
     pub front_matter: String,
     pub back_matter: String,
@@ -64,8 +67,7 @@ impl TemplateLabels {
             notes: at(1, "Notes"),
             research: at(2, "Research"),
             notebook: at(3, "Notebook"),
-            // 4: the retired "Chapter" slot — see the struct's own doc.
-            scene: at(5, "Scene"),
+            // 4 and 5: the retired "Chapter" and "Scene" slots — see the struct's own doc.
             note: at(6, "Note"),
             front_matter: at(7, "Front matter"),
             back_matter: at(8, "Back matter"),
@@ -201,9 +203,9 @@ fn manuscript_binder(
                     vec![(SceneText, String::new()), (SynopsisText, String::new())],
                 ));
             } else {
-                // Classic: a chapter folder holding one empty Scene. The folder's own
-                // prose and synopsis rows are left to be created on first use, exactly
-                // as they always have been here.
+                // Classic: a chapter folder holding one empty, untitled Scene, which the
+                // binder calls "Scene 1". The folder's own prose and synopsis rows are left
+                // to be created on first use, exactly as they always have been here.
                 items.push(item(
                     Folder,
                     ChapterScene,
@@ -215,7 +217,7 @@ fn manuscript_binder(
                 items.push(item(
                     Item,
                     Scene,
-                    format!("{} 1", l.scene),
+                    String::new(),
                     chapter_indent + 1,
                     true,
                     vec![(SceneText, String::new()), (SynopsisText, String::new())],
@@ -500,9 +502,9 @@ mod tests {
             "Notes".into(),
             "Recherche".into(),
             "Carnet".into(),
-            // Slot 4 is retired; the UI sends a placeholder and nothing reads it.
+            // Slots 4 and 5 are retired; the UI sends placeholders and nothing reads them.
             String::new(),
-            "Scène".into(),
+            String::new(),
             "Note".into(),
             "Pages liminaires".into(),
             "Annexes".into(),
@@ -627,6 +629,15 @@ mod tests {
                     let level = skribisto_model::numbering::level_of(&it.sub_role);
                     // The Book is titled — it carries the name the writer typed, which
                     // is not generated and is not an ordinal.
+                    // A scene is born untitled too: the binder names it "Scene 1".
+                    if it.sub_role == BinderItemSubRole::Scene {
+                        assert!(
+                            it.title.is_empty(),
+                            "{t:?}/{chapter_scene}: a scene was born titled {:?}",
+                            it.title
+                        );
+                        continue;
+                    }
                     if level.is_none() || it.sub_role == BinderItemSubRole::Book {
                         continue;
                     }
@@ -789,9 +800,9 @@ mod paratext_tests {
             "Notes".into(),
             "Research".into(),
             "Notebook".into(),
-            // Slot 4 is retired — see `TemplateLabels`.
+            // Slots 4 and 5 are retired — see `TemplateLabels`.
             String::new(),
-            "Scene".into(),
+            String::new(),
             "Note".into(),
             "Front matter".into(),
             "Back matter".into(),

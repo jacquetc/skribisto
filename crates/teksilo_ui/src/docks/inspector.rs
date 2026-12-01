@@ -382,22 +382,22 @@ impl Widget for Inspector {
                 // ordinal it carries in the book. Read-only here (renaming happens in the
                 // tree or the tab), so the two can sit side by side without any risk of the
                 // number reaching an edit buffer.
-                // Only a row that opens a structural level can carry one, so the
-                // whole-Work walk is skipped entirely for a Scene or a Note — which is most
-                // of what the Inspector is ever focused on. `metas` is fetched at most once
+                // Only a structural row carries an ordinal, and only a scene is named by its
+                // place in its chapter, so the whole-Work walk is skipped entirely for a
+                // Note and the other rows that need neither. `metas` is fetched at most once
                 // per build and reused by the milestone lookup further down, which used to
                 // walk every binder a second time for the same Work.
-                let metas = skribisto_model::numbering::level_of(&d.sub_role)
-                    .is_some()
+                let metas = (skribisto_model::numbering::level_of(&d.sub_role).is_some()
+                    || d.sub_role == BinderItemSubRole::Scene)
                     .then(|| live_item_metas(&self.app_ctx, &self.outline.ids()));
                 let work_id = self.outline.ids().work_id.get();
-                let numbered = metas.as_ref().and_then(|m| {
-                    work_id.and_then(|id| {
-                        crate::models::numbers_for_work(&self.app_ctx, id, m)
-                            .get(&d.id)
-                            .copied()
+                let numbers = metas
+                    .as_ref()
+                    .and_then(|m| {
+                        work_id.map(|id| crate::models::numbers_for_work(&self.app_ctx, id, m))
                     })
-                });
+                    .unwrap_or_default();
+                let numbered = numbers.get(&d.id).copied();
                 // **Named the way the tree names it**, through the one resolver both the
                 // outline row and the outline card already go through. An untitled
                 // structural row is not nameless: it answers to its ordinal, in its own
@@ -414,8 +414,7 @@ impl Widget for Inspector {
                 let work_langs = work_id
                     .map(|id| crate::models::work_language_tags(&self.app_ctx, id))
                     .unwrap_or_default();
-                let fallback =
-                    crate::models::fallback_label_for(&d, numbered.as_ref(), &work_langs);
+                let fallback = crate::models::fallback_label_for(&d, &numbers, &work_langs);
                 let (name, ordinal) = crate::models::label_and_badge(
                     &d.title,
                     fallback.as_deref(),

@@ -959,7 +959,6 @@ new-work-manuscript = Manuskript
 new-work-notes = Notizen
 new-work-research = Recherche
 new-work-notebook = Notizbuch
-new-work-scene = Szene
 new-work-note = Notiz
 new-work-front-matter = Vorspann
 new-work-back-matter = Nachspann

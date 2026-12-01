@@ -36,6 +36,23 @@ pub fn word(lang: &str, level: Level) -> String {
     manuscript::text(lang, keys(level).1, &[])
 }
 
+/// The bare word for a scene ("Scène"), in the book's language: what an untitled scene
+/// that sits in no chapter is called in the binder.
+///
+/// Scenes are not a [`Level`]. The exporter never writes a scene heading, so this word and
+/// [`scene_numbered`] exist only for the binder's generated names, kept here so a scene is
+/// named in the same language, from the same catalogue, as the chapter around it.
+pub fn scene_word(lang: &str) -> String {
+    manuscript::text(lang, "heading-word-scene", &[])
+}
+
+/// "Scene 3", in the book's language and the given digit style: the name of an untitled
+/// scene that is the third scene of its chapter. See [`scene_word`] for why it is not a
+/// [`Level`].
+pub fn scene_numbered(lang: &str, n: usize, style: DigitStyle) -> String {
+    manuscript::text(lang, "heading-scene", &[("n", digits(n, style).into())])
+}
+
 /// The title page's byline — "by Ursula K. Le Guin" — in the book's language. The
 /// name is the writer's and is never translated; where it goes, and whether a word
 /// comes with it, is the language's.
@@ -329,6 +346,21 @@ mod tests {
             Level::Chapter,
             3
         ));
+    }
+
+    /// Scenes are named from the same catalogues, in each language's own shape.
+    #[test]
+    fn scenes_localize_and_fall_back() {
+        assert_eq!(scene_word("en"), "Scene");
+        assert_eq!(scene_word("fr-FR"), "Scène");
+        assert_eq!(scene_numbered("en", 3, DigitStyle::Western), "Scene 3");
+        assert_eq!(scene_numbered("de", 3, DigitStyle::Western), "Szene 3");
+        assert_eq!(scene_numbered("hu", 3, DigitStyle::Western), "3. jelenet");
+        assert_eq!(scene_numbered("ja", 3, DigitStyle::Western), "シーン3");
+        assert_eq!(scene_numbered("tr", 3, DigitStyle::Western), "3. Sahne");
+        assert_eq!(scene_numbered("ar", 3, DigitStyle::EasternArabic), "المشهد ٣");
+        // Unknown language → English.
+        assert_eq!(scene_numbered("tlh", 2, DigitStyle::Western), "Scene 2");
     }
 
     #[test]

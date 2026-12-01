@@ -210,7 +210,6 @@ pub(crate) const SEEDING_SITES: &[SeedingSite] = &[
             "new-work-notes",
             "new-work-places",
             "new-work-research",
-            "new-work-scene",
         ],
     },
     // The binders and groups a Manuskript import creates.

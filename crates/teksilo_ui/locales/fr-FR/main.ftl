@@ -134,7 +134,7 @@ type-text = Texte
 ## Création: le titre par défaut d'une nouvelle ligne.
 ## Donnée, et non habillage : résolu une seule fois à la création puis propriété
 ## de l'auteur, si bien que changer de langue ne renomme jamais l'existant.
-## (Une scène réutilise « new-scene-title », partagé avec la division de scène.)
+## (Celui d’une scène est « new-scene-title ».)
 new-item-book = Nouveau livre
 new-item-part = Nouvelle partie
 new-item-chapter = Nouveau chapitre
@@ -1134,7 +1134,6 @@ new-work-manuscript = Manuscrit
 new-work-notes = Notes
 new-work-research = Recherche
 new-work-notebook = Carnet
-new-work-scene = Scène
 new-work-note = Note
 new-work-front-matter = Pages liminaires
 new-work-back-matter = Annexes

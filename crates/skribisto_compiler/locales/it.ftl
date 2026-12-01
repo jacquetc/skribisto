@@ -6,9 +6,11 @@
 heading-book = Libro { $n }
 heading-part = Parte { $n }
 heading-chapter = Capitolo { $n }
+heading-scene = Scena { $n }
 heading-word-book = Libro
 heading-word-part = Parte
 heading-word-chapter = Capitolo
+heading-word-scene = Scena
 byline = di { $author }
 word-count-note = circa { $count } parole
 digit-group-separator = { "." }

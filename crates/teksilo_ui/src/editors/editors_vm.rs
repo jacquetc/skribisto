@@ -1709,8 +1709,8 @@ impl EditorsViewModel {
     /// The caption a tab is currently showing, for the menu's header row.
     ///
     /// Mirrors [`Self::caption_of`] — a named item shows its name, an unnamed one
-    /// its generated chapter label, and anything else "Untitled" — so the row can
-    /// never disagree with the tab it names.
+    /// its generated label ("Chapter 3", "Scene 2"), and anything else "Untitled" — so
+    /// the row can never disagree with the tab it names.
     pub fn tab_caption(&self, side: Side, tab_id: TabId) -> Option<String> {
         let item_id = self.item_of_tab(side, tab_id)?;
         let dto = binder_ops::item_dto(&self.app_ctx, item_id)?;
@@ -2817,7 +2817,8 @@ impl EditorsViewModel {
     /// into titles, every other surface — the binder, the stream, the corkboard, the
     /// Overview, the exported book — derives that name instead; tabs were the one place
     /// still saying "Untitled", so a writer who names no chapters got a strip of identical
-    /// "Untitled"s with nothing to tell them apart.
+    /// "Untitled"s with nothing to tell them apart. The same holds for an untitled scene,
+    /// which is named by its place in its chapter ("Scene 2").
     ///
     /// `title` is what the caller already holds (an outline row, a restored session), so
     /// the common titled case never touches the backend. Only a row with no title of its
@@ -2841,9 +2842,9 @@ impl EditorsViewModel {
         } else if let Some(name) = generated {
             lit!(name)
         } else {
-            // A scene or a note has no name to generate — labelling one "Scene" would be
-            // noise, so an unnamed one stays "Untitled" here (a tab, unlike a tree row,
-            // cannot be blank: there would be nothing left to click).
+            // A note has no name to generate, so an unnamed one stays "Untitled" here (a
+            // tab, unlike a tree row, cannot be blank: there would be nothing left to
+            // click). A scene does have one: "Scene 2".
             tr!(untitled())
         }
     }
@@ -2855,7 +2856,8 @@ impl EditorsViewModel {
     /// the obvious one; **renumbering is the other**, and it has no rename event to ride:
     /// inserting a chapter above an untitled one renames it from "Chapter 3" to "Chapter 4"
     /// without touching it at all, as does trashing one, moving one, or turning numbering
-    /// off in Settings. Hence the whole sweep on every structural change rather than a
+    /// off in Settings, and inserting a scene above an untitled scene renames it from
+    /// "Scene 2" to "Scene 3". Hence the whole sweep on every structural change rather than a
     /// per-item push.
     ///
     /// `TabHandle::info` is a public field and `payload` is an `Rc`, so each handle is

@@ -1036,7 +1036,6 @@ new-work-manuscript = Rękopis
 new-work-notes = Notatki
 new-work-research = Materiały
 new-work-notebook = Notatnik
-new-work-scene = Scena
 new-work-note = Notatka
 new-work-front-matter = Przedtekst
 new-work-back-matter = Zatekst

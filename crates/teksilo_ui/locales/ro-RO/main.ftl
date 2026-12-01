@@ -136,7 +136,7 @@ type-text = Text
 ## Create: the default title a new row is given.
 ## Data, not chrome. Resolved once at creation and then owned by the writer,
 ## so switching language never retitles anything already created.
-## (A scene reuses `new-scene-title`, shared with split-scene.)
+## (A scene's is `new-scene-title`.)
 new-item-book = Carte nouă
 new-item-part = Parte nouă
 new-item-chapter = Capitol nou
@@ -1148,7 +1148,6 @@ new-work-manuscript = Manuscris
 new-work-notes = Note
 new-work-research = Documentare
 new-work-notebook = Carnet de notițe
-new-work-scene = Scenă
 new-work-note = Notă
 new-work-front-matter = Pagini de început
 new-work-back-matter = Pagini de sfârșit

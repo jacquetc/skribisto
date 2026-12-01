@@ -312,6 +312,13 @@ mod imp {
                     move |_event: &Event| me.refresh(),
                 );
             }
+            // An untitled scene or chapter is shown under its generated name ("Scene 2"),
+            // which changes when a row is inserted, moved or trashed before it, with no
+            // event on the item itself: the same set the open tabs re-caption on.
+            for origin in crate::editors::structural_origins() {
+                let me = self.clone();
+                ctx.subscribe_event(origin, move |_event: &Event| me.refresh());
+            }
             for wev in [WorkManagementEvent::LoadWork, WorkManagementEvent::NewWork] {
                 let me = self.clone();
                 ctx.subscribe_event(Origin::WorkManagement(wev), move |event: &Event| {
@@ -730,6 +737,9 @@ mod imp {
     /// linear in the tree rather than quadratic.
     fn content_owner_map(ctx: &AppContext, work_id: u64) -> HashMap<u64, (u64, String)> {
         let mut out = HashMap::new();
+        // What each item is called on screen: an untitled chapter or scene reads its
+        // generated name ("Scene 2"), so a comment on one still says where it is.
+        let names = crate::models::NameContext::read(ctx, work_id);
         let binder_ids =
             work_commands::get_work_relationship(ctx, &work_id, &WorkRelationshipField::Binders)
                 .unwrap_or_default();
@@ -755,6 +765,14 @@ mod imp {
                 )
                 .unwrap_or_default();
                 let title = titles.get(&item_id).cloned().unwrap_or_default();
+                let title = if title.trim().is_empty() {
+                    names
+                        .item(item_id)
+                        .and_then(|it| names.generated_name(it))
+                        .unwrap_or(title)
+                } else {
+                    title
+                };
                 for cid in contents {
                     out.insert(cid, (item_id, title.clone()));
                 }

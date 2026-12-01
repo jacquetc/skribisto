@@ -1019,7 +1019,7 @@ mod rows {
         let numbers = {
             let metas: Vec<skribisto_model::compile::ItemMeta> = flat
                 .iter()
-                .map(|(_, it)| crate::models::item_meta_of(it))
+                .map(|(binder_id, it)| crate::models::item_meta_of(*binder_id, it))
                 .collect();
             crate::models::numbers_for_work(ctx, work_id, &metas)
         };
@@ -1147,7 +1147,7 @@ mod rows {
                             .map(skribisto_model::numbering::Numbered::number),
                         fallback_label: crate::models::fallback_label_for(
                             it,
-                            numbers.get(&it.id),
+                            &numbers,
                             &work_langs,
                         ),
                         own_comments: open_comments.get(&it.id).copied().unwrap_or(0),

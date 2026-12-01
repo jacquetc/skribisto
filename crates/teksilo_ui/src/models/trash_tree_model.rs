@@ -49,6 +49,11 @@ pub enum TrashRootKind {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TrashNode {
     pub title: String,
+    /// What an untitled item row is called instead: the bare word for what it is
+    /// ("Scene", "Chapter"), in the manuscript's language. Never an ordinal, since a
+    /// trashed row is out of the stream and has no place to count from. `None` for a
+    /// titled row, a binder root, and a row with no generated name (a note).
+    pub fallback_label: Option<String>,
     /// Subtitle: the trashed-at stamp on a root, the item's own note on a
     /// descendant.
     pub label: String,
@@ -351,6 +356,14 @@ mod rows {
         let discoverable = crate::models::discoverable_tag_ids_for_work(ctx, work_id);
         let is_entry =
             |tags: &[EntityId]| skribisto_model::story_bible::is_entry(tags, &discoverable);
+        let work_langs = crate::models::work_language_tags(ctx, work_id);
+        let fallback = |it: &frontend::direct_access::BinderItemDto| {
+            crate::models::fallback_label_for(
+                it,
+                &crate::models::WorkNumbers::default(),
+                &work_langs,
+            )
+        };
 
         for info in infos {
             if let Some(binder_id) = info.trashed_binder {
@@ -384,6 +397,7 @@ mod rows {
                     rows.push(TreeRow::new(
                         TrashTreeKey::Descendant(it.id),
                         TrashNode {
+                            fallback_label: fallback(&it),
                             title: it.title,
                             label: it.label,
                             is_root: false,
@@ -406,6 +420,7 @@ mod rows {
                     TrashTreeKey::Root(info.id),
                     TrashNode {
                         title: root_item.title.clone(),
+                        fallback_label: fallback(&root_item),
                         label: when(&info),
                         is_root: true,
                         root_kind: TrashRootKind::Item,
@@ -447,6 +462,7 @@ mod rows {
                             rows.push(TreeRow::new(
                                 TrashTreeKey::Descendant(it.id),
                                 TrashNode {
+                                    fallback_label: fallback(&it),
                                     title: it.title,
                                     label: it.label,
                                     is_root: false,
@@ -558,6 +574,7 @@ mod rows {
                     is_entry: false,
                     item_id: Some(8200),
                     trash_info_id: Some(9002),
+                    fallback_label: None,
                 },
                 0,
             ),

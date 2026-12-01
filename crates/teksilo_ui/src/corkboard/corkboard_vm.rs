@@ -794,7 +794,8 @@ impl CorkboardViewModel {
                 after_text: String::new(),
                 before_synopsis: split.before.clone(),
                 after_synopsis: split.after.clone(),
-                new_title: tr!(new_scene_title()).resolve_now(),
+                // Born untitled, like a created scene: the binder names it "Scene 3".
+                new_title: String::new(),
             },
             ContentRole::SynopsisText,
             &comments,

@@ -996,7 +996,6 @@ new-work-manuscript = Manuscrito
 new-work-notes = Notas
 new-work-research = Investigación
 new-work-notebook = Cuaderno
-new-work-scene = Escena
 new-work-note = Nota
 new-work-front-matter = Páginas preliminares
 new-work-back-matter = Páginas finales

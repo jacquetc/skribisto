@@ -6,9 +6,11 @@
 heading-book = { $n }. könyv
 heading-part = { $n }. rész
 heading-chapter = { $n }. fejezet
+heading-scene = { $n }. jelenet
 heading-word-book = Könyv
 heading-word-part = Rész
 heading-word-chapter = Fejezet
+heading-word-scene = Jelenet
 byline = { $author }
 word-count-note = kb. { $count } szó
 digit-group-separator = { "\u00A0" }

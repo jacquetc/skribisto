@@ -91,7 +91,10 @@ fn trash_tree(trash: TrashViewModel, on_open: OpenItemFn) -> impl Widget {
         trash.model(),
         trash.selection(),
         move |node: &TrashNode, row: &TreeRow, selected: bool| {
-            let mut item = StandardTreeItem::new(lit!(node.title.clone()))
+            // An untitled row reads what it is ("Scene") rather than a blank line.
+            let (name, _) =
+                crate::models::label_and_badge(&node.title, node.fallback_label.as_deref(), None);
+            let mut item = StandardTreeItem::new(lit!(name))
                 .depth(row.depth)
                 .has_children(row.has_children)
                 .is_expanded(row.is_expanded)

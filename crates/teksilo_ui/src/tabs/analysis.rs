@@ -462,8 +462,8 @@ fn prose(text: impl Into<LocalizedString>) -> impl Widget {
 /// that question is answered, and the outline, the search tree and this chart all ask it.
 ///
 /// Falls back to the row's own title when there is no context to ask (a test, or a project
-/// still loading) and when the row has no generated name to offer: only structural rows
-/// are numbered, so a genuinely untitled leaf scene keeps whatever it had.
+/// still loading) and when the row has no generated name to offer. An untitled scene has
+/// one ("Scene 2", its place in its chapter), so a bar is never blank for it.
 ///
 /// Whatever it resolves to is handed over **whole**. A bar's category is also its hover
 /// tooltip and its accessibility label, so truncating here truncated the name everywhere,

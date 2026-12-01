@@ -11,8 +11,10 @@
 //! "Chapter 3" in one dock and no badge at all in the next.
 //!
 //! The counting itself is not here. That is
-//! [`skribisto_model::numbering::number_map`], the one function the exporter also calls;
-//! this module only feeds it and gates it.
+//! [`skribisto_model::numbering::number_map`], the one function the exporter also calls,
+//! and [`skribisto_model::numbering::scene_ordinals`], which names untitled scenes ("Scene
+//! 3") and which the exporter never reads. This module only feeds them and gates them,
+//! and hands the answers on together as one [`WorkNumbers`].
 
 use std::collections::HashMap;
 
@@ -21,6 +23,7 @@ use teksilo::prelude::*;
 use frontend::AppContext;
 use frontend::commands::work_commands;
 use frontend::direct_access::BinderItemDto;
+use frontend::common::entities::BinderItemSubRole;
 use skribisto_model::SubRoleExt;
 use skribisto_model::compile::ItemMeta;
 use skribisto_model::numbering::{self, Numbered, NumberingRules};
@@ -32,17 +35,17 @@ use skribisto_model::numbering::{self, Numbered, NumberingRules};
 /// numbered that view against a stale view of the model, with no compiler error, because
 /// every field of `ItemMeta` is default-able.
 ///
-/// **`binder_id` is left at zero**, and both callers here are numbering passes, which are
-/// deliberately work-wide: an ordinal counts across the concatenated stream, exactly as the
-/// outline and the exported file do, so a manuscript whose chapters span two binders keeps
-/// counting rather than restarting. Nothing in a numbering pass asks where a book ends, so
-/// nothing here reads the field. A caller that *does* ask that question, anything reaching
-/// `compile::enclosing_head` or `row_indices_in`, must build its metas with the real binder
-/// or it will walk straight out of the manuscript.
-pub fn item_meta_of(it: &BinderItemDto) -> ItemMeta {
+/// **`binder_id` is the binder the row lives in**, and it matters. The chapter pass is
+/// deliberately work-wide and ignores it: a chapter's ordinal counts across the
+/// concatenated stream, exactly as the outline and the exported file do, so a manuscript
+/// whose chapters span two binders keeps counting rather than restarting. The scene pass
+/// does read it: a scene at the top of a notes binder is not the next scene of the
+/// manuscript's last chapter, and only the binder edge says so when no end-of-book marker
+/// sits between them.
+pub fn item_meta_of(binder_id: u64, it: &BinderItemDto) -> ItemMeta {
     ItemMeta {
         id: it.id,
-        binder_id: 0,
+        binder_id,
         role: it.role.clone(),
         sub_role: it.sub_role.clone(),
         indent: it.indent as i32,
@@ -52,36 +55,87 @@ pub fn item_meta_of(it: &BinderItemDto) -> ItemMeta {
     }
 }
 
-/// Every structural row's ordinal for `work_id`, keyed by item id.
+/// Every ordinal the rows of one Work are named by, read once for a whole rebuild.
 ///
-/// `metas` must be the **whole** Work's ordered stream — every binder, binder-major, in
-/// each binder's stored relationship order. Handing this a scoped or filtered slice is the
-/// one way to misuse it: a chapter's number would then depend on which binder is showing,
-/// what is typed in a search box, or which container a tab happens to be open on.
+/// Two maps with two different policies, kept together so a caller cannot ask for one and
+/// forget the other:
 ///
-/// Returns an empty map when the manuscript does not number (`Work.number_chapters`), and
-/// **also when the Work cannot be read**. Numbering off is the safe failure default:
-/// showing no badge for one rebuild is a smaller lie than showing a number computed from
-/// guessed rules, and it is what every caller but one already did.
-pub fn numbers_for_work(
-    ctx: &AppContext,
-    work_id: u64,
-    metas: &[ItemMeta],
-) -> HashMap<u64, Numbered> {
-    match work_commands::get_work(ctx, &work_id) {
-        Ok(Some(w)) if w.number_chapters => numbering::number_map(
-            metas,
-            NumberingRules {
-                part_resets_chapter: w.part_resets_chapter,
-            },
-        ),
-        _ => HashMap::new(),
+/// * **Structural** (books, parts, chapters): the numbers the book prints, gated by the
+///   Work's numbering settings. [`Self::get`] reads them, and they are the only ones that
+///   ever show as a badge beside a title.
+/// * **Scenes**: which scene of its chapter each scene is, only ever used to name an
+///   untitled scene ("Scene 3"). Never a badge and never gated: a writer who does not
+///   number chapters still has a third scene. [`Self::scene`] reads them.
+///
+/// Empty by default, which names every untitled row by its bare word ("Chapter",
+/// "Scene"): the right answer for a row that is out of the stream, such as a trashed one.
+#[derive(Clone, Debug, Default)]
+pub struct WorkNumbers {
+    structural: HashMap<u64, Numbered>,
+    scenes: HashMap<u64, usize>,
+}
+
+impl WorkNumbers {
+    /// Both passes over an ordered stream, with no store behind it.
+    ///
+    /// `rules` is `None` when the manuscript does not number (`Work.number_chapters` off):
+    /// the structural map is then empty, while the scene ordinals are counted all the same.
+    /// [`numbers_for_work`] reads the rules from the live Work; a caller holding a frozen
+    /// snapshot (the export's Choose… dialog) passes the snapshot's own.
+    pub fn of_stream(metas: &[ItemMeta], rules: Option<NumberingRules>) -> Self {
+        Self {
+            structural: rules
+                .map(|rules| numbering::number_map(metas, rules))
+                .unwrap_or_default(),
+            scenes: numbering::scene_ordinals(metas),
+        }
+    }
+
+    /// A structural row's number, for its badge and its generated name. `None` for a scene,
+    /// a note, an excluded row, or any row when the manuscript does not number.
+    pub fn get(&self, item_id: &u64) -> Option<&Numbered> {
+        self.structural.get(item_id)
+    }
+
+    /// Which scene of its chapter `item_id` is, or `None` for a scene in no chapter, a
+    /// trashed scene, or a row that is not a scene.
+    pub fn scene(&self, item_id: u64) -> Option<usize> {
+        self.scenes.get(&item_id).copied()
+    }
+
+    /// The structural numbers alone, for a caller that compares titles against them.
+    pub fn structural(&self) -> &HashMap<u64, Numbered> {
+        &self.structural
     }
 }
 
-/// The name an untitled structural row falls back to — "Chapter 3", in the row's own
+/// Every ordinal for `work_id`: the structural numbers and the scene ordinals.
+///
+/// `metas` must be the **whole** Work's ordered stream — every binder, binder-major, in
+/// each binder's stored relationship order, each row with its real binder (see
+/// [`item_meta_of`]). Handing this a scoped or filtered slice is the one way to misuse it:
+/// a chapter's number would then depend on which binder is showing, what is typed in a
+/// search box, or which container a tab happens to be open on.
+///
+/// The structural map is empty when the manuscript does not number
+/// (`Work.number_chapters`), and **also when the Work cannot be read**. Numbering off is
+/// the safe failure default: showing no badge for one rebuild is a smaller lie than showing
+/// a number computed from guessed rules, and it is what every caller but one already did.
+/// The scene ordinals are always counted: they name what the writer sees in the binder,
+/// whatever the book prints.
+pub fn numbers_for_work(ctx: &AppContext, work_id: u64, metas: &[ItemMeta]) -> WorkNumbers {
+    let rules = match work_commands::get_work(ctx, &work_id) {
+        Ok(Some(w)) if w.number_chapters => Some(NumberingRules {
+            part_resets_chapter: w.part_resets_chapter,
+        }),
+        _ => None,
+    };
+    WorkNumbers::of_stream(metas, rules)
+}
+
+/// The name an untitled row falls back to — "Chapter 3" or "Scene 2", in the row's own
 /// language, or "End of Book" for the marker that closes one — or `None` when the row has
-/// no generated name at all.
+/// no generated name at all (a note, a paratext).
 ///
 /// Built here rather than in each row source so the language resolution happens once: the
 /// row's own `dict_language` tag wins, else the Work's, which is what the exporter's
@@ -92,20 +146,23 @@ pub fn numbers_for_work(
 /// `DigitStyle::Western` unconditionally: the digit style is an *export style*'s choice
 /// (Mashriq vs. Maghreb), and the binder is not an export — a writer's tree should not
 /// change shape because they picked a different preset in a dialog.
+///
+/// `numbers` is the Work's [`WorkNumbers`]. Pass `&WorkNumbers::default()` for a row that
+/// is out of the stream (a trashed one): it is then named by its bare word.
 pub fn fallback_label_for(
     it: &BinderItemDto,
-    numbered: Option<&Numbered>,
+    numbers: &WorkNumbers,
     work_langs: &[String],
 ) -> Option<String> {
     let interface = crate::shared::ui_locale::current_tag().unwrap_or_default();
-    fallback_label_in(it, numbered, work_langs, &interface)
+    fallback_label_in(it, numbers, work_langs, &interface)
 }
 
 /// [`fallback_label_for`] with the interface language given rather than read, so
 /// the case it decides can be tested without a running i18n manager.
 fn fallback_label_in(
     it: &BinderItemDto,
-    numbered: Option<&Numbered>,
+    numbers: &WorkNumbers,
     work_langs: &[String],
     interface: &str,
 ) -> Option<String> {
@@ -121,9 +178,6 @@ fn fallback_label_in(
     if it.sub_role.closes_book() {
         return Some(tr!(create_book_end()).resolve_now());
     }
-    // Structural rows only. A scene or a note has no generated name to fall back on, and
-    // labelling one "Scene" would be noise rather than information.
-    let level = skribisto_model::numbering::level_of(&it.sub_role)?;
     let tags: &[String] = if it.dict_language.iter().any(|t| !t.is_empty()) {
         &it.dict_language
     } else {
@@ -136,7 +190,23 @@ fn fallback_label_in(
         "" => interface,
         tag => tag,
     };
-    Some(match numbered {
+    // A scene is born untitled, so a writer who does not name scenes reads "Scene 2", the
+    // second scene of its chapter. One that sits in no chapter has no ordinal, and reads
+    // the bare word. Never a badge: `label_and_badge` is handed no number for a scene.
+    if it.sub_role == BinderItemSubRole::Scene {
+        return Some(match numbers.scene(it.id) {
+            Some(n) => skribisto_compiler::headings::scene_numbered(
+                lang,
+                n,
+                skribisto_compiler::DigitStyle::Western,
+            ),
+            None => skribisto_compiler::headings::scene_word(lang),
+        });
+    }
+    // Otherwise structural rows only. A note or a paratext has no generated name to fall
+    // back on.
+    let level = skribisto_model::numbering::level_of(&it.sub_role)?;
+    Some(match numbers.get(&it.id) {
         // Numbered: the full heading, "Chapter 3".
         Some(n) => skribisto_compiler::headings::numbered(
             lang,
@@ -174,11 +244,10 @@ pub fn work_language_tags(ctx: &AppContext, work_id: u64) -> Vec<String> {
 ///
 /// * **Titled** → the writer's title, with the badge beside it.
 /// * **Untitled, with a generated name** → that name ("Chapter 3" when numbered, "Chapter"
-///   when not), and **no** badge: showing both gives "3. Chapter 3", the exact duplication
-///   this feature removes. [`fallback_label_for`] decides which.
-/// * **Untitled, with no generated name** → the empty string. Only non-structural rows
-///   reach this: a scene or a note has nothing to be called, and inventing "Scene" would be
-///   noise on every untitled row in the tree.
+///   when not, "Scene 2" for a scene), and **no** badge: showing both gives "3. Chapter 3",
+///   the exact duplication this feature removes. [`fallback_label_for`] decides which.
+/// * **Untitled, with no generated name** → the empty string. Only a note or a paratext
+///   reaches this: it has nothing to be called.
 ///
 /// This mirrors the exporter's own `NumberAndTitle` composition, which renders an untitled
 /// chapter as its number alone and a titled one as number-then-title.
@@ -197,27 +266,28 @@ pub fn label_and_badge(
     }
 }
 
-/// [`numbers_for_work`] straight from a slice of DTOs, for the callers that hold one.
+/// [`numbers_for_work`] straight from `(binder id, item)` pairs, for the callers that hold
+/// them.
 pub fn numbers_for_items(
     ctx: &AppContext,
     work_id: u64,
-    items: &[BinderItemDto],
-) -> HashMap<u64, Numbered> {
-    let metas: Vec<ItemMeta> = items.iter().map(item_meta_of).collect();
+    items: &[(u64, BinderItemDto)],
+) -> WorkNumbers {
+    let metas: Vec<ItemMeta> = items
+        .iter()
+        .map(|(binder_id, it)| item_meta_of(*binder_id, it))
+        .collect();
     numbers_for_work(ctx, work_id, &metas)
 }
 
-/// Every binder item of `work_id`, binder-major, in each binder's stored relationship
-/// order — the **whole** stream [`numbers_for_items`] must be handed (see its docs for why a
-/// scoped slice is the one way to misuse it).
+/// Every binder item of `work_id` with the binder it lives in, binder-major, in each
+/// binder's stored relationship order — the **whole** stream [`numbers_for_items`] must be
+/// handed (see its docs for why a scoped slice is the one way to misuse it).
 ///
 /// Trashed rows included: they stay in place, and the numbering pass filters them itself.
 /// Empty on any backend hiccup, which numbering already treats as "do not number".
-pub fn ordered_item_dtos(ctx: &AppContext, work_id: u64) -> Vec<BinderItemDto> {
+pub fn ordered_item_dtos(ctx: &AppContext, work_id: u64) -> Vec<(u64, BinderItemDto)> {
     super::binder_stream::ordered_all_items(ctx, work_id)
-        .into_iter()
-        .map(|(_binder_id, it)| it)
-        .collect()
 }
 
 /// What the manuscript's rows are **called on screen**, read once for a whole batch.
@@ -233,7 +303,7 @@ pub fn ordered_item_dtos(ctx: &AppContext, work_id: u64) -> Vec<BinderItemDto> {
 /// and the caller re-reads.
 pub struct NameContext {
     items: HashMap<u64, BinderItemDto>,
-    numbers: HashMap<u64, Numbered>,
+    numbers: WorkNumbers,
     langs: Vec<String>,
 }
 
@@ -243,7 +313,7 @@ impl NameContext {
         let ordered = ordered_item_dtos(ctx, work_id);
         let numbers = numbers_for_items(ctx, work_id, &ordered);
         Self {
-            items: ordered.into_iter().map(|it| (it.id, it)).collect(),
+            items: ordered.into_iter().map(|(_, it)| (it.id, it)).collect(),
             numbers,
             langs: work_language_tags(ctx, work_id),
         }
@@ -253,17 +323,17 @@ impl NameContext {
     ///
     /// Kept separate from [`Self::generated_name`] so a caller can tell "the store does not
     /// know this item" (leave whatever is on screen alone) from "this item has no generated
-    /// name" (an untitled scene) — two answers that a single `Option<String>` would blur
+    /// name" (an untitled note) — two answers that a single `Option<String>` would blur
     /// into one, and the second is the one that must overwrite a stale caption.
     pub fn item(&self, item_id: u64) -> Option<&BinderItemDto> {
         self.items.get(&item_id)
     }
 
-    /// The name an **untitled** structural row is shown under — "Chapter 3", or "Chapter"
-    /// when the manuscript does not number. `None` for a titled row (it has its own name)
-    /// and for a scene or a note (which have none to generate).
+    /// The name an **untitled** row is shown under — "Chapter 3", or "Chapter" when the
+    /// manuscript does not number, or "Scene 2". `None` for a titled row (it has its own
+    /// name) and for a note (which has none to generate).
     pub fn generated_name(&self, it: &BinderItemDto) -> Option<String> {
-        fallback_label_for(it, self.numbers.get(&it.id), &self.langs)
+        fallback_label_for(it, &self.numbers, &self.langs)
     }
 }
 
@@ -290,12 +360,28 @@ mod tests {
         }
     }
 
+    /// The numbers of a Work in which the row built by [`dto`] (id 0) carries `n`.
+    fn numbers_of(n: &Numbered) -> WorkNumbers {
+        WorkNumbers {
+            structural: HashMap::from([(0, *n)]),
+            scenes: HashMap::new(),
+        }
+    }
+
+    /// The numbers of a Work in which the row built by [`dto`] is scene `n` of its chapter.
+    fn scene_numbers(n: usize) -> WorkNumbers {
+        WorkNumbers {
+            structural: HashMap::new(),
+            scenes: HashMap::from([(0, n)]),
+        }
+    }
+
     /// A titled row is named by its writer, whatever else is true of it.
     #[test]
     fn a_titled_row_has_no_fallback() {
         let it = dto("The Storm", BinderItemSubRole::ChapterScene);
         let n = numbered(StreamLevel::Chapter, 3);
-        assert_eq!(fallback_label_for(&it, Some(&n), &["en".into()]), None);
+        assert_eq!(fallback_label_for(&it, &numbers_of(&n), &["en".into()]), None);
     }
 
     /// Untitled but numbered: the full heading, exactly what the export prints.
@@ -304,11 +390,11 @@ mod tests {
         let it = dto("", BinderItemSubRole::ChapterScene);
         let n = numbered(StreamLevel::Chapter, 3);
         assert_eq!(
-            fallback_label_for(&it, Some(&n), &["en".into()]).as_deref(),
+            fallback_label_for(&it, &numbers_of(&n), &["en".into()]).as_deref(),
             Some("Chapter 3")
         );
         assert_eq!(
-            fallback_label_for(&it, Some(&n), &["fr".into()]).as_deref(),
+            fallback_label_for(&it, &numbers_of(&n), &["fr".into()]).as_deref(),
             Some("Chapitre 3")
         );
     }
@@ -321,16 +407,16 @@ mod tests {
         let it = dto("", BinderItemSubRole::ChapterScene);
         let n = numbered(StreamLevel::Chapter, 3);
         assert_eq!(
-            fallback_label_in(&it, Some(&n), &[], "fr-FR").as_deref(),
+            fallback_label_in(&it, &numbers_of(&n), &[], "fr-FR").as_deref(),
             Some("Chapitre 3")
         );
         assert_eq!(
-            fallback_label_in(&it, Some(&n), &["de".into()], "fr-FR").as_deref(),
+            fallback_label_in(&it, &numbers_of(&n), &["de".into()], "fr-FR").as_deref(),
             Some("Kapitel 3"),
             "the project's own language wins"
         );
         assert_eq!(
-            fallback_label_in(&it, Some(&n), &[], "").as_deref(),
+            fallback_label_in(&it, &numbers_of(&n), &[], "").as_deref(),
             Some("Chapter 3"),
             "no interface language either: the catalogue's source"
         );
@@ -343,29 +429,72 @@ mod tests {
     fn an_untitled_unnumbered_chapter_still_says_what_it_is() {
         let it = dto("", BinderItemSubRole::ChapterScene);
         assert_eq!(
-            fallback_label_for(&it, None, &["en".into()]).as_deref(),
+            fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]).as_deref(),
             Some("Chapter")
         );
         assert_eq!(
-            fallback_label_for(&it, None, &["fr".into()]).as_deref(),
+            fallback_label_for(&it, &WorkNumbers::default(), &["fr".into()]).as_deref(),
             Some("Chapitre")
         );
         // And a Part says "Part", not "Chapter".
         let part = dto("", BinderItemSubRole::Part);
         assert_eq!(
-            fallback_label_for(&part, None, &["en".into()]).as_deref(),
+            fallback_label_for(&part, &WorkNumbers::default(), &["en".into()]).as_deref(),
             Some("Part")
         );
     }
 
-    /// A scene or a note has no generated name, so it stays blank rather than acquiring a
-    /// label like "Scene" that would be noise on every untitled row in the binder.
+    /// An untitled scene is named after its place in its chapter, in the row's language,
+    /// with no badge; a titled one keeps its title.
     #[test]
-    fn a_non_structural_row_gets_no_fallback() {
-        for sr in [BinderItemSubRole::Scene, BinderItemSubRole::Note] {
-            let it = dto("", sr);
-            assert_eq!(fallback_label_for(&it, None, &["en".into()]), None);
-        }
+    fn an_untitled_scene_is_named_by_its_ordinal() {
+        let it = dto("", BinderItemSubRole::Scene);
+        assert_eq!(
+            fallback_label_for(&it, &scene_numbers(3), &["en".into()]).as_deref(),
+            Some("Scene 3")
+        );
+        assert_eq!(
+            fallback_label_for(&it, &scene_numbers(3), &["fr".into()]).as_deref(),
+            Some("Scène 3")
+        );
+        assert_eq!(
+            fallback_label_in(&it, &scene_numbers(2), &[], "de").as_deref(),
+            Some("Szene 2"),
+            "no project language: the interface's"
+        );
+        let (shown, badge) = label_and_badge("", Some("Scene 3"), None);
+        assert_eq!((shown.as_str(), badge), ("Scene 3", None));
+
+        let titled = dto("The Storm", BinderItemSubRole::Scene);
+        assert_eq!(
+            fallback_label_for(&titled, &scene_numbers(3), &["en".into()]),
+            None
+        );
+    }
+
+    /// A scene in no chapter, or out of the stream (in the trash), reads the bare word.
+    #[test]
+    fn a_scene_without_an_ordinal_reads_the_bare_word() {
+        let it = dto("", BinderItemSubRole::Scene);
+        assert_eq!(
+            fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]).as_deref(),
+            Some("Scene")
+        );
+        assert_eq!(
+            fallback_label_for(&it, &WorkNumbers::default(), &["it".into()]).as_deref(),
+            Some("Scena")
+        );
+    }
+
+    /// A note has no generated name, so it stays blank rather than acquiring a label like
+    /// "Note" that would be noise on every untitled note in the binder.
+    #[test]
+    fn a_note_gets_no_fallback() {
+        let it = dto("", BinderItemSubRole::Note);
+        assert_eq!(
+            fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]),
+            None
+        );
     }
 
     /// **The end-of-book marker is the one row that is always nameless.** It is
@@ -375,7 +504,7 @@ mod tests {
     #[test]
     fn the_end_of_book_marker_is_named_after_what_it_is() {
         let it = dto("", BinderItemSubRole::BookEnd);
-        let label = fallback_label_for(&it, None, &["en".into()]);
+        let label = fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]);
         assert!(
             label.as_deref().is_some_and(|s| !s.trim().is_empty()),
             "the end marker must not render as a blank row"
@@ -391,7 +520,7 @@ mod tests {
     #[test]
     fn a_named_end_marker_keeps_its_name() {
         let it = dto("Finis", BinderItemSubRole::BookEnd);
-        assert_eq!(fallback_label_for(&it, None, &["en".into()]), None);
+        assert_eq!(fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]), None);
     }
 
     /// [`ordered_item_dtos`] must answer in the **binder's stored relationship order**, not
@@ -448,7 +577,7 @@ mod tests {
 
         let stream: Vec<u64> = ordered_item_dtos(&ctx, work.id)
             .iter()
-            .map(|it| it.id)
+            .map(|(_, it)| it.id)
             .collect();
         assert_eq!(stream, vec![inserted, first, second]);
 

@@ -931,7 +931,6 @@ new-work-manuscript = 원고
 new-work-notes = 노트
 new-work-research = 조사 자료
 new-work-notebook = 노트 모음
-new-work-scene = 장면
 new-work-note = 노트
 new-work-front-matter = 앞부분 부속 글
 new-work-back-matter = 뒷부분 부속 글

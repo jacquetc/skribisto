@@ -1038,7 +1038,6 @@ new-work-manuscript = المخطوطة
 new-work-notes = الملاحظات
 new-work-research = البحث والتوثيق
 new-work-notebook = الدفتر
-new-work-scene = مشهد
 new-work-note = ملاحظة
 new-work-front-matter = مقدمات الكتاب
 new-work-back-matter = ملاحق الكتاب

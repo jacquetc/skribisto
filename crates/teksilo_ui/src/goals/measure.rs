@@ -83,6 +83,7 @@ pub struct Measured {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Child {
     pub id: u64,
+    /// What it is called on screen: its title, or its generated name when it has none.
     pub title: String,
     /// Its current target in the project's unit (`0` = none).
     pub goal: i64,
@@ -303,6 +304,10 @@ mod imp {
             .filter(|it| counted(it))
             .collect();
         let prose = scene_text(ctx, &prose_rows);
+        // What each child is called on screen: an untitled chapter or scene reads its
+        // generated name ("Scene 2"), numbered against the whole Work.
+        let numbers = crate::models::numbers_for_items(ctx, work_id, &flat);
+        let work_langs = crate::models::work_language_tags(ctx, work_id);
 
         let mut out: Vec<Child> = Vec::new();
         for (i, (_, it)) in kids.iter().enumerate() {
@@ -326,9 +331,10 @@ mod imp {
                     subtree_rows += 1;
                 }
             }
+            let fallback = crate::models::fallback_label_for(it, &numbers, &work_langs);
             out.push(Child {
                 id: it.id,
-                title: it.title.clone(),
+                title: crate::models::label_and_badge(&it.title, fallback.as_deref(), None).0,
                 goal: goal_in(it, unit),
                 subtree,
                 subtree_rows: subtree_rows.max(1),

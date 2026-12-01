@@ -39,6 +39,9 @@ pub struct ChooseNode {
     /// The `BinderItem` id, or `None` for a binder root row.
     pub item_id: Option<u64>,
     pub title: String,
+    /// What an untitled row is called instead ("Chapter 3", "Scene 2"), named from the
+    /// same snapshot as `number`. See `crate::models::label_and_badge`.
+    pub fallback_label: Option<String>,
     pub sub_role: BinderItemSubRole,
     pub kind: String, // "binder" | "folder" | "item"
     /// Whether the item wears a discoverable tag, read from the same frozen snapshot as
@@ -60,6 +63,7 @@ impl ChooseNode {
         Self {
             item_id: None,
             title: name,
+            fallback_label: None,
             sub_role: BinderItemSubRole::default(),
             kind: "binder".to_string(),
             is_entry: false,
@@ -93,16 +97,17 @@ impl ChooseModel {
         // exporter will render, and re-reading the live store could disagree with it.
         // `skribisto_compiler::item_metas` is the exporter's own mapping, so the two cannot
         // drift. The `number_chapters` gate is the same policy, spelled out once here.
-        let numbers = if g.work.number_chapters {
-            skribisto_model::numbering::number_map(
-                &skribisto_compiler::item_metas(g),
-                skribisto_model::numbering::NumberingRules {
+        // The scene ordinals come along: they only name an untitled scene here, exactly as
+        // the binder does, and never reach the file.
+        let numbers = crate::models::WorkNumbers::of_stream(
+            &skribisto_compiler::item_metas(g),
+            g.work
+                .number_chapters
+                .then_some(skribisto_model::numbering::NumberingRules {
                     part_resets_chapter: g.work.part_resets_chapter,
-                },
-            )
-        } else {
-            std::collections::HashMap::new()
-        };
+                }),
+        );
+        let work_langs = skribisto_model::language::parse_legacy_list(&g.work.dict_language.join(" "));
         let discoverable = skribisto_model::story_bible::discoverable_tag_ids(
             g.tags.iter().map(|t| (t.id, t.discoverable)),
         );
@@ -138,12 +143,18 @@ impl ChooseModel {
                     frontend::common::entities::BinderItemRole::Item => "item",
                 }
                 .to_string();
+                let fallback_label = crate::models::fallback_label_for(
+                    &frontend::direct_access::BinderItemDto::from(it.clone()),
+                    &numbers,
+                    &work_langs,
+                );
                 let node = tree.insert_child(
                     parent,
                     tree.child_count(parent),
                     ChooseNode {
                         item_id: Some(it.id),
                         title: it.title.clone(),
+                        fallback_label,
                         sub_role: it.sub_role.clone(),
                         kind,
                         is_entry: skribisto_model::story_bible::is_entry(&it.tags, &discoverable),
@@ -319,7 +330,14 @@ impl Widget for ChooseTreeWidget {
                 // `StandardTreeItem` gives the depth indentation, the expand/collapse chevron
                 // (via has_children/is_expanded/on_toggle), the tri-state checkbox and the
                 // leading sub-role icon — the same chrome the outline tree uses.
-                let mut item = StandardTreeItem::new(lit!(node.title.clone()))
+                // Named the way the binder names it: an untitled row reads its generated
+                // name, and then shows no separate badge, which would only repeat it.
+                let (name, badge) = crate::models::label_and_badge(
+                    &node.title,
+                    node.fallback_label.as_deref(),
+                    node.number,
+                );
+                let mut item = StandardTreeItem::new(lit!(name))
                     .depth(entry.depth)
                     .has_children(entry.has_children)
                     .is_expanded(entry.is_expanded)
@@ -334,8 +352,8 @@ impl Widget for ChooseTreeWidget {
                     .leading_slot(icon)
                     .label_color(title_color);
                 // The number this row will actually print in the file being assembled.
-                if node.number.is_some() {
-                    item = item.center_slot(crate::widgets::StructureNumber::new(node.number));
+                if badge.is_some() {
+                    item = item.center_slot(crate::widgets::StructureNumber::new(badge));
                 }
                 // No label on these rows, so an entry's description is the entry alone.
                 crate::binder::icons::describe_entry_row(

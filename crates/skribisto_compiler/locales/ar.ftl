@@ -6,9 +6,11 @@
 heading-book = الكتاب { $n }
 heading-part = الجزء { $n }
 heading-chapter = الفصل { $n }
+heading-scene = المشهد { $n }
 heading-word-book = الكتاب
 heading-word-part = الجزء
 heading-word-chapter = الفصل
+heading-word-scene = المشهد
 byline = بقلم { $author }
 word-count-note = نحو { $count } كلمة
 digit-group-separator = { "\u066C" }

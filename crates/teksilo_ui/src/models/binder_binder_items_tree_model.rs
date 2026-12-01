@@ -855,8 +855,11 @@ mod rows {
 
         let metas: Vec<skribisto_model::compile::ItemMeta> = fetched
             .iter()
-            .flat_map(|(_, items)| items.iter())
-            .map(crate::models::item_meta_of)
+            .flat_map(|(binder_id, items)| {
+                items
+                    .iter()
+                    .map(|it| crate::models::item_meta_of(*binder_id, it))
+            })
             .collect();
         let numbers = crate::models::numbers_for_work(ctx, work_id, &metas);
         // For the untitled-row fallback below: a row's own language tag wins, else this.
@@ -899,7 +902,7 @@ mod rows {
                 // Named by its ordinal when it has no title of its own, in the row's own
                 // language — the same string, from the same function, the export would
                 // print for it. Only worth building for the rows that will actually use it.
-                let fallback_label = crate::models::fallback_label_for(&it, numbered, &work_langs);
+                let fallback_label = crate::models::fallback_label_for(&it, &numbers, &work_langs);
                 rows.push(TreeRow::new(
                     BinderTreeKey::Item(it.uid),
                     TreeNode {
@@ -1605,5 +1608,214 @@ mod filter_feedback_tests {
             "with no discoverable tag left, '{}' is a plain note again",
             entry.title
         );
+    }
+}
+
+/// Untitled scenes in the binder tree: what they read, how a filter finds them, and how
+/// the names move when a scene is inserted before them.
+#[cfg(all(test, not(feature = "mocks")))]
+mod scene_label_tests {
+    use super::*;
+    use frontend::commands::{binder_commands, binder_item_commands, work_commands};
+    use frontend::common::entities::{BinderItemRole, BinderItemSubRole};
+    use frontend::direct_access::{CreateBinderDto, CreateBinderItemDto, CreateWorkDto};
+
+    fn filters() -> TreeFilters {
+        TreeFilters {
+            binder: Signal::new(None),
+            query: Signal::new(String::new()),
+            match_counts: Signal::new((0, 0)),
+            all_binders: Signal::new(false),
+        }
+    }
+
+    struct Fixture {
+        ctx: Rc<AppContext>,
+        manuscript: u64,
+        notes: u64,
+    }
+
+    fn fixture() -> (Fixture, u64) {
+        let ctx = Rc::new(AppContext::new());
+        let work = work_commands::create_orphan_work(
+            &ctx,
+            None,
+            &CreateWorkDto {
+                number_chapters: true,
+                dict_language: vec!["en".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .id;
+        let binder = |name: &str, index: i32| {
+            binder_commands::create_binder(
+                &ctx,
+                None,
+                &CreateBinderDto {
+                    name: name.into(),
+                    activated: true,
+                    ..Default::default()
+                },
+                work,
+                index,
+            )
+            .unwrap()
+            .id
+        };
+        let manuscript = binder("Manuscript", 0);
+        let notes = binder("Notes", 1);
+        (
+            Fixture {
+                ctx,
+                manuscript,
+                notes,
+            },
+            work,
+        )
+    }
+
+    impl Fixture {
+        fn item(
+            &self,
+            binder: u64,
+            index: i32,
+            title: &str,
+            role: BinderItemRole,
+            sub_role: BinderItemSubRole,
+            indent: i64,
+        ) -> u64 {
+            binder_item_commands::create_binder_item(
+                &self.ctx,
+                None,
+                &CreateBinderItemDto {
+                    status: None,
+                    title: title.into(),
+                    role,
+                    sub_role,
+                    indent,
+                    activated: true,
+                    is_exportable: true,
+                    ..Default::default()
+                },
+                binder,
+                index,
+            )
+            .unwrap()
+            .id
+        }
+
+        fn scene(&self, binder: u64, index: i32, title: &str, indent: i64) -> u64 {
+            self.item(
+                binder,
+                index,
+                title,
+                BinderItemRole::Item,
+                BinderItemSubRole::Scene,
+                indent,
+            )
+        }
+    }
+
+    fn label(m: &BinderBinderItemsTreeModel, id: u64) -> Option<String> {
+        let key = m.key_for_item(id).expect("the row is loaded");
+        m.node(&key).expect("a loaded row").fallback_label
+    }
+
+    /// A chapter folder's untitled scenes read "Scene 1", "Scene 3": the titled one
+    /// between them keeps its title and still takes the second place. A scene at the top
+    /// of another binder sits in no chapter and reads the bare word.
+    #[test]
+    fn an_untitled_scene_row_is_named_by_its_place_in_its_chapter() {
+        let (fx, work) = fixture();
+        fx.item(
+            fx.manuscript,
+            -1,
+            "",
+            BinderItemRole::Folder,
+            BinderItemSubRole::ChapterScene,
+            0,
+        );
+        let first = fx.scene(fx.manuscript, -1, "", 1);
+        let titled = fx.scene(fx.manuscript, -1, "The Storm", 1);
+        let third = fx.scene(fx.manuscript, -1, "", 1);
+        let loose = fx.scene(fx.notes, -1, "", 0);
+
+        let f = filters();
+        let m = BinderBinderItemsTreeModel::new(fx.ctx.clone(), Signal::new(Some(work)), f);
+        assert_eq!(label(&m, first).as_deref(), Some("Scene 1"));
+        assert_eq!(label(&m, titled), None, "a titled scene keeps its title");
+        assert_eq!(label(&m, third).as_deref(), Some("Scene 3"));
+        assert_eq!(
+            label(&m, loose).as_deref(),
+            Some("Scene"),
+            "the binder's edge ends the chapter"
+        );
+        let key = m.key_for_item(third).expect("loaded");
+        assert_eq!(m.node(&key).expect("loaded").number, None, "never a badge");
+    }
+
+    /// The filter finds a scene by the name it shows.
+    #[test]
+    fn an_untitled_scene_is_findable_by_its_generated_name() {
+        let (fx, work) = fixture();
+        fx.item(
+            fx.manuscript,
+            -1,
+            "",
+            BinderItemRole::Item,
+            BinderItemSubRole::ChapterScene,
+            0,
+        );
+        fx.scene(fx.manuscript, -1, "", 0);
+        fx.scene(fx.manuscript, -1, "", 0);
+
+        let f = filters();
+        let _m = BinderBinderItemsTreeModel::new(fx.ctx.clone(), Signal::new(Some(work)), f.clone());
+        f.query.set("scene 3".to_string());
+        assert_eq!(
+            f.match_counts.get().0,
+            1,
+            "a flat chapter's second scene row reads 'Scene 3', and only it"
+        );
+    }
+
+    /// Inserting a scene above renames the untitled scenes after it, and trashing it gives
+    /// the names back.
+    #[test]
+    fn inserting_or_trashing_a_scene_renames_the_ones_after_it() {
+        let (fx, work) = fixture();
+        fx.item(
+            fx.manuscript,
+            -1,
+            "",
+            BinderItemRole::Folder,
+            BinderItemSubRole::ChapterScene,
+            0,
+        );
+        let first = fx.scene(fx.manuscript, -1, "", 1);
+        let second = fx.scene(fx.manuscript, -1, "", 1);
+
+        let f = filters();
+        let m = BinderBinderItemsTreeModel::new(fx.ctx.clone(), Signal::new(Some(work)), f);
+        assert_eq!(label(&m, first).as_deref(), Some("Scene 1"));
+        assert_eq!(label(&m, second).as_deref(), Some("Scene 2"));
+
+        // Right under the chapter folder, above both. `reload` stands in for the item
+        // event a headless context does not deliver.
+        let inserted = fx.scene(fx.manuscript, 1, "", 1);
+        m.reload();
+        assert_eq!(label(&m, inserted).as_deref(), Some("Scene 1"));
+        assert_eq!(label(&m, first).as_deref(), Some("Scene 2"));
+        assert_eq!(label(&m, second).as_deref(), Some("Scene 3"));
+
+        let mut dto = binder_item_commands::get_binder_item(&fx.ctx, &inserted)
+            .unwrap()
+            .unwrap();
+        dto.activated = false;
+        binder_item_commands::update_binder_item(&fx.ctx, None, &dto.into()).unwrap();
+        m.reload();
+        assert_eq!(label(&m, first).as_deref(), Some("Scene 1"));
+        assert_eq!(label(&m, second).as_deref(), Some("Scene 2"));
     }
 }

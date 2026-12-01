@@ -283,7 +283,13 @@ impl DestinationPicker {
     pub fn selected(&self) -> Option<BinderDestination> {
         let key = self.selection.selected_keys().first().copied()?;
         let binder_id = self.model.binder_of(&key).unwrap_or(0);
-        let title = self.model.node_of(&key).map(|(_, t)| t).unwrap_or_default();
+        // What the row reads, not its raw title: an untitled chapter or scene is called
+        // by its generated name ("Scene 2") in the confirmation sentence too.
+        let title = self
+            .model
+            .node(&key)
+            .map(|n| crate::models::label_and_badge(&n.title, n.fallback_label.as_deref(), None).0)
+            .unwrap_or_default();
 
         let (anchor_item_id, position) = match self.model.item_id_of(&key) {
             // A binder row, or one that has vanished under us.

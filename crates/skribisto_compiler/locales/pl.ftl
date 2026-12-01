@@ -6,9 +6,11 @@
 heading-book = Księga { $n }
 heading-part = Część { $n }
 heading-chapter = Rozdział { $n }
+heading-scene = Scena { $n }
 heading-word-book = Księga
 heading-word-part = Część
 heading-word-chapter = Rozdział
+heading-word-scene = Scena
 byline = { $author }
 word-count-note = około { $count } słów
 digit-group-separator = { "\u00A0" }

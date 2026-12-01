@@ -11,7 +11,7 @@
 //! * a comment that has not moved still points where it pointed, and one that has cannot
 //!   point outside the text (`comment_anchor`);
 //! * a chapter's number is a fact about the manuscript, so it does not change when an export
-//!   filters rows out (`numbering`);
+//!   filters rows out, and the scenes of one chapter count 1, 2, 3 with no gap (`numbering`);
 //! * a resolved export scope is a real, contiguous part of the stream (`compile`);
 //! * neither text engine can be made to panic, or to claim more characters than the writer
 //!   typed (`replacement`, `typography::engine`);
@@ -30,7 +30,8 @@ use proptest::prelude::*;
 
 use crate::comment_anchor::{self, Resolution};
 use crate::compile::{ItemMeta, ScopeKind, StreamLevel, resolve_scope};
-use crate::numbering::{NumberingRules, level_of, number_map};
+use crate::SubRoleExt;
+use crate::numbering::{NumberingRules, level_of, number_map, scene_ordinals};
 use crate::replacement::{TextReplacementEngine, TextReplacementRuleRow};
 use crate::scene_break::{self, SceneBreakTier};
 use crate::typography::engine::{SmartPunctuationFlags, TypographyEngine};
@@ -434,6 +435,37 @@ proptest! {
                 prop_assert_eq!(n.number(), n.book);
             }
         }
+    }
+
+    /// The scenes of one chapter count up by one, and trashed rows change nothing.
+    ///
+    /// Two claims. Walking the stream, a scene's ordinal is either one more than the scene
+    /// before it in the same chapter, or the first of a chapter (1, or 2 after a flat
+    /// chapter, whose own text is scene 1). And removing every trashed row leaves the map
+    /// exactly as it was, because the pass must never see them.
+    #[test]
+    fn scene_ordinals_run_without_gaps_and_ignore_the_trash(items in items_strategy()) {
+        let map = scene_ordinals(&items);
+
+        let mut last: Option<usize> = None;
+        let mut first: Option<usize> = None;
+        for item in items.iter().filter(|i| i.activated) {
+            let sr = &item.sub_role;
+            if sr.opens_book() || sr.opens_part() || sr.closes_book() {
+                last = None;
+                first = None;
+            } else if sr.opens_chapter() {
+                last = None;
+                first = Some(if item.role == BinderItemRole::Item { 2 } else { 1 });
+            } else if let Some(&n) = map.get(&item.id) {
+                let expected = last.map_or(first, |l| Some(l + 1));
+                prop_assert_eq!(Some(n), expected, "scene {} out of sequence", item.id);
+                last = Some(n);
+            }
+        }
+
+        let live: Vec<ItemMeta> = items.iter().filter(|i| i.activated).cloned().collect();
+        prop_assert_eq!(scene_ordinals(&live), map);
     }
 
     /// A numbering-excluded row holds no number and does not consume one.

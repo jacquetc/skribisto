@@ -957,7 +957,6 @@ new-work-manuscript = Kézirat
 new-work-notes = Jegyzetek
 new-work-research = Kutatás
 new-work-notebook = Jegyzetfüzet
-new-work-scene = Jelenet
 new-work-note = Jegyzet
 new-work-front-matter = Előzéklapok
 new-work-back-matter = Függelékek

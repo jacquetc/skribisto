@@ -995,7 +995,6 @@ new-work-manuscript = Käsikirjoitus
 new-work-notes = Muistiinpanot
 new-work-research = Tutkimus
 new-work-notebook = Muistikirja
-new-work-scene = Kohtaus
 new-work-note = Muistiinpano
 new-work-front-matter = Alkusivut
 new-work-back-matter = Loppusivut

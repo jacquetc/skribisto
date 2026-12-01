@@ -139,7 +139,7 @@ pub fn read_work(ctx: &AppContext, work_id: u64, docs: Option<&OpenDocsStore>) -
     // Two passes, because a row's *display name* depends on the whole stream:
     // an untitled chapter is called "Chapter 3", and 3 is only knowable once
     // every row before it has been counted.
-    let mut ordered: Vec<frontend::direct_access::BinderItemDto> = Vec::new();
+    let mut ordered: Vec<(u64, frontend::direct_access::BinderItemDto)> = Vec::new();
     let binder_ids =
         work_commands::get_work_relationship(ctx, &work_id, &WorkRelationshipField::Binders)
             .unwrap_or_default();
@@ -159,7 +159,7 @@ pub fn read_work(ctx: &AppContext, work_id: u64, docs: Option<&OpenDocsStore>) -
                 .collect();
         for id in item_ids {
             if let Some(it) = by_id.get(&id) {
-                ordered.push(it.clone());
+                ordered.push((binder_id, it.clone()));
             }
         }
     }
@@ -174,13 +174,13 @@ pub fn read_work(ctx: &AppContext, work_id: u64, docs: Option<&OpenDocsStore>) -
     let work_langs = crate::models::work_language_tags(ctx, work_id);
 
     let mut out = Vec::with_capacity(ordered.len());
-    for it in &ordered {
-        let fallback = crate::models::fallback_label_for(it, numbers.get(&it.id), &work_langs);
+    for (binder_id, it) in &ordered {
+        let fallback = crate::models::fallback_label_for(it, &numbers, &work_langs);
         // The badge is dropped: this is a breadcrumb, not a tree row, and
         // "3. Chapter 3" is the duplication `label_and_badge` exists to prevent.
         let (title, _) = crate::models::label_and_badge(&it.title, fallback.as_deref(), None);
         out.push(ItemProse {
-            meta: crate::models::item_meta_of(it),
+            meta: crate::models::item_meta_of(*binder_id, it),
             title,
             contents: prose_of_item(ctx, it.id, docs),
         });

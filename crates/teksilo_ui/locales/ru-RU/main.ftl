@@ -1037,7 +1037,6 @@ new-work-manuscript = Рукопись
 new-work-notes = Заметки
 new-work-research = Исследования
 new-work-notebook = Блокнот
-new-work-scene = Сцена
 new-work-note = Заметка
 new-work-front-matter = Вступительные материалы
 new-work-back-matter = Заключительные материалы

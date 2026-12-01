@@ -995,7 +995,6 @@ new-work-manuscript = Manus
 new-work-notes = Notater
 new-work-research = Research
 new-work-notebook = Notatbok
-new-work-scene = Scene
 new-work-note = Notat
 new-work-front-matter = Fortekst
 new-work-back-matter = Ettertekst

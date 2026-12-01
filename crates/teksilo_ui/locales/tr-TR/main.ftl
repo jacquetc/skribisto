@@ -994,7 +994,6 @@ new-work-manuscript = El yazması
 new-work-notes = Notlar
 new-work-research = Araştırma
 new-work-notebook = Defter
-new-work-scene = Sahne
 new-work-note = Not
 new-work-front-matter = Ön kısım
 new-work-back-matter = Arka kısım

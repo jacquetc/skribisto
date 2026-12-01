@@ -80,9 +80,9 @@ pub fn add_action_label(create_type: Option<CreateType>) -> Option<LocalizedStri
 /// chapter", "Insert scene"), so it says what it creates.
 ///
 /// OK on an empty field creates the row anyway, under the name the outline's ＋ Create
-/// gives it: none for a chapter, a part or a book, which the binder and the export then
-/// call "Chapter 4"; "New scene" for a scene. Only Cancel creates nothing. It used to
-/// read an empty OK as a cancel, so a chapter added here could not be left untitled.
+/// gives it: none for a chapter, a part, a book or a scene, which the binder then calls
+/// "Chapter 4" or "Scene 2". Only Cancel creates nothing. It used to read an empty OK as
+/// a cancel, so a chapter added here could not be left untitled.
 pub fn name_dialog(action: LocalizedString) -> InputDialog {
     InputDialog::new(action).placeholder(tr!(placeholder_title()))
 }
@@ -94,9 +94,10 @@ pub fn name_dialog(action: LocalizedString) -> InputDialog {
 /// ⚠ **Not, by itself, the title a row is stored with.** Every creation path calls
 /// [`initial_title`] instead, which returns this for the types the writer names and
 /// **nothing** for the three that open a structural level — because a stored
-/// structural title is printed into the exported book, placeholder and all. The two
-/// split apart the day that came to light; this half is the vocabulary, that half is
-/// the decision.
+/// structural title is printed into the exported book, placeholder and all — and for
+/// a scene, which the binder names after its place in its chapter. The two split
+/// apart the day that came to light; this half is the vocabulary, that half is the
+/// decision.
 ///
 /// Where it *is* stored, it produces *data*, not chrome. An entity title is persisted
 /// to the `.skrib` file and is the writer's to edit, so it must be resolved to an
@@ -118,8 +119,6 @@ pub fn default_title(create_type: CreateType) -> LocalizedString {
         CreateType::Book => tr!(new_item_book()),
         CreateType::Part => tr!(new_item_part()),
         CreateType::Chapter => tr!(new_item_chapter()),
-        // Reuses the key `split_scene` already writes (`corkboard.rs` / `stream.rs`),
-        // so a scene born from a split and one born from Create read the same.
         CreateType::Scene => tr!(new_scene_title()),
         CreateType::Note => tr!(new_item_note()),
         CreateType::NoteFolder => tr!(new_item_note_folder()),
@@ -133,7 +132,7 @@ pub fn default_title(create_type: CreateType) -> LocalizedString {
 
 /// The title a freshly created row is **stored** with: [`default_title`] for every
 /// row the writer names, and **nothing at all** for one that opens a structural
-/// level (Book, Part, Chapter).
+/// level (Book, Part, Chapter) and for a scene.
 ///
 /// # Why a structural row is born untitled
 ///
@@ -162,13 +161,23 @@ pub fn default_title(create_type: CreateType) -> LocalizedString {
 /// `Chapter 1 — Chapitre 1`), carried across at last to the two live doors onto the
 /// same field: ＋Create and the import wizard's synthetic root.
 ///
-/// Every other type keeps its placeholder: a scene, note, folder or paratext title is
-/// never composed into a generated heading, and `fallback_label_for` deliberately
-/// returns `None` for them — so blanking those would leave genuinely nameless rows in
-/// the binder.
+/// # Why a scene is born untitled too
+///
+/// For a different reason. A scene title is never composed into a generated heading,
+/// so a placeholder there would not reach the book. It reached the writer instead: a
+/// binder full of "New Scene" rows, each one to rename before the tree said anything,
+/// and a writer who does not name scenes had no way to leave them unnamed. Left empty,
+/// `fallback_label_for` names an untitled scene after its place in its chapter ("Scene
+/// 2"), in the manuscript's language, on every binder surface, and nothing is stored.
+///
+/// Every other type keeps its placeholder: a note, folder or paratext title has no
+/// generated name to fall back on (`fallback_label_for` returns `None` for them), so
+/// blanking those would leave genuinely nameless rows in the binder.
 pub fn initial_title(create_type: CreateType) -> String {
     match create_type {
-        CreateType::Book | CreateType::Part | CreateType::Chapter => String::new(),
+        CreateType::Book | CreateType::Part | CreateType::Chapter | CreateType::Scene => {
+            String::new()
+        }
         other => default_title(other).into(),
     }
 }

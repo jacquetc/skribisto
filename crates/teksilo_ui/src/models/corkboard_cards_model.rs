@@ -125,7 +125,7 @@ mod filter_tests {
 #[cfg(not(feature = "mocks"))]
 mod imp {
     use std::cell::RefCell;
-    use std::collections::{HashMap, HashSet};
+    use std::collections::HashSet;
     use std::rc::Rc;
 
     use teksilo::core::ObserverHandle;
@@ -431,22 +431,14 @@ mod imp {
         let Some(work_id) = work_id else {
             return Vec::new();
         };
-        let flat = flat_items(ctx, work_id);
+        let with_binders = crate::models::binder_stream::ordered_flat_items(ctx, work_id);
         // Numbered from the whole manuscript before the subtree is sliced out: a chapter's
         // ordinal is a fact about the book, not about which corkboard is open.
-        let numbers = crate::models::numbers_for_items(ctx, work_id, &flat);
+        let numbers = crate::models::numbers_for_items(ctx, work_id, &with_binders);
+        // The corkboard does not nest across binders, so the cards drop the binder id.
+        let flat: Vec<BinderItemDto> = with_binders.into_iter().map(|(_, it)| it).collect();
         let work_langs = crate::models::work_language_tags(ctx, work_id);
         cards_for(&flat, container_id, nested, &numbers, &work_langs)
-    }
-
-    /// Every activated binder item of `work_id`, binder-major, in each binder's
-    /// stored relationship order. The corkboard does not nest across binders, so it
-    /// drops the binder id the shared walk carries.
-    fn flat_items(ctx: &AppContext, work_id: u64) -> Vec<BinderItemDto> {
-        crate::models::binder_stream::ordered_flat_items(ctx, work_id)
-            .into_iter()
-            .map(|(_binder_id, it)| it)
-            .collect()
     }
 
     /// Cards for `container_id`'s scope, out of the flat item stream.
@@ -454,7 +446,7 @@ mod imp {
         flat: &[BinderItemDto],
         container_id: u64,
         nested: bool,
-        numbers: &HashMap<u64, skribisto_model::numbering::Numbered>,
+        numbers: &crate::models::WorkNumbers,
         work_langs: &[String],
     ) -> Vec<CorkboardCard> {
         let Some(pos) = flat.iter().position(|it| it.id == container_id) else {
@@ -521,7 +513,7 @@ mod imp {
         it: &BinderItemDto,
         is_container: bool,
         child_count: usize,
-        numbers: &HashMap<u64, skribisto_model::numbering::Numbered>,
+        numbers: &crate::models::WorkNumbers,
         work_langs: &[String],
     ) -> CorkboardCard {
         CorkboardCard {
@@ -537,7 +529,7 @@ mod imp {
             number: numbers
                 .get(&it.id)
                 .map(skribisto_model::numbering::Numbered::number),
-            fallback_label: crate::models::fallback_label_for(it, numbers.get(&it.id), work_langs),
+            fallback_label: crate::models::fallback_label_for(it, numbers, work_langs),
         }
     }
 
@@ -583,12 +575,12 @@ mod imp {
         fn nested_shows_direct_children_with_child_counts() {
             let flat = fixture();
             // The Book's direct children: Part(1) and Part(6).
-            let cards = cards_for(&flat, 100, true, &HashMap::new(), &[]);
+            let cards = cards_for(&flat, 100, true, &Default::default(), &[]);
             let ids: Vec<u64> = cards.iter().map(|c| c.item_id).collect();
             assert_eq!(ids, vec![1, 6]);
 
             // Part(1)'s direct children: the chapter-folder(2) and the flat chapter(5).
-            let cards = cards_for(&flat, 1, true, &HashMap::new(), &[]);
+            let cards = cards_for(&flat, 1, true, &Default::default(), &[]);
             let ids: Vec<u64> = cards.iter().map(|c| c.item_id).collect();
             assert_eq!(ids, vec![2, 5]);
             let folder = &cards[0];
@@ -606,7 +598,7 @@ mod imp {
             // Part(1) flattened: every descendant in reading order — the chapter-folder(2)
             // (a container, kept because it has its own synopsis), its scenes 3 and 4,
             // and the flat chapter 5.
-            let cards = cards_for(&flat, 1, false, &HashMap::new(), &[]);
+            let cards = cards_for(&flat, 1, false, &Default::default(), &[]);
             let ids: Vec<u64> = cards.iter().map(|c| c.item_id).collect();
             assert_eq!(ids, vec![2, 3, 4, 5]);
             let folder = &cards[0];
@@ -623,14 +615,14 @@ mod imp {
 
         #[test]
         fn unknown_container_yields_no_cards() {
-            assert!(cards_for(&fixture(), 999, true, &HashMap::new(), &[]).is_empty());
+            assert!(cards_for(&fixture(), 999, true, &Default::default(), &[]).is_empty());
         }
 
         #[test]
         fn empty_container_yields_no_cards() {
             // Part(6) has no children (it's last, indent 1, nothing deeper follows).
-            assert!(cards_for(&fixture(), 6, true, &HashMap::new(), &[]).is_empty());
-            assert!(cards_for(&fixture(), 6, false, &HashMap::new(), &[]).is_empty());
+            assert!(cards_for(&fixture(), 6, true, &Default::default(), &[]).is_empty());
+            assert!(cards_for(&fixture(), 6, false, &Default::default(), &[]).is_empty());
         }
     }
 }

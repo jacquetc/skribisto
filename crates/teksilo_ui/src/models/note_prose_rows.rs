@@ -220,7 +220,7 @@ pub fn book_index(ctx: &AppContext, work_id: u64) -> BookIndex {
                 item_id: it.id,
                 uid: it.uid,
                 number: numbered.map(Numbered::number),
-                fallback_label: fallback_label_for(it, numbered, &langs),
+                fallback_label: fallback_label_for(it, &numbers, &langs),
                 title: it.title.clone(),
             });
             continue;
@@ -296,7 +296,7 @@ pub fn declared_rows_in_book(
             role: it.role.clone(),
             sub_role: it.sub_role.clone(),
             number: numbered.map(Numbered::number),
-            fallback_label: fallback_label_for(it, numbered, &langs),
+            fallback_label: fallback_label_for(it, &numbers, &langs),
             title: it.title.clone(),
             declaration,
         });

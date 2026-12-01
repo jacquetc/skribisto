@@ -1056,7 +1056,8 @@ impl StreamViewModel {
                 after_text,
                 before_synopsis,
                 after_synopsis,
-                new_title: tr!(new_scene_title()).resolve_now(),
+                // Born untitled, like a created scene: the binder names it "Scene 3".
+                new_title: String::new(),
             },
             role,
             &comments,

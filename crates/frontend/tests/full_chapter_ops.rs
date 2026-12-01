@@ -267,7 +267,7 @@ fn split_scene_works_on_a_chapter_folders_own_prose() {
             after_text: "SecondBeat".into(),
             before_synopsis: String::new(),
             after_synopsis: String::new(),
-            new_title: "New Scene".into(),
+            new_title: String::new(),
         },
     )
     .expect("a chapter folder's own prose is splittable");
@@ -280,6 +280,8 @@ fn split_scene_works_on_a_chapter_folders_own_prose() {
         .unwrap();
     assert_eq!(scene_text(&ctx, new_id), "SecondBeat");
     assert_eq!(new_item.sub_role, BinderItemSubRole::Scene);
+    // The app splits with no title: the new scene is born untitled, as a created one is.
+    assert_eq!(new_item.title, "");
     assert_eq!(
         new_item.indent,
         ch_indent + 1,
@@ -412,7 +414,7 @@ fn split_scene_splits_at_offset_into_two() {
             after_text: "World".into(),
             before_synopsis: "the whole synopsis".into(),
             after_synopsis: String::new(),
-            new_title: "New Scene".into(),
+            new_title: String::new(),
         },
     )
     .unwrap();
@@ -446,7 +448,7 @@ fn split_scene_splits_synopsis_leaving_prose_intact() {
             after_text: String::new(),
             before_synopsis: "TheyMeet".into(),
             after_synopsis: "TheyFight".into(),
-            new_title: "New Scene".into(),
+            new_title: String::new(),
         },
     )
     .unwrap();
@@ -485,7 +487,7 @@ fn split_scene_empties_a_role_when_its_half_is_empty() {
             after_text: "prose".into(),
             before_synopsis: String::new(),
             after_synopsis: "AB".into(),
-            new_title: "New Scene".into(),
+            new_title: String::new(),
         },
     )
     .unwrap();

@@ -1014,7 +1014,6 @@ new-work-manuscript = Rukopis
 new-work-notes = Poznámky
 new-work-research = Rešerše
 new-work-notebook = Zápisník
-new-work-scene = Scéna
 new-work-note = Poznámka
 new-work-front-matter = Úvodní část
 new-work-back-matter = Závěrečná část

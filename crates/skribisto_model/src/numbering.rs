@@ -36,10 +36,16 @@
 //! checkboxes and the "Current Chapter" scope pick which rows a given file contains;
 //! they must not change what number those rows carry. That is exactly the mistake this
 //! module exists to make impossible, so `number_map` never sees the selection at all.
+//!
+//! # Scenes
+//!
+//! Scenes are not numbered by `number_map` and never print a number. [`scene_ordinals`] is
+//! a second, separate pass that only names an untitled scene in the binder ("Scene 3"),
+//! and it follows its own rules: see its docs.
 
 use std::collections::HashMap;
 
-use common::entities::BinderItemSubRole;
+use common::entities::{BinderItemRole, BinderItemSubRole};
 
 use crate::SubRoleExt;
 use crate::compile::{ItemMeta, StreamLevel};
@@ -175,12 +181,67 @@ pub fn number_map(items: &[ItemMeta], rules: NumberingRules) -> HashMap<u64, Num
     out
 }
 
+/// Which scene of its chapter each scene row is, keyed by item id: "the third scene of
+/// chapter 2" is `3`.
+///
+/// A separate pass from [`number_map`], and a different kind of fact. A chapter's number
+/// is printed in the book and obeys the writer's numbering settings. A scene's ordinal is
+/// only a name for an untitled scene in the binder, so it counts **every scene the writer
+/// can see** and nothing else: `Work.number_chapters`, `exclude_from_numbering` and
+/// `is_exportable` play no part, and the exporter never reads this map. A titled scene
+/// still occupies its ordinal, so the third scene is scene 3 whether or not the two before
+/// it have names.
+///
+/// The chapter a scene belongs to comes from the stream, as the compile spine reads it,
+/// never from the binder tree: a flat chapter (`Item/ChapterScene`) is followed by sibling
+/// scenes at its own indent once it has been split, and they are its scenes all the same.
+/// A flat chapter carries prose of its own, which is its first scene, so the first scene
+/// row after it is scene 2. Under a chapter folder, the first scene is scene 1.
+///
+/// The count restarts at every chapter, part and book opener, at a book's end marker, and
+/// at the edge of a binder. A scene that sits in no chapter (before the first one, directly
+/// under a book or a part, or in a binder with no chapter at all) is absent from the map:
+/// it has no ordinal, and is named by the bare word.
+///
+/// Trashed rows (`!activated`) are skipped entirely: a trashed scene holds no ordinal and
+/// consumes none, and a trashed chapter opens nothing.
+///
+/// `items` must be the whole ordered stream with each row's real `binder_id`, for the same
+/// reason [`number_map`] wants the whole stream: an ordinal depends on every row before it.
+pub fn scene_ordinals(items: &[ItemMeta]) -> HashMap<u64, usize> {
+    let mut out = HashMap::new();
+    // `None` while no chapter is open; otherwise how many scenes the open chapter holds so far.
+    let mut in_chapter: Option<usize> = None;
+    let mut binder: Option<u64> = None;
+    for item in items {
+        if binder != Some(item.binder_id) {
+            binder = Some(item.binder_id);
+            in_chapter = None;
+        }
+        if !item.activated {
+            continue;
+        }
+        let sr = &item.sub_role;
+        if sr.opens_book() || sr.opens_part() || sr.closes_book() {
+            in_chapter = None;
+        } else if sr.opens_chapter() {
+            // A flat chapter's own text is its first scene.
+            in_chapter = Some(usize::from(item.role == BinderItemRole::Item));
+        } else if *sr == BinderItemSubRole::Scene
+            && let Some(count) = in_chapter.as_mut()
+        {
+            *count += 1;
+            out.insert(item.id, *count);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use BinderItemRole::{Folder, Item};
     use BinderItemSubRole as SR;
-    use common::entities::BinderItemRole;
 
     fn meta(id: u64, role: BinderItemRole, sub_role: SR) -> ItemMeta {
         ItemMeta {
@@ -416,5 +477,153 @@ mod tests {
     #[test]
     fn an_empty_stream_numbers_nothing() {
         assert!(number_map(&[], NumberingRules::default()).is_empty());
+    }
+
+    // ── scene_ordinals ──────────────────────────────────────────────────────────────
+
+    fn in_binder(binder_id: u64, mut m: ItemMeta) -> ItemMeta {
+        m.binder_id = binder_id;
+        m
+    }
+
+    /// Under a chapter folder, the scenes count from one.
+    #[test]
+    fn scenes_under_a_chapter_folder_count_from_one() {
+        let items = vec![
+            meta(1, Folder, SR::ChapterScene),
+            meta(2, Item, SR::Scene),
+            meta(3, Item, SR::Scene),
+            meta(4, Item, SR::Scene),
+            meta(5, Folder, SR::ChapterScene),
+            meta(6, Item, SR::Scene),
+        ];
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&2), Some(&1));
+        assert_eq!(map.get(&3), Some(&2));
+        assert_eq!(map.get(&4), Some(&3));
+        assert_eq!(map.get(&6), Some(&1), "a new chapter restarts the count");
+        assert_eq!(map.get(&1), None, "a chapter is not a scene");
+    }
+
+    /// A flat chapter's own text is scene 1, so the sibling rows a split leaves after it at
+    /// the same indent are scenes 2 and 3, even though the tree does not nest them.
+    #[test]
+    fn a_flat_chapter_is_its_own_first_scene() {
+        let items = vec![
+            meta(1, Item, SR::ChapterScene),
+            meta(2, Item, SR::Scene),
+            meta(3, Item, SR::Scene),
+            meta(4, Item, SR::ChapterScene),
+            meta(5, Item, SR::Scene),
+        ];
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&2), Some(&2));
+        assert_eq!(map.get(&3), Some(&3));
+        assert_eq!(map.get(&5), Some(&2));
+    }
+
+    /// Parts, books and a book's end marker each close the open chapter, so a scene after
+    /// one of them sits in no chapter until the next chapter opens.
+    #[test]
+    fn parts_and_books_close_the_chapter() {
+        let items = vec![
+            meta(1, Item, SR::BookBegin),
+            meta(2, Item, SR::Scene),
+            meta(3, Folder, SR::ChapterScene),
+            meta(4, Item, SR::Scene),
+            meta(5, Item, SR::Part),
+            meta(6, Item, SR::Scene),
+            meta(7, Folder, SR::ChapterScene),
+            meta(8, Item, SR::Scene),
+            meta(9, Item, SR::BookEnd),
+            meta(10, Item, SR::Scene),
+            meta(11, Folder, SR::Book),
+            meta(12, Item, SR::Scene),
+        ];
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&2), None, "before the first chapter");
+        assert_eq!(map.get(&4), Some(&1));
+        assert_eq!(map.get(&6), None, "directly under a part");
+        assert_eq!(map.get(&8), Some(&1));
+        assert_eq!(map.get(&10), None, "after the end of the book");
+        assert_eq!(map.get(&12), None, "directly under a book");
+    }
+
+    /// A binder's edge closes the chapter too: a scene at the top of a second binder is not
+    /// the next scene of the manuscript's last chapter, even with no end marker between.
+    #[test]
+    fn a_binder_edge_closes_the_chapter() {
+        let items = vec![
+            in_binder(1, meta(1, Folder, SR::ChapterScene)),
+            in_binder(1, meta(2, Item, SR::Scene)),
+            in_binder(2, meta(3, Item, SR::Scene)),
+            in_binder(2, meta(4, Folder, SR::ChapterScene)),
+            in_binder(2, meta(5, Item, SR::Scene)),
+        ];
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&2), Some(&1));
+        assert_eq!(map.get(&3), None);
+        assert_eq!(map.get(&5), Some(&1));
+    }
+
+    /// A trashed scene holds no ordinal and consumes none, and a trashed chapter opens
+    /// nothing.
+    #[test]
+    fn trashed_rows_are_not_counted() {
+        let mut items = vec![
+            meta(1, Folder, SR::ChapterScene),
+            meta(2, Item, SR::Scene),
+            meta(3, Item, SR::Scene),
+            meta(4, Item, SR::Scene),
+            meta(5, Item, SR::ChapterScene),
+            meta(6, Item, SR::Scene),
+        ];
+        items[1].activated = false; // scene 2
+        items[4].activated = false; // the flat chapter 5
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&2), None);
+        assert_eq!(map.get(&3), Some(&1));
+        assert_eq!(map.get(&4), Some(&2));
+        assert_eq!(
+            map.get(&6),
+            Some(&3),
+            "with its chapter trashed, the scene is part of the chapter before"
+        );
+    }
+
+    /// The scene count ignores every numbering and export setting: an excluded prologue
+    /// still holds its scenes, and a scene left out of the export still takes its place.
+    #[test]
+    fn numbering_and_export_settings_do_not_touch_scene_ordinals() {
+        let mut items = vec![
+            meta(1, Folder, SR::ChapterScene),
+            meta(2, Item, SR::Scene),
+            meta(3, Item, SR::Scene),
+        ];
+        items[0].exclude_from_numbering = true;
+        items[0].is_exportable = false;
+        items[1].is_exportable = false;
+        items[1].exclude_from_numbering = true;
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&2), Some(&1));
+        assert_eq!(map.get(&3), Some(&2));
+        // And the chapter pass is not given a scene by any of this.
+        let chapters = number_map(&items, NumberingRules::default());
+        assert!(chapters.get(&2).is_none() && chapters.get(&3).is_none());
+    }
+
+    /// Notes and other rows inside a chapter neither take an ordinal nor close the chapter.
+    #[test]
+    fn a_note_between_scenes_changes_nothing() {
+        let items = vec![
+            meta(1, Folder, SR::ChapterScene),
+            meta(2, Item, SR::Scene),
+            meta(3, Item, SR::Note),
+            meta(4, Folder, SR::None),
+            meta(5, Item, SR::Scene),
+        ];
+        let map = scene_ordinals(&items);
+        assert_eq!(map.get(&3), None);
+        assert_eq!(map.get(&5), Some(&2));
     }
 }

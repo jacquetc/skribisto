@@ -891,14 +891,13 @@ mod recommend {
     /// chapter from a book from a note folder — they are all `Folder` — so
     /// six of the eight types came out as the same "New Folder".
     ///
-    /// Book/Part/Chapter are deliberately absent: they are born untitled, which
-    /// `a_structural_row_is_born_untitled` below pins. The two halves are one rule —
-    /// `create_labels::initial_title`.
+    /// Book/Part/Chapter and Scene are deliberately absent: they are born untitled,
+    /// which `a_structural_row_is_born_untitled` below pins. The two halves are one
+    /// rule — `create_labels::initial_title`.
     #[test]
     fn a_created_row_is_titled_for_its_type_not_generically() {
         let mut seen: Vec<String> = Vec::new();
         for create_type in [
-            CreateType::Scene,
             CreateType::Note,
             CreateType::NoteFolder,
             CreateType::Folder,
@@ -942,10 +941,11 @@ mod recommend {
         );
     }
 
-    /// A row whose stored title the **exporter prints** is born untitled — and one
-    /// whose title it never prints is born named. Derived from the writing model
-    /// rather than from a hand-kept list, so a `CreateType` added later fails here
-    /// instead of shipping a placeholder into somebody's book.
+    /// A row whose stored title the **exporter prints** is born untitled — and so is a
+    /// scene, which the binder names by its place in its chapter — while every other
+    /// row is born named. Derived from the writing model rather than from a hand-kept
+    /// list, so a `CreateType` added later fails here instead of shipping a placeholder
+    /// into somebody's book.
     ///
     /// The defect this pins: a chapter created with ＋Create stored "New Chapter",
     /// `HeadingScheme::NumberAndTitle` composed it with the generated word, and a
@@ -964,13 +964,14 @@ mod recommend {
             for mode in [ChapterMode::Folder, ChapterMode::Flat] {
                 let (_role, sub_role) = create_type.combo(mode.clone());
                 let printed = level_of(&sub_role).is_some();
+                let named_by_place = sub_role == BinderItemSubRole::Scene;
                 let stored = crate::binder::create_labels::initial_title(create_type);
                 assert_eq!(
                     stored.is_empty(),
-                    printed,
+                    printed || named_by_place,
                     "{create_type:?} ({mode:?}): a stored title is printed by the exporter \
-                     iff the row opens a structural level, so exactly those must be born \
-                     untitled — got {stored:?}"
+                     iff the row opens a structural level, and a scene is named by its \
+                     place, so exactly those must be born untitled — got {stored:?}"
                 );
             }
         }
@@ -980,7 +981,12 @@ mod recommend {
     /// the pure function: the row that lands in the binder carries no title.
     #[test]
     fn creating_a_chapter_lands_an_untitled_row() {
-        for create_type in [CreateType::Book, CreateType::Part, CreateType::Chapter] {
+        for create_type in [
+            CreateType::Book,
+            CreateType::Part,
+            CreateType::Chapter,
+            CreateType::Scene,
+        ] {
             let (outline, binder) = seed();
             outline.add_recommended(None, &rec(create_type, Relation::Child));
             let created = order_of(&outline, binder);

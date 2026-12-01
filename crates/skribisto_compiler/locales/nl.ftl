@@ -6,9 +6,11 @@
 heading-book = Boek { $n }
 heading-part = Deel { $n }
 heading-chapter = Hoofdstuk { $n }
+heading-scene = Scène { $n }
 heading-word-book = Boek
 heading-word-part = Deel
 heading-word-chapter = Hoofdstuk
+heading-word-scene = Scène
 byline = door { $author }
 word-count-note = ongeveer { $count } woorden
 digit-group-separator = { "." }

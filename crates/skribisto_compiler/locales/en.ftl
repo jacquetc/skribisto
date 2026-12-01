@@ -21,10 +21,15 @@ heading-book = Book { $n }
 heading-part = Part { $n }
 heading-chapter = Chapter { $n }
 
+# The name of an untitled scene in the binder: the third scene of its chapter.
+# Never printed in the book. Write it the way your language numbers a scene.
+heading-scene = Scene { $n }
+
 # The bare word, for an untitled and unnumbered row in the binder.
 heading-word-book = Book
 heading-word-part = Part
 heading-word-chapter = Chapter
+heading-word-scene = Scene
 
 # The line under the title on a title page. $author is the writer's name as
 # they typed it. Languages that print the name alone write just { $author }.

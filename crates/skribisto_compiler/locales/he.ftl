@@ -6,9 +6,11 @@
 heading-book = ספר { $n }
 heading-part = חלק { $n }
 heading-chapter = פרק { $n }
+heading-scene = סצנה { $n }
 heading-word-book = ספר
 heading-word-part = חלק
 heading-word-chapter = פרק
+heading-word-scene = סצנה
 byline = מאת { $author }
 word-count-note = כ-{ $count } מילים
 digit-group-separator = { "," }

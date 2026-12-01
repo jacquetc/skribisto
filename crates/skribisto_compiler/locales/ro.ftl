@@ -6,9 +6,11 @@
 heading-book = Cartea { $n }
 heading-part = Partea { $n }
 heading-chapter = Capitolul { $n }
+heading-scene = Scena { $n }
 heading-word-book = Carte
 heading-word-part = Parte
 heading-word-chapter = Capitol
+heading-word-scene = Scenă
 byline = de { $author }
 word-count-note = aproximativ { $count } de cuvinte
 digit-group-separator = { "." }

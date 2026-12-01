@@ -997,7 +997,6 @@ new-work-manuscript = Рукопис
 new-work-notes = Нотатки
 new-work-research = Дослідження
 new-work-notebook = Записник
-new-work-scene = Сцена
 new-work-note = Нотатка
 new-work-front-matter = Початкові сторінки
 new-work-back-matter = Кінцеві сторінки

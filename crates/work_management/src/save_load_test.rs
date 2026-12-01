@@ -863,9 +863,9 @@ fn labels() -> Vec<String> {
         "Notes",
         "Research",
         "Notebook",
-        // Slot 4 is retired — see `TemplateLabels` for why it stays occupied.
+        // Slots 4 and 5 are retired — see `TemplateLabels` for why they stay occupied.
         "",
-        "Scene",
+        "",
         "Note",
         "Front matter",
         "Back matter",

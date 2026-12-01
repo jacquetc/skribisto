@@ -1032,7 +1032,6 @@ new-work-manuscript = Χειρόγραφο
 new-work-notes = Σημειώσεις
 new-work-research = Έρευνα
 new-work-notebook = Σημειωματάριο
-new-work-scene = Σκηνή
 new-work-note = Σημείωση
 new-work-front-matter = Εισαγωγικά μέρη
 new-work-back-matter = Τελικά μέρη

@@ -63,7 +63,7 @@ use crate::tags::Preset;
 ///
 /// The backend can't do i18n, so the template's human labels are resolved *here*
 /// and passed in, in the exact order `work_management`'s `TemplateLabels::from_list`
-/// reads them: `[Manuscript, Notes, Research, Notebook, <retired>, Scene, Note, Front
+/// reads them: `[Manuscript, Notes, Research, Notebook, <retired>, <retired>, Note, Front
 /// matter, Back matter, Characters, Places]`.
 ///
 /// `title` is the name the writer typed. It is **not** derivable from `file_name`, which
@@ -103,7 +103,11 @@ pub(crate) fn new_work_dto(
             // rather than being reclaimed: the list is positional, so reusing it would
             // silently retitle everything after it.
             String::new(),
-            tr!(new_work_scene()).into(),
+            // Slot 5 held the word "Scene", which the template wrote into each chapter's
+            // first scene as "Scene 1". A scene is born untitled now and named by its
+            // place in its chapter, in the manuscript's language, so this slot is retired
+            // the same way and for the same reason.
+            String::new(),
             tr!(new_work_note()).into(),
             // Appended, never inserted. These two name the folders the paratexts land
             // in; the item titles inside them are NOT here, because they come from the
@@ -1314,13 +1318,15 @@ mod tests {
         assert!(dto.is_folder);
         assert_eq!(dto.template_kind, NewWorkTemplate::EmptyNovel);
         assert_eq!(dto.language, vec!["fr-FR".to_string()]);
-        // The full positional list: seven original slots (one of them retired), the two
+        // The full positional list: seven original slots (two of them retired), the two
         // paratext folder names, then the two notes-folder names.
         assert_eq!(dto.labels.len(), 11);
-        assert!(
-            dto.labels[4].is_empty(),
-            "slot 4 is retired and must stay a placeholder"
-        );
+        for slot in [4, 5] {
+            assert!(
+                dto.labels[slot].is_empty(),
+                "slot {slot} is retired and must stay a placeholder"
+            );
+        }
         assert!(dto.chapter_scene_mode);
     }
 

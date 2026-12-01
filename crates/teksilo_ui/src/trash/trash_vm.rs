@@ -150,12 +150,27 @@ impl TrashViewModel {
             .and_then(|i| i.trashed_binder_item)
     }
 
+    /// What the item is called in the restore confirmation: its title, or for an
+    /// untitled one the bare word for what it is ("Scene"), as the trash tree shows it.
     fn item_title(&self, item_id: u64) -> String {
-        binder_item_commands::get_binder_item(&self.app_ctx, &item_id)
+        let Some(it) = binder_item_commands::get_binder_item(&self.app_ctx, &item_id)
             .ok()
             .flatten()
-            .map(|i| i.title)
-            .unwrap_or_default()
+        else {
+            return String::new();
+        };
+        let langs = self
+            .ids
+            .work_id
+            .get()
+            .map(|work_id| crate::models::work_language_tags(&self.app_ctx, work_id))
+            .unwrap_or_default();
+        let fallback = crate::models::fallback_label_for(
+            &it,
+            &crate::models::WorkNumbers::default(),
+            &langs,
+        );
+        crate::models::label_and_badge(&it.title, fallback.as_deref(), None).0
     }
 
     /// Roots inside the selection (cascade rows are inert for actions).

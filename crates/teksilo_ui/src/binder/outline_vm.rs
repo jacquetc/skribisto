@@ -828,12 +828,17 @@ impl OutlineViewModel {
                 .flatten()
                 .map(|it| (it.id, it))
                 .collect();
-            items.extend(ids.into_iter().filter_map(|id| by_id.get(&id).cloned()));
+            items.extend(
+                ids.into_iter()
+                    .filter_map(|id| by_id.get(&id).cloned())
+                    .map(|it| (binder_id, it)),
+            );
         }
         let numbers = crate::models::numbers_for_items(ctx, work_id, &items);
+        let items: Vec<_> = items.into_iter().map(|(_, it)| it).collect();
         let work_langs =
             skribisto_model::language::parse_legacy_list(&work.dict_language.join(" "));
-        redundant_of(&items, &numbers, &work_langs)
+        redundant_of(&items, numbers.structural(), &work_langs)
     }
 
     /// Clear the titles named by [`Self::redundant_number_titles`], in **one** undo step.

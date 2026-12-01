@@ -999,7 +999,6 @@ new-work-manuscript = כתב יד
 new-work-notes = פתקים
 new-work-research = מחקר
 new-work-notebook = מחברת
-new-work-scene = סצנה
 new-work-note = פתק
 new-work-front-matter = עמודי הפתיחה
 new-work-back-matter = עמודי הסיום

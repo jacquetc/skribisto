@@ -192,7 +192,7 @@ pub(crate) fn create_by_recommendation(
 }
 
 /// `title`, or when the writer left it empty, the title ＋ Create gives a new item of
-/// this type: none for a book, a part or a chapter, "New scene" for a scene (see
+/// this type: none for a book, a part, a chapter or a scene (see
 /// [`initial_title`](crate::binder::create_labels::initial_title)). An empty name in the
 /// stream's and the corkboard's dialogs is a choice, not a cancel.
 fn title_or_initial(title: &str, create_type: skribisto_model::CreateType) -> String {
@@ -1742,9 +1742,9 @@ mod tests {
         }
     }
 
-    /// OK on an empty name creates the item: a chapter untitled, so the binder and the
-    /// export name it by its number, and a scene under the name ＋ Create gives one. An
-    /// empty OK used to do nothing, as if it were Cancel.
+    /// OK on an empty name creates the item untitled: a chapter, which the binder and the
+    /// export name by its number, and a scene, which the binder names by its place in its
+    /// chapter. An empty OK used to do nothing, as if it were Cancel.
     #[cfg(not(feature = "mocks"))]
     #[test]
     fn an_empty_name_creates_the_item_under_its_initial_title() {
@@ -1793,9 +1793,14 @@ mod tests {
             .find(|r| !row_ids.contains(&r.item_id) && r.item_id != chapter.item_id)
             .expect("the new scene");
         assert_eq!(added.sub_role, Scene);
-        assert_eq!(
-            item_dto(&ctx, added.item_id).expect("the scene").title,
-            crate::binder::create_labels::initial_title(skribisto_model::CreateType::Scene)
+        assert_eq!(item_dto(&ctx, added.item_id).expect("the scene").title, "");
+        assert!(
+            added
+                .fallback_label
+                .as_deref()
+                .is_some_and(|l| !l.trim().is_empty()),
+            "the stream names the untitled scene itself, got {:?}",
+            added.fallback_label
         );
     }
 }

@@ -931,7 +931,6 @@ new-work-manuscript = 原稿
 new-work-notes = ノート
 new-work-research = 調査資料
 new-work-notebook = ノートブック
-new-work-scene = シーン
 new-work-note = ノート
 new-work-front-matter = 前付け
 new-work-back-matter = 後付け
