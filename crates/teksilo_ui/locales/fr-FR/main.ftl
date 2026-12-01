@@ -488,14 +488,8 @@ settings-stream-indent-medium = Moyen
 settings-stream-indent-large = Grand
 settings-hint-stream-indent = Dans Chapitre complet, Partie complète, Livre complet et Synopsis complet, chaque chapitre est plus en retrait que sa partie, et chaque scène plus que son chapitre.
 settings-group-container-views = Vues des conteneurs
-settings-remember-view = Mémoriser la dernière vue pour chaque type d’élément
-settings-remember-view-tip = Ouvrir un conteneur sur la vue utilisée en dernier pour ce type
-settings-remember-view-tip-more =
-    Un Livre, une Partie et un Chapitre offrent chacun plusieurs vues (sa propre
-    page, le manuscrit complet, le synopsis complet). Activez cette option et
-    chaque type se rouvre sur la vue choisie en dernier, par exemple, passez un
-    Chapitre en Chapitre complet et le prochain Chapitre ouvert s’affichera aussi
-    en Chapitre complet. Chaque type mémorise sa propre vue.
+settings-default-view-hint = La vue dans laquelle s’ouvre un livre, une partie, un chapitre ou un dossier la première fois que vous l’ouvrez. Ensuite, chacun se rouvre dans la vue où vous l’avez laissé.
+settings-default-view-last = Dernière vue utilisée
 # Volet Objectifs et comptage des mots
 settings-group-counting = Comptage des mots
 settings-counting-auto = Automatique (selon la langue)

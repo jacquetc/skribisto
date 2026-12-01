@@ -408,13 +408,8 @@ settings-stream-indent-medium = Medel
 settings-stream-indent-large = Stort
 settings-hint-stream-indent = I Hela kapitlet, Hela delen, Hela boken och Hela synopsisen dras varje kapitel in längre än sin del, och varje scen längre än sitt kapitel.
 settings-group-container-views = Behållarvyer
-settings-remember-view = Kom ihåg den senaste vyn för varje objekttyp
-settings-remember-view-tip = Öppna en behållare i den vy du senast använde för den typen
-settings-remember-view-tip-more =
-       En bok, en del och ett kapitel har var och en flera vyer (den egna sidan, hela
-       manuset, hela synopsisen). Slå på detta så öppnas varje typ i den vy du senast
-       valde för den: växla ett kapitel till Hela kapitlet, så visar nästa kapitel du
-       öppnar också Hela kapitlet. Varje typ minns sin egen vy.
+settings-default-view-hint = Vyn som en bok, del, kapitel eller mapp öppnas i första gången du öppnar den. Därefter öppnas var och en igen i den vy där du lämnade den.
+settings-default-view-last = Senast använda vy
 settings-group-counting = Ordräkning
 settings-counting-auto = Automatisk (efter språk)
 settings-counting-whitespace = Dela vid mellanslag

@@ -46,25 +46,27 @@ use crate::{
     CORKBOARD_PARA_SPACING_BEFORE_KEY, CORKBOARD_SHOW_CARD_NUMBERS_DEFAULT,
     CORKBOARD_SHOW_CARD_NUMBERS_KEY, CORKBOARD_SHOW_WORD_COUNT_DEFAULT,
     CORKBOARD_SHOW_WORD_COUNT_KEY, CORKBOARD_SIZE_DEFAULT, CORKBOARD_SIZE_KEY, DARK_KEY,
-    DIM_ENABLED_DEFAULT, DIM_ENABLED_KEY, DIM_SCOPE_KEY, DIM_STRENGTH_KEY,
-    DISTRACTION_FREE_FIRST_LINE_INDENT_DEFAULT, DISTRACTION_FREE_FIRST_LINE_INDENT_KEY,
-    DISTRACTION_FREE_FONT_FAMILY_DEFAULT, DISTRACTION_FREE_FONT_FAMILY_KEY,
-    DISTRACTION_FREE_GO_DEFAULT, DISTRACTION_FREE_GO_KEY, DISTRACTION_FREE_GO_TO_DEFAULT,
-    DISTRACTION_FREE_GO_TO_KEY, DISTRACTION_FREE_LINE_HEIGHT_DEFAULT,
-    DISTRACTION_FREE_LINE_HEIGHT_KEY, DISTRACTION_FREE_PARA_SPACING_AFTER_DEFAULT,
-    DISTRACTION_FREE_PARA_SPACING_AFTER_KEY, DISTRACTION_FREE_PARA_SPACING_BEFORE_DEFAULT,
-    DISTRACTION_FREE_PARA_SPACING_BEFORE_KEY, DISTRACTION_FREE_SESSION_DEFAULT,
-    DISTRACTION_FREE_SESSION_KEY, DISTRACTION_FREE_SIZE_DEFAULT, DISTRACTION_FREE_SIZE_KEY,
-    DISTRACTION_FREE_THEME_DEFAULT, DISTRACTION_FREE_THEME_KEY, DISTRACTION_FREE_TITLE_DEFAULT,
-    DISTRACTION_FREE_TITLE_KEY, DISTRACTION_FREE_WIDTH_DEFAULT, DISTRACTION_FREE_WIDTH_KEY,
-    DISTRACTION_FREE_WORD_COUNT_DEFAULT, DISTRACTION_FREE_WORD_COUNT_KEY, EDITOR_WIDTH_DEFAULT,
-    EDITOR_WIDTH_KEY, GAMES_FORWARD_PROSE_KEY, GAMES_FORWARD_SYNOPSIS_KEY,
-    GOALS_COUNTING_METHOD_KEY, GOALS_SHOW_CHARACTERS_DEFAULT, GOALS_SHOW_CHARACTERS_KEY,
-    HIGHLIGHT_SCOPE_KEY, IMAGE_SIZE_POLICY_DEFAULT, IMAGE_SIZE_POLICY_KEY, LOCALE_KEY,
-    MARGIN_LANE_ENABLED_DEFAULT, MARGIN_LANE_ENABLED_KEY, MARGIN_LANE_TEXTURE_DEFAULT,
-    MARGIN_LANE_TEXTURE_KEY, NOTES_FIRST_LINE_INDENT_DEFAULT, NOTES_FIRST_LINE_INDENT_KEY,
-    NOTES_FONT_FAMILY_DEFAULT, NOTES_FONT_FAMILY_KEY, NOTES_LINE_HEIGHT_DEFAULT,
-    NOTES_LINE_HEIGHT_KEY, NOTES_PARA_SPACING_AFTER_DEFAULT, NOTES_PARA_SPACING_AFTER_KEY,
+    DEFAULT_VIEW_BOOK_KEY, DEFAULT_VIEW_CHAPTER_KEY, DEFAULT_VIEW_FOLDER_KEY, DEFAULT_VIEW_LAST,
+    DEFAULT_VIEW_NOTE_KEY, DEFAULT_VIEW_PART_KEY, DIM_ENABLED_DEFAULT, DIM_ENABLED_KEY,
+    DIM_SCOPE_KEY, DIM_STRENGTH_KEY, DISTRACTION_FREE_FIRST_LINE_INDENT_DEFAULT,
+    DISTRACTION_FREE_FIRST_LINE_INDENT_KEY, DISTRACTION_FREE_FONT_FAMILY_DEFAULT,
+    DISTRACTION_FREE_FONT_FAMILY_KEY, DISTRACTION_FREE_GO_DEFAULT, DISTRACTION_FREE_GO_KEY,
+    DISTRACTION_FREE_GO_TO_DEFAULT, DISTRACTION_FREE_GO_TO_KEY,
+    DISTRACTION_FREE_LINE_HEIGHT_DEFAULT, DISTRACTION_FREE_LINE_HEIGHT_KEY,
+    DISTRACTION_FREE_PARA_SPACING_AFTER_DEFAULT, DISTRACTION_FREE_PARA_SPACING_AFTER_KEY,
+    DISTRACTION_FREE_PARA_SPACING_BEFORE_DEFAULT, DISTRACTION_FREE_PARA_SPACING_BEFORE_KEY,
+    DISTRACTION_FREE_SESSION_DEFAULT, DISTRACTION_FREE_SESSION_KEY, DISTRACTION_FREE_SIZE_DEFAULT,
+    DISTRACTION_FREE_SIZE_KEY, DISTRACTION_FREE_THEME_DEFAULT, DISTRACTION_FREE_THEME_KEY,
+    DISTRACTION_FREE_TITLE_DEFAULT, DISTRACTION_FREE_TITLE_KEY, DISTRACTION_FREE_WIDTH_DEFAULT,
+    DISTRACTION_FREE_WIDTH_KEY, DISTRACTION_FREE_WORD_COUNT_DEFAULT,
+    DISTRACTION_FREE_WORD_COUNT_KEY, EDITOR_WIDTH_DEFAULT, EDITOR_WIDTH_KEY,
+    GAMES_FORWARD_PROSE_KEY, GAMES_FORWARD_SYNOPSIS_KEY, GOALS_COUNTING_METHOD_KEY,
+    GOALS_SHOW_CHARACTERS_DEFAULT, GOALS_SHOW_CHARACTERS_KEY, HIGHLIGHT_SCOPE_KEY,
+    IMAGE_SIZE_POLICY_DEFAULT, IMAGE_SIZE_POLICY_KEY, LOCALE_KEY, MARGIN_LANE_ENABLED_DEFAULT,
+    MARGIN_LANE_ENABLED_KEY, MARGIN_LANE_TEXTURE_DEFAULT, MARGIN_LANE_TEXTURE_KEY,
+    NOTES_FIRST_LINE_INDENT_DEFAULT, NOTES_FIRST_LINE_INDENT_KEY, NOTES_FONT_FAMILY_DEFAULT,
+    NOTES_FONT_FAMILY_KEY, NOTES_LINE_HEIGHT_DEFAULT, NOTES_LINE_HEIGHT_KEY,
+    NOTES_PARA_SPACING_AFTER_DEFAULT, NOTES_PARA_SPACING_AFTER_KEY,
     NOTES_PARA_SPACING_BEFORE_DEFAULT, NOTES_PARA_SPACING_BEFORE_KEY, NOTES_SIZE_DEFAULT,
     NOTES_SIZE_KEY, PACE_SUMMARY_ON_OPEN_KEY, PREVIEW_WIDTH_DEFAULT, PREVIEW_WIDTH_KEY,
     PUNCT_AUTO_LISTS_DEFAULT, PUNCT_AUTO_LISTS_KEY, PUNCT_DASHES_DEFAULT, PUNCT_DASHES_KEY,
@@ -224,20 +226,80 @@ pub struct EditorTypographySet {
     pub scratchpad: EditorTypography,
 }
 
-/// Per-container-type "last view" memory: the `SegmentedControl` index a freshly
-/// opened Book / Part / Chapter tab starts on, so opening a new chapter lands on
-/// the same view (e.g. Full Chapter) as the last one — gated by the
-/// `editor.remember_view` toggle. Store-backed (one cached signal per key), so it
-/// is created wherever a [`SettingsStore`] is in hand and every clone drives the
-/// same live state. Threaded through `EditorsViewModel` into every `ContentTab`,
-/// like [`EditorTypographySet`].
+/// The container types whose view memory Settings lets the writer shape: the five bars
+/// of Book, Part, Chapter, notes folder and plain folder. A single note's bar
+/// (`item_note`) is not one of them: it always reopens on the last view used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewSlot {
+    Book,
+    Part,
+    Chapter,
+    Note,
+    Folder,
+}
+
+impl ViewSlot {
+    /// In the order Settings lists them.
+    pub const ALL: [ViewSlot; 5] = [
+        ViewSlot::Book,
+        ViewSlot::Part,
+        ViewSlot::Chapter,
+        ViewSlot::Note,
+        ViewSlot::Folder,
+    ];
+
+    /// The `editor.default_view.*` key of this type.
+    pub const fn default_key(self) -> &'static str {
+        match self {
+            ViewSlot::Book => DEFAULT_VIEW_BOOK_KEY,
+            ViewSlot::Part => DEFAULT_VIEW_PART_KEY,
+            ViewSlot::Chapter => DEFAULT_VIEW_CHAPTER_KEY,
+            ViewSlot::Note => DEFAULT_VIEW_NOTE_KEY,
+            ViewSlot::Folder => DEFAULT_VIEW_FOLDER_KEY,
+        }
+    }
+
+    /// The `(role, sub_role)` a tab of this type carries.
+    pub fn role_and_sub_role(self) -> (BinderItemRole, BinderItemSubRole) {
+        match self {
+            ViewSlot::Book => (BinderItemRole::Folder, BinderItemSubRole::Book),
+            ViewSlot::Part => (BinderItemRole::Folder, BinderItemSubRole::Part),
+            ViewSlot::Chapter => (BinderItemRole::Folder, BinderItemSubRole::ChapterScene),
+            ViewSlot::Note => (BinderItemRole::Folder, BinderItemSubRole::Note),
+            ViewSlot::Folder => (BinderItemRole::Folder, BinderItemSubRole::None),
+        }
+    }
+
+    /// Every view this type's bar can show, from the list the bars are built from.
+    pub fn views(self) -> Vec<seg::BarView> {
+        let (role, sub_role) = self.role_and_sub_role();
+        seg::bar_views(&role, &sub_role)
+    }
+}
+
+/// What a tab's memory slot is: one of the five [`ViewSlot`]s, or a single note's own bar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    Choosable(ViewSlot),
+    ItemNote,
+}
+
+/// Per-container-type view memory: the `SegmentedControl` view a freshly opened Book /
+/// Part / Chapter / folder tab starts on, when the item has no view of its own yet.
+///
+/// Two layers per type. `editor.last_view.*` records the view the writer last left a tab
+/// of the type on, on every switch. `editor.default_view.*` is the writer's choice in
+/// Settings: the sentinel `"last"` (the default) opens on that recorded view; a segment
+/// id opens on that view every time. Store-backed (one cached signal per key), so it is
+/// created wherever a [`SettingsStore`] is in hand and every clone drives the same live
+/// state. Threaded through `EditorsViewModel` into every `ContentTab`, like
+/// [`EditorTypographySet`].
 ///
 /// Only the folders and a single note carry a `SegmentedControl` (a Scene or a
-/// heading tab has no views to remember); [`Self::stored`] returns `None` for
+/// heading tab has no views to remember); [`Self::slot`] returns `None` for
 /// everything else, so `initial`/`remember` are inert there.
 #[derive(Clone)]
 pub struct EditorViewMemory {
-    enabled: Signal<bool>,
     // Segment **ids**, not indices. A position stopped naming a segment stably the moment
     // `container.segments` let one be contributed; see `tabs::shared::segments`. Stored as
     // the string rather than the derived `SegmentId` because the derivation is one-way —
@@ -257,119 +319,162 @@ pub struct EditorViewMemory {
     /// resolve: every visit to a note's In prose segment would reset the notes folder to
     /// its first segment, silently and permanently, with no error anywhere.
     item_note: Signal<String>,
+    /// The writer's choice per type, in [`ViewSlot::ALL`] order. `Option` because that is
+    /// the shape a `ComboBox` selection takes; `None` reads as "last view used".
+    defaults: [Signal<Option<String>>; 5],
 }
 
 impl EditorViewMemory {
     pub fn new(store: &SettingsStore) -> Self {
+        convert_legacy_remember_view(store);
         Self {
-            enabled: store.signal(REMEMBER_VIEW_KEY, REMEMBER_VIEW_DEFAULT),
             book: store.signal("editor.last_view.book", seg::SEG_OWN.to_string()),
             part: store.signal("editor.last_view.part", seg::SEG_OWN.to_string()),
             chapter: store.signal("editor.last_view.chapter", seg::SEG_OWN.to_string()),
             note: store.signal("editor.last_view.note", seg::SEG_NOTES.to_string()),
             folder: store.signal("editor.last_view.folder", seg::SEG_OWN.to_string()),
             item_note: store.signal("editor.last_view.item_note", seg::SEG_NOTE_OWN.to_string()),
+            defaults: ViewSlot::ALL
+                .map(|slot| store.signal(slot.default_key(), Some(DEFAULT_VIEW_LAST.to_string()))),
         }
     }
 
     /// A store-less handle over fresh signals — for tests and any tab built without
-    /// a `SettingsStore` in hand.
+    /// a `SettingsStore` in hand. Every type opens on its last view used.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn detached(enabled: bool) -> Self {
+    pub fn detached() -> Self {
         Self {
-            enabled: Signal::new(enabled),
             book: Signal::new(seg::SEG_OWN.to_string()),
             part: Signal::new(seg::SEG_OWN.to_string()),
             chapter: Signal::new(seg::SEG_OWN.to_string()),
             note: Signal::new(seg::SEG_NOTES.to_string()),
             folder: Signal::new(seg::SEG_OWN.to_string()),
             item_note: Signal::new(seg::SEG_NOTE_OWN.to_string()),
+            defaults: ViewSlot::ALL.map(|_| Signal::new(Some(DEFAULT_VIEW_LAST.to_string()))),
         }
     }
 
-    /// The `editor.remember_view` toggle (bound by the Settings panel).
-    pub fn enabled(&self) -> Signal<bool> {
-        self.enabled.clone()
+    /// The writer's `editor.default_view.*` choice for a type (bound by the Settings
+    /// panel): `"last"`, or a segment id.
+    pub fn default_view(&self, slot: ViewSlot) -> Signal<Option<String>> {
+        let at = ViewSlot::ALL.iter().position(|s| *s == slot).unwrap_or(0);
+        self.defaults[at].clone()
     }
 
-    /// The persisted last-view signal for a segmented container sub-role, or `None`
-    /// for a type with no `SegmentedControl`.
+    /// Which memory a `(role, sub_role)` tab uses, or `None` for a type with no
+    /// `SegmentedControl`.
+    ///
     /// **Keyed on the pair, never on `sub_role` alone.** `Folder/Note` and `Item/Note`
     /// share a sub-role and carry entirely different bars; keying on the sub-role gave
     /// them one slot, so each would store an id the other resolves to nothing and falls
     /// back from. See [`Self::item_note`].
-    fn stored(
-        &self,
-        role: &BinderItemRole,
-        sub_role: &BinderItemSubRole,
-    ) -> Option<Signal<String>> {
+    fn slot(role: &BinderItemRole, sub_role: &BinderItemSubRole) -> Option<Slot> {
         use BinderItemSubRole::*;
         // A single note's own bar, distinct from the notes *folder* that shares its
         // sub-role.
         if *role == BinderItemRole::Item && matches!(sub_role, Note) {
-            return Some(self.item_note.clone());
+            return Some(Slot::ItemNote);
         }
         match sub_role {
-            Book => Some(self.book.clone()),
-            Part => Some(self.part.clone()),
+            Book => Some(Slot::Choosable(ViewSlot::Book)),
+            Part => Some(Slot::Choosable(ViewSlot::Part)),
             // The *folder* chapter (`Folder/ChapterScene`) is the only `ChapterScene`
             // container with a `SegmentedControl`; the flat chapter is a prose tab and
             // never asks for this.
-            ChapterScene => Some(self.chapter.clone()),
-            // A notes folder has a three-segment bar of its own
-            // (`folder_synopsis_with_overview`: Notes, Story bible, Overview), and it was
-            // wrapped in `RememberSegment` like the others while this arm was missing — so
-            // its remembered view was a silent permanent no-op, and the comment claiming
-            // otherwise was false.
+            ChapterScene => Some(Slot::Choosable(ViewSlot::Chapter)),
+            // A notes folder has a bar of its own (Notes, Story bible, Gallery, Resources,
+            // Overview), and it was wrapped in `RememberSegment` like the others while this
+            // arm was missing — so its remembered view was a silent permanent no-op.
             //
             // `Paratext` shares that arm, not a key of its own: `folder_paratext::render`
             // delegates to the very same `folder_synopsis_with_overview`, which drops the
-            // Story bible segment for `Paratext` (it is not a story bible and cannot become
-            // one), so a paratext folder's bar has two segments where a notes folder's has
-            // three. They still share one remembered setting: giving Paratext its own key
-            // would split one setting into two for one function's worth of bar.
-            Note | Paratext => Some(self.note.clone()),
+            // Story bible and Gallery segments for `Paratext`. They still share one
+            // remembered setting: giving Paratext its own key would split one setting
+            // into two for one function's worth of bar.
+            Note | Paratext => Some(Slot::Choosable(ViewSlot::Note)),
             // A plain folder had no bar until it gained a Resources page; its own slot,
             // because its bar (own page, Resources) is no other container's. Under the
             // glob import `None` here is `BinderItemSubRole::None`.
-            None if *role == BinderItemRole::Folder => Some(self.folder.clone()),
+            None if *role == BinderItemRole::Folder => Some(Slot::Choosable(ViewSlot::Folder)),
             _ => Option::None,
         }
     }
 
-    /// The segment index a freshly-opened tab of `sub_role` should start on: the
-    /// remembered view when enabled, else the container's own page (0).
-    /// The segment a freshly-opened tab of `sub_role` should start on: the remembered one
-    /// when enabled, else `None` — which the bar resolves to its first segment.
+    /// The persisted last-view signal of a slot.
+    fn stored(&self, slot: Slot) -> Signal<String> {
+        match slot {
+            Slot::Choosable(ViewSlot::Book) => self.book.clone(),
+            Slot::Choosable(ViewSlot::Part) => self.part.clone(),
+            Slot::Choosable(ViewSlot::Chapter) => self.chapter.clone(),
+            Slot::Choosable(ViewSlot::Note) => self.note.clone(),
+            Slot::Choosable(ViewSlot::Folder) => self.folder.clone(),
+            Slot::ItemNote => self.item_note.clone(),
+        }
+    }
+
+    /// The segment a freshly-opened tab of this type should start on, when the item has
+    /// no view of its own: the writer's chosen view for the type, or the last one used
+    /// (the default). `None` for a type with no bar, which the bar resolves to its first
+    /// segment.
     ///
     /// Deriving the `SegmentId` here rather than storing it is what makes the stored
-    /// string authoritative: the number is recomputed every launch, so it cannot drift, and
-    /// an id whose segment no longer exists resolves to slot 0 through
-    /// `segmented_control::index_signal` exactly as an absent one does.
+    /// string authoritative: the number is recomputed every launch, so it cannot drift.
+    /// An id whose segment this bar lacks (a chosen extension view that is gone, or a
+    /// story-bible choice on a paratext folder) is settled by
+    /// `RememberSegment::wrap`, which opens the first segment instead.
     pub fn initial(
         &self,
         role: &BinderItemRole,
         sub_role: &BinderItemSubRole,
     ) -> Option<SegmentId> {
-        if !self.enabled.get() {
-            return Option::None;
-        }
-        self.stored(role, sub_role)
-            .map(|s| s.get())
-            .filter(|id| !id.is_empty())
-            .map(|id| seg::segment_id(&id))
+        let slot = Self::slot(role, sub_role)?;
+        let chosen = match slot {
+            Slot::Choosable(slot) => self.default_view(slot).get(),
+            Slot::ItemNote => Option::None,
+        };
+        let id = match chosen {
+            Some(id) if !id.is_empty() && id != DEFAULT_VIEW_LAST => id,
+            _ => self.stored(slot).get(),
+        };
+        (!id.is_empty()).then(|| seg::segment_id(&id))
     }
 
-    /// Record `segment` as the last view for `sub_role` (no-op when disabled, for a
-    /// non-segmented type, or when already equal).
+    /// Record `segment` as the last view for the type (no-op for a non-segmented type,
+    /// or when already equal). Recorded whatever the type's default is, so choosing "Last
+    /// view used" again later finds the view the writer was really on.
     pub fn remember(&self, role: &BinderItemRole, sub_role: &BinderItemSubRole, segment: &str) {
-        if self.enabled.get()
-            && let Some(s) = self.stored(role, sub_role)
-            && s.get() != segment
-        {
-            s.set(segment.to_string());
+        if let Some(slot) = Self::slot(role, sub_role) {
+            let s = self.stored(slot);
+            if s.get() != segment {
+                s.set(segment.to_string());
+            }
         }
     }
+}
+
+/// One-time conversion of the retired `editor.remember_view` toggle.
+///
+/// An install that had turned it OFF meant "always open on the first view": every
+/// `editor.default_view.*` still at its default becomes that type's first view, and the
+/// legacy key is put back to its default (`true`) so this never runs twice. Decided on
+/// the **value**: the default is `true`, so a stored `false` can only be there because the
+/// writer wrote it. `SettingsStore::has` cannot be the test, since it only says whether
+/// the key was read during this run, and `signal` seeds a missing key with its default.
+fn convert_legacy_remember_view(store: &SettingsStore) {
+    let legacy = store.signal(REMEMBER_VIEW_KEY, REMEMBER_VIEW_DEFAULT);
+    if legacy.get() {
+        return;
+    }
+    for slot in ViewSlot::ALL {
+        let choice = store.signal(slot.default_key(), Some(DEFAULT_VIEW_LAST.to_string()));
+        let still_default = choice
+            .get()
+            .is_none_or(|v| v.is_empty() || v == DEFAULT_VIEW_LAST);
+        if still_default && let Some(first) = slot.views().into_iter().next() {
+            choice.set(Some(first.id));
+        }
+    }
+    legacy.set(REMEMBER_VIEW_DEFAULT);
 }
 
 /// The corkboard's default presentation, shared live into every container tab's
@@ -497,7 +602,7 @@ pub struct SettingsViewModel {
     dim_strength: Signal<DimStrength>,
     stream_indent: Signal<StreamIndent>,
     tab_limit: Signal<TabLimit>,
-    remember_view: Signal<bool>,
+    default_views: [Signal<Option<String>>; 5],
     // ── Goals & word count ──
     counting_method: Signal<CountingMethodSetting>,
     show_characters: Signal<bool>,
@@ -755,7 +860,8 @@ impl SettingsViewModel {
             dim_strength: store.signal(DIM_STRENGTH_KEY, DimStrength::default()),
             stream_indent: store.signal(STREAM_INDENT_KEY, StreamIndent::default()),
             tab_limit: store.signal(TAB_LIMIT_KEY, TabLimit::default()),
-            remember_view: store.signal(REMEMBER_VIEW_KEY, REMEMBER_VIEW_DEFAULT),
+            default_views: ViewSlot::ALL
+                .map(|slot| store.signal(slot.default_key(), Some(DEFAULT_VIEW_LAST.to_string()))),
             counting_method: store
                 .signal(GOALS_COUNTING_METHOD_KEY, CountingMethodSetting::default()),
             show_characters: store.signal(GOALS_SHOW_CHARACTERS_KEY, GOALS_SHOW_CHARACTERS_DEFAULT),
@@ -1134,10 +1240,11 @@ impl SettingsViewModel {
     pub fn tab_limit(&self) -> Signal<TabLimit> {
         self.tab_limit.clone()
     }
-    /// Remember the last `SegmentedControl` view per container type (Book / Part /
-    /// Chapter). Same cached `REMEMBER_VIEW_KEY` signal [`EditorViewMemory`] reads.
-    pub fn remember_view(&self) -> Signal<bool> {
-        self.remember_view.clone()
+    /// The view a container type opens on when it has none of its own: `"last"` or a
+    /// segment id. Same cached `editor.default_view.*` signal [`EditorViewMemory`] reads.
+    pub fn default_view(&self, slot: ViewSlot) -> Signal<Option<String>> {
+        let at = ViewSlot::ALL.iter().position(|s| *s == slot).unwrap_or(0);
+        self.default_views[at].clone()
     }
 
     /// The word-counting method for the live status-bar / focused count (a global
@@ -1866,7 +1973,7 @@ mod tests {
     #[test]
     fn view_memory_round_trips_per_type() {
         use BinderItemSubRole::*;
-        let m = EditorViewMemory::detached(true);
+        let m = EditorViewMemory::detached();
         let id = |s: &str| Some(seg::segment_id(s));
         assert_eq!(
             m.initial(&BinderItemRole::Folder, &Book),
@@ -1905,7 +2012,7 @@ mod tests {
     #[test]
     fn a_note_and_a_notes_folder_remember_their_views_separately() {
         use BinderItemSubRole::*;
-        let m = EditorViewMemory::detached(true);
+        let m = EditorViewMemory::detached();
         let id = |s: &str| Some(seg::segment_id(s));
         m.remember(&BinderItemRole::Folder, &Note, seg::SEG_OVERVIEW);
         m.remember(&BinderItemRole::Item, &Note, seg::SEG_NOTE_IN_PROSE);
@@ -1926,7 +2033,7 @@ mod tests {
     #[test]
     fn a_plain_folder_remembers_its_view_apart_from_the_others() {
         use BinderItemSubRole::*;
-        let m = EditorViewMemory::detached(true);
+        let m = EditorViewMemory::detached();
         let id = |s: &str| Some(seg::segment_id(s));
         assert_eq!(
             m.initial(&BinderItemRole::Folder, &BinderItemSubRole::None),
@@ -1961,7 +2068,7 @@ mod tests {
     #[test]
     fn a_notes_folder_remembers_its_view() {
         use BinderItemSubRole::*;
-        let m = EditorViewMemory::detached(true);
+        let m = EditorViewMemory::detached();
         assert_eq!(
             m.initial(&BinderItemRole::Folder, &Note),
             Some(seg::segment_id(seg::SEG_NOTES)),
@@ -1990,7 +2097,7 @@ mod tests {
     #[test]
     fn a_paratext_folder_shares_the_notes_view_memory() {
         use BinderItemSubRole::*;
-        let m = EditorViewMemory::detached(true);
+        let m = EditorViewMemory::detached();
         m.remember(&BinderItemRole::Folder, &Paratext, seg::SEG_OVERVIEW);
         assert_eq!(
             m.initial(&BinderItemRole::Folder, &Paratext),
@@ -2004,36 +2111,200 @@ mod tests {
         );
     }
 
+    /// The default is the old behaviour with the toggle on: a type reopens on the view it
+    /// was last left on.
     #[test]
-    fn view_memory_disabled_is_inert() {
+    fn last_view_used_is_the_default_choice() {
         use BinderItemSubRole::*;
-        let m = EditorViewMemory::detached(true);
-        m.remember(&BinderItemRole::Folder, &Part, seg::SEG_SYNOPSIS); // recorded while enabled
-        m.enabled().set(false);
+        let m = EditorViewMemory::detached();
+        for slot in ViewSlot::ALL {
+            assert_eq!(
+                m.default_view(slot).get().as_deref(),
+                Some(DEFAULT_VIEW_LAST),
+                "{slot:?}"
+            );
+        }
+        m.remember(&BinderItemRole::Folder, &Part, seg::SEG_SYNOPSIS);
         assert_eq!(
             m.initial(&BinderItemRole::Folder, &Part),
-            Option::None,
-            "disabled starts wherever the bar's first segment is"
-        );
-        m.remember(&BinderItemRole::Folder, &Part, seg::SEG_MANUSCRIPT); // no-op while disabled
-        m.enabled().set(true);
-        assert_eq!(
-            m.initial(&BinderItemRole::Folder, &Part),
-            Some(seg::segment_id(seg::SEG_SYNOPSIS)),
-            "the disabled write was ignored"
+            Some(seg::segment_id(seg::SEG_SYNOPSIS))
         );
     }
 
+    /// A fixed choice wins over the last view, for its own type only, and the last view
+    /// keeps being recorded underneath it, so going back to "last" finds a real value.
     #[test]
-    fn view_memory_shares_the_toggle_with_the_settings_vm() {
-        // Both read the same cached `REMEMBER_VIEW_KEY` signal, so the panel toggle
-        // drives the memory live.
+    fn a_chosen_view_wins_over_the_last_one_and_the_last_is_still_recorded() {
+        use BinderItemSubRole::*;
+        let m = EditorViewMemory::detached();
+        let id = |s: &str| Some(seg::segment_id(s));
+        m.default_view(ViewSlot::Chapter)
+            .set(Some(seg::SEG_MANUSCRIPT.to_string()));
+        m.remember(&BinderItemRole::Folder, &ChapterScene, seg::SEG_OVERVIEW);
+        assert_eq!(
+            m.initial(&BinderItemRole::Folder, &ChapterScene),
+            id(seg::SEG_MANUSCRIPT),
+            "the chosen view, not the one the last chapter was left on"
+        );
+        m.remember(&BinderItemRole::Folder, &Part, seg::SEG_OVERVIEW);
+        assert_eq!(
+            m.initial(&BinderItemRole::Folder, &Part),
+            id(seg::SEG_OVERVIEW),
+            "another type still follows its own last view"
+        );
+        m.default_view(ViewSlot::Chapter)
+            .set(Some(DEFAULT_VIEW_LAST.to_string()));
+        assert_eq!(
+            m.initial(&BinderItemRole::Folder, &ChapterScene),
+            id(seg::SEG_OVERVIEW),
+            "back on \"last\", the view recorded meanwhile"
+        );
+    }
+
+    /// An id this type's bar no longer offers (an extension that was removed) is handed
+    /// to the bar as it is: the bar, which knows its own segments, opens its first one.
+    /// The memory neither invents a view nor rewrites the choice. And a single note's
+    /// bar is not a choice at all.
+    #[test]
+    fn an_unknown_choice_is_passed_on_and_a_single_note_has_no_choice() {
+        use BinderItemSubRole::*;
+        let m = EditorViewMemory::detached();
+        m.default_view(ViewSlot::Book)
+            .set(Some("ext.gone".to_string()));
+        assert_eq!(
+            m.initial(&BinderItemRole::Folder, &Book),
+            Some(seg::segment_id("ext.gone"))
+        );
+        assert_eq!(
+            m.default_view(ViewSlot::Book).get().as_deref(),
+            Some("ext.gone")
+        );
+        m.remember(&BinderItemRole::Item, &Note, seg::SEG_NOTE_DETAILS);
+        assert_eq!(
+            m.initial(&BinderItemRole::Item, &Note),
+            Some(seg::segment_id(seg::SEG_NOTE_DETAILS)),
+            "a single note reopens on the last view used"
+        );
+    }
+
+    /// `None`, which a cleared `ComboBox` would write, and an empty string read as "last".
+    #[test]
+    fn an_empty_choice_reads_as_last_view_used() {
+        use BinderItemSubRole::*;
+        let m = EditorViewMemory::detached();
+        m.remember(&BinderItemRole::Folder, &Book, seg::SEG_ANALYSIS);
+        for blank in [Option::None, Some(String::new())] {
+            m.default_view(ViewSlot::Book).set(blank);
+            assert_eq!(
+                m.initial(&BinderItemRole::Folder, &Book),
+                Some(seg::segment_id(seg::SEG_ANALYSIS))
+            );
+        }
+    }
+
+    /// The Settings choice and the memory read the same cached signal.
+    #[test]
+    fn the_settings_choice_drives_the_memory_live() {
         let store = temp_store();
         let vm = SettingsViewModel::new(&store);
         let mem = EditorViewMemory::new(&store);
-        vm.remember_view().set(false);
-        assert!(!mem.enabled().get());
-        vm.remember_view().set(true);
-        assert!(mem.enabled().get());
+        vm.default_view(ViewSlot::Note)
+            .set(Some(seg::SEG_OVERVIEW.to_string()));
+        assert_eq!(
+            mem.initial(&BinderItemRole::Folder, &BinderItemSubRole::Note),
+            Some(seg::segment_id(seg::SEG_OVERVIEW))
+        );
+    }
+
+    /// An install that had turned "remember the last view" off opens each type on its
+    /// first view, as it did, and the legacy key is put back so the conversion never
+    /// runs twice: a later choice of "last" is not turned back into the first view.
+    #[test]
+    fn a_legacy_remember_view_false_becomes_first_view_choices_once() {
+        use BinderItemSubRole::*;
+        let store = temp_store();
+        store
+            .signal(REMEMBER_VIEW_KEY, REMEMBER_VIEW_DEFAULT)
+            .set(false);
+        // One type already chosen by the writer: left alone.
+        store
+            .signal(DEFAULT_VIEW_PART_KEY, Some(DEFAULT_VIEW_LAST.to_string()))
+            .set(Some(seg::SEG_SYNOPSIS.to_string()));
+        let mem = EditorViewMemory::new(&store);
+        let id = |s: &str| Some(seg::segment_id(s));
+        assert_eq!(
+            mem.initial(&BinderItemRole::Folder, &Book),
+            id(seg::SEG_OWN)
+        );
+        assert_eq!(
+            mem.initial(&BinderItemRole::Folder, &ChapterScene),
+            id(seg::SEG_OWN)
+        );
+        assert_eq!(
+            mem.initial(&BinderItemRole::Folder, &Note),
+            id(seg::SEG_NOTES)
+        );
+        assert_eq!(
+            mem.initial(&BinderItemRole::Folder, &BinderItemSubRole::None),
+            id(seg::SEG_OWN)
+        );
+        assert_eq!(
+            mem.initial(&BinderItemRole::Folder, &Part),
+            id(seg::SEG_SYNOPSIS),
+            "a choice the writer made is kept"
+        );
+        assert!(
+            store.signal(REMEMBER_VIEW_KEY, false).get(),
+            "the legacy key is back at its default"
+        );
+        // Written back to "last" by the writer, then the memory built again.
+        mem.default_view(ViewSlot::Book)
+            .set(Some(DEFAULT_VIEW_LAST.to_string()));
+        mem.remember(&BinderItemRole::Folder, &Book, seg::SEG_ANALYSIS);
+        let again = EditorViewMemory::new(&store);
+        assert_eq!(
+            again.initial(&BinderItemRole::Folder, &Book),
+            id(seg::SEG_ANALYSIS),
+            "the conversion did not run a second time"
+        );
+    }
+
+    /// With the toggle at its default nothing is converted.
+    #[test]
+    fn a_default_install_converts_nothing() {
+        let store = temp_store();
+        let _mem = EditorViewMemory::new(&store);
+        for slot in ViewSlot::ALL {
+            assert_eq!(
+                store
+                    .signal(slot.default_key(), Some("x".to_string()))
+                    .get()
+                    .as_deref(),
+                Some(DEFAULT_VIEW_LAST)
+            );
+        }
+    }
+
+    /// Every choice a type offers is a view of its bar, and its first is a built-in one
+    /// (the conversion above depends on that).
+    #[test]
+    fn each_type_offers_its_own_views_with_labels() {
+        for slot in ViewSlot::ALL {
+            let views = slot.views();
+            assert!(views.len() >= 2, "{slot:?}");
+            assert!(
+                matches!(views[0].id.as_str(), seg::SEG_OWN | seg::SEG_NOTES),
+                "{slot:?} starts on its own page"
+            );
+        }
+        let ids =
+            |slot: ViewSlot| -> Vec<String> { slot.views().into_iter().map(|v| v.id).collect() };
+        assert!(ids(ViewSlot::Book).contains(&seg::SEG_PACE.to_string()));
+        assert!(!ids(ViewSlot::Chapter).contains(&seg::SEG_PACE.to_string()));
+        assert!(ids(ViewSlot::Note).contains(&seg::SEG_STORY_BIBLE.to_string()));
+        assert_eq!(
+            ids(ViewSlot::Folder),
+            vec![seg::SEG_OWN, seg::SEG_RESOURCES]
+        );
     }
 }

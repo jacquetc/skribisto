@@ -367,7 +367,10 @@ mod tests {
 
     #[test]
     fn an_emptied_item_title_is_kept_and_an_emptied_binder_name_is_refused() {
-        assert_eq!(title_to_write(false, "Chapter 3", "  "), Some(String::new()));
+        assert_eq!(
+            title_to_write(false, "Chapter 3", "  "),
+            Some(String::new())
+        );
         assert_eq!(title_to_write(true, "Research", ""), None);
         assert_eq!(
             title_to_write(false, "", ""),

@@ -462,7 +462,17 @@ fn the_editor_behavior_split_puts_each_page_and_field_where_it_belongs() {
         (tr!(settings_field_image_size_policy()), Pane::ImagesFiles),
         (tr!(settings_resources_large_file()), Pane::ImagesFiles),
         (tr!(settings_tab_limit()), Pane::TabsViews),
-        (tr!(settings_remember_view()), Pane::TabsViews),
+        (tr!(settings_default_view_last()), Pane::TabsViews),
+        (
+            localized(|| {
+                format!(
+                    "{} — {}",
+                    tr!(settings_group_container_views()).resolve_now(),
+                    tr!(create_chapter()).resolve_now()
+                )
+            }),
+            Pane::TabsViews,
+        ),
     ] {
         assert_eq!(
             page_of(&field),

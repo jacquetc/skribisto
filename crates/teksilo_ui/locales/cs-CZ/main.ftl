@@ -433,13 +433,8 @@ settings-stream-indent-medium = Střední
 settings-stream-indent-large = Velké
 settings-hint-stream-indent = V zobrazeních Celá kapitola, Celá část, Celá kniha a Celá synopse je každá kapitola odsazena více než její část a každá scéna více než její kapitola.
 settings-group-container-views = Zobrazení kontejnerů
-settings-remember-view = Pamatovat si poslední zobrazení pro každý typ položky
-settings-remember-view-tip = Otevře kontejner v zobrazení, které jste pro daný typ použili naposledy
-settings-remember-view-tip-more =
-    Kniha, část i kapitola nabízejí několik zobrazení (vlastní stránku, celý
-    rukopis, celou synopsi). Když tuto volbu zapnete, otevře se každý typ ve
-    zobrazení, které jste pro něj zvolili naposledy: přepnete-li jednu kapitolu na
-    Celou kapitolu, další otevřená kapitola ukáže také Celou kapitolu. Každý typ si pamatuje své zobrazení.
+settings-default-view-hint = Zobrazení, ve kterém se kniha, část, kapitola nebo složka otevře poprvé. Potom se každá z nich znovu otevře v zobrazení, ve kterém jste ji nechali.
+settings-default-view-last = Naposledy použité zobrazení
 settings-group-counting = Počítání slov
 settings-counting-auto = Automaticky (podle jazyka)
 settings-counting-whitespace = Dělit podle mezer

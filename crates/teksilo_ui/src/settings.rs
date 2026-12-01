@@ -93,7 +93,7 @@ pub(crate) use nav::{Navigator, Pane, Sec, tree_spec};
 
 pub use settings_vm::{
     CorkboardDefaults, EditorTypography, EditorTypographySet, EditorViewMemory, PageFieldsDisplay,
-    SettingsViewModel, TypographyKind, TypographySizeRange,
+    SettingsViewModel, TypographyKind, TypographySizeRange, ViewSlot,
 };
 pub use text_replacement_rules_vm::TextReplacementRulesViewModel;
 pub use tree_expansion_vm::TreeExpansionViewModel;

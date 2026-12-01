@@ -408,13 +408,8 @@ settings-stream-indent-medium = Közepes
 settings-stream-indent-large = Nagy
 settings-hint-stream-indent = A Teljes fejezet, Teljes rész, Teljes könyv és Teljes szinopszis nézetben minden fejezet beljebb áll a részénél, és minden jelenet a fejezeténél.
 settings-group-container-views = Tárolónézetek
-settings-remember-view = Az utolsó nézet megjegyzése elemtípusonként
-settings-remember-view-tip = A tárolók azon a nézeten nyílnak meg, amelyet az adott típusnál utoljára használt
-settings-remember-view-tip-more =
-    A Könyv, a Rész és a Fejezet több nézetet kínál (a saját oldalát, a teljes
-    kéziratot, a teljes szinopszist). Ha bekapcsolja, minden típus azon a nézeten
-    nyílik meg újra, amelyet legutóbb választott hozzá: ha például egy fejezetet a teljes fejezet
-    nézetre vált, a következő megnyitott fejezet is a teljes fejezetet mutatja. Minden típus a saját nézetét jegyzi meg.
+settings-default-view-hint = Az a nézet, amelyben egy könyv, rész, fejezet vagy mappa első megnyitásakor megnyílik. Ezután mindegyik abban a nézetben nyílik meg újra, amelyben otthagyta.
+settings-default-view-last = Utoljára használt nézet
 settings-group-counting = Szavak számlálása
 settings-counting-auto = Automatikus (nyelv szerint)
 settings-counting-whitespace = Felosztás szóközöknél

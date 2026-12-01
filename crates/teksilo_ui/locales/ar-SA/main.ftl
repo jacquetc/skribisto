@@ -433,13 +433,8 @@ settings-stream-indent-medium = متوسطة
 settings-stream-indent-large = كبيرة
 settings-hint-stream-indent = في الفصل كاملًا والجزء كاملًا والكتاب كاملًا والملخص الكامل، يُزاح كل فصل أكثر من جزئه، وكل مشهد أكثر من فصله.
 settings-group-container-views = طرق عرض الحاويات
-settings-remember-view = تذكّر آخر طريقة عرض لكل نوع من العناصر
-settings-remember-view-tip = فتح الحاوية على آخر طريقة عرض استخدمتها لنوعها
-settings-remember-view-tip-more =
-    يتيح كلٌّ من الكتاب والجزء والفصل عدة طرق عرض (صفحته الخاصة، والمخطوطة
-    الكاملة، والملخص الكامل). عند تفعيل هذا الخيار يُعاد فتح كل نوع على آخر طريقة
-    عرض اخترتها له؛ فإن حوّلت فصلًا إلى «الفصل كاملًا»، يظهر الفصل التالي الذي
-    تفتحه على «الفصل كاملًا» أيضًا. يتذكر كل نوع طريقة عرضه الخاصة.
+settings-default-view-hint = العرض الذي يُفتح عليه الكتاب أو الجزء أو الفصل أو المجلد عند فتحه للمرة الأولى. بعد ذلك، يُعاد فتح كل منها على العرض الذي تركته عليه.
+settings-default-view-last = آخر عرض مستخدم
 settings-group-counting = عدّ الكلمات
 settings-counting-auto = تلقائي (حسب اللغة)
 settings-counting-whitespace = التقسيم عند المسافات

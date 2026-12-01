@@ -456,7 +456,7 @@ fn test_editors_view_model(app_ctx: &Rc<frontend::AppContext>) -> EditorsViewMod
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         ids.clone(),
         crate::models::OpenDocsStore::new(app_ctx.clone()),

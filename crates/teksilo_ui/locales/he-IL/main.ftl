@@ -432,13 +432,8 @@ settings-stream-indent-medium = בינונית
 settings-stream-indent-large = גדולה
 settings-hint-stream-indent = בתצוגות הפרק המלא, החלק המלא, הספר המלא והתקציר המלא, כל פרק מוזח יותר מהחלק שלו, וכל סצנה יותר מהפרק שלה.
 settings-group-container-views = תצוגות של מכלים
-settings-remember-view = לזכור את התצוגה האחרונה לכל סוג פריט
-settings-remember-view-tip = פתיחת מכל בתצוגה שבה השתמשתם לאחרונה עבור הסוג הזה
-settings-remember-view-tip-more =
-    ספר, חלק ופרק מציעים כל אחד כמה תצוגות (העמוד שלו, כתב היד המלא,
-    התקציר המלא). כשהאפשרות פועלת, כל סוג נפתח מחדש בתצוגה שבחרתם
-    עבורו לאחרונה. למשל, אם תעבירו פרק אחד ל"פרק מלא", הפרק הבא שתפתחו
-    יוצג גם הוא כ"פרק מלא". כל סוג זוכר את התצוגה שלו.
+settings-default-view-hint = התצוגה שבה נפתח ספר, חלק, פרק או תיקייה בפעם הראשונה שפותחים אותו. לאחר מכן כל אחד נפתח שוב בתצוגה שבה השארתם אותו.
+settings-default-view-last = התצוגה האחרונה שנעשה בה שימוש
 settings-group-counting = ספירת מילים
 settings-counting-auto = אוטומטית (לפי שפה)
 settings-counting-whitespace = פיצול לפי רווחים

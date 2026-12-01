@@ -763,11 +763,7 @@ mod recommend {
     #[test]
     fn a_created_row_is_titled_for_its_type_not_generically() {
         let mut seen: Vec<String> = Vec::new();
-        for create_type in [
-            CreateType::Note,
-            CreateType::NoteFolder,
-            CreateType::Folder,
-        ] {
+        for create_type in [CreateType::Note, CreateType::NoteFolder, CreateType::Folder] {
             let (outline, binder) = seed();
             outline.add_recommended(None, &rec(create_type, Relation::Child));
             let created = order_of(&outline, binder);
@@ -2174,9 +2170,7 @@ mod in_place {
         let (outline, binder) = seed();
         let item = scene(&outline, binder, 0);
         let mut b = Binder::mount(&outline);
-        let elsewhere = b
-            .tree
-            .add(teksilo::widgets::Button::new(lit!("elsewhere")));
+        let elsewhere = b.tree.add(teksilo::widgets::Button::new(lit!("elsewhere")));
         b.focus_tree();
         outline.begin_rename(key_of(&outline, item));
         b.settle();
@@ -2187,7 +2181,11 @@ mod in_place {
 
         assert_eq!(title(&outline, item), "Dusk");
         assert_eq!(outline.renaming(), None);
-        assert_eq!(b.tree.focused(), Some(elsewhere), "focus stays where it went");
+        assert_eq!(
+            b.tree.focused(),
+            Some(elsewhere),
+            "focus stays where it went"
+        );
     }
 
     /// Enter on an untouched title writes nothing, so it leaves no undo step.
@@ -2238,7 +2236,11 @@ mod in_place {
         b.settle();
         b.press(Key::Backspace);
         b.press(Key::Enter);
-        assert_eq!(title(&outline, chapter), "", "an emptied item title is kept");
+        assert_eq!(
+            title(&outline, chapter),
+            "",
+            "an emptied item title is kept"
+        );
         assert_eq!(
             outline.model.node(&key).and_then(|n| n.fallback_label),
             Some(generated),
@@ -2260,7 +2262,10 @@ mod in_place {
         b.press(Key::Backspace);
         b.press(Key::Enter);
 
-        assert_eq!(outline.node_item(key).map(|(_, name)| name).as_deref(), Some("B"));
+        assert_eq!(
+            outline.node_item(key).map(|(_, name)| name).as_deref(),
+            Some("B")
+        );
         assert_eq!(outline.renaming(), None);
     }
 
@@ -2373,7 +2378,11 @@ mod in_place {
 
         let stack = outline.stack();
         undo_redo_commands::undo(&outline.app_ctx, stack).unwrap();
-        assert_eq!(title(&outline, note), placeholder, "the first undo takes the name back");
+        assert_eq!(
+            title(&outline, note),
+            placeholder,
+            "the first undo takes the name back"
+        );
         undo_redo_commands::undo(&outline.app_ctx, stack).unwrap();
         outline.reload();
         assert!(
@@ -2464,7 +2473,11 @@ mod in_place {
         b.type_text("Mine");
         outline.reload();
         b.settle();
-        assert_eq!(outline.renaming(), Some(key), "a reload that changes nothing keeps it");
+        assert_eq!(
+            outline.renaming(),
+            Some(key),
+            "a reload that changes nothing keeps it"
+        );
         assert_eq!(outline.rename_buffer().get(), "Mine");
         b.field();
 
@@ -2476,9 +2489,20 @@ mod in_place {
         b.settle();
 
         assert_eq!(outline.renaming(), None);
-        assert_eq!(title(&outline, first), "Theirs", "the stale text was not written");
-        assert_eq!(title(&outline, second), "Item/Scene", "nor into another row");
-        assert!(b.focused_field().is_none(), "no field is left holding the keyboard");
+        assert_eq!(
+            title(&outline, first),
+            "Theirs",
+            "the stale text was not written"
+        );
+        assert_eq!(
+            title(&outline, second),
+            "Item/Scene",
+            "nor into another row"
+        );
+        assert!(
+            b.focused_field().is_none(),
+            "no field is left holding the keyboard"
+        );
 
         // The row trashed under the edit.
         outline.begin_rename(key_of(&outline, second));

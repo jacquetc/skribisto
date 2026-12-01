@@ -495,13 +495,8 @@ settings-stream-indent-medium = Middel
 settings-stream-indent-large = Stor
 settings-hint-stream-indent = I Helt kapitel, Hel del, Hel bog og Hel synopsis står hvert kapitel mere indrykket end sin del, og hver scene mere end sit kapitel.
 settings-group-container-views = Visninger af beholdere
-settings-remember-view = Husk den seneste visning for hver elementtype
-settings-remember-view-tip = Åbn en beholder i den visning, du sidst brugte for den type
-settings-remember-view-tip-more =
-    En bog, en del og et kapitel har hver flere visninger (sin egen side, hele
-    manuskriptet, hele synopsen). Slår du dette til, genåbner hver type i den
-    visning, du sidst valgte for den: skifter du f.eks. et kapitel til Helt kapitel,
-    viser det næste kapitel, du åbner, også Helt kapitel. Hver type husker sin egen visning.
+settings-default-view-hint = Visningen, som en bog, en del, et kapitel eller en mappe åbner på første gang, du åbner den. Derefter åbner hver af dem igen på den visning, du forlod den på.
+settings-default-view-last = Sidst brugte visning
 # Goals & Word Count pane
 settings-group-counting = Optælling af ord
 settings-counting-auto = Automatisk (efter sprog)

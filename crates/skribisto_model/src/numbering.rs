@@ -609,7 +609,7 @@ mod tests {
         assert_eq!(map.get(&3), Some(&2));
         // And the chapter pass is not given a scene by any of this.
         let chapters = number_map(&items, NumberingRules::default());
-        assert!(chapters.get(&2).is_none() && chapters.get(&3).is_none());
+        assert!(!chapters.contains_key(&2) && !chapters.contains_key(&3));
     }
 
     /// Notes and other rows inside a chapter neither take an ordinal nor close the chapter.

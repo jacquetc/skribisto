@@ -744,9 +744,8 @@ impl OutlineViewModel {
         }
         if !self.rename.note_mounted() {
             let focused = ctx.focused();
-            let free = focused.is_none()
-                || focused == Some(field)
-                || focused == self.rename.tree_id();
+            let free =
+                focused.is_none() || focused == Some(field) || focused == self.rename.tree_id();
             if !free {
                 self.commit_rename(key);
                 return;

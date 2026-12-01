@@ -514,3 +514,24 @@ fn the_mode_a_theme_reports_is_always_a_legal_value() {
         assert!((spec.check)(&toml::Value::String(mode.to_string())).is_ok());
     }
 }
+
+/// The five "which view does it open on" keys are registered, each defaulting to the
+/// sentinel for "Last view used", and the retired toggle is still known so a settings file
+/// that carries it is not flagged.
+#[test]
+fn the_default_view_keys_are_registered_with_last_as_default() {
+    for key in [
+        crate::DEFAULT_VIEW_BOOK_KEY,
+        crate::DEFAULT_VIEW_PART_KEY,
+        crate::DEFAULT_VIEW_CHAPTER_KEY,
+        crate::DEFAULT_VIEW_NOTE_KEY,
+        crate::DEFAULT_VIEW_FOLDER_KEY,
+    ] {
+        let spec = SETTINGS
+            .iter()
+            .find(|s| s.key == key)
+            .unwrap_or_else(|| panic!("{key} is not registered"));
+        assert_eq!((spec.default)(), toml::Value::String("last".to_string()));
+    }
+    assert!(SETTINGS.iter().any(|s| s.key == crate::REMEMBER_VIEW_KEY));
+}

@@ -427,13 +427,8 @@ settings-stream-indent-medium = Media
 settings-stream-indent-large = Grande
 settings-hint-stream-indent = En Capítulo completo, Parte completa, Libro completo y Sinopsis completa, cada capítulo tiene más sangría que su parte, y cada escena más que su capítulo.
 settings-group-container-views = Vistas de los contenedores
-settings-remember-view = Recordar la última vista de cada tipo de elemento
-settings-remember-view-tip = Abre un contenedor en la última vista que usó para ese tipo
-settings-remember-view-tip-more =
-    Un libro, una parte y un capítulo ofrecen varias vistas cada uno (su propia página, el
-    manuscrito completo, la sinopsis completa). Active esta opción y cada tipo se vuelve a abrir
-    en la última vista que eligió para él: por ejemplo, si cambia un capítulo a Capítulo completo,
-    el siguiente capítulo que abra también mostrará Capítulo completo. Cada tipo recuerda su propia vista.
+settings-default-view-hint = La vista en la que se abre un libro, una parte, un capítulo o una carpeta la primera vez que lo abre. Después, cada uno se reabre en la vista en la que lo dejó.
+settings-default-view-last = Última vista usada
 settings-group-counting = Recuento de palabras
 settings-counting-auto = Automático (por idioma)
 settings-counting-whitespace = Dividir en espacios

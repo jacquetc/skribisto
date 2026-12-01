@@ -428,13 +428,8 @@ settings-stream-indent-medium = Keskisuuri
 settings-stream-indent-large = Suuri
 settings-hint-stream-indent = Näkymissä Koko luku, Koko osa, Koko kirja ja Koko tiivistelmä jokainen luku on sisennetty enemmän kuin sen osa ja jokainen kohtaus enemmän kuin sen luku.
 settings-group-container-views = Säiliöiden näkymät
-settings-remember-view = Muista viimeinen näkymä kullekin kohdetyypille
-settings-remember-view-tip = Avaa säiliö siinä näkymässä, jota käytit viimeksi samantyyppiselle kohteelle
-settings-remember-view-tip-more =
-       Kirjalla, osalla ja luvulla on kullakin useita näkymiä (oma sivu, koko
-       käsikirjoitus, koko tiivistelmä). Kun asetus on päällä, kukin tyyppi avautuu
-       viimeksi sille valitsemaasi näkymään: jos esimerkiksi vaihdat yhden luvun koko luvun
-       näkymään, seuraavaksi avaamasi luku näyttää myös koko luvun. Kukin tyyppi muistaa oman näkymänsä.
+settings-default-view-hint = Näkymä, jossa kirja, osa, luku tai kansio avautuu ensimmäisellä avauskerralla. Sen jälkeen kukin avautuu uudelleen siinä näkymässä, johon sen jätit.
+settings-default-view-last = Viimeksi käytetty näkymä
 settings-group-counting = Sanojen laskeminen
 settings-counting-auto = Automaattinen (kielen mukaan)
 settings-counting-whitespace = Jaa välilyöntien kohdalta

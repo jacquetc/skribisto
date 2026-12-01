@@ -1479,7 +1479,7 @@ mod tests {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &ids,
         );
         Fixture {

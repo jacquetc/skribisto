@@ -507,13 +507,8 @@ settings-stream-indent-medium = Medium
 settings-stream-indent-large = Large
 settings-hint-stream-indent = In Full Chapter, Full Part, Full Book and Full Synopsis, each chapter sits further in than its part, and each scene further in than its chapter.
 settings-group-container-views = Container views
-settings-remember-view = Remember the last view for each item type
-settings-remember-view-tip = Open a container on the view you last used for that type
-settings-remember-view-tip-more =
-    A Book, Part and Chapter each offer several views (its own page, the full
-    manuscript, the full synopsis). Turn this on and each type reopens on the
-    view you last chose for it, e.g. switch one Chapter to Full Chapter and the
-    next Chapter you open shows Full Chapter too. Each type remembers its own view.
+settings-default-view-hint = The view a book, part, chapter or folder opens on the first time you open it. After that, each one reopens on the view you left it on.
+settings-default-view-last = Last view used
 # Goals & Word Count pane
 settings-group-counting = Word counting
 settings-counting-auto = Automatic (by language)

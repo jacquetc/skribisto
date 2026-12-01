@@ -441,13 +441,8 @@ settings-stream-indent-medium = Średnie
 settings-stream-indent-large = Duże
 settings-hint-stream-indent = W widokach Pełny rozdział, Pełna część, Pełna książka i Pełne streszczenie każdy rozdział jest wcięty głębiej niż jego część, a każda scena głębiej niż jej rozdział.
 settings-group-container-views = Widoki kontenerów
-settings-remember-view = Zapamiętaj ostatni widok dla każdego typu elementu
-settings-remember-view-tip = Otwieraj kontener w widoku ostatnio używanym dla danego typu
-settings-remember-view-tip-more =
-    Książka, część i rozdział mają po kilka widoków (własną stronę, pełny
-    rękopis, pełne streszczenie). Po włączeniu tej opcji każdy typ otwiera się
-    w widoku, który ostatnio dla niego wybrano: np. gdy przełączysz jeden rozdział na „Pełny rozdział”,
-    następny otwarty rozdział również pokaże „Pełny rozdział”. Każdy typ pamięta własny widok.
+settings-default-view-hint = Widok, w którym książka, część, rozdział lub folder otwiera się przy pierwszym otwarciu. Potem każdy z nich otwiera się w widoku, w którym go zostawiono.
+settings-default-view-last = Ostatnio używany widok
 settings-group-counting = Liczenie słów
 settings-counting-auto = Automatyczne (według języka)
 settings-counting-whitespace = Dziel na spacjach

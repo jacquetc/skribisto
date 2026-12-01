@@ -315,7 +315,7 @@ mod tests {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            EditorViewMemory::detached(true),
+            EditorViewMemory::detached(),
             &AppIds::new(),
         )
     }

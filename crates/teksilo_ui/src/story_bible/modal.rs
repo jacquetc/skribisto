@@ -773,7 +773,7 @@ mod tests {
             crate::shared::CaretHighlightSettings::off(),
             crate::shared::CaretDimSettings::off(),
             Signal::new(crate::stream::StreamIndent::default()),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             crate::settings::CorkboardDefaults::detached(),
             f.ids.clone(),
             docs,

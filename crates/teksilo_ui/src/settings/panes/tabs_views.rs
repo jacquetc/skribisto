@@ -9,12 +9,44 @@
 //! it does as you type, and these two are about how the window manages what is open.
 
 use teksilo::widgets::tooltip::TooltipContent;
-use teksilo::widgets::{Segment, SegmentedControl};
+use teksilo::widgets::{ComboBox, Segment, SegmentedControl};
 
 use crate::shared::TabLimit;
 
 #[allow(unused_imports)]
 use super::super::*;
+use crate::DEFAULT_VIEW_LAST;
+
+/// The container type a row of "Container views" is for, named as the binder names it.
+fn view_slot_label(slot: ViewSlot) -> LocalizedString {
+    match slot {
+        ViewSlot::Book => tr!(create_book()),
+        ViewSlot::Part => tr!(create_part()),
+        ViewSlot::Chapter => tr!(create_chapter()),
+        ViewSlot::Note => tr!(create_note_folder()),
+        ViewSlot::Folder => tr!(create_folder()),
+    }
+}
+
+/// What a type's choice offers: "last", then every view its bar can show, in bar order.
+pub(in crate::settings) fn default_view_choices(slot: ViewSlot) -> Vec<String> {
+    std::iter::once(DEFAULT_VIEW_LAST.to_string())
+        .chain(slot.views().into_iter().map(|v| v.id))
+        .collect()
+}
+
+/// The label of one choice: the sentinel's own, or the label the bar gives the view.
+fn default_view_label(slot: ViewSlot, id: &str) -> LocalizedString {
+    if id == DEFAULT_VIEW_LAST {
+        return tr!(settings_default_view_last());
+    }
+    match slot.views().into_iter().find(|v| v.id == id) {
+        Some(view) => (view.label)(),
+        // A view that is no longer offered (an extension that was removed): its id is
+        // the one honest name left.
+        None => lit!(id.to_string()),
+    }
+}
 
 /// Display name for each tab limit.
 fn tab_limit_label(limit: TabLimit) -> LocalizedString {
@@ -87,18 +119,19 @@ pub(in crate::settings) fn tabs_views_pane(
         .line(field_label(tr!(settings_tab_limit())), tab_limit_control)
         .full_width(hint(tr!(settings_hint_tab_limit())))
         .full_width(group(tr!(settings_group_container_views())))
-        .line(
-            field_label(tr!(settings_remember_view())),
-            Toggle::new(vm.remember_view())
-                .labelled_externally()
-                .rich_tooltip_content(
-                    TooltipContent::new(
-                        "settings.remember_view",
-                        tr!(settings_remember_view_tip()),
-                    )
-                    .with_more(tr!(settings_remember_view_tip_more())),
-                ),
-        );
+        .full_width(hint(tr!(settings_default_view_hint())));
+    // One choice per type of container, each offering "Last view used" and then the
+    // views that type's bar can show, taken from the list the bars are built from.
+    let form = ViewSlot::ALL.into_iter().fold(form, |form, slot| {
+        form.line(
+            field_label(view_slot_label(slot)),
+            ComboBox::from_items(
+                default_view_choices(slot),
+                vm.default_view(slot),
+                move |id: &String| default_view_label(slot, id),
+            ),
+        )
+    });
 
     pane_frame(crumbs.of(Pane::TabsViews), form)
 }
@@ -154,5 +187,31 @@ mod tests {
         limit.set(TabLimit::All); // as Reset to defaults does
         assert_eq!(index.get(), 2, "the control must follow the setting");
         drop(tree);
+    }
+
+    /// Each type's choice starts with "Last view used" as a real item, then lists the
+    /// views of its bar, from the one list the bars are built from.
+    #[test]
+    fn each_choice_offers_last_view_used_then_the_bar_views_in_order() {
+        for slot in ViewSlot::ALL {
+            let choices = default_view_choices(slot);
+            assert_eq!(choices[0], DEFAULT_VIEW_LAST, "{slot:?}");
+            let bar: Vec<String> = slot.views().into_iter().map(|v| v.id).collect();
+            assert_eq!(&choices[1..], bar.as_slice(), "{slot:?}");
+            assert!(
+                default_view_label(slot, DEFAULT_VIEW_LAST).resolve_now() != DEFAULT_VIEW_LAST,
+                "the sentinel is shown by its label, never as the raw word"
+            );
+        }
+    }
+
+    /// A choice made for an extension's view the app no longer offers is shown by its id
+    /// rather than as a blank.
+    #[test]
+    fn a_choice_no_longer_offered_is_shown_by_its_id() {
+        assert_eq!(
+            default_view_label(ViewSlot::Book, "ext.gone").resolve_now(),
+            "ext.gone"
+        );
     }
 }

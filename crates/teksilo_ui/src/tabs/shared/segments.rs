@@ -46,7 +46,7 @@ use std::rc::Rc;
 use teksilo::prelude::*;
 use teksilo::widgets::SegmentId;
 
-use frontend::common::entities::BinderItemSubRole;
+use frontend::common::entities::{BinderItemRole, BinderItemSubRole};
 
 use crate::tabs::ContentTab;
 
@@ -240,6 +240,103 @@ impl Drop for ContainerSegmentHandle {
         let _ = EXTENSION_SEGMENTS.try_with(|reg| {
             reg.borrow_mut().retain(|r| r.namespace != self.namespace);
         });
+    }
+}
+
+/// One view a container's bar can show: its persisted id and its label.
+#[derive(Clone)]
+pub struct BarView {
+    pub id: String,
+    pub label: crate::docks::LabelFn,
+}
+
+/// Every view the bar of a `(role, sub_role)` container can show, in bar order, with the
+/// label the bar gives it. Empty for a type with no bar of this kind (a scene, a heading,
+/// a single note, whose own three-segment bar has its own remembered slot and no choice
+/// in Settings).
+///
+/// **The one list the bars and Settings share.** The panes (`folder_segmented`,
+/// `folder_synopsis_with_overview`, `folder_synopsis_with_resources`) take their segment
+/// ids, their order and their labels from here and only add each view's body, and the
+/// "Open on" choice in Settings ▸ Tabs & views lists the same rows. So the two cannot
+/// disagree. It lists every view the type *can* show: a chip a given item hides is still
+/// here, and an item whose bar lacks the chosen one opens on its first view.
+/// Segments registered through [`register_container_segment`] are included, in the place
+/// the bar puts them.
+pub fn bar_views(role: &BinderItemRole, sub_role: &BinderItemSubRole) -> Vec<BarView> {
+    use BinderItemSubRole::*;
+    fn view(id: &str, label: impl Fn() -> LocalizedString + 'static) -> BarView {
+        BarView {
+            id: id.to_string(),
+            label: Rc::new(label),
+        }
+    }
+    let registered = |sub_role: &BinderItemSubRole| {
+        registered_for(sub_role)
+            .into_iter()
+            .map(|spec| BarView {
+                id: spec.id,
+                label: spec.label,
+            })
+            .collect::<Vec<_>>()
+    };
+    // The five manuscript views every manuscript container shares, around the
+    // container's own extras and the registered ones.
+    let manuscript =
+        |own: BarView, full: BarView, extras: Vec<BarView>, sub_role: &BinderItemSubRole| {
+            let mut v = vec![own, full, view(SEG_SYNOPSIS, || tr!(full_synopsis()))];
+            v.extend(extras);
+            v.push(view(SEG_RESOURCES, || tr!(resources_title())));
+            v.extend(registered(sub_role));
+            v.push(view(SEG_CORKBOARD, || tr!(corkboard())));
+            v.push(view(SEG_OVERVIEW, || tr!(overview())));
+            v
+        };
+    if *role == BinderItemRole::Item {
+        return Vec::new();
+    }
+    match sub_role {
+        Book => manuscript(
+            view(SEG_OWN, || tr!(segment_book())),
+            view(SEG_MANUSCRIPT, || tr!(full_book())),
+            vec![
+                view(SEG_PACE, || tr!(segment_pace())),
+                view(SEG_ANALYSIS, || tr!(analysis_segment())),
+            ],
+            sub_role,
+        ),
+        Part => manuscript(
+            view(SEG_OWN, || tr!(segment_part())),
+            view(SEG_MANUSCRIPT, || tr!(full_part())),
+            Vec::new(),
+            sub_role,
+        ),
+        ChapterScene => manuscript(
+            view(SEG_OWN, || tr!(segment_chapter())),
+            view(SEG_MANUSCRIPT, || tr!(full_chapter())),
+            Vec::new(),
+            sub_role,
+        ),
+        Note | Paratext => {
+            let mut v = vec![view(SEG_NOTES, || tr!(segment_notes()))];
+            // A notes folder only: a paratext folder is neither a story bible nor a
+            // place to file pictures.
+            if *sub_role == Note {
+                v.push(view(SEG_STORY_BIBLE, || tr!(segment_story_bible())));
+                v.push(view(SEG_GALLERY, || tr!(segment_gallery())));
+            }
+            v.push(view(SEG_RESOURCES, || tr!(resources_title())));
+            v.extend(registered(sub_role));
+            v.push(view(SEG_OVERVIEW, || tr!(overview())));
+            v
+        }
+        // A plain folder: its own page, then its Resources. Registered segments are
+        // not offered here (see `folder_synopsis_with_resources`).
+        None if *role == BinderItemRole::Folder => vec![
+            view(SEG_OWN, || tr!(segment_folder())),
+            view(SEG_RESOURCES, || tr!(resources_title())),
+        ],
+        _ => Vec::new(),
     }
 }
 

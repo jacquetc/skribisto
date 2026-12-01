@@ -13,5 +13,5 @@ use teksilo::prelude::*;
 use super::{ContentTab, shared};
 
 pub fn render(tab: &ContentTab) -> Box<dyn Widget> {
-    shared::folder_segmented(tab, tr!(segment_part()), tr!(full_part()), vec![])
+    shared::folder_segmented(tab, vec![])
 }

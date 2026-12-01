@@ -115,7 +115,7 @@ fn open_tab(
         Signal::new(700.0),
         Signal::new(true),
         typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &project.ids,
     )
 }

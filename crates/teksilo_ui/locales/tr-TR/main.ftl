@@ -427,13 +427,8 @@ settings-stream-indent-medium = Orta
 settings-stream-indent-large = Büyük
 settings-hint-stream-indent = Tüm bölüm, Tüm kısım, Tüm kitap ve Tüm özet görünümlerinde her bölüm kendi kısmından, her sahne de kendi bölümünden daha içeride yer alır.
 settings-group-container-views = Kapsayıcı görünümleri
-settings-remember-view = Her öğe türü için son görünümü hatırla
-settings-remember-view-tip = Bir kapsayıcıyı, o tür için en son kullandığınız görünümde açar
-settings-remember-view-tip-more =
-    Kitap, Kısım ve Bölüm birkaç görünüm sunar (kendi sayfası, tüm el yazması,
-    tüm özet). Bunu açtığınızda her tür, onun için en son seçtiğiniz görünümde
-    yeniden açılır: örneğin bir Bölüm'ü Tüm bölüm görünümüne geçirirseniz açtığınız
-    sonraki Bölüm de Tüm bölüm olarak açılır. Her tür kendi görünümünü hatırlar.
+settings-default-view-hint = Bir kitabın, kısmın, bölümün veya klasörün ilk açıldığında göründüğü görünüm. Bundan sonra her biri, bıraktığınız görünümde yeniden açılır.
+settings-default-view-last = Son kullanılan görünüm
 settings-group-counting = Sözcük sayımı
 settings-counting-auto = Otomatik (dile göre)
 settings-counting-whitespace = Boşluklardan böl

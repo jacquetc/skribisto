@@ -107,7 +107,8 @@ impl ChooseModel {
                     part_resets_chapter: g.work.part_resets_chapter,
                 }),
         );
-        let work_langs = skribisto_model::language::parse_legacy_list(&g.work.dict_language.join(" "));
+        let work_langs =
+            skribisto_model::language::parse_legacy_list(&g.work.dict_language.join(" "));
         let discoverable = skribisto_model::story_bible::discoverable_tag_ids(
             g.tags.iter().map(|t| (t.id, t.discoverable)),
         );

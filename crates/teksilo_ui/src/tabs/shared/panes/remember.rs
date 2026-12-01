@@ -96,6 +96,16 @@ impl RememberSegment {
         {
             tab.segment.set(Some(*key));
         }
+        // A view the type was asked to open on that this bar does not have: a choice made
+        // in Settings for an extension view that is gone, or Story bible on a paratext
+        // folder, which shares a notes folder's choice. The bar opens on its first view,
+        // exactly as it does with nothing chosen; left as it is, the selection would name a
+        // chip that does not exist.
+        if let Some(sel) = tab.segment.get()
+            && !keys.contains(&sel)
+        {
+            tab.segment.set(keys.first().copied());
+        }
         // What a capture writes down. Seeded here as well as kept up to date by the
         // effect below, because `ctx.effect` fires only on a *change*: a tab the
         // writer never switches would otherwise report nothing at all.
@@ -369,7 +379,7 @@ mod tests {
     #[test]
     fn a_seeded_segment_wins_over_the_remembered_view() {
         let ctx = Rc::new(AppContext::new());
-        let tab = container_tab(&ctx, EditorViewMemory::detached(true), 1);
+        let tab = container_tab(&ctx, EditorViewMemory::detached(), 1);
         // Precondition: with no seed yet, `ContentTab::new` opened on the per-type
         // memory's own page.
         assert_eq!(
@@ -393,7 +403,7 @@ mod tests {
     #[test]
     fn an_unresolvable_seed_falls_back_to_the_remembered_view() {
         let ctx = Rc::new(AppContext::new());
-        let tab = container_tab(&ctx, EditorViewMemory::detached(true), 1);
+        let tab = container_tab(&ctx, EditorViewMemory::detached(), 1);
         assert_eq!(
             tab.segment.get(),
             Some(segments::segment_id(segments::SEG_OWN)),
@@ -416,7 +426,7 @@ mod tests {
     #[test]
     fn the_seed_is_consumed_once() {
         let ctx = Rc::new(AppContext::new());
-        let tab = container_tab(&ctx, EditorViewMemory::detached(true), 1);
+        let tab = container_tab(&ctx, EditorViewMemory::detached(), 1);
         tab.seed_segment(segments::SEG_SYNOPSIS);
         let _tree1 = mount_remember(&tab);
         assert_eq!(
@@ -443,7 +453,7 @@ mod tests {
     #[test]
     fn segment_shown_reports_the_initial_segment_before_any_switch() {
         let ctx = Rc::new(AppContext::new());
-        let tab = container_tab(&ctx, EditorViewMemory::detached(true), 1);
+        let tab = container_tab(&ctx, EditorViewMemory::detached(), 1);
         assert_eq!(
             tab.segment_shown(),
             "",
@@ -466,7 +476,7 @@ mod tests {
     #[test]
     fn a_writer_switch_stands_down_an_unconsumed_focus_request() {
         let ctx = Rc::new(AppContext::new());
-        let tab = container_tab(&ctx, EditorViewMemory::detached(true), 1);
+        let tab = container_tab(&ctx, EditorViewMemory::detached(), 1);
         let _tree = mount_remember(&tab);
         tab.request_focus();
         assert!(
@@ -488,7 +498,7 @@ mod tests {
     #[test]
     fn a_writer_switch_still_persists_into_the_per_type_memory() {
         let ctx = Rc::new(AppContext::new());
-        let mem = EditorViewMemory::detached(true);
+        let mem = EditorViewMemory::detached();
         let tab = container_tab(&ctx, mem.clone(), 1);
         let _tree = mount_remember(&tab);
         tab.segment
@@ -497,6 +507,63 @@ mod tests {
             mem.initial(&BinderItemRole::Folder, &BinderItemSubRole::ChapterScene),
             Some(segments::segment_id(segments::SEG_SYNOPSIS)),
             "a container's switch must still be remembered per type"
+        );
+    }
+
+    /// A never-opened chapter opens on the view Settings chose for chapters, and an item
+    /// with a view of its own (the per-item roster seeds it) keeps that one.
+    #[test]
+    fn a_chosen_default_view_applies_to_a_new_item_and_never_over_its_own() {
+        let ctx = Rc::new(AppContext::new());
+        let mem = EditorViewMemory::detached();
+        mem.default_view(crate::settings::ViewSlot::Chapter)
+            .set(Some(segments::SEG_SYNOPSIS.to_string()));
+        // The last view recorded is another one: the choice outranks it.
+        mem.remember(
+            &BinderItemRole::Folder,
+            &BinderItemSubRole::ChapterScene,
+            segments::SEG_OWN,
+        );
+
+        let fresh = container_tab(&ctx, mem.clone(), 1);
+        let _fresh_tree = mount_remember(&fresh);
+        assert_eq!(
+            fresh.segment.get(),
+            Some(segments::segment_id(segments::SEG_SYNOPSIS)),
+            "a chapter opened for the first time opens on the chosen view"
+        );
+
+        let known = container_tab(&ctx, mem, 2);
+        known.seed_segment(segments::SEG_MANUSCRIPT);
+        let _known_tree = mount_remember(&known);
+        assert_eq!(
+            known.segment.get(),
+            Some(segments::segment_id(segments::SEG_MANUSCRIPT)),
+            "a chapter with a view of its own keeps it"
+        );
+    }
+
+    /// A chosen view this bar does not have opens on the bar's first view, and does not
+    /// leave the selection naming a chip that is not there.
+    #[test]
+    fn a_chosen_view_the_bar_lacks_opens_on_the_first_view() {
+        let ctx = Rc::new(AppContext::new());
+        let mem = EditorViewMemory::detached();
+        mem.default_view(crate::settings::ViewSlot::Chapter)
+            .set(Some("ext.gone".to_string()));
+        let tab = container_tab(&ctx, mem.clone(), 1);
+        let _tree = mount_remember(&tab);
+        assert_eq!(
+            tab.segment.get(),
+            Some(segments::segment_id(segments::SEG_OWN)),
+            "the first segment of the bar"
+        );
+        // And the choice itself is left as the writer set it.
+        assert_eq!(
+            mem.default_view(crate::settings::ViewSlot::Chapter)
+                .get()
+                .as_deref(),
+            Some("ext.gone")
         );
     }
 }

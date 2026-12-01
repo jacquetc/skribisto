@@ -165,11 +165,8 @@ impl TrashViewModel {
             .get()
             .map(|work_id| crate::models::work_language_tags(&self.app_ctx, work_id))
             .unwrap_or_default();
-        let fallback = crate::models::fallback_label_for(
-            &it,
-            &crate::models::WorkNumbers::default(),
-            &langs,
-        );
+        let fallback =
+            crate::models::fallback_label_for(&it, &crate::models::WorkNumbers::default(), &langs);
         crate::models::label_and_badge(&it.title, fallback.as_deref(), None).0
     }
 

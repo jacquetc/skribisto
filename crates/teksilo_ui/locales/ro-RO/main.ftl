@@ -500,14 +500,8 @@ settings-stream-indent-medium = Medie
 settings-stream-indent-large = Mare
 settings-hint-stream-indent = În Capitolul complet, Partea completă, Cartea completă și Sinopsisul complet, fiecare capitol este indentat mai mult decât partea sa, iar fiecare scenă mai mult decât capitolul ei.
 settings-group-container-views = Vizualizările containerelor
-settings-remember-view = Ține minte ultima vizualizare pentru fiecare tip de element
-settings-remember-view-tip = Deschide un container în vizualizarea folosită ultima dată pentru acel tip
-settings-remember-view-tip-more =
-       O carte, o parte și un capitol oferă fiecare mai multe vizualizări (pagina proprie,
-       manuscrisul complet, sinopsisul complet). Dacă activați opțiunea, fiecare tip se
-       redeschide în vizualizarea aleasă ultima dată: de exemplu, treceți un capitol pe
-       „Capitolul complet” și următorul capitol pe care îl deschideți arată tot „Capitolul complet”.
-       Fiecare tip își ține minte propria vizualizare.
+settings-default-view-hint = Vizualizarea în care se deschide o carte, o parte, un capitol sau un dosar prima dată când îl deschideți. După aceea, fiecare se redeschide în vizualizarea în care l-ați lăsat.
+settings-default-view-last = Ultima vizualizare folosită
 # Goals & Word Count pane
 settings-group-counting = Numărarea cuvintelor
 settings-counting-auto = Automat (după limbă)

@@ -77,7 +77,7 @@ fn every_combination_builds_and_lays_out() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         // Prose tabs carry a kind + a main editor; every other combination has
@@ -144,7 +144,7 @@ fn every_tab_body_is_the_page_not_the_fields() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         assert_eq!(
@@ -209,7 +209,7 @@ fn no_text_on_the_page_is_in_the_interface_colours() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         tree.add_boxed(tab_pane(&tab));
@@ -288,7 +288,7 @@ fn only_the_headed_combinations_offer_an_epigraph() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         let expected = headed.iter().any(|(r, s)| r == &role && s == &sub_role);
@@ -340,7 +340,7 @@ fn part_with_an_epigraph() -> (WidgetTree, WidgetId, ContentTab) {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let mut tree = crate::test_support::tree_with_events(&ctx);
@@ -422,7 +422,7 @@ fn the_synopsis_above_the_text_folds_away() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let mut tree = crate::test_support::tree_with_events(&ctx);
@@ -494,7 +494,7 @@ fn the_epigraph_and_synopsis_headers_line_up() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let mut tree = crate::test_support::tree_with_events(&ctx);
@@ -543,7 +543,7 @@ fn the_epigraph_box_opens_only_when_there_is_something_in_it() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     assert!(
@@ -566,7 +566,7 @@ fn the_epigraph_box_opens_only_when_there_is_something_in_it() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     assert!(
@@ -591,7 +591,7 @@ fn a_trashed_tab_shows_the_restore_banner() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.open_doc.trashed.set(true);
@@ -627,7 +627,7 @@ fn segmented_containers_lay_out_their_bar() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         let mut tree = crate::test_support::tree_with_events(&ctx);
@@ -660,7 +660,7 @@ fn a_notes_folder_lays_out_its_two_segment_bar() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let mut tree = WidgetTree::new();
@@ -694,7 +694,7 @@ fn every_folder_has_a_resources_segment_under_a_bar() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         )
     };
@@ -760,7 +760,7 @@ fn the_overview_view_model_matches_the_model_gate() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         assert_eq!(
@@ -798,7 +798,7 @@ fn the_overview_segment_mounts_a_table() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         tab.segment
@@ -847,7 +847,7 @@ fn only_the_book_mounts_an_analysis_segment() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     // The Analysis segment, by id. This line previously read `set(4)` — and my first
@@ -890,7 +890,7 @@ fn only_the_book_mounts_an_analysis_segment() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     assert!(part.analysis().is_none(), "only a Book is analysed for now");
@@ -917,7 +917,7 @@ fn the_overview_shows_tag_dots_for_tagged_rows_only() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     // Addressed by id: what used to be "index 6" is just the Overview segment now,
@@ -1006,7 +1006,7 @@ fn f2_opens_the_editor_on_the_focused_cell() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment
@@ -1086,7 +1086,7 @@ fn renaming_an_overview_row_mounts_a_cell_editor() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment
@@ -1155,7 +1155,7 @@ fn only_a_book_has_the_extra_book_only_segments() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         let mut tree = crate::test_support::tree_with_events(&ctx);
@@ -1204,7 +1204,7 @@ fn the_corkboard_segment_mounts_a_grid() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         assert!(
@@ -1441,7 +1441,7 @@ fn a_realized_card_lays_out_with_its_dead_zone_wrappers() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment
@@ -1489,7 +1489,7 @@ fn a_note_folder_has_no_corkboard() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     assert!(
@@ -1518,7 +1518,7 @@ fn a_tab_without_a_corkboard_captures_and_seeds_nothing() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     assert!(tab.capture_corkboard_state().is_none());
@@ -1543,7 +1543,7 @@ fn an_untouched_corkboard_captures_no_state() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     assert!(
@@ -1565,7 +1565,7 @@ fn switching_a_container_view_persists_and_a_new_tab_inherits() {
     use BinderItemRole::*;
     use BinderItemSubRole::*;
     let ctx = Rc::new(AppContext::new());
-    let mem = crate::settings::EditorViewMemory::detached(true);
+    let mem = crate::settings::EditorViewMemory::detached();
     let open = |id: u64| {
         tab_for(
             &ctx,
@@ -1648,7 +1648,7 @@ fn same_type_tabs_share_one_last_view_and_the_last_switch_wins() {
     use BinderItemRole::*;
     use BinderItemSubRole::*;
     let ctx = Rc::new(AppContext::new());
-    let mem = crate::settings::EditorViewMemory::detached(true);
+    let mem = crate::settings::EditorViewMemory::detached();
     let open = |id: u64| {
         tab_for(
             &ctx,
@@ -1799,7 +1799,7 @@ fn page_for(
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         crate::settings::TreeExpansionViewModel::new(
             ctx.clone(),
@@ -2046,7 +2046,7 @@ fn scene_page_max_scroll(typewriter: crate::shared::TypewriterSettings) -> (f32,
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         crate::settings::TreeExpansionViewModel::new(
             ctx.clone(),
@@ -2235,7 +2235,7 @@ fn tab_for_loads_allowed_fields() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         )
     };
@@ -2276,7 +2276,7 @@ fn a_tabs_editors_share_one_fade_page_and_two_tabs_do_not() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         )
     };
@@ -2319,7 +2319,7 @@ fn a_tab_publishes_the_backend_handles_it_was_built_with() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &ids,
     );
 
@@ -2395,7 +2395,7 @@ fn a_window_narrower_than_the_column_does_not_overflow() {
             Signal::new(CAP),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         // A real text backend is required for a faithful narrow-window
@@ -2439,7 +2439,7 @@ fn the_writing_column_shrinks_no_further_than_its_floor() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let mut tree = WidgetTree::new();
@@ -2503,7 +2503,7 @@ fn side_scene_editors(width: f32, collapsed: bool) -> Vec<teksilo::prelude::Rect
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.synopsis_placement
@@ -2619,7 +2619,7 @@ fn folding_the_side_column_leaves_the_divider_as_the_way_back() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.synopsis_placement
@@ -2739,7 +2739,7 @@ fn only_a_real_drag_persists_the_synopsis_column_width() {
         Signal::new(700.0),
         show.clone(),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.synopsis_placement
@@ -2805,7 +2805,7 @@ fn a_synopsis_session_sleeps_unless_a_mounted_view_is_showing_it() {
         Signal::new(700.0),
         show.clone(),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let doc = tab.open_doc.clone();
@@ -2859,7 +2859,7 @@ fn two_views_of_one_document_count_as_one_awake_synopsis() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let doc = tab.open_doc.clone();
@@ -2898,7 +2898,7 @@ fn a_new_tabs_side_divider_starts_hidden_and_weightless() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let m = &tab.side_splitter;
@@ -2954,7 +2954,7 @@ fn hiding_the_synopsis_pane_reclaims_its_height() {
             Signal::new(700.0),
             Signal::new(show),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         let mut tree = WidgetTree::new();
@@ -3053,7 +3053,7 @@ fn committing_a_title_reaches_both_of_its_homes() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let title = tab.title().expect("a chapter folder has a title field");
@@ -3158,7 +3158,7 @@ fn the_details_segment_creates_a_tag_against_the_tabs_own_work() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &ids,
     );
 
@@ -3261,7 +3261,7 @@ fn a_segment_registered_for_a_note_folder_appears_on_its_bar() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     // Selected before the tab is built: `Switcher` mounts only the child whose
@@ -3306,7 +3306,7 @@ fn prose_kind_distinguishes_scene_from_note() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         )
     };
@@ -3365,7 +3365,7 @@ fn distraction_free_overrides_prose_kind_typography_while_active() {
             crate::shared::CaretHighlightSettings::off(),
             crate::shared::CaretDimSettings::off(),
             Signal::new(crate::stream::StreamIndent::default()),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             crate::settings::CorkboardDefaults::detached(),
             crate::settings::TreeExpansionViewModel::new(
                 ctx.clone(),
@@ -3474,7 +3474,7 @@ fn a_stream_lane_marks_every_row_on_its_own_slice() {
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         crate::settings::TreeExpansionViewModel::new(
             ctx.clone(),
@@ -3580,7 +3580,7 @@ fn the_manuscript_stream_follows_the_tabs_main_typography_and_column() {
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         crate::settings::TreeExpansionViewModel::new(
             ctx.clone(),
@@ -3659,7 +3659,7 @@ fn reading_a_full_book_as_exported_hides_the_working_chrome() {
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         crate::settings::TreeExpansionViewModel::new(
             ctx.clone(),
@@ -3751,7 +3751,7 @@ fn container_tab(ctx: &Rc<AppContext>, sub_role: BinderItemSubRole) -> ContentTa
         crate::shared::CaretHighlightSettings::off(),
         crate::shared::CaretDimSettings::off(),
         Signal::new(crate::stream::StreamIndent::default()),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         crate::settings::CorkboardDefaults::detached(),
         crate::settings::TreeExpansionViewModel::new(
             ctx.clone(),
@@ -4146,7 +4146,7 @@ fn mounted_scene(paragraphs: usize) -> (ContentTab, WidgetTree, WidgetId) {
         Signal::new(700.0),
         Signal::new(false),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let text = "The rain kept on.\n".repeat(paragraphs);
@@ -4239,7 +4239,7 @@ fn building_a_tabs_pages_publishes_no_editor_until_one_is_mounted() {
         Signal::new(700.0),
         Signal::new(false),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
 
@@ -4279,7 +4279,7 @@ fn a_heading_tabs_editor_port_is_its_synopsis() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         tab.synopsis()
@@ -4330,7 +4330,7 @@ fn a_synopsis_only_folders_editor_port_is_its_synopsis() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         tab.synopsis()
@@ -4393,7 +4393,7 @@ fn a_scene_tabs_editor_port_is_its_prose_not_its_synopsis_box() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.main()
@@ -4450,7 +4450,7 @@ fn a_chapter_folders_editor_port_is_its_own_prose_not_its_synopsis() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.main()
@@ -4508,7 +4508,7 @@ fn placeholder_tabs_publish_no_editor_port() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         let mut tree = WidgetTree::new();
@@ -4569,7 +4569,7 @@ fn a_container_tabs_page_scroll_port_follows_the_visible_segment() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment
@@ -4730,7 +4730,7 @@ fn a_seeded_caret_reaches_the_editor_and_the_live_one_comes_back() {
         Signal::new(700.0),
         Signal::new(false),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.main()
@@ -4942,7 +4942,7 @@ fn rebuilding_a_pane_carries_the_caret_over() {
         Signal::new(700.0),
         Signal::new(false),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.main()
@@ -5593,7 +5593,7 @@ fn a_streams_find_banner_searches_every_row_of_the_page() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &ids,
     );
 
@@ -5711,7 +5711,7 @@ fn a_chapter_folders_own_page_carries_the_banner_ctrl_f_opens() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment.set(Some(own));
@@ -5748,7 +5748,7 @@ fn a_chapter_folders_own_page_carries_the_banner_ctrl_f_opens() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     book.segment.set(Some(own));
@@ -5779,7 +5779,7 @@ fn the_replace_row_fits_the_pane_and_names_preserve_case_where_it_fits() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let find = tab
@@ -5840,7 +5840,7 @@ fn shift_enter_in_the_find_bar_goes_to_the_previous_match() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let prose = "one two one two one two one";
@@ -5948,7 +5948,7 @@ fn alt_a_in_the_find_bar_replaces_every_match() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     let prose = "one two one two one";
@@ -6071,7 +6071,7 @@ fn escape_cancels_an_open_overview_cell_editor() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment
@@ -6229,7 +6229,7 @@ fn overview_with_open_label_editor() -> (
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &AppIds::new(),
     );
     tab.segment
@@ -6651,7 +6651,7 @@ fn only_a_books_own_page_carries_the_cover_block() {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &AppIds::new(),
         );
         let mut tree = crate::test_support::tree_with_events(&ctx);
@@ -6721,7 +6721,7 @@ fn the_details_page_reads_the_entry_as_it_is_when_first_shown() {
         Signal::new(700.0),
         Signal::new(true),
         test_typography(),
-        crate::settings::EditorViewMemory::detached(false),
+        crate::settings::EditorViewMemory::detached(),
         &ids,
     );
     let sections = |pane: Box<dyn Widget>| {

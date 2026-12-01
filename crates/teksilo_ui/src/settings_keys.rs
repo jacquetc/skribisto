@@ -480,12 +480,26 @@ pub const SYNOPSIS_FOLDED_DEFAULT: bool = false;
 /// an epigraph already written stays in the project and in every export.
 pub const SHOW_EPIGRAPHS_KEY: &str = "editor.show_epigraphs";
 pub const SHOW_EPIGRAPHS_DEFAULT: bool = true;
-/// Remember, per container item type (Book / Part / Chapter), the last
-/// `SegmentedControl` view used — so opening a new chapter lands on the same view
-/// (e.g. Full Chapter) as the last chapter. The per-type indices live under
-/// `editor.last_view.*` (see [`crate::settings::EditorViewMemory`]).
+/// **Retired.** The old "Remember the last view for each item type" toggle. Read once at
+/// startup by `EditorViewMemory::new`, which converts a stored `false` into the
+/// `editor.default_view.*` choices below and writes `true` back; nothing else reads it. The
+/// key stays registered so a settings file still carrying it is recognised, not flagged
+/// unknown.
 pub const REMEMBER_VIEW_KEY: &str = "editor.remember_view";
 pub const REMEMBER_VIEW_DEFAULT: bool = true;
+/// The sentinel the `editor.default_view.*` settings hold for "Last view used": open on
+/// the view the type was last left on (`editor.last_view.*`). Any other value is a
+/// segment id.
+pub const DEFAULT_VIEW_LAST: &str = "last";
+/// The view a Book / Part / Chapter / notes folder / plain folder opens on the first time
+/// it is opened: [`DEFAULT_VIEW_LAST`] or a segment id. An item with a view of its own
+/// (remembered per item in `workspace.toml`) keeps it. See
+/// [`crate::settings::EditorViewMemory`].
+pub const DEFAULT_VIEW_BOOK_KEY: &str = "editor.default_view.book";
+pub const DEFAULT_VIEW_PART_KEY: &str = "editor.default_view.part";
+pub const DEFAULT_VIEW_CHAPTER_KEY: &str = "editor.default_view.chapter";
+pub const DEFAULT_VIEW_NOTE_KEY: &str = "editor.default_view.note";
+pub const DEFAULT_VIEW_FOLDER_KEY: &str = "editor.default_view.folder";
 /// Keep the caret line pinned at a fixed height while typing.
 pub const TYPEWRITER_KEY: &str = "editor.typewriter_scroll";
 pub const TYPEWRITER_DEFAULT: bool = true;
@@ -1049,7 +1063,49 @@ pub static SETTINGS: &[SettingSpec] = &[
         ty: "bool",
         default: || val(crate::REMEMBER_VIEW_DEFAULT),
         check: check::<bool>,
-        doc: "Reopen a container tab on the same segment the last one of its type used.",
+        doc: "Deprecated. Converted at startup: false becomes \"first view\" in each \
+              editor.default_view.* still at \"last\", then this is set back to true.",
+    },
+    SettingSpec {
+        key: crate::DEFAULT_VIEW_BOOK_KEY,
+        ty: "string: \"last\" or a segment id",
+        default: || val(Some(crate::DEFAULT_VIEW_LAST)),
+        check: check::<Option<String>>,
+        doc: "The view a Book opens on the first time it is opened: \"last\" (the view \
+              Book tabs were last left on) or a segment id such as \"own\", \"manuscript\", \
+              \"corkboard\" or \"overview\". A Book with a view of its own keeps it.",
+    },
+    SettingSpec {
+        key: crate::DEFAULT_VIEW_PART_KEY,
+        ty: "string: \"last\" or a segment id",
+        default: || val(Some(crate::DEFAULT_VIEW_LAST)),
+        check: check::<Option<String>>,
+        doc: "The view a Part opens on the first time it is opened: \"last\" or a segment id.",
+    },
+    SettingSpec {
+        key: crate::DEFAULT_VIEW_CHAPTER_KEY,
+        ty: "string: \"last\" or a segment id",
+        default: || val(Some(crate::DEFAULT_VIEW_LAST)),
+        check: check::<Option<String>>,
+        doc: "The view a chapter folder opens on the first time it is opened: \"last\" or a \
+              segment id.",
+    },
+    SettingSpec {
+        key: crate::DEFAULT_VIEW_NOTE_KEY,
+        ty: "string: \"last\" or a segment id",
+        default: || val(Some(crate::DEFAULT_VIEW_LAST)),
+        check: check::<Option<String>>,
+        doc: "The view a notes folder opens on the first time it is opened: \"last\" or a \
+              segment id such as \"notes\", \"story-bible\", \"gallery\", \"resources\" or \
+              \"overview\".",
+    },
+    SettingSpec {
+        key: crate::DEFAULT_VIEW_FOLDER_KEY,
+        ty: "string: \"last\" or a segment id",
+        default: || val(Some(crate::DEFAULT_VIEW_LAST)),
+        check: check::<Option<String>>,
+        doc: "The view a plain folder opens on the first time it is opened: \"last\", \"own\" \
+              or \"resources\".",
     },
     // Segment *ids*, not indices. A position stopped being a stable name for a segment
     // the moment `container.segments` let one be contributed — see
@@ -1062,7 +1118,7 @@ pub static SETTINGS: &[SettingSpec] = &[
         default: || val(crate::tabs::shared::segments::SEG_OWN),
         check: check::<String>,
         doc: "Remembered segment id for Book tabs — e.g. \"own\", \"manuscript\", \
-              \"analysis\", \"overview\" (written by the app; see editor.remember_view).",
+              \"analysis\", \"overview\" (written by the app; see editor.default_view.book).",
     },
     SettingSpec {
         key: "editor.last_view.part",

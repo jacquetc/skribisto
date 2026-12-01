@@ -22,8 +22,8 @@ use teksilo::prelude::*;
 
 use frontend::AppContext;
 use frontend::commands::work_commands;
-use frontend::direct_access::BinderItemDto;
 use frontend::common::entities::BinderItemSubRole;
+use frontend::direct_access::BinderItemDto;
 use skribisto_model::SubRoleExt;
 use skribisto_model::compile::ItemMeta;
 use skribisto_model::numbering::{self, Numbered, NumberingRules};
@@ -381,7 +381,10 @@ mod tests {
     fn a_titled_row_has_no_fallback() {
         let it = dto("The Storm", BinderItemSubRole::ChapterScene);
         let n = numbered(StreamLevel::Chapter, 3);
-        assert_eq!(fallback_label_for(&it, &numbers_of(&n), &["en".into()]), None);
+        assert_eq!(
+            fallback_label_for(&it, &numbers_of(&n), &["en".into()]),
+            None
+        );
     }
 
     /// Untitled but numbered: the full heading, exactly what the export prints.
@@ -520,7 +523,10 @@ mod tests {
     #[test]
     fn a_named_end_marker_keeps_its_name() {
         let it = dto("Finis", BinderItemSubRole::BookEnd);
-        assert_eq!(fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]), None);
+        assert_eq!(
+            fallback_label_for(&it, &WorkNumbers::default(), &["en".into()]),
+            None
+        );
     }
 
     /// [`ordered_item_dtos`] must answer in the **binder's stored relationship order**, not

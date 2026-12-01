@@ -1771,7 +1771,8 @@ mod scene_label_tests {
         fx.scene(fx.manuscript, -1, "", 0);
 
         let f = filters();
-        let _m = BinderBinderItemsTreeModel::new(fx.ctx.clone(), Signal::new(Some(work)), f.clone());
+        let _m =
+            BinderBinderItemsTreeModel::new(fx.ctx.clone(), Signal::new(Some(work)), f.clone());
         f.query.set("scene 3".to_string());
         assert_eq!(
             f.match_counts.get().0,

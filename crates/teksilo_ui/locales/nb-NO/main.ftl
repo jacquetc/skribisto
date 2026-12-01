@@ -428,13 +428,8 @@ settings-stream-indent-medium = Middels
 settings-stream-indent-large = Stor
 settings-hint-stream-indent = I Hele kapittelet, Hele delen, Hele boken og Hele synopsisen står hvert kapittel lenger inn enn delen sin, og hver scene lenger inn enn kapittelet sitt.
 settings-group-container-views = Visninger for beholdere
-settings-remember-view = Husk den siste visningen for hver elementtype
-settings-remember-view-tip = Åpne en beholder i visningen du sist brukte for den typen
-settings-remember-view-tip-more =
-    En bok, en del og et kapittel har hver flere visninger (sin egen side, hele
-    manuset, hele synopsisen). Slår du dette på, åpnes hver type igjen i
-    visningen du sist valgte for den. Bytter du for eksempel ett kapittel til
-    Hele kapittelet, viser også neste kapittel du åpner Hele kapittelet. Hver type husker sin egen visning.
+settings-default-view-hint = Visningen en bok, del, kapittel eller mappe åpnes i første gang du åpner den. Etter det åpnes hver av dem igjen i visningen du forlot den i.
+settings-default-view-last = Sist brukte visning
 settings-group-counting = Ordtelling
 settings-counting-auto = Automatisk (etter språk)
 settings-counting-whitespace = Del på mellomrom

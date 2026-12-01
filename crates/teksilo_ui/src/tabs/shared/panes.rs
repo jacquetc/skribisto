@@ -915,22 +915,23 @@ pub fn placeholder(tab: &ContentTab) -> Box<dyn Widget> {
 /// opened, and a segment registered for the containers that had one cannot be assumed to
 /// mean this one.
 pub fn folder_synopsis_with_resources(tab: &ContentTab) -> Box<dyn Widget> {
-    let items: Vec<(&str, LocalizedString, Box<dyn Widget>)> = vec![
-        (
-            segments::SEG_OWN,
-            tr!(segment_folder()),
-            Box::new(folder_synopsis_body(
+    // Ids, order and labels from `segments::bar_views`, shared with Settings.
+    let views = segments::bar_views(tab.role(), tab.sub_role());
+    let mut items: Vec<(&str, LocalizedString, Box<dyn Widget>)> = Vec::new();
+    for view in &views {
+        let body: Option<Box<dyn Widget>> = match view.id.as_str() {
+            segments::SEG_OWN => Some(Box::new(folder_synopsis_body(
                 tab,
                 segment_will_show(tab, segments::SEG_OWN),
                 crate::shared::page::PAGE_CAPTION,
-            )) as Box<dyn Widget>,
-        ),
-        (
-            segments::SEG_RESOURCES,
-            tr!(resources_title()),
-            crate::resources::folder_pane::resources_pane(tab),
-        ),
-    ];
+            ))),
+            segments::SEG_RESOURCES => Some(crate::resources::folder_pane::resources_pane(tab)),
+            _ => None,
+        };
+        if let Some(body) = body {
+            items.push((view.id.as_str(), (view.label)(), body));
+        }
+    }
     Box::new(RememberSegment::wrap(tab, items, &[], |bar, content| {
         VStack::new()
             .spacing(8.0)
@@ -1040,55 +1041,34 @@ fn folder_synopsis_body(tab: &ContentTab, will_show: bool, caption: TextRole) ->
 /// rather than loudly; this is the other half of that contract.
 pub fn folder_synopsis_with_overview(tab: &ContentTab) -> Box<dyn Widget> {
     let sub_role = tab.sub_role().clone();
-    let mut items: Vec<(&str, LocalizedString, Box<dyn Widget>)> = vec![(
-        segments::SEG_NOTES,
-        tr!(segment_notes()),
-        Box::new(folder_synopsis_body(
-            tab,
-            segment_will_show(tab, segments::SEG_NOTES),
-            TextRole::Secondary,
-        )) as Box<dyn Widget>,
-    )];
-    // **A notes folder only.** This function is also `Folder/Paratext`'s body (see
-    // [`crate::tabs::folder_paratext`]), and a front-matter folder is not a story bible
-    // and cannot become one: `story_bible_pane` reads the container's `SearchFacet::Note`
-    // descendants, and a paratext folder holds `Item/Paratext` rows, so the grid was
-    // empty by construction. The bar there read "Notes | Story bible | Overview" and the
-    // middle chip led to "Nothing filed here yet", permanently.
-    if sub_role == BinderItemSubRole::Note {
-        items.push((
-            segments::SEG_STORY_BIBLE,
-            tr!(segment_story_bible()),
-            crate::tabs::story_bible_place::story_bible_pane(tab),
-        ));
-        // The folder's pictures. A notes folder only, for the reason Story bible is: a
-        // paratext folder is not a place research screenshots are filed, and the
-        // manuscript's own folders have the Corkboard.
-        items.push((
-            segments::SEG_GALLERY,
-            tr!(segment_gallery()),
-            crate::tabs::gallery::gallery_pane(tab),
-        ));
+    // Ids, order and labels from `segments::bar_views`, shared with Settings; the
+    // bodies are made here. Story bible and Gallery are a notes folder's only, which
+    // `bar_views` already decides: a paratext folder is not a story bible.
+    let views = segments::bar_views(tab.role(), &sub_role);
+    let registered = segments::registered_for(&sub_role);
+    let mut items: Vec<(&str, LocalizedString, Box<dyn Widget>)> = Vec::new();
+    for view in &views {
+        let body: Option<Box<dyn Widget>> = match view.id.as_str() {
+            segments::SEG_NOTES => Some(Box::new(folder_synopsis_body(
+                tab,
+                segment_will_show(tab, segments::SEG_NOTES),
+                TextRole::Secondary,
+            ))),
+            segments::SEG_STORY_BIBLE => {
+                Some(crate::tabs::story_bible_place::story_bible_pane(tab))
+            }
+            segments::SEG_GALLERY => Some(crate::tabs::gallery::gallery_pane(tab)),
+            segments::SEG_RESOURCES => Some(crate::resources::folder_pane::resources_pane(tab)),
+            segments::SEG_OVERVIEW => Some(crate::tabs::overview::overview_pane(tab)),
+            id => registered
+                .iter()
+                .find(|spec| spec.id == id)
+                .map(|spec| (spec.view)(tab)),
+        };
+        if let Some(body) = body {
+            items.push((view.id.as_str(), (view.label)(), body));
+        }
     }
-    // Every folder has its Resources page, a paratext folder's too.
-    items.push((
-        segments::SEG_RESOURCES,
-        tr!(resources_title()),
-        crate::resources::folder_pane::resources_pane(tab),
-    ));
-    for spec in segments::registered_for(&sub_role) {
-        // Leaked so the id borrows for the rest of this build: see `folder_segmented`,
-        // which leaks the same way for the same reason: bounded by the number of
-        // distinct registered segment ids in the process, not by how often a tab is
-        // built.
-        let id: &'static str = Box::leak(spec.id.clone().into_boxed_str());
-        items.push((id, (spec.label)(), (spec.view)(tab)));
-    }
-    items.push((
-        segments::SEG_OVERVIEW,
-        tr!(overview()),
-        crate::tabs::overview::overview_pane(tab),
-    ));
     // Remembered per type, exactly like the five-segment containers: reopening a notes
     // folder returns to whichever view you last used. That claim used to be false:
     // `EditorViewMemory::stored` had no `Note` arm, so this wrapper was a silent
@@ -1221,63 +1201,46 @@ fn note_discoverable_signal(tab: &ContentTab) -> Signal<bool> {
 /// selection mounts nothing (no panic).
 /// The segmented body every manuscript container shares.
 ///
-/// `extras` are the container's own additional segments — the Book's Pace and Analysis —
-/// each carrying a stable id alongside its label. Segments registered through
+/// `extras` are the bodies of the container's own additional segments — the Book's Pace and
+/// Analysis — keyed by their stable ids; the label and the place in the bar are
+/// `segments::bar_views`'s. Segments registered through
 /// [`segments::register_container_segment`] are appended after them and before Corkboard
 /// and Overview, which is where an analytical view belongs rather than trailing the two
 /// views *of* the manuscript.
 pub fn folder_segmented(
     tab: &ContentTab,
-    own_label: impl Into<LocalizedString>,
-    manuscript_label: impl Into<LocalizedString>,
-    extras: Vec<(&'static str, LocalizedString, Box<dyn Widget>)>,
+    mut extras: Vec<(&'static str, Box<dyn Widget>)>,
 ) -> Box<dyn Widget> {
     // ONE ordered list, resolved once, feeding the bar, the `Switcher` and the
     // remembered-view lookup alike. Building any of the three from a separate pass would
     // let a registration landing in between shift one and not the others — the same
-    // reasoning `tabs::analysis` records for the category bar.
+    // reasoning `tabs::analysis` records for the category bar. The ids, their order and
+    // their labels come from `segments::bar_views`, which Settings lists too; only the
+    // bodies are made here.
     let sub_role = tab.sub_role().clone();
-    let mut items: Vec<(&str, LocalizedString, Box<dyn Widget>)> = vec![
-        (segments::SEG_OWN, own_label.into(), folder_own_pane(tab)),
-        (
-            segments::SEG_MANUSCRIPT,
-            manuscript_label.into(),
-            Box::new(stream_pane(tab, SplitFlavour::Prose)),
-        ),
-        (
-            segments::SEG_SYNOPSIS,
-            tr!(full_synopsis()),
-            Box::new(stream_pane(tab, SplitFlavour::Synopsis)),
-        ),
-    ];
-    items.extend(extras.into_iter().map(|(id, label, pane)| {
-        let id: &str = id;
-        (id, label, pane)
-    }));
-    // The research filed in the container and everything inside it: after the
-    // container's own views, before the two views of its manuscript.
-    items.push((
-        segments::SEG_RESOURCES,
-        tr!(resources_title()),
-        crate::resources::folder_pane::resources_pane(tab),
-    ));
-    for spec in segments::registered_for(&sub_role) {
-        // Leaked so the id borrows for the rest of this build. Bounded by the number of
-        // distinct registered segment ids in the process — a handful, registered once at
-        // startup — not by how often a tab is built.
-        let id: &'static str = Box::leak(spec.id.clone().into_boxed_str());
-        items.push((id, (spec.label)(), (spec.view)(tab)));
+    let views = segments::bar_views(tab.role(), &sub_role);
+    let registered = segments::registered_for(&sub_role);
+    let mut items: Vec<(&str, LocalizedString, Box<dyn Widget>)> = Vec::new();
+    for view in &views {
+        let body: Option<Box<dyn Widget>> = match view.id.as_str() {
+            segments::SEG_OWN => Some(folder_own_pane(tab)),
+            segments::SEG_MANUSCRIPT => Some(Box::new(stream_pane(tab, SplitFlavour::Prose))),
+            segments::SEG_SYNOPSIS => Some(Box::new(stream_pane(tab, SplitFlavour::Synopsis))),
+            segments::SEG_RESOURCES => Some(crate::resources::folder_pane::resources_pane(tab)),
+            segments::SEG_CORKBOARD => Some(crate::tabs::corkboard::corkboard_pane(tab)),
+            segments::SEG_OVERVIEW => Some(crate::tabs::overview::overview_pane(tab)),
+            id => match extras.iter().position(|(e, _)| *e == id) {
+                Some(at) => Some(extras.remove(at).1),
+                None => registered
+                    .iter()
+                    .find(|spec| spec.id == id)
+                    .map(|spec| (spec.view)(tab)),
+            },
+        };
+        if let Some(body) = body {
+            items.push((view.id.as_str(), (view.label)(), body));
+        }
     }
-    items.push((
-        segments::SEG_CORKBOARD,
-        tr!(corkboard()),
-        crate::tabs::corkboard::corkboard_pane(tab),
-    ));
-    items.push((
-        segments::SEG_OVERVIEW,
-        tr!(overview()),
-        crate::tabs::overview::overview_pane(tab),
-    ));
 
     Box::new(RememberSegment::wrap(tab, items, &[], |bar, content| {
         VStack::new()
@@ -1374,11 +1337,7 @@ mod item_note_segmented_tests {
     /// one currently selected, have a real backend to read once the writer actually
     /// selects them.
     fn note_tab(ctx: &Rc<frontend::AppContext>, work_id: u64) -> ContentTab {
-        note_tab_with_memory(
-            ctx,
-            work_id,
-            crate::settings::EditorViewMemory::detached(false),
-        )
+        note_tab_with_memory(ctx, work_id, crate::settings::EditorViewMemory::detached())
     }
 
     /// As [`note_tab`], with the per-type view memory the caller wants to inspect.
@@ -1479,7 +1438,7 @@ mod item_note_segmented_tests {
             Signal::new(700.0),
             Signal::new(true),
             test_typography(),
-            crate::settings::EditorViewMemory::detached(false),
+            crate::settings::EditorViewMemory::detached(),
             &ids,
         )
     }
@@ -1657,7 +1616,7 @@ mod item_note_segmented_tests {
     #[test]
     fn a_chip_vanishing_under_the_writer_does_not_rewrite_the_remembered_view() {
         let (ctx, work_id) = seed_work();
-        let memory = crate::settings::EditorViewMemory::detached(true);
+        let memory = crate::settings::EditorViewMemory::detached();
         let tab = note_tab_with_memory(&ctx, work_id, memory.clone());
         let tag = create_tag(&ctx, work_id, true);
         tab.open_doc.tags.set(vec![tag]);

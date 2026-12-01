@@ -28,9 +28,9 @@
 
 use proptest::prelude::*;
 
+use crate::SubRoleExt;
 use crate::comment_anchor::{self, Resolution};
 use crate::compile::{ItemMeta, ScopeKind, StreamLevel, resolve_scope};
-use crate::SubRoleExt;
 use crate::numbering::{NumberingRules, level_of, number_map, scene_ordinals};
 use crate::replacement::{TextReplacementEngine, TextReplacementRuleRow};
 use crate::scene_break::{self, SceneBreakTier};

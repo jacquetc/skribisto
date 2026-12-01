@@ -428,13 +428,8 @@ settings-stream-indent-medium = Gemiddeld
 settings-stream-indent-large = Groot
 settings-hint-stream-indent = In Volledig hoofdstuk, Volledig deel, Volledig boek en Volledige synopsis springt elk hoofdstuk verder in dan zijn deel en elke scène verder in dan haar hoofdstuk.
 settings-group-container-views = Weergaven van containers
-settings-remember-view = De laatste weergave per itemtype onthouden
-settings-remember-view-tip = Een container openen in de weergave die u het laatst voor dat type gebruikte
-settings-remember-view-tip-more =
-    Een boek, deel en hoofdstuk bieden elk meerdere weergaven (een eigen pagina, het volledige
-    manuscript, de volledige synopsis). Schakel dit in en elk type opent opnieuw in de
-    weergave die u er het laatst voor koos: zet u één hoofdstuk op Volledig hoofdstuk, dan
-    toont het volgende hoofdstuk dat u opent ook Volledig hoofdstuk. Elk type onthoudt zijn eigen weergave.
+settings-default-view-hint = De weergave waarin een boek, deel, hoofdstuk of map zich de eerste keer opent. Daarna opent elk weer in de weergave waarin u het achterliet.
+settings-default-view-last = Laatst gebruikte weergave
 settings-group-counting = Woorden tellen
 settings-counting-auto = Automatisch (per taal)
 settings-counting-whitespace = Splitsen op spaties

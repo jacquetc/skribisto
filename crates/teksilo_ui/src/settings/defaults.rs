@@ -31,7 +31,7 @@ use teksilo::prelude::*;
 use frontend::common::entities::QuoteStyle;
 
 use super::TEXT_SCALE_DEFAULT;
-use crate::settings::{EditorTypography, SettingsViewModel};
+use crate::settings::{EditorTypography, SettingsViewModel, ViewSlot};
 use crate::shared::{
     DimScope, DimStrength, HighlightScope, SynopsisInk, SynopsisPlacement, TabLimit,
     TypewriterAnchor,
@@ -223,8 +223,8 @@ fn typography(prefix: &str, t: &EditorTypography, d: &TypographyDefaults) -> Vec
 ///   with a project open, ten of the Settings window's leaves are `Work:` pages,
 ///   which is the half of the old sentence that over-promised.
 /// * **`editor.last_view.*`** — where the writer was, not what they chose.
-///   `editor.remember_view`, the setting that decides whether the app remembers
-///   at all, *is* reset.
+///   `editor.default_view.*`, the choice of which view each type opens on, *is*
+///   reset, to "Last view used".
 pub(crate) fn reset_targets(vm: &SettingsViewModel) -> Vec<ResetTarget> {
     let typo = vm.editor_typography();
     let mut rows = vec![
@@ -265,10 +265,37 @@ pub(crate) fn reset_targets(vm: &SettingsViewModel) -> Vec<ResetTarget> {
             GlyphRenderingPreference::default(),
             GlyphRenderingPreference::Crisp,
         ),
-        flag(
-            crate::REMEMBER_VIEW_KEY,
-            vm.remember_view(),
-            crate::REMEMBER_VIEW_DEFAULT,
+        // The view each container type opens on: back to "Last view used". The other
+        // value is the type's first view, which every type has.
+        choice(
+            crate::DEFAULT_VIEW_BOOK_KEY,
+            vm.default_view(ViewSlot::Book),
+            Some(crate::DEFAULT_VIEW_LAST.to_string()),
+            Some(crate::tabs::shared::segments::SEG_MANUSCRIPT.to_string()),
+        ),
+        choice(
+            crate::DEFAULT_VIEW_PART_KEY,
+            vm.default_view(ViewSlot::Part),
+            Some(crate::DEFAULT_VIEW_LAST.to_string()),
+            Some(crate::tabs::shared::segments::SEG_MANUSCRIPT.to_string()),
+        ),
+        choice(
+            crate::DEFAULT_VIEW_CHAPTER_KEY,
+            vm.default_view(ViewSlot::Chapter),
+            Some(crate::DEFAULT_VIEW_LAST.to_string()),
+            Some(crate::tabs::shared::segments::SEG_MANUSCRIPT.to_string()),
+        ),
+        choice(
+            crate::DEFAULT_VIEW_NOTE_KEY,
+            vm.default_view(ViewSlot::Note),
+            Some(crate::DEFAULT_VIEW_LAST.to_string()),
+            Some(crate::tabs::shared::segments::SEG_OVERVIEW.to_string()),
+        ),
+        choice(
+            crate::DEFAULT_VIEW_FOLDER_KEY,
+            vm.default_view(ViewSlot::Folder),
+            Some(crate::DEFAULT_VIEW_LAST.to_string()),
+            Some(crate::tabs::shared::segments::SEG_RESOURCES.to_string()),
         ),
         // A one-way door until now: the writer ticks "don't ask again" in the
         // large-image prompt and nothing in the app ever asks again. Group D is
@@ -862,7 +889,8 @@ mod tests {
         let ids: BTreeSet<String> = reset_targets(&vm).into_iter().map(|t| t.id).collect();
 
         for key in [
-            crate::REMEMBER_VIEW_KEY,
+            crate::DEFAULT_VIEW_BOOK_KEY,
+            crate::DEFAULT_VIEW_NOTE_KEY,
             crate::IMAGE_SIZE_POLICY_KEY,
             crate::PACE_SUMMARY_ON_OPEN_KEY,
             crate::SCREEN_READER_OFFER_KEY,

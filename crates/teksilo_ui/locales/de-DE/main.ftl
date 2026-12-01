@@ -410,13 +410,8 @@ settings-stream-indent-medium = Mittel
 settings-stream-indent-large = Groß
 settings-hint-stream-indent = In Ganzes Kapitel, Ganzer Teil, Ganzes Buch und Gesamte Zusammenfassung steht jedes Kapitel weiter eingerückt als sein Teil und jede Szene weiter eingerückt als ihr Kapitel.
 settings-group-container-views = Ansichten für Sammeleinträge
-settings-remember-view = Letzte Ansicht für jeden Eintragstyp merken
-settings-remember-view-tip = Einen Sammeleintrag in der zuletzt für diesen Typ verwendeten Ansicht öffnen
-settings-remember-view-tip-more =
-    Buch, Teil und Kapitel bieten jeweils mehrere Ansichten (eigene Seite, gesamtes Manuskript,
-    gesamte Zusammenfassung). Wenn aktiv, öffnet sich jeder Typ in der zuletzt gewählten
-    Ansicht. Wechseln Sie etwa bei einem Kapitel zu „Ganzes Kapitel“, öffnet sich auch das
-    nächste Kapitel so. Jeder Typ merkt sich seine eigene Ansicht.
+settings-default-view-hint = Die Ansicht, in der sich ein Buch, ein Teil, ein Kapitel oder ein Ordner beim ersten Öffnen zeigt. Danach öffnet sich jedes wieder in der Ansicht, in der Sie es verlassen haben.
+settings-default-view-last = Zuletzt verwendete Ansicht
 settings-group-counting = Wortzählung
 settings-counting-auto = Automatisch (nach Sprache)
 settings-counting-whitespace = An Leerzeichen trennen

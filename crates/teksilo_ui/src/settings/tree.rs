@@ -293,7 +293,7 @@ pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedStr
         (tr!(settings_field_image_size_policy()), Pane::ImagesFiles),
         (tr!(settings_resources_large_file()), Pane::ImagesFiles),
         (tr!(settings_tab_limit()), Pane::TabsViews),
-        (tr!(settings_remember_view()), Pane::TabsViews),
+        (tr!(settings_default_view_last()), Pane::TabsViews),
         // The distraction-free settings are all on their own page now —
         // typography, the column width and the strip's toggles together —
         // so every one of them searches there.
@@ -376,6 +376,23 @@ pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedStr
         idx.push((
             localized(move || format!("{} — {}", page.resolve_now(), field.resolve_now())),
             Pane::SynopsisTypography,
+        ));
+    }
+    // "Book", "Part", "Chapter", "Note folder" and "Folder" alone would read as the binder's
+    // own words, so each row of the view choice is named with its group, like the rows
+    // above: "Container views — Book".
+    for slot in crate::settings::ViewSlot::ALL {
+        let group = tr!(settings_group_container_views());
+        let name = match slot {
+            crate::settings::ViewSlot::Book => tr!(create_book()),
+            crate::settings::ViewSlot::Part => tr!(create_part()),
+            crate::settings::ViewSlot::Chapter => tr!(create_chapter()),
+            crate::settings::ViewSlot::Note => tr!(create_note_folder()),
+            crate::settings::ViewSlot::Folder => tr!(create_folder()),
+        };
+        idx.push((
+            localized(move || format!("{} — {}", group.resolve_now(), name.resolve_now())),
+            Pane::TabsViews,
         ));
     }
     // ── Pages: every row of the tree, off the same spec the tree is built from.

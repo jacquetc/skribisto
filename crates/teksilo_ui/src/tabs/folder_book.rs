@@ -20,17 +20,10 @@ pub fn render(tab: &ContentTab) -> Box<dyn Widget> {
     // which is what `tabs::tests::the_overview_segment_mounts_a_table` pins.
     shared::folder_segmented(
         tab,
-        tr!(segment_book()),
-        tr!(full_book()),
         vec![
-            (
-                shared::segments::SEG_PACE,
-                tr!(segment_pace()),
-                super::pace::pace_pane(tab),
-            ),
+            (shared::segments::SEG_PACE, super::pace::pace_pane(tab)),
             (
                 shared::segments::SEG_ANALYSIS,
-                tr!(analysis_segment()),
                 super::analysis::analysis_pane(tab),
             ),
         ],

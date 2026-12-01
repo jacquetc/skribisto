@@ -358,7 +358,10 @@ mod tests {
         assert_eq!(scene_numbered("hu", 3, DigitStyle::Western), "3. jelenet");
         assert_eq!(scene_numbered("ja", 3, DigitStyle::Western), "シーン3");
         assert_eq!(scene_numbered("tr", 3, DigitStyle::Western), "3. Sahne");
-        assert_eq!(scene_numbered("ar", 3, DigitStyle::EasternArabic), "المشهد ٣");
+        assert_eq!(
+            scene_numbered("ar", 3, DigitStyle::EasternArabic),
+            "المشهد ٣"
+        );
         // Unknown language → English.
         assert_eq!(scene_numbered("tlh", 2, DigitStyle::Western), "Scene 2");
     }

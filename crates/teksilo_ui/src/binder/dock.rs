@@ -457,9 +457,9 @@ fn binder_context_menu(outline: OutlineViewModel, key: BinderTreeKey) -> MenuLis
         );
     }
 
-    menu = menu.separator().item(
-        MenuItem::new(tr!(ctx_rename())).on_activate_fn(move |_| rename.begin_rename(key)),
-    );
+    menu = menu
+        .separator()
+        .item(MenuItem::new(tr!(ctx_rename())).on_activate_fn(move |_| rename.begin_rename(key)));
 
     // "Set label" is a batch action like Duplicate and Trash, and like them it skips
     // binder rows, which carry no label. Offered only on an item row: see
