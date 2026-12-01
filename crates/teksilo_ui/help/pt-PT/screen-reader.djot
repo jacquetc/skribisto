@@ -49,7 +49,9 @@ de item em item. A seta para a direita abre uma pasta e a seta para a esquerda f
   como o seu quadro de cortiça ou *Ritmo*, o cursor fica no Arquivador: `F6` leva-o à
   *Área principal*.
 - `Ctrl+Enter` abre-o na outra metade do centro.
-- `F2` muda-lhe o nome, e `Delete` envia-o para o lixo.
+- `F2` muda-lhe o nome, e `Delete` envia-o para o lixo. O nome passa a ser um campo, todo
+  selecionado: escreva o novo e prima `Enter`, ou prima `Esc` para manter o antigo. Em ambos os
+  casos volta ao item. Uma nota ou pasta nova criada no Arquivador começa nesse campo.
 - `Alt+↑` e `Alt+↓` sobem-no ou descem-no. `Ctrl+]` e `Ctrl+[` deslocam-no um nível para
   dentro ou para fora.
 - `Shift+F10` ou a tecla de menu abre o seu menu, com todos os comandos do item e, no fim,

@@ -198,11 +198,19 @@ pub enum AppIntent {
     /// A **binder row** cannot be named this way at all (a binder has no
     /// `BinderItem` id) — see [`Self::NewItemHere`], which the outline's own
     /// per-row menu fires for exactly that reason.
+    ///
+    /// `in_binder` says the create came from the binder dock's own ＋ Create button.
+    /// Only then does a note, a folder or a paratext open straight into an in-place
+    /// rename (see `OutlineViewModel::add_recommended_in_binder`): the field takes the
+    /// keyboard, and a create from the Overview or the corkboard must leave it where the
+    /// writer is. Said by the sender rather than guessed from the dock's visibility,
+    /// which cannot tell a binder on screen from one behind another panel of its side.
     #[name = "binder.new_item"]
     NewItem {
         create_type: CreateType,
         relation: Relation,
         anchor_item_id: Option<u64>,
+        in_binder: bool,
     },
 
     /// Create a new binder item anchored on **one named row of the tree** — the
@@ -253,7 +261,8 @@ pub enum AppIntent {
     #[name = "binder.reveal_in_outline"]
     RevealInOutline { item_id: u64 },
 
-    /// Rename the selected binder/item (presents an input dialog).
+    /// Rename the selected binder/item in place, in the binder (which is brought
+    /// forward for it).
     #[name = "binder.rename"]
     Rename,
 

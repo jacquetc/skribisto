@@ -49,7 +49,10 @@ Right arrow opens a folder, and the Left arrow closes it.
   no text, such as its corkboard or *Pace*, the cursor stays in the binder: `F6` takes you
   to the *Main area*.
 - `Ctrl+Enter` opens it in the other half of the centre.
-- `F2` renames it, and `Delete` moves it to the trash.
+- `F2` renames it, and `Delete` moves it to the trash. The name becomes a field, with the
+  whole name selected: type the new one and press `Enter`, or press `Escape` to keep the old
+  one. Either way you are back on the item. A new note or folder made in the binder starts in
+  that field.
 - `Alt+↑` and `Alt+↓` move it up or down. `Ctrl+]` and `Ctrl+[` move it one level in or out.
 - `Shift+F10` or the Menu key opens its menu, with every command for the item and, at the
   end, *Move*.

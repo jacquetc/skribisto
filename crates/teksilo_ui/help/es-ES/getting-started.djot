@@ -25,8 +25,10 @@ la escena. Puede ocultarla en *Configuración ▸ Editor ▸ Diseño de página*
 Haga clic en su título para plegarla en esa escena, y de nuevo para desplegarla. Cada escena
 lo recuerda.
 
-Para cambiar el nombre de una escena o de un capítulo, haga clic con el botón derecho sobre
-él y elija *Cambiar nombre*.
+Para cambiar el nombre de un elemento, selecciónelo en el *Archivador* y pulse `F2`, o haga
+clic con el botón derecho sobre él y elija *Cambiar nombre*. Su nombre se convierte en un
+campo: escriba el nuevo y pulse `Intro`, o pulse `Esc` para conservar el anterior. Una nota o
+una carpeta nueva creada en el *Archivador* le pide su nombre en el acto.
 
 ## Guarde y vuelva a abrir su proyecto
 

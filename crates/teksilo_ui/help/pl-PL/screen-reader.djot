@@ -48,7 +48,10 @@ elementu do elementu. Strzałka w prawo otwiera folder, a strzałka w lewo go za
   tekstu, na przykład tablicę korkową albo *Tempo*, kursor zostaje w segregatorze: `F6`
   przenosi cię do *Obszaru głównego*.
 - `Ctrl+Enter` otwiera go w drugiej połowie środka.
-- `F2` zmienia jego nazwę, a `Delete` przenosi go do kosza.
+- `F2` zmienia jego nazwę, a `Delete` przenosi go do kosza. Nazwa staje się polem, w którym
+  jest cała zaznaczona: wpisz nową i naciśnij `Enter` albo naciśnij `Esc`, aby zachować starą.
+  W obu przypadkach wracasz na element. Nowa notatka lub nowy folder utworzone w segregatorze
+  zaczynają się w tym polu.
 - `Alt+↑` i `Alt+↓` przesuwają go w górę lub w dół. `Ctrl+]` i `Ctrl+[` przesuwają go o
   jeden poziom do środka lub na zewnątrz.
 - `Shift+F10` lub klawisz menu otwiera jego menu, ze wszystkimi poleceniami elementu i na

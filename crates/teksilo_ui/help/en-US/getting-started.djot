@@ -27,7 +27,9 @@ Beside the main text is the *Synopsis*: a short summary you can use to plan the 
 You can hide it in *Settings ▸ Editor ▸ Page layout*.
 Click its title to fold it away on that scene, and again to unfold it. Each scene remembers its own.
 
-To rename a scene or chapter, right-click it and choose *Rename*.
+To rename an item, select it in the binder and press `F2`, or right-click it and choose
+*Rename*. Its name becomes a field: type the new one and press `Enter`, or press `Escape` to
+keep the old one. A new note or folder made in the binder asks for its name at once.
 
 ## Save and reopen your work
 

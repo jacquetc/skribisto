@@ -31,6 +31,7 @@ use crate::binder::OutlineViewModel;
 use crate::binder::create_labels::{
     recommendation_label, recommendation_placement, recommendation_tooltip_key,
 };
+use crate::binder::inline_rename::{RenameField, TreeHost};
 use crate::binder::switcher_button::{BinderSwitcherButton, binder_search_button};
 use crate::docks::create_split_button::CreateSplitButton;
 use crate::intents::AppIntent;
@@ -102,7 +103,7 @@ pub fn outline_dock(
 /// Rows select (not expand) on click; selection is keyed by `BinderTreeKey`.
 /// Each row carries a right-click context menu; the wrapping column handles
 /// Delete / F2 / Tab / Shift-Tab.
-fn binder_tree(
+pub(super) fn binder_tree(
     outline: OutlineViewModel,
     app_ctx: Rc<AppContext>,
     on_open: OpenItemFn,
@@ -122,6 +123,10 @@ fn binder_tree(
         outline.selection(),
         move |node: &TreeNode, row: &TreeRow, selected: bool| {
             let key = key_of(node);
+            // The row being renamed shows its rename field where the title was; the
+            // tree rebuilds its rows when the edit starts and ends, so this is read
+            // fresh each time.
+            let renaming = menu_outline.renaming() == Some(key);
             // A row whose title has been cleared is named by its ordinal instead, exactly
             // as the export names it — and then the badge is dropped, because "3. Chapter 3"
             // is the duplication this whole feature exists to remove.
@@ -183,6 +188,13 @@ fn binder_tree(
             // seeds its buffer from it.
             if badge.is_some() {
                 item = item.center_slot(crate::widgets::StructureNumber::new(badge));
+            }
+            // In place of the drawn title only: the row keeps its label as its accessible
+            // name, its icon, its badge and its subtitle.
+            if renaming {
+                item = item
+                    .label_slot(RenameField::new(menu_outline.clone(), key))
+                    .label_fills_width(true);
             }
             let cm = menu_outline.clone();
             // Middle-click opens the item to the side (only for item rows).
@@ -308,8 +320,8 @@ fn binder_tree(
         // Says what the filter is doing, and offers the way out. Only rendered while a
         // filter is active; see `BinderFilterBar`.
         .child(BinderFilterBar::new(outline.clone()))
-        .child(Expand::new().child(tree))
-        .on_key(move |ev, ctx| match ev {
+        .child(Expand::new().child(TreeHost::new(outline.clone(), tree)))
+        .on_key(move |ev, _ctx| match ev {
             WidgetEvent::KeyDown {
                 key: Key::Delete, ..
             } => {
@@ -317,7 +329,7 @@ fn binder_tree(
                 EventResponse::Handled
             }
             WidgetEvent::KeyDown { key: Key::F2, .. } => {
-                keys.rename_selected(ctx);
+                keys.rename_selected();
                 EventResponse::Handled
             }
             // Ctrl+Enter ("Open to the Side") is a scoped `Shortcut` registered by
@@ -446,7 +458,7 @@ fn binder_context_menu(outline: OutlineViewModel, key: BinderTreeKey) -> MenuLis
     }
 
     menu = menu.separator().item(
-        MenuItem::new(tr!(ctx_rename())).on_activate_fn(move |ctx| rename.begin_rename(key, ctx)),
+        MenuItem::new(tr!(ctx_rename())).on_activate_fn(move |_| rename.begin_rename(key)),
     );
 
     // "Set label" is a batch action like Duplicate and Trash, and like them it skips
@@ -578,7 +590,7 @@ fn add_recommendations_menu(outline: OutlineViewModel, key: BinderTreeKey) -> Me
                             anchor: key,
                         });
                     } else {
-                        vm.add_recommended(Some(key), &rec_owned);
+                        vm.add_recommended_in_binder(Some(key), &rec_owned);
                     }
                 }),
         );

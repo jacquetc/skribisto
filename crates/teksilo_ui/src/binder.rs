@@ -13,6 +13,7 @@ mod outline_vm;
 pub(crate) mod create_labels;
 pub mod dock;
 pub(crate) mod icons;
+pub(crate) mod inline_rename;
 pub(crate) mod placement;
 pub(crate) mod switcher_button;
 

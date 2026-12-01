@@ -29,7 +29,10 @@ la scène. Vous pouvez le masquer dans *Paramètres ▸ Éditeur ▸ Mise en pag
 Cliquez sur son titre pour le replier sur cette scène, puis à nouveau pour le déplier. Chaque
 scène s’en souvient.
 
-Pour renommer une scène ou un chapitre, faites un clic droit dessus et choisissez *Renommer*.
+Pour renommer un élément, sélectionnez-le dans le *Classeur* et appuyez sur `F2`, ou faites un
+clic droit dessus et choisissez *Renommer*. Son nom devient un champ : tapez le nouveau et
+appuyez sur `Entrée`, ou appuyez sur `Échap` pour garder l’ancien. Une nouvelle note ou un
+nouveau dossier créé dans le *Classeur* demande aussitôt son nom.
 
 ## Enregistrer et retrouver votre travail
 

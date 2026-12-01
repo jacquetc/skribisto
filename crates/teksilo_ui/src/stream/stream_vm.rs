@@ -28,7 +28,7 @@
 //! shown inside a stream is one document — which is what the old per-view `SingleScene`
 //! got wrong (two `TextDocument`s over one `Content` row, silently diverging).
 //!
-//! All name entry is a modal `InputDialog` (mirrors `OutlineViewModel::begin_rename`);
+//! All name entry is a modal `InputDialog`;
 //! each `begin_*` presents the dialog and the matching apply-method does the undoable
 //! backend call. Plain Rust → headless-testable.
 

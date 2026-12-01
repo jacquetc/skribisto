@@ -35,6 +35,7 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
                     create_type,
                     relation,
                     anchor_item_id,
+                    in_binder,
                 }) = AppIntent::from_intent(i)
                 {
                     // `None` anchors on the current Outline selection; a corkboard passes its
@@ -46,7 +47,7 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
                         create_type: *create_type,
                         relation: *relation,
                     };
-                    create_recommended(&outline, &modal_deps, anchor, &rec, c);
+                    create_recommended(&outline, &modal_deps, anchor, &rec, *in_binder, c);
                 }
             }));
         }
@@ -73,7 +74,10 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
                         // dispatch) resolves to no insertion point and creates nothing,
                         // which is the honest answer — falling back to the selection here
                         // would put the row somewhere the writer never pointed at.
-                        create_recommended(&outline, &modal_deps, Some(*anchor), &rec, c);
+                        //
+                        // Not `in_binder`: the binder's Add ▸ menu sends this only for a
+                        // story bible entry, which asks for its name in its own step.
+                        create_recommended(&outline, &modal_deps, Some(*anchor), &rec, false, c);
                     }
                 },
             ));
@@ -82,7 +86,8 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
     {
         let outline = deps.outline.clone();
         ctx.register_action_global(
-            Action::new("binder.rename").on_invoke(move |_i, c| outline.rename_selected(c)),
+            Action::new("binder.rename")
+                .on_invoke(move |_i, _c| outline.reveal_and_rename_selected()),
         );
     }
     {
@@ -193,7 +198,8 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
 
 /// The shared tail of `binder.new_item` and `binder.new_item_here`: create the
 /// recommended row against `anchor`, and — for a story-bible entry alone — open the
-/// configuration step on the row that now exists.
+/// configuration step on the row that now exists. `in_binder` (the create came from the
+/// binder dock itself) lets a row the writer names open into an in-place rename.
 ///
 /// `anchor = None` means "wherever the Outline selection is", which is what
 /// [`OutlineViewModel::add_recommended_returning_id`] falls back to. Both actions
@@ -205,6 +211,7 @@ fn create_recommended(
     modal_deps: &story_bible::modal::ModalDeps,
     anchor: Option<crate::models::BinderTreeKey>,
     rec: &skribisto_model::Recommendation,
+    in_binder: bool,
     c: &mut EventContext,
 ) {
     if rec.create_type == CreateType::StoryBibleEntry {
@@ -217,6 +224,8 @@ fn create_recommended(
         if let Some(item_id) = outline.add_recommended_returning_id(anchor, rec) {
             story_bible::modal::present_configure(modal_deps.clone(), item_id, c);
         }
+    } else if in_binder {
+        outline.add_recommended_in_binder(anchor, rec);
     } else {
         outline.add_recommended(anchor, rec);
     }

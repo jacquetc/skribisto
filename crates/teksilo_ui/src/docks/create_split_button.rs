@@ -102,6 +102,9 @@ impl Widget for CreateSplitButton {
                             relation,
                             // The outline's Create anchors on the current selection.
                             anchor_item_id: None,
+                            // This button sits in the binder's own header, so the
+                            // new row is on screen to be named.
+                            in_binder: true,
                         });
                     }),
             );

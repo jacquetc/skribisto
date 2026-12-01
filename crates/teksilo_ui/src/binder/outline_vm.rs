@@ -35,6 +35,7 @@ use skribisto_compiler::headings;
 use skribisto_model::{PromoteTarget, Recommendation, Relation, SubRoleExt};
 
 use crate::app_ids::AppIds;
+use crate::binder::inline_rename::{self, InlineRename};
 use crate::binder::placement;
 use crate::models::{BinderBinderItemsTreeModel, BinderTreeKey, CommitMove, TreeFilters};
 use crate::shared::binder_ops::{self, update_item_dto};
@@ -58,6 +59,9 @@ pub struct OutlineViewModel {
     /// The binder-switcher + search filter signals, shared (by clone) with the
     /// tree model, which observes them and re-sources itself on change.
     filters: TreeFilters,
+    /// The row being renamed in place, and what its field holds. See
+    /// [`crate::binder::inline_rename`].
+    rename: InlineRename,
 }
 
 // The visibility / reveal / action methods are the feature's public API
@@ -86,6 +90,7 @@ impl OutlineViewModel {
             dock_id,
             ids,
             filters,
+            rename: InlineRename::new(),
         };
         vm.install_reorder();
         vm
@@ -462,6 +467,25 @@ impl OutlineViewModel {
         self.add_recommended_returning_id(anchor, rec);
     }
 
+    /// As [`Self::add_recommended`], for a create made **in the binder** (its ＋ Create
+    /// button, a row's Add ▸ menu): a row of a type the writer names (a note, a folder,
+    /// a paratext) then opens straight into an in-place rename, its placeholder name
+    /// selected. Escape or clicking away keeps that name.
+    ///
+    /// Only from the binder, because the field takes the keyboard: a create made from
+    /// the Overview or the corkboard must leave it where the writer is, not hand it to a
+    /// field in a dock that may not even be on screen.
+    pub fn add_recommended_in_binder(&self, anchor: Option<BinderTreeKey>, rec: &Recommendation) {
+        let Some(id) = self.add_recommended_returning_id(anchor, rec) else {
+            return;
+        };
+        if crate::binder::create_labels::named_on_creation(rec.create_type)
+            && let Some(key) = self.key_for_item(id)
+        {
+            self.begin_rename(key);
+        }
+    }
+
     /// As [`Self::add_recommended`], plus the created row's store id.
     ///
     /// The story-bible entry vocabulary item (`CreateType::StoryBibleEntry`) needs
@@ -584,31 +608,202 @@ impl OutlineViewModel {
         binder_ops::chapter_mode(&self.app_ctx, &self.ids)
     }
 
-    /// Begin a rename: present a modal `InputDialog`, applying `rename` on OK.
+    /// Begin renaming `key` in place: its row shows a text field holding the stored title,
+    /// all of it selected, with the keyboard in it.
+    ///
+    /// The row is selected and its ancestors expanded first, as a create does, so the
+    /// field is never in a row the writer cannot see; a row the binder's search hides
+    /// gets no edit at all. A field still open on another row is finished first, the way
+    /// clicking away from it would. An untitled chapter or scene opens empty, with the
+    /// name it shows ("Chapter 3") as the field's placeholder.
+    ///
+    /// The rules for what a finished edit writes are in [`Self::commit_rename`].
+    pub fn begin_rename(&self, key: BinderTreeKey) {
+        if let Some(current) = self.rename.editing() {
+            if current == key {
+                return;
+            }
+            self.commit_rename(current);
+        }
+        let Some(node) = self.model.node(&key) else {
+            return;
+        };
+        self.select_in_place(key);
+        let Some(index) = teksilo::data::TreeDataSource::flat_index_of(&self.model, &key) else {
+            return;
+        };
+        self.rename.start(key, node.title, node.fallback_label);
+        if let Some(tree) = self.rename.tree() {
+            // The cursor too, not only the selection: in a multiple selection the
+            // tree's arrows step from the cursor, which a selection written from here
+            // leaves where it was.
+            tree.set_cursor(Some(index));
+            tree.ensure_index_visible(index);
+        }
+        // The tree builds a row's widgets when its source changes, so this is what
+        // puts the field in the row.
+        self.reload();
+    }
+
+    /// The row being renamed in place, if any.
+    pub fn renaming(&self) -> Option<BinderTreeKey> {
+        self.rename.editing()
+    }
+
+    /// What the rename field holds, shared by every field built for the edit.
+    pub(crate) fn rename_buffer(&self) -> Signal<String> {
+        self.rename.buffer()
+    }
+
+    /// The generated name of the row being renamed, for the field's placeholder.
+    pub(crate) fn rename_placeholder(&self) -> Option<String> {
+        self.rename.placeholder()
+    }
+
+    /// Finish the rename of `key`, storing what its field holds (Enter, or the field
+    /// losing the keyboard).
     ///
     /// **An emptied title is accepted for an item, and rejected for a binder.** They are
     /// not the same kind of name. A chapter clearing its title is naming itself by its
-    /// ordinal instead — the state Tidy chapter titles… produces wholesale, and the state
-    /// the exporter has always rendered as "Chapter 3" — so refusing it would leave the
+    /// ordinal instead: the state Tidy chapter titles… produces wholesale, and the state
+    /// the exporter has always rendered as "Chapter 3". Refusing it would leave the
     /// writer able to reach it in bulk but not one row at a time. A binder has no ordinal
     /// and no generated name to fall back on; an empty one is simply a blank row in the
-    /// switcher, so the old guard still applies there.
-    pub fn begin_rename(&self, key: BinderTreeKey, ctx: &mut EventContext) {
-        let current = self.model.node_of(&key).map(|(_, t)| t).unwrap_or_default();
-        let vm = self.clone();
+    /// switcher, so its old name stands. A title left as it was writes nothing, so it
+    /// leaves no undo step. See [`inline_rename::title_to_write`].
+    ///
+    /// Does nothing when `key` is not being renamed, which is what makes the commit the
+    /// field sends as it loses focus after Enter or Escape harmless.
+    pub fn commit_rename(&self, key: BinderTreeKey) {
+        let Some(typed) = self.rename.finish(key) else {
+            return;
+        };
         let is_binder = matches!(key, BinderTreeKey::Binder(_));
-        InputDialog::new(tr!(dialog_rename()))
-            .default_text(current)
-            .on_result(move |result, _ctx| {
-                if let Some(name) = result {
-                    let name = name.trim();
-                    if is_binder && name.is_empty() {
-                        return;
-                    }
-                    vm.rename(key, name);
-                }
-            })
-            .present(ctx);
+        let write = self
+            .model
+            .node_of(&key)
+            .and_then(|(_, stored)| inline_rename::title_to_write(is_binder, &stored, &typed));
+        match write {
+            Some(title) => self.rename(key, &title),
+            // Nothing to store, but the row still has to give its title back.
+            None => self.reload(),
+        }
+    }
+
+    /// Abandon the rename in progress, writing nothing (Escape).
+    pub fn cancel_rename(&self) {
+        if self.rename.drop_edit() {
+            self.reload();
+        }
+    }
+
+    /// The tree's rows changed under an edit. Ends it, writing nothing, when the row it
+    /// was keyed on has gone, is no longer shown, or holds a title other than the one
+    /// the field was seeded with: the row was trashed, undone or renamed elsewhere, and
+    /// what the field holds is about a row that no longer reads that way.
+    ///
+    /// A change that leaves the row as it was keeps the edit: the tree reloads on every
+    /// store event, the echo of the create that started a rename among them, and the
+    /// field is rebuilt with what was typed.
+    pub(crate) fn rows_changed(&self) {
+        let Some(key) = self.rename.editing() else {
+            return;
+        };
+        let shown = teksilo::data::TreeDataSource::flat_index_of(&self.model, &key).is_some();
+        let unchanged = self
+            .model
+            .node_of(&key)
+            .is_some_and(|(_, title)| title == self.rename.original());
+        if !(shown && unchanged) {
+            self.rename.drop_edit();
+        }
+    }
+
+    /// Record the mounted tree, which a rename gives the keyboard back to.
+    pub(crate) fn attach_tree(&self, id: WidgetId, handle: teksilo::widgets::TreeViewHandle) {
+        self.rename.attach_tree(id, handle);
+    }
+
+    /// A rename field for `key` has mounted: give it the keyboard, with the text selected
+    /// while it is still the stored title, so typing replaces it.
+    ///
+    /// The first field of an edit always takes the keyboard. A later one, rebuilt with the
+    /// row, takes it back only from nobody, the tree, or itself: if the writer has moved
+    /// on to something else while the row was rebuilt (scrolled out and back, say), the
+    /// edit finishes as if the field had lost focus, rather than snatching the keyboard
+    /// from wherever they went.
+    pub(crate) fn rename_field_mounted(
+        &self,
+        key: BinderTreeKey,
+        field: WidgetId,
+        handle: &teksilo::widgets::primitives::TextFieldHandle,
+        ctx: &mut EventContext,
+    ) {
+        if self.rename.editing() != Some(key) {
+            return;
+        }
+        if !self.rename.note_mounted() {
+            let focused = ctx.focused();
+            let free = focused.is_none()
+                || focused == Some(field)
+                || focused == self.rename.tree_id();
+            if !free {
+                self.commit_rename(key);
+                return;
+            }
+        }
+        ctx.request_focus(field);
+        if self.rename.buffer().get() == self.rename.original() {
+            handle.select_all();
+        }
+    }
+
+    /// A key the rename field did not use itself. Escape abandons the edit; the keys
+    /// that would act on the tree behind the field stop here (see
+    /// [`inline_rename::is_a_tree_key`]); the rest go on to the window.
+    pub(crate) fn rename_field_key(
+        &self,
+        key: BinderTreeKey,
+        ev: &WidgetEvent,
+        ctx: &mut EventContext,
+    ) -> EventResponse {
+        let WidgetEvent::KeyDown {
+            key: pressed,
+            modifiers,
+            ..
+        } = ev
+        else {
+            return EventResponse::Ignored;
+        };
+        match pressed {
+            Key::Escape => {
+                self.cancel_rename();
+                self.return_focus_to_tree(key, ctx);
+                EventResponse::Handled
+            }
+            // The field takes Enter itself; this is for a field that did not.
+            Key::Enter => {
+                self.commit_rename(key);
+                self.return_focus_to_tree(key, ctx);
+                EventResponse::Handled
+            }
+            _ if inline_rename::is_a_tree_key(*pressed, *modifiers) => EventResponse::Handled,
+            _ => EventResponse::Ignored,
+        }
+    }
+
+    /// Give the keyboard back to the tree after a rename, its cursor on the renamed row,
+    /// so the arrows carry on from there.
+    pub(crate) fn return_focus_to_tree(&self, key: BinderTreeKey, ctx: &mut EventContext) {
+        if let (Some(tree), Some(index)) = (
+            self.rename.tree(),
+            teksilo::data::TreeDataSource::flat_index_of(&self.model, &key),
+        ) {
+            tree.set_cursor(Some(index));
+        }
+        if let Some(tree) = self.rename.tree_id() {
+            ctx.request_focus(tree);
+        }
     }
 
     /// Apply a rename to a binder (name) or item (title).
@@ -641,10 +836,20 @@ impl OutlineViewModel {
         self.reload();
     }
 
-    /// Rename the first selected row (the `binder.rename` command entry point).
-    pub fn rename_selected(&self, ctx: &mut EventContext) {
+    /// Rename the first selected row in place (F2 in the tree).
+    pub fn rename_selected(&self) {
         if let Some(key) = self.selection.selected_keys().first().copied() {
-            self.begin_rename(key, ctx);
+            self.begin_rename(key);
+        }
+    }
+
+    /// Rename the first selected row in place from outside the tree (the
+    /// `binder.rename` command, Document ▸ Rename): the binder is brought forward
+    /// first, since the field can only be typed in where it can be seen.
+    pub fn reveal_and_rename_selected(&self) {
+        if let Some(key) = self.selection.selected_keys().first().copied() {
+            self.docking.reveal_dock(self.dock_id);
+            self.begin_rename(key);
         }
     }
 
@@ -960,7 +1165,7 @@ impl OutlineViewModel {
     /// list, and switch the switcher to it. Returns its id, or `None` when
     /// nothing was created.
     ///
-    /// A blank name is refused, the same guard `begin_rename` applies to a binder:
+    /// A blank name is refused, the same guard `commit_rename` applies to a binder:
     /// an unnamed binder is unpickable in the switcher.
     pub fn create_binder(&self, name: &str) -> Option<u64> {
         let work_id = self.ids.work_id.get()?;

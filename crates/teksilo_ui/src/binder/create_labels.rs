@@ -182,6 +182,30 @@ pub fn initial_title(create_type: CreateType) -> String {
     }
 }
 
+/// Whether a row of this type, created in the binder, asks for its name at once: its
+/// row opens into an in-place rename with the placeholder name selected.
+///
+/// The types [`initial_title`] gives a placeholder to, since those are the rows the
+/// writer names; a placeholder left standing is a "New Note" they have to come back to.
+/// Not a book, part, chapter or scene, which are born untitled and named by their place,
+/// nor an end of book, which is never named. Not a story bible entry either: it opens
+/// its own configuration step, which asks for the name with the rest.
+pub fn named_on_creation(create_type: CreateType) -> bool {
+    match create_type {
+        CreateType::Note
+        | CreateType::NoteFolder
+        | CreateType::Folder
+        | CreateType::Paratext
+        | CreateType::ParatextFolder => true,
+        CreateType::Book
+        | CreateType::Part
+        | CreateType::Chapter
+        | CreateType::Scene
+        | CreateType::EndOfBook
+        | CreateType::StoryBibleEntry => false,
+    }
+}
+
 /// The label for a promote target — the rows of the "Convert to ▸" submenu.
 ///
 /// Unlike the Create menu (which hides the two chapter encodings behind one "Chapter"),

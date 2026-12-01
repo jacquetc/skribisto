@@ -52,7 +52,10 @@ nach links schließt ihn.
   Ansicht ohne Text, etwa seine Pinnwand oder *Schreibtempo*, bleibt der Cursor in der
   Projektmappe: `F6` bringt Sie in den *Hauptbereich*.
 - `Strg+Eingabe` öffnet ihn in der anderen Hälfte der Mitte.
-- `F2` benennt ihn um, und `Entf` legt ihn in den Papierkorb.
+- `F2` benennt ihn um, und `Entf` legt ihn in den Papierkorb. Der Name wird zu einem Feld, in
+  dem er ganz markiert ist: Geben Sie den neuen ein und drücken Sie `Eingabe`, oder drücken
+  Sie `Esc`, um den alten zu behalten. In beiden Fällen sind Sie wieder auf dem Eintrag. Eine
+  neue Notiz oder ein neuer Ordner aus der Projektmappe beginnt in diesem Feld.
 - `Alt+↑` und `Alt+↓` verschieben ihn nach oben oder unten. `Strg+]` und `Strg+[` rücken
   ihn um eine Ebene ein oder aus.
 - `Umschalt+F10` oder die Menütaste öffnet sein Menü, mit allen Befehlen für den Eintrag

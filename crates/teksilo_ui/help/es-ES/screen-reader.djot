@@ -48,7 +48,10 @@ elemento a otro. La flecha derecha abre una carpeta y la flecha izquierda la cie
   sin texto, como su tablero de corcho o *Ritmo*, el cursor se queda en el Archivador: `F6`
   le lleva al *Área principal*.
 - `Ctrl+Intro` lo abre en la otra mitad del centro.
-- `F2` le cambia el nombre, y `Supr` lo envía a la papelera.
+- `F2` le cambia el nombre, y `Supr` lo envía a la papelera. El nombre se convierte en un
+  campo, con todo el nombre seleccionado: escriba el nuevo y pulse `Intro`, o pulse `Esc` para
+  conservar el anterior. En los dos casos vuelve al elemento. Una nota o una carpeta nueva
+  creada en el Archivador empieza en ese campo.
 - `Alt+↑` y `Alt+↓` lo suben o lo bajan. `Ctrl+]` y `Ctrl+[` lo desplazan un nivel hacia
   dentro o hacia fuera.
 - `Mayús+F10` o la tecla de menú abre su menú, con todas las órdenes del elemento y, al

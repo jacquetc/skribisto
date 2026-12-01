@@ -246,7 +246,7 @@ mod recommend {
         id
     }
 
-    fn order_of(outline: &OutlineViewModel, binder: u64) -> Vec<u64> {
+    pub(super) fn order_of(outline: &OutlineViewModel, binder: u64) -> Vec<u64> {
         binder_commands::get_binder_relationship(
             &outline.app_ctx,
             &binder,
@@ -257,7 +257,7 @@ mod recommend {
 
     use skribisto_model::CreateType;
 
-    fn rec(create_type: CreateType, relation: Relation) -> Recommendation {
+    pub(super) fn rec(create_type: CreateType, relation: Relation) -> Recommendation {
         Recommendation {
             create_type,
             relation,
@@ -709,140 +709,6 @@ mod recommend {
             chapter_title.as_deref(),
             Some("The Long Road"),
             "a tree rename must reach the title the manuscript compiles"
-        );
-    }
-
-    /// The other half of the rename story: `a_rename_reaches_both_homes_of_the_title`
-    /// calls `rename` directly with a freshly-resolved key; this drives the **actual**
-    /// context-menu wiring end to end — `begin_rename` (the `MenuItem`'s
-    /// `on_activate_fn`) presenting the `InputDialog`, then its `on_result` closure
-    /// firing *later* (after layout, after a `SetValue`/`Click` round trip) and
-    /// resolving `key` again through the same live tree model.
-    ///
-    /// Guards the three things `BinderTreeKey`'s uid re-keying put at risk: the
-    /// dialog actually appears (a modal request is queued), it's pre-filled with the
-    /// row's current title, and the deferred `on_result` still finds the row and
-    /// applies the edit rather than silently no-oping.
-    #[test]
-    fn the_rename_dialog_appears_and_a_submitted_title_actually_renames() {
-        use teksilo::core::ModalContent;
-        use teksilo::core::accessibility::widget_id_to_node_id;
-        use teksilo::core::widget_id::WidgetId;
-        use teksilo::core::widget_tree::WidgetTree;
-        use teksilo::i18n::lit;
-        use teksilo::widgets::Button;
-
-        let (outline, binder) = seed();
-        let item = seed_item(
-            &outline,
-            binder,
-            BinderItemRole::Item,
-            BinderItemSubRole::Scene,
-            0,
-            0,
-        );
-        let key = key_of(&outline, item);
-
-        // Mirrors `binder_context_menu`'s "Rename" `MenuItem` exactly:
-        // `.on_activate_fn(move |ctx| rename.begin_rename(key, ctx))`.
-        let vm = outline.clone();
-        let mut tree = WidgetTree::new().with_theme(intui::light());
-        let trigger = tree
-            .add(Button::new(lit!("rename")).on_activate_fn(move |ctx| vm.begin_rename(key, ctx)));
-        tree.layout(SizeProposal::exact(420.0, 60.0));
-
-        tree.dispatch_event(WidgetEvent::AccessAction {
-            action: teksilo::core::accesskit::Action::Click,
-            target: Some(trigger),
-            target_node: widget_id_to_node_id(trigger),
-            data: None,
-        });
-
-        assert!(
-            tree.has_pending_modal_requests(),
-            "the dialog must appear: begin_rename must queue a modal request"
-        );
-        let request = tree.drain_pending_modal_requests().pop().unwrap().request;
-        let ModalContent::Deferred(builder) = request.content else {
-            panic!("InputDialog must present as deferred content");
-        };
-        let content_id = builder(&mut tree);
-        tree.layout(SizeProposal::exact(420.0, 180.0));
-
-        // Collect descendants by type name — locale-independent, unlike hunting the
-        // OK/Cancel buttons by their translated label.
-        fn collect(tree: &WidgetTree, root: WidgetId, needle: &str, out: &mut Vec<WidgetId>) {
-            if tree
-                .widget_type_name(root)
-                .is_some_and(|t| t.contains(needle))
-            {
-                out.push(root);
-            }
-            for c in tree.children(root) {
-                collect(tree, c, needle, out);
-            }
-        }
-
-        let mut fields = Vec::new();
-        collect(&tree, content_id, "TextInputField", &mut fields);
-        let field = *fields
-            .first()
-            .expect("the InputDialog must mount its text field");
-        {
-            let update = tree.sync_accessibility();
-            let field_node = widget_id_to_node_id(field);
-            let value = update
-                .nodes
-                .iter()
-                .find(|(id, _)| *id == field_node)
-                .and_then(|(_, n)| n.value());
-            assert_eq!(
-                value,
-                Some("Item/Scene"),
-                "begin_rename must read the row's current title via node_of and \
-                     pre-fill the dialog with it"
-            );
-        }
-
-        // Overwrite the pre-filled title (proving the field is live), the
-        // AT-driven equivalent of selecting all and typing.
-        tree.dispatch_event(WidgetEvent::AccessAction {
-            action: teksilo::core::accesskit::Action::SetValue,
-            target: Some(field),
-            target_node: widget_id_to_node_id(field),
-            data: Some(teksilo::core::accesskit::ActionData::Value(
-                "Renamed Scene".into(),
-            )),
-        });
-
-        // The field's edit is debounced onto its outer `Signal<String>` via a
-        // frame-tick effect (`TextInputField`'s doc comment: "frames are
-        // demand-driven"), so the OK button's `text_for_ok.get()` won't see it
-        // until a frame actually ticks.
-        tree.request_frame();
-        tree.tick_animations(std::time::Duration::from_millis(16));
-        tree.layout(SizeProposal::exact(420.0, 180.0));
-
-        let mut buttons = Vec::new();
-        collect(&tree, content_id, "Button", &mut buttons);
-        // Footer order is Cancel, then OK (`InputDialogBody::build`) — the last
-        // Button is OK.
-        let ok = *buttons
-            .last()
-            .expect("the InputDialog must mount its OK/Cancel buttons");
-
-        tree.dispatch_event(WidgetEvent::AccessAction {
-            action: teksilo::core::accesskit::Action::Click,
-            target: Some(ok),
-            target_node: widget_id_to_node_id(ok),
-            data: None,
-        });
-
-        assert_eq!(
-            outline.item_dto(item).unwrap().title,
-            "Renamed Scene",
-            "the on_result closure must resolve the key later, through the live tree \
-                 model, and actually apply the rename"
         );
     }
 
@@ -2123,5 +1989,505 @@ mod indent_next_to_the_trash {
             "the row the writer sees stays"
         );
         assert_eq!(order_of(&outline, binder), vec![b, d]);
+    }
+}
+
+// ── renaming in place, in the real tree (real backend: the rows have to exist) ──
+#[cfg(not(feature = "mocks"))]
+mod in_place {
+    use std::cell::RefCell;
+
+    use super::recommend::{binder_key_of, key_of, order_of, rec, seed, seed_item};
+    use super::*;
+    use skribisto_model::CreateType;
+    use teksilo::core::widget_tree::WidgetTree;
+
+    const VIEW: SizeProposal = SizeProposal {
+        width: Some(320.0),
+        height: Some(600.0),
+    };
+
+    /// The binder tree exactly as the dock builds it, mounted headless, with the rows
+    /// the writer opened recorded.
+    struct Binder {
+        outline: OutlineViewModel,
+        tree: WidgetTree,
+        opened: Rc<RefCell<Vec<u64>>>,
+    }
+
+    impl Binder {
+        fn mount(outline: &OutlineViewModel) -> Self {
+            let opened: Rc<RefCell<Vec<u64>>> = Rc::new(RefCell::new(Vec::new()));
+            let record = opened.clone();
+            let on_open: crate::binder::dock::OpenItemFn =
+                Rc::new(move |id, _title, _ctx| record.borrow_mut().push(id));
+            let mut tree = crate::test_support::tree_with_events(&outline.app_ctx);
+            tree.add_boxed(Box::new(crate::binder::dock::binder_tree(
+                outline.clone(),
+                outline.app_ctx.clone(),
+                on_open,
+                Signal::new(None),
+                Signal::new(Default::default()),
+            )));
+            let mut binder = Self {
+                outline: outline.clone(),
+                tree,
+                opened,
+            };
+            binder.settle();
+            binder
+        }
+
+        /// Lay out and run what the build queued for after mount (the field taking the
+        /// keyboard) until it stops changing.
+        fn settle(&mut self) {
+            for _ in 0..4 {
+                self.tree.layout(VIEW);
+                self.tree
+                    .run_mount_actions(&mut teksilo::core::NoopWindowOps);
+            }
+            self.tree.layout(VIEW);
+        }
+
+        fn tree_id(&self) -> WidgetId {
+            self.outline
+                .rename
+                .tree_id()
+                .expect("the tree must have told the view-model where it is")
+        }
+
+        /// The keyboard on the tree, as a click on it or Tab into it leaves it.
+        fn focus_tree(&mut self) {
+            let id = self.tree_id();
+            self.tree.focus(id);
+            self.settle();
+        }
+
+        fn press(&mut self, key: Key) {
+            self.tree.press_key(key, Modifiers::NONE);
+            self.settle();
+        }
+
+        fn type_text(&mut self, text: &str) {
+            let id = self.tree_id();
+            self.tree.type_text(id, text);
+            self.settle();
+        }
+
+        /// The rename field holding the keyboard, if one does.
+        fn focused_field(&self) -> Option<WidgetId> {
+            self.tree.focused().filter(|id| {
+                self.tree
+                    .widget_type_name(*id)
+                    .is_some_and(|n| n.contains("TextInputField"))
+            })
+        }
+
+        fn field(&self) -> WidgetId {
+            self.focused_field()
+                .expect("the rename field must hold the keyboard")
+        }
+    }
+
+    fn title(outline: &OutlineViewModel, id: u64) -> String {
+        outline.item_dto(id).unwrap().title
+    }
+
+    fn scene(outline: &OutlineViewModel, binder: u64, index: i32) -> u64 {
+        seed_item(
+            outline,
+            binder,
+            BinderItemRole::Item,
+            BinderItemSubRole::Scene,
+            0,
+            index,
+        )
+    }
+
+    /// F2 opens a field in the row, holding the title, all of it selected and with the
+    /// keyboard in it: what is typed replaces the title, and Enter keeps it and hands
+    /// the keyboard back to the tree with the row still selected.
+    ///
+    /// Replaces the old modal dialog's end-to-end test, and keeps what it guarded: the
+    /// write is resolved through the live tree by key, after the edit, not by a key
+    /// captured before it.
+    #[test]
+    fn f2_renames_the_row_in_place_and_enter_gives_the_keyboard_back() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        let key = key_of(&outline, item);
+        outline.selection().select(key);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        b.press(Key::F2);
+        assert_eq!(outline.renaming(), Some(key));
+        b.field();
+        assert_eq!(outline.rename_buffer().get(), "Item/Scene");
+
+        // Typing replaces the whole title: it was selected.
+        b.type_text("Rain");
+        b.press(Key::Enter);
+
+        assert_eq!(title(&outline, item), "Rain");
+        assert_eq!(outline.renaming(), None, "Enter ends the edit");
+        assert_eq!(
+            b.tree.focused(),
+            Some(b.tree_id()),
+            "the keyboard goes back to the tree"
+        );
+        assert_eq!(outline.selection().selected_keys(), vec![key]);
+        assert!(
+            b.opened.borrow().is_empty(),
+            "Enter in the field must not also open the row"
+        );
+    }
+
+    /// Escape leaves the title as it was, writes nothing, and gives the keyboard back.
+    #[test]
+    fn escape_leaves_the_title() {
+        let (outline, binder) = seed();
+        outline.init_stack();
+        let item = scene(&outline, binder, 0);
+        let key = key_of(&outline, item);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.begin_rename(key);
+        b.settle();
+        b.type_text("Thunder");
+        b.press(Key::Escape);
+
+        assert_eq!(title(&outline, item), "Item/Scene");
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(b.tree.focused(), Some(b.tree_id()));
+        assert!(
+            !undo_redo_commands::can_undo(&outline.app_ctx, outline.stack()),
+            "a cancelled rename leaves nothing to undo"
+        );
+    }
+
+    /// Leaving the field for something else keeps what was typed, as clicking away
+    /// from the corkboard's title does, and leaves the keyboard where the writer went.
+    #[test]
+    fn leaving_the_field_keeps_the_new_title() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        let mut b = Binder::mount(&outline);
+        let elsewhere = b
+            .tree
+            .add(teksilo::widgets::Button::new(lit!("elsewhere")));
+        b.focus_tree();
+        outline.begin_rename(key_of(&outline, item));
+        b.settle();
+        b.type_text("Dusk");
+
+        b.tree.focus(elsewhere);
+        b.settle();
+
+        assert_eq!(title(&outline, item), "Dusk");
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(b.tree.focused(), Some(elsewhere), "focus stays where it went");
+    }
+
+    /// Enter on an untouched title writes nothing, so it leaves no undo step.
+    #[test]
+    fn an_unchanged_title_adds_no_undo_step() {
+        let (outline, binder) = seed();
+        outline.init_stack();
+        let item = scene(&outline, binder, 0);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.begin_rename(key_of(&outline, item));
+        b.settle();
+        b.press(Key::Enter);
+
+        assert_eq!(outline.renaming(), None);
+        assert!(!undo_redo_commands::can_undo(
+            &outline.app_ctx,
+            outline.stack()
+        ));
+    }
+
+    /// An untitled chapter opens its field empty, with its generated name as the
+    /// placeholder; and emptying a titled chapter gives it its generated name back.
+    #[test]
+    fn an_emptied_chapter_title_falls_back_to_its_generated_name() {
+        let (outline, binder) = seed();
+        outline.add_recommended(None, &rec(CreateType::Chapter, Relation::Child));
+        let chapter = order_of(&outline, binder)[0];
+        let key = key_of(&outline, chapter);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.begin_rename(key);
+        b.settle();
+        b.field();
+        assert_eq!(outline.rename_buffer().get(), "", "the stored title, empty");
+        let generated = outline
+            .rename_placeholder()
+            .expect("an untitled chapter shows its generated name as the placeholder");
+        assert!(!generated.is_empty());
+
+        b.type_text("The Crossing");
+        b.press(Key::Enter);
+        assert_eq!(title(&outline, chapter), "The Crossing");
+
+        outline.begin_rename(key);
+        b.settle();
+        b.press(Key::Backspace);
+        b.press(Key::Enter);
+        assert_eq!(title(&outline, chapter), "", "an emptied item title is kept");
+        assert_eq!(
+            outline.model.node(&key).and_then(|n| n.fallback_label),
+            Some(generated),
+            "and the row reads its generated name again"
+        );
+    }
+
+    /// A binder has no generated name to fall back on: an emptied name is refused and
+    /// the old one stands.
+    #[test]
+    fn an_emptied_binder_name_is_refused() {
+        let (outline, binder) = seed();
+        let key = binder_key_of(&outline, binder);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.begin_rename(key);
+        b.settle();
+        b.press(Key::Backspace);
+        b.press(Key::Enter);
+
+        assert_eq!(outline.node_item(key).map(|(_, name)| name).as_deref(), Some("B"));
+        assert_eq!(outline.renaming(), None);
+    }
+
+    /// While the field has the keyboard, the tree's own keys do not reach the tree:
+    /// Delete edits the text and does not trash the row, the arrows move the caret and
+    /// not the selection, and F2 does not restart anything.
+    #[test]
+    fn the_trees_keys_stay_out_of_the_field() {
+        let (outline, binder) = seed();
+        let first = scene(&outline, binder, 0);
+        let second = scene(&outline, binder, 1);
+        let key = key_of(&outline, first);
+        outline.selection().select(key);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+        b.press(Key::F2);
+        let field = b.field();
+
+        for k in [
+            Key::Delete,
+            Key::ArrowDown,
+            Key::ArrowUp,
+            Key::ArrowRight,
+            Key::PageDown,
+            Key::Home,
+            Key::End,
+            Key::F2,
+        ] {
+            b.press(k);
+        }
+        b.tree.press_key(Key::Character(']'), Modifiers::CTRL);
+        b.settle();
+
+        assert_eq!(outline.renaming(), Some(key), "still renaming the same row");
+        assert_eq!(b.tree.focused(), Some(field), "the field kept the keyboard");
+        assert_eq!(outline.selection().selected_keys(), vec![key]);
+        assert_eq!(
+            order_of(&outline, binder),
+            vec![first, second],
+            "nothing was trashed or moved"
+        );
+        assert!(outline.item_dto(first).unwrap().activated);
+    }
+
+    /// A click in the field places the caret: it does not open the row in a tab. And
+    /// press-move-release in it selects text: it does not drag the row away.
+    #[test]
+    fn a_click_or_a_drag_in_the_field_stays_in_the_field() {
+        let (outline, binder) = seed();
+        let first = scene(&outline, binder, 0);
+        let second = scene(&outline, binder, 1);
+        let third = scene(&outline, binder, 2);
+        let key = key_of(&outline, first);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+        outline.begin_rename(key);
+        b.settle();
+        let field = b.field();
+
+        b.tree.click(field);
+        b.settle();
+        assert!(b.opened.borrow().is_empty(), "the row was opened");
+        assert_eq!(outline.renaming(), Some(key));
+        assert_eq!(b.tree.focused(), Some(field));
+
+        // Down the rows, well past any drag threshold, and let go below the last one.
+        let from = b.tree.bounds(field).center();
+        b.tree.pointer_down_button(from, PointerButton::Primary);
+        for step in 1..=12 {
+            b.tree.pointer_move(teksilo::canvas::Point::new(
+                from.x + 2.0,
+                from.y + step as f32 * 10.0,
+            ));
+        }
+        let to = teksilo::canvas::Point::new(from.x + 2.0, from.y + 120.0);
+        b.tree.pointer_up_button(to, PointerButton::Primary);
+        b.settle();
+
+        assert_eq!(
+            order_of(&outline, binder),
+            vec![first, second, third],
+            "a drag in the field moved the row"
+        );
+        assert!(b.opened.borrow().is_empty());
+    }
+
+    /// The headline of rename-on-create, through the real timing: the new row exists
+    /// in the model when the create returns, but its widgets only on the next build. The
+    /// field still ends up holding the keyboard with the placeholder name selected.
+    ///
+    /// Creating then naming is two undo steps, the name first.
+    #[test]
+    fn a_note_created_in_the_binder_asks_for_its_name() {
+        let (outline, binder) = seed();
+        outline.init_stack();
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.add_recommended_in_binder(None, &rec(CreateType::Note, Relation::Child));
+        let note = order_of(&outline, binder)[0];
+        let placeholder: String =
+            crate::binder::create_labels::default_title(CreateType::Note).into();
+        assert_eq!(outline.renaming(), Some(key_of(&outline, note)));
+        b.settle();
+        b.field();
+
+        b.type_text("Ideas");
+        b.press(Key::Enter);
+        assert_eq!(title(&outline, note), "Ideas");
+
+        let stack = outline.stack();
+        undo_redo_commands::undo(&outline.app_ctx, stack).unwrap();
+        assert_eq!(title(&outline, note), placeholder, "the first undo takes the name back");
+        undo_redo_commands::undo(&outline.app_ctx, stack).unwrap();
+        outline.reload();
+        assert!(
+            outline.key_for_item(note).is_none(),
+            "the second undo takes the note back"
+        );
+    }
+
+    /// Escape on the new row keeps the placeholder name, and the create is then the one
+    /// and only undo step.
+    #[test]
+    fn escape_on_a_new_note_keeps_its_default_name_and_one_undo_step() {
+        let (outline, binder) = seed();
+        outline.init_stack();
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.add_recommended_in_binder(None, &rec(CreateType::Folder, Relation::Child));
+        b.settle();
+        b.field();
+        b.press(Key::Escape);
+
+        let folder = order_of(&outline, binder)[0];
+        let want: String = crate::binder::create_labels::default_title(CreateType::Folder).into();
+        assert_eq!(title(&outline, folder), want);
+        let stack = outline.stack();
+        undo_redo_commands::undo(&outline.app_ctx, stack).unwrap();
+        assert!(
+            !undo_redo_commands::can_undo(&outline.app_ctx, stack),
+            "the create was the only step"
+        );
+    }
+
+    /// A row born untitled and named by its place does not ask for a name, even from
+    /// the binder; and a create from anywhere else never does.
+    #[test]
+    fn only_a_named_type_created_in_the_binder_asks_for_its_name() {
+        let (outline, _binder) = seed();
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.add_recommended_in_binder(None, &rec(CreateType::Chapter, Relation::Child));
+        b.settle();
+        assert_eq!(outline.renaming(), None, "a chapter is named by its place");
+        assert_eq!(b.tree.focused(), Some(b.tree_id()));
+
+        // The door the Overview and the corkboard reach, through `binder.new_item`
+        // with `in_binder: false`.
+        outline.add_recommended(None, &rec(CreateType::Note, Relation::Child));
+        b.settle();
+        assert_eq!(
+            outline.renaming(),
+            None,
+            "a note created outside the binder must not take the keyboard"
+        );
+        assert_eq!(b.tree.focused(), Some(b.tree_id()));
+    }
+
+    #[test]
+    fn the_types_the_writer_names_are_the_types_born_with_a_placeholder() {
+        for create_type in CreateType::ALL {
+            let asks = crate::binder::create_labels::named_on_creation(create_type);
+            if create_type == CreateType::StoryBibleEntry {
+                assert!(!asks, "a story bible entry asks in its own step");
+                continue;
+            }
+            let named = !crate::binder::create_labels::initial_title(create_type).is_empty()
+                && create_type != CreateType::EndOfBook;
+            assert_eq!(asks, named, "{create_type:?}");
+        }
+    }
+
+    /// An outside change to the row being renamed (an undo, another view renaming it,
+    /// the row trashed) ends the edit and writes nothing: what the field holds is about
+    /// a row that no longer reads that way. A reload that leaves the row as it was (the
+    /// echo of the very create that started the edit, say) keeps it, with what was typed.
+    #[test]
+    fn an_outside_change_ends_the_edit_without_a_write() {
+        let (outline, binder) = seed();
+        let first = scene(&outline, binder, 0);
+        let second = scene(&outline, binder, 1);
+        let key = key_of(&outline, first);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.begin_rename(key);
+        b.settle();
+        b.type_text("Mine");
+        outline.reload();
+        b.settle();
+        assert_eq!(outline.renaming(), Some(key), "a reload that changes nothing keeps it");
+        assert_eq!(outline.rename_buffer().get(), "Mine");
+        b.field();
+
+        // Renamed elsewhere, then the tree reloads as the store event makes it.
+        let probe = SingleBinderItem::new(outline.app_ctx.clone());
+        probe.set_id(Some(first));
+        probe.set_title("Theirs", None).unwrap();
+        outline.reload();
+        b.settle();
+
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(title(&outline, first), "Theirs", "the stale text was not written");
+        assert_eq!(title(&outline, second), "Item/Scene", "nor into another row");
+        assert!(b.focused_field().is_none(), "no field is left holding the keyboard");
+
+        // The row trashed under the edit.
+        outline.begin_rename(key_of(&outline, second));
+        b.settle();
+        b.type_text("Gone");
+        outline.trash_keys(&[key_of(&outline, second)]);
+        b.settle();
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(title(&outline, first), "Theirs");
+        assert!(b.focused_field().is_none());
     }
 }

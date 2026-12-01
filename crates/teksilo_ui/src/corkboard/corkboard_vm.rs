@@ -408,6 +408,7 @@ impl CorkboardViewModel {
             create_type: rec.create_type,
             relation: rec.relation,
             anchor_item_id: Some(self.inner.current_container.get()),
+            in_binder: false,
         });
     }
 

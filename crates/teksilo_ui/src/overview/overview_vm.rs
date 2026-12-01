@@ -624,6 +624,7 @@ impl OverviewViewModel {
             create_type: rec.create_type,
             relation: rec.relation,
             anchor_item_id: Some(anchor_item_id),
+            in_binder: false,
         });
     }
 
