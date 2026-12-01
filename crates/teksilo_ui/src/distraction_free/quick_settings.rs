@@ -27,9 +27,8 @@ use teksilo::widgets::{
     StandardListItem, TabInfo, TabWidget, VStack,
 };
 
-use crate::distraction_free::DistractionFreeThemesViewModel;
-use crate::distraction_free::theme::DistractionFreeTheme;
 use crate::settings::SettingsViewModel;
+use crate::themes::{ThemeSpec, ThemesViewModel};
 
 /// Cap on the popover so it cannot outgrow a small window.
 const MAX_HEIGHT: f32 = 460.0;
@@ -39,7 +38,7 @@ const MAX_WIDTH: f32 = 420.0;
 pub fn quick_settings_button(
     ctx: &mut BuildContext,
     settings: SettingsViewModel,
-    themes: DistractionFreeThemesViewModel,
+    themes: ThemesViewModel,
 ) -> impl Widget {
     let body = body(ctx, settings, themes);
     PopoverIconButton::new(
@@ -53,7 +52,7 @@ pub fn quick_settings_button(
 fn body(
     ctx: &mut BuildContext,
     settings: SettingsViewModel,
-    themes: DistractionFreeThemesViewModel,
+    themes: ThemesViewModel,
 ) -> impl Widget {
     let typo = settings.editor_typography();
     // The *same rows* the settings page builds, not a second copy of them: a
@@ -83,7 +82,7 @@ fn body(
             ScrollArea::new().child(form),
         )
         .static_tab(
-            TabInfo::new().title(tr!(settings_page_distraction_free_themes())),
+            TabInfo::new().title(tr!(settings_page_themes())),
             themes_tab(ctx, themes, settings.distraction_free_theme()),
         )
         .compact_bar();
@@ -94,7 +93,7 @@ fn body(
 /// The theme list, plus the one way through to the full library.
 fn themes_tab(
     ctx: &mut BuildContext,
-    themes: DistractionFreeThemesViewModel,
+    themes: ThemesViewModel,
     current: Signal<String>,
 ) -> impl Widget {
     let model = ListModel::from_vec(themes.all_themes());
@@ -109,7 +108,7 @@ fn themes_tab(
     }
     let cur = current.clone();
     let rows = themes.clone();
-    let list = ListView::new(model, move |_i, t: &DistractionFreeTheme, _sel| {
+    let list = ListView::new(model, move |_i, t: &ThemeSpec, _sel| {
         let id_state = t.id.clone();
         Box::new(
             StandardListItem::new(t.display_name())
@@ -132,13 +131,13 @@ fn themes_tab(
     // Ghost for the same reason Exit is: a `Plain` fill is `SurfaceRole::Main`,
     // which on this surface is the theme's general background, not the surface
     // the button actually sits on.
-    // `app.settings.df_themes`, not the generic `app.settings`: that one lands on
+    // `app.settings.themes`, not the generic `app.settings`: that one lands on
     // Editor ▸ Scene typography, so the button this popover offers *instead of*
     // opening the whole preferences window opened the whole preferences window,
     // over the manuscript, on a page that is not the one it named.
     let manage = Button::new(tr!(statusbar_focus_manage_themes()))
         .variant(ButtonVariant::Ghost)
-        .on_activate_fn(|ctx| ctx.send_intent(Intent::new("app.settings.df_themes")));
+        .on_activate_fn(|ctx| ctx.send_intent(Intent::new("app.settings.themes")));
 
     VStack::new()
         .spacing(6.0)

@@ -17,6 +17,9 @@
 //! an empty state when nothing is selected, or when the match was in a field with
 //! no editable prose (a title / label).
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use teksilo::core::binding::BindingLevel;
 use teksilo::core::styles::{RichTextEditorStyle, RichTextEditorStyleConfig};
 use teksilo::core::widget::WidgetPlacement;
@@ -34,16 +37,26 @@ use crate::format::{EditorKind, FormatViewModel};
 use crate::models::OpenDoc;
 use crate::search::SearchReplaceViewModel;
 
-/// An editor that paints **no background of its own**, so it sits flush on the
-/// dock's surface (rather than reading as a floating card dropped onto it).
+/// An editor with **no frame**, so it fills the band edge to edge rather than
+/// reading as a floating card dropped onto it. Its fill is the page: the band
+/// shows the manuscript, in the manuscript's ink, which a theme may set for a page
+/// of another colour than the dock's chrome.
 struct SeamlessEditorStyle;
 
 impl RichTextEditorStyle for SeamlessEditorStyle {
     fn make_body(&self, cfg: &RichTextEditorStyleConfig, ctx: &mut BuildContext) -> WidgetId {
-        match cfg.content_padding {
+        let content = match cfg.content_padding {
             Some((t, r, b, l)) => ctx.add(Padding::new(t, r, b, l).child(cfg.viewport)),
             None => cfg.viewport,
-        }
+        };
+        let page = ctx.add(
+            teksilo::widgets::RectWidget::new().background(
+                cfg.background
+                    .clone()
+                    .unwrap_or_else(|| crate::shared::page::PAGE.into()),
+            ),
+        );
+        ctx.add(teksilo::widgets::ZStack::new().child(page).child(content))
     }
 }
 
@@ -127,17 +140,29 @@ impl PreviewBody {
     ) {
         use teksilo::widgets::rich_text::FindSession;
 
-        let colors = &ctx.theme().colors;
-        let current = crate::tabs::shared::editor::highlight_of(
-            SurfaceRole::Accent,
-            Some(TextRole::OnAccent),
-            colors,
-        );
-        let other =
-            crate::tabs::shared::editor::highlight_of(SurfaceRole::AccentSubtle, None, colors);
-        let mut session = FindSession::new(doc, current, other);
-        session.set_query(&self.vm.query_signal().get(), &self.vm.find_options());
-        *self.find.borrow_mut() = Some(session);
+        // Minted now, and again on every theme change: a layer keeps the colours it
+        // was made with, and a theme change repaints without rebuilding this band.
+        // The old layer is dropped before the new one is made, which retires it from
+        // the document.
+        {
+            let (find, vm, doc) = (self.find.clone(), self.vm.clone(), doc.clone());
+            // The formats the session was last built with: a theme applied
+            // again with the same colours must not re-mint it, which would
+            // lose the match the reader is on.
+            let built_with = Rc::new(RefCell::new(None));
+            crate::shared::page::on_theme_colors(ctx, move |colors| {
+                let (current, other) = crate::shared::page::find_formats(colors);
+                let formats = Some((current.clone(), other.clone()));
+                if *built_with.borrow() == formats {
+                    return;
+                }
+                *built_with.borrow_mut() = formats;
+                find.borrow_mut().take();
+                let mut session = FindSession::new(&doc, current, other);
+                session.set_query(&vm.query_signal().get(), &vm.find_options());
+                *find.borrow_mut() = Some(session);
+            });
+        }
 
         // Re-run when the query or the matching options change; the preview does
         // not rebuild on those (only on a selection change), so the stored session

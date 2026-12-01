@@ -351,16 +351,61 @@ impl FindViewModel {
 
     /// Create the highlight layers if they don't exist yet, with the two theme-
     /// resolved formats, and (re)apply the current query. Idempotent — the banner's
-    /// `build` calls it every time; only a first build, or one where the page under it
-    /// changed, does real work.
+    /// `build` calls it every time, and again on every theme change; only a first
+    /// build, a page whose documents changed, or formats that changed do real work.
     pub fn ensure_session(&self, current_format: HighlightFormat, other_format: HighlightFormat) {
-        if self.formats.borrow().is_none() {
-            *self.formats.borrow_mut() = Some((current_format, other_format));
-        }
-        if self.sync_documents() {
+        let restyle = {
+            let mut formats = self.formats.borrow_mut();
+            let wanted = (current_format, other_format);
+            let restyle = formats.as_ref().is_some_and(|had| *had != wanted);
+            if formats.is_none() || restyle {
+                *formats = Some(wanted);
+            }
+            restyle
+        };
+        if restyle {
+            self.restyle();
+        } else if self.sync_documents() {
             self.apply_query();
             self.publish();
         }
+    }
+
+    /// Re-dress every layer in the formats now held, keeping the match the reader
+    /// is on.
+    ///
+    /// A layer carries its formats for life, so a theme change has to mint new ones.
+    /// The documents have not changed, so the same query finds the same matches and
+    /// the current one is put back by its slice and index. A closed banner gets its
+    /// layers back empty, as [`close`](Self::close) left them.
+    fn restyle(&self) {
+        let standing = {
+            let slices = self.slices.borrow();
+            slices.get(self.cursor.get()).and_then(|s| {
+                s.session
+                    .current_match()
+                    .map(|_| (s.item, s.session.current_index()))
+            })
+        };
+        // The old layers go first: dropping one retires it from its document.
+        self.slices.borrow_mut().clear();
+        if !self.sync_documents() {
+            return;
+        }
+        if self.visible.get() {
+            self.apply_query();
+            if let Some((item, index)) = standing {
+                let mut slices = self.slices.borrow_mut();
+                if let Some(at) = slices.iter().position(|s| s.item == item) {
+                    for (i, slice) in slices.iter_mut().enumerate() {
+                        slice.session.set_current((i == at).then_some(index));
+                    }
+                    drop(slices);
+                    self.cursor.set(at);
+                }
+            }
+        }
+        self.publish();
     }
 
     /// Open the banner and ask the field for focus (bumps `focus_seq`, which the
@@ -1532,5 +1577,87 @@ mod tests {
             "the page must scroll to the row holding the match; still at {}",
             page_y.get()
         );
+    }
+
+    /// **A theme change re-dresses the matches, and the reader stays where they were.**
+    ///
+    /// A layer keeps the formats it was made with, and a theme change repaints without
+    /// rebuilding the banner, so the banner hands its formats over again and the layers
+    /// have to be minted anew. Doing that by re-running the query would put the reader
+    /// back on the first match; this pins that they stay on the one they walked to.
+    #[test]
+    fn new_formats_repaint_the_matches_and_keep_the_current_one() {
+        use teksilo::text_document::{Color as DocColor, FlowElementSnapshot, HighlightMask};
+        let bg = |c: DocColor| HighlightFormat {
+            background_color: Some(c),
+            ..Default::default()
+        };
+        let backgrounds = |d: &TextDocument| -> Vec<Option<DocColor>> {
+            match &d.snapshot_flow_masked(&HighlightMask::all()).elements[0] {
+                FlowElementSnapshot::Block(b) => b
+                    .paint_highlights
+                    .iter()
+                    .map(|s| s.background_color)
+                    .collect(),
+                _ => Vec::new(),
+            }
+        };
+        let (old_current, old_other) = (DocColor::rgb(200, 0, 0), DocColor::rgb(0, 200, 0));
+        let (new_current, new_other) = (DocColor::rgb(0, 0, 200), DocColor::rgb(200, 200, 0));
+
+        let d = doc("the cat and the hat and the mat");
+        let vm = FindViewModel::new(d.clone());
+        vm.ensure_session(bg(old_current), bg(old_other));
+        vm.open();
+        vm.query_signal().set("the".into());
+        vm.refresh_query();
+        vm.step(true);
+        vm.publish();
+        assert_eq!(vm.current_signal().get(), 2);
+
+        vm.ensure_session(bg(new_current), bg(new_other));
+        let painted = backgrounds(&d);
+        assert!(
+            !painted
+                .iter()
+                .any(|c| *c == Some(old_current) || *c == Some(old_other)),
+            "the old theme's colours are gone from the page: {painted:?}"
+        );
+        assert_eq!(
+            painted.iter().filter(|c| **c == Some(new_current)).count(),
+            1,
+            "one current match, in the new colour: {painted:?}"
+        );
+        assert_eq!(
+            painted.iter().filter(|c| **c == Some(new_other)).count(),
+            2,
+            "the others in the new tint: {painted:?}"
+        );
+        assert_eq!(vm.count_signal().get(), 3);
+        assert_eq!(
+            vm.current_signal().get(),
+            2,
+            "the reader is still on the match they walked to"
+        );
+        assert_eq!(currents(&vm), 1);
+    }
+
+    /// A closed banner gets its layers back empty: re-dressing them must not bring
+    /// back the marks that closing took off.
+    #[test]
+    fn new_formats_do_not_reopen_a_closed_banner() {
+        let vm = FindViewModel::new(doc("hello hello"));
+        vm.ensure_session(fmt(), fmt());
+        vm.open();
+        vm.query_signal().set("hello".into());
+        vm.refresh_query();
+        vm.close();
+        let other = HighlightFormat {
+            background_color: Some(teksilo::text_document::Color::rgb(1, 2, 3)),
+            ..Default::default()
+        };
+        vm.ensure_session(other.clone(), other);
+        assert_eq!(vm.count_signal().get(), 0);
+        assert!(!vm.visible_signal().get());
     }
 }

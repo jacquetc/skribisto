@@ -229,6 +229,7 @@ impl Widget for PaceSummaryPanel {
                         row.written.max(0) as usize,
                         row.goal,
                         &frontend::common::entities::GoalUnit::Words,
+                        TextRole::Secondary,
                     ))
                     .child(
                         TextWidget::new(tr!(pace_summary_remaining(

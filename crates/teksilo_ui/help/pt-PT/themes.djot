@@ -1,0 +1,89 @@
+Um tema define as cores de toda a aplicação: a janela, os painéis, a página em que escreve e o
+próprio texto. O Skribisto traz dez temas e deixa-o criar os seus.
+
+## Escolher um tema
+
+Abra *Definições ▸ Aparência e comportamento ▸ Aparência*.
+
+- *Tema* escolhe entre *Claro*, *Escuro* e *Sistema*. Com *Sistema*, a aplicação segue o seu
+  ambiente de trabalho: clara enquanto este é claro, escura enquanto é escuro.
+- *Tema claro* escolhe o tema que a aplicação veste quando é clara.
+- *Tema escuro* escolhe o que veste quando é escura.
+
+Pode manter um tema pálido para o dia e *Space Opera* para a noite, e deixar o seu ambiente de
+trabalho passar de um para o outro.
+
+## Os temas incluídos
+
+- *Claro* e *Escuro* são os mais simples.
+- *Space Opera*, *Snowblind* e *The Answer to Snowblind* vêm do primeiro Skribisto.
+- *Papel*, *Sépia*, *Noite*, *Alto contraste* e *Meia-noite* foram feitos para o modo sem
+  distrações. Servem também para toda a aplicação.
+
+## O tema do modo sem distrações
+
+O modo sem distrações veste um tema da mesma lista, escolhido à parte dos outros dois. Pode
+escrever em *Sépia* em ecrã inteiro e manter *Escuro* para o resto.
+
+Para o escolher, clique na roda dentada da faixa na parte de baixo do modo sem distrações e
+abra *Temas*. Também pode usar *Usar para… ▸ O modo sem distrações* na página *Temas* das
+definições.
+
+## Criar o seu tema
+
+Abra *Definições ▸ Aparência e comportamento ▸ Temas*.
+
+1. Encontre o tema mais próximo do que quer e escolha *Duplicar*. A cópia abre-se por baixo da
+   lista.
+2. Dê-lhe um nome e indique com *Tipo* se é um tema claro ou escuro.
+3. Ajuste as suas cores.
+4. Escolha *Usar para…* na sua linha para o pôr em uso.
+
+Um tema incluído não se pode alterar, e por isso se parte de uma cópia.
+
+## As doze cores
+
+- *Fundo*: a janela, atrás de tudo o resto.
+- *Texto*: as palavras da aplicação, como os menus e as etiquetas.
+- *Destaque*: o separador selecionado, os botões preenchidos, as caixas marcadas.
+- *Página*: a folha em que se escreve o seu manuscrito.
+- *Texto do manuscrito*: as suas próprias palavras, na página.
+- *Realce em torno do cursor*: a tonalidade à volta da frase ou do parágrafo que está a
+  escrever.
+- *Painéis*: o Arquivador, o Inspetor e os outros painéis.
+- *Campos*: as caixas onde escreve e as listas.
+- *Texto secundário*: as palavras mais pequenas e discretas.
+- *Contornos*: as linhas que separam os elementos.
+- *Ligações* e *Erros*.
+
+Não precisa de ajustar as doze. Prima *Automático* junto a uma cor e a aplicação calcula-a a
+partir das que ajustou. Um tema com apenas um fundo e um destaque já é um tema completo.
+
+*Anular as minhas alterações* devolve o tema ao que era quando o abriu.
+
+## Quando duas cores se leem mal juntas
+
+Sob as cores, a aplicação lista cada par difícil de ler, por exemplo *O texto do manuscrito na
+página*. *Corrigir* move a cor para a mais próxima que se leia bem.
+
+São avisos. Pode manter um cinzento pálido sobre fundo creme, se é isso que quer. A única
+coisa que a aplicação corrige sozinha é um texto da aplicação que ninguém conseguiria ler,
+porque deixaria de encontrar o caminho de volta a esta página. Diz-lhe que cores corrigiu.
+
+A *Pré-visualização* mostra o tema tal como a aplicação o veste e tal como o modo sem
+distrações o veste.
+
+## Partilhar temas
+
+- *Exportar…*, no menu ao fundo da linha de um dos seus temas, guarda esse tema num ficheiro.
+- *Exportar tudo…* guarda cada um dos seus temas num ficheiro, na pasta que escolher.
+- *Importar…* lê um ou vários desses ficheiros.
+
+Um tema importado é sempre acrescentado como novo. Nunca substitui um dos seus e, se o nome já
+estiver ocupado, recebe um número a seguir.
+
+## Os seus antigos temas sem distrações
+
+Se criou temas para o modo sem distrações numa versão anterior, estão na lista. A aplicação
+copiou-os uma vez e continuam a servir no modo sem distrações como antes. Os ficheiros de tema
+exportados de uma versão anterior também se podem importar.

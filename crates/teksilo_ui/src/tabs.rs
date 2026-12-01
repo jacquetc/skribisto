@@ -1576,6 +1576,18 @@ impl ContentTab {
     /// would have got a card the width of a writing column sitting behind a
     /// corkboard. The three tabs that render `panes::prose` are exactly the
     /// `Item`-role ones with prose, so the role is the part that matters.
+    /// What is painted behind a view *about* the manuscript built of interface
+    /// widgets (Pace, Analysis): the fields' colour, never the page, whose
+    /// colour the interface's text is not checked against. Transparent inside
+    /// distraction-free mode, like [`Self::backdrop_role`].
+    pub fn interface_backdrop_role(&self) -> SurfaceRole {
+        if self.floats_on_a_page() {
+            SurfaceRole::Transparent
+        } else {
+            SurfaceRole::Content
+        }
+    }
+
     pub fn floats_on_a_page(&self) -> bool {
         self.distraction_free.get() && self.renders_prose()
     }
@@ -1627,13 +1639,16 @@ impl ContentTab {
     /// What `tab_backdrop` should paint behind this tab's body.
     ///
     /// `Transparent` exactly when the surface is drawing the page itself — see
-    /// [`Self::floats_on_a_page`]. Everywhere else the tab paints its own
-    /// `Content` page as it always has.
+    /// [`Self::floats_on_a_page`]. Everywhere else the tab paints its own page
+    /// ([`page::PAGE`](crate::shared::page::PAGE)). The selected editor tab above
+    /// it is not on the page: its title is interface text and sits on
+    /// `SurfaceRole::Content` (see `app.rs`), so on a theme that sets a page apart
+    /// the tab and the body under it differ.
     pub fn backdrop_role(&self) -> SurfaceRole {
         if self.floats_on_a_page() {
             SurfaceRole::Transparent
         } else {
-            SurfaceRole::Content
+            crate::shared::page::PAGE
         }
     }
 

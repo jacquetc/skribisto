@@ -288,7 +288,9 @@ impl Widget for DistractionFreeSurface {
                             .child(
                                 Expand::new().child(
                                     ZStack::new()
-                                        .child(RectWidget::new().background(SurfaceRole::Content))
+                                        .child(
+                                            RectWidget::new().background(crate::shared::page::PAGE),
+                                        )
                                         .child(Boxed::new(pane)),
                                 ),
                             ),

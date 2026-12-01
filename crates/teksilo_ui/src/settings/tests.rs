@@ -92,7 +92,7 @@ fn every_built_in_pane() -> Vec<Pane> {
         Pane::WorkAuthor,
         Pane::WorkTextReplacements,
         Pane::DistractionFree,
-        Pane::DistractionFreeThemes,
+        Pane::Themes,
         Pane::WorkTemplates,
         Pane::WorkResources,
     ]
@@ -213,7 +213,7 @@ fn a_section_lists_a_nested_group_as_one_entry() {
     );
     assert_eq!(
         children_of(&spec, Pane::Group(GroupKind::Typography)).len(),
-        7
+        6
     );
 }
 
@@ -427,9 +427,15 @@ fn the_editor_behavior_split_puts_each_page_and_field_where_it_belongs() {
         !editor.contains(&Pane::TabsViews),
         "Tabs & views is about the window, not the writing surface"
     );
+    // The theme library sits beside the page that picks among its themes.
     assert_eq!(
         children_of(&spec, Pane::Section(Sec::AppearanceBehaviour)),
-        vec![Pane::Appearance, Pane::Notifications, Pane::TabsViews],
+        vec![
+            Pane::Appearance,
+            Pane::Themes,
+            Pane::Notifications,
+            Pane::TabsViews
+        ],
     );
 
     let index = super::tree::search_index(&spec, "");
@@ -488,6 +494,12 @@ fn a_page_is_found_again_by_its_id() {
         "the Launcher has no Work section to land in"
     );
     assert_eq!(super::nav::pane_by_id(&launcher, "editor-behavior"), None);
+    // The theme library's page under its old address, as a setting written
+    // before it moved still names it.
+    assert_eq!(
+        super::nav::pane_by_id(&launcher, "distraction-free-themes"),
+        Some(Pane::Themes)
+    );
     assert_eq!(super::nav::pane_by_id(&launcher, ""), None);
 }
 

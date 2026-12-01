@@ -319,7 +319,7 @@ settings-desc-notes = La mise en page des notes, indépendante du manuscrit.
 settings-desc-scratchpad = La mise en page du bloc-notes, indépendante de celle des notes.
 settings-desc-corkboard = La taille des cartes, ce qu’elles montrent, et la disposition du tableau.
 settings-desc-distraction-free = Typographie, largeur de colonne et bande de contrôle du plein écran.
-settings-desc-distraction-free-themes = La bibliothèque de thèmes du plein écran : ceux fournis et les vôtres.
+settings-desc-themes = La bibliothèque de thèmes : ceux fournis et les vôtres, pour toute l’application et pour le mode sans distraction.
 settings-desc-page-layout = Largeur du texte, retrait par niveau, et place du synopsis et des épigraphes.
 settings-desc-focus = Défilement machine à écrire, mise en évidence autour du curseur et estompage du reste du texte.
 settings-desc-images-files = Ce que deviennent les grandes images insérées et les gros fichiers joints.
@@ -411,6 +411,12 @@ settings-field-app-theme = Thème
 # Les deux entrées du sélecteur de thème (les apparences claire / sombre de Fluent).
 settings-theme-light = Clair
 settings-theme-dark = Sombre
+# Le troisième choix à côté de Clair et Sombre : suivre le bureau.
+settings-theme-system = Système
+settings-field-light-theme = Thème clair
+settings-field-dark-theme = Thème sombre
+settings-manage-themes = Gérer les thèmes…
+settings-hint-theme-slots = Avec « Système », l’application porte le thème clair tant que votre bureau est clair, et le thème sombre tant qu’il est sombre.
 settings-field-text-scale = Taille du texte de l’interface
 settings-group-text-rendering = Texte à l’écran
 settings-text-contrast = Contraste du texte
@@ -3517,40 +3523,124 @@ go-to-results = Résultats : { $count }. Premier : { $first }
 go-to-row = { $name }, { $kind }, { $position } sur { $total }
 menu-go-to = &Aller à…
 
-# ── Thèmes sans distraction (Paramètres ▸ Éditeur ▸ Thèmes sans distraction) ──
-settings-page-distraction-free-themes = Thèmes sans distraction
-settings-themes-builtin = Thèmes fournis
+# ── Thèmes (Paramètres ▸ Apparence et comportement ▸ Thèmes) ──
+# Une seule bibliothèque de thèmes, pour toute l'interface et pour le mode sans distraction.
+settings-page-themes = Thèmes
+settings-themes-description = Un thème colore toute l’application, et aussi le mode sans distraction. Dupliquez-en un pour créer le vôtre, puis choisissez où il sert avec « Utiliser pour… ».
+settings-themes-filter = Filtrer les thèmes
+settings-themes-count = { $n ->
+    [0] Aucun thème
+    [one] { $n } thème
+   *[other] { $n } thèmes
+}
+# Affiché quand des lignes du fichier de la bibliothèque sont abîmées. Rien n'est supprimé.
+settings-themes-damaged = { $n ->
+    [one] { $n } thème du fichier de la bibliothèque est illisible. Il reste dans le fichier, intact.
+   *[other] { $n } thèmes du fichier de la bibliothèque sont illisibles. Ils restent dans le fichier, intacts.
+}
 settings-themes-builtin-badge = Fourni
-settings-themes-user = Mes thèmes
+settings-themes-builtin-hint = Un thème fourni ne se modifie pas. Dupliquez-le pour créer le vôtre.
 settings-themes-editor-group = Modifier le thème
-settings-themes-editor-empty = Choisissez un thème sous « Mes thèmes » pour le modifier.
-settings-themes-use = Utiliser
+settings-themes-editor-pick = Choisissez un thème dans la liste pour le voir ici.
+# Un bouton qui ouvre un court menu : le thème clair, le thème sombre, le mode sans distraction.
+settings-themes-use-for = Utiliser pour…
+settings-themes-use-light = Le thème clair
+settings-themes-use-dark = Le thème sombre
+settings-themes-use-distraction-free = Le mode sans distraction
+# Seconde ligne d'un thème dans la liste, après « Clair » ou « Sombre » : où il sert.
+settings-themes-used-light = sert de thème clair
+settings-themes-used-dark = sert de thème sombre
+settings-themes-used-distraction-free = sert en mode sans distraction
 settings-themes-duplicate = Dupliquer
-settings-themes-edit = Modifier
 settings-themes-delete = Supprimer
+settings-themes-delete-title = Supprimer ce thème ?
+settings-themes-delete-body = « { $name } » sera supprimé. Là où il servait, le thème par défaut prend sa place.
 settings-themes-export = Exporter…
+settings-themes-export-all = Tout exporter…
 settings-themes-import = Importer…
 settings-themes-copy-suffix = copie
+settings-themes-untitled = Thème sans nom
 settings-themes-json-filter = Thème (JSON)
-settings-themes-imported = Thème importé
-settings-themes-import-failed = Impossible d’importer ce thème
+settings-themes-imported-n = { $n ->
+    [one] { $n } thème importé
+   *[other] { $n } thèmes importés
+}
+settings-themes-imported-renamed = Renommés, car le nom était déjà pris
+settings-themes-import-notices = Une partie du contenu des fichiers n’a pas été reprise
+settings-themes-import-some-failed = Ces fichiers n’ont donné aucun thème
+settings-themes-import-unreadable = { $file } : lecture impossible
+settings-themes-import-not-a-theme = { $file } : ce n’est pas un fichier de thème
+settings-themes-import-no-themes = { $file } : ne contient aucun thème
+settings-themes-import-newer = { $file } : créé par une version plus récente de l’application
+# $key est le nom d'une couleur tel qu'il est écrit dans le fichier, par exemple « panels ».
+settings-themes-notice-unknown-color = { $theme } : « { $key } » n’est pas une couleur connue de cette version. Elle a été laissée de côté.
+settings-themes-notice-unreadable-color = { $theme } : « { $value } » n’est pas une couleur ({ $key }). L’application la calcule.
+settings-themes-notice-unknown-appearance = { $theme } : « { $value } » n’est ni clair ni sombre. L’arrière-plan en a décidé.
+settings-themes-not-saved = Impossible d’enregistrer la bibliothèque de thèmes
 settings-themes-exported = Thème exporté
+settings-themes-exported-n = { $n ->
+    [one] { $n } thème exporté
+   *[other] { $n } thèmes exportés
+}
 settings-themes-export-failed = Impossible d’exporter ce thème
-# Affiché pour un thème dont le texte et la page sont sous le seuil WCAG AA.
-settings-themes-low-contrast = contraste faible
-# Affiché lorsque la page et le texte vont bien, mais que c'est la mise en
-# évidence qui masque la prose : un autre défaut, invisible sur les pastilles
-# de la ligne.
-settings-themes-low-contrast-band = la mise en évidence masque le texte
+settings-themes-export-nothing = Vous n’avez aucun thème à exporter.
+settings-themes-export-not-written = Impossible d’écrire { $path }
 settings-themes-field-name = Nom
-settings-themes-field-paper = Page
-settings-themes-field-ink = Texte
-settings-themes-field-general = Arrière-plan
-settings-themes-field-widget-text = Texte de la bande de contrôle
+# Si le thème est clair ou sombre. Les choix sont « Clair » et « Sombre ».
+settings-themes-field-appearance = Type
+settings-themes-colors-group = Couleurs
+settings-themes-colors-hint = Réglez les couleurs qui comptent pour vous. L’application calcule chaque couleur laissée sur Automatique à partir de celles que vous avez réglées.
+settings-themes-more-colors-group = Autres couleurs
+# Un bouton à côté de chaque couleur : la rendre à l'application, qui la calcule.
+settings-themes-automatic = Automatique
+settings-themes-automatic-tip = Laisser l’application calculer cette couleur à partir des autres
+settings-themes-undo-changes = Annuler mes modifications
+settings-themes-undo-changes-tip = Remettre le thème tel qu’il était quand vous l’avez ouvert
+# Les douze couleurs d'un thème.
+settings-themes-color-background = Arrière-plan
+settings-themes-color-text = Texte
+settings-themes-color-accent = Accent
+# La feuille sur laquelle le manuscrit s'écrit.
+settings-themes-color-page = Page
+settings-themes-color-ink = Texte du manuscrit
 # La teinte dessinée autour du curseur : la phrase ou le paragraphe en cours
-# d'écriture, selon Éditeur ▸ « Mise en évidence autour du curseur ». Ce champ
-# en donne la couleur en mode sans distraction.
+# d'écriture, selon Éditeur ▸ « Mise en évidence autour du curseur ».
 settings-themes-field-caret-band = Mise en évidence autour du curseur
+settings-themes-color-panels = Panneaux
+settings-themes-color-fields = Champs
+settings-themes-color-secondary-text = Texte secondaire
+settings-themes-color-borders = Bordures
+settings-themes-color-link = Liens
+settings-themes-color-error = Erreurs
+# Ce qui se lit sur quoi, dans un avertissement sur deux couleurs trop proches.
+settings-themes-pair-ink-on-page = Texte du manuscrit sur la page
+settings-themes-pair-ink-on-caret-band = Texte du manuscrit sur la mise en évidence autour du curseur
+settings-themes-pair-text-on-background = Texte sur l’arrière-plan
+settings-themes-pair-text-on-panels = Texte sur les panneaux
+settings-themes-pair-text-on-fields = Texte dans les champs
+settings-themes-pair-secondary-on-background = Texte secondaire sur l’arrière-plan
+settings-themes-pair-secondary-on-panels = Texte secondaire sur les panneaux
+settings-themes-pair-secondary-on-fields = Texte secondaire dans les champs
+settings-themes-pair-link-on-background = Liens sur l’arrière-plan
+settings-themes-pair-link-on-page = Liens sur la page
+settings-themes-pair-error-on-background = Erreurs sur l’arrière-plan
+settings-themes-pair-text-on-accent = Texte sur l’accent
+settings-themes-pair-accent-on-background = L’accent sur l’arrière-plan
+# $pair est l'une des lignes ci-dessus. $ratio et $required sont des contrastes, comme 3.2 et 4.5.
+settings-themes-low-contrast-pair = { $pair } : difficile à lire. Le contraste est de { $ratio }, et la lecture est confortable à partir de { $required }.
+settings-themes-fix = Corriger
+# $color est le nom de l'une des douze couleurs.
+settings-themes-fix-tip = Déplacer « { $color } » vers la couleur lisible la plus proche
+settings-themes-mismatch-light = Ce thème est réglé comme clair, mais son arrière-plan est sombre. Les barres de défilement et d’autres détails ne s’accorderont pas.
+settings-themes-mismatch-dark = Ce thème est réglé comme sombre, mais son arrière-plan est clair. Les barres de défilement et d’autres détails ne s’accorderont pas.
+# $colors est une liste de noms de couleurs. L'application refuse un texte d'interface illisible.
+settings-themes-floored = Affichées corrigées, car l’interface aurait été illisible : { $colors }
+settings-themes-preview-group = Aperçu
+settings-themes-preview-interface = Interface
+settings-themes-preview-distraction-free = Sans distraction
+# Deux phrases de roman, montrées sur la page dans l'aperçu.
+settings-themes-preview-prose = La pluie avait cessé quand elle atteignit le port.
+settings-themes-preview-prose-caret = Voici la phrase en cours d’écriture.
 
 # L'engrenage de paramètres rapides de la bande sans distraction, et l'accès à la
 # bibliothèque complète de thèmes depuis le mode.
@@ -4380,6 +4470,7 @@ help-topic-goals-and-pace = Objectifs et rythme
 help-topic-pictures = Les images et la galerie
 help-topic-resources = Les fichiers et liens de vos recherches
 help-topic-scratchpad = Vos notes personnelles à côté de chaque élément
+help-topic-themes = Les thèmes et vos propres couleurs
 help-topic-comments = Commentaires
 help-topic-round-trip = Envoyer votre livre à un lecteur
 help-topic-export = Exporter

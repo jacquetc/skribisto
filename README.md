@@ -83,7 +83,7 @@ braille display. Please get in touch if you hit a glaring gap.
   dashes, ellipsis, French spacing…)
 - Margin marks: a strip beside the scroll bar saying where the comments, the search hits and
   the document boundaries are
-- Distraction-free writing mode, with its own colour themes
+- Distraction-free writing mode, with a theme of its own choosing
 - "Always forward", a mode that refuses every way of taking back what you have already
   written, so a first draft can only grow
 - One Undo for the whole application. Ctrl+Z takes back whatever you were looking at, and the
@@ -106,7 +106,8 @@ braille display. Please get in touch if you hit a glaring gap.
   real comments, anchored to the words they were about
 - Exports to DOCX, ODT, EPUB, PDF, HTML, Markdown, Djot, LaTeX and plain text
 - Spell checking with downloadable dictionaries
-- Light and dark themes, per-editor typography, adjustable text scale
+- Themes for the whole app: built-in ones (Light, Dark, Space Opera…) and your own, with a
+  theme editor, contrast warnings, import and export; per-editor typography, adjustable text scale
 - User interface in Arabic (Saudi Arabia), Czech, Danish, Dutch, English, Esperanto,
   Finnish, French, German (Germany), Greek, Hebrew, Hungarian, Italian, Japanese,
   Korean (South Korea), Norwegian Bokmål, Polish, Portuguese (Portugal), Romanian,

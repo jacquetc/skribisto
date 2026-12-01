@@ -34,7 +34,6 @@ mod comments_list_model;
 mod corkboard_cards_model;
 mod dict_word_list_model;
 mod dictionary_settings_file;
-mod distraction_free_themes_file;
 mod examples_list_model;
 mod exchange_file;
 mod export_styles_file;
@@ -66,6 +65,7 @@ mod stats_model;
 mod story_bible_entries;
 mod stream_rows_model;
 mod text_replacement_rule_list_model;
+mod themes_file;
 mod trash_tree_model;
 mod tree_expansion_file;
 pub mod updates_file;
@@ -85,10 +85,10 @@ pub use comments_list_model::{CommentRow, CommentsListModel, ReplyRow};
 pub use corkboard_cards_model::{CorkboardCard, CorkboardCardsModel};
 pub use dict_word_list_model::{DictWordListModel, DictWordRow};
 pub use dictionary_settings_file::{DictionarySettingsService, UserDictionary, license_hash};
-pub use distraction_free_themes_file::DistractionFreeThemesService;
 pub use examples_list_model::ExamplesListModel;
 pub use exchange_file::{ExchangeService, PerProjectExchange, SentPackage, SentRow};
 pub use export_styles_file::ExportStylesService;
+pub use themes_file::ThemesService;
 // `UNNUMBERED_MARKER` is used by the tests and by the dock's own reasoning about
 // what an unnumbered reference draws; re-exported beside `marker_for` so the two
 // are found together.

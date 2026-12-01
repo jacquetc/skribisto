@@ -337,7 +337,7 @@ settings-desc-notes = How notes are set, independently of the manuscript.
 settings-desc-scratchpad = How the scratchpad is set, independently of notes.
 settings-desc-corkboard = Card size, what a card shows, and how the board arranges them.
 settings-desc-distraction-free = Typography, column width and control strip for full-screen writing.
-settings-desc-distraction-free-themes = The theme library for full-screen writing: the shipped ones and your own.
+settings-desc-themes = The theme library: the shipped themes and your own, for the whole app and for distraction-free mode.
 settings-desc-page-layout = Text width, indent by level, and where the synopsis and epigraphs go.
 settings-desc-focus = Typewriter scrolling, the highlight around the caret, and fading the rest of the text.
 settings-desc-images-files = What happens to large images you insert and large files you attach.
@@ -429,6 +429,12 @@ settings-field-app-theme = Theme
 # The two entries of the Theme picker (the Fluent light / dark appearances).
 settings-theme-light = Light
 settings-theme-dark = Dark
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = System
+settings-field-light-theme = Light theme
+settings-field-dark-theme = Dark theme
+settings-manage-themes = Manage themes…
+settings-hint-theme-slots = With "System", the app wears the light theme while your desktop is light and the dark theme while it is dark.
 settings-field-text-scale = Interface text size
 settings-group-text-rendering = Text on screen
 settings-text-contrast = Text contrast
@@ -3562,39 +3568,123 @@ go-to-results = Matches: { $count }. First: { $first }
 go-to-row = { $name }, { $kind }, { $position } of { $total }
 menu-go-to = &Go to…
 
-# ── Distraction-free themes (Settings ▸ Editor ▸ Distraction-free themes) ──
-settings-page-distraction-free-themes = Distraction-free themes
-settings-themes-builtin = Built-in themes
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Themes
+settings-themes-description = A theme colors the whole app, and distraction-free mode too. Duplicate one to make your own, then choose where it goes with "Use for…".
+settings-themes-filter = Filter themes
+settings-themes-count = { $n ->
+    [one] 1 theme
+   *[other] { $n } themes
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] One theme in the library file could not be read. It is kept in the file, untouched.
+   *[other] { $n } themes in the library file could not be read. They are kept in the file, untouched.
+}
 settings-themes-builtin-badge = Built-in
-settings-themes-user = My themes
+settings-themes-builtin-hint = A built-in theme cannot be changed. Duplicate it to make your own.
 settings-themes-editor-group = Edit theme
-settings-themes-editor-empty = Pick a theme under "My themes" to edit it.
-settings-themes-use = Use
+settings-themes-editor-pick = Pick a theme in the list to see it here.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Use for…
+settings-themes-use-light = The light theme
+settings-themes-use-dark = The dark theme
+settings-themes-use-distraction-free = Distraction-free mode
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = used as the light theme
+settings-themes-used-dark = used as the dark theme
+settings-themes-used-distraction-free = used in distraction-free mode
 settings-themes-duplicate = Duplicate
-settings-themes-edit = Edit
 settings-themes-delete = Delete
+settings-themes-delete-title = Delete this theme?
+settings-themes-delete-body = "{ $name }" will be deleted. Where it was in use, the default theme takes its place.
 settings-themes-export = Export…
+settings-themes-export-all = Export all…
 settings-themes-import = Import…
 settings-themes-copy-suffix = copy
+settings-themes-untitled = Untitled theme
 settings-themes-json-filter = Theme (JSON)
-settings-themes-imported = Theme imported
-settings-themes-import-failed = Could not import that theme
+settings-themes-imported-n = { $n ->
+    [one] 1 theme imported
+   *[other] { $n } themes imported
+}
+settings-themes-imported-renamed = Renamed, because the name was taken
+settings-themes-import-notices = Some of what the files said was not used
+settings-themes-import-some-failed = These files gave no theme
+settings-themes-import-unreadable = { $file }: could not be read
+settings-themes-import-not-a-theme = { $file }: not a theme file
+settings-themes-import-no-themes = { $file }: holds no theme
+settings-themes-import-newer = { $file }: made by a newer version of the app
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: "{ $key }" is not a color this version knows. It was left out.
+settings-themes-notice-unreadable-color = { $theme }: "{ $value }" is not a color ({ $key }). The app works that one out.
+settings-themes-notice-unknown-appearance = { $theme }: "{ $value }" is neither light nor dark. The background decided.
+settings-themes-not-saved = The theme library could not be saved
 settings-themes-exported = Theme exported
+settings-themes-exported-n = { $n ->
+    [one] 1 theme exported
+   *[other] { $n } themes exported
+}
 settings-themes-export-failed = Could not export that theme
-# Shown on a theme whose text and page are below the WCAG AA contrast floor.
-settings-themes-low-contrast = low contrast
-# Shown when the page and the text are fine but the caret band is what hides
-# the prose: a different fault, and one the row's own swatches do not show.
-settings-themes-low-contrast-band = highlight hides the text
+settings-themes-export-nothing = There is no theme of yours to export.
+settings-themes-export-not-written = Could not write { $path }
 settings-themes-field-name = Name
-settings-themes-field-paper = Page
-settings-themes-field-ink = Text
-settings-themes-field-general = Background
-settings-themes-field-widget-text = Control strip text
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Kind
+settings-themes-colors-group = Colors
+settings-themes-colors-hint = Set the colors you care about. The app works out every color left on Automatic from the ones you set.
+settings-themes-more-colors-group = More colors
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatic
+settings-themes-automatic-tip = Let the app work this color out from the others
+settings-themes-undo-changes = Undo my changes
+settings-themes-undo-changes-tip = Put the theme back as it was when you opened it
+# The twelve colors of a theme.
+settings-themes-color-background = Background
+settings-themes-color-text = Text
+settings-themes-color-accent = Accent
+# The sheet the manuscript is written on.
+settings-themes-color-page = Page
+settings-themes-color-ink = Manuscript text
 # The shading drawn around the caret: the sentence or paragraph being written,
-# per Editor ▸ "Highlight around the caret". This field is the color it uses in
-# distraction-free mode.
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Highlight around the caret
+settings-themes-color-panels = Panels
+settings-themes-color-fields = Fields
+settings-themes-color-secondary-text = Secondary text
+settings-themes-color-borders = Borders
+settings-themes-color-link = Links
+settings-themes-color-error = Errors
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Manuscript text on the page
+settings-themes-pair-ink-on-caret-band = Manuscript text on the highlight around the caret
+settings-themes-pair-text-on-background = Text on the background
+settings-themes-pair-text-on-panels = Text on panels
+settings-themes-pair-text-on-fields = Text in fields
+settings-themes-pair-secondary-on-background = Secondary text on the background
+settings-themes-pair-secondary-on-panels = Secondary text on panels
+settings-themes-pair-secondary-on-fields = Secondary text in fields
+settings-themes-pair-link-on-background = Links on the background
+settings-themes-pair-link-on-page = Links on the page
+settings-themes-pair-error-on-background = Errors on the background
+settings-themes-pair-text-on-accent = Text on the accent
+settings-themes-pair-accent-on-background = The accent on the background
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: hard to read. The contrast is { $ratio }, and { $required } or more reads comfortably.
+settings-themes-fix = Fix
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Move "{ $color }" to the nearest color that reads well
+settings-themes-mismatch-light = This theme is set as light, but its background is dark. Scroll bars and other details will look out of place.
+settings-themes-mismatch-dark = This theme is set as dark, but its background is light. Scroll bars and other details will look out of place.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Shown adjusted, because the interface could not be read otherwise: { $colors }
+settings-themes-preview-group = Preview
+settings-themes-preview-interface = Interface
+settings-themes-preview-distraction-free = Distraction-free
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = The rain had stopped by the time she reached the harbor.
+settings-themes-preview-prose-caret = This is the sentence being written.
 
 # The distraction-free strip's quick-settings gear, and the way through to the
 # full theme library from inside it.
@@ -4474,6 +4564,7 @@ help-topic-goals-and-pace = Targets and pace
 help-topic-pictures = Pictures and the gallery
 help-topic-resources = Files and links for your research
 help-topic-scratchpad = Private notes beside each item
+help-topic-themes = Themes and your own colors
 help-topic-comments = Comments
 help-topic-round-trip = Sending your book to a reader
 help-topic-export = Exporting

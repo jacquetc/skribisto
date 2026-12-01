@@ -267,7 +267,7 @@ settings-desc-notes = Hvordan notater settes, uavhengig av manuset.
 settings-desc-scratchpad = Hvordan kladdeblokken settes, uavhengig av notatene.
 settings-desc-corkboard = Kortstørrelse, hva et kort viser, og hvordan tavlen ordner dem.
 settings-desc-distraction-free = Typografi, spaltebredde og kontrollstripe for skriving i fullskjerm.
-settings-desc-distraction-free-themes = Temabiblioteket for skriving i fullskjerm: de medfølgende og dine egne.
+settings-desc-themes = Temabiblioteket: de medfølgende temaene og dine egne, for hele appen og for distraksjonsfri modus.
 settings-desc-page-layout = Tekstbredde, innrykk per nivå, og hvor synopsis og epigrafer står.
 settings-desc-focus = Skrivemaskinrulling, markeringen rundt markøren og demping av resten av teksten.
 settings-desc-images-files = Hva som skjer med store innsatte bilder og store vedlagte filer.
@@ -351,6 +351,12 @@ settings-distraction-free-chrome-hint = Avslutt-knappen blir alltid stående, ua
 settings-field-app-theme = Tema
 settings-theme-light = Lys
 settings-theme-dark = Mørk
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = System
+settings-field-light-theme = Lyst tema
+settings-field-dark-theme = Mørkt tema
+settings-manage-themes = Behandle temaer…
+settings-hint-theme-slots = Med «System» bruker appen det lyse temaet mens skrivebordet ditt er lyst, og det mørke temaet mens det er mørkt.
 settings-field-text-scale = Tekststørrelse i grensesnittet
 settings-group-text-rendering = Tekst på skjermen
 settings-text-contrast = Tekstkontrast
@@ -3116,32 +3122,123 @@ go-to-results = Treff: { $count }. Første: { $first }
 go-to-row = { $name }, { $kind }, { $position } av { $total }
 menu-go-to = &Gå til…
 
-settings-page-distraction-free-themes = Distraksjonsfrie temaer
-settings-themes-builtin = Innebygde temaer
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Temaer
+settings-themes-description = Et tema farger hele appen, også distraksjonsfri modus. Dupliser et tema for å lage ditt eget, og velg så hvor det skal brukes med «Bruk til…».
+settings-themes-filter = Filtrer temaer
+settings-themes-count = { $n ->
+    [one] 1 tema
+   *[other] { $n } temaer
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Ett tema i bibliotekfilen kunne ikke leses. Det ligger urørt i filen.
+   *[other] { $n } temaer i bibliotekfilen kunne ikke leses. De ligger urørt i filen.
+}
 settings-themes-builtin-badge = Innebygd
-settings-themes-user = Temaene mine
+settings-themes-builtin-hint = Et innebygd tema kan ikke endres. Dupliser det for å lage ditt eget.
 settings-themes-editor-group = Rediger tema
-settings-themes-editor-empty = Velg et tema under «Temaene mine» for å redigere det.
-settings-themes-use = Bruk
+settings-themes-editor-pick = Velg et tema i listen for å se det her.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Bruk til…
+settings-themes-use-light = Det lyse temaet
+settings-themes-use-dark = Det mørke temaet
+settings-themes-use-distraction-free = Distraksjonsfri modus
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = brukes som lyst tema
+settings-themes-used-dark = brukes som mørkt tema
+settings-themes-used-distraction-free = brukes i distraksjonsfri modus
 settings-themes-duplicate = Dupliser
-settings-themes-edit = Rediger
 settings-themes-delete = Slett
+settings-themes-delete-title = Slette dette temaet?
+settings-themes-delete-body = «{ $name }» blir slettet. Der det var i bruk, tar standardtemaet over.
 settings-themes-export = Eksporter…
+settings-themes-export-all = Eksporter alle…
 settings-themes-import = Importer…
 settings-themes-copy-suffix = kopi
+settings-themes-untitled = Tema uten navn
 settings-themes-json-filter = Tema (JSON)
-settings-themes-imported = Tema importert
-settings-themes-import-failed = Kunne ikke importere det temaet
+settings-themes-imported-n = { $n ->
+    [one] 1 tema importert
+   *[other] { $n } temaer importert
+}
+settings-themes-imported-renamed = Omdøpt, fordi navnet allerede var i bruk
+settings-themes-import-notices = Noe av det filene inneholdt, ble ikke brukt
+settings-themes-import-some-failed = Disse filene ga ikke noe tema
+settings-themes-import-unreadable = { $file }: kunne ikke leses
+settings-themes-import-not-a-theme = { $file }: ikke en temafil
+settings-themes-import-no-themes = { $file }: inneholder ikke noe tema
+settings-themes-import-newer = { $file }: laget med en nyere versjon av appen
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: «{ $key }» er ikke en farge denne versjonen kjenner. Den ble utelatt.
+settings-themes-notice-unreadable-color = { $theme }: «{ $value }» er ikke en farge ({ $key }). Appen finner ut av den selv.
+settings-themes-notice-unknown-appearance = { $theme }: «{ $value }» er verken lyst eller mørkt. Bakgrunnen avgjorde.
+settings-themes-not-saved = Temabiblioteket kunne ikke lagres
 settings-themes-exported = Tema eksportert
+settings-themes-exported-n = { $n ->
+    [one] 1 tema eksportert
+   *[other] { $n } temaer eksportert
+}
 settings-themes-export-failed = Kunne ikke eksportere dette temaet
-settings-themes-low-contrast = lav kontrast
-settings-themes-low-contrast-band = markeringen skjuler teksten
+settings-themes-export-nothing = Du har ikke noe eget tema å eksportere.
+settings-themes-export-not-written = Kunne ikke skrive { $path }
 settings-themes-field-name = Navn
-settings-themes-field-paper = Side
-settings-themes-field-ink = Tekst
-settings-themes-field-general = Bakgrunn
-settings-themes-field-widget-text = Tekst i kontrollstripen
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Type
+settings-themes-colors-group = Farger
+settings-themes-colors-hint = Velg fargene du bryr deg om. Appen regner ut alle farger som står på Automatisk, ut fra dem du har valgt.
+settings-themes-more-colors-group = Flere farger
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatisk
+settings-themes-automatic-tip = La appen regne ut denne fargen fra de andre
+settings-themes-undo-changes = Angre endringene mine
+settings-themes-undo-changes-tip = Sett temaet tilbake slik det var da du åpnet det
+# The twelve colors of a theme.
+settings-themes-color-background = Bakgrunn
+settings-themes-color-text = Tekst
+settings-themes-color-accent = Aksent
+# The sheet the manuscript is written on.
+settings-themes-color-page = Side
+settings-themes-color-ink = Manuskripttekst
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Markering rundt markøren
+settings-themes-color-panels = Paneler
+settings-themes-color-fields = Felt
+settings-themes-color-secondary-text = Sekundær tekst
+settings-themes-color-borders = Kantlinjer
+settings-themes-color-link = Lenker
+settings-themes-color-error = Feil
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Manuskripttekst på siden
+settings-themes-pair-ink-on-caret-band = Manuskripttekst på markeringen rundt markøren
+settings-themes-pair-text-on-background = Tekst på bakgrunnen
+settings-themes-pair-text-on-panels = Tekst på paneler
+settings-themes-pair-text-on-fields = Tekst i felt
+settings-themes-pair-secondary-on-background = Sekundær tekst på bakgrunnen
+settings-themes-pair-secondary-on-panels = Sekundær tekst på paneler
+settings-themes-pair-secondary-on-fields = Sekundær tekst i felt
+settings-themes-pair-link-on-background = Lenker på bakgrunnen
+settings-themes-pair-link-on-page = Lenker på siden
+settings-themes-pair-error-on-background = Feil på bakgrunnen
+settings-themes-pair-text-on-accent = Tekst på aksenten
+settings-themes-pair-accent-on-background = Aksenten på bakgrunnen
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: vanskelig å lese. Kontrasten er { $ratio }, og fra { $required } er den behagelig å lese.
+settings-themes-fix = Rett opp
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Flytt «{ $color }» til nærmeste farge som er lett å lese
+settings-themes-mismatch-light = Dette temaet er satt til lyst, men bakgrunnen er mørk. Rullefelt og andre detaljer vil se malplasserte ut.
+settings-themes-mismatch-dark = Dette temaet er satt til mørkt, men bakgrunnen er lys. Rullefelt og andre detaljer vil se malplasserte ut.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Vist justert, fordi grensesnittet ellers ikke kunne leses: { $colors }
+settings-themes-preview-group = Forhåndsvisning
+settings-themes-preview-interface = Grensesnitt
+settings-themes-preview-distraction-free = Distraksjonsfri
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Regnet hadde stilnet da hun nådde havnen.
+settings-themes-preview-prose-caret = Dette er setningen som skrives akkurat nå.
 
 statusbar-focus-settings = Innstillinger for distraksjonsfri modus
 statusbar-focus-no-text = Distraksjonsfri modus. Her er det ingen tekst å skrive i.
@@ -3904,6 +4001,7 @@ help-topic-goals-and-pace = Mål og tempo
 help-topic-pictures = Bilder og galleriet
 help-topic-resources = Filer og lenker til researchen din
 help-topic-scratchpad = Private notater ved siden av hvert element
+help-topic-themes = Temaer og dine egne farger
 help-topic-comments = Kommentarer
 help-topic-round-trip = Sende boken til en leser
 help-topic-export = Eksportere

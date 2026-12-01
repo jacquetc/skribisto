@@ -155,7 +155,7 @@ impl Widget for HelpPanel {
         // builder because it was never converted, not because of any DSL wall.
         // The two halves take the main window's own grounds, measured rather than
         // guessed: a dock panel is transparent over `SurfaceRole::Main`, and an editor
-        // tab's body sits on `SurfaceRole::Content` (`ContentTab::backdrop_role`). This
+        // tab's body sits on `SurfaceRole::Content`. This
         // window read as one flat sheet because the reading pane inherited Main too, so
         // the prose had no page under it.
         let root = ctx.add(
@@ -667,6 +667,10 @@ impl HelpPageBody {
         let vm = self.vm.clone();
         ctx.add(
             RichTextEditor::read_only(doc)
+                // Help is the app speaking, on the interface's own surface: its
+                // text, not the manuscript's ink, which a theme may have chosen
+                // for a page of another colour.
+                .text_color(TextRole::Primary)
                 .content_padding_symmetric(14.0, 22.0)
                 .typography_defaults(reading_typography())
                 .on_link_activated(move |href, ctx| {

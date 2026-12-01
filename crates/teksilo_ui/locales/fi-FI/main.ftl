@@ -267,7 +267,7 @@ settings-desc-notes = Muistiinpanojen asettelu käsikirjoituksesta riippumatta.
 settings-desc-scratchpad = Muistilehtiön asettelu muistiinpanoista riippumatta.
 settings-desc-corkboard = Korttien koko, mitä kortissa näkyy ja miten taulu järjestää kortit.
 settings-desc-distraction-free = Typografia, palstan leveys ja ohjauspalkki koko näytön kirjoittamiseen.
-settings-desc-distraction-free-themes = Koko näytön kirjoittamisen teemat: valmiit teemat ja omasi.
+settings-desc-themes = Teemakirjasto: valmiit teemat ja omasi, koko sovellukselle ja häiriöttömälle tilalle.
 settings-desc-page-layout = Tekstin leveys, sisennys tasoittain sekä tiivistelmän ja mottojen paikka.
 settings-desc-focus = Kirjoituskonevieritys, korostus kohdistimen ympärillä ja muun tekstin himmennys.
 settings-desc-images-files = Mitä suurille lisätyille kuville ja liitetyille tiedostoille tapahtuu.
@@ -351,6 +351,12 @@ settings-distraction-free-chrome-hint = Poistu-painike pysyy aina näkyvissä, v
 settings-field-app-theme = Teema
 settings-theme-light = Vaalea
 settings-theme-dark = Tumma
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = Järjestelmä
+settings-field-light-theme = Vaalea teema
+settings-field-dark-theme = Tumma teema
+settings-manage-themes = Hallitse teemoja…
+settings-hint-theme-slots = ”Järjestelmä”-valinnalla sovellus käyttää vaaleaa teemaa, kun työpöytäsi on vaalea, ja tummaa teemaa, kun se on tumma.
 settings-field-text-scale = Käyttöliittymän tekstikoko
 settings-group-text-rendering = Teksti näytöllä
 settings-text-contrast = Tekstin kontrasti
@@ -3206,32 +3212,123 @@ go-to-results = Tuloksia: { $count }. Ensimmäinen: { $first }
 go-to-row = { $name }, { $kind }, { $position }/{ $total }
 menu-go-to = &Siirry kohteeseen…
 
-settings-page-distraction-free-themes = Häiriöttömän tilan teemat
-settings-themes-builtin = Sisäänrakennetut teemat
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Teemat
+settings-themes-description = Teema värittää koko sovelluksen, myös häiriöttömän tilan. Monista teema omaksi teemaksesi ja valitse sitten ”Käytä kohteessa…” -valinnalla, missä sitä käytetään.
+settings-themes-filter = Suodata teemoja
+settings-themes-count = { $n ->
+    [one] 1 teema
+   *[other] { $n } teemaa
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Yhtä kirjastotiedoston teemaa ei voitu lukea. Se säilyy tiedostossa koskemattomana.
+   *[other] { $n } kirjastotiedoston teemaa ei voitu lukea. Ne säilyvät tiedostossa koskemattomina.
+}
 settings-themes-builtin-badge = Sisäänrakennettu
-settings-themes-user = Omat teemat
+settings-themes-builtin-hint = Sisäänrakennettua teemaa ei voi muuttaa. Monista se omaksi teemaksesi.
 settings-themes-editor-group = Muokkaa teemaa
-settings-themes-editor-empty = Valitse teema kohdasta ”Omat teemat” muokataksesi sitä.
-settings-themes-use = Ota käyttöön
+settings-themes-editor-pick = Valitse teema luettelosta nähdäksesi sen tässä.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Käytä kohteessa…
+settings-themes-use-light = Vaalea teema
+settings-themes-use-dark = Tumma teema
+settings-themes-use-distraction-free = Häiriötön tila
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = käytössä vaaleana teemana
+settings-themes-used-dark = käytössä tummana teemana
+settings-themes-used-distraction-free = käytössä häiriöttömässä tilassa
 settings-themes-duplicate = Monista
-settings-themes-edit = Muokkaa
 settings-themes-delete = Poista
+settings-themes-delete-title = Poistetaanko tämä teema?
+settings-themes-delete-body = ”{ $name }” poistetaan. Siellä, missä se oli käytössä, oletusteema tulee sen tilalle.
 settings-themes-export = Vie…
+settings-themes-export-all = Vie kaikki…
 settings-themes-import = Tuo…
 settings-themes-copy-suffix = kopio
+settings-themes-untitled = Nimetön teema
 settings-themes-json-filter = Teema (JSON)
-settings-themes-imported = Teema tuotu
-settings-themes-import-failed = Tätä teemaa ei voitu tuoda
+settings-themes-imported-n = { $n ->
+    [one] 1 teema tuotu
+   *[other] { $n } teemaa tuotu
+}
+settings-themes-imported-renamed = Nimetty uudelleen, koska nimi oli jo käytössä
+settings-themes-import-notices = Osaa tiedostojen sisällöstä ei käytetty
+settings-themes-import-some-failed = Nämä tiedostot eivät sisältäneet teemaa
+settings-themes-import-unreadable = { $file }: ei voitu lukea
+settings-themes-import-not-a-theme = { $file }: ei ole teematiedosto
+settings-themes-import-no-themes = { $file }: ei sisällä teemaa
+settings-themes-import-newer = { $file }: tehty sovelluksen uudemmalla versiolla
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: ”{ $key }” ei ole väri, jonka tämä versio tuntee. Se jätettiin pois.
+settings-themes-notice-unreadable-color = { $theme }: ”{ $value }” ei ole väri ({ $key }). Sovellus määrittää sen itse.
+settings-themes-notice-unknown-appearance = { $theme }: ”{ $value }” ei ole vaalea eikä tumma. Tausta ratkaisi.
+settings-themes-not-saved = Teemakirjastoa ei voitu tallentaa
 settings-themes-exported = Teema viety
+settings-themes-exported-n = { $n ->
+    [one] 1 teema viety
+   *[other] { $n } teemaa viety
+}
 settings-themes-export-failed = Tätä teemaa ei voitu viedä
-settings-themes-low-contrast = heikko kontrasti
-settings-themes-low-contrast-band = korostus peittää tekstin
+settings-themes-export-nothing = Sinulla ei ole omaa teemaa vietäväksi.
+settings-themes-export-not-written = Tiedostoa { $path } ei voitu kirjoittaa
 settings-themes-field-name = Nimi
-settings-themes-field-paper = Paperi
-settings-themes-field-ink = Teksti
-settings-themes-field-general = Tausta
-settings-themes-field-widget-text = Ohjauspalkin teksti
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Tyyppi
+settings-themes-colors-group = Värit
+settings-themes-colors-hint = Aseta ne värit, joilla on sinulle merkitystä. Sovellus määrittää jokaisen Automaattinen-tilassa olevan värin asettamiesi värien perusteella.
+settings-themes-more-colors-group = Lisää värejä
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automaattinen
+settings-themes-automatic-tip = Anna sovelluksen määrittää tämä väri muiden perusteella
+settings-themes-undo-changes = Kumoa muutokseni
+settings-themes-undo-changes-tip = Palauta teema sellaiseksi kuin se oli, kun avasit sen
+# The twelve colors of a theme.
+settings-themes-color-background = Tausta
+settings-themes-color-text = Teksti
+settings-themes-color-accent = Korostusväri
+# The sheet the manuscript is written on.
+settings-themes-color-page = Paperi
+settings-themes-color-ink = Käsikirjoituksen teksti
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Korostus kohdistimen ympärillä
+settings-themes-color-panels = Paneelit
+settings-themes-color-fields = Kentät
+settings-themes-color-secondary-text = Toissijainen teksti
+settings-themes-color-borders = Reunat
+settings-themes-color-link = Linkit
+settings-themes-color-error = Virheet
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Käsikirjoituksen teksti sivulla
+settings-themes-pair-ink-on-caret-band = Käsikirjoituksen teksti kohdistimen ympärillä olevalla korostuksella
+settings-themes-pair-text-on-background = Teksti taustalla
+settings-themes-pair-text-on-panels = Teksti paneeleissa
+settings-themes-pair-text-on-fields = Teksti kentissä
+settings-themes-pair-secondary-on-background = Toissijainen teksti taustalla
+settings-themes-pair-secondary-on-panels = Toissijainen teksti paneeleissa
+settings-themes-pair-secondary-on-fields = Toissijainen teksti kentissä
+settings-themes-pair-link-on-background = Linkit taustalla
+settings-themes-pair-link-on-page = Linkit sivulla
+settings-themes-pair-error-on-background = Virheet taustalla
+settings-themes-pair-text-on-accent = Teksti korostusvärin päällä
+settings-themes-pair-accent-on-background = Korostusväri taustalla
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: vaikea lukea. Kontrasti on { $ratio }, ja { $required } tai enemmän on miellyttävä lukea.
+settings-themes-fix = Korjaa
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Siirrä ”{ $color }” lähimpään hyvin luettavaan väriin
+settings-themes-mismatch-light = Tämä teema on asetettu vaaleaksi, mutta sen tausta on tumma. Vierityspalkit ja muut yksityiskohdat näyttävät silloin sopimattomilta.
+settings-themes-mismatch-dark = Tämä teema on asetettu tummaksi, mutta sen tausta on vaalea. Vierityspalkit ja muut yksityiskohdat näyttävät silloin sopimattomilta.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Näytetään säädettynä, koska käyttöliittymää ei muuten voisi lukea: { $colors }
+settings-themes-preview-group = Esikatselu
+settings-themes-preview-interface = Käyttöliittymä
+settings-themes-preview-distraction-free = Häiriötön
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Sade oli lakannut, kun hän saapui satamaan.
+settings-themes-preview-prose-caret = Tämä on lause, jota juuri kirjoitetaan.
 
 statusbar-focus-settings = Häiriöttömän tilan asetukset
 statusbar-focus-no-text = Häiriötön tila. Täällä ei ole tekstiä, johon kirjoittaa.
@@ -3998,6 +4095,7 @@ help-topic-goals-and-pace = Tavoitteet ja tahti
 help-topic-pictures = Kuvat ja galleria
 help-topic-resources = Taustatyön tiedostot ja linkit
 help-topic-scratchpad = Yksityiset muistiinpanot jokaisen kohteen vieressä
+help-topic-themes = Teemat ja omat värit
 help-topic-comments = Kommentit
 help-topic-round-trip = Kirjan lähettäminen lukijalle
 help-topic-export = Vienti

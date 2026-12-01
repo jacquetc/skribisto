@@ -247,7 +247,7 @@ settings-desc-notes = La aspekto de notoj, sendepende de la manuskripto.
 settings-desc-scratchpad = La aspekto de la notbloko, sendepende de la notoj.
 settings-desc-corkboard = Kartgrando, enhavo de kartoj kaj ilia aranĝo sur la tabulo.
 settings-desc-distraction-free = Tipografio, kolumnlarĝo kaj regiloj por plenekrana verkado.
-settings-desc-distraction-free-themes = Etosoj por plenekrana verkado: la inkluzivitaj kaj viaj propraj.
+settings-desc-themes = La etosa biblioteko: la enkonstruitaj kaj viaj propraj, por la tuta aplikaĵo kaj por la sendistra reĝimo.
 settings-desc-page-layout = Tekstlarĝo, enŝovo laŭ nivelo, kaj kie staras la resumo kaj la epigrafoj.
 settings-desc-focus = Tajpila rulumado, emfazo ĉirkaŭ la kursoro kaj paligo de la resto de la teksto.
 settings-desc-images-files = Kio okazas al grandaj enmetitaj bildoj kaj al grandaj aldonitaj dosieroj.
@@ -328,6 +328,11 @@ settings-distraction-free-chrome-hint = La butono Eliri ĉiam restas. Uzu ĝin s
 settings-field-app-theme = Etoso
 settings-theme-light = Hela
 settings-theme-dark = Malhela
+settings-theme-system = Sistemo
+settings-field-light-theme = Hela etoso
+settings-field-dark-theme = Malhela etoso
+settings-manage-themes = Administri etosojn…
+settings-hint-theme-slots = Kun «Sistemo», la aplikaĵo portas la helan etoson dum la labortablo estas hela kaj la malhelan dum ĝi estas malhela.
 settings-field-text-scale = Interfaca tekstgrando
 settings-group-text-rendering = Teksto sur la ekrano
 settings-text-contrast = Teksta kontrasto
@@ -3043,32 +3048,124 @@ go-to-no-matches = Neniu ero kongruas kun la serĉo.
 go-to-results = Rezultoj: { $count }. Unua: { $first }
 go-to-row = { $name }, { $kind }, { $position } el { $total }
 menu-go-to = &Iri al…
-settings-page-distraction-free-themes = Etosoj por sendistra reĝimo
-settings-themes-builtin = Enkonstruitaj etosoj
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Etosoj
+settings-themes-description = Etoso kolorigas la tutan aplikaĵon, kaj ankaŭ la sendistran reĝimon. Duobligu unu por fari vian propran, poste elektu kie ĝi servas per «Uzi por…».
+settings-themes-filter = Filtri etosojn
+settings-themes-count = { $n ->
+    [one] 1 etoso
+   *[other] { $n } etosoj
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Unu etoso en la biblioteka dosiero ne povis esti legita. Ĝi restas en la dosiero, netuŝita.
+   *[other] { $n } etosoj en la biblioteka dosiero ne povis esti legitaj. Ili restas en la dosiero, netuŝitaj.
+}
 settings-themes-builtin-badge = Enkonstruita
-settings-themes-user = Miaj etosoj
+settings-themes-builtin-hint = Enkonstruita etoso ne ŝanĝeblas. Duobligu ĝin por fari vian propran.
 settings-themes-editor-group = Redakti etoson
-settings-themes-editor-empty = Elektu etoson sub «Miaj etosoj» por redakti ĝin.
-settings-themes-use = Uzi
+settings-themes-editor-pick = Elektu etoson en la listo por vidi ĝin ĉi tie.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Uzi por…
+settings-themes-use-light = La hela etoso
+settings-themes-use-dark = La malhela etoso
+settings-themes-use-distraction-free = La sendistra reĝimo
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = uzata kiel hela etoso
+settings-themes-used-dark = uzata kiel malhela etoso
+settings-themes-used-distraction-free = uzata en la sendistra reĝimo
 settings-themes-duplicate = Duplikati
-settings-themes-edit = Redakti
 settings-themes-delete = Forigi
+settings-themes-delete-title = Ĉu forigi ĉi tiun etoson?
+settings-themes-delete-body = «{ $name }» estos forigita. Kie ĝi estis uzata, la defaŭlta etoso prenas ĝian lokon.
 settings-themes-export = Eksporti…
+settings-themes-export-all = Eksporti ĉion…
 settings-themes-import = Importi…
 settings-themes-copy-suffix = kopio
+settings-themes-untitled = Sentitola etoso
 settings-themes-json-filter = Etoso (JSON)
-settings-themes-imported = Etoso importita
-settings-themes-import-failed = Ne eblis importi tiun etoson
+settings-themes-imported-n = { $n ->
+    [one] 1 etoso importita
+   *[other] { $n } etosoj importitaj
+}
+settings-themes-imported-renamed = Alinomita, ĉar la nomo jam estis uzata
+settings-themes-import-notices = Parto de tio, kion diris la dosieroj, ne estis uzita
+settings-themes-import-some-failed = Tiuj dosieroj donis neniun etoson
+settings-themes-import-unreadable = { $file }: ne eblis legi ĝin
+settings-themes-import-not-a-theme = { $file }: ne estas etosa dosiero
+settings-themes-import-no-themes = { $file }: enhavas neniun etoson
+settings-themes-import-newer = { $file }: kreita de pli nova versio de la aplikaĵo
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: «{ $key }» ne estas koloro konata de ĉi tiu versio. Ĝi estis preterlasita.
+settings-themes-notice-unreadable-color = { $theme }: «{ $value }» ne estas koloro ({ $key }). La aplikaĵo mem kalkulas ĝin.
+settings-themes-notice-unknown-appearance = { $theme }: «{ $value }» estas nek hela nek malhela. La fono decidis.
+settings-themes-not-saved = Ne eblis konservi la etosan bibliotekon
 settings-themes-exported = Etoso eksportita
+settings-themes-exported-n = { $n ->
+    [one] 1 etoso eksportita
+   *[other] { $n } etosoj eksportitaj
+}
 settings-themes-export-failed = Ne eblis eksporti tiun etoson
-settings-themes-low-contrast = malalta kontrasto
-settings-themes-low-contrast-band = emfazo kaŝas la tekston
+settings-themes-export-nothing = Vi havas neniun propran etoson por eksporti.
+settings-themes-export-not-written = Ne eblis skribi { $path }
 settings-themes-field-name = Nomo
-settings-themes-field-paper = Paĝo
-settings-themes-field-ink = Teksto
-settings-themes-field-general = Fono
-settings-themes-field-widget-text = Teksto de la regilbreto
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Speco
+settings-themes-colors-group = Koloroj
+settings-themes-colors-hint = Elektu la kolorojn, kiuj gravas al vi. La aplikaĵo kalkulas ĉiun koloron lasitan je Aŭtomata el tiuj, kiujn vi elektis.
+settings-themes-more-colors-group = Pliaj koloroj
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Aŭtomata
+settings-themes-automatic-tip = Lasi la aplikaĵon kalkuli ĉi tiun koloron el la aliaj
+settings-themes-undo-changes = Malfari miajn ŝanĝojn
+settings-themes-undo-changes-tip = Restarigi la etoson kiel ĝi estis kiam vi malfermis ĝin
+# The twelve colors of a theme.
+settings-themes-color-background = Fono
+settings-themes-color-text = Teksto
+settings-themes-color-accent = Akcento
+# The sheet the manuscript is written on.
+settings-themes-color-page = Paĝo
+settings-themes-color-ink = Teksto de la manuskripto
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Emfazo ĉirkaŭ la kursoro
+settings-themes-color-panels = Paneloj
+settings-themes-color-fields = Kampoj
+settings-themes-color-secondary-text = Dua teksto
+settings-themes-color-borders = Randoj
+settings-themes-color-link = Ligiloj
+settings-themes-color-error = Eraroj
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = La teksto de la manuskripto sur la paĝo
+settings-themes-pair-ink-on-caret-band = La teksto de la manuskripto sur la emfazo ĉirkaŭ la kursoro
+settings-themes-pair-text-on-background = La teksto sur la fono
+settings-themes-pair-text-on-panels = La teksto sur la paneloj
+settings-themes-pair-text-on-fields = La teksto en la kampoj
+settings-themes-pair-secondary-on-background = La dua teksto sur la fono
+settings-themes-pair-secondary-on-panels = La dua teksto sur la paneloj
+settings-themes-pair-secondary-on-fields = La dua teksto en la kampoj
+settings-themes-pair-link-on-background = La ligiloj sur la fono
+settings-themes-pair-link-on-page = La ligiloj sur la paĝo
+settings-themes-pair-error-on-background = La eraroj sur la fono
+settings-themes-pair-text-on-accent = La teksto sur la akcento
+settings-themes-pair-accent-on-background = La akcento sur la fono
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: malfacile legebla. La kontrasto estas { $ratio }, kaj de { $required } supren oni legas komforte.
+settings-themes-fix = Korekti
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Movi «{ $color }» al la plej proksima koloro, kiu bone legeblas
+settings-themes-mismatch-light = Ĉi tiu etoso estas difinita kiel hela, sed ĝia fono estas malhela. Rulumbretoj kaj aliaj detaloj aspektos malkonvene.
+settings-themes-mismatch-dark = Ĉi tiu etoso estas difinita kiel malhela, sed ĝia fono estas hela. Rulumbretoj kaj aliaj detaloj aspektos malkonvene.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Montrita adaptite, ĉar alie la interfaco ne estus legebla: { $colors }
+settings-themes-preview-group = Antaŭvido
+settings-themes-preview-interface = Interfaco
+settings-themes-preview-distraction-free = Sendistra
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = La pluvo ĉesis, kiam ŝi atingis la havenon.
+settings-themes-preview-prose-caret = Ĉi tio estas la frazo, kiu estas skribata.
+
 statusbar-focus-settings = Agordoj de sendistra reĝimo
 statusbar-focus-no-text = Sendistra reĝimo. Ĉi tie ne estas teksto por tajpi.
 statusbar-focus-manage-themes = Administri etosojn…
@@ -3777,6 +3874,7 @@ help-topic-goals-and-pace = Celoj kaj ritmo
 help-topic-pictures = Bildoj kaj la galerio
 help-topic-resources = Dosieroj kaj ligiloj por via esplorado
 help-topic-scratchpad = Privataj notoj apud ĉiu ero
+help-topic-themes = Etosoj kaj viaj propraj koloroj
 help-topic-comments = Komentoj
 help-topic-round-trip = Sendi vian libron al leganto
 help-topic-export = Eksportado

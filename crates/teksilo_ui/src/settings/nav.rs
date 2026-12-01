@@ -133,8 +133,9 @@ pub(crate) enum Pane {
     /// Distraction-free mode's own typography bundle (nested under Editor ▸
     /// Typography, alongside Scene/Synopsis/Notes/Corkboard).
     DistractionFree,
-    /// The distraction-free **theme library** (built-ins + the writer's own).
-    DistractionFreeThemes,
+    /// The **theme library** (the shipped themes and the writer's own), for the
+    /// interface and for distraction-free mode alike.
+    Themes,
     /// Per-project note templates (under the open Work's section, beside Tags).
     WorkTemplates,
     /// Per-project resources attached to nothing (under the open Work's section, after
@@ -200,7 +201,7 @@ impl Pane {
             Pane::WorkAuthor => "work-author",
             Pane::WorkTextReplacements => "work-text-replacements",
             Pane::DistractionFree => "distraction-free",
-            Pane::DistractionFreeThemes => "distraction-free-themes",
+            Pane::Themes => "themes",
             Pane::WorkTemplates => "work-templates",
             Pane::WorkResources => "work-resources",
             // Already namespaced by `settings_ext::register_page`, which refuses
@@ -266,7 +267,7 @@ impl Pane {
             Pane::WorkTextReplacements => tr!(settings_page_text_replacements()),
             Pane::Spellcheck => tr!(settings_page_spellcheck()),
             Pane::DistractionFree => tr!(settings_page_distraction_free()),
-            Pane::DistractionFreeThemes => tr!(settings_page_distraction_free_themes()),
+            Pane::Themes => tr!(settings_page_themes()),
         }
     }
 
@@ -316,7 +317,7 @@ impl Pane {
             Pane::WorkTextReplacements => tr!(settings_desc_text_replacements()),
             Pane::Spellcheck => tr!(settings_desc_spellcheck()),
             Pane::DistractionFree => tr!(settings_desc_distraction_free()),
-            Pane::DistractionFreeThemes => tr!(settings_desc_distraction_free_themes()),
+            Pane::Themes => tr!(settings_desc_themes()),
             Pane::Extension(_) => return None,
         })
     }
@@ -485,6 +486,10 @@ pub(crate) fn tree_spec(has_work: bool, extension_pages: &[&'static str]) -> Vec
             Sec::AppearanceBehaviour,
             vec![
                 Branch::Page(Pane::Appearance),
+                // Beside Appearance, which picks among them. One library for
+                // the interface and for distraction-free mode, so it is not
+                // under Editor, where the mode's own page is.
+                Branch::Page(Pane::Themes),
                 Branch::Page(Pane::Notifications),
                 // Here rather than under Editor: how many tabs stay open and which
                 // view a container opens on are about how the window manages what is
@@ -497,9 +502,9 @@ pub(crate) fn tree_spec(has_work: bool, extension_pages: &[&'static str]) -> Vec
             vec![
                 // The typography-shaped pages (Scene / Synopsis / Notes / Scratchpad /
                 // Corkboard / Distraction-free — all four fields plus
-                // font/size/line-height/indent), and the Distraction-free theme
-                // library, live under their own nested group rather than as six
-                // more flat siblings in an already-crowded Editor list.
+                // font/size/line-height/indent) live under their own nested
+                // group rather than as six more flat siblings in an
+                // already-crowded Editor list.
                 Branch::Group(
                     GroupKind::Typography,
                     vec![
@@ -509,7 +514,6 @@ pub(crate) fn tree_spec(has_work: bool, extension_pages: &[&'static str]) -> Vec
                         Pane::ScratchpadTypography,
                         Pane::Corkboard,
                         Pane::DistractionFree,
-                        Pane::DistractionFreeThemes,
                     ],
                 ),
                 Branch::Page(Pane::PageLayout),
@@ -682,7 +686,14 @@ pub(crate) fn all_panes(spec: &[Root]) -> Vec<Pane> {
 /// variant, so a page that is not there this time resolves to `None` and the
 /// window opens on its default instead: a Work page in the Launcher, which has
 /// no Work section, or an extension page whose extension is gone.
+///
+/// The theme library was once Editor ▸ Typography ▸ Distraction-free themes;
+/// a setting written then still names it by that page's id.
 pub(crate) fn pane_by_id(spec: &[Root], id: &str) -> Option<Pane> {
+    let id = match id {
+        "distraction-free-themes" => Pane::Themes.id(),
+        other => other,
+    };
     all_panes(spec).into_iter().find(|pane| pane.id() == id)
 }
 

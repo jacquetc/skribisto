@@ -1,0 +1,90 @@
+Un tema stabilisce i colori di tutta l'app: la finestra, i pannelli, la pagina su cui scrivi e
+il testo stesso. Skribisto include dieci temi e ti lascia crearne di tuoi.
+
+## Scegliere un tema
+
+Apri *Impostazioni ▸ Aspetto e comportamento ▸ Aspetto*.
+
+- *Tema* sceglie tra *Chiaro*, *Scuro* e *Sistema*. Con *Sistema*, l'app segue il tuo
+  desktop: chiara finché il desktop è chiaro, scura finché è scuro.
+- *Tema chiaro* sceglie il tema che l'app indossa quando è chiara.
+- *Tema scuro* sceglie quello che indossa quando è scura.
+
+Puoi tenere un tema pallido per il giorno e *Space Opera* per la sera, e lasciare che il tuo
+desktop passi dall'uno all'altro.
+
+## I temi inclusi
+
+- *Chiaro* e *Scuro* sono i più semplici.
+- *Space Opera*, *Snowblind* e *The Answer to Snowblind* vengono dal primo Skribisto.
+- *Carta*, *Seppia*, *Notte*, *Contrasto elevato* e *Mezzanotte* sono nati per la modalità senza
+  distrazioni. Vanno bene anche per tutta l'app.
+
+## Il tema della modalità senza distrazioni
+
+La modalità senza distrazioni indossa un tema della stessa lista, scelto a parte rispetto agli
+altri due. Puoi scrivere su *Seppia* a schermo intero e tenere *Scuro* per il resto.
+
+Per sceglierlo, premi l'ingranaggio nella barra in basso della modalità senza distrazioni, poi
+apri *Temi*. Puoi anche usare *Usa per… ▸ La modalità senza distrazioni* nella pagina *Temi*
+delle impostazioni.
+
+## Creare il tuo tema
+
+Apri *Impostazioni ▸ Aspetto e comportamento ▸ Temi*.
+
+1. Trova il tema più vicino a ciò che vuoi e scegli *Duplica*. La copia si apre sotto l'elenco.
+2. Dagli un nome e indica con *Tipo* se è un tema chiaro o scuro.
+3. Imposta i suoi colori.
+4. Scegli *Usa per…* sulla sua riga per metterlo in uso.
+
+Un tema incluso non si può modificare, ed è per questo che si parte da una copia.
+
+## I dodici colori
+
+- *Sfondo*: la finestra, dietro a tutto il resto.
+- *Testo*: le parole dell'app, come i menu e le etichette.
+- *Colore d'accento*: la scheda selezionata, i pulsanti pieni, le caselle spuntate.
+- *Pagina*: il foglio su cui è scritto il tuo manoscritto.
+- *Testo del manoscritto*: le tue parole, sulla pagina.
+- *Evidenziazione intorno al cursore*: la tinta attorno alla frase o al paragrafo che stai
+  scrivendo.
+- *Pannelli*: il Raccoglitore, le Proprietà e gli altri pannelli.
+- *Campi*: le caselle in cui scrivi e gli elenchi.
+- *Testo secondario*: le parole più piccole e discrete.
+- *Bordi*: le linee tra gli elementi.
+- *Link* ed *Errori*.
+
+Non devi impostarli tutti e dodici. Premi *Automatico* accanto a un colore e l'app lo calcola a
+partire da quelli che hai impostato. Un tema con soltanto uno sfondo e un colore d'accento è
+già un tema completo.
+
+*Annulla le mie modifiche* riporta il tema com'era quando l'hai aperto.
+
+## Quando due colori si leggono male insieme
+
+Sotto i colori, l'app elenca ogni coppia difficile da leggere, per esempio *Il testo del
+manoscritto sulla pagina*. *Correggi* sposta il colore verso il più vicino che si legga bene.
+
+Sono avvisi. Puoi tenere un grigio pallido su un fondo crema, se è ciò che vuoi. L'unica cosa
+che l'app corregge da sola è un testo dell'app che nessuno potrebbe leggere, perché non
+ritroveresti più la strada per tornare a questa pagina. Ti dice quali colori ha corretto.
+
+L'*Anteprima* mostra il tema com'è indossato dall'app e com'è indossato dalla modalità senza
+distrazioni.
+
+## Condividere i temi
+
+- *Esporta…*, nel menu in fondo alla riga di uno dei tuoi temi, salva quel tema in un file.
+- *Esporta tutto…* salva ciascuno dei tuoi temi in un file, nella cartella che scegli.
+- *Importa…* legge uno o più di questi file.
+
+Un tema importato viene sempre aggiunto come nuovo. Non sostituisce mai uno dei tuoi, e se il
+suo nome è già preso, riceve un numero in coda.
+
+## I tuoi vecchi temi senza distrazioni
+
+Se in una versione precedente avevi creato temi per la modalità senza distrazioni, li trovi
+nell'elenco. L'app li ha copiati una volta e continuano a funzionare nella modalità senza
+distrazioni come prima. Anche i file di tema esportati da una versione precedente si possono
+importare.

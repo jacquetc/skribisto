@@ -249,7 +249,7 @@ settings-desc-notes = 원고와 별도로 노트의 모양을 설정합니다.
 settings-desc-scratchpad = 노트와 별도로 메모장의 모양을 설정합니다.
 settings-desc-corkboard = 카드 크기, 표시할 내용, 배치를 설정합니다.
 settings-desc-distraction-free = 전체 화면 집필의 글꼴, 열 너비, 도구 막대를 설정합니다.
-settings-desc-distraction-free-themes = 전체 화면 집필용 기본 테마와 직접 만든 테마입니다.
+settings-desc-themes = 테마 라이브러리: 기본 테마와 직접 만든 테마를 앱 전체와 집중 모드에 사용합니다.
 settings-desc-page-layout = 본문 너비, 단계별 들여쓰기, 줄거리 요약과 머리말 인용문의 위치를 설정합니다.
 settings-desc-focus = 타자기식 스크롤, 커서 주변 강조, 나머지 텍스트 흐리게 표시를 설정합니다.
 settings-desc-images-files = 삽입하는 큰 이미지와 첨부하는 큰 파일을 어떻게 처리할지 설정합니다.
@@ -333,6 +333,12 @@ settings-distraction-free-chrome-hint = 종료 버튼은 항상 남아 있습니
 settings-field-app-theme = 테마
 settings-theme-light = 밝게
 settings-theme-dark = 어둡게
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = 시스템
+settings-field-light-theme = 밝은 테마
+settings-field-dark-theme = 어두운 테마
+settings-manage-themes = 테마 관리…
+settings-hint-theme-slots = "시스템"을 선택하면 데스크톱이 밝은 동안에는 밝은 테마를, 어두운 동안에는 어두운 테마를 사용합니다.
 settings-field-text-scale = 인터페이스 글자 크기
 settings-group-text-rendering = 화면의 글자
 settings-text-contrast = 글자 대비
@@ -2326,32 +2332,119 @@ go-to-results = 결과: { $count }개. 첫 항목: { $first }
 go-to-row = { $name }, { $kind }, { $total }개 중 { $position }번째
 menu-go-to = 이동… (&G)
 
-settings-page-distraction-free-themes = 집중 모드 테마
-settings-themes-builtin = 기본 테마
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = 테마
+settings-themes-description = 테마는 앱 전체와 집중 모드의 색을 정합니다. 복제해서 나만의 테마를 만들고, "사용 위치…"로 쓸 곳을 고르세요.
+settings-themes-filter = 테마 필터
+settings-themes-count = { $n ->
+   *[other] 테마 { $n }개
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+   *[other] 라이브러리 파일의 테마 { $n }개를 읽을 수 없습니다. 파일에 그대로 남아 있습니다.
+}
 settings-themes-builtin-badge = 기본 제공
-settings-themes-user = 내 테마
+settings-themes-builtin-hint = 기본 테마는 변경할 수 없습니다. 복제해서 나만의 테마를 만드세요.
 settings-themes-editor-group = 테마 편집
-settings-themes-editor-empty = 내 테마에서 편집할 테마를 선택하세요.
-settings-themes-use = 사용
+settings-themes-editor-pick = 목록에서 테마를 선택하면 여기에 표시됩니다.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = 사용 위치…
+settings-themes-use-light = 밝은 테마
+settings-themes-use-dark = 어두운 테마
+settings-themes-use-distraction-free = 집중 모드
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = 밝은 테마로 사용 중
+settings-themes-used-dark = 어두운 테마로 사용 중
+settings-themes-used-distraction-free = 집중 모드에서 사용 중
 settings-themes-duplicate = 복제
-settings-themes-edit = 편집
 settings-themes-delete = 삭제
+settings-themes-delete-title = 이 테마를 삭제할까요?
+settings-themes-delete-body = 테마 "{ $name }"을(를) 삭제합니다. 사용 중이던 곳에는 기본 테마가 적용됩니다.
 settings-themes-export = 내보내기…
+settings-themes-export-all = 모두 내보내기…
 settings-themes-import = 가져오기…
 settings-themes-copy-suffix = 복사
+settings-themes-untitled = 제목 없는 테마
 settings-themes-json-filter = 테마 (JSON)
-settings-themes-imported = 테마를 가져왔습니다
-settings-themes-import-failed = 테마를 가져올 수 없습니다
+settings-themes-imported-n = { $n ->
+   *[other] 테마 { $n }개를 가져왔습니다
+}
+settings-themes-imported-renamed = 이름이 이미 있어 바꿨습니다
+settings-themes-import-notices = 파일 내용 중 일부는 사용되지 않았습니다
+settings-themes-import-some-failed = 이 파일들에서는 테마를 찾지 못했습니다
+settings-themes-import-unreadable = { $file }: 읽을 수 없습니다
+settings-themes-import-not-a-theme = { $file }: 테마 파일이 아닙니다
+settings-themes-import-no-themes = { $file }: 테마가 없습니다
+settings-themes-import-newer = { $file }: 더 새로운 버전의 앱에서 만든 파일입니다
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: "{ $key }"은(는) 이 버전에서 알 수 없는 색이라 제외했습니다.
+settings-themes-notice-unreadable-color = { $theme }: "{ $value }"은(는) 색이 아닙니다({ $key }). 이 색은 앱이 정합니다.
+settings-themes-notice-unknown-appearance = { $theme }: "{ $value }"은(는) 밝음도 어두움도 아닙니다. 배경색으로 판단했습니다.
+settings-themes-not-saved = 테마 라이브러리를 저장하지 못했습니다
 settings-themes-exported = 테마를 내보냈습니다
+settings-themes-exported-n = { $n ->
+   *[other] 테마 { $n }개를 내보냈습니다
+}
 settings-themes-export-failed = 테마를 내보낼 수 없습니다
-settings-themes-low-contrast = 낮은 대비
-settings-themes-low-contrast-band = 강조 색상이 글을 가립니다
+settings-themes-export-nothing = 내보낼 내 테마가 없습니다.
+settings-themes-export-not-written = { $path }에 쓰지 못했습니다
 settings-themes-field-name = 이름
-settings-themes-field-paper = 페이지
-settings-themes-field-ink = 텍스트
-settings-themes-field-general = 배경
-settings-themes-field-widget-text = 도구 막대 글자
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = 종류
+settings-themes-colors-group = 색
+settings-themes-colors-hint = 신경 쓰이는 색만 설정하세요. "자동"으로 남겨 둔 색은 설정한 색을 바탕으로 앱이 정합니다.
+settings-themes-more-colors-group = 더 많은 색
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = 자동
+settings-themes-automatic-tip = 다른 색을 바탕으로 앱이 이 색을 정하게 합니다
+settings-themes-undo-changes = 변경 취소
+settings-themes-undo-changes-tip = 테마를 열었을 때의 상태로 되돌립니다
+# The twelve colors of a theme.
+settings-themes-color-background = 배경
+settings-themes-color-text = 텍스트
+settings-themes-color-accent = 강조색
+# The sheet the manuscript is written on.
+settings-themes-color-page = 페이지
+settings-themes-color-ink = 원고 텍스트
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = 커서 주변 강조
+settings-themes-color-panels = 패널
+settings-themes-color-fields = 입력란
+settings-themes-color-secondary-text = 보조 텍스트
+settings-themes-color-borders = 테두리
+settings-themes-color-link = 링크
+settings-themes-color-error = 오류
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = 페이지 위의 원고 텍스트
+settings-themes-pair-ink-on-caret-band = 커서 주변 강조 위의 원고 텍스트
+settings-themes-pair-text-on-background = 배경 위의 텍스트
+settings-themes-pair-text-on-panels = 패널 위의 텍스트
+settings-themes-pair-text-on-fields = 입력란 안의 텍스트
+settings-themes-pair-secondary-on-background = 배경 위의 보조 텍스트
+settings-themes-pair-secondary-on-panels = 패널 위의 보조 텍스트
+settings-themes-pair-secondary-on-fields = 입력란 안의 보조 텍스트
+settings-themes-pair-link-on-background = 배경 위의 링크
+settings-themes-pair-link-on-page = 페이지 위의 링크
+settings-themes-pair-error-on-background = 배경 위의 오류
+settings-themes-pair-text-on-accent = 강조색 위의 텍스트
+settings-themes-pair-accent-on-background = 배경 위의 강조색
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: 읽기 어렵습니다. 대비는 { $ratio }이고, { $required } 이상이면 편하게 읽을 수 있습니다.
+settings-themes-fix = 고치기
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = "{ $color }" 색을 잘 읽히는 가장 가까운 색으로 옮깁니다
+settings-themes-mismatch-light = 이 테마는 밝은 테마로 설정되어 있지만 배경이 어둡습니다. 스크롤바 등 세부 요소가 어색하게 보일 수 있습니다.
+settings-themes-mismatch-dark = 이 테마는 어두운 테마로 설정되어 있지만 배경이 밝습니다. 스크롤바 등 세부 요소가 어색하게 보일 수 있습니다.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = 그대로는 읽을 수 없어 조정해서 표시합니다: { $colors }
+settings-themes-preview-group = 미리 보기
+settings-themes-preview-interface = 인터페이스
+settings-themes-preview-distraction-free = 집중 모드
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = 그녀가 항구에 닿았을 무렵에는 비가 이미 그쳐 있었다.
+settings-themes-preview-prose-caret = 지금 쓰고 있는 문장입니다.
 
 statusbar-focus-settings = 집중 모드 설정
 statusbar-focus-no-text = 집중 모드입니다. 여기에는 입력할 텍스트가 없습니다.
@@ -2959,6 +3052,7 @@ help-topic-goals-and-pace = 목표 및 집필 계획
 help-topic-pictures = 이미지와 갤러리
 help-topic-resources = 자료 조사용 파일과 링크
 help-topic-scratchpad = 각 항목 옆에 두는 나만의 메모
+help-topic-themes = 테마와 나만의 색
 help-topic-comments = 댓글
 help-topic-round-trip = 독자에게 책 보내기
 help-topic-export = 내보내기

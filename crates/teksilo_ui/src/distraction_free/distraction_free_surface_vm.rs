@@ -25,8 +25,7 @@
 //! **It also resolves its own caret band.** Every other colour the mode paints
 //! with reaches a widget as a token override installed at the window root; the
 //! band cannot, because it crosses into the text document as a `HighlightFormat`
-//! field rather than staying a role resolved at paint time (see
-//! `distraction_free::theme`). So the band colour is resolved here, from the
+//! field rather than staying a role resolved at paint time. So the band colour is resolved here, from the
 //! theme in force, into [`DistractionFreeSurfaceViewModel::band_color`] — and the
 //! surface's tab is built over a `CaretHighlightSettings` that reads it instead
 //! of the app palette's. The *scope* still comes from the one shared setting: how
@@ -36,11 +35,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use teksilo::prelude::{Signal, WindowState};
-use teksilo::tokens::Color;
 
 use crate::app_ids::AppIds;
-use crate::distraction_free::DistractionFreeThemesViewModel;
-use crate::distraction_free::theme::DistractionFreeTheme;
 use crate::editors::EditorsViewModel;
 use crate::go::GoToViewModel;
 use crate::models::StatsModel;
@@ -48,6 +44,7 @@ use crate::shared::FocusViewModel;
 use crate::singles::SingleBinderItem;
 use crate::statusbar::focus_strip::{FocusStrip, FocusStripChrome};
 use crate::tabs::ContentTab;
+use crate::themes::ThemesViewModel;
 use crate::writing_session::WritingSessionViewModel;
 
 /// Everything the surface needs that only exists inside `App::build`.
@@ -66,9 +63,9 @@ pub struct SurfaceDeps {
     pub app_ctx: std::rc::Rc<frontend::AppContext>,
     pub chrome: FocusStripChrome,
     /// The theme library, and the id of the one in force. The id is an ordinary
-    /// setting (one live handle — see `DistractionFreeThemesViewModel`), so the
+    /// setting (one live handle, `SettingsViewModel::distraction_free_theme`), so the
     /// two travel together rather than the library owning a second copy.
-    pub themes: DistractionFreeThemesViewModel,
+    pub themes: ThemesViewModel,
     pub theme_id: Signal<String>,
     /// For the strip's quick-settings popover, which shows the mode's own
     /// settings rows.
@@ -266,11 +263,8 @@ impl DistractionFreeSurfaceViewModel {
         let deps = self.deps.borrow();
         let Some(d) = deps.as_ref() else { return };
         let page = self.focus.active_signal().get().then(|| {
-            let theme = d.themes.resolve(&d.theme_id.get());
-            (
-                Color::from_hex(&theme.editor_background),
-                Color::from_hex(&theme.editor_text),
-            )
+            let (_, colors) = d.themes.distraction_free_colors(&d.theme_id.get());
+            (colors.editor_bg, colors.editor_fg)
         });
         d.comments.set_page_override(page);
     }
@@ -280,8 +274,11 @@ impl DistractionFreeSurfaceViewModel {
     /// so a library bump that changed some *other* theme does not push a
     /// pointless band update onto every open editor.
     fn sync_band_color(&self) {
-        let Some(theme) = self.theme() else { return };
-        let next = crate::shared::CaretHighlightSettings::document_color(theme.caret_band_color());
+        let Some((_, colors)) = self.colors() else {
+            return;
+        };
+        let next =
+            crate::shared::CaretHighlightSettings::document_color(colors.editor_current_line_bg);
         if self.band_color.get() != next {
             self.band_color.set(next);
         }
@@ -327,14 +324,22 @@ impl DistractionFreeSurfaceViewModel {
         ))
     }
 
-    /// The theme the surface should paint with — always something paintable,
-    /// even if the stored id names a theme that has been deleted.
+    /// The palette the surface should paint with, and whether it is a dark
+    /// one. Always something paintable, even if the stored id names a theme
+    /// that has been deleted: the library falls back on its default.
     ///
-    /// `None` only before `attach`, when there is no library to ask.
-    pub fn theme(&self) -> Option<DistractionFreeTheme> {
+    /// It is the theme of the library **projected** for this surface
+    /// (`themes::derive::project_distraction_free`): the card is the theme's
+    /// page and everything on it is read in the theme's ink, so one theme
+    /// serves the interface and this mode without a second set of colours.
+    ///
+    /// `None` only before `attach`, when there is no library to ask. Cheap:
+    /// the library caches the palette until it changes, and the window's
+    /// theme override asks on every resolve.
+    pub fn colors(&self) -> Option<(bool, Rc<teksilo::tokens::ColorTokens>)> {
         let deps = self.deps.borrow();
         let d = deps.as_ref()?;
-        Some(d.themes.resolve(&d.theme_id.get()))
+        Some(d.themes.distraction_free_colors(&d.theme_id.get()))
     }
 
     /// The two signals a change of theme can arrive through: the writer picking

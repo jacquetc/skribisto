@@ -1222,10 +1222,11 @@ fn an_edit_in_a_scratchpad_calls_the_callers_on_change() {
 /// without being rebuilt.**
 ///
 /// The prop the editor is handed is resolved against a real theme, light and dark, the
-/// way the editor resolves it at every paint: Dimmed is the theme's secondary text,
-/// Normal the manuscript's own ink (`editor_fg`, which differs from the interface's
-/// `text_primary` in the dark theme). Changing the setting moves the *same* prop, which
-/// is what lets an open synopsis repaint in place.
+/// way the editor resolves it at every paint: Dimmed is the page's quieter line
+/// (`page::PAGE_CAPTION`, not the interface's secondary text), Normal the manuscript's
+/// own ink (`editor_fg`, which differs from the interface's `text_primary` in the dark
+/// theme). Changing the setting moves the *same* prop, which is what lets an open
+/// synopsis repaint in place.
 #[test]
 fn a_synopsis_is_inked_as_its_bundle_says_and_follows_the_setting() {
     use crate::shared::SynopsisInk;
@@ -1241,7 +1242,10 @@ fn a_synopsis_is_inked_as_its_bundle_says_and_follows_the_setting() {
     );
     for theme in [crate::style::light(), crate::style::dark()] {
         ink.set(SynopsisInk::Dimmed);
-        assert_eq!(prop.resolve(&theme, true), theme.colors.text_secondary);
+        assert_eq!(
+            prop.resolve(&theme, true),
+            crate::shared::page::PAGE_CAPTION.resolve(&theme.colors)
+        );
         ink.set(SynopsisInk::Normal);
         assert_eq!(prop.resolve(&theme, true), theme.colors.editor_fg);
     }

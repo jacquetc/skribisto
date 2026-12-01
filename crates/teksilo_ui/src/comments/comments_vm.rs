@@ -1170,17 +1170,34 @@ mod palette_tests {
 mod surface_palette_tests {
     use super::*;
 
-    /// On the app's own pages nothing changes: `for_surface` picks the same variant
-    /// `for_theme` did and its legibility pull has nothing to do.
+    /// On the app's own light page nothing changes: `for_surface` picks the same
+    /// variant `for_theme` did and its legibility pull has nothing to do. Read from
+    /// the page and its ink, as `App` hands them over, on the stock palettes as
+    /// Skribisto paints them (the page on the fields' colour).
+    ///
+    /// The dark page does move, and that is the fix rather than a regression. The
+    /// prose under the wash and each turn's body are painted in the ink
+    /// (`editor_fg`, `#BCBEC4` in the dark stock), not in the interface's text
+    /// colour the palette used to be worked out against. `for_theme(true)` left that
+    /// ink at 3.9:1 on the wash and 4.3:1 on the card; worked out against the ink,
+    /// both clear AA.
     #[test]
     fn the_app_pages_get_the_palettes_they_always_had() {
         for dark in [false, true] {
-            let c = crate::style::theme(dark).colors;
-            assert_eq!(
-                CommentPalette::for_surface(c.surface_content, c.text_primary),
-                CommentPalette::for_theme(dark),
-                "dark={dark}"
-            );
+            let c = crate::themes::derive::stock(&crate::style::theme(dark).colors);
+            let (page, ink) = (crate::shared::page::page(&c), crate::shared::page::ink(&c));
+            let palette = CommentPalette::for_surface(page, ink);
+            if dark {
+                assert_eq!(
+                    palette.card.best_contrast_text(),
+                    Color::WHITE,
+                    "still dark"
+                );
+                assert!(ink.contrast_ratio(palette.wash) >= META_MIN_CONTRAST);
+                assert!(ink.contrast_ratio(palette.card) >= META_MIN_CONTRAST);
+            } else {
+                assert_eq!(palette, CommentPalette::for_theme(dark), "dark={dark}");
+            }
         }
     }
 
@@ -1201,9 +1218,11 @@ mod surface_palette_tests {
     /// distraction-free theme that pairing clears AA.
     #[test]
     fn the_prose_reads_on_the_wash_and_the_card_on_every_shipped_theme() {
-        for t in crate::distraction_free::theme::builtin_themes() {
-            let ink = Color::from_hex(&t.editor_text);
-            let p = CommentPalette::for_surface(Color::from_hex(&t.editor_background), ink);
+        for t in crate::themes::builtins::builtin_themes() {
+            let c =
+                crate::themes::paint::distraction_free_colors(&t, crate::style::AppStyle::IntUi);
+            let ink = c.editor_fg;
+            let p = CommentPalette::for_surface(c.editor_bg, ink);
             for (what, fill) in [("wash", p.wash), ("card", p.card)] {
                 let ratio = ink.contrast_ratio(fill);
                 assert!(

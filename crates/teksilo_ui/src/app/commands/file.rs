@@ -301,7 +301,7 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
         }));
     }
 
-    // Settings, opened straight at Editor ▸ Typography ▸ Distraction-free themes —
+    // Settings, opened straight at Appearance & Behaviour ▸ Themes:
     // what the focus-mode quick-settings popover's "Manage themes…" button fires.
     // Same shape as `app.settings.games` above, and for the same reason: that
     // popover exists so a writer in focus mode is not made to open the whole
@@ -310,15 +310,11 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
     {
         let session = deps.session.clone();
         let undo = deps.undo_group.clone();
-        ctx.register_action_global(Action::new("app.settings.df_themes").on_invoke(
-            move |_i, c| {
-                let session = session.clone();
-                let undo = undo.clone();
-                crate::settings::present(c, move || {
-                    SettingsPanel::open_to_df_themes(session, &undo)
-                });
-            },
-        ));
+        ctx.register_action_global(Action::new("app.settings.themes").on_invoke(move |_i, c| {
+            let session = session.clone();
+            let undo = undo.clone();
+            crate::settings::present(c, move || SettingsPanel::open_to_themes(session, &undo));
+        }));
     }
 
     // Quit (Ctrl+Q): really terminates the process, accounting for **every** open Work

@@ -107,7 +107,7 @@ pub fn pace_pane(tab: &ContentTab) -> Box<dyn Widget> {
     // to a centred reading column (which is what collapsed it to one column before). Just
     // horizontal breathing room on the sides.
     tab_backdrop(
-        tab.backdrop_role(),
+        tab.interface_backdrop_role(),
         ScrollArea::new().child(Padding::symmetric(0.0, 24.0).child(body)),
     )
 }

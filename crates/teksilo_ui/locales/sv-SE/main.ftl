@@ -250,7 +250,7 @@ settings-desc-notes = Hur anteckningar sätts, oberoende av manuset.
 settings-desc-scratchpad = Hur kladdblocket sätts, oberoende av anteckningarna.
 settings-desc-corkboard = Kortens storlek, vad ett kort visar och hur tavlan ordnar dem.
 settings-desc-distraction-free = Typografi, spaltbredd och kontrollremsa för skrivande i helskärm.
-settings-desc-distraction-free-themes = Temabiblioteket för skrivande i helskärm: de medföljande och dina egna.
+settings-desc-themes = Temabiblioteket: de medföljande temana och dina egna, för hela appen och för distraktionsfritt läge.
 settings-desc-page-layout = Textbredd, indrag per nivå och var synopsisen och mottona står.
 settings-desc-focus = Skrivmaskinsrullning, markering kring markören och dämpning av resten av texten.
 settings-desc-images-files = Vad som händer med stora infogade bilder och stora bifogade filer.
@@ -331,6 +331,12 @@ settings-distraction-free-chrome-hint = Knappen Avsluta finns alltid kvar, vad d
 settings-field-app-theme = Tema
 settings-theme-light = Ljust
 settings-theme-dark = Mörkt
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = System
+settings-field-light-theme = Ljust tema
+settings-field-dark-theme = Mörkt tema
+settings-manage-themes = Hantera teman…
+settings-hint-theme-slots = Med ”System” bär appen det ljusa temat så länge skrivbordet är ljust och det mörka temat så länge det är mörkt.
 settings-field-text-scale = Gränssnittets textstorlek
 settings-group-text-rendering = Text på skärmen
 settings-text-contrast = Textkontrast
@@ -3046,32 +3052,123 @@ go-to-no-matches = Inget objekt matchar sökningen.
 go-to-results = Träffar: { $count }. Första: { $first }
 go-to-row = { $name }, { $kind }, { $position } av { $total }
 menu-go-to = &Gå till…
-settings-page-distraction-free-themes = Teman för distraktionsfritt läge
-settings-themes-builtin = Inbyggda teman
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Teman
+settings-themes-description = Ett tema färgar hela appen, även distraktionsfritt läge. Duplicera ett för att göra ditt eget och välj sedan var det ska användas med ”Använd för…”.
+settings-themes-filter = Filtrera teman
+settings-themes-count = { $n ->
+    [one] 1 tema
+   *[other] { $n } teman
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Ett tema i biblioteksfilen gick inte att läsa. Det ligger kvar orört i filen.
+   *[other] { $n } teman i biblioteksfilen gick inte att läsa. De ligger kvar orörda i filen.
+}
 settings-themes-builtin-badge = Inbyggt
-settings-themes-user = Mina teman
+settings-themes-builtin-hint = Ett inbyggt tema kan inte ändras. Duplicera det för att göra ditt eget.
 settings-themes-editor-group = Redigera tema
-settings-themes-editor-empty = Välj ett tema under ”Mina teman” för att redigera det.
-settings-themes-use = Använd
+settings-themes-editor-pick = Välj ett tema i listan för att se det här.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Använd för…
+settings-themes-use-light = Det ljusa temat
+settings-themes-use-dark = Det mörka temat
+settings-themes-use-distraction-free = Distraktionsfritt läge
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = används som ljust tema
+settings-themes-used-dark = används som mörkt tema
+settings-themes-used-distraction-free = används i distraktionsfritt läge
 settings-themes-duplicate = Duplicera
-settings-themes-edit = Redigera
 settings-themes-delete = Ta bort
+settings-themes-delete-title = Ta bort det här temat?
+settings-themes-delete-body = ”{ $name }” tas bort. Där det användes tar standardtemat över.
 settings-themes-export = Exportera…
+settings-themes-export-all = Exportera alla…
 settings-themes-import = Importera…
 settings-themes-copy-suffix = kopia
+settings-themes-untitled = Namnlöst tema
 settings-themes-json-filter = Tema (JSON)
-settings-themes-imported = Temat har importerats
-settings-themes-import-failed = Det gick inte att importera temat
+settings-themes-imported-n = { $n ->
+    [one] 1 tema importerades
+   *[other] { $n } teman importerades
+}
+settings-themes-imported-renamed = Bytte namn, eftersom namnet redan fanns
+settings-themes-import-notices = En del av det filerna innehöll användes inte
+settings-themes-import-some-failed = De här filerna innehöll inget tema
+settings-themes-import-unreadable = { $file }: gick inte att läsa
+settings-themes-import-not-a-theme = { $file }: inte en temafil
+settings-themes-import-no-themes = { $file }: innehåller inget tema
+settings-themes-import-newer = { $file }: skapad med en nyare version av appen
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: ”{ $key }” är ingen färg som den här versionen känner till. Den utelämnades.
+settings-themes-notice-unreadable-color = { $theme }: ”{ $value }” är ingen färg ({ $key }). Appen räknar ut den själv.
+settings-themes-notice-unknown-appearance = { $theme }: ”{ $value }” är varken ljust eller mörkt. Bakgrunden avgjorde.
+settings-themes-not-saved = Temabiblioteket kunde inte sparas
 settings-themes-exported = Temat har exporterats
+settings-themes-exported-n = { $n ->
+    [one] 1 tema exporterades
+   *[other] { $n } teman exporterades
+}
 settings-themes-export-failed = Det gick inte att exportera temat
-settings-themes-low-contrast = låg kontrast
-settings-themes-low-contrast-band = markeringen döljer texten
+settings-themes-export-nothing = Du har inget eget tema att exportera.
+settings-themes-export-not-written = Det gick inte att skriva { $path }
 settings-themes-field-name = Namn
-settings-themes-field-paper = Sida
-settings-themes-field-ink = Text
-settings-themes-field-general = Bakgrund
-settings-themes-field-widget-text = Kontrollremsans text
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Typ
+settings-themes-colors-group = Färger
+settings-themes-colors-hint = Ställ in de färger du bryr dig om. Appen räknar ut varje färg som står på Automatiskt utifrån dem du ställt in.
+settings-themes-more-colors-group = Fler färger
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatiskt
+settings-themes-automatic-tip = Låt appen räkna ut den här färgen utifrån de andra
+settings-themes-undo-changes = Ångra mina ändringar
+settings-themes-undo-changes-tip = Återställ temat så som det var när du öppnade det
+# The twelve colors of a theme.
+settings-themes-color-background = Bakgrund
+settings-themes-color-text = Text
+settings-themes-color-accent = Accent
+# The sheet the manuscript is written on.
+settings-themes-color-page = Sida
+settings-themes-color-ink = Manuskripttext
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Markering kring markören
+settings-themes-color-panels = Paneler
+settings-themes-color-fields = Fält
+settings-themes-color-secondary-text = Sekundär text
+settings-themes-color-borders = Kanter
+settings-themes-color-link = Länkar
+settings-themes-color-error = Fel
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Manuskripttext på sidan
+settings-themes-pair-ink-on-caret-band = Manuskripttext på markeringen kring markören
+settings-themes-pair-text-on-background = Text på bakgrunden
+settings-themes-pair-text-on-panels = Text på paneler
+settings-themes-pair-text-on-fields = Text i fält
+settings-themes-pair-secondary-on-background = Sekundär text på bakgrunden
+settings-themes-pair-secondary-on-panels = Sekundär text på paneler
+settings-themes-pair-secondary-on-fields = Sekundär text i fält
+settings-themes-pair-link-on-background = Länkar på bakgrunden
+settings-themes-pair-link-on-page = Länkar på sidan
+settings-themes-pair-error-on-background = Fel på bakgrunden
+settings-themes-pair-text-on-accent = Text på accenten
+settings-themes-pair-accent-on-background = Accenten på bakgrunden
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: svårläst. Kontrasten är { $ratio }, och från { $required } är den bekväm att läsa.
+settings-themes-fix = Åtgärda
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Flytta ”{ $color }” till närmaste färg som går att läsa bra
+settings-themes-mismatch-light = Det här temat är inställt som ljust, men bakgrunden är mörk. Rullningslister och andra detaljer kommer att se malplacerade ut.
+settings-themes-mismatch-dark = Det här temat är inställt som mörkt, men bakgrunden är ljus. Rullningslister och andra detaljer kommer att se malplacerade ut.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Visas justerat, eftersom gränssnittet annars inte gick att läsa: { $colors }
+settings-themes-preview-group = Förhandsgranskning
+settings-themes-preview-interface = Gränssnitt
+settings-themes-preview-distraction-free = Distraktionsfritt
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Regnet hade upphört när hon nådde hamnen.
+settings-themes-preview-prose-caret = Det här är meningen som skrivs just nu.
 statusbar-focus-settings = Inställningar för distraktionsfritt läge
 statusbar-focus-no-text = Distraktionsfritt läge. Här finns ingen text att skriva i.
 statusbar-focus-manage-themes = Hantera teman…
@@ -3800,6 +3897,7 @@ help-topic-goals-and-pace = Mål och tempo
 help-topic-pictures = Bilder och galleriet
 help-topic-resources = Filer och länkar för din research
 help-topic-scratchpad = Privata anteckningar bredvid varje objekt
+help-topic-themes = Teman och dina egna färger
 help-topic-comments = Kommentarer
 help-topic-round-trip = Skicka boken till en läsare
 help-topic-export = Exportera

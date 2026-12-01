@@ -860,9 +860,9 @@ impl App {
                 app_ctx: self.app_ctx.clone(),
                 chrome: crate::statusbar::focus_strip::FocusStripChrome::from_settings(&settings),
                 themes: ctx
-                    .app_state::<crate::distraction_free::DistractionFreeThemesViewModel>()
+                    .app_state::<crate::themes::ThemesViewModel>()
                     .cloned()
-                    .expect("main registers the distraction-free theme library"),
+                    .unwrap_or_else(crate::themes::ThemesViewModel::detached),
                 theme_id: settings.distraction_free_theme(),
                 settings: settings.clone(),
                 comments: comments.clone(),

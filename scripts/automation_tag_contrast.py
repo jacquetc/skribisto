@@ -95,15 +95,14 @@ SEC_APPEARANCE_BEHAVIOUR = ("appearance & behavior",
 # (British key, American value: `f1f0a1774` Americanized the English catalogue
 #  and left every key spelt as it was.)
 PAGE_APPEARANCE = ("appearance", "apparence")                       # main.ftl `settings-page-appearance`
-# The accessible NAME on the Theme ComboBox itself comes from teksilo-widgets'
-# own bundle (`theme_switcher_label`, set in `ThemeSwitcher::build`), not the
-# app's `settings-field-app-theme` FormLayout label -- FormLayout field labels
-# are decorative, not AccessKit labels (automation_settings.py's own comment).
-# Both keys resolve to the identical string in both locales, so this is safe
-# either way.
-THEME_COMBO_NAME = ("theme", "thème")                                # `theme-switcher-label`
-THEME_LIGHT = ("light", "clair")                                    # `theme-switcher-light`
-THEME_DARK = ("dark", "sombre")                                     # `theme-switcher-dark`
+# The accessible NAME on the Theme ComboBox is the app's own
+# `settings-field-app-theme` (the combo box is labelled with it), and its
+# entries are `settings-theme-light` / `-dark` / `-system`. The "Light theme"
+# and "Dark theme" pickers under it carry the word too, so the mode picker is
+# matched by its exact name.
+THEME_COMBO_NAME = ("theme", "thème")                                # `settings-field-app-theme`
+THEME_LIGHT = ("light", "clair")                                    # `settings-theme-light`
+THEME_DARK = ("dark", "sombre")                                     # `settings-theme-dark`
 
 ITEM = "1.1 Zeus"
 # Alphabetical (case-insensitive), matching `sort_rows` in
@@ -373,7 +372,7 @@ def theme_combo(s):
     assumed)."""
     return [n for n in s.nodes()
             if n.get("role") == "ComboBox"
-            and any(v in (n.get("label") or "").lower() for v in THEME_COMBO_NAME)]
+            and (n.get("label") or "").strip().lower() in THEME_COMBO_NAME]
 
 
 def open_appearance_pane(s):

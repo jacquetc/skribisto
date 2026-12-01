@@ -990,8 +990,13 @@ impl ProjectWindowFactory {
                 {
                     let vm = df_surface.clone();
                     tree.set_theme_override(surface, move |theme| {
-                        if let Some(t) = vm.theme() {
-                            crate::distraction_free::theme::apply_to(theme, &t);
+                        if let Some((dark, colors)) = vm.colors() {
+                            theme.appearance = if dark {
+                                ThemeAppearance::Dark
+                            } else {
+                                ThemeAppearance::Light
+                            };
+                            theme.colors = (*colors).clone();
                         }
                     });
                 }

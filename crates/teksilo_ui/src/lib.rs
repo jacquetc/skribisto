@@ -210,6 +210,7 @@ pub mod tabs;
 pub mod tags;
 pub mod text_overflow;
 pub mod text_replacement;
+pub mod themes;
 pub mod timeline;
 pub mod toast_scope;
 pub mod translation_report;
@@ -455,6 +456,7 @@ pub fn run() {
     let UiConfig {
         theme,
         theme_mode,
+        themes,
         i18n,
         autosave_init,
         spellcheck_init,
@@ -475,7 +477,6 @@ pub fn run() {
         import_prefs,
         export_styles,
         paratext_presets,
-        df_themes,
         backup_settings,
         note_book_choice,
         note_capture,
@@ -691,8 +692,9 @@ pub fn run() {
         .theme(theme)
         // After `.theme`, which resets the mode to Manual. Under *System* the
         // desktop decides light or dark for every window, now and as it
-        // changes, and `desktop_theme` keeps the answer inside `--style`.
-        .native_theme(startup::desktop_theme)
+        // changes, and `desktop_theme` answers with the theme of the library
+        // that fills that slot, inside `--style`.
+        .native_theme(startup::desktop_theme(&themes))
         .theme_mode(theme_mode)
         .application("eu", "skribisto", "Skribisto")
         .settings(SettingsBundle::new().with_window_state(true))
@@ -792,7 +794,9 @@ pub fn run() {
         .app_state(import_plume.clone())
         .app_state(export_styles.clone())
         .app_state(paratext_presets.clone())
-        .app_state(df_themes.clone())
+        // The theme library: the Settings pages, distraction-free mode and the
+        // handler below all read this one instance.
+        .app_state(themes.clone())
         .app_state(initial_state.session.user_dictionary.clone())
         .app_state(backup_settings.clone())
         // Read by a note's "In prose" segment to reopen on the Book the writer last
@@ -809,6 +813,12 @@ pub fn run() {
         // well-known primary one if it won the election. Both feed the router
         // below.
         .on_ready(move |proxy| ipc::spawn_listener(proxy, is_primary))
+        // The library's way to ask, from a colour picker or a file reload that
+        // has no `EventContext`, for the interface to be painted again.
+        .on_ready({
+            let themes = themes.clone();
+            move |proxy| themes.set_proxy(proxy)
+        })
         // Serve remote launches. `on_external_with_ctx`, not `on_app_event`:
         // answering an `Open` means *opening a window*, and `on_app_event`
         // receives `&AppEvent` with no tree and no `WindowOps` — `open_window`
@@ -816,7 +826,17 @@ pub fn run() {
         // exactly this) runs the closure against a live window's `EventContext`.
         .on_external_with_ctx({
             let app_ctx = app_ctx.clone();
+            let themes = themes.clone();
             move |payload, ctx| {
+                // The one slot teksilo has for external events, so every kind
+                // the app posts is told apart here.
+                if payload
+                    .downcast_ref::<crate::themes::ApplyThemes>()
+                    .is_some()
+                {
+                    themes.apply(ctx);
+                    return true;
+                }
                 let Some(incoming) = payload.downcast_ref::<ipc::IncomingRequest>() else {
                     return false;
                 };

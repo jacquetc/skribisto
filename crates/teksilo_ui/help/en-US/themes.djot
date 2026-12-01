@@ -1,0 +1,88 @@
+A theme sets the colors of the whole app: the window, the panels, the page you write on and
+the text itself. Skribisto comes with ten themes and lets you make your own.
+
+## Choosing a theme
+
+Open *Settings ▸ Appearance & Behavior ▸ Appearance*.
+
+- *Theme* chooses between *Light*, *Dark* and *System*. With *System*, the app follows your
+  desktop: light while the desktop is light, dark while it is dark.
+- *Light theme* chooses the theme the app wears when it is light.
+- *Dark theme* chooses the theme it wears when it is dark.
+
+You can keep a pale theme for the day and *Space Opera* for the evening, and let your desktop
+switch between the two.
+
+## The themes that come with the app
+
+- *Light* and *Dark* are the plain ones.
+- *Space Opera*, *Snowblind* and *The Answer to Snowblind* come from the first Skribisto.
+- *Paper*, *Sepia*, *Night*, *High contrast* and *Midnight* were made for distraction-free
+  mode. They work for the whole app too.
+
+## The theme of distraction-free mode
+
+Distraction-free mode wears a theme from the same list, chosen apart from the other two. You
+can write on *Sepia* in full screen and keep *Dark* for the rest.
+
+To choose it, press the gear in the strip at the bottom of distraction-free mode, then open
+*Themes*. You can also use *Use for… ▸ Distraction-free mode* on the *Themes* page of the
+settings.
+
+## Making your own theme
+
+Open *Settings ▸ Appearance & Behavior ▸ Themes*.
+
+1. Find the theme closest to what you want and choose *Duplicate*. The copy opens under the
+   list.
+2. Give it a name, and say with *Kind* whether it is a light or a dark theme.
+3. Set its colors.
+4. Choose *Use for…* on its row to put it to use.
+
+A theme that comes with the app cannot be changed, which is why you start from a copy.
+
+## The twelve colors
+
+- *Background*: the window, behind everything.
+- *Text*: the words of the app, such as menus and labels.
+- *Accent*: the selected tab, the filled buttons, the checked boxes.
+- *Page*: the sheet your manuscript is written on.
+- *Manuscript text*: your own words, on the page.
+- *Highlight around the caret*: the shading around the sentence or paragraph you are writing.
+- *Panels*: the Binder, the Inspector and the other panels.
+- *Fields*: the boxes you type in and the lists.
+- *Secondary text*: the smaller, quieter words.
+- *Borders*: the lines between things.
+- *Links* and *Errors*.
+
+You do not have to set all twelve. Press *Automatic* beside a color and the app works it out
+from the colors you did set. A theme with only a background and an accent is already a
+complete theme.
+
+*Undo my changes* puts the theme back as it was when you opened it.
+
+## When two colors are hard to read together
+
+Under the colors, the app lists every pair that is hard to read, such as *Manuscript text on
+the page*. *Fix* moves the color to the nearest one that reads well.
+
+These are warnings. You may keep pale gray on cream if that is what you want. The one thing
+the app corrects by itself is text of the app that nobody could read at all, since you would
+not find your way back to this page. It tells you which colors it corrected.
+
+The *Preview* shows the theme as the app wears it and as distraction-free mode wears it.
+
+## Sharing themes
+
+- *Export…*, in the menu at the end of the row of a theme of yours, saves that theme as a file.
+- *Export all…* saves each of your themes as a file in a folder you choose.
+- *Import…* reads one or several of these files.
+
+A theme you import is always added as a new one. It never replaces a theme you have, and when
+its name is taken it gets a number after it.
+
+## Your older distraction-free themes
+
+If you made distraction-free themes in an earlier version, they are in the list. The app
+copied them once, and they still work in distraction-free mode as before. Theme files exported
+from an earlier version can be imported too.

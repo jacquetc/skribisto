@@ -267,7 +267,7 @@ settings-desc-notes = Hoe notities worden gezet, onafhankelijk van het manuscrip
 settings-desc-scratchpad = Hoe het kladblok wordt gezet, onafhankelijk van de notities.
 settings-desc-corkboard = Kaartgrootte, wat een kaart toont en hoe het prikbord ze schikt.
 settings-desc-distraction-free = Typografie, kolombreedte en bedieningsbalk voor schrijven op volledig scherm.
-settings-desc-distraction-free-themes = De themabibliotheek voor schrijven op volledig scherm: de meegeleverde thema’s en uw eigen thema’s.
+settings-desc-themes = De themabibliotheek: de meegeleverde thema’s en uw eigen thema’s, voor de hele app en voor de afleidingsvrije modus.
 settings-desc-page-layout = Tekstbreedte, inspringing per niveau en waar de synopsis en motto's staan.
 settings-desc-focus = Typemachinescrollen, de markering rond de cursor en het dimmen van de rest van de tekst.
 settings-desc-images-files = Wat er gebeurt met grote ingevoegde afbeeldingen en grote bijgevoegde bestanden.
@@ -351,6 +351,12 @@ settings-distraction-free-chrome-hint = De knop Verlaten blijft altijd staan, wa
 settings-field-app-theme = Thema
 settings-theme-light = Licht
 settings-theme-dark = Donker
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = Systeem
+settings-field-light-theme = Licht thema
+settings-field-dark-theme = Donker thema
+settings-manage-themes = Thema’s beheren…
+settings-hint-theme-slots = Bij “Systeem” draagt de app het lichte thema zolang uw bureaublad licht is en het donkere thema zolang het donker is.
 settings-field-text-scale = Tekstgrootte van de interface
 settings-group-text-rendering = Tekst op het scherm
 settings-text-contrast = Tekstcontrast
@@ -3144,32 +3150,123 @@ go-to-results = Resultaten: { $count }. Eerste: { $first }
 go-to-row = { $name }, { $kind }, { $position } van { $total }
 menu-go-to = &Ga naar…
 
-settings-page-distraction-free-themes = Afleidingsvrije thema’s
-settings-themes-builtin = Ingebouwde thema’s
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Thema’s
+settings-themes-description = Een thema kleurt de hele app, ook de afleidingsvrije modus. Dupliceer er een om uw eigen thema te maken en kies dan met “Gebruiken voor…” waar het wordt toegepast.
+settings-themes-filter = Thema’s filteren
+settings-themes-count = { $n ->
+    [one] 1 thema
+   *[other] { $n } thema’s
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Eén thema in het bibliotheekbestand kon niet worden gelezen. Het blijft ongewijzigd in het bestand staan.
+   *[other] { $n } thema’s in het bibliotheekbestand konden niet worden gelezen. Ze blijven ongewijzigd in het bestand staan.
+}
 settings-themes-builtin-badge = Ingebouwd
-settings-themes-user = Mijn thema’s
+settings-themes-builtin-hint = Een ingebouwd thema kan niet worden gewijzigd. Dupliceer het om uw eigen thema te maken.
 settings-themes-editor-group = Thema bewerken
-settings-themes-editor-empty = Kies een thema onder “Mijn thema’s” om het te bewerken.
-settings-themes-use = Gebruiken
+settings-themes-editor-pick = Kies een thema in de lijst om het hier te zien.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Gebruiken voor…
+settings-themes-use-light = Het lichte thema
+settings-themes-use-dark = Het donkere thema
+settings-themes-use-distraction-free = Afleidingsvrije modus
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = gebruikt als licht thema
+settings-themes-used-dark = gebruikt als donker thema
+settings-themes-used-distraction-free = gebruikt in de afleidingsvrije modus
 settings-themes-duplicate = Dupliceren
-settings-themes-edit = Bewerken
 settings-themes-delete = Verwijderen
+settings-themes-delete-title = Dit thema verwijderen?
+settings-themes-delete-body = “{ $name }” wordt verwijderd. Waar het in gebruik was, komt het standaardthema in de plaats.
 settings-themes-export = Exporteren…
+settings-themes-export-all = Alles exporteren…
 settings-themes-import = Importeren…
 settings-themes-copy-suffix = kopie
+settings-themes-untitled = Naamloos thema
 settings-themes-json-filter = Thema (JSON)
-settings-themes-imported = Thema geïmporteerd
-settings-themes-import-failed = Kan dat thema niet importeren
+settings-themes-imported-n = { $n ->
+    [one] 1 thema geïmporteerd
+   *[other] { $n } thema’s geïmporteerd
+}
+settings-themes-imported-renamed = Hernoemd, omdat de naam al bestond
+settings-themes-import-notices = Een deel van wat de bestanden bevatten is niet gebruikt
+settings-themes-import-some-failed = Deze bestanden bevatten geen thema
+settings-themes-import-unreadable = { $file }: kon niet worden gelezen
+settings-themes-import-not-a-theme = { $file }: geen themabestand
+settings-themes-import-no-themes = { $file }: bevat geen thema
+settings-themes-import-newer = { $file }: gemaakt met een nieuwere versie van de app
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: “{ $key }” is geen kleur die deze versie kent. Hij is weggelaten.
+settings-themes-notice-unreadable-color = { $theme }: “{ $value }” is geen kleur ({ $key }). De app bepaalt die zelf.
+settings-themes-notice-unknown-appearance = { $theme }: “{ $value }” is noch licht noch donker. De achtergrond gaf de doorslag.
+settings-themes-not-saved = De themabibliotheek kon niet worden opgeslagen
 settings-themes-exported = Thema geëxporteerd
+settings-themes-exported-n = { $n ->
+    [one] 1 thema geëxporteerd
+   *[other] { $n } thema’s geëxporteerd
+}
 settings-themes-export-failed = Kan dat thema niet exporteren
-settings-themes-low-contrast = laag contrast
-settings-themes-low-contrast-band = markering verbergt de tekst
+settings-themes-export-nothing = Er is geen eigen thema om te exporteren.
+settings-themes-export-not-written = Kan { $path } niet schrijven
 settings-themes-field-name = Naam
-settings-themes-field-paper = Pagina
-settings-themes-field-ink = Tekst
-settings-themes-field-general = Achtergrond
-settings-themes-field-widget-text = Tekst van bedieningsbalk
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Soort
+settings-themes-colors-group = Kleuren
+settings-themes-colors-hint = Stel de kleuren in die u belangrijk vindt. Elke kleur die op Automatisch staat, berekent de app uit de kleuren die u instelt.
+settings-themes-more-colors-group = Meer kleuren
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatisch
+settings-themes-automatic-tip = Laat de app deze kleur uit de andere afleiden
+settings-themes-undo-changes = Mijn wijzigingen ongedaan maken
+settings-themes-undo-changes-tip = Zet het thema terug zoals het was toen u het opende
+# The twelve colors of a theme.
+settings-themes-color-background = Achtergrond
+settings-themes-color-text = Tekst
+settings-themes-color-accent = Accent
+# The sheet the manuscript is written on.
+settings-themes-color-page = Pagina
+settings-themes-color-ink = Manuscripttekst
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Markering rond de cursor
+settings-themes-color-panels = Panelen
+settings-themes-color-fields = Invoervelden
+settings-themes-color-secondary-text = Secundaire tekst
+settings-themes-color-borders = Randen
+settings-themes-color-link = Links
+settings-themes-color-error = Fouten
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Manuscripttekst op de pagina
+settings-themes-pair-ink-on-caret-band = Manuscripttekst op de markering rond de cursor
+settings-themes-pair-text-on-background = Tekst op de achtergrond
+settings-themes-pair-text-on-panels = Tekst op panelen
+settings-themes-pair-text-on-fields = Tekst in invoervelden
+settings-themes-pair-secondary-on-background = Secundaire tekst op de achtergrond
+settings-themes-pair-secondary-on-panels = Secundaire tekst op panelen
+settings-themes-pair-secondary-on-fields = Secundaire tekst in invoervelden
+settings-themes-pair-link-on-background = Links op de achtergrond
+settings-themes-pair-link-on-page = Links op de pagina
+settings-themes-pair-error-on-background = Fouten op de achtergrond
+settings-themes-pair-text-on-accent = Tekst op het accent
+settings-themes-pair-accent-on-background = Het accent op de achtergrond
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: slecht leesbaar. Het contrast is { $ratio }, en vanaf { $required } leest het prettig.
+settings-themes-fix = Herstellen
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Verplaats “{ $color }” naar de dichtstbijzijnde goed leesbare kleur
+settings-themes-mismatch-light = Dit thema is als licht ingesteld, maar de achtergrond is donker. Schuifbalken en andere details zien er dan misplaatst uit.
+settings-themes-mismatch-dark = Dit thema is als donker ingesteld, maar de achtergrond is licht. Schuifbalken en andere details zien er dan misplaatst uit.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Aangepast weergegeven, omdat de interface anders onleesbaar zou zijn: { $colors }
+settings-themes-preview-group = Voorbeeld
+settings-themes-preview-interface = Interface
+settings-themes-preview-distraction-free = Afleidingsvrij
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = De regen was opgehouden toen ze de haven bereikte.
+settings-themes-preview-prose-caret = Dit is de zin die nu wordt geschreven.
 
 statusbar-focus-settings = Instellingen voor afleidingsvrij schrijven
 statusbar-focus-no-text = Afleidingsvrij schrijven. Er is hier geen tekst om in te typen.
@@ -3932,6 +4029,7 @@ help-topic-goals-and-pace = Doelen en tempo
 help-topic-pictures = Afbeeldingen en de galerij
 help-topic-resources = Bestanden en links voor uw research
 help-topic-scratchpad = Eigen notities naast elk item
+help-topic-themes = Thema’s en uw eigen kleuren
 help-topic-comments = Opmerkingen
 help-topic-round-trip = Uw boek naar een lezer sturen
 help-topic-export = Exporteren

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::app_ids::AppIds;
-use crate::distraction_free::{DistractionFreeThemesViewModel, SurfaceDeps};
+use crate::distraction_free::SurfaceDeps;
 use crate::editors::{EditorsViewModel, Side};
 use crate::go::GoToViewModel;
 use crate::models::{OpenDoc, OpenDocsStore, StatsModel};
@@ -165,9 +165,7 @@ fn fixture_with_column(column: f32) -> Fixture {
         goal_unit: Signal::new(frontend::common::entities::GoalUnit::default()),
         app_ctx: app_ctx.clone(),
         chrome: FocusStripChrome::all_shown(),
-        themes: DistractionFreeThemesViewModel::new(
-            crate::models::DistractionFreeThemesService::in_memory_default(),
-        ),
+        themes: crate::themes::ThemesViewModel::detached(),
         theme_id: Signal::new("paper".to_string()),
         settings: settings.clone(),
         comments: comments.clone(),
@@ -643,7 +641,7 @@ fn a_container_never_floats_however_much_prose_it_carries() {
     );
     assert_eq!(
         tab.backdrop_role(),
-        teksilo::tokens::SurfaceRole::Content,
+        crate::shared::page::PAGE,
         "…so it must keep painting its own full-bleed page"
     );
 }
@@ -659,34 +657,26 @@ fn a_container_never_floats_however_much_prose_it_carries() {
 #[test]
 fn the_surface_resolves_five_distinct_theme_axes() {
     let fx = fixture();
-    let t = fx.vm.theme().expect("a theme once attached");
+    let (_, c) = fx.vm.colors().expect("a palette once attached");
     let axes = [
-        &t.general_background,
-        &t.editor_background,
-        &t.editor_text,
-        &t.widget_text,
-        &t.caret_band,
+        c.surface_main,
+        c.surface_content,
+        c.editor_fg,
+        c.text_secondary,
+        c.editor_current_line_bg,
     ];
     for (i, a) in axes.iter().enumerate() {
-        assert!(!a.is_empty(), "axis {i} has no colour");
+        for (j, b) in axes.iter().enumerate().skip(i + 1) {
+            assert_ne!(a, b, "axes {i} and {j} are one colour");
+        }
     }
-    assert_ne!(
-        t.editor_background, t.editor_text,
-        "paper and ink must differ, or there is nothing to read"
+    assert_eq!(
+        c.surface_content, c.editor_bg,
+        "the card is not the theme's page"
     );
-    assert_ne!(
-        t.editor_background, t.general_background,
-        "the page and what is behind it must differ, or the theme has three axes"
-    );
-    assert_ne!(
-        t.editor_background, t.caret_band,
-        "a band the colour of the page shades nothing"
-    );
-    assert!(
-        t.meets_contrast(),
-        "the default theme must be legible: prose {:.2}:1, band {:.2}:1",
-        t.prose_contrast(),
-        t.caret_band_contrast()
+    assert_eq!(
+        c.text_primary, c.editor_fg,
+        "the card is not read in the ink"
     );
 }
 
@@ -701,11 +691,10 @@ fn the_surface_resolves_five_distinct_theme_axes() {
 fn the_surface_band_is_the_themes_colour_not_the_app_palettes() {
     let fx = fixture();
     let _tree = mount(&fx);
-    let t = fx.vm.theme().expect("attached");
     let band = fx.vm.caret_band().expect("attached");
     assert_eq!(
         band.color.get(),
-        crate::shared::CaretHighlightSettings::document_color(t.caret_band_color()),
+        crate::shared::CaretHighlightSettings::document_color(theme_band(&fx)),
         "the mode's band did not come from the theme it is painting with"
     );
 }
@@ -734,9 +723,7 @@ fn changing_the_theme_moves_the_band_without_reopening_the_document() {
     );
     assert_eq!(
         after,
-        crate::shared::CaretHighlightSettings::document_color(
-            fx.vm.theme().unwrap().caret_band_color()
-        ),
+        crate::shared::CaretHighlightSettings::document_color(theme_band(&fx)),
         // Same handle, deliberately: the tab built over it is not rebuilt on
         // a theme change, so a *replacement* signal would leave the mounted
         // editor watching one nothing writes to any more.
@@ -821,9 +808,7 @@ fn the_mode_paints_its_theme_band_onto_the_document() {
     let doc = fx.docs.peek(1).expect("seeded");
     let prose = &doc.main.as_ref().expect("a Scene has prose").doc;
 
-    let want = crate::shared::CaretHighlightSettings::document_color(
-        fx.vm.theme().expect("attached").caret_band_color(),
-    );
+    let want = crate::shared::CaretHighlightSettings::document_color(theme_band(&fx));
     let painted: Vec<_> = match &prose.snapshot_flow_masked(&HighlightMask::all()).elements[0] {
         FlowElementSnapshot::Block(b) => b
             .paint_highlights
@@ -928,7 +913,7 @@ fn the_surface_tab_carries_the_modes_band_rather_than_the_editors() {
     assert_eq!(
         band.format.background_color,
         Some(crate::shared::CaretHighlightSettings::document_color(
-            fx.vm.theme().unwrap().caret_band_color()
+            theme_band(&fx)
         )),
         "the surface's tab was built with the app palette's band — the \
              fixture hands `EditorsViewModel` a `CaretHighlightSettings::off()`, \
@@ -940,12 +925,15 @@ fn the_surface_tab_carries_the_modes_band_rather_than_the_editors() {
 #[test]
 fn changing_the_theme_id_changes_the_resolved_theme() {
     let fx = fixture();
-    let before = fx.vm.theme().unwrap().id;
+    let (dark_before, before) = fx.vm.colors().expect("attached");
     let (theme_id, _) = fx.vm.theme_signals().expect("attached");
     theme_id.set("night".to_string());
-    let after = fx.vm.theme().unwrap();
-    assert_ne!(after.id, before);
-    assert_eq!(after.id, "night");
+    let (dark_after, after) = fx.vm.colors().expect("attached");
+    assert!(
+        !dark_before && dark_after,
+        "Paper is light and Night is dark"
+    );
+    assert_ne!(after.surface_content, before.surface_content);
 }
 
 /// A stored id naming a theme that no longer exists must still paint.
@@ -954,8 +942,13 @@ fn an_unknown_theme_id_still_resolves() {
     let fx = fixture();
     let (theme_id, _) = fx.vm.theme_signals().expect("attached");
     theme_id.set("a-theme-from-another-machine".to_string());
-    let t = fx.vm.theme().expect("never None once attached");
-    assert!(t.builtin, "the fallback must be a shipped theme");
+    let (_, fallback) = fx.vm.colors().expect("never None once attached");
+    theme_id.set(crate::themes::builtins::DISTRACTION_FREE_DEFAULT_ID.to_string());
+    let (_, default) = fx.vm.colors().expect("attached");
+    assert!(
+        *fallback == *default,
+        "the fallback must be the mode's shipped default"
+    );
 }
 
 /// Exit is reachable even with no project open. Being unable to leave a
@@ -980,13 +973,14 @@ fn the_strip_is_present_with_nothing_open() {
 }
 
 /// The comment palette for a page: what the surface should hand the comments.
-fn palette_for(
-    theme: &crate::distraction_free::theme::DistractionFreeTheme,
-) -> crate::comments::CommentPalette {
-    crate::comments::CommentPalette::for_surface(
-        teksilo::tokens::Color::from_hex(&theme.editor_background),
-        teksilo::tokens::Color::from_hex(&theme.editor_text),
-    )
+fn palette_for(fx: &Fixture) -> crate::comments::CommentPalette {
+    let (_, colors) = fx.vm.colors().expect("attached");
+    crate::comments::CommentPalette::for_surface(colors.editor_bg, colors.editor_fg)
+}
+
+/// The caret band of the theme the surface is painting with.
+fn theme_band(fx: &Fixture) -> teksilo::tokens::Color {
+    fx.vm.colors().expect("attached").1.editor_current_line_bg
 }
 
 /// **The bug this pins.** The comment card and the wash under commented prose
@@ -1012,7 +1006,7 @@ fn the_comments_are_painted_for_the_themes_page_while_the_mode_is_up() {
     fx.editors.active_item().set(Some(1));
     fx.focus.active_signal().set(true);
     let mut tree = mount(&fx);
-    let night = palette_for(&fx.vm.theme().expect("attached"));
+    let night = palette_for(&fx);
     assert_eq!(
         fx.comments.palette_signal().get(),
         night,
@@ -1048,7 +1042,7 @@ fn changing_the_theme_inside_the_mode_moves_the_comment_palette() {
         .expect("attached")
         .0
         .set("midnight".to_string());
-    let midnight = palette_for(&fx.vm.theme().expect("attached"));
+    let midnight = palette_for(&fx);
     assert_eq!(fx.comments.palette_signal().get(), midnight);
     assert_ne!(midnight, paper);
 }
@@ -1069,7 +1063,7 @@ fn an_app_theme_change_inside_the_mode_survives_leaving_it() {
     fx.comments.set_page(dark_page.0, dark_page.1);
     assert_eq!(
         fx.comments.palette_signal().get(),
-        palette_for(&fx.vm.theme().expect("attached")),
+        palette_for(&fx),
         "the mode's page must keep winning while it is up"
     );
 

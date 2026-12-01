@@ -533,7 +533,10 @@ impl Widget for EntryPanel {
                 .style(TextStyleRole::Tiny)
                 .color(TextRole::Secondary),
         );
-        let editor = RichTextEditor::editor(self.doc.clone()).min_lines(6);
+        // The entry's own text, written like the manuscript's: on the page.
+        let editor = RichTextEditor::editor(self.doc.clone())
+            .background(crate::shared::page::PAGE)
+            .min_lines(6);
         *self.handle.borrow_mut() = Some(editor.handle());
         col = col.child(
             MaxSize::height(180.0)

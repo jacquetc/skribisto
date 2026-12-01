@@ -281,7 +281,7 @@ settings-desc-notes = Оформление заметок, независимо 
 settings-desc-scratchpad = Оформление блокнота, независимо от заметок.
 settings-desc-corkboard = Размер карточек, что на них показано и как доска их располагает.
 settings-desc-distraction-free = Типографика, ширина колонки и панель управления для письма во весь экран.
-settings-desc-distraction-free-themes = Библиотека тем для письма во весь экран: встроенные и ваши собственные.
+settings-desc-themes = Библиотека тем: встроенные и ваши собственные, для всего приложения и для режима без отвлечений.
 settings-desc-page-layout = Ширина текста, отступ по уровням и место синопсиса и эпиграфов.
 settings-desc-focus = Прокрутка как в пишущей машинке, подсветка вокруг курсора и приглушение остального текста.
 settings-desc-images-files = Что происходит с большими вставленными изображениями и большими прикреплёнными файлами.
@@ -365,6 +365,11 @@ settings-distraction-free-chrome-hint = Кнопка выхода остаётс
 settings-field-app-theme = Тема
 settings-theme-light = Светлая
 settings-theme-dark = Тёмная
+settings-theme-system = Системная
+settings-field-light-theme = Светлая тема
+settings-field-dark-theme = Тёмная тема
+settings-manage-themes = Управление темами…
+settings-hint-theme-slots = При выборе «Системная» приложение использует светлую тему, пока рабочий стол светлый, и тёмную, пока он тёмный.
 settings-field-text-scale = Размер текста интерфейса
 settings-group-text-rendering = Текст на экране
 settings-text-contrast = Контраст текста
@@ -3932,32 +3937,131 @@ go-to-results = Найдено: { $count }. Первый результат: { $
 go-to-row = { $name }, { $kind }, { $position } из { $total }
 menu-go-to = &Перейти к…
 
-settings-page-distraction-free-themes = Темы режима без отвлечений
-settings-themes-builtin = Встроенные темы
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Темы
+settings-themes-description = Тема задаёт цвета всего приложения, в том числе режима без отвлечений. Дублируйте тему, чтобы создать свою, а затем кнопкой «Использовать для…» выберите, где она будет применяться.
+settings-themes-filter = Фильтр тем
+settings-themes-count = { $n ->
+    [one] { $n } тема
+    [few] { $n } темы
+    [many] { $n } тем
+   *[other] { $n } темы
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Не удалось прочитать { $n } тему из файла библиотеки. Она осталась в файле без изменений.
+    [few] Не удалось прочитать { $n } темы из файла библиотеки. Они остались в файле без изменений.
+    [many] Не удалось прочитать { $n } тем из файла библиотеки. Они остались в файле без изменений.
+   *[other] Не удалось прочитать { $n } темы из файла библиотеки. Они остались в файле без изменений.
+}
 settings-themes-builtin-badge = Встроенная
-settings-themes-user = Мои темы
+settings-themes-builtin-hint = Встроенную тему изменить нельзя. Дублируйте её, чтобы создать свою.
 settings-themes-editor-group = Изменить тему
-settings-themes-editor-empty = Выберите тему в разделе «Мои темы», чтобы изменить её.
-settings-themes-use = Использовать
+settings-themes-editor-pick = Выберите тему в списке, чтобы увидеть её здесь.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Использовать для…
+settings-themes-use-light = Светлая тема
+settings-themes-use-dark = Тёмная тема
+settings-themes-use-distraction-free = Режим без отвлечений
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = используется как светлая тема
+settings-themes-used-dark = используется как тёмная тема
+settings-themes-used-distraction-free = используется в режиме без отвлечений
 settings-themes-duplicate = Дублировать
-settings-themes-edit = Изменить
 settings-themes-delete = Удалить
+settings-themes-delete-title = Удалить эту тему?
+settings-themes-delete-body = Тема «{ $name }» будет удалена. Там, где она использовалась, её заменит тема по умолчанию.
 settings-themes-export = Экспорт…
+settings-themes-export-all = Экспортировать все…
 settings-themes-import = Импорт…
 settings-themes-copy-suffix = копия
+settings-themes-untitled = Тема без названия
 settings-themes-json-filter = Тема (JSON)
-settings-themes-imported = Тема импортирована
-settings-themes-import-failed = Не удалось импортировать эту тему
+settings-themes-imported-n = { $n ->
+    [one] Импортирована { $n } тема
+    [few] Импортированы { $n } темы
+    [many] Импортировано { $n } тем
+   *[other] Импортировано { $n } темы
+}
+settings-themes-imported-renamed = Переименована, так как название было занято
+settings-themes-import-notices = Часть содержимого файлов не была использована
+settings-themes-import-some-failed = Из этих файлов не получилось ни одной темы
+settings-themes-import-unreadable = { $file }: не удалось прочитать
+settings-themes-import-not-a-theme = { $file }: это не файл темы
+settings-themes-import-no-themes = { $file }: тем нет
+settings-themes-import-newer = { $file }: создан в более новой версии приложения
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: «{ $key }» не цвет, известный этой версии. Он пропущен.
+settings-themes-notice-unreadable-color = { $theme }: «{ $value }» не является цветом ({ $key }). Этот цвет подберёт приложение.
+settings-themes-notice-unknown-appearance = { $theme }: «{ $value }» не светлая и не тёмная. Решил фон.
+settings-themes-not-saved = Не удалось сохранить библиотеку тем
 settings-themes-exported = Тема экспортирована
+settings-themes-exported-n = { $n ->
+    [one] Экспортирована { $n } тема
+    [few] Экспортированы { $n } темы
+    [many] Экспортировано { $n } тем
+   *[other] Экспортировано { $n } темы
+}
 settings-themes-export-failed = Не удалось экспортировать эту тему
-settings-themes-low-contrast = низкий контраст
-settings-themes-low-contrast-band = подсветка скрывает текст
+settings-themes-export-nothing = У вас нет собственных тем для экспорта.
+settings-themes-export-not-written = Не удалось записать { $path }
 settings-themes-field-name = Название
-settings-themes-field-paper = Страница
-settings-themes-field-ink = Текст
-settings-themes-field-general = Фон
-settings-themes-field-widget-text = Текст панели управления
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Тип
+settings-themes-colors-group = Цвета
+settings-themes-colors-hint = Задайте цвета, которые для вас важны. Каждый цвет, оставленный в режиме «Авто», приложение подберёт по заданным вами.
+settings-themes-more-colors-group = Другие цвета
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Авто
+settings-themes-automatic-tip = Пусть приложение подберёт этот цвет по остальным
+settings-themes-undo-changes = Отменить мои изменения
+settings-themes-undo-changes-tip = Вернуть тему к виду, который был при открытии
+# The twelve colors of a theme.
+settings-themes-color-background = Фон
+settings-themes-color-text = Текст
+settings-themes-color-accent = Акцент
+# The sheet the manuscript is written on.
+settings-themes-color-page = Страница
+settings-themes-color-ink = Текст рукописи
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Подсветка вокруг курсора
+settings-themes-color-panels = Панели
+settings-themes-color-fields = Поля
+settings-themes-color-secondary-text = Вторичный текст
+settings-themes-color-borders = Границы
+settings-themes-color-link = Ссылки
+settings-themes-color-error = Ошибки
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Текст рукописи на странице
+settings-themes-pair-ink-on-caret-band = Текст рукописи на подсветке вокруг курсора
+settings-themes-pair-text-on-background = Текст на фоне
+settings-themes-pair-text-on-panels = Текст на панелях
+settings-themes-pair-text-on-fields = Текст в полях
+settings-themes-pair-secondary-on-background = Вторичный текст на фоне
+settings-themes-pair-secondary-on-panels = Вторичный текст на панелях
+settings-themes-pair-secondary-on-fields = Вторичный текст в полях
+settings-themes-pair-link-on-background = Ссылки на фоне
+settings-themes-pair-link-on-page = Ссылки на странице
+settings-themes-pair-error-on-background = Ошибки на фоне
+settings-themes-pair-text-on-accent = Текст на акценте
+settings-themes-pair-accent-on-background = Акцент на фоне
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: трудно читать. Контраст равен { $ratio }, а начиная с { $required } читается удобно.
+settings-themes-fix = Исправить
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Сдвинуть «{ $color }» к ближайшему цвету, который хорошо читается
+settings-themes-mismatch-light = Эта тема задана как светлая, но её фон тёмный. Полосы прокрутки и другие детали будут выглядеть неуместно.
+settings-themes-mismatch-dark = Эта тема задана как тёмная, но её фон светлый. Полосы прокрутки и другие детали будут выглядеть неуместно.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Показано с поправкой, потому что иначе текст интерфейса нельзя было бы прочитать: { $colors }
+settings-themes-preview-group = Предпросмотр
+settings-themes-preview-interface = Интерфейс
+settings-themes-preview-distraction-free = Без отвлечений
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Когда она дошла до гавани, дождь уже перестал.
+settings-themes-preview-prose-caret = Это предложение, которое пишется сейчас.
 
 statusbar-focus-settings = Настройки режима без отвлечений
 statusbar-focus-no-text = Режим без отвлечений. Здесь нет текста для ввода.
@@ -4840,6 +4944,7 @@ help-topic-goals-and-pace = Цели и темп
 help-topic-pictures = Изображения и галерея
 help-topic-resources = Файлы и ссылки для ваших исследований
 help-topic-scratchpad = Личные заметки рядом с каждым элементом
+help-topic-themes = Темы и собственные цвета
 help-topic-comments = Комментарии
 help-topic-round-trip = Отправка книги читателю
 help-topic-export = Экспорт

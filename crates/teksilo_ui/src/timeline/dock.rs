@@ -1144,7 +1144,9 @@ impl PastReader {
     /// promise, and a read-only editor still selects and copies, which is the
     /// whole reason to open this.
     fn page(doc: &TextDocument, language: &Option<LanguageTag>) -> impl Widget + use<> {
+        // A page of the manuscript as it was, on the page.
         RichTextEditor::read_only(doc.clone())
+            .background(crate::shared::page::PAGE)
             .content_padding_symmetric(8.0, 4.0)
             .h_scroll_policy(ScrollPolicy::AlwaysOff)
             .content_language(language.clone())

@@ -33,6 +33,7 @@ use crate::sessions::WorkRegistry;
 use crate::shared::project_import::ProjectImportJob;
 use crate::shell::{open_registry, windows};
 use crate::spellcheck;
+use crate::themes::ThemesViewModel;
 
 /// Resolve the first-run offer, sweep orphaned window-state rows, and seed the
 /// shared Root/System frame — everything that has to happen before a single
@@ -305,6 +306,9 @@ pub(crate) struct UiConfig {
     /// How teksilo resolves the theme from the first window on — see
     /// [`launch_theme_mode`].
     pub theme_mode: ThemeMode,
+    /// The theme library, opened here because `theme` comes out of it.
+    /// Process-wide: `run` registers it as `app_state`.
+    pub themes: ThemesViewModel,
     pub i18n: I18nConfig,
     pub autosave_init: bool,
     pub spellcheck_init: bool,
@@ -325,40 +329,6 @@ fn os_prefers_dark(fallback: bool) -> bool {
         teksilo::tokens::ColorSchemePreference::Dark => true,
         teksilo::tokens::ColorSchemePreference::Light => false,
         teksilo::tokens::ColorSchemePreference::NoPreference => fallback,
-    }
-}
-
-/// The theme to launch in, given the writer's recorded choice.
-///
-/// Pure, and separated from [`build_ui_config`] for that reason — the OS query
-/// and the config directory are both machine state, and this is the decision
-/// worth pinning down.
-///
-/// * `mode` — [`crate::THEME_MODE_KEY`], or `None` for an install written before
-///   that key existed (or holding an illegal value; `cli::persisted_theme_mode`
-///   collapses the two).
-/// * `dark_key` — [`crate::DARK_KEY`], the legacy answer.
-/// * `system_dark` — what the desktop is asking for right now.
-///
-/// `None` falls back to `dark_key` so **nobody's theme changes on upgrade**:
-/// the new key is inert until something writes it, and until then the app
-/// launches in exactly the theme it launched in before.
-///
-/// The `"system"` arm stamps [`crate::SYSTEM_THEME_ID`] on the result, which is
-/// not cosmetic. It is the same id teksilo gives a theme it resolved from the
-/// OS, so the picker's *System* entry is selected at launch (it matches by id),
-/// and the Reset gate reads the mode back out of the live theme rather than
-/// having to be told. Stamping it on the *active style's* light or dark keeps
-/// `--style` intact for the launch, where teksilo's own follow-OS path would
-/// drop the run back to IntUI.
-pub(crate) fn theme_for(mode: Option<&str>, dark_key: bool, system_dark: bool) -> Theme {
-    match mode {
-        Some(crate::THEME_MODE_LIGHT) => crate::style::light(),
-        Some(crate::THEME_MODE_DARK) => crate::style::dark(),
-        Some(crate::THEME_MODE_SYSTEM) => {
-            crate::style::theme(system_dark).with_id(crate::SYSTEM_THEME_ID)
-        }
-        _ => crate::style::theme(dark_key),
     }
 }
 
@@ -385,8 +355,9 @@ pub(crate) fn launch_theme_mode(mode: Option<&str>) -> ThemeMode {
 }
 
 /// The app's answer whenever teksilo's `ThemeMode::Native` needs a theme (a
-/// window opening, the desktop turning light or dark): the active style's own
-/// light or dark theme.
+/// window opening, the desktop turning light or dark, the writer editing the
+/// theme in use): the theme of the library that fills the light or the dark
+/// slot.
 ///
 /// The desktop decides only *which* of the two. Its colours, accent and fonts
 /// are left out on purpose: *System* has always meant "light or dark as the
@@ -394,8 +365,46 @@ pub(crate) fn launch_theme_mode(mode: Option<&str>) -> ThemeMode {
 /// repainted in their desktop scheme on the first launch after an upgrade.
 /// Teksilo stamps the result with [`crate::SYSTEM_THEME_ID`] and the window's
 /// density itself.
-pub(crate) fn desktop_theme(request: &NativeThemeRequest<'_>) -> Option<Theme> {
-    Some(crate::style::theme(request.dark))
+pub(crate) fn desktop_theme(
+    themes: &ThemesViewModel,
+) -> impl Fn(&NativeThemeRequest<'_>) -> Option<Theme> + 'static {
+    let themes = themes.clone();
+    move |request| Some(themes.interface_theme(request.dark))
+}
+
+/// The theme choice on record, as the library is seeded with it.
+///
+/// An installation from before the mode was recorded has only the light or
+/// dark state last on screen. That is a manual choice and is seeded as one:
+/// read as "system" it would start following the desktop the first time a
+/// theme is applied.
+fn recorded_choice(prefs: &cli::Prefs) -> crate::themes::Choice {
+    crate::themes::Choice {
+        mode: prefs.theme_mode.clone().unwrap_or_else(|| {
+            if prefs.dark {
+                crate::THEME_MODE_DARK.to_string()
+            } else {
+                crate::THEME_MODE_LIGHT.to_string()
+            }
+        }),
+        light: prefs.light_theme.clone(),
+        dark: prefs.dark_theme.clone(),
+    }
+}
+
+/// Open the theme library and seed it with the choice on record.
+///
+/// Here, before the Tier-1 services, because the theme the builder is given
+/// comes out of it. The library's own file is all it opens.
+fn open_themes(prefs: &cli::Prefs) -> ThemesViewModel {
+    let service = crate::identity::app_paths()
+        .and_then(|paths| {
+            models::ThemesService::open(&paths)
+                .map_err(|e| eprintln!("themes: open failed: {e}"))
+                .ok()
+        })
+        .unwrap_or_else(models::ThemesService::in_memory_default);
+    ThemesViewModel::new(service, crate::style::active(), recorded_choice(prefs))
 }
 
 /// Build the launch-time UI configuration.
@@ -408,27 +417,32 @@ pub(crate) fn build_ui_config(
 ) -> UiConfig {
     // Read persisted UI prefs before constructing the app (same AppPaths the
     // builder will use via `.application(...)`).
+    let prefs = cli::read_prefs();
+    let themes = open_themes(&prefs);
     let cli::Prefs {
         dark,
         theme_mode,
+        light_theme: _,
+        dark_theme: _,
         locale: chosen_locale,
         autosave: autosave_init,
         spellcheck: spellcheck_init,
         dim_text: dim_text_init,
         show_welcome: show_welcome_init,
-    } = cli::read_prefs();
+    } = prefs;
 
-    // The active design language's light or dark theme — IntUI unless `--style`
-    // named another (see `crate::style`). This is the one site that decides the
-    // app's *chrome*: widget shapes resolve when a widget is built, so every
-    // later `set_theme` only ever retints within the same family.
+    // The theme of the library that fills the light or the dark slot, painted
+    // over the active design language (IntUI unless `--style` named another,
+    // see `crate::style`). This is the one site that decides the app's
+    // *chrome*: widget shapes resolve when a widget is built, so every later
+    // `set_theme` only ever retints within the same family.
     //
-    // Which of the two, and whether the desktop gets a say, is
-    // `ui.theme_mode`'s to answer — see [`theme_for`]. `ui.dark` is the
-    // fallback for an install written before that key existed. Under *System*
-    // the windows are then built in [`desktop_theme`]'s answer, from the same
-    // style, and keep following the desktop ([`launch_theme_mode`]).
-    let theme = theme_for(theme_mode.as_deref(), dark, os_prefers_dark(dark));
+    // Which of the two slots, and whether the desktop gets a say, is
+    // `ui.theme_mode`'s to answer (`ThemesViewModel::launch_theme`). `ui.dark`
+    // is the fallback for an install written before that key existed. Under
+    // *System* the windows are then built in [`desktop_theme`]'s answer, from
+    // the same library, and keep following the desktop ([`launch_theme_mode`]).
+    let theme = themes.launch_theme(theme_mode.as_deref(), dark, os_prefers_dark(dark));
     let theme_mode = launch_theme_mode(theme_mode.as_deref());
 
     let i18n = I18nConfig::new()
@@ -482,6 +496,7 @@ pub(crate) fn build_ui_config(
     UiConfig {
         theme,
         theme_mode,
+        themes,
         i18n,
         autosave_init,
         spellcheck_init,
@@ -507,7 +522,6 @@ pub(crate) struct Tier1Services {
     pub import_prefs: models::ImportPrefsService,
     pub export_styles: ExportStylesViewModel,
     pub paratext_presets: ParatextPresetsViewModel,
-    pub df_themes: crate::distraction_free::DistractionFreeThemesViewModel,
     pub backup_settings: BackupSettingsViewModel,
     /// Which Book a note's "In prose" segment last showed, per project.
     pub note_book_choice: models::NoteBookChoiceService,
@@ -660,17 +674,6 @@ pub(crate) fn open_tier1_services(
         })
         .unwrap_or_else(models::ParatextPresetsService::in_memory_default);
     let paratext_presets = ParatextPresetsViewModel::new(paratext_presets_service);
-    // The distraction-free theme library, on the same footing and for the same
-    // reasons (a theme outlives any project, and the settings pane and the
-    // mode's own picker must read one instance).
-    let df_themes_service = crate::identity::app_paths()
-        .and_then(|paths| {
-            models::DistractionFreeThemesService::open(&paths)
-                .map_err(|e| eprintln!("distraction-free themes: open failed: {e}"))
-                .ok()
-        })
-        .unwrap_or_else(models::DistractionFreeThemesService::in_memory_default);
-    let df_themes = crate::distraction_free::DistractionFreeThemesViewModel::new(df_themes_service);
     // Backup-mode state (`backup_mode` true while a *backup file* is open — Save
     // + auto-backup off, the file read-only, the content still editable;
     // `backup_context` carries the open backup's details, driving the permanent
@@ -717,7 +720,6 @@ pub(crate) fn open_tier1_services(
         import_prefs,
         export_styles,
         paratext_presets,
-        df_themes,
         backup_settings,
         note_book_choice,
         note_capture,
@@ -1196,86 +1198,10 @@ mod tests {
     }
 
     // ── The theme the launch seeds ───────────────────────────────────────
-
-    /// The upgrade guarantee. An install with no `ui.theme_mode` line launches
-    /// in exactly the theme `ui.dark` alone used to pick — whatever the desktop
-    /// happens to prefer, which is the value that must NOT leak in here.
-    #[test]
-    fn an_install_from_before_the_key_still_launches_on_ui_dark() {
-        for system_dark in [false, true] {
-            assert!(theme_for(None, true, system_dark).is_dark());
-            assert!(!theme_for(None, false, system_dark).is_dark());
-        }
-    }
-
-    /// An illegal value is the same answer as an absent one — it must not fall
-    /// through into the system arm and quietly hand the desktop a vote.
-    #[test]
-    fn an_unrecognised_mode_falls_back_to_ui_dark() {
-        assert!(theme_for(Some("System"), true, false).is_dark());
-        assert!(!theme_for(Some("nonsense"), false, true).is_dark());
-    }
-
-    /// The two manual answers pin the app's own theme whatever the desktop says.
-    #[test]
-    fn a_manual_mode_ignores_the_desktop() {
-        for system_dark in [false, true] {
-            assert!(!theme_for(Some(crate::THEME_MODE_LIGHT), true, system_dark).is_dark());
-            assert!(theme_for(Some(crate::THEME_MODE_DARK), false, system_dark).is_dark());
-        }
-    }
-
-    /// System follows the desktop rather than the last mirrored `ui.dark` — the
-    /// bug this key exists for: choosing System used to pin itself as manual
-    /// light or dark on the very next launch.
-    #[test]
-    fn system_follows_the_desktop_not_the_last_mirrored_state() {
-        assert!(theme_for(Some(crate::THEME_MODE_SYSTEM), false, true).is_dark());
-        assert!(!theme_for(Some(crate::THEME_MODE_SYSTEM), true, false).is_dark());
-    }
-
-    /// …and says so in its id, which is what lets the picker show *System* at
-    /// launch and the Reset gate read the mode back off the live theme. Both
-    /// match by id, so a plain light/dark theme here would read as a manual
-    /// choice and light the Reset button at factory state.
-    #[test]
-    fn a_system_theme_is_labelled_as_one_and_the_others_are_not() {
-        for system_dark in [false, true] {
-            let theme = theme_for(Some(crate::THEME_MODE_SYSTEM), false, system_dark);
-            assert_eq!(theme.id.as_str(), crate::SYSTEM_THEME_ID);
-            assert_eq!(
-                crate::settings_keys::theme_mode_of(&theme),
-                crate::THEME_MODE_SYSTEM
-            );
-        }
-        for (mode, dark_key) in [
-            (Some(crate::THEME_MODE_LIGHT), false),
-            (Some(crate::THEME_MODE_DARK), true),
-            (None, true),
-            (None, false),
-        ] {
-            let theme = theme_for(mode, dark_key, true);
-            assert_ne!(
-                theme.id.as_str(),
-                crate::SYSTEM_THEME_ID,
-                "a pinned theme must not claim to be following the desktop"
-            );
-        }
-    }
-
-    /// `--style` survives the system arm. Teksilo's own follow-OS path drops to
-    /// its IntUI presets by design; the launch seed must not, or a run started
-    /// under another design language would come up in the wrong one and every
-    /// widget built in it would keep IntUI's shapes for the life of the process.
-    #[test]
-    fn the_system_arm_stays_inside_the_active_design_language() {
-        for system_dark in [false, true] {
-            let seeded = theme_for(Some(crate::THEME_MODE_SYSTEM), false, system_dark);
-            let styled = crate::style::theme(system_dark);
-            assert_eq!(seeded.colors.surface_main, styled.colors.surface_main);
-            assert_eq!(seeded.is_dark(), system_dark);
-        }
-    }
+    //
+    // Which theme a mode launches in is `ThemesViewModel::launch_theme`'s, and
+    // is tested beside it. What is left here is the half that belongs to the
+    // launch: how teksilo is told to behave afterwards.
 
     /// System hands the running app to the desktop; the two manual answers and
     /// an install from before the key keep it deaf to it. `.theme(..)` alone
@@ -1297,25 +1223,84 @@ mod tests {
         }
     }
 
-    /// The desktop decides light or dark and nothing else: the answer is the
-    /// active style's own theme, whatever the desktop reports. Teksilo's default
-    /// for Native mode is IntUI in the desktop's colours, which would leave
-    /// `--style` and repaint the editor in the Plasma scheme.
-    #[test]
-    fn the_desktop_theme_is_the_active_styles_light_or_dark() {
-        use teksilo::platform::os_theme::NativeDesktop;
-        use teksilo::tokens::{ColorSchemePreference, OsThemeColors, TargetDensity};
+    fn library() -> (tempfile::TempDir, ThemesViewModel) {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let service = models::ThemesService::open_at(dir.path().join("themes.toml"), None)
+            .expect("an empty library");
+        let themes = ThemesViewModel::new(
+            service,
+            crate::style::active(),
+            crate::themes::Choice::default(),
+        );
+        (dir, themes)
+    }
 
+    /// The desktop decides light or dark and nothing else: the answer is the
+    /// theme filling that slot, whatever colours the desktop reports. Teksilo's
+    /// default for Native mode is IntUI in the desktop's colours, which would
+    /// leave `--style` and repaint the editor in the Plasma scheme.
+    #[test]
+    fn the_desktop_theme_is_the_slot_the_desktop_points_at() {
+        use teksilo::platform::os_theme::NativeDesktop;
+        use teksilo::tokens::{Color, ColorSchemePreference, OsThemeColors, TargetDensity};
+
+        let (_dir, themes) = library();
+        let answer = desktop_theme(&themes);
+        let ask = |scheme, dark| {
+            let mut os = OsThemeColors::new(scheme);
+            os.accent = Some(Color::from_rgb(0.9, 0.2, 0.1));
+            os.window_bg = Some(Color::from_rgb(0.5, 0.1, 0.5));
+            let desktop = NativeDesktop::new(os);
+            answer(&NativeThemeRequest::new(
+                &desktop,
+                dark,
+                TargetDensity::default(),
+            ))
+            .expect("the app always answers")
+        };
         for (scheme, dark) in [
             (ColorSchemePreference::Dark, true),
             (ColorSchemePreference::Light, false),
         ] {
-            let desktop = NativeDesktop::new(OsThemeColors::new(scheme));
-            let request = NativeThemeRequest::new(&desktop, dark, TargetDensity::default());
-            let theme = desktop_theme(&request).expect("the app always answers");
-            assert_eq!(theme, crate::style::theme(dark));
+            let theme = ask(scheme, dark);
+            let styled = crate::style::theme(dark);
+            assert_eq!(theme.colors.surface_main, styled.colors.surface_main);
+            assert_eq!(theme.colors.accent, styled.colors.accent);
             assert_eq!(theme.is_dark(), dark);
         }
+
+        // The factory holds the library, not a theme: a slot filled after it
+        // was made is what the next question gets.
+        themes.set_slot(
+            crate::themes::Appearance::Dark,
+            crate::themes::builtins::SPACE_OPERA_ID,
+        );
+        let theme = ask(ColorSchemePreference::Dark, true);
+        assert_eq!(theme.colors.surface_main, Color::from_hex("#313131"));
+        assert!(!ask(ColorSchemePreference::Light, false).is_dark());
+    }
+
+    /// An installation from before `ui.theme_mode` has only `ui.dark`. That
+    /// state is a manual choice, and must be seeded as one.
+    #[test]
+    fn an_install_from_before_the_mode_is_seeded_as_a_manual_choice() {
+        let prefs = |theme_mode: Option<&str>, dark: bool| cli::Prefs {
+            dark,
+            theme_mode: theme_mode.map(str::to_owned),
+            light_theme: crate::LIGHT_THEME_DEFAULT.to_string(),
+            dark_theme: "skribisto.space-opera".to_string(),
+            locale: None,
+            autosave: false,
+            spellcheck: false,
+            dim_text: false,
+            show_welcome: true,
+        };
+        assert_eq!(recorded_choice(&prefs(None, true)).mode, "dark");
+        assert_eq!(recorded_choice(&prefs(None, false)).mode, "light");
+        let choice = recorded_choice(&prefs(Some("system"), true));
+        assert_eq!(choice.mode, "system");
+        assert_eq!(choice.dark, "skribisto.space-opera");
+        assert_eq!(choice.light, crate::LIGHT_THEME_DEFAULT);
     }
 
     /// The desktop's "no preference" is not "light": it falls back to the last

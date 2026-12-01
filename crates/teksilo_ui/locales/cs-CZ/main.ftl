@@ -273,7 +273,7 @@ settings-desc-notes = Sazba poznámek, nezávisle na rukopisu.
 settings-desc-scratchpad = Sazba poznámkového bloku, nezávisle na poznámkách.
 settings-desc-corkboard = Velikost karet, co karta ukazuje a jak je nástěnka uspořádá.
 settings-desc-distraction-free = Typografie, šířka sloupce a ovládací lišta pro psaní na celou obrazovku.
-settings-desc-distraction-free-themes = Knihovna motivů pro psaní na celou obrazovku: dodané motivy i vaše vlastní.
+settings-desc-themes = Knihovna motivů: dodané motivy i vaše vlastní, pro celou aplikaci i pro režim bez rozptylování.
 settings-desc-page-layout = Šířka textu, odsazení podle úrovně a umístění synopse a mott.
 settings-desc-focus = Posouvání jako u psacího stroje, zvýraznění kolem kurzoru a ztlumení zbytku textu.
 settings-desc-images-files = Co se stane s velkými vloženými obrázky a velkými připojenými soubory.
@@ -357,6 +357,11 @@ settings-distraction-free-chrome-hint = Tlačítko Ukončit zůstává vždy, a�
 settings-field-app-theme = Motiv
 settings-theme-light = Světlý
 settings-theme-dark = Tmavý
+settings-theme-system = Systémový
+settings-field-light-theme = Světlý motiv
+settings-field-dark-theme = Tmavý motiv
+settings-manage-themes = Spravovat motivy…
+settings-hint-theme-slots = Při volbě „Systémový“ aplikace používá světlý motiv, dokud je váš počítač světlý, a tmavý motiv, dokud je tmavý.
 settings-field-text-scale = Velikost textu rozhraní
 settings-group-text-rendering = Text na obrazovce
 settings-text-contrast = Kontrast textu
@@ -3459,32 +3464,131 @@ go-to-results = Výsledky: { $count }. První: { $first }
 go-to-row = { $name }, { $kind }, { $position } z { $total }
 menu-go-to = &Přejít na…
 
-settings-page-distraction-free-themes = Motivy bez rozptylování
-settings-themes-builtin = Vestavěné motivy
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Motivy
+settings-themes-description = Motiv zbarví celou aplikaci i režim bez rozptylování. Motiv zduplikujte, abyste si vytvořili vlastní, a pak tlačítkem „Použít pro…“ zvolte, kde se bude používat.
+settings-themes-filter = Filtrovat motivy
+settings-themes-count = { $n ->
+    [one] 1 motiv
+    [few] { $n } motivy
+    [many] { $n } motivu
+   *[other] { $n } motivů
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Jeden motiv v souboru knihovny se nepodařilo přečíst. Zůstává v souboru beze změny.
+    [few] { $n } motivy v souboru knihovny se nepodařilo přečíst. Zůstávají v souboru beze změny.
+    [many] { $n } motivu v souboru knihovny se nepodařilo přečíst. Zůstávají v souboru beze změny.
+   *[other] { $n } motivů v souboru knihovny se nepodařilo přečíst. Zůstávají v souboru beze změny.
+}
 settings-themes-builtin-badge = Vestavěný
-settings-themes-user = Moje motivy
+settings-themes-builtin-hint = Vestavěný motiv nelze změnit. Zduplikujte jej a vytvořte si vlastní.
 settings-themes-editor-group = Upravit motiv
-settings-themes-editor-empty = Chcete-li motiv upravit, vyberte jej v části „Moje motivy“.
-settings-themes-use = Použít
+settings-themes-editor-pick = Vyberte motiv v seznamu, aby se zobrazil tady.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Použít pro…
+settings-themes-use-light = Světlý motiv
+settings-themes-use-dark = Tmavý motiv
+settings-themes-use-distraction-free = Režim bez rozptylování
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = používá se jako světlý motiv
+settings-themes-used-dark = používá se jako tmavý motiv
+settings-themes-used-distraction-free = používá se v režimu bez rozptylování
 settings-themes-duplicate = Duplikovat
-settings-themes-edit = Upravit
 settings-themes-delete = Smazat
+settings-themes-delete-title = Smazat tento motiv?
+settings-themes-delete-body = Motiv „{ $name }“ bude smazán. Všude, kde se používal, nastoupí výchozí motiv.
 settings-themes-export = Exportovat…
+settings-themes-export-all = Exportovat vše…
 settings-themes-import = Importovat…
 settings-themes-copy-suffix = kopie
+settings-themes-untitled = Nepojmenovaný motiv
 settings-themes-json-filter = Motiv (JSON)
-settings-themes-imported = Motiv byl importován
-settings-themes-import-failed = Tento motiv nelze importovat
+settings-themes-imported-n = { $n ->
+    [one] Byl importován 1 motiv
+    [few] Byly importovány { $n } motivy
+    [many] Bylo importováno { $n } motivu
+   *[other] Bylo importováno { $n } motivů
+}
+settings-themes-imported-renamed = Přejmenováno, protože název už byl obsazen
+settings-themes-import-notices = Část obsahu souborů nebyla použita
+settings-themes-import-some-failed = Tyto soubory žádný motiv nedaly
+settings-themes-import-unreadable = { $file }: nelze přečíst
+settings-themes-import-not-a-theme = { $file }: není to soubor motivu
+settings-themes-import-no-themes = { $file }: neobsahuje žádný motiv
+settings-themes-import-newer = { $file }: vytvořeno novější verzí aplikace
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: „{ $key }“ není barva, kterou tato verze zná. Byla vynechána.
+settings-themes-notice-unreadable-color = { $theme }: „{ $value }“ není barva ({ $key }). Tuto barvu určí aplikace.
+settings-themes-notice-unknown-appearance = { $theme }: „{ $value }“ není ani světlý, ani tmavý. Rozhodlo pozadí.
+settings-themes-not-saved = Knihovnu motivů se nepodařilo uložit
 settings-themes-exported = Motiv byl exportován
+settings-themes-exported-n = { $n ->
+    [one] Byl exportován 1 motiv
+    [few] Byly exportovány { $n } motivy
+    [many] Bylo exportováno { $n } motivu
+   *[other] Bylo exportováno { $n } motivů
+}
 settings-themes-export-failed = Tento motiv nelze exportovat
-settings-themes-low-contrast = nízký kontrast
-settings-themes-low-contrast-band = zvýraznění skrývá text
+settings-themes-export-nothing = Nemáte žádný vlastní motiv k exportu.
+settings-themes-export-not-written = Soubor { $path } se nepodařilo zapsat
 settings-themes-field-name = Název
-settings-themes-field-paper = Stránka
-settings-themes-field-ink = Text
-settings-themes-field-general = Pozadí
-settings-themes-field-widget-text = Text ovládací lišty
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Druh
+settings-themes-colors-group = Barvy
+settings-themes-colors-hint = Nastavte barvy, na kterých vám záleží. Každou barvu ponechanou na Automaticky aplikace odvodí z těch, které nastavíte.
+settings-themes-more-colors-group = Další barvy
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automaticky
+settings-themes-automatic-tip = Nechat aplikaci odvodit tuto barvu z ostatních
+settings-themes-undo-changes = Vrátit moje změny
+settings-themes-undo-changes-tip = Vrátit motiv do podoby, v jaké byl při otevření
+# The twelve colors of a theme.
+settings-themes-color-background = Pozadí
+settings-themes-color-text = Text
+settings-themes-color-accent = Zvýraznění
+# The sheet the manuscript is written on.
+settings-themes-color-page = Stránka
+settings-themes-color-ink = Text rukopisu
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Zvýraznění kolem kurzoru
+settings-themes-color-panels = Panely
+settings-themes-color-fields = Pole
+settings-themes-color-secondary-text = Vedlejší text
+settings-themes-color-borders = Ohraničení
+settings-themes-color-link = Odkazy
+settings-themes-color-error = Chyby
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Text rukopisu na stránce
+settings-themes-pair-ink-on-caret-band = Text rukopisu na zvýraznění kolem kurzoru
+settings-themes-pair-text-on-background = Text na pozadí
+settings-themes-pair-text-on-panels = Text na panelech
+settings-themes-pair-text-on-fields = Text v polích
+settings-themes-pair-secondary-on-background = Vedlejší text na pozadí
+settings-themes-pair-secondary-on-panels = Vedlejší text na panelech
+settings-themes-pair-secondary-on-fields = Vedlejší text v polích
+settings-themes-pair-link-on-background = Odkazy na pozadí
+settings-themes-pair-link-on-page = Odkazy na stránce
+settings-themes-pair-error-on-background = Chyby na pozadí
+settings-themes-pair-text-on-accent = Text na zvýraznění
+settings-themes-pair-accent-on-background = Zvýraznění na pozadí
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: špatně čitelné. Kontrast je { $ratio }, od { $required } se čte pohodlně.
+settings-themes-fix = Opravit
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Posunout „{ $color }“ k nejbližší barvě, která je dobře čitelná
+settings-themes-mismatch-light = Tento motiv je nastaven jako světlý, ale jeho pozadí je tmavé. Posuvníky a další detaily budou vypadat nepatřičně.
+settings-themes-mismatch-dark = Tento motiv je nastaven jako tmavý, ale jeho pozadí je světlé. Posuvníky a další detaily budou vypadat nepatřičně.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Zobrazeno upravené, protože rozhraní by jinak nešlo přečíst: { $colors }
+settings-themes-preview-group = Náhled
+settings-themes-preview-interface = Rozhraní
+settings-themes-preview-distraction-free = Bez rozptylování
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Když došla do přístavu, déšť už přestal.
+settings-themes-preview-prose-caret = Tohle je věta, která právě vzniká.
 
 statusbar-focus-settings = Nastavení režimu bez rozptylování
 statusbar-focus-no-text = Režim bez rozptylování. Není tu žádný text, do kterého by se dalo psát.
@@ -4309,6 +4413,7 @@ help-topic-goals-and-pace = Cíle a tempo
 help-topic-pictures = Obrázky a galerie
 help-topic-resources = Soubory a odkazy k vašemu výzkumu
 help-topic-scratchpad = Soukromé poznámky u každé položky
+help-topic-themes = Motivy a vlastní barvy
 help-topic-comments = Komentáře
 help-topic-round-trip = Odeslání knihy čtenáři
 help-topic-export = Export

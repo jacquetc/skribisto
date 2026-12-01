@@ -436,6 +436,9 @@ fn body_editor(row: &FootnoteRow, vm: FootnotesViewModel) -> impl Widget {
         .min_lines(BODY_MIN_LINES)
         .v_scroll_policy(ScrollPolicy::AlwaysOff)
         .style(NoteBodyStyle { id, vm })
+        // The body sits on the dock, not on a page: the interface's text, and
+        // not the manuscript's ink, which a theme may set for another surface.
+        .text_color(TextRole::Primary)
         .on_change(commit)
         .content_language(language)
 }

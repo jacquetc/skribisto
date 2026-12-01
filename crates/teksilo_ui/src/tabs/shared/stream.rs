@@ -621,7 +621,8 @@ fn container_header(vm: &StreamViewModel) -> impl Widget {
             TextWidget::new(lit!(""))
                 .text(vm.container_title())
                 .style(TextStyleRole::BodyBold)
-                .color(TextRole::Primary)
+                // On the page, above the rows.
+                .color(crate::shared::page::INK)
                 // The rename button after the `Spacer` has to stay reachable, and a
                 // wrapping label reports its full width — so a container named at any
                 // length would push it off the end. See `binder::dock`.
@@ -945,9 +946,11 @@ fn stream_row(
 }
 
 /// A row's header: its title, its label, a rule, and the options menu. A structure
-/// heading is `BodyBold`/Primary above a full-width rule; a scene stays `SmallBold`/
-/// Secondary, so the hierarchy reads at a glance. (`TextStyleRole` has no dedicated
-/// heading variant — the prominence comes from weight, colour and spacing.)
+/// heading is `BodyBold` in the ink above a full-width rule; a scene stays `SmallBold`
+/// in the page's quieter line, so the hierarchy reads at a glance. (`TextStyleRole` has
+/// no dedicated heading variant — the prominence comes from weight, colour and spacing.)
+/// Every text here is written straight on the page, so none takes the interface's
+/// roles: see `shared::page`.
 fn row_header(
     vm: &StreamViewModel,
     row: &StreamRow,
@@ -956,9 +959,9 @@ fn row_header(
     let id = row.item_id;
     let is_heading = row.sub_role.opens_chapter() || row.sub_role.opens_part();
     let (style, color) = if is_heading {
-        (TextStyleRole::BodyBold, TextRole::Primary)
+        (TextStyleRole::BodyBold, crate::shared::page::INK)
     } else {
-        (TextStyleRole::SmallBold, TextRole::Secondary)
+        (TextStyleRole::SmallBold, crate::shared::page::PAGE_CAPTION)
     };
 
     // An untitled chapter is named by its ordinal rather than showing a bare "3.".
@@ -981,11 +984,15 @@ fn row_header(
     }
     HStack::new()
         .spacing(8.0)
-        .child(crate::binder::icons::sub_role_icon(&row.sub_role).icon_size(14.0))
+        .child(
+            crate::binder::icons::sub_role_icon(&row.sub_role)
+                .icon_size(14.0)
+                .color(crate::shared::page::INK),
+        )
         // The ordinal, on the structure headings only — which is exactly where the
         // exporter puts it. A scene has none, and `StructureNumber` renders nothing for
         // `None`, so the titles below stay aligned with the ones above.
-        .child(crate::widgets::StructureNumber::new(badge))
+        .child(crate::widgets::StructureNumber::new(badge).on_page())
         .child(OutlineHeading::new(
             vm.row_depth(id),
             // The generated name when the row has no title of its own, else the live one —
@@ -1010,7 +1017,7 @@ fn row_header(
         .child(
             TextWidget::new(lit!(""))
                 .text(vm.row_label(id))
-                .color(TextRole::Secondary)
+                .color(crate::shared::page::PAGE_CAPTION)
                 .single_line(),
         )
         // A row the export leaves out says so, here where the draft still shows it: the
@@ -1018,12 +1025,12 @@ fn row_header(
         .child(
             TextWidget::new(tr!(stream_not_exported()))
                 .style(TextStyleRole::Small)
-                .color(TextRole::Secondary)
+                .color(crate::shared::page::PAGE_CAPTION)
                 .single_line()
                 .visible_when(vm.row_exportable(id).map(|on| !on)),
         )
         // Tag dots, between the label and the rule. Takes no space when the row is untagged.
-        .child(tag_dots)
+        .child(tag_dots.on_page())
         .child(Expand::horizontal().child(Divider::new()))
         // The rung, immediately before the options menu — the trailing edge, where the
         // glyphs line up into a scannable column down the stream and never compete with
@@ -1392,12 +1399,12 @@ fn reading_gap(reading: &ReadingRow, kit: &ReadingKit) -> Box<dyn Widget> {
     }
 }
 
-/// A heading as the export words it: centred, structure headings in the primary colour,
-/// a kept scene title quieter under them.
+/// A heading as the export words it: centred, structure headings in the ink, a kept
+/// scene title quieter under them. Both are on the page.
 fn reading_heading(heading: &RowHeading) -> impl Widget {
     let color = match heading.kind {
-        HeadingKind::Structure(_) => TextRole::Primary,
-        HeadingKind::SceneTitle => TextRole::Secondary,
+        HeadingKind::Structure(_) => crate::shared::page::INK,
+        HeadingKind::SceneTitle => crate::shared::page::PAGE_CAPTION,
     };
     TextWidget::new(lit!(heading.text.clone()))
         .style(TextStyleRole::BodyBold)

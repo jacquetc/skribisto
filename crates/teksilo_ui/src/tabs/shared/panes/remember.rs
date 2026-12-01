@@ -118,6 +118,25 @@ impl RememberSegment {
             content = content.child(pane);
         }
 
+        // The page under the manuscript's own text, the interface's surface
+        // under everything else (`segments::is_manuscript_segment`). Inside
+        // distraction-free mode the tab is transparent over the surface's card
+        // whichever segment shows, and stays so.
+        let backdrop = {
+            let own = tab.backdrop_role();
+            let interface: Vec<SegmentId> = ids
+                .iter()
+                .filter(|(id, _)| !segments::is_manuscript_segment(id))
+                .map(|(_, key)| *key)
+                .collect();
+            tab.segment.map(move |shown| match shown {
+                Some(key) if own != SurfaceRole::Transparent && interface.contains(key) => {
+                    SurfaceRole::Content
+                }
+                _ => own,
+            })
+        };
+
         let col = shell(
             crate::tabs::Boxed::new(Box::new(bar)),
             crate::tabs::Boxed::new(Box::new(content)),
@@ -134,7 +153,7 @@ impl RememberSegment {
             shown,
             ports: tab.view_state_ports(),
             ids,
-            child: Some(tab_backdrop(tab.backdrop_role(), col)),
+            child: Some(tab_backdrop(backdrop, col)),
             child_id: None,
         }
     }

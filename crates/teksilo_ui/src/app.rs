@@ -117,6 +117,8 @@ fn build_pane_tabs(
         .bar_visibility(bar_visibility)
         .compact_bar()
         .min_tab_width(MIN_EDITOR_TAB_WIDTH)
+        // The fields' colour and not the page: a tab's title is interface
+        // text, which a theme is only checked against the interface's surfaces.
         .selected_tab_background(SurfaceRole::Content)
         .hover_tab_background(Hover)
         .tab_dividers()
@@ -1554,6 +1556,14 @@ impl Widget for App {
         {
             self.export_styles_reloadable = Some(registry.register(styles.settings_reloadable()));
         }
+        // And for `themes.toml`: a theme edited by hand is repainted as the
+        // file is saved. The library keeps the registration itself, once for
+        // the process, so every window asking is harmless.
+        if let Some(registry) = ctx.app_state::<SettingsRegistry>().cloned()
+            && let Some(themes) = ctx.app_state::<crate::themes::ThemesViewModel>().cloned()
+        {
+            themes.watch_file(&registry);
+        }
 
         // "Unsaved" is *derived*: the work has edits not on disk iff more mutations
         // have happened than the last completed save covered. Recomputed whenever
@@ -1669,13 +1679,18 @@ impl Widget for App {
         // gets its highlight layer seeded from the persisted anchors.
         session.open_docs.set_comments(comments.clone());
         // The comment palette follows the theme: its light-page values are a glare
-        // on a dark one. Re-resolved on every build, which is when a theme change
-        // lands (the same cadence the spell squiggle's colour uses). From the page
-        // and prose roles rather than `is_dark()`, because the wash and the card
-        // are both read in the prose colour.
+        // on a dark one. Re-resolved now and on every theme change, which repaints
+        // without rebuilding `App`. From the page and its ink rather than `is_dark()`,
+        // because the wash lies on the page and the wash and the card are both read
+        // in the ink.
         {
-            let colors = &ctx.theme().colors;
-            comments.set_page(colors.surface_content, colors.text_primary);
+            let comments = comments.clone();
+            crate::shared::page::on_theme_colors(ctx, move |colors| {
+                comments.set_page(
+                    crate::shared::page::page(colors),
+                    crate::shared::page::ink(colors),
+                );
+            });
         }
 
         // Live cross-process reload for `search.toml` — register this window's

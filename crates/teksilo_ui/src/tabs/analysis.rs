@@ -221,7 +221,7 @@ pub fn analysis_pane(tab: &ContentTab) -> Box<dyn Widget> {
     };
     Box::new(AnalysisPane {
         vm: vm.clone(),
-        backdrop: tab.backdrop_role(),
+        backdrop: tab.interface_backdrop_role(),
         root: None,
     })
 }

@@ -114,7 +114,12 @@ impl Widget for ContainerGoalHeader {
         let mut col = VStack::new().spacing(4.0).child(
             HStack::new()
                 .spacing(8.0)
-                .child(crate::goals::readout::line(written, goal, &unit))
+                .child(crate::goals::readout::line(
+                    written,
+                    goal,
+                    &unit,
+                    crate::shared::page::PAGE_CAPTION,
+                ))
                 .child(distribute_button(self, goal)),
         );
         // The sum of what is inside — an observation, never a target. Shown only when
@@ -142,7 +147,8 @@ impl Widget for ContainerGoalHeader {
                 crate::tooltip_registry::GOAL_SUBTREE_TOTAL,
                 TextWidget::new(label)
                     .style(TextStyleRole::Small)
-                    .color(TextRole::Disabled)
+                    // Written on the container's own page, under its progress.
+                    .color(crate::shared::page::PAGE_CAPTION)
                     .single_line(),
             ));
         }

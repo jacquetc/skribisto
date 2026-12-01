@@ -78,7 +78,7 @@ pub const DARK_KEY: &str = "ui.dark";
 ///
 /// A separate key because the two facts are separate: this is the question,
 /// `ui.dark` is the answer. Absent means an install written before this key
-/// existed — [`crate::startup::theme_for`] falls back to `ui.dark` for exactly
+/// existed — `ThemesViewModel::launch_theme` falls back to `ui.dark` for exactly
 /// that case, so nobody's theme changes on upgrade.
 pub const THEME_MODE_KEY: &str = "ui.theme_mode";
 /// Always the app's own light theme, whatever the desktop does.
@@ -91,6 +91,22 @@ pub const THEME_MODE_SYSTEM: &str = "system";
 pub const THEME_MODE_DEFAULT: &str = THEME_MODE_SYSTEM;
 /// The three legal values of [`THEME_MODE_KEY`], in picker order.
 pub const THEME_MODES: [&str; 3] = [THEME_MODE_LIGHT, THEME_MODE_DARK, THEME_MODE_SYSTEM];
+
+/// The id of the theme the interface uses when it is light: a theme of the
+/// library ([`crate::themes`]), shipped or the writer's.
+///
+/// One of two slots, as in the first Skribisto: [`THEME_MODE_KEY`] says light,
+/// dark or as the desktop says, and these two say *which* light and which dark.
+/// An id that names no theme, or a theme of the other appearance, falls back
+/// to the default, so a deleted theme leaves a painted interface.
+pub const LIGHT_THEME_KEY: &str = "ui.light_theme";
+/// The design language's own light palette.
+pub const LIGHT_THEME_DEFAULT: &str = crate::themes::builtins::LIGHT_ID;
+/// The id of the theme the interface uses when it is dark. See
+/// [`LIGHT_THEME_KEY`].
+pub const DARK_THEME_KEY: &str = "ui.dark_theme";
+/// The design language's own dark palette.
+pub const DARK_THEME_DEFAULT: &str = crate::themes::builtins::DARK_ID;
 
 /// The [`ThemeId`](teksilo::core::styles::ThemeId) teksilo stamps on a theme it
 /// resolved from the OS.
@@ -204,11 +220,11 @@ pub const DISTRACTION_FREE_WIDTH_DEFAULT: f32 = 620.0;
 // exactly one document and has no tab row for a setting to act on. The orphan
 // key left behind in an existing `settings.toml` is harmless: the store is plain
 // key/value with no migrator, and nothing reads it.)
-/// The **id** of the distraction-free theme in force. Resolved through
-/// `DistractionFreeThemesService::resolve`, which falls back to the first
-/// built-in — so a theme the writer deleted, or one named by a config synced
-/// from another machine and never imported here, leaves them with a working
-/// surface rather than an unpainted one.
+/// The **id** of the theme distraction-free mode paints with: any theme of the
+/// library ([`crate::themes`]), light or dark. Resolved through
+/// `ThemesViewModel::distraction_free_spec`, which falls back to Paper, so a
+/// theme the writer deleted, or one named by a configuration synced from
+/// another machine and never imported here, leaves a painted surface.
 pub const DISTRACTION_FREE_THEME_KEY: &str = "editor.distraction_free.theme";
 pub const DISTRACTION_FREE_THEME_DEFAULT: &str = "paper";
 /// Keep the current item's **name** in the distraction-free strip (default
@@ -755,6 +771,20 @@ fn check_theme_mode(v: &toml::Value) -> Result<(), String> {
     }
 }
 
+/// Accept a theme id: a string that is not empty.
+///
+/// Not checked against the library: a pins file may name a theme of the
+/// writer's that lives in `themes.toml`, which this module cannot see, and an
+/// id that names nothing is answered by the default theme rather than by a
+/// broken window. An empty string can only be a mistake.
+fn check_theme_id(v: &toml::Value) -> Result<(), String> {
+    check::<String>(v)?;
+    match v.as_str() {
+        Some(s) if !s.trim().is_empty() => Ok(()),
+        _ => Err("expected a theme id, not an empty string".to_string()),
+    }
+}
+
 /// Validate by round-tripping through the very deserialization the settings store runs.
 fn check<T: DeserializeOwned>(v: &toml::Value) -> Result<(), String> {
     match v.clone().try_into::<T>() {
@@ -846,6 +876,24 @@ pub static SETTINGS: &[SettingSpec] = &[
               desktop's light/dark preference; the other two pin the app's own theme \
               whatever the desktop does. Absent means an install written before this key \
               existed, which falls back to `ui.dark`.",
+    },
+    SettingSpec {
+        key: crate::LIGHT_THEME_KEY,
+        ty: "string (a theme id)",
+        default: || val(crate::LIGHT_THEME_DEFAULT),
+        check: check_theme_id,
+        doc: "The theme the interface uses when it is light: a shipped one \
+              (\"skribisto.light\", \"skribisto.snowblind\", \"paper\"...) or one of the \
+              writer's, by id. An unknown id, or a dark theme's, falls back to the default.",
+    },
+    SettingSpec {
+        key: crate::DARK_THEME_KEY,
+        ty: "string (a theme id)",
+        default: || val(crate::DARK_THEME_DEFAULT),
+        check: check_theme_id,
+        doc: "The theme the interface uses when it is dark: a shipped one \
+              (\"skribisto.dark\", \"skribisto.space-opera\", \"night\"...) or one of the \
+              writer's, by id. An unknown id, or a light theme's, falls back to the default.",
     },
     SettingSpec {
         key: crate::LOCALE_KEY,
@@ -1398,10 +1446,11 @@ pub static SETTINGS: &[SettingSpec] = &[
     },
     SettingSpec {
         key: crate::DISTRACTION_FREE_THEME_KEY,
-        ty: "string (a distraction-free theme id)",
+        ty: "string (a theme id)",
         default: || val(crate::DISTRACTION_FREE_THEME_DEFAULT),
         check: check::<String>,
-        doc: "Distraction-free surface theme; an unknown id falls back to the first built-in.",
+        doc: "The theme distraction-free mode paints with: any theme of the library, \
+              light or dark, by id. An unknown id falls back to \"paper\".",
     },
     SettingSpec {
         key: crate::DISTRACTION_FREE_TITLE_KEY,

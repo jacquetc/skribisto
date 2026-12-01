@@ -25,20 +25,18 @@
 //! change it, and `--dump-config` / `--config` would then advertise a pin the
 //! app cannot honour without a restart.
 //!
-//! Light ↔ dark is a different question and stays exactly where it was: the
-//! Settings window's Light / Dark / System picker, persisted in
-//! [`crate::settings_keys::DARK_KEY`]. Those three entries are built from the
-//! **active style's** own light and dark themes ([`light`] / [`dark`]), so
-//! picking Light under `--style fluent` gives Fluent Light rather than dropping
-//! the run back to IntUI.
+//! Which **theme** the run wears is a different question, answered by the
+//! theme library ([`crate::themes`]): Settings ▸ Appearance picks Light, Dark
+//! or System and a theme for each of the two, and every theme of the library
+//! is painted over the **active style's** own light or dark theme
+//! ([`light`] / [`dark`]). So a theme under `--style fluent` keeps Fluent's
+//! shapes and everything the theme does not colour, and never drops the run
+//! back to IntUI.
 //!
-//! ⚠ The one entry that leaves the style is **System** picked at runtime:
-//! `EventContext::follow_system_theme` retints with teksilo's IntUI light or
-//! dark preset, as the desktop asks, inside the chrome already built. It is the
-//! framework's contract, and there is no runtime door to anything else. A launch
-//! with System recorded does stay inside the style: it runs in teksilo's
-//! `ThemeMode::Native` with [`crate::startup::desktop_theme`] answering, so the
-//! desktop picks light or dark and this module picks the theme.
+//! System stays inside the style too, at launch and at runtime alike: the run
+//! is in teksilo's `ThemeMode::Native` with [`crate::startup::desktop_theme`]
+//! answering, so the desktop picks light or dark and the library picks the
+//! theme.
 //!
 //! ## Reading it
 //!

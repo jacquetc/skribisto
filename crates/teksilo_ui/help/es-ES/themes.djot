@@ -1,0 +1,89 @@
+Un tema fija los colores de toda la aplicación: la ventana, los paneles, la página en la que
+escribe y el texto mismo. Skribisto incluye diez temas y le permite crear los suyos.
+
+## Elegir un tema
+
+Abra *Configuración ▸ Apariencia y comportamiento ▸ Apariencia*.
+
+- *Tema* elige entre *Claro*, *Oscuro* y *Sistema*. Con *Sistema*, la aplicación sigue su
+  escritorio: clara mientras el escritorio es claro, oscura mientras es oscuro.
+- *Tema claro* elige el tema que lleva la aplicación cuando es clara.
+- *Tema oscuro* elige el que lleva cuando es oscura.
+
+Puede conservar un tema pálido para el día y *Space Opera* para la noche, y dejar que su
+escritorio pase de uno a otro.
+
+## Los temas incluidos
+
+- *Claro* y *Oscuro* son los más sencillos.
+- *Space Opera*, *Snowblind* y *The Answer to Snowblind* vienen del primer Skribisto.
+- *Papel*, *Sepia*, *Noche*, *Alto contraste* y *Medianoche* se hicieron para el modo sin
+  distracciones. También sirven para toda la aplicación.
+
+## El tema del modo sin distracciones
+
+El modo sin distracciones lleva un tema de la misma lista, elegido aparte de los otros dos.
+Puede escribir sobre *Sepia* a pantalla completa y conservar *Oscuro* para el resto.
+
+Para elegirlo, pulse el engranaje de la franja inferior del modo sin distracciones y abra
+*Temas*. También puede usar *Usar para… ▸ El modo sin distracciones* en la página *Temas* de la
+configuración.
+
+## Crear su propio tema
+
+Abra *Configuración ▸ Apariencia y comportamiento ▸ Temas*.
+
+1. Busque el tema más cercano a lo que quiere y elija *Duplicar*. La copia se abre debajo de la
+   lista.
+2. Póngale un nombre e indique con *Tipo* si es un tema claro o uno oscuro.
+3. Ajuste sus colores.
+4. Elija *Usar para…* en su fila para ponerlo en uso.
+
+Un tema incluido no se puede modificar, por eso se parte de una copia.
+
+## Los doce colores
+
+- *Fondo*: la ventana, detrás de todo lo demás.
+- *Texto*: las palabras de la aplicación, como los menús y las etiquetas.
+- *Acento*: la pestaña seleccionada, los botones rellenos, las casillas marcadas.
+- *Página*: la hoja sobre la que se escribe su manuscrito.
+- *Texto del manuscrito*: sus propias palabras, sobre la página.
+- *Resaltado alrededor del cursor*: el sombreado alrededor de la frase o del párrafo que está
+  escribiendo.
+- *Paneles*: el Archivador, el Inspector y los demás paneles.
+- *Campos*: las casillas donde escribe y las listas.
+- *Texto secundario*: las palabras más pequeñas y discretas.
+- *Bordes*: las líneas que separan los elementos.
+- *Enlaces* y *Errores*.
+
+No tiene que ajustar los doce. Pulse *Automático* junto a un color y la aplicación lo calcula a
+partir de los que usted ajustó. Un tema con solo un fondo y un acento ya es un tema completo.
+
+*Deshacer mis cambios* devuelve el tema a como estaba cuando lo abrió.
+
+## Cuando dos colores se leen mal juntos
+
+Bajo los colores, la aplicación enumera cada pareja difícil de leer, por ejemplo *El texto del
+manuscrito sobre la página*. *Corregir* mueve el color hacia el más cercano que se lea bien.
+
+Son advertencias. Puede conservar un gris pálido sobre fondo crema si es lo que quiere. Lo
+único que la aplicación corrige por sí sola es un texto de la aplicación que nadie podría leer,
+porque ya no encontraría el camino de vuelta a esta página. Le dice qué colores corrigió.
+
+La *Vista previa* muestra el tema tal como lo lleva la aplicación y tal como lo lleva el modo
+sin distracciones.
+
+## Compartir temas
+
+- *Exportar…*, en el menú al final de la fila de uno de sus temas, guarda ese tema en un archivo.
+- *Exportar todo…* guarda cada uno de sus temas en un archivo, en la carpeta que elija.
+- *Importar…* lee uno o varios de esos archivos.
+
+Un tema importado se añade siempre como uno nuevo. Nunca sustituye a uno de los suyos, y si su
+nombre ya está ocupado, recibe un número a continuación.
+
+## Sus antiguos temas sin distracciones
+
+Si creó temas para el modo sin distracciones en una versión anterior, están en la lista. La
+aplicación los copió una vez y siguen sirviendo en el modo sin distracciones como antes. Los
+archivos de tema exportados desde una versión anterior también se pueden importar.

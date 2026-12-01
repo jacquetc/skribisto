@@ -91,7 +91,7 @@ fn installed_row(
     };
 
     StandardListItem::new(lit!(row.display_name.clone()))
-        // See the note in `distraction_free_themes::builtin_row`.
+        // See the note in `themes::theme_row`.
         .label_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
         .subtitle_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
         .subtitle(subtitle)

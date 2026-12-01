@@ -44,12 +44,25 @@ use teksilo::widgets::{TextWidget, VStack};
 /// tree by the width of a gap.
 pub struct StructureNumber {
     pub number: Option<usize>,
+    color: TextRole,
     root: Option<WidgetId>,
 }
 
 impl StructureNumber {
     pub fn new(number: Option<usize>) -> Self {
-        Self { number, root: None }
+        Self {
+            number,
+            color: TextRole::Secondary,
+            root: None,
+        }
+    }
+
+    /// For a number written straight on the manuscript's page (a stream row, a note's
+    /// In prose reading), where the interface's secondary text is not kept readable:
+    /// the page's quieter line instead. See `shared::page`.
+    pub fn on_page(mut self) -> Self {
+        self.color = crate::shared::page::PAGE_CAPTION;
+        self
     }
 }
 
@@ -70,7 +83,7 @@ impl Widget for StructureNumber {
             Some(n) => ctx.add(
                 TextWidget::new(lit!(format!("{n}.")))
                     .style(TextStyleRole::Small)
-                    .color(TextRole::Secondary),
+                    .color(self.color),
             ),
             None => ctx.add(VStack::new()),
         };

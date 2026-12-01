@@ -267,7 +267,7 @@ settings-desc-notes = Como são compostas as notas, independentemente do manuscr
 settings-desc-scratchpad = Como é composto o bloco de notas, independentemente das notas.
 settings-desc-corkboard = Tamanho dos cartões, o que cada cartão mostra e como o quadro os organiza.
 settings-desc-distraction-free = Tipografia, largura da coluna e barra de controlo para a escrita em ecrã inteiro.
-settings-desc-distraction-free-themes = A biblioteca de temas para a escrita em ecrã inteiro: os incluídos e os seus.
+settings-desc-themes = A biblioteca de temas: os incluídos e os seus, para toda a aplicação e para o modo sem distrações.
 settings-desc-page-layout = Largura do texto, avanço por nível e onde ficam a sinopse e as epígrafes.
 settings-desc-focus = Deslocamento tipo máquina de escrever, realce em torno do cursor e esbatimento do resto do texto.
 settings-desc-images-files = O que acontece às imagens grandes inseridas e aos ficheiros grandes anexados.
@@ -351,6 +351,11 @@ settings-distraction-free-chrome-hint = O botão Sair fica sempre, seja qual for
 settings-field-app-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Escuro
+settings-theme-system = Sistema
+settings-field-light-theme = Tema claro
+settings-field-dark-theme = Tema escuro
+settings-manage-themes = Gerir temas…
+settings-hint-theme-slots = Com «Sistema», a aplicação usa o tema claro enquanto o ambiente de trabalho é claro e o tema escuro enquanto é escuro.
 settings-field-text-scale = Tamanho do texto da interface
 settings-group-text-rendering = Texto no ecrã
 settings-text-contrast = Contraste do texto
@@ -3146,32 +3151,124 @@ go-to-results = Resultados: { $count }. Primeiro: { $first }
 go-to-row = { $name }, { $kind }, { $position } de { $total }
 menu-go-to = &Ir para…
 
-settings-page-distraction-free-themes = Temas sem distrações
-settings-themes-builtin = Temas integrados
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Temas
+settings-themes-description = Um tema dá cor a toda a aplicação, e também ao modo sem distrações. Duplique um para criar o seu e escolha depois onde se usa com «Usar para…».
+settings-themes-filter = Filtrar temas
+settings-themes-count = { $n ->
+    [one] 1 tema
+   *[other] { $n } temas
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Não foi possível ler um tema do ficheiro da biblioteca. Fica guardado no ficheiro, intacto.
+   *[other] Não foi possível ler { $n } temas do ficheiro da biblioteca. Ficam guardados no ficheiro, intactos.
+}
 settings-themes-builtin-badge = Integrado
-settings-themes-user = Os meus temas
+settings-themes-builtin-hint = Um tema incluído não pode ser alterado. Duplique-o para criar o seu.
 settings-themes-editor-group = Editar tema
-settings-themes-editor-empty = Escolha um tema em «Os meus temas» para o editar.
-settings-themes-use = Usar
+settings-themes-editor-pick = Escolha um tema na lista para o ver aqui.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Usar para…
+settings-themes-use-light = O tema claro
+settings-themes-use-dark = O tema escuro
+settings-themes-use-distraction-free = O modo sem distrações
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = usado como tema claro
+settings-themes-used-dark = usado como tema escuro
+settings-themes-used-distraction-free = usado no modo sem distrações
 settings-themes-duplicate = Duplicar
-settings-themes-edit = Editar
 settings-themes-delete = Eliminar
+settings-themes-delete-title = Eliminar este tema?
+settings-themes-delete-body = «{ $name }» será eliminado. Onde estava em uso, o tema predefinido toma o seu lugar.
 settings-themes-export = Exportar…
+settings-themes-export-all = Exportar tudo…
 settings-themes-import = Importar…
 settings-themes-copy-suffix = cópia
+settings-themes-untitled = Tema sem título
 settings-themes-json-filter = Tema (JSON)
-settings-themes-imported = Tema importado
-settings-themes-import-failed = Não foi possível importar esse tema
+settings-themes-imported-n = { $n ->
+    [one] 1 tema importado
+   *[other] { $n } temas importados
+}
+settings-themes-imported-renamed = Mudou de nome, porque o nome já estava em uso
+settings-themes-import-notices = Parte do que os ficheiros diziam não foi usada
+settings-themes-import-some-failed = Estes ficheiros não deram nenhum tema
+settings-themes-import-unreadable = { $file }: não foi possível lê-lo
+settings-themes-import-not-a-theme = { $file }: não é um ficheiro de tema
+settings-themes-import-no-themes = { $file }: não contém nenhum tema
+settings-themes-import-newer = { $file }: criado por uma versão mais recente da aplicação
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: «{ $key }» não é uma cor que esta versão conheça. Foi deixada de fora.
+settings-themes-notice-unreadable-color = { $theme }: «{ $value }» não é uma cor ({ $key }). A aplicação calcula-a por si.
+settings-themes-notice-unknown-appearance = { $theme }: «{ $value }» não é claro nem escuro. Decidiu o fundo.
+settings-themes-not-saved = Não foi possível guardar a biblioteca de temas
 settings-themes-exported = Tema exportado
+settings-themes-exported-n = { $n ->
+    [one] 1 tema exportado
+   *[other] { $n } temas exportados
+}
 settings-themes-export-failed = Não foi possível exportar esse tema
-settings-themes-low-contrast = baixo contraste
-settings-themes-low-contrast-band = o realce esconde o texto
+settings-themes-export-nothing = Não tem nenhum tema seu para exportar.
+settings-themes-export-not-written = Não foi possível escrever { $path }
 settings-themes-field-name = Nome
-settings-themes-field-paper = Página
-settings-themes-field-ink = Texto
-settings-themes-field-general = Fundo
-settings-themes-field-widget-text = Texto da barra de controlo
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Tipo
+settings-themes-colors-group = Cores
+settings-themes-colors-hint = Defina as cores que lhe interessam. A aplicação calcula cada cor deixada em Automático a partir das que definir.
+settings-themes-more-colors-group = Mais cores
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automático
+settings-themes-automatic-tip = Deixar que a aplicação calcule esta cor a partir das outras
+settings-themes-undo-changes = Anular as minhas alterações
+settings-themes-undo-changes-tip = Repor o tema como estava quando o abriu
+# The twelve colors of a theme.
+settings-themes-color-background = Fundo
+settings-themes-color-text = Texto
+settings-themes-color-accent = Destaque
+# The sheet the manuscript is written on.
+settings-themes-color-page = Página
+settings-themes-color-ink = Texto do manuscrito
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Realce em torno do cursor
+settings-themes-color-panels = Painéis
+settings-themes-color-fields = Campos
+settings-themes-color-secondary-text = Texto secundário
+settings-themes-color-borders = Contornos
+settings-themes-color-link = Ligações
+settings-themes-color-error = Erros
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = O texto do manuscrito na página
+settings-themes-pair-ink-on-caret-band = O texto do manuscrito no realce em torno do cursor
+settings-themes-pair-text-on-background = O texto no fundo
+settings-themes-pair-text-on-panels = O texto nos painéis
+settings-themes-pair-text-on-fields = O texto nos campos
+settings-themes-pair-secondary-on-background = O texto secundário no fundo
+settings-themes-pair-secondary-on-panels = O texto secundário nos painéis
+settings-themes-pair-secondary-on-fields = O texto secundário nos campos
+settings-themes-pair-link-on-background = As ligações no fundo
+settings-themes-pair-link-on-page = As ligações na página
+settings-themes-pair-error-on-background = Os erros no fundo
+settings-themes-pair-text-on-accent = O texto na cor de destaque
+settings-themes-pair-accent-on-background = A cor de destaque no fundo
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: difícil de ler. O contraste é { $ratio }, e com { $required } ou mais lê-se com conforto.
+settings-themes-fix = Corrigir
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Mover «{ $color }» para a cor mais próxima que se leia bem
+settings-themes-mismatch-light = Este tema está definido como claro, mas o seu fundo é escuro. As barras de deslocação e outros detalhes ficarão deslocados.
+settings-themes-mismatch-dark = Este tema está definido como escuro, mas o seu fundo é claro. As barras de deslocação e outros detalhes ficarão deslocados.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Mostrado com ajustes, porque de outro modo a interface não se poderia ler: { $colors }
+settings-themes-preview-group = Pré-visualização
+settings-themes-preview-interface = Interface
+settings-themes-preview-distraction-free = Sem distrações
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = A chuva tinha parado quando ela chegou ao porto.
+settings-themes-preview-prose-caret = Esta é a frase que está a ser escrita.
+
 
 statusbar-focus-settings = Definições do modo sem distrações
 statusbar-focus-no-text = Modo sem distrações. Aqui não há texto onde escrever.
@@ -3934,6 +4031,7 @@ help-topic-goals-and-pace = Metas e ritmo
 help-topic-pictures = As imagens e a galeria
 help-topic-resources = Ficheiros e ligações da sua pesquisa
 help-topic-scratchpad = Notas pessoais ao lado de cada item
+help-topic-themes = Temas e as suas próprias cores
 help-topic-comments = Comentários
 help-topic-round-trip = Enviar o seu livro a um leitor
 help-topic-export = Exportação

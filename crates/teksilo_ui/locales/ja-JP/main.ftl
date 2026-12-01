@@ -249,7 +249,7 @@ settings-desc-notes = 原稿とは別に、ノートの外観を設定します�
 settings-desc-scratchpad = ノートとは別に、メモ帳の外観を設定します。
 settings-desc-corkboard = カードの大きさ、表示内容、配置を設定します。
 settings-desc-distraction-free = 全画面執筆のフォント、列幅、操作バーを設定します。
-settings-desc-distraction-free-themes = 全画面執筆用の標準テーマと自分のテーマです。
+settings-desc-themes = テーマライブラリ：標準テーマと自分のテーマを、アプリ全体と集中モードで使えます。
 settings-desc-page-layout = 本文の幅、階層ごとのインデント、あらすじとエピグラフの位置を設定します。
 settings-desc-focus = タイプライタースクロール、カーソル周辺の強調、入力中の箇所以外を薄く表示する機能を設定します。
 settings-desc-images-files = 挿入する大きな画像と、添付する大きなファイルの扱いを設定します。
@@ -333,6 +333,12 @@ settings-distraction-free-chrome-hint = 終了ボタンは常に残ります。E
 settings-field-app-theme = テーマ
 settings-theme-light = ライト
 settings-theme-dark = ダーク
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = システム
+settings-field-light-theme = ライトテーマ
+settings-field-dark-theme = ダークテーマ
+settings-manage-themes = テーマを管理…
+settings-hint-theme-slots = 「システム」を選ぶと、デスクトップがライトの間はライトテーマ、ダークの間はダークテーマが使われます。
 settings-field-text-scale = 画面の文字サイズ
 settings-group-text-rendering = 画面の文字
 settings-text-contrast = 文字のコントラスト
@@ -2399,32 +2405,119 @@ go-to-results = 結果: { $count } 件。最初の項目: { $first }
 go-to-row = { $name }、{ $kind }、{ $total } 件中 { $position } 件目
 menu-go-to = 項目へ移動(&G)…
 
-settings-page-distraction-free-themes = 集中モードのテーマ
-settings-themes-builtin = 標準テーマ
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = テーマ
+settings-themes-description = テーマはアプリ全体と集中モードの色を決めます。複製して自分のテーマを作り、「使用先…」で使う場所を選びます。
+settings-themes-filter = テーマを絞り込む
+settings-themes-count = { $n ->
+   *[other] { $n }個のテーマ
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+   *[other] ライブラリファイル内の{ $n }個のテーマを読み込めませんでした。テーマはファイルにそのまま残っています。
+}
 settings-themes-builtin-badge = 標準
-settings-themes-user = 自分のテーマ
+settings-themes-builtin-hint = 標準テーマは変更できません。複製して自分のテーマを作ってください。
 settings-themes-editor-group = テーマを編集
-settings-themes-editor-empty = 自分のテーマから編集するテーマを選んでください。
-settings-themes-use = 使用
+settings-themes-editor-pick = 一覧からテーマを選ぶと、ここに表示されます。
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = 使用先…
+settings-themes-use-light = ライトテーマ
+settings-themes-use-dark = ダークテーマ
+settings-themes-use-distraction-free = 集中モード
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = ライトテーマとして使用中
+settings-themes-used-dark = ダークテーマとして使用中
+settings-themes-used-distraction-free = 集中モードで使用中
 settings-themes-duplicate = 複製
-settings-themes-edit = 編集
 settings-themes-delete = 削除
+settings-themes-delete-title = このテーマを削除しますか？
+settings-themes-delete-body = 「{ $name }」を削除します。使用中の場所では、既定のテーマに置き換わります。
 settings-themes-export = エクスポート…
+settings-themes-export-all = すべてエクスポート…
 settings-themes-import = インポート…
 settings-themes-copy-suffix = コピー
+settings-themes-untitled = 無題のテーマ
 settings-themes-json-filter = テーマ (JSON)
-settings-themes-imported = テーマをインポートしました
-settings-themes-import-failed = テーマをインポートできませんでした
+settings-themes-imported-n = { $n ->
+   *[other] { $n }個のテーマをインポートしました
+}
+settings-themes-imported-renamed = 名前が使われていたため、変更しました
+settings-themes-import-notices = ファイルの内容の一部は使用されませんでした
+settings-themes-import-some-failed = これらのファイルからはテーマを読み込めませんでした
+settings-themes-import-unreadable = { $file }：読み込めませんでした
+settings-themes-import-not-a-theme = { $file }：テーマファイルではありません
+settings-themes-import-no-themes = { $file }：テーマが含まれていません
+settings-themes-import-newer = { $file }：より新しいバージョンのアプリで作成されています
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }：「{ $key }」はこのバージョンで扱えない色のため、除外しました。
+settings-themes-notice-unreadable-color = { $theme }：「{ $value }」は色として読み取れません（{ $key }）。この色はアプリが決めます。
+settings-themes-notice-unknown-appearance = { $theme }：「{ $value }」はライトでもダークでもありません。背景色で判断しました。
+settings-themes-not-saved = テーマライブラリを保存できませんでした
 settings-themes-exported = テーマをエクスポートしました
+settings-themes-exported-n = { $n ->
+   *[other] { $n }個のテーマをエクスポートしました
+}
 settings-themes-export-failed = テーマをエクスポートできませんでした
-settings-themes-low-contrast = 低コントラスト
-settings-themes-low-contrast-band = 強調表示で文字が見えません
+settings-themes-export-nothing = エクスポートできる自分のテーマがありません。
+settings-themes-export-not-written = { $path } に書き込めませんでした
 settings-themes-field-name = 名前
-settings-themes-field-paper = ページ
-settings-themes-field-ink = テキスト
-settings-themes-field-general = 背景
-settings-themes-field-widget-text = 操作バーの文字
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = 種類
+settings-themes-colors-group = 色
+settings-themes-colors-hint = 気になる色だけ設定してください。「自動」のままの色は、設定した色からアプリが決めます。
+settings-themes-more-colors-group = その他の色
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = 自動
+settings-themes-automatic-tip = 他の色からこの色をアプリに決めさせる
+settings-themes-undo-changes = 変更を元に戻す
+settings-themes-undo-changes-tip = 開いたときの状態にテーマを戻す
+# The twelve colors of a theme.
+settings-themes-color-background = 背景
+settings-themes-color-text = テキスト
+settings-themes-color-accent = アクセント
+# The sheet the manuscript is written on.
+settings-themes-color-page = ページ
+settings-themes-color-ink = 原稿の文字
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = カーソル周辺を強調
+settings-themes-color-panels = パネル
+settings-themes-color-fields = 入力欄
+settings-themes-color-secondary-text = 補助テキスト
+settings-themes-color-borders = 枠線
+settings-themes-color-link = リンク
+settings-themes-color-error = エラー
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = ページ上の原稿の文字
+settings-themes-pair-ink-on-caret-band = カーソル周辺の強調上の原稿の文字
+settings-themes-pair-text-on-background = 背景上のテキスト
+settings-themes-pair-text-on-panels = パネル上のテキスト
+settings-themes-pair-text-on-fields = 入力欄内のテキスト
+settings-themes-pair-secondary-on-background = 背景上の補助テキスト
+settings-themes-pair-secondary-on-panels = パネル上の補助テキスト
+settings-themes-pair-secondary-on-fields = 入力欄内の補助テキスト
+settings-themes-pair-link-on-background = 背景上のリンク
+settings-themes-pair-link-on-page = ページ上のリンク
+settings-themes-pair-error-on-background = 背景上のエラー
+settings-themes-pair-text-on-accent = アクセント上のテキスト
+settings-themes-pair-accent-on-background = 背景上のアクセント
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }：読みにくくなっています。コントラストは{ $ratio }で、{ $required }以上あると快適に読めます。
+settings-themes-fix = 修正
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = 「{ $color }」を、読みやすい最も近い色に変更する
+settings-themes-mismatch-light = このテーマはライトに設定されていますが、背景が暗い色です。スクロールバーなどの細部が不自然に見えます。
+settings-themes-mismatch-dark = このテーマはダークに設定されていますが、背景が明るい色です。スクロールバーなどの細部が不自然に見えます。
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = そのままでは読めないため、調整して表示しています：{ $colors }
+settings-themes-preview-group = プレビュー
+settings-themes-preview-interface = インターフェース
+settings-themes-preview-distraction-free = 集中モード
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = 彼女が港に着くころには、雨はもうやんでいた。
+settings-themes-preview-prose-caret = これは、いま書いている文です。
 
 statusbar-focus-settings = 集中モードの設定
 statusbar-focus-no-text = 集中モード。ここには入力できるテキストがありません。
@@ -3037,6 +3130,7 @@ help-topic-goals-and-pace = 目標と執筆ペース
 help-topic-pictures = 画像とギャラリー
 help-topic-resources = 資料のファイルとリンク
 help-topic-scratchpad = 各項目の横に置く自分だけのメモ
+help-topic-themes = テーマと自分の色
 help-topic-comments = コメント
 help-topic-round-trip = 読者に本を送る
 help-topic-export = エクスポート

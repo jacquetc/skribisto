@@ -101,7 +101,7 @@ pub struct FocusStrip {
     /// widget tests, which build a strip with no app around it.
     quick: Option<(
         crate::settings::SettingsViewModel,
-        crate::distraction_free::DistractionFreeThemesViewModel,
+        crate::themes::ThemesViewModel,
     )>,
     /// The current item's name, live off a `SingleBinderItem` so a rename made
     /// from inside the mode reaches the strip.
@@ -138,7 +138,7 @@ impl FocusStrip {
         go_to_vm: crate::go::GoToViewModel,
         quick: Option<(
             crate::settings::SettingsViewModel,
-            crate::distraction_free::DistractionFreeThemesViewModel,
+            crate::themes::ThemesViewModel,
         )>,
         title: Signal<String>,
         stats: StatsModel,

@@ -266,7 +266,7 @@ settings-desc-notes = Notların el yazmasından bağımsız dizgisi.
 settings-desc-scratchpad = Karalama defterinin notlardan bağımsız dizgisi.
 settings-desc-corkboard = Kart boyutu, bir kartın gösterdikleri ve panonun kartları nasıl dizdiği.
 settings-desc-distraction-free = Tam ekran yazma için tipografi, sütun genişliği ve denetim şeridi.
-settings-desc-distraction-free-themes = Tam ekran yazma için tema kitaplığı: hazır gelenler ve sizinkiler.
+settings-desc-themes = Tema kitaplığı: hazır gelenler ve sizinkiler, tüm uygulama ve Dikkat dağıtmayan mod için.
 settings-desc-page-layout = Metin genişliği, düzeye göre girinti ve özetle epigrafların yeri.
 settings-desc-focus = Daktilo kaydırması, imlecin çevresindeki vurgu ve metnin geri kalanının soluklaştırılması.
 settings-desc-images-files = Eklenen büyük resimlere ve iliştirilen büyük dosyalara ne olacağı.
@@ -350,6 +350,12 @@ settings-distraction-free-chrome-hint = Burada ne seçerseniz seçin Çık düğ
 settings-field-app-theme = Tema
 settings-theme-light = Açık
 settings-theme-dark = Koyu
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = Sistem
+settings-field-light-theme = Açık tema
+settings-field-dark-theme = Koyu tema
+settings-manage-themes = Temaları yönet…
+settings-hint-theme-slots = "Sistem" seçiliyken uygulama, masaüstü açık olduğu sürece açık temayı, koyu olduğu sürece koyu temayı giyer.
 settings-field-text-scale = Arayüz metin boyutu
 settings-group-text-rendering = Ekrandaki metin
 settings-text-contrast = Metin karşıtlığı
@@ -3098,32 +3104,123 @@ go-to-results = Sonuçlar: { $count }. İlki: { $first }
 go-to-row = { $name }, { $kind }, { $position }/{ $total }
 menu-go-to = &Git…
 
-settings-page-distraction-free-themes = Dikkat dağıtmayan mod temaları
-settings-themes-builtin = Hazır temalar
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Temalar
+settings-themes-description = Bir tema tüm uygulamayı ve Dikkat dağıtmayan modu renklendirir. Kendi temanızı yapmak için birini çoğaltın, sonra "Şurada kullan…" ile nerede kullanılacağını seçin.
+settings-themes-filter = Temaları süz
+settings-themes-count = { $n ->
+    [one] 1 tema
+   *[other] { $n } tema
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Kitaplık dosyasındaki bir tema okunamadı. Dosyada olduğu gibi duruyor.
+   *[other] Kitaplık dosyasındaki { $n } tema okunamadı. Dosyada olduğu gibi duruyorlar.
+}
 settings-themes-builtin-badge = Hazır
-settings-themes-user = Temalarım
+settings-themes-builtin-hint = Hazır bir tema değiştirilemez. Kendi temanızı yapmak için çoğaltın.
 settings-themes-editor-group = Temayı düzenle
-settings-themes-editor-empty = Düzenlemek için "Temalarım" altından bir tema seçin.
-settings-themes-use = Kullan
+settings-themes-editor-pick = Burada görmek için listeden bir tema seçin.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Şurada kullan…
+settings-themes-use-light = Açık tema
+settings-themes-use-dark = Koyu tema
+settings-themes-use-distraction-free = Dikkat dağıtmayan mod
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = açık tema olarak kullanılıyor
+settings-themes-used-dark = koyu tema olarak kullanılıyor
+settings-themes-used-distraction-free = dikkat dağıtmayan modda kullanılıyor
 settings-themes-duplicate = Çoğalt
-settings-themes-edit = Düzenle
 settings-themes-delete = Sil
+settings-themes-delete-title = Bu tema silinsin mi?
+settings-themes-delete-body = "{ $name }" silinecek. Kullanıldığı yerlerde varsayılan tema devreye girer.
 settings-themes-export = Dışa aktar…
+settings-themes-export-all = Tümünü dışa aktar…
 settings-themes-import = İçe aktar…
 settings-themes-copy-suffix = kopya
+settings-themes-untitled = Adsız tema
 settings-themes-json-filter = Tema (JSON)
-settings-themes-imported = Tema içe aktarıldı
-settings-themes-import-failed = Bu tema içe aktarılamadı
+settings-themes-imported-n = { $n ->
+    [one] 1 tema içe aktarıldı
+   *[other] { $n } tema içe aktarıldı
+}
+settings-themes-imported-renamed = Ad kullanımda olduğu için değiştirildi
+settings-themes-import-notices = Dosyalarda yazanların bir kısmı kullanılmadı
+settings-themes-import-some-failed = Bu dosyalardan tema çıkmadı
+settings-themes-import-unreadable = { $file }: okunamadı
+settings-themes-import-not-a-theme = { $file }: bir tema dosyası değil
+settings-themes-import-no-themes = { $file }: içinde tema yok
+settings-themes-import-newer = { $file }: uygulamanın daha yeni bir sürümüyle oluşturulmuş
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: "{ $key }" bu sürümün tanıdığı bir renk değil. Atlandı.
+settings-themes-notice-unreadable-color = { $theme }: "{ $value }" bir renk değil ({ $key }). Bu rengi uygulama belirler.
+settings-themes-notice-unknown-appearance = { $theme }: "{ $value }" ne açık ne koyu. Arka plan belirledi.
+settings-themes-not-saved = Tema kitaplığı kaydedilemedi
 settings-themes-exported = Tema dışa aktarıldı
+settings-themes-exported-n = { $n ->
+    [one] 1 tema dışa aktarıldı
+   *[other] { $n } tema dışa aktarıldı
+}
 settings-themes-export-failed = Bu tema dışa aktarılamadı
-settings-themes-low-contrast = düşük karşıtlık
-settings-themes-low-contrast-band = vurgu metni gizliyor
+settings-themes-export-nothing = Dışa aktarılacak bir temanız yok.
+settings-themes-export-not-written = { $path } dosyasına yazılamadı
 settings-themes-field-name = Ad
-settings-themes-field-paper = Sayfa
-settings-themes-field-ink = Metin
-settings-themes-field-general = Arka plan
-settings-themes-field-widget-text = Denetim şeridi metni
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Tür
+settings-themes-colors-group = Renkler
+settings-themes-colors-hint = Önem verdiğiniz renkleri ayarlayın. "Otomatik" bırakılan her rengi uygulama, ayarladıklarınızdan yola çıkarak belirler.
+settings-themes-more-colors-group = Diğer renkler
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Otomatik
+settings-themes-automatic-tip = Bu rengi uygulama diğerlerinden yola çıkarak belirlesin
+settings-themes-undo-changes = Değişikliklerimi geri al
+settings-themes-undo-changes-tip = Temayı açtığınız andaki haline döndür
+# The twelve colors of a theme.
+settings-themes-color-background = Arka plan
+settings-themes-color-text = Metin
+settings-themes-color-accent = Vurgu rengi
+# The sheet the manuscript is written on.
+settings-themes-color-page = Sayfa
+settings-themes-color-ink = Yazı metni
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = İmlecin çevresindeki vurgu
+settings-themes-color-panels = Paneller
+settings-themes-color-fields = Alanlar
+settings-themes-color-secondary-text = İkincil metin
+settings-themes-color-borders = Kenarlıklar
+settings-themes-color-link = Bağlantılar
+settings-themes-color-error = Hatalar
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Sayfadaki yazı metni
+settings-themes-pair-ink-on-caret-band = İmlecin çevresindeki vurgu üzerindeki yazı metni
+settings-themes-pair-text-on-background = Arka plandaki metin
+settings-themes-pair-text-on-panels = Panellerdeki metin
+settings-themes-pair-text-on-fields = Alanlardaki metin
+settings-themes-pair-secondary-on-background = Arka plandaki ikincil metin
+settings-themes-pair-secondary-on-panels = Panellerdeki ikincil metin
+settings-themes-pair-secondary-on-fields = Alanlardaki ikincil metin
+settings-themes-pair-link-on-background = Arka plandaki bağlantılar
+settings-themes-pair-link-on-page = Sayfadaki bağlantılar
+settings-themes-pair-error-on-background = Arka plandaki hatalar
+settings-themes-pair-text-on-accent = Vurgu rengi üzerindeki metin
+settings-themes-pair-accent-on-background = Arka plandaki vurgu rengi
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: okunması zor. Karşıtlık { $ratio }; { $required } ve üzeri rahat okunur.
+settings-themes-fix = Düzelt
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = "{ $color }" rengini iyi okunan en yakın renge taşı
+settings-themes-mismatch-light = Bu tema açık olarak ayarlı, ama arka planı koyu. Kaydırma çubukları ve diğer ayrıntılar yersiz görünür.
+settings-themes-mismatch-dark = Bu tema koyu olarak ayarlı, ama arka planı açık. Kaydırma çubukları ve diğer ayrıntılar yersiz görünür.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Arayüz aksi halde okunamayacağı için ayarlanmış olarak gösteriliyor: { $colors }
+settings-themes-preview-group = Önizleme
+settings-themes-preview-interface = Arayüz
+settings-themes-preview-distraction-free = Dikkat dağıtmayan mod
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Limana vardığında yağmur çoktan dinmişti.
+settings-themes-preview-prose-caret = Şu an yazılan cümle bu.
 
 statusbar-focus-settings = Dikkat dağıtmayan mod ayarları
 statusbar-focus-no-text = Dikkat dağıtmayan mod. Burada yazılacak bir metin yok.
@@ -3885,6 +3982,7 @@ help-topic-goals-and-pace = Hedefler ve tempo
 help-topic-pictures = Resimler ve galeri
 help-topic-resources = Araştırmanız için dosyalar ve bağlantılar
 help-topic-scratchpad = Her öğenin yanında kişisel notlar
+help-topic-themes = Temalar ve kendi renkleriniz
 help-topic-comments = Yorumlar
 help-topic-round-trip = Kitabınızı bir okura göndermek
 help-topic-export = Dışa aktarma

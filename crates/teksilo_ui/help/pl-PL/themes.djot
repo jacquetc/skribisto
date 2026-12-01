@@ -1,0 +1,88 @@
+Motyw ustawia kolory całej aplikacji: okna, paneli, strony, na której piszesz, i samego
+tekstu. Skribisto ma dziesięć motywów i pozwala stworzyć własne.
+
+## Wybór motywu
+
+Otwórz *Ustawienia ▸ Wygląd i zachowanie ▸ Wygląd*.
+
+- *Motyw* wybiera między *Jasny*, *Ciemny* i *Systemowy*. Przy *Systemowy* aplikacja idzie za
+  twoim pulpitem: jest jasna, dopóki pulpit jest jasny, i ciemna, dopóki jest ciemny.
+- *Jasny motyw* wybiera motyw, który aplikacja nosi, gdy jest jasna.
+- *Ciemny motyw* wybiera motyw, który nosi, gdy jest ciemna.
+
+Możesz zostawić jasny motyw na dzień, a *Space Opera* na wieczór, i pozwolić pulpitowi
+przełączać się między nimi.
+
+## Motywy dołączone do aplikacji
+
+- *Jasny* i *Ciemny* są najprostsze.
+- *Space Opera*, *Snowblind* i *The Answer to Snowblind* pochodzą z pierwszego Skribisto.
+- *Papier*, *Sepia*, *Noc*, *Wysoki kontrast* i *Północ* powstały dla trybu bez rozpraszania.
+  Nadają się też do całej aplikacji.
+
+## Motyw trybu bez rozpraszania
+
+Tryb bez rozpraszania nosi motyw z tej samej listy, wybrany osobno od tamtych dwóch. Możesz
+pisać na *Sepia* na pełnym ekranie i zostawić *Ciemny* dla reszty.
+
+Aby go wybrać, kliknij zębatkę na pasku u dołu trybu bez rozpraszania, a potem otwórz
+*Motywy*. Możesz też użyć *Użyj jako… ▸ Tryb bez rozpraszania* na stronie *Motywy* w
+ustawieniach.
+
+## Własny motyw
+
+Otwórz *Ustawienia ▸ Wygląd i zachowanie ▸ Motywy*.
+
+1. Znajdź motyw najbliższy temu, czego chcesz, i wybierz *Duplikuj*. Kopia otworzy się pod
+   listą.
+2. Nadaj jej nazwę i wskaż w polu *Rodzaj*, czy to motyw jasny, czy ciemny.
+3. Ustaw jego kolory.
+4. Wybierz *Użyj jako…* w jego wierszu, aby zacząć z niego korzystać.
+
+Motywu dołączonego do aplikacji nie można zmienić, dlatego zaczynasz od kopii.
+
+## Dwanaście kolorów
+
+- *Tło*: okno, za wszystkim innym.
+- *Tekst*: słowa aplikacji, takie jak menu i etykiety.
+- *Kolor akcentu*: wybrana karta, wypełnione przyciski, zaznaczone pola.
+- *Strona*: kartka, na której pisany jest twój rękopis.
+- *Tekst rękopisu*: twoje własne słowa, na stronie.
+- *Podświetlenie wokół kursora*: odcień wokół zdania lub akapitu, który piszesz.
+- *Panele*: Segregator, Inspektor i pozostałe panele.
+- *Pola*: okienka, w których wpisujesz tekst, i listy.
+- *Tekst pomocniczy*: mniejsze, cichsze słowa.
+- *Obramowania*: linie między elementami.
+- *Odnośniki* i *Błędy*.
+
+Nie musisz ustawiać wszystkich dwunastu. Naciśnij *Automatyczny* obok koloru, a aplikacja
+wyliczy go z kolorów, które ustawiłeś. Motyw z samym tłem i kolorem akcentu jest już
+kompletnym motywem.
+
+*Cofnij moje zmiany* przywraca motyw do stanu, w jakim był, gdy go otworzyłeś.
+
+## Gdy dwa kolory źle się razem czyta
+
+Pod kolorami aplikacja wypisuje każdą parę, którą trudno odczytać, na przykład *Tekst rękopisu
+na stronie*. *Popraw* przesuwa kolor do najbliższego, który dobrze się czyta.
+
+To tylko ostrzeżenia. Możesz zostawić jasnoszary tekst na kremowym tle, jeśli tego chcesz.
+Jedyne, co aplikacja poprawia sama, to tekst aplikacji, którego nikt nie mógłby odczytać,
+bo nie znalazłbyś już drogi powrotnej na tę stronę. Mówi ci, które kolory poprawiła.
+
+*Podgląd* pokazuje motyw tak, jak nosi go aplikacja, i tak, jak nosi go tryb bez rozpraszania.
+
+## Dzielenie się motywami
+
+- *Eksportuj…*, w menu na końcu wiersza jednego z twoich motywów, zapisuje ten motyw w pliku.
+- *Eksportuj wszystkie…* zapisuje każdy z twoich motywów w osobnym pliku, w wybranym folderze.
+- *Importuj…* wczytuje jeden lub kilka takich plików.
+
+Importowany motyw zawsze zostaje dodany jako nowy. Nigdy nie zastępuje żadnego z twoich, a gdy
+jego nazwa jest zajęta, dostaje na końcu numer.
+
+## Twoje dawne motywy trybu bez rozpraszania
+
+Jeśli w poprzedniej wersji stworzyłeś motywy trybu bez rozpraszania, są na liście. Aplikacja
+skopiowała je raz i nadal działają w trybie bez rozpraszania jak dawniej. Pliki motywów
+wyeksportowane z poprzedniej wersji też można zaimportować.

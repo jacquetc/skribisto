@@ -252,7 +252,7 @@ settings-desc-notes = Gestaltung der Notizen, unabhängig vom Manuskript.
 settings-desc-scratchpad = Gestaltung des Notizblocks, unabhängig von den Notizen.
 settings-desc-corkboard = Kartengröße, Karteninhalt und Anordnung auf der Pinnwand.
 settings-desc-distraction-free = Typografie, Spaltenbreite und Bedienleiste beim Schreiben im Vollbild.
-settings-desc-distraction-free-themes = Vorinstallierte und eigene Designs zum Schreiben im Vollbild.
+settings-desc-themes = Die Designbibliothek: die vorinstallierten und Ihre eigenen Designs, für die ganze App und für den ablenkungsfreien Modus.
 settings-desc-page-layout = Textbreite, Einzug pro Ebene und wo Zusammenfassung und Mottos stehen.
 settings-desc-focus = Schreibmaschinen-Bildlauf, Hervorhebung an der Schreibmarke und Abschwächen des übrigen Texts.
 settings-desc-images-files = Was mit großen eingefügten Bildern und großen angehängten Dateien geschieht.
@@ -333,6 +333,12 @@ settings-distraction-free-chrome-hint = Die Schaltfläche zum Verlassen bleibt i
 settings-field-app-theme = Design
 settings-theme-light = Hell
 settings-theme-dark = Dunkel
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = System
+settings-field-light-theme = Helles Design
+settings-field-dark-theme = Dunkles Design
+settings-manage-themes = Designs verwalten…
+settings-hint-theme-slots = Bei „System“ trägt die App das helle Design, solange Ihr Desktop hell ist, und das dunkle, solange er dunkel ist.
 settings-field-text-scale = Textgröße der Oberfläche
 settings-group-text-rendering = Text auf dem Bildschirm
 settings-text-contrast = Textkontrast
@@ -3236,32 +3242,123 @@ go-to-no-matches = Kein Eintrag entspricht dieser Suche.
 go-to-results = Treffer: { $count }. Erster: { $first }
 go-to-row = { $name }, { $kind }, { $position } von { $total }
 menu-go-to = &Gehe zu…
-settings-page-distraction-free-themes = Designs für ablenkungsfreies Schreiben
-settings-themes-builtin = Vorinstallierte Designs
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Designs
+settings-themes-description = Ein Design färbt die ganze App ein, auch den ablenkungsfreien Modus. Duplizieren Sie eines, um ein eigenes zu erstellen, und legen Sie dann mit „Verwenden für…“ fest, wo es gilt.
+settings-themes-filter = Designs filtern
+settings-themes-count = { $n ->
+    [one] 1 Design
+   *[other] { $n } Designs
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Ein Design in der Bibliotheksdatei konnte nicht gelesen werden. Es bleibt unverändert in der Datei erhalten.
+   *[other] { $n } Designs in der Bibliotheksdatei konnten nicht gelesen werden. Sie bleiben unverändert in der Datei erhalten.
+}
 settings-themes-builtin-badge = Vorinstalliert
-settings-themes-user = Meine Designs
+settings-themes-builtin-hint = Ein vorinstalliertes Design lässt sich nicht ändern. Duplizieren Sie es, um ein eigenes zu erstellen.
 settings-themes-editor-group = Design bearbeiten
-settings-themes-editor-empty = Wählen Sie unter „Meine Designs“ ein Design zum Bearbeiten.
-settings-themes-use = Verwenden
+settings-themes-editor-pick = Wählen Sie in der Liste ein Design aus, um es hier zu sehen.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Verwenden für…
+settings-themes-use-light = Das helle Design
+settings-themes-use-dark = Das dunkle Design
+settings-themes-use-distraction-free = Ablenkungsfreier Modus
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = als helles Design verwendet
+settings-themes-used-dark = als dunkles Design verwendet
+settings-themes-used-distraction-free = im ablenkungsfreien Modus verwendet
 settings-themes-duplicate = Duplizieren
-settings-themes-edit = Bearbeiten
 settings-themes-delete = Löschen
+settings-themes-delete-title = Dieses Design löschen?
+settings-themes-delete-body = „{ $name }“ wird gelöscht. Wo es verwendet wurde, tritt das Standarddesign an seine Stelle.
 settings-themes-export = Exportieren…
+settings-themes-export-all = Alle exportieren…
 settings-themes-import = Importieren…
 settings-themes-copy-suffix = Kopie
+settings-themes-untitled = Unbenanntes Design
 settings-themes-json-filter = Design (JSON)
-settings-themes-imported = Design importiert
-settings-themes-import-failed = Dieses Design konnte nicht importiert werden
+settings-themes-imported-n = { $n ->
+    [one] 1 Design importiert
+   *[other] { $n } Designs importiert
+}
+settings-themes-imported-renamed = Umbenannt, weil der Name schon vergeben war
+settings-themes-import-notices = Einiges aus den Dateien wurde nicht übernommen
+settings-themes-import-some-failed = Diese Dateien enthielten kein Design
+settings-themes-import-unreadable = { $file }: konnte nicht gelesen werden
+settings-themes-import-not-a-theme = { $file }: keine Designdatei
+settings-themes-import-no-themes = { $file }: enthält kein Design
+settings-themes-import-newer = { $file }: von einer neueren Version der App erstellt
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: „{ $key }“ ist keine Farbe, die diese Version kennt. Sie wurde weggelassen.
+settings-themes-notice-unreadable-color = { $theme }: „{ $value }“ ist keine Farbe ({ $key }). Die App bestimmt diese selbst.
+settings-themes-notice-unknown-appearance = { $theme }: „{ $value }“ ist weder hell noch dunkel. Der Hintergrund hat entschieden.
+settings-themes-not-saved = Die Designbibliothek konnte nicht gespeichert werden
 settings-themes-exported = Design exportiert
+settings-themes-exported-n = { $n ->
+    [one] 1 Design exportiert
+   *[other] { $n } Designs exportiert
+}
 settings-themes-export-failed = Dieses Design konnte nicht exportiert werden
-settings-themes-low-contrast = geringer Kontrast
-settings-themes-low-contrast-band = Hervorhebung verdeckt den Text
+settings-themes-export-nothing = Es gibt kein eigenes Design zum Exportieren.
+settings-themes-export-not-written = { $path } konnte nicht geschrieben werden
 settings-themes-field-name = Name
-settings-themes-field-paper = Seite
-settings-themes-field-ink = Text
-settings-themes-field-general = Hintergrund
-settings-themes-field-widget-text = Text der Bedienleiste
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Art
+settings-themes-colors-group = Farben
+settings-themes-colors-hint = Legen Sie die Farben fest, die Ihnen wichtig sind. Alle Farben, die auf Automatisch stehen, berechnet die App aus Ihren Angaben.
+settings-themes-more-colors-group = Weitere Farben
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatisch
+settings-themes-automatic-tip = Die App diese Farbe aus den anderen berechnen lassen
+settings-themes-undo-changes = Meine Änderungen rückgängig machen
+settings-themes-undo-changes-tip = Das Design so wiederherstellen, wie es beim Öffnen war
+# The twelve colors of a theme.
+settings-themes-color-background = Hintergrund
+settings-themes-color-text = Text
+settings-themes-color-accent = Akzent
+# The sheet the manuscript is written on.
+settings-themes-color-page = Seite
+settings-themes-color-ink = Manuskripttext
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Hervorhebung an der Schreibmarke
+settings-themes-color-panels = Bedienfelder
+settings-themes-color-fields = Eingabefelder
+settings-themes-color-secondary-text = Sekundärer Text
+settings-themes-color-borders = Rahmen
+settings-themes-color-link = Links
+settings-themes-color-error = Fehler
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Manuskripttext auf der Seite
+settings-themes-pair-ink-on-caret-band = Manuskripttext auf der Hervorhebung an der Schreibmarke
+settings-themes-pair-text-on-background = Text auf dem Hintergrund
+settings-themes-pair-text-on-panels = Text auf Bedienfeldern
+settings-themes-pair-text-on-fields = Text in Eingabefeldern
+settings-themes-pair-secondary-on-background = Sekundärer Text auf dem Hintergrund
+settings-themes-pair-secondary-on-panels = Sekundärer Text auf Bedienfeldern
+settings-themes-pair-secondary-on-fields = Sekundärer Text in Eingabefeldern
+settings-themes-pair-link-on-background = Links auf dem Hintergrund
+settings-themes-pair-link-on-page = Links auf der Seite
+settings-themes-pair-error-on-background = Fehler auf dem Hintergrund
+settings-themes-pair-text-on-accent = Text auf dem Akzent
+settings-themes-pair-accent-on-background = Der Akzent auf dem Hintergrund
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: schwer lesbar. Der Kontrast beträgt { $ratio }, ab { $required } liest es sich angenehm.
+settings-themes-fix = Korrigieren
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = „{ $color }“ auf die nächstgelegene gut lesbare Farbe setzen
+settings-themes-mismatch-light = Dieses Design ist als hell eingestellt, sein Hintergrund ist aber dunkel. Bildlaufleisten und andere Details sehen dann fehl am Platz aus.
+settings-themes-mismatch-dark = Dieses Design ist als dunkel eingestellt, sein Hintergrund ist aber hell. Bildlaufleisten und andere Details sehen dann fehl am Platz aus.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Angepasst dargestellt, weil die Oberfläche sonst nicht lesbar wäre: { $colors }
+settings-themes-preview-group = Vorschau
+settings-themes-preview-interface = Oberfläche
+settings-themes-preview-distraction-free = Ablenkungsfrei
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Der Regen hatte aufgehört, als sie den Hafen erreichte.
+settings-themes-preview-prose-caret = Dies ist der Satz, der gerade entsteht.
 statusbar-focus-settings = Einstellungen für ablenkungsfreies Schreiben
 statusbar-focus-no-text = Ablenkungsfreies Schreiben. Hier gibt es keinen Text, in dem geschrieben werden kann.
 statusbar-focus-manage-themes = Designs verwalten…
@@ -3995,6 +4092,7 @@ help-topic-goals-and-pace = Ziele und Schreibtempo
 help-topic-pictures = Bilder und Galerie
 help-topic-resources = Dateien und Links für Ihre Recherche
 help-topic-scratchpad = Private Notizen neben jedem Eintrag
+help-topic-themes = Designs und eigene Farben
 help-topic-comments = Kommentare
 help-topic-round-trip = Ihr Buch an einen Leser senden
 help-topic-export = Exportieren

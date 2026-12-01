@@ -251,7 +251,7 @@ settings-desc-notes = A jegyzetek szedése, a kézirattól függetlenül.
 settings-desc-scratchpad = A jegyzettömb szedése, a jegyzetektől függetlenül.
 settings-desc-corkboard = A kártyák mérete, tartalma és elrendezése a táblán.
 settings-desc-distraction-free = Tipográfia, hasábszélesség és vezérlősáv a teljes képernyős íráshoz.
-settings-desc-distraction-free-themes = A teljes képernyős írás tématára: a beépített és a saját témák.
+settings-desc-themes = A témakönyvtár: a beépített és a saját témák, az egész alkalmazásra és a zavarmentes módra.
 settings-desc-page-layout = Szövegszélesség, behúzás szintenként, valamint a szinopszis és a mottók helye.
 settings-desc-focus = Írógépszerű görgetés, kiemelés a kurzor körül és a szöveg többi részének halványítása.
 settings-desc-images-files = Mi történik a beszúrt nagy képekkel és a csatolt nagy fájlokkal.
@@ -332,6 +332,11 @@ settings-distraction-free-chrome-hint = A Kilépés gomb mindig megmarad, bármi
 settings-field-app-theme = Téma
 settings-theme-light = Világos
 settings-theme-dark = Sötét
+settings-theme-system = Rendszer
+settings-field-light-theme = Világos téma
+settings-field-dark-theme = Sötét téma
+settings-manage-themes = Témák kezelése…
+settings-hint-theme-slots = A „Rendszer” beállításnál az alkalmazás a világos témát viseli, amíg az asztal világos, és a sötétet, amíg az sötét.
 settings-field-text-scale = A felület szövegmérete
 settings-group-text-rendering = Szöveg a képernyőn
 settings-text-contrast = Szövegkontraszt
@@ -3134,32 +3139,123 @@ go-to-no-matches = Egyetlen elem sem felel meg a keresésnek.
 go-to-results = Találatok: { $count }. Első: { $first }
 go-to-row = { $name }, { $kind }, { $position } / { $total }
 menu-go-to = &Ugrás…
-settings-page-distraction-free-themes = A zavarmentes mód témái
-settings-themes-builtin = Beépített témák
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Témák
+settings-themes-description = A téma az egész alkalmazás színeit megadja, a zavarmentes módét is. Kettőzzön meg egy témát, hogy elkészítse a sajátját, majd a „Használat ehhez…” gombbal válassza ki, hol legyen érvényben.
+settings-themes-filter = Témák szűrése
+settings-themes-count = { $n ->
+    [one] 1 téma
+   *[other] { $n } téma
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] A könyvtárfájl egy témáját nem sikerült beolvasni. Változatlanul a fájlban marad.
+   *[other] A könyvtárfájl { $n } témáját nem sikerült beolvasni. Változatlanul a fájlban maradnak.
+}
 settings-themes-builtin-badge = Beépített
-settings-themes-user = Saját témák
+settings-themes-builtin-hint = A beépített témát nem lehet módosítani. Kettőzze meg, hogy elkészítse a sajátját.
 settings-themes-editor-group = Téma szerkesztése
-settings-themes-editor-empty = A szerkesztéshez válasszon egy témát a „Saját témák” közül.
-settings-themes-use = Használat
+settings-themes-editor-pick = Válasszon egy témát a listából, hogy itt megjelenjen.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Használat ehhez…
+settings-themes-use-light = A világos téma
+settings-themes-use-dark = A sötét téma
+settings-themes-use-distraction-free = Zavarmentes mód
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = a világos téma
+settings-themes-used-dark = a sötét téma
+settings-themes-used-distraction-free = a zavarmentes mód témája
 settings-themes-duplicate = Kettőzés
-settings-themes-edit = Szerkesztés
 settings-themes-delete = Törlés
+settings-themes-delete-title = Törli ezt a témát?
+settings-themes-delete-body = A(z) „{ $name }” téma törlődik. Ahol használatban volt, az alapértelmezett téma lép a helyére.
 settings-themes-export = Exportálás…
+settings-themes-export-all = Összes exportálása…
 settings-themes-import = Importálás…
 settings-themes-copy-suffix = másolat
+settings-themes-untitled = Névtelen téma
 settings-themes-json-filter = Téma (JSON)
-settings-themes-imported = A téma importálva
-settings-themes-import-failed = Nem sikerült importálni a témát
+settings-themes-imported-n = { $n ->
+    [one] 1 téma importálva
+   *[other] { $n } téma importálva
+}
+settings-themes-imported-renamed = Átnevezve, mert a név foglalt volt
+settings-themes-import-notices = A fájlok tartalmának egy részét nem használtuk fel
+settings-themes-import-some-failed = Ezekből a fájlokból nem lett téma
+settings-themes-import-unreadable = { $file }: nem olvasható
+settings-themes-import-not-a-theme = { $file }: nem témafájl
+settings-themes-import-no-themes = { $file }: nem tartalmaz témát
+settings-themes-import-newer = { $file }: az alkalmazás újabb verziója készítette
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: a(z) „{ $key }” nem olyan szín, amelyet ez a verzió ismerne. Kimaradt.
+settings-themes-notice-unreadable-color = { $theme }: a(z) „{ $value }” nem szín ({ $key }). Ezt a színt az alkalmazás számolja ki.
+settings-themes-notice-unknown-appearance = { $theme }: a(z) „{ $value }” sem világos, sem sötét. A háttér döntött.
+settings-themes-not-saved = A témakönyvtárat nem sikerült menteni
 settings-themes-exported = A téma exportálva
+settings-themes-exported-n = { $n ->
+    [one] 1 téma exportálva
+   *[other] { $n } téma exportálva
+}
 settings-themes-export-failed = Nem sikerült exportálni a témát
-settings-themes-low-contrast = alacsony kontraszt
-settings-themes-low-contrast-band = a kiemelés eltakarja a szöveget
+settings-themes-export-nothing = Nincs saját témája, amelyet exportálhatna.
+settings-themes-export-not-written = Nem sikerült megírni: { $path }
 settings-themes-field-name = Név
-settings-themes-field-paper = Lap
-settings-themes-field-ink = Betű
-settings-themes-field-general = Háttér
-settings-themes-field-widget-text = A vezérlősáv szövege
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Típus
+settings-themes-colors-group = Színek
+settings-themes-colors-hint = Állítsa be azokat a színeket, amelyek fontosak. Az Automatikusra hagyott színeket az alkalmazás számolja ki a beállítottakból.
+settings-themes-more-colors-group = További színek
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatikus
+settings-themes-automatic-tip = Az alkalmazás számolja ki ezt a színt a többiből
+settings-themes-undo-changes = Módosításaim visszavonása
+settings-themes-undo-changes-tip = A téma visszaállítása arra, amilyen a megnyitáskor volt
+# The twelve colors of a theme.
+settings-themes-color-background = Háttér
+settings-themes-color-text = Szöveg
+settings-themes-color-accent = Kiemelőszín
+# The sheet the manuscript is written on.
+settings-themes-color-page = Lap
+settings-themes-color-ink = Kézirat szövege
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Kiemelés a kurzor körül
+settings-themes-color-panels = Panelek
+settings-themes-color-fields = Mezők
+settings-themes-color-secondary-text = Másodlagos szöveg
+settings-themes-color-borders = Szegélyek
+settings-themes-color-link = Hivatkozások
+settings-themes-color-error = Hibák
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = A kézirat szövege a lapon
+settings-themes-pair-ink-on-caret-band = A kézirat szövege a kurzor körüli kiemelésen
+settings-themes-pair-text-on-background = Szöveg a háttéren
+settings-themes-pair-text-on-panels = Szöveg a paneleken
+settings-themes-pair-text-on-fields = Szöveg a mezőkben
+settings-themes-pair-secondary-on-background = Másodlagos szöveg a háttéren
+settings-themes-pair-secondary-on-panels = Másodlagos szöveg a paneleken
+settings-themes-pair-secondary-on-fields = Másodlagos szöveg a mezőkben
+settings-themes-pair-link-on-background = Hivatkozások a háttéren
+settings-themes-pair-link-on-page = Hivatkozások a lapon
+settings-themes-pair-error-on-background = Hibák a háttéren
+settings-themes-pair-text-on-accent = Szöveg a kiemelőszínen
+settings-themes-pair-accent-on-background = A kiemelőszín a háttéren
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: nehezen olvasható. A kontraszt { $ratio }, és { $required } felett már kényelmesen olvasható.
+settings-themes-fix = Javítás
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = A(z) „{ $color }” áthelyezése a legközelebbi jól olvasható színre
+settings-themes-mismatch-light = Ez a téma világosnak van megjelölve, de a háttere sötét. A görgetősávok és más részletek furcsán fognak festeni.
+settings-themes-mismatch-dark = Ez a téma sötétnek van megjelölve, de a háttere világos. A görgetősávok és más részletek furcsán fognak festeni.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Módosítva látható, mert a felület szövege másképp nem lenne olvasható: { $colors }
+settings-themes-preview-group = Előnézet
+settings-themes-preview-interface = Felület
+settings-themes-preview-distraction-free = Zavarmentes
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Mire a lány a kikötőbe ért, az eső elállt.
+settings-themes-preview-prose-caret = Ez az a mondat, amelyet éppen írnak.
 statusbar-focus-settings = Zavarmentes mód beállításai
 statusbar-focus-no-text = Zavarmentes mód. Itt nincs szöveg, amelybe írni lehetne.
 statusbar-focus-manage-themes = Témák kezelése…
@@ -3893,6 +3989,7 @@ help-topic-goals-and-pace = Célértékek és tempó
 help-topic-pictures = Képek és a galéria
 help-topic-resources = Fájlok és hivatkozások a kutatáshoz
 help-topic-scratchpad = Saját jegyzetek minden elem mellett
+help-topic-themes = Témák és saját színek
 help-topic-comments = Megjegyzések
 help-topic-round-trip = A könyv elküldése egy olvasónak
 help-topic-export = Exportálás

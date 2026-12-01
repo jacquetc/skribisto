@@ -132,7 +132,11 @@ pub fn synopsis_editor(
         name,
         language,
         EditorKind::Synopsis,
-        synopsis_ink(typo),
+        if fit == SynopsisFit::Side {
+            side_synopsis_ink(typo)
+        } else {
+            synopsis_ink(typo)
+        },
         (6.0, 30.0),
         None,
     )
@@ -147,10 +151,31 @@ pub fn synopsis_editor(
 /// A role, never a resolved colour, so the editor resolves it against the theme in
 /// force at every paint. And bound to the setting rather than read once, so a change
 /// on the Synopsis page repaints every open synopsis without rebuilding it.
+///
+/// This editor's box is a piece of the page, so both choices are the page's roles:
+/// see [`SynopsisInk::text_role`](crate::shared::SynopsisInk::text_role).
 pub(crate) fn synopsis_ink(typo: &EditorTypography) -> ColorProp {
     match &typo.ink {
         Some(ink) => ink.map(|ink| ink.text_role()).into(),
         None => crate::shared::SynopsisInk::Normal.text_role().into(),
+    }
+}
+
+/// As [`synopsis_ink`], for a synopsis docked at the side of the text.
+///
+/// That one has no sheet of its own: it sits flush on the pane's chrome, so
+/// "normal" there is the interface's text and not the manuscript's ink. The two
+/// are one colour in the stock themes; a theme with a page of its own (pale ink
+/// on a dark page, in a light window) would otherwise write the side synopsis
+/// in an ink chosen for a surface it is not on.
+pub(crate) fn side_synopsis_ink(typo: &EditorTypography) -> ColorProp {
+    let on_chrome = |ink: &crate::shared::SynopsisInk| match ink {
+        crate::shared::SynopsisInk::Normal => TextRole::Primary,
+        crate::shared::SynopsisInk::Dimmed => TextRole::Secondary,
+    };
+    match &typo.ink {
+        Some(ink) => ink.map(on_chrome).into(),
+        None => TextRole::Primary.into(),
     }
 }
 
@@ -259,7 +284,7 @@ fn field_editor(
         .font_size_scale(typo.size.get());
     if fit == SynopsisFit::Side {
         // Sit flush on the pane's own Main fill. Dropping the bordered `Panel`
-        // below is not enough on its own: `WritingEditorStyle` paints a Content
+        // below is not enough on its own: `WritingEditorStyle` paints a page
         // rect behind the viewport too, and that rect covers nearly the whole
         // strip. This is the framework's supported way to say "no surface of your
         // own" — no second style type needed.
@@ -352,7 +377,8 @@ fn field_editor(
     // the Panel-vs-theme-override hazard the distraction-free surface documents.
     let (fill, border_width, radius) = match fit {
         SynopsisFit::Side => (SurfaceRole::Transparent, 0.0, 0.0),
-        SynopsisFit::Compact | SynopsisFit::Growing => (SurfaceRole::Content, 1.0, 6.0),
+        // A synopsis is the writer's text, so its box is a piece of the page.
+        SynopsisFit::Compact | SynopsisFit::Growing => (crate::shared::page::PAGE, 1.0, 6.0),
     };
     teksu!(
         Panel {
@@ -796,6 +822,8 @@ pub fn synopsis_section(
     // apart on a page that shows both.
     centered(
         teksu!(Accordion::new(tr!(synopsis()), expanded) {
+            // The header is written on the page, above the box.
+            title_color: crate::shared::page::INK
             content: CenterColumnFlowing::new(teksu!(
                 MaxSize::width(synopsis_width.get()) {
                     max_width: synopsis_width.clone()

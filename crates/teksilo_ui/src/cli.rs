@@ -244,12 +244,13 @@ pub(crate) fn resolve_translation_dev(
 /// English.
 pub(crate) fn read_prefs() -> Prefs {
     let Some(paths) = crate::identity::app_paths() else {
-        return Prefs::fallback(None, None);
+        return Prefs::fallback(None, default_theme_slots(), None);
     };
     let general = paths.config_file("general");
     // Both read before the store below opens: see `persisted_locale`.
     let locale = persisted_locale(&general);
     let theme_mode = persisted_theme_mode(&general);
+    let (light_theme, dark_theme) = persisted_theme_slots(&general);
     // `config_file` appends `.toml`, and the settings bundle opens its K/V
     // store under the name "general" (-> general.toml). Pass the bare name
     // here too, otherwise this reads `general.toml.toml` and never sees the
@@ -258,6 +259,8 @@ pub(crate) fn read_prefs() -> Prefs {
         Ok(store) => Prefs {
             dark: store.signal(DARK_KEY, false).get(),
             theme_mode,
+            light_theme,
+            dark_theme,
             locale,
             autosave: store.signal(AUTOSAVE_KEY, false).get(),
             spellcheck: store
@@ -268,7 +271,7 @@ pub(crate) fn read_prefs() -> Prefs {
                 .get(),
             show_welcome: store.signal(SHOW_WELCOME_KEY, true).get(),
         },
-        Err(_) => Prefs::fallback(theme_mode, locale),
+        Err(_) => Prefs::fallback(theme_mode, (light_theme, dark_theme), locale),
     }
 }
 
@@ -285,6 +288,11 @@ pub(crate) struct Prefs {
     /// The writer's theme *choice* (`"light"` / `"dark"` / `"system"`), or
     /// `None` when the key is absent or holds something illegal.
     pub theme_mode: Option<String>,
+    /// The ids of the themes the interface uses when light and when dark
+    /// ([`crate::LIGHT_THEME_KEY`], [`crate::DARK_THEME_KEY`]), each the
+    /// default when the key is absent.
+    pub light_theme: String,
+    pub dark_theme: String,
     /// The chosen interface language, or `None` when nobody has chosen — the
     /// only state in which the OS gets a say.
     pub locale: Option<String>,
@@ -299,10 +307,16 @@ impl Prefs {
     /// What to use when the config directory or the store cannot be opened at
     /// all. The two `Option`s are still passed through: they are read straight
     /// from the file, so they can be known even when the store is not.
-    fn fallback(theme_mode: Option<String>, locale: Option<String>) -> Self {
+    fn fallback(
+        theme_mode: Option<String>,
+        (light_theme, dark_theme): (String, String),
+        locale: Option<String>,
+    ) -> Self {
         Self {
             dark: false,
             theme_mode,
+            light_theme,
+            dark_theme,
             locale,
             autosave: false,
             spellcheck: SPELLCHECK_ENABLED_DEFAULT,
@@ -337,9 +351,42 @@ fn persisted_locale(general: &std::path::Path) -> Option<String> {
         .filter(|l| !l.is_empty())
 }
 
+fn default_theme_slots() -> (String, String) {
+    (
+        crate::LIGHT_THEME_DEFAULT.to_string(),
+        crate::DARK_THEME_DEFAULT.to_string(),
+    )
+}
+
+/// The ids of the themes filling the interface's light and dark slots, each
+/// the default when its key is absent, empty or not a string.
+///
+/// Read straight out of the TOML like its two neighbours, though for these two
+/// keys seeding would do no harm: it keeps the launch's theme questions on one
+/// reading of one file, taken before the store opens.
+fn persisted_theme_slots(general: &std::path::Path) -> (String, String) {
+    let (light, dark) = default_theme_slots();
+    let Some(root) = std::fs::read_to_string(general)
+        .ok()
+        .and_then(|text| toml::from_str::<toml::Value>(&text).ok())
+    else {
+        return (light, dark);
+    };
+    let slot = |key: &str, default: String| {
+        settings_keys::lookup(&root, key)
+            .and_then(|v| v.as_str())
+            .filter(|id| !id.trim().is_empty())
+            .map_or(default, str::to_owned)
+    };
+    (
+        slot(crate::LIGHT_THEME_KEY, light),
+        slot(crate::DARK_THEME_KEY, dark),
+    )
+}
+
 /// The writer's theme choice, or `None` when the key is absent — the state that
 /// means "an install written before this key existed", which
-/// [`crate::startup::theme_for`] answers by falling back to `ui.dark`.
+/// `ThemesViewModel::launch_theme` answers by falling back to `ui.dark`.
 ///
 /// Read straight out of the TOML rather than through the [`SettingsStore`], for
 /// the same reason as [`persisted_locale`]: `store.signal(key, default)` *seeds*
@@ -457,6 +504,42 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let general = write(dir.path(), "[ui]\nlocale = 42\n");
         assert_eq!(persisted_locale(&general), None);
+    }
+
+    // ── ui.light_theme / ui.dark_theme ───────────────────────────────────
+
+    #[test]
+    fn the_theme_slots_read_back_and_default_one_by_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let defaults = default_theme_slots();
+        assert_eq!(defaults.0, crate::themes::builtins::LIGHT_ID);
+        assert_eq!(defaults.1, crate::themes::builtins::DARK_ID);
+        assert_eq!(
+            persisted_theme_slots(&dir.path().join("absent.toml")),
+            defaults
+        );
+
+        let general = write(dir.path(), "ui.dark = true\n");
+        assert_eq!(persisted_theme_slots(&general), defaults);
+
+        let general = write(dir.path(), "[ui]\ndark_theme = \"skribisto.space-opera\"\n");
+        assert_eq!(
+            persisted_theme_slots(&general),
+            (defaults.0.clone(), "skribisto.space-opera".to_string())
+        );
+        let general = write(
+            dir.path(),
+            "ui.light_theme = \"paper\"\nui.dark_theme = \"my-night\"\n",
+        );
+        assert_eq!(
+            persisted_theme_slots(&general),
+            ("paper".to_string(), "my-night".to_string())
+        );
+        // Not an id: the default, never an empty slot.
+        let general = write(dir.path(), "ui.light_theme = \"  \"\nui.dark_theme = 3\n");
+        assert_eq!(persisted_theme_slots(&general), defaults);
+        let general = write(dir.path(), "not toml at all [");
+        assert_eq!(persisted_theme_slots(&general), defaults);
     }
 
     // ── ui.theme_mode ────────────────────────────────────────────────────

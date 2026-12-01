@@ -561,7 +561,8 @@ impl NoteInProseBody {
             let mut layers = self.highlights.borrow_mut();
             // A theme switch changes the colour a layer was built with, and a layer
             // carries its formats for life. Rebuilding the set is the cheap correct
-            // answer: it happens once per theme change, not once per frame.
+            // answer: it happens once per theme change, not once per frame. `build`
+            // binds the theme at `Rebuild` so that this runs when the theme moves.
             if self.highlight_format.borrow().as_ref() != Some(&format) {
                 layers.clear();
                 *self.highlight_format.borrow_mut() = Some(format.clone());
@@ -710,16 +711,21 @@ impl NoteInProseBody {
         let is_heading = row.sub_role.opens_chapter() || row.sub_role.opens_part();
         let (title_text, badge) =
             crate::models::label_and_badge(&row.title, row.fallback_label.as_deref(), row.number);
+        // Written straight on the page, like a stream row's caption.
         let (style, color) = if is_heading {
-            (TextStyleRole::BodyBold, TextRole::Primary)
+            (TextStyleRole::BodyBold, crate::shared::page::INK)
         } else {
-            (TextStyleRole::SmallBold, TextRole::Secondary)
+            (TextStyleRole::SmallBold, crate::shared::page::PAGE_CAPTION)
         };
 
         let header = HStack::new()
             .spacing(8.0)
-            .child(crate::binder::icons::sub_role_icon(&row.sub_role).icon_size(14.0))
-            .child(crate::widgets::StructureNumber::new(badge))
+            .child(
+                crate::binder::icons::sub_role_icon(&row.sub_role)
+                    .icon_size(14.0)
+                    .color(crate::shared::page::INK),
+            )
+            .child(crate::widgets::StructureNumber::new(badge).on_page())
             .child(
                 TextWidget::new(lit!(title_text))
                     .style(style)
@@ -821,6 +827,12 @@ impl Widget for NoteInProseBody {
         self.generation
             .bind_to(ctx.self_id(), ctx.binding_registry(), BindingLevel::Rebuild);
         self.viewpoint_only
+            .bind_to(ctx.self_id(), ctx.binding_registry(), BindingLevel::Rebuild);
+        // The wash is a colour handed to a highlight layer, which keeps it, and a theme
+        // change repaints without rebuilding. Rebuilding on it is what lets
+        // `sync_highlights` see the new colour and mint the layers again; it happens
+        // once per theme change, and this page already rebuilds on every project write.
+        ctx.theme_signal()
             .bind_to(ctx.self_id(), ctx.binding_registry(), BindingLevel::Rebuild);
 
         let book_service = ctx.app_state::<NoteBookChoiceService>().cloned();
@@ -1141,7 +1153,8 @@ fn mention_counter(
             TextWidget::new(lit!(""))
                 .text(label)
                 .style(TextStyleRole::Small)
-                .color(TextRole::Secondary),
+                // On the page, on the line above the rows.
+                .color(crate::shared::page::PAGE_CAPTION),
         )
         .child(
             IconButton::new(crate::icons::find::nav_prev_icon())
@@ -1240,13 +1253,13 @@ fn declaration_indicator(declaration: Declaration) -> impl Widget {
     };
     TextWidget::new(text)
         .style(TextStyleRole::Tiny)
-        .color(TextRole::Secondary)
+        .color(crate::shared::page::PAGE_CAPTION)
 }
 
 fn no_books_text() -> impl Widget {
     TextWidget::new(tr!(note_in_prose_no_books()))
         .style(TextStyleRole::Small)
-        .color(TextRole::Secondary)
+        .color(crate::shared::page::PAGE_CAPTION)
 }
 
 /// **An empty page says why it is empty.** It shows only the scenes the writer placed
@@ -1264,12 +1277,12 @@ fn empty_book_text(viewpoint_only: bool) -> impl Widget {
         .child(
             TextWidget::new(headline)
                 .style(TextStyleRole::Small)
-                .color(TextRole::Secondary),
+                .color(crate::shared::page::PAGE_CAPTION),
         )
         .child(
             TextWidget::new(tr!(note_in_prose_scope()))
                 .style(TextStyleRole::Small)
-                .color(TextRole::Secondary),
+                .color(crate::shared::page::PAGE_CAPTION),
         )
 }
 

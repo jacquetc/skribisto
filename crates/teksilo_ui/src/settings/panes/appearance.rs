@@ -8,13 +8,16 @@
 //! (`TEXT_CONTRAST_KEY`, `GLYPH_RENDERING_KEY`), which `run()` binds and follows
 //! in every window, so a control here is all either needs.
 
+use teksilo::data::ListModel;
 use teksilo::prelude::{
     EffectiveGlyphRendering, GlyphRendering, GlyphRenderingPreference, TextContrastLevel,
 };
 use teksilo::widgets::tooltip::TooltipContent;
-use teksilo::widgets::{Segment, SegmentedControl};
+use teksilo::widgets::{ComboBox, Segment, SegmentedControl};
 
 use std::rc::Rc;
+
+use crate::themes::{Appearance, ThemesViewModel};
 
 #[allow(unused_imports)]
 use super::super::*;
@@ -157,7 +160,12 @@ pub(in crate::settings) fn appearance_pane(
     crumbs: &Crumbs,
     vm: &SettingsViewModel,
     scale: Signal<f32>,
+    selected_pane: Signal<Pane>,
 ) -> impl Widget {
+    // The library is process-wide state `run()` installs. A tree built
+    // without it (a headless test of this page alone) gets the three modes
+    // and two pickers holding only what they were built with.
+    let themes = ctx.app_state::<ThemesViewModel>().cloned();
     let mut form = FormLayout::new()
         .label(tr!(settings_page_appearance()))
         .label_gap(16.0)
@@ -181,23 +189,25 @@ pub(in crate::settings) fn appearance_pane(
     }
     let form = form
         .full_width(group(tr!(settings_group_theme())))
-        .line(field_label(tr!(settings_field_app_theme())), {
-            // Light / Dark / System — the same three entries as ever, but
-            // built from the run's own design language rather than from
-            // `ThemeSwitcher::new()`'s hardcoded IntUI pair. Under
-            // `--style fluent` those defaults would match no active theme
-            // (the combo shows nothing, since it matches by `ThemeId`) and
-            // picking Light would drop the window out of Fluent for good.
-            //
-            // `.system(true)` keeps the follow-OS entry, which is the one
-            // that does leave the style by design — see `crate::style`.
-            ThemeSwitcher::new()
-                .themes([
-                    (tr!(settings_theme_light()), crate::style::light()),
-                    (tr!(settings_theme_dark()), crate::style::dark()),
-                ])
-                .system(true)
-        })
+        .line(
+            field_label(tr!(settings_field_app_theme())),
+            theme_mode_control(ctx, vm, themes.as_ref()),
+        )
+        .line(
+            field_label(tr!(settings_field_light_theme())),
+            theme_slot_control(ctx, vm, themes.as_ref(), Appearance::Light),
+        )
+        .line(
+            field_label(tr!(settings_field_dark_theme())),
+            theme_slot_control(ctx, vm, themes.as_ref(), Appearance::Dark),
+        )
+        .line(
+            TextWidget::new(lit!(String::new())),
+            Button::new(tr!(settings_manage_themes()))
+                .variant(ButtonVariant::Link)
+                .on_activate_fn(move |_| selected_pane.set(Pane::Themes)),
+        )
+        .full_width(hint(tr!(settings_hint_theme_slots())))
         .line(
             field_label(tr!(settings_field_text_scale())),
             TextScaleControl::new(scale),
@@ -233,6 +243,117 @@ pub(in crate::settings) fn appearance_pane(
         );
 
     pane_frame(crumbs.of(Pane::Appearance), form)
+}
+
+/// Light / Dark / System: which of the two slots below the interface wears,
+/// or the desktop's say in it.
+///
+/// A combo box and not teksilo's `ThemeSwitcher`: that one matches its entries
+/// by `ThemeId` and sets the theme itself, and here neither holds. The theme
+/// behind "Light" is whichever the light slot names, and the choice has to be
+/// recorded and persisted before it is painted
+/// ([`SettingsViewModel::set_theme_mode`]).
+fn theme_mode_control(
+    ctx: &mut BuildContext,
+    vm: &SettingsViewModel,
+    themes: Option<&ThemesViewModel>,
+) -> ComboBox<&'static str> {
+    let known = |mode: &str| crate::THEME_MODES.iter().copied().find(|m| *m == mode);
+    // From the library's own record of the choice, never `vm.theme_mode()`:
+    // that accessor writes the key when it is absent, and an install that
+    // never recorded a mode would be switched to System by opening Settings.
+    let selected: Signal<Option<&'static str>> =
+        Signal::new(themes.and_then(|t| known(&t.choice().mode)));
+    if let Some(themes) = themes {
+        let selected = selected.clone();
+        let library = themes.clone();
+        ctx.effect(&themes.choice_signal(), move |_| {
+            let now = known(&library.choice().mode);
+            if selected.get() != now {
+                selected.set(now);
+            }
+        });
+    }
+    let combo = ComboBox::from_items(crate::THEME_MODES.to_vec(), selected, |mode| match *mode {
+        crate::THEME_MODE_LIGHT => tr!(settings_theme_light()),
+        crate::THEME_MODE_DARK => tr!(settings_theme_dark()),
+        _ => tr!(settings_theme_system()),
+    })
+    .label(tr!(settings_field_app_theme()));
+    match themes {
+        Some(themes) => {
+            let vm = vm.clone();
+            let themes = themes.clone();
+            combo.on_select(move |mode, _ctx| vm.set_theme_mode(&themes, mode))
+        }
+        None => combo.enabled(false),
+    }
+}
+
+/// The theme the interface wears when it is light, or when it is dark: every
+/// theme of the library with that appearance.
+///
+/// The entries are ids and the label is looked up when drawn, so a theme
+/// renamed on the Themes page reads right here without the list being rebuilt.
+fn theme_slot_control(
+    ctx: &mut BuildContext,
+    vm: &SettingsViewModel,
+    themes: Option<&ThemesViewModel>,
+    appearance: Appearance,
+) -> ComboBox<String> {
+    let label = match appearance {
+        Appearance::Light => tr!(settings_field_light_theme()),
+        Appearance::Dark => tr!(settings_field_dark_theme()),
+    };
+    let Some(themes) = themes else {
+        let none: Signal<Option<String>> = Signal::new(None);
+        return ComboBox::from_items(Vec::<String>::new(), none, |id: &String| lit!(id.clone()))
+            .label(label)
+            .enabled(false);
+    };
+    let ids = move |themes: &ThemesViewModel| -> Vec<String> {
+        themes
+            .themes_for(appearance)
+            .into_iter()
+            .map(|t| t.id)
+            .collect()
+    };
+    // What the slot resolves to, not what the setting says: a slot naming a
+    // theme since deleted shows the default it falls back on.
+    let in_force = move |themes: &ThemesViewModel| Some(themes.interface_spec(appearance).id);
+    let model = ListModel::from_vec(ids(themes));
+    let selected: Signal<Option<String>> = Signal::new(in_force(themes));
+    {
+        let model = model.clone();
+        let selected = selected.clone();
+        let themes = themes.clone();
+        ctx.effect(&themes.changed_signal(), move |_| {
+            model.replace_all(ids(&themes));
+            let now = in_force(&themes);
+            if selected.get() != now {
+                selected.set(now);
+            }
+        });
+    }
+    {
+        let selected = selected.clone();
+        let library = themes.clone();
+        ctx.effect(&themes.choice_signal(), move |_| {
+            let now = in_force(&library);
+            if selected.get() != now {
+                selected.set(now);
+            }
+        });
+    }
+    let names = themes.clone();
+    let vm = vm.clone();
+    let themes = themes.clone();
+    ComboBox::from_model(model, selected, move |id: &String| match names.theme(id) {
+        Some(theme) => theme.display_name(),
+        None => lit!(id.clone()),
+    })
+    .label(label)
+    .on_select(move |id, _ctx| vm.set_theme_slot(&themes, appearance, id))
 }
 
 /// Standard / Stronger / Strongest, in teksilo's order, bound to its text

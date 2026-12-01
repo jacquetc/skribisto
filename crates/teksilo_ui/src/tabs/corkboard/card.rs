@@ -279,6 +279,9 @@ impl Widget for CorkboardTile {
 
         // `Padding` insets the content; `CardColumn` inside sizes itself from the
         // slider (the tile forces the Panel to the card height, so no `Expand` needed).
+        // An index card is an object of the interface: its title, badge and
+        // number are interface text, so it sits on the fields' colour. The
+        // synopsis written on it paints its own page inside.
         let card = Panel::new()
             .background(SurfaceRole::Content)
             .corner_radius(10.0)

@@ -17,16 +17,14 @@
 //! [`DistractionFreeSurfaceViewModel`] is the single-instance live state behind
 //! [`surface::DistractionFreeSurface`] itself — the mounted pane, its caret
 //! handoff, and the control strip's wiring.
-//! [`DistractionFreeThemesViewModel`] is [`theme`]'s per-project palette
-//! picker, backing [`quick_settings`]'s popover.
+//! The mode has no themes of its own: it wears a theme of the one library
+//! ([`crate::themes`]), projected so the card is the theme's page.
+//! [`quick_settings`]'s popover picks which.
 
 mod distraction_free_surface_vm;
-mod distraction_free_themes_vm;
 pub mod enter_button;
 pub mod quick_settings;
 pub mod surface;
-pub mod theme;
 
 pub use distraction_free_surface_vm::{DistractionFreeSurfaceViewModel, SurfaceDeps};
-pub use distraction_free_themes_vm::DistractionFreeThemesViewModel;
 pub use surface::DistractionFreeSurface;

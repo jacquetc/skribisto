@@ -840,7 +840,9 @@ fn preview_line(text: &str) -> String {
 impl Widget for ComparePanel {
     fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
         let hunk_rows = self.hunk_rows(ctx);
+        // The text being brought in is manuscript text: it is shown on the page.
         let editor = RichTextEditor::read_only(self.pane.doc.clone())
+            .background(crate::shared::page::PAGE)
             .content_padding_symmetric(6.0, 8.0)
             .h_scroll_policy(ScrollPolicy::AlwaysOff);
 

@@ -316,6 +316,12 @@ pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedStr
         ),
         (tr!(settings_field_column_width()), Pane::DistractionFree),
         (tr!(settings_field_app_theme()), Pane::Appearance),
+        (tr!(settings_field_light_theme()), Pane::Appearance),
+        (tr!(settings_field_dark_theme()), Pane::Appearance),
+        (tr!(settings_themes_colors_group()), Pane::Themes),
+        (tr!(settings_themes_import()), Pane::Themes),
+        (tr!(settings_themes_export_all()), Pane::Themes),
+        (tr!(settings_themes_preview_group()), Pane::Themes),
         (tr!(settings_field_text_scale()), Pane::Appearance),
         (tr!(settings_text_contrast()), Pane::Appearance),
         (tr!(settings_glyph_rendering()), Pane::Appearance),
@@ -333,10 +339,6 @@ pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedStr
         (tr!(settings_page_notes()), Pane::NotesTypography),
         (tr!(settings_page_scratchpad()), Pane::ScratchpadTypography),
         (tr!(settings_page_distraction_free()), Pane::DistractionFree),
-        (
-            tr!(settings_page_distraction_free_themes()),
-            Pane::DistractionFreeThemes,
-        ),
     ] {
         for field in [
             tr!(settings_field_typeface()),

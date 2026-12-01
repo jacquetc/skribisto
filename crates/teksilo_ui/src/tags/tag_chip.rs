@@ -95,6 +95,8 @@ pub const MAX_VISIBLE_OVERVIEW: usize = 3;
 pub struct TagChipRow {
     tags: Vec<TagRow>,
     max_visible: usize,
+    /// The colour of the "+N" overflow cell.
+    caption: TextRole,
     root_child: Option<WidgetId>,
 }
 
@@ -103,8 +105,17 @@ impl TagChipRow {
         Self {
             tags,
             max_visible: max_visible.max(1),
+            caption: TextRole::Secondary,
             root_child: None,
         }
+    }
+
+    /// Set the "+N" overflow cell in the page's quieter line rather than the
+    /// interface's secondary text, for a row written straight on the manuscript's
+    /// page. See `shared::page`.
+    pub fn on_page(mut self) -> Self {
+        self.caption = crate::shared::page::PAGE_CAPTION;
+        self
     }
 
     /// What a screen reader hears for the whole row. The dots are decoration; this is the
@@ -167,7 +178,7 @@ impl Widget for TagChipRow {
                     Center::new().child(
                         TextWidget::new(lit!(format!("+{hidden}")))
                             .style(TextStyleRole::Tiny)
-                            .color(TextRole::Secondary),
+                            .color(self.caption),
                     ),
                 ),
             );
@@ -390,6 +401,8 @@ pub struct TagDotsRow {
     /// The palette to resolve ids against, when the caller has one to give.
     /// `None` falls back to `app_state` — see [`TagDotsRow::with_palette`].
     palette: Option<crate::tags::TagsViewModel>,
+    /// Whether the row is written straight on the manuscript's page.
+    on_page: bool,
     root_child: Option<WidgetId>,
 }
 
@@ -402,6 +415,7 @@ impl TagDotsRow {
             offer_when_empty: false,
             reachable_when_empty: false,
             palette: None,
+            on_page: false,
             root_child: None,
         }
     }
@@ -456,6 +470,14 @@ impl TagDotsRow {
     /// is the price of not reserving that height on every untagged page.
     pub fn reachable_when_empty(mut self) -> Self {
         self.reachable_when_empty = true;
+        self
+    }
+
+    /// For a row written straight on the manuscript's page (a stream row, an item's own
+    /// page): its "+N" overflow cell takes the page's quieter line, as
+    /// [`TagChipRow::on_page`] says.
+    pub fn on_page(mut self) -> Self {
+        self.on_page = true;
         self
     }
 
@@ -514,6 +536,7 @@ impl Widget for TagDotsRow {
             max_visible: self.max_visible,
             offer_when_empty: self.offer_when_empty,
             in_use: in_use.clone(),
+            on_page: self.on_page,
             root_child: None,
         };
         let palette = vm.lookup_signal();
@@ -603,6 +626,8 @@ struct ChipDots {
     offer_when_empty: bool,
     /// Focus is on the trigger, or its picker is open: see [`TagDotsRow::build`].
     in_use: Signal<bool>,
+    /// See [`TagDotsRow::on_page`].
+    on_page: bool,
     root_child: Option<WidgetId>,
 }
 
@@ -686,7 +711,8 @@ impl Widget for ChipDots {
             return vec![id];
         }
 
-        let id = ctx.add(TagChipRow::new(rows, self.max_visible));
+        let chips = TagChipRow::new(rows, self.max_visible);
+        let id = ctx.add(if self.on_page { chips.on_page() } else { chips });
         self.root_child = Some(id);
         vec![id]
     }

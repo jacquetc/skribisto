@@ -12,8 +12,9 @@
 //! panels.
 //!
 //! All state lives on [`SettingsViewModel`] (persisted signals) plus the
-//! framework's drop-in [`ThemeSwitcher`] / [`LanguageSwitcher`] / [`TextScaleControl`]
-//! (theme / interface language / text scale — each applies live and persists).
+//! framework's drop-in [`LanguageSwitcher`] / [`TextScaleControl`] (interface
+//! language / text scale, each applying live and persisting). The theme is the
+//! library's (`crate::themes`), which the Appearance page picks from itself.
 //! The panes bind those signals directly; this view is thin.
 //!
 //! A per-project page with no project open renders an **empty placeholder** (the
@@ -64,8 +65,8 @@ use teksilo::settings::{SettingsExt, TEXT_SCALE_KEY};
 use teksilo::widgets::{
     Button, ButtonVariant, Divider, Expand, FixedSize, FontPicker, FormLayout, HStack, IconButton,
     LanguageSwitcher, MessageBox, MessageBoxButton, MessageBoxButtons, MinSize, Padding, Panel,
-    RadioButton, RadioGroup, Slider, Spacer, StandardButton, TextScaleControl, TextWidget,
-    ThemeSwitcher, Toggle, VStack,
+    RadioButton, RadioGroup, Slider, Spacer, StandardButton, TextScaleControl, TextWidget, Toggle,
+    VStack,
 };
 
 mod content;
@@ -358,16 +359,15 @@ impl SettingsPanel {
         Self::opening_at(Pane::Keymap, Some(session), Some(undo))
     }
 
-    /// Open straight to Editor ▸ Typography ▸ Distraction-free themes — the target
-    /// of the focus-mode quick-settings popover's own "Manage themes…" button.
+    /// Open straight to Appearance & Behaviour ▸ Themes: the target of the
+    /// focus-mode quick-settings popover's own "Manage themes…" button.
     ///
-    /// That popover exists precisely so a writer in focus mode is *not* made to
-    /// open the full preferences window over their manuscript and go hunting; it
-    /// fired the generic `app.settings` all the same, which lands on Editor ▸
-    /// Scene typography — the full modal, on the wrong page, from inside the one
-    /// surface built to avoid it.
-    pub fn open_to_df_themes(session: WorkSession, undo: &crate::edit::UndoGroupViewModel) -> Self {
-        Self::opening_at(Pane::DistractionFreeThemes, Some(session), Some(undo))
+    /// That popover exists so a writer in focus mode is *not* made to open the
+    /// full preferences window over their manuscript and go hunting; the
+    /// generic `app.settings` lands on the page shown last, which is rarely
+    /// the one the button named.
+    pub fn open_to_themes(session: WorkSession, undo: &crate::edit::UndoGroupViewModel) -> Self {
+        Self::opening_at(Pane::Themes, Some(session), Some(undo))
     }
 
     fn opening_at(

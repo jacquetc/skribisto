@@ -173,7 +173,7 @@ fn builtin_row(vm: &ExportStylesViewModel, row: &StyleRow, sheet: Option<Preset>
         .child(Badge::new(tr!(settings_styles_builtin_badge())))
         .child(duplicate);
     let item = StandardListItem::new(lit!(row.name.clone()))
-        // See the note in `distraction_free_themes::builtin_row`.
+        // See the note in `themes::theme_row`.
         .label_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
         .subtitle_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
         .subtitle(lit!(row.subtitle.clone()))

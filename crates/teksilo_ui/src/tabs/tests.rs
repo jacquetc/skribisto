@@ -107,6 +107,148 @@ fn every_combination_builds_and_lays_out() {
     }
 }
 
+/// **Every tab's body is the page**, not the fields' colour.
+///
+/// A theme can set the page apart from the fields (Space Opera's page is lighter than
+/// its fields and its window). The backdrop is where every combination paints its
+/// ground; a writer who makes the page cream must see it under every tab, and no field
+/// turning cream with it. (The selected editor tab above it is interface, on the
+/// fields' colour: see `app.rs`.) Built and laid out under such a palette, so a pane that cannot take
+/// it fails here rather than in the window.
+#[test]
+fn every_tab_body_is_the_page_not_the_fields() {
+    use BinderItemRole::*;
+    use BinderItemSubRole::*;
+    let ctx = Rc::new(AppContext::new());
+    for (role, sub_role) in [
+        (Item, Scene),
+        (Item, Note),
+        (Item, Part),
+        (Folder, ChapterScene),
+        (Folder, Book),
+        (Folder, Note),
+        (Folder, None),
+    ] {
+        let mut tree = crate::test_support::tree_with_events(&ctx);
+        let mut theme = tree.theme().clone();
+        theme.colors.surface_main = teksilo::tokens::Color::from_hex("#313131");
+        theme.colors.surface_content = teksilo::tokens::Color::from_hex("#525252");
+        theme.colors.editor_bg = teksilo::tokens::Color::from_hex("#6e6e6e");
+        tree.set_theme(theme.clone());
+        let tab = tab_for(
+            &ctx,
+            1,
+            &role,
+            &sub_role,
+            &[],
+            Signal::new(700.0),
+            Signal::new(true),
+            test_typography(),
+            crate::settings::EditorViewMemory::detached(false),
+            &AppIds::new(),
+        );
+        assert_eq!(
+            tab.backdrop_role(),
+            crate::shared::page::PAGE,
+            "{role:?}/{sub_role:?}"
+        );
+        assert_eq!(
+            tab.backdrop_role().resolve(&theme.colors),
+            theme.colors.editor_bg,
+            "{role:?}/{sub_role:?} paints the page"
+        );
+        assert_ne!(
+            tab.backdrop_role().resolve(&theme.colors),
+            theme.colors.surface_content,
+            "{role:?}/{sub_role:?} paints the fields' colour"
+        );
+        let id = tree.add_boxed(tab_pane(&tab));
+        tree.layout(teksilo::prelude::SizeProposal::exact(1000.0, 700.0));
+        assert!(tree.bounds(id).width > 0.0, "{role:?}/{sub_role:?}");
+    }
+}
+
+/// **Nothing written straight on the page is in the interface's text colours.**
+///
+/// `TextRole::Primary`, `Secondary` and `Disabled` are kept readable on the window, the
+/// panels and the fields, not on a page of a colour of its own (Space Opera's secondary
+/// text on its page is about 2.9:1). So a heading above the prose, a pane's one line, a
+/// caption: each takes the ink or the page's quieter line (`shared::page`).
+///
+/// Asserted on what is painted: the three interface roles are given colours no other
+/// role has, and no glyph of the scene tab (synopsis disclosure, "Text" heading, prose)
+/// or of a contentless row's tab may come out in one of them. And each tab must paint
+/// at least one glyph in the page's own roles, so the check cannot pass on a tree that
+/// drew no text at all.
+#[test]
+fn no_text_on_the_page_is_in_the_interface_colours() {
+    use BinderItemRole::*;
+    use BinderItemSubRole::*;
+    use teksilo::tokens::Color;
+    let ctx = Rc::new(AppContext::new());
+    for (role, sub_role) in [(Item, Scene), (Item, Text), (Item, BookEnd)] {
+        // The real shaper: with no text backend a `TextWidget` measures but paints no
+        // glyph, and the check below would have nothing to look at.
+        let mut tree = crate::test_support::tree_with_events(&ctx).with_text_backend(Rc::new(
+            std::cell::RefCell::new(teksilo::text::TypesetterBridge::new_with_default_font()),
+        ));
+        let mut theme = tree.theme().clone();
+        theme.colors.editor_bg = Color::from_hex("#6e6e6e");
+        theme.colors.editor_fg = Color::from_hex("#f0f0f0");
+        theme.colors.editor_gutter_fg = Color::from_hex("#e0e0e0");
+        theme.colors.text_primary = Color::from_hex("#ff0001");
+        theme.colors.text_secondary = Color::from_hex("#ff0002");
+        theme.colors.text_disabled = Color::from_hex("#ff0003");
+        tree.set_theme(theme.clone());
+        let tab = tab_for(
+            &ctx,
+            1,
+            &role,
+            &sub_role,
+            &[],
+            Signal::new(700.0),
+            Signal::new(true),
+            test_typography(),
+            crate::settings::EditorViewMemory::detached(false),
+            &AppIds::new(),
+        );
+        tree.add_boxed(tab_pane(&tab));
+        for _ in 0..3 {
+            tree.layout(teksilo::prelude::SizeProposal::exact(1000.0, 700.0));
+        }
+        let painted: Vec<[f32; 4]> = tree.render().glyphs.iter().map(|g| g.color).collect();
+        let near =
+            |a: &[f32; 4], b: [f32; 4]| a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() < 1e-3);
+        let interface = [
+            ("Primary", theme.colors.text_primary),
+            ("Secondary", theme.colors.text_secondary),
+            ("Disabled", theme.colors.text_disabled),
+        ];
+        for (name, colour) in interface {
+            let n = painted
+                .iter()
+                .filter(|g| near(g, colour.to_array()))
+                .count();
+            assert_eq!(
+                n, 0,
+                "{role:?}/{sub_role:?}: {n} glyphs on the page in the interface's {name}"
+            );
+        }
+        let on_page = painted
+            .iter()
+            .filter(|g| {
+                near(g, theme.colors.editor_fg.to_array())
+                    || near(g, theme.colors.editor_gutter_fg.to_array())
+            })
+            .count();
+        assert!(
+            on_page > 0,
+            "{role:?}/{sub_role:?} painted no glyph in the page's roles ({} glyphs in all)",
+            painted.len()
+        );
+    }
+}
+
 /// The epigraph box appears on exactly the four combinations the matrix gives an
 /// `EpigraphText` — both encodings of a part and of a chapter — and on no others. The
 /// gate is the model, not the pane, which is what keeps `prose()` (shared with Scene,

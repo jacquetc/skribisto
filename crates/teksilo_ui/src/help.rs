@@ -565,6 +565,12 @@ pub fn builtin_topics() -> Vec<HelpTopicSpec> {
             body: djot_topic!("scratchpad"),
         },
         HelpTopicSpec {
+            key: "help-themes",
+            section: HelpSection::Writing,
+            title: Rc::new(|| tr!(help_topic_themes())),
+            body: djot_topic!("themes"),
+        },
+        HelpTopicSpec {
             key: "help-comments",
             section: HelpSection::Reviewing,
             title: Rc::new(|| tr!(help_topic_comments())),

@@ -162,7 +162,7 @@ impl CaretHighlightSettings {
     /// shows through, so this one must not.
     ///
     /// Public because the distraction-free surface resolves its band from its *theme* rather
-    /// than from the app palette (see `distraction_free::theme`) and has to make the same
+    /// than from the app palette (see `DistractionFreeSurfaceViewModel::colors`) and has to make the same
     /// crossing — a second converter there that dropped alpha would quietly paint a translucent
     /// theme band opaque.
     pub fn document_color(c: teksilo::tokens::Color) -> Color {

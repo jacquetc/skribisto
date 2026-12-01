@@ -1,0 +1,97 @@
+Ein Design legt die Farben der ganzen App fest: das Fenster, die Bedienfelder, die Seite, auf
+der Sie schreiben, und den Text selbst. Skribisto bringt zehn Designs mit und lässt Sie eigene
+erstellen.
+
+## Ein Design wählen
+
+Öffnen Sie *Einstellungen ▸ Erscheinungsbild und Verhalten ▸ Erscheinungsbild*.
+
+- *Design* wählt zwischen *Hell*, *Dunkel* und *System*. Bei *System* folgt die App Ihrem
+  Desktop: hell, solange der Desktop hell ist, dunkel, solange er dunkel ist.
+- *Helles Design* wählt das Design, das die App trägt, wenn sie hell ist.
+- *Dunkles Design* wählt das Design, das sie trägt, wenn sie dunkel ist.
+
+Sie können tagsüber ein helles Design behalten und abends *Space Opera*, und Ihren Desktop
+zwischen beiden wechseln lassen.
+
+## Die mitgelieferten Designs
+
+- *Hell* und *Dunkel* sind die schlichten.
+- *Space Opera*, *Snowblind* und *The Answer to Snowblind* stammen aus dem ersten Skribisto.
+- *Papier*, *Sepia*, *Nacht*, *Hoher Kontrast* und *Mitternacht* wurden für den
+  ablenkungsfreien Modus gemacht. Sie passen auch für die ganze App.
+
+## Das Design des ablenkungsfreien Modus
+
+Der ablenkungsfreie Modus trägt ein Design aus derselben Liste, unabhängig von den beiden
+anderen gewählt. Sie können im Vollbild auf *Sepia* schreiben und *Dunkel* für den Rest
+behalten.
+
+Um es zu wählen, klicken Sie auf das Zahnrad in der Leiste unten im ablenkungsfreien Modus und
+öffnen dann *Designs*. Sie können auch *Verwenden für… ▸ Ablenkungsfreier Modus* auf der Seite
+*Designs* der Einstellungen nutzen.
+
+## Ein eigenes Design erstellen
+
+Öffnen Sie *Einstellungen ▸ Erscheinungsbild und Verhalten ▸ Designs*.
+
+1. Suchen Sie das Design, das Ihrem Wunsch am nächsten kommt, und wählen Sie *Duplizieren*.
+   Die Kopie öffnet sich unter der Liste.
+2. Geben Sie ihr einen Namen und legen Sie mit *Art* fest, ob es ein helles oder ein dunkles
+   Design ist.
+3. Stellen Sie die Farben ein.
+4. Wählen Sie *Verwenden für…* in seiner Zeile, um es in Gebrauch zu nehmen.
+
+Ein mitgeliefertes Design lässt sich nicht ändern, deshalb beginnen Sie mit einer Kopie.
+
+## Die zwölf Farben
+
+- *Hintergrund*: das Fenster, hinter allem anderen.
+- *Text*: die Wörter der App, etwa Menüs und Beschriftungen.
+- *Akzent*: der gewählte Reiter, die gefüllten Schaltflächen, die angekreuzten Kästchen.
+- *Seite*: das Blatt, auf dem Ihr Manuskript steht.
+- *Manuskripttext*: Ihre eigenen Wörter auf der Seite.
+- *Hervorhebung an der Schreibmarke*: die Tönung um den Satz oder Absatz, an dem Sie schreiben.
+- *Bedienfelder*: die Projektmappe, der Inspektor und die anderen Bedienfelder.
+- *Eingabefelder*: die Kästchen, in die Sie tippen, und die Listen.
+- *Sekundärer Text*: die kleineren, leiseren Wörter.
+- *Rahmen*: die Linien zwischen den Dingen.
+- *Links* und *Fehler*.
+
+Sie müssen nicht alle zwölf einstellen. Drücken Sie neben einer Farbe auf *Automatisch*, und
+die App errechnet sie aus den Farben, die Sie eingestellt haben. Ein Design mit nur einem
+Hintergrund und einem Akzent ist bereits ein vollständiges Design.
+
+*Meine Änderungen rückgängig machen* setzt das Design so zurück, wie es war, als Sie es
+geöffnet haben.
+
+## Wenn zwei Farben zusammen schwer lesbar sind
+
+Unter den Farben listet die App jedes Paar auf, das schwer zu lesen ist, zum Beispiel
+*Manuskripttext auf der Seite*. *Korrigieren* verschiebt die Farbe zur nächsten, die gut
+lesbar ist.
+
+Das sind Warnungen. Sie dürfen blassgraue Schrift auf Cremefarbe behalten, wenn Sie das
+möchten. Das Einzige, was die App von selbst korrigiert, ist Text der App, den niemand mehr
+lesen könnte, denn Sie fänden den Weg zurück zu dieser Seite nicht. Sie sagt Ihnen, welche
+Farben sie korrigiert hat.
+
+Die *Vorschau* zeigt das Design so, wie die App es trägt, und so, wie der ablenkungsfreie
+Modus es trägt.
+
+## Designs teilen
+
+- *Exportieren…*, im Menü am Ende der Zeile eines Ihrer Designs, speichert dieses Design als
+  Datei.
+- *Alle exportieren…* speichert jedes Ihrer Designs als Datei in einem Ordner Ihrer Wahl.
+- *Importieren…* liest eine oder mehrere dieser Dateien.
+
+Ein importiertes Design wird immer als neues hinzugefügt. Es ersetzt nie eines Ihrer Designs,
+und ist sein Name schon vergeben, bekommt es eine Nummer dahinter.
+
+## Ihre älteren ablenkungsfreien Designs
+
+Wenn Sie in einer früheren Version Designs für den ablenkungsfreien Modus erstellt haben,
+stehen sie in der Liste. Die App hat sie einmal kopiert, und sie funktionieren im
+ablenkungsfreien Modus weiter wie zuvor. Aus einer früheren Version exportierte Designdateien
+lassen sich ebenfalls importieren.

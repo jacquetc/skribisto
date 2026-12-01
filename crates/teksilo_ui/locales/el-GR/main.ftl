@@ -280,7 +280,7 @@ settings-desc-notes = Η στοιχειοθεσία των σημειώσεων,
 settings-desc-scratchpad = Η στοιχειοθεσία του σημειωματαρίου, ανεξάρτητα από τις σημειώσεις.
 settings-desc-corkboard = Μέγεθος καρτών, τι δείχνει μια κάρτα και πώς τις τακτοποιεί ο πίνακας.
 settings-desc-distraction-free = Τυπογραφία, πλάτος στήλης και λωρίδα ελέγχου για τη γραφή σε πλήρη οθόνη.
-settings-desc-distraction-free-themes = Η βιβλιοθήκη θεμάτων για τη γραφή σε πλήρη οθόνη: τα ενσωματωμένα και τα δικά σας.
+settings-desc-themes = Η βιβλιοθήκη θεμάτων: τα ενσωματωμένα και τα δικά σας, για ολόκληρη την εφαρμογή και για τη λειτουργία χωρίς περισπασμούς.
 settings-desc-page-layout = Πλάτος κειμένου, εσοχή ανά επίπεδο και θέση της σύνοψης και των μότο.
 settings-desc-focus = Κύλιση γραφομηχανής, τονισμός γύρω από τον δρομέα και εξασθένηση του υπόλοιπου κειμένου.
 settings-desc-images-files = Τι γίνεται με τις μεγάλες εικόνες που εισάγονται και τα μεγάλα αρχεία που επισυνάπτονται.
@@ -365,6 +365,11 @@ settings-field-app-theme = Θέμα
 
 settings-theme-light = Φωτεινό
 settings-theme-dark = Σκούρο
+settings-theme-system = Σύστημα
+settings-field-light-theme = Φωτεινό θέμα
+settings-field-dark-theme = Σκούρο θέμα
+settings-manage-themes = Διαχείριση θεμάτων…
+settings-hint-theme-slots = Με την επιλογή «Σύστημα», η εφαρμογή φορά το φωτεινό θέμα όσο το περιβάλλον εργασίας σας είναι φωτεινό και το σκούρο όσο είναι σκούρο.
 settings-field-text-scale = Μέγεθος κειμένου διεπαφής
 settings-group-text-rendering = Κείμενο στην οθόνη
 settings-text-contrast = Αντίθεση κειμένου
@@ -3202,35 +3207,123 @@ go-to-results = Αποτελέσματα: { $count }. Πρώτο: { $first }
 go-to-row = { $name }, { $kind }, { $position } από { $total }
 menu-go-to = Μετάβαση &σε…
 
-settings-page-distraction-free-themes = Θέματα χωρίς περισπασμούς
-settings-themes-builtin = Ενσωματωμένα θέματα
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Θέματα
+settings-themes-description = Ένα θέμα χρωματίζει ολόκληρη την εφαρμογή, καθώς και τη λειτουργία χωρίς περισπασμούς. Δημιουργήστε διπλότυπο ενός θέματος για να φτιάξετε το δικό σας και μετά επιλέξτε πού θα χρησιμοποιείται με το «Χρήση για…».
+settings-themes-filter = Φιλτράρισμα θεμάτων
+settings-themes-count = { $n ->
+    [one] 1 θέμα
+   *[other] { $n } θέματα
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Ένα θέμα του αρχείου βιβλιοθήκης δεν μπόρεσε να διαβαστεί. Παραμένει στο αρχείο αμετάβλητο.
+   *[other] { $n } θέματα του αρχείου βιβλιοθήκης δεν μπόρεσαν να διαβαστούν. Παραμένουν στο αρχείο αμετάβλητα.
+}
 settings-themes-builtin-badge = Ενσωματωμένο
-settings-themes-user = Τα θέματά μου
+settings-themes-builtin-hint = Ένα ενσωματωμένο θέμα δεν μπορεί να αλλάξει. Δημιουργήστε διπλότυπό του για να φτιάξετε το δικό σας.
 settings-themes-editor-group = Επεξεργασία θέματος
-settings-themes-editor-empty = Επιλέξτε ένα θέμα από τα «Τα θέματά μου» για να το επεξεργαστείτε.
-settings-themes-use = Χρήση
+settings-themes-editor-pick = Επιλέξτε ένα θέμα στη λίστα για να το δείτε εδώ.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Χρήση για…
+settings-themes-use-light = Το φωτεινό θέμα
+settings-themes-use-dark = Το σκούρο θέμα
+settings-themes-use-distraction-free = Λειτουργία χωρίς περισπασμούς
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = χρησιμοποιείται ως φωτεινό θέμα
+settings-themes-used-dark = χρησιμοποιείται ως σκούρο θέμα
+settings-themes-used-distraction-free = χρησιμοποιείται στη λειτουργία χωρίς περισπασμούς
 settings-themes-duplicate = Διπλότυπο
-settings-themes-edit = Επεξεργασία
 settings-themes-delete = Διαγραφή
+settings-themes-delete-title = Διαγραφή αυτού του θέματος;
+settings-themes-delete-body = Το θέμα «{ $name }» θα διαγραφεί. Όπου χρησιμοποιούνταν, θα το αντικαταστήσει το προεπιλεγμένο θέμα.
 settings-themes-export = Εξαγωγή…
+settings-themes-export-all = Εξαγωγή όλων…
 settings-themes-import = Εισαγωγή…
 settings-themes-copy-suffix = αντίγραφο
+settings-themes-untitled = Θέμα χωρίς τίτλο
 settings-themes-json-filter = Θέμα (JSON)
-settings-themes-imported = Το θέμα εισήχθη
-settings-themes-import-failed = Αδυναμία εισαγωγής αυτού του θέματος
+settings-themes-imported-n = { $n ->
+    [one] Εισήχθη 1 θέμα
+   *[other] Εισήχθησαν { $n } θέματα
+}
+settings-themes-imported-renamed = Μετονομάστηκε, επειδή το όνομα ήταν πιασμένο
+settings-themes-import-notices = Ένα μέρος του περιεχομένου των αρχείων δεν χρησιμοποιήθηκε
+settings-themes-import-some-failed = Αυτά τα αρχεία δεν έδωσαν κανένα θέμα
+settings-themes-import-unreadable = { $file }: δεν μπόρεσε να διαβαστεί
+settings-themes-import-not-a-theme = { $file }: δεν είναι αρχείο θέματος
+settings-themes-import-no-themes = { $file }: δεν περιέχει θέματα
+settings-themes-import-newer = { $file }: δημιουργήθηκε από νεότερη έκδοση της εφαρμογής
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: το «{ $key }» δεν είναι χρώμα που γνωρίζει αυτή η έκδοση. Παραλείφθηκε.
+settings-themes-notice-unreadable-color = { $theme }: το «{ $value }» δεν είναι χρώμα ({ $key }). Αυτό το χρώμα θα το υπολογίσει η εφαρμογή.
+settings-themes-notice-unknown-appearance = { $theme }: το «{ $value }» δεν είναι ούτε φωτεινό ούτε σκούρο. Αποφάσισε το φόντο.
+settings-themes-not-saved = Η βιβλιοθήκη θεμάτων δεν μπόρεσε να αποθηκευτεί
 settings-themes-exported = Το θέμα εξήχθη
+settings-themes-exported-n = { $n ->
+    [one] Εξήχθη 1 θέμα
+   *[other] Εξήχθησαν { $n } θέματα
+}
 settings-themes-export-failed = Αδυναμία εξαγωγής αυτού του θέματος
-
-settings-themes-low-contrast = χαμηλή αντίθεση
-
-settings-themes-low-contrast-band = ο τονισμός κρύβει το κείμενο
+settings-themes-export-nothing = Δεν έχετε δικό σας θέμα για εξαγωγή.
+settings-themes-export-not-written = Δεν ήταν δυνατή η εγγραφή του { $path }
 settings-themes-field-name = Όνομα
-settings-themes-field-paper = Σελίδα
-settings-themes-field-ink = Κείμενο
-settings-themes-field-general = Φόντο
-settings-themes-field-widget-text = Κείμενο λωρίδας ελέγχου
-
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Είδος
+settings-themes-colors-group = Χρώματα
+settings-themes-colors-hint = Ορίστε τα χρώματα που σας ενδιαφέρουν. Κάθε χρώμα που μένει σε Αυτόματο το υπολογίζει η εφαρμογή από αυτά που ορίσατε.
+settings-themes-more-colors-group = Περισσότερα χρώματα
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Αυτόματο
+settings-themes-automatic-tip = Αφήστε την εφαρμογή να υπολογίσει αυτό το χρώμα από τα υπόλοιπα
+settings-themes-undo-changes = Αναίρεση των αλλαγών μου
+settings-themes-undo-changes-tip = Επαναφορά του θέματος όπως ήταν όταν το ανοίξατε
+# The twelve colors of a theme.
+settings-themes-color-background = Φόντο
+settings-themes-color-text = Κείμενο
+settings-themes-color-accent = Χρώμα έμφασης
+# The sheet the manuscript is written on.
+settings-themes-color-page = Σελίδα
+settings-themes-color-ink = Κείμενο χειρογράφου
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Τονισμός γύρω από τον δρομέα
+settings-themes-color-panels = Πάνελ
+settings-themes-color-fields = Πεδία
+settings-themes-color-secondary-text = Δευτερεύον κείμενο
+settings-themes-color-borders = Περιγράμματα
+settings-themes-color-link = Σύνδεσμοι
+settings-themes-color-error = Σφάλματα
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Κείμενο χειρογράφου στη σελίδα
+settings-themes-pair-ink-on-caret-band = Κείμενο χειρογράφου στον τονισμό γύρω από τον δρομέα
+settings-themes-pair-text-on-background = Κείμενο στο φόντο
+settings-themes-pair-text-on-panels = Κείμενο στα πάνελ
+settings-themes-pair-text-on-fields = Κείμενο στα πεδία
+settings-themes-pair-secondary-on-background = Δευτερεύον κείμενο στο φόντο
+settings-themes-pair-secondary-on-panels = Δευτερεύον κείμενο στα πάνελ
+settings-themes-pair-secondary-on-fields = Δευτερεύον κείμενο στα πεδία
+settings-themes-pair-link-on-background = Σύνδεσμοι στο φόντο
+settings-themes-pair-link-on-page = Σύνδεσμοι στη σελίδα
+settings-themes-pair-error-on-background = Σφάλματα στο φόντο
+settings-themes-pair-text-on-accent = Κείμενο στο χρώμα έμφασης
+settings-themes-pair-accent-on-background = Το χρώμα έμφασης στο φόντο
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: δυσανάγνωστο. Η αντίθεση είναι { $ratio } και από { $required } και πάνω διαβάζεται άνετα.
+settings-themes-fix = Διόρθωση
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Μετακίνηση του «{ $color }» στο πλησιέστερο χρώμα που διαβάζεται καλά
+settings-themes-mismatch-light = Αυτό το θέμα έχει οριστεί ως φωτεινό, αλλά το φόντο του είναι σκούρο. Οι γραμμές κύλισης και άλλες λεπτομέρειες θα φαίνονται αταίριαστες.
+settings-themes-mismatch-dark = Αυτό το θέμα έχει οριστεί ως σκούρο, αλλά το φόντο του είναι φωτεινό. Οι γραμμές κύλισης και άλλες λεπτομέρειες θα φαίνονται αταίριαστες.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Εμφανίζεται προσαρμοσμένο, επειδή αλλιώς το κείμενο της διεπαφής δεν θα διαβαζόταν: { $colors }
+settings-themes-preview-group = Προεπισκόπηση
+settings-themes-preview-interface = Διεπαφή
+settings-themes-preview-distraction-free = Χωρίς περισπασμούς
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Η βροχή είχε σταματήσει όταν έφτασε στο λιμάνι.
+settings-themes-preview-prose-caret = Αυτή είναι η πρόταση που γράφεται τώρα.
 
 statusbar-focus-settings = Ρυθμίσεις χωρίς περισπασμούς
 statusbar-focus-no-text = Λειτουργία χωρίς περισπασμούς. Δεν υπάρχει εδώ κείμενο για πληκτρολόγηση.
@@ -4005,6 +4098,7 @@ help-topic-goals-and-pace = Στόχοι και ρυθμός
 help-topic-pictures = Οι εικόνες και η συλλογή
 help-topic-resources = Αρχεία και σύνδεσμοι για την έρευνά σας
 help-topic-scratchpad = Προσωπικές σημειώσεις δίπλα σε κάθε στοιχείο
+help-topic-themes = Θέματα και δικά σας χρώματα
 help-topic-comments = Σχόλια
 help-topic-round-trip = Αποστολή του βιβλίου σας σε αναγνώστη
 help-topic-export = Εξαγωγή

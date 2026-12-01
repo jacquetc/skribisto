@@ -1,0 +1,94 @@
+Un thème règle les couleurs de toute l'application : la fenêtre, les panneaux, la page sur
+laquelle vous écrivez et le texte lui-même. Skribisto est livré avec dix thèmes et vous laisse
+créer les vôtres.
+
+## Choisir un thème
+
+Ouvrez *Paramètres ▸ Apparence et comportement ▸ Apparence*.
+
+- *Thème* propose *Clair*, *Sombre* et *Système*. Avec *Système*, l'application suit votre
+  bureau : claire tant que le bureau est clair, sombre tant qu'il est sombre.
+- *Thème clair* choisit le thème que porte l'application quand elle est claire.
+- *Thème sombre* choisit celui qu'elle porte quand elle est sombre.
+
+Vous pouvez garder un thème pâle pour la journée et *Space Opera* pour le soir, et laisser
+votre bureau passer de l'un à l'autre.
+
+## Les thèmes fournis
+
+- *Clair* et *Sombre* sont les plus simples.
+- *Space Opera*, *Snowblind* et *The Answer to Snowblind* viennent du premier Skribisto.
+- *Papier*, *Sépia*, *Nuit*, *Contraste élevé* et *Minuit* ont été faits pour le mode sans
+  distraction. Ils conviennent aussi à toute l'application.
+
+## Le thème du mode sans distraction
+
+Le mode sans distraction porte un thème de la même liste, choisi à part des deux autres. Vous
+pouvez écrire sur *Sépia* en plein écran et garder *Sombre* pour le reste.
+
+Pour le choisir, cliquez sur l'engrenage de la bande en bas du mode sans distraction, puis
+ouvrez *Thèmes*. Vous pouvez aussi passer par *Utiliser pour… ▸ Le mode sans distraction*, sur
+la page *Thèmes* des paramètres.
+
+## Créer votre thème
+
+Ouvrez *Paramètres ▸ Apparence et comportement ▸ Thèmes*.
+
+1. Trouvez le thème le plus proche de ce que vous voulez et choisissez *Dupliquer*. La copie
+   s'ouvre sous la liste.
+2. Donnez-lui un nom, et dites avec *Type* si c'est un thème clair ou sombre.
+3. Réglez ses couleurs.
+4. Choisissez *Utiliser pour…* sur sa ligne pour vous en servir.
+
+Un thème fourni ne se modifie pas : c'est pourquoi vous partez d'une copie.
+
+## Les douze couleurs
+
+- *Arrière-plan* : la fenêtre, derrière tout le reste.
+- *Texte* : les mots de l'application, comme les menus et les libellés.
+- *Accent* : l'onglet sélectionné, les boutons pleins, les cases cochées.
+- *Page* : la feuille sur laquelle s'écrit votre manuscrit.
+- *Texte du manuscrit* : vos propres mots, sur la page.
+- *Mise en évidence autour du curseur* : la teinte autour de la phrase ou du paragraphe que
+  vous écrivez.
+- *Panneaux* : le Classeur, l'Inspecteur et les autres panneaux.
+- *Champs* : les zones de saisie et les listes.
+- *Texte secondaire* : les mots plus petits et plus discrets.
+- *Bordures* : les traits qui séparent les éléments.
+- *Liens* et *Erreurs*.
+
+Vous n'avez pas à régler les douze. Cliquez sur *Automatique* à côté d'une couleur, et
+l'application la calcule à partir de celles que vous avez réglées. Un thème qui ne règle qu'un
+arrière-plan et un accent est déjà un thème complet.
+
+*Annuler mes modifications* remet le thème tel qu'il était quand vous l'avez ouvert.
+
+## Quand deux couleurs se lisent mal ensemble
+
+Sous les couleurs, l'application liste chaque paire difficile à lire, par exemple *Texte du
+manuscrit sur la page*. *Corriger* déplace la couleur vers la plus proche qui se lit bien.
+
+Ce sont des avertissements. Vous pouvez garder un gris pâle sur fond crème si c'est ce que
+vous voulez. La seule chose que l'application corrige d'elle-même, c'est un texte de
+l'application que personne ne pourrait lire, car vous ne retrouveriez plus le chemin de cette
+page. Elle vous dit quelles couleurs elle a corrigées.
+
+L'*Aperçu* montre le thème tel que le porte l'application, et tel que le porte le mode sans
+distraction.
+
+## Partager des thèmes
+
+- *Exporter…*, dans le menu au bout de la ligne d'un de vos thèmes, enregistre ce thème dans un
+  fichier.
+- *Tout exporter…* enregistre chacun de vos thèmes dans un fichier, dans le dossier de votre
+  choix.
+- *Importer…* lit un ou plusieurs de ces fichiers.
+
+Un thème importé s'ajoute toujours comme un nouveau thème. Il ne remplace jamais l'un des
+vôtres, et si son nom est déjà pris, il reçoit un numéro à la suite.
+
+## Vos anciens thèmes sans distraction
+
+Si vous aviez créé des thèmes sans distraction dans une version précédente, ils sont dans la
+liste. L'application les a copiés une fois, et ils servent toujours en mode sans distraction
+comme avant. Les fichiers de thème exportés depuis une version précédente s'importent aussi.

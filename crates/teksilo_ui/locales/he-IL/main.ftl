@@ -271,7 +271,7 @@ settings-desc-notes = איך מעוצבים הפתקים, בנפרד מכתב ה
 settings-desc-scratchpad = איך מעוצב פנקס הטיוטה, בנפרד מהפתקים.
 settings-desc-corkboard = גודל הכרטיסים, מה כרטיס מציג, ואיך הלוח מסדר אותם.
 settings-desc-distraction-free = טיפוגרפיה, רוחב עמודה ורצועת בקרה לכתיבה במסך מלא.
-settings-desc-distraction-free-themes = ספריית ערכות הנושא לכתיבה במסך מלא: אלה שמגיעות עם היישום ואלה שלכם.
+settings-desc-themes = ספריית ערכות הנושא: אלה שמגיעות עם היישום ואלה שלכם, ליישום כולו ולמצב ללא הסחות דעת.
 settings-desc-page-layout = רוחב הטקסט, הזחה לפי רמה, ומיקום התקציר והמוטו.
 settings-desc-focus = גלילת מכונת כתיבה, ההדגשה סביב הסמן ועמעום שאר הטקסט.
 settings-desc-images-files = מה קורה לתמונות גדולות שהוכנסו ולקבצים גדולים שצורפו.
@@ -355,6 +355,12 @@ settings-distraction-free-chrome-hint = הכפתור "יציאה" נשאר תמ�
 settings-field-app-theme = ערכת נושא
 settings-theme-light = בהירה
 settings-theme-dark = כהה
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = מערכת
+settings-field-light-theme = ערכת נושא בהירה
+settings-field-dark-theme = ערכת נושא כהה
+settings-manage-themes = ניהול ערכות נושא…
+settings-hint-theme-slots = עם "מערכת", היישום לובש את ערכת הנושא הבהירה כל עוד שולחן העבודה בהיר, ואת הכהה כל עוד הוא כהה.
 settings-field-text-scale = גודל הטקסט בממשק
 settings-group-text-rendering = טקסט על המסך
 settings-text-contrast = ניגודיות טקסט
@@ -3488,32 +3494,127 @@ go-to-results = תוצאות: { $count }. ראשונה: { $first }
 go-to-row = { $name }, { $kind }, { $position } מתוך { $total }
 menu-go-to = מעבר אל… (&G)
 
-settings-page-distraction-free-themes = ערכות נושא ללא הסחות דעת
-settings-themes-builtin = ערכות נושא מובנות
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = ערכות נושא
+settings-themes-description = ערכת נושא צובעת את היישום כולו, וגם את מצב ללא הסחות דעת. אפשר לשכפל ערכה כדי ליצור ערכה משלכם, ואז לבחור היכן להשתמש בה דרך "שימוש עבור…".
+settings-themes-filter = סינון ערכות נושא
+settings-themes-count = { $n ->
+    [one] ערכת נושא אחת
+    [two] שתי ערכות נושא
+   *[other] { $n } ערכות נושא
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] לא ניתן היה לקרוא ערכת נושא אחת בקובץ הספרייה. היא נשמרת בקובץ ללא שינוי.
+    [two] לא ניתן היה לקרוא שתי ערכות נושא בקובץ הספרייה. הן נשמרות בקובץ ללא שינוי.
+   *[other] לא ניתן היה לקרוא { $n } ערכות נושא בקובץ הספרייה. הן נשמרות בקובץ ללא שינוי.
+}
 settings-themes-builtin-badge = מובנית
-settings-themes-user = ערכות הנושא שלי
+settings-themes-builtin-hint = לא ניתן לשנות ערכת נושא מובנית. יש לשכפל אותה כדי ליצור ערכה משלכם.
 settings-themes-editor-group = עריכת ערכת נושא
-settings-themes-editor-empty = יש לבחור ערכת נושא תחת "ערכות הנושא שלי" כדי לערוך אותה.
-settings-themes-use = שימוש
+settings-themes-editor-pick = יש לבחור ערכת נושא ברשימה כדי לראות אותה כאן.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = שימוש עבור…
+settings-themes-use-light = ערכת הנושא הבהירה
+settings-themes-use-dark = ערכת הנושא הכהה
+settings-themes-use-distraction-free = מצב ללא הסחות דעת
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = בשימוש כערכה הבהירה
+settings-themes-used-dark = בשימוש כערכה הכהה
+settings-themes-used-distraction-free = בשימוש במצב ללא הסחות דעת
 settings-themes-duplicate = שכפול
-settings-themes-edit = עריכה
 settings-themes-delete = מחיקה
+settings-themes-delete-title = למחוק את ערכת הנושא?
+settings-themes-delete-body = "{ $name }" תימחק. במקומות שבהם היא הייתה בשימוש, תיכנס ערכת ברירת המחדל.
 settings-themes-export = ייצוא…
+settings-themes-export-all = ייצוא הכול…
 settings-themes-import = ייבוא…
 settings-themes-copy-suffix = עותק
+settings-themes-untitled = ערכת נושא ללא שם
 settings-themes-json-filter = ערכת נושא (JSON)
-settings-themes-imported = ערכת הנושא יובאה
-settings-themes-import-failed = לא ניתן לייבא את ערכת הנושא הזו
+settings-themes-imported-n = { $n ->
+    [one] ערכת נושא אחת יובאה
+    [two] שתי ערכות נושא יובאו
+   *[other] { $n } ערכות נושא יובאו
+}
+settings-themes-imported-renamed = השם שונה, כי הוא היה תפוס
+settings-themes-import-notices = חלק מהתוכן בקבצים לא נעשה בו שימוש
+settings-themes-import-some-failed = מהקבצים האלה לא התקבלה ערכת נושא
+settings-themes-import-unreadable = { $file }: לא ניתן היה לקרוא אותו
+settings-themes-import-not-a-theme = { $file }: זה אינו קובץ ערכת נושא
+settings-themes-import-no-themes = { $file }: אין בו ערכת נושא
+settings-themes-import-newer = { $file }: נוצר בגרסה חדשה יותר של היישום
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: "{ $key }" אינו צבע שהגרסה הזו מכירה. הוא הושמט.
+settings-themes-notice-unreadable-color = { $theme }: "{ $value }" אינו צבע ({ $key }). היישום יקבע את הצבע הזה.
+settings-themes-notice-unknown-appearance = { $theme }: "{ $value }" אינו בהיר ואינו כהה. הרקע הכריע.
+settings-themes-not-saved = לא ניתן היה לשמור את ספריית ערכות הנושא
 settings-themes-exported = ערכת הנושא יוצאה
+settings-themes-exported-n = { $n ->
+    [one] ערכת נושא אחת יוצאה
+    [two] שתי ערכות נושא יוצאו
+   *[other] { $n } ערכות נושא יוצאו
+}
 settings-themes-export-failed = לא ניתן לייצא את ערכת הנושא הזו
-settings-themes-low-contrast = ניגודיות נמוכה
-settings-themes-low-contrast-band = ההדגשה מסתירה את הטקסט
+settings-themes-export-nothing = אין ערכת נושא משלכם לייצוא.
+settings-themes-export-not-written = לא ניתן היה לכתוב אל { $path }
 settings-themes-field-name = שם
-settings-themes-field-paper = עמוד
-settings-themes-field-ink = טקסט
-settings-themes-field-general = רקע
-settings-themes-field-widget-text = טקסט רצועת הבקרה
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = סוג
+settings-themes-colors-group = צבעים
+settings-themes-colors-hint = יש להגדיר את הצבעים שחשובים לכם. את כל הצבעים שנשארו על "אוטומטי" היישום יקבע לפי אלה שהגדרתם.
+settings-themes-more-colors-group = צבעים נוספים
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = אוטומטי
+settings-themes-automatic-tip = לתת ליישום לקבוע את הצבע הזה לפי הצבעים האחרים
+settings-themes-undo-changes = ביטול השינויים שלי
+settings-themes-undo-changes-tip = החזרת ערכת הנושא למצבה בעת פתיחתה
+# The twelve colors of a theme.
+settings-themes-color-background = רקע
+settings-themes-color-text = טקסט
+settings-themes-color-accent = צבע הדגשה
+# The sheet the manuscript is written on.
+settings-themes-color-page = עמוד
+settings-themes-color-ink = טקסט כתב היד
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = הדגשה סביב הסמן
+settings-themes-color-panels = לוחות
+settings-themes-color-fields = שדות
+settings-themes-color-secondary-text = טקסט משני
+settings-themes-color-borders = גבולות
+settings-themes-color-link = קישורים
+settings-themes-color-error = שגיאות
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = טקסט כתב היד על העמוד
+settings-themes-pair-ink-on-caret-band = טקסט כתב היד על ההדגשה סביב הסמן
+settings-themes-pair-text-on-background = טקסט על הרקע
+settings-themes-pair-text-on-panels = טקסט על לוחות
+settings-themes-pair-text-on-fields = טקסט בשדות
+settings-themes-pair-secondary-on-background = טקסט משני על הרקע
+settings-themes-pair-secondary-on-panels = טקסט משני על לוחות
+settings-themes-pair-secondary-on-fields = טקסט משני בשדות
+settings-themes-pair-link-on-background = קישורים על הרקע
+settings-themes-pair-link-on-page = קישורים על העמוד
+settings-themes-pair-error-on-background = שגיאות על הרקע
+settings-themes-pair-text-on-accent = טקסט על צבע ההדגשה
+settings-themes-pair-accent-on-background = צבע ההדגשה על הרקע
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: קשה לקרוא. הניגודיות היא { $ratio }, וניגודיות של { $required } ומעלה נקראת בנוחות.
+settings-themes-fix = תיקון
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = להזיז את "{ $color }" אל הצבע הקרוב ביותר שנקרא היטב
+settings-themes-mismatch-light = ערכת הנושא הזו מוגדרת כבהירה, אבל הרקע שלה כהה. פסי גלילה ופרטים אחרים ייראו לא במקומם.
+settings-themes-mismatch-dark = ערכת הנושא הזו מוגדרת ככהה, אבל הרקע שלה בהיר. פסי גלילה ופרטים אחרים ייראו לא במקומם.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = מוצגים בהתאמה, כי אחרת לא ניתן היה לקרוא את הממשק: { $colors }
+settings-themes-preview-group = תצוגה מקדימה
+settings-themes-preview-interface = ממשק
+settings-themes-preview-distraction-free = ללא הסחות דעת
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = הגשם כבר פסק כשהגיעה אל הנמל.
+settings-themes-preview-prose-caret = זה המשפט שנכתב עכשיו.
 
 statusbar-focus-settings = הגדרות ללא הסחות דעת
 statusbar-focus-no-text = מצב ללא הסחות דעת. אין כאן טקסט להקלדה.
@@ -4281,6 +4382,7 @@ help-topic-goals-and-pace = יעדים וקצב
 help-topic-pictures = תמונות והגלריה
 help-topic-resources = קבצים וקישורים למחקר שלך
 help-topic-scratchpad = הערות פרטיות לצד כל פריט
+help-topic-themes = ערכות נושא וצבעים משלך
 help-topic-comments = הערות
 help-topic-round-trip = שליחת הספר לקורא
 help-topic-export = ייצוא

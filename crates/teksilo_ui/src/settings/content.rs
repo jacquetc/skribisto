@@ -222,26 +222,20 @@ pub(super) fn build(
         )),
     };
 
-    // Editor ▸ Distraction-free themes — the theme library, same shape and
-    // same app_state resolution as Export Formats just above.
-    let df_themes_pane: Box<dyn Widget> = match ctx
-        .app_state::<crate::distraction_free::DistractionFreeThemesViewModel>()
-        .cloned()
-    {
-        Some(themes_vm) => Box::new(pane_frame(
-            crumbs.of(Pane::DistractionFreeThemes),
-            crate::settings::panes::distraction_free_themes::distraction_free_themes_pane(
-                ctx,
-                &themes_vm,
-                vm.distraction_free_theme(),
-            ),
-        )),
-        None => Box::new(empty_pane(
-            &crumbs,
-            Pane::DistractionFreeThemes,
-            Sec::Editor.icon_svg(),
-        )),
-    };
+    // Appearance & Behaviour ▸ Themes: the theme library, resolved from
+    // app_state like Export Formats just above.
+    let themes_pane: Box<dyn Widget> =
+        match ctx.app_state::<crate::themes::ThemesViewModel>().cloned() {
+            Some(themes) => Box::new(pane_frame(
+                crumbs.of(Pane::Themes),
+                crate::settings::panes::themes::themes_pane(ctx, &themes, vm),
+            )),
+            None => Box::new(empty_pane(
+                &crumbs,
+                Pane::Themes,
+                Sec::AppearanceBehaviour.icon_svg(),
+            )),
+        };
 
     // ── Backup ("Copies de secours") panes ──
     // Wrapped in the shared `pane_frame` (breadcrumb · rule · scrollable,
@@ -379,6 +373,7 @@ pub(super) fn build(
                 &crumbs,
                 vm,
                 scale.clone(),
+                selected_pane.clone(),
             )),
         ),
         (
@@ -503,7 +498,7 @@ pub(super) fn build(
                 &typo.distraction_free,
             )),
         ),
-        (Pane::DistractionFreeThemes, df_themes_pane),
+        (Pane::Themes, themes_pane),
         (Pane::WorkTemplates, templates_pane),
         (Pane::WorkResources, resources_pane),
     ];

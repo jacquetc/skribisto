@@ -340,7 +340,9 @@ impl VersionsPanel {
             .focus
             .get()
             .and_then(|id| self.language_of.as_ref().and_then(|of| of(id)));
+        // The text compared is the manuscript's, so it is shown on the page.
         let editor = RichTextEditor::read_only(self.pane.doc.clone())
+            .background(crate::shared::page::PAGE)
             .content_padding_symmetric(6.0, 8.0)
             .h_scroll_policy(ScrollPolicy::AlwaysOff);
         *self.pane.handle.borrow_mut() = Some(editor.handle());

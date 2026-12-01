@@ -263,7 +263,7 @@ settings-desc-notes = Як оформлено нотатки, незалежно
 settings-desc-scratchpad = Як оформлено блокнот, незалежно від нотаток.
 settings-desc-corkboard = Розмір карток, що на них показано і як дошка їх розташовує.
 settings-desc-distraction-free = Типографіка, ширина колонки та панель керування для повноекранного письма.
-settings-desc-distraction-free-themes = Бібліотека тем для повноекранного письма: вбудовані та ваші власні.
+settings-desc-themes = Бібліотека тем: вбудовані та ваші власні, для всього застосунку й для режиму без відволікань.
 settings-desc-page-layout = Ширина тексту, відступ за рівнями та розташування синопсису й епіграфів.
 settings-desc-focus = Прокручування «друкарська машинка», підсвічування навколо курсора та приглушення решти тексту.
 settings-desc-images-files = Що відбувається з великими вставленими зображеннями і великими доданими файлами.
@@ -344,6 +344,11 @@ settings-distraction-free-chrome-hint = Кнопка «Вийти» залиша
 settings-field-app-theme = Тема
 settings-theme-light = Світла
 settings-theme-dark = Темна
+settings-theme-system = Системна
+settings-field-light-theme = Світла тема
+settings-field-dark-theme = Темна тема
+settings-manage-themes = Керувати темами…
+settings-hint-theme-slots = За вибору «Системна» застосунок використовує світлу тему, поки стільниця світла, і темну, поки вона темна.
 settings-field-text-scale = Розмір тексту інтерфейсу
 settings-group-text-rendering = Текст на екрані
 settings-text-contrast = Контраст тексту
@@ -3833,32 +3838,131 @@ go-to-no-matches = Жоден елемент не відповідає цьом�
 go-to-results = Знайдено: { $count }. Перший результат: { $first }
 go-to-row = { $name }, { $kind }, { $position } з { $total }
 menu-go-to = Перейти &до…
-settings-page-distraction-free-themes = Теми режиму без відволікань
-settings-themes-builtin = Вбудовані теми
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Теми
+settings-themes-description = Тема задає кольори всього застосунку, зокрема й режиму без відволікань. Дублюйте тему, щоб створити власну, а потім кнопкою «Використати для…» виберіть, де вона застосовуватиметься.
+settings-themes-filter = Фільтр тем
+settings-themes-count = { $n ->
+    [one] { $n } тема
+    [few] { $n } теми
+    [many] { $n } тем
+   *[other] { $n } теми
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Не вдалося прочитати { $n } тему з файлу бібліотеки. Вона залишилася у файлі без змін.
+    [few] Не вдалося прочитати { $n } теми з файлу бібліотеки. Вони залишилися у файлі без змін.
+    [many] Не вдалося прочитати { $n } тем з файлу бібліотеки. Вони залишилися у файлі без змін.
+   *[other] Не вдалося прочитати { $n } теми з файлу бібліотеки. Вони залишилися у файлі без змін.
+}
 settings-themes-builtin-badge = Вбудована
-settings-themes-user = Мої теми
+settings-themes-builtin-hint = Вбудовану тему змінити не можна. Дублюйте її, щоб створити власну.
 settings-themes-editor-group = Зміна теми
-settings-themes-editor-empty = Виберіть тему в розділі «Мої теми», щоб змінити її.
-settings-themes-use = Використати
+settings-themes-editor-pick = Виберіть тему в списку, щоб побачити її тут.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Використати для…
+settings-themes-use-light = Світла тема
+settings-themes-use-dark = Темна тема
+settings-themes-use-distraction-free = Режим без відволікань
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = використовується як світла тема
+settings-themes-used-dark = використовується як темна тема
+settings-themes-used-distraction-free = використовується в режимі без відволікань
 settings-themes-duplicate = Дублювати
-settings-themes-edit = Змінити
 settings-themes-delete = Видалити
+settings-themes-delete-title = Видалити цю тему?
+settings-themes-delete-body = Тему «{ $name }» буде видалено. Там, де її використовували, її замінить типова тема.
 settings-themes-export = Експортувати…
+settings-themes-export-all = Експортувати всі…
 settings-themes-import = Імпортувати…
 settings-themes-copy-suffix = копія
+settings-themes-untitled = Тема без назви
 settings-themes-json-filter = Тема (JSON)
-settings-themes-imported = Тему імпортовано
-settings-themes-import-failed = Не вдалося імпортувати цю тему
+settings-themes-imported-n = { $n ->
+    [one] Імпортовано { $n } тему
+    [few] Імпортовано { $n } теми
+    [many] Імпортовано { $n } тем
+   *[other] Імпортовано { $n } теми
+}
+settings-themes-imported-renamed = Перейменовано, бо назву вже зайнято
+settings-themes-import-notices = Частину вмісту файлів не було використано
+settings-themes-import-some-failed = З цих файлів не вийшло жодної теми
+settings-themes-import-unreadable = { $file }: не вдалося прочитати
+settings-themes-import-not-a-theme = { $file }: це не файл теми
+settings-themes-import-no-themes = { $file }: тем немає
+settings-themes-import-newer = { $file }: створено в новішій версії застосунку
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: «{ $key }» не є кольором, відомим цій версії. Його пропущено.
+settings-themes-notice-unreadable-color = { $theme }: «{ $value }» не є кольором ({ $key }). Цей колір підбере застосунок.
+settings-themes-notice-unknown-appearance = { $theme }: «{ $value }» не світла й не темна. Вирішило тло.
+settings-themes-not-saved = Не вдалося зберегти бібліотеку тем
 settings-themes-exported = Тему експортовано
+settings-themes-exported-n = { $n ->
+    [one] Експортовано { $n } тему
+    [few] Експортовано { $n } теми
+    [many] Експортовано { $n } тем
+   *[other] Експортовано { $n } теми
+}
 settings-themes-export-failed = Не вдалося експортувати цю тему
-settings-themes-low-contrast = низька контрастність
-settings-themes-low-contrast-band = підсвічування приховує текст
+settings-themes-export-nothing = У вас немає власних тем для експорту.
+settings-themes-export-not-written = Не вдалося записати { $path }
 settings-themes-field-name = Назва
-settings-themes-field-paper = Сторінка
-settings-themes-field-ink = Колір тексту
-settings-themes-field-general = Тло
-settings-themes-field-widget-text = Текст панелі керування
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Тип
+settings-themes-colors-group = Кольори
+settings-themes-colors-hint = Задайте кольори, які для вас важливі. Кожен колір, залишений в автоматичному режимі, застосунок підбере за заданими вами.
+settings-themes-more-colors-group = Інші кольори
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Автоматично
+settings-themes-automatic-tip = Нехай застосунок підбере цей колір за іншими
+settings-themes-undo-changes = Скасувати мої зміни
+settings-themes-undo-changes-tip = Повернути тему до вигляду, який вона мала під час відкриття
+# The twelve colors of a theme.
+settings-themes-color-background = Тло
+settings-themes-color-text = Текст
+settings-themes-color-accent = Акцент
+# The sheet the manuscript is written on.
+settings-themes-color-page = Сторінка
+settings-themes-color-ink = Текст рукопису
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Підсвічування навколо курсора
+settings-themes-color-panels = Панелі
+settings-themes-color-fields = Поля
+settings-themes-color-secondary-text = Другорядний текст
+settings-themes-color-borders = Межі
+settings-themes-color-link = Посилання
+settings-themes-color-error = Помилки
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Текст рукопису на сторінці
+settings-themes-pair-ink-on-caret-band = Текст рукопису на підсвічуванні навколо курсора
+settings-themes-pair-text-on-background = Текст на тлі
+settings-themes-pair-text-on-panels = Текст на панелях
+settings-themes-pair-text-on-fields = Текст у полях
+settings-themes-pair-secondary-on-background = Другорядний текст на тлі
+settings-themes-pair-secondary-on-panels = Другорядний текст на панелях
+settings-themes-pair-secondary-on-fields = Другорядний текст у полях
+settings-themes-pair-link-on-background = Посилання на тлі
+settings-themes-pair-link-on-page = Посилання на сторінці
+settings-themes-pair-error-on-background = Помилки на тлі
+settings-themes-pair-text-on-accent = Текст на акценті
+settings-themes-pair-accent-on-background = Акцент на тлі
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: важко читати. Контраст дорівнює { $ratio }, а починаючи з { $required } читається зручно.
+settings-themes-fix = Виправити
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Зсунути «{ $color }» до найближчого кольору, що добре читається
+settings-themes-mismatch-light = Цю тему задано як світлу, але її тло темне. Смуги прокручування й інші деталі виглядатимуть недоречно.
+settings-themes-mismatch-dark = Цю тему задано як темну, але її тло світле. Смуги прокручування й інші деталі виглядатимуть недоречно.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Показано з поправкою, бо інакше текст інтерфейсу не можна було б прочитати: { $colors }
+settings-themes-preview-group = Попередній перегляд
+settings-themes-preview-interface = Інтерфейс
+settings-themes-preview-distraction-free = Без відволікань
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Коли вона дійшла до гавані, дощ уже перестав.
+settings-themes-preview-prose-caret = Це речення, яке пишеться зараз.
 statusbar-focus-settings = Налаштування режиму без відволікань
 statusbar-focus-no-text = Режим без відволікань. Тут немає тексту для введення.
 statusbar-focus-manage-themes = Керувати темами…
@@ -4707,6 +4811,7 @@ help-topic-goals-and-pace = Цілі та темп
 help-topic-pictures = Зображення та галерея
 help-topic-resources = Файли й посилання для ваших досліджень
 help-topic-scratchpad = Особисті нотатки поруч із кожним елементом
+help-topic-themes = Теми та власні кольори
 help-topic-comments = Коментарі
 help-topic-round-trip = Надсилання книги читачеві
 help-topic-export = Експорт

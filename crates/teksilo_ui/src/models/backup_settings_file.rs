@@ -511,7 +511,7 @@ pub fn uid_is_usable(work_uid: &str) -> bool {
 /// the retry/uniqueness logic exists exactly once. Called by
 /// [`crate::models::search_settings_file`], [`crate::models::tree_expansion_file`],
 /// [`crate::models::workspace_layout_file`], [`crate::models::dictionary_settings_file`],
-/// [`crate::models::export_styles_file`], [`crate::models::distraction_free_themes_file`] and
+/// [`crate::models::export_styles_file`], [`crate::models::themes_file`] and
 /// [`crate::models::paratext_presets`] as `super::backup_settings_file::in_memory_settings_file`
 /// (this module is where [`uid_is_usable`] already lives as the other shared free function, so
 /// it is the natural home for this one too — not `models.rs`, which stays generated-shape and

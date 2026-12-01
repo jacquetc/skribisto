@@ -332,7 +332,7 @@ settings-desc-notes = Cum sunt așezate notele, independent de manuscris.
 settings-desc-scratchpad = Cum este așezat carnetul de notițe, independent de note.
 settings-desc-corkboard = Mărimea fișelor, ce afișează o fișă și cum le aranjează avizierul.
 settings-desc-distraction-free = Tipografia, lățimea coloanei și bara de control pentru scrisul pe tot ecranul.
-settings-desc-distraction-free-themes = Biblioteca de teme pentru scrisul pe tot ecranul: cele incluse și ale dumneavoastră.
+settings-desc-themes = Biblioteca de teme: cele incluse și ale dumneavoastră, pentru întreaga aplicație și pentru modul fără distrageri.
 settings-desc-page-layout = Lățimea textului, indentarea pe nivel și locul sinopsisului și al mottourilor.
 settings-desc-focus = Derularea de tip mașină de scris, evidențierea din jurul cursorului și estomparea restului textului.
 settings-desc-images-files = Ce se întâmplă cu imaginile mari inserate și cu fișierele mari atașate.
@@ -424,6 +424,11 @@ settings-field-app-theme = Temă
 # The two entries of the Theme picker (the Fluent light / dark appearances).
 settings-theme-light = Luminoasă
 settings-theme-dark = Întunecată
+settings-theme-system = Sistem
+settings-field-light-theme = Temă luminoasă
+settings-field-dark-theme = Temă întunecată
+settings-manage-themes = Gestionează temele…
+settings-hint-theme-slots = Cu „Sistem”, aplicația poartă tema luminoasă cât timp desktopul este luminos și tema întunecată cât timp este întunecat.
 settings-field-text-scale = Mărimea textului interfeței
 settings-group-text-rendering = Text pe ecran
 settings-text-contrast = Contrastul textului
@@ -3742,39 +3747,128 @@ go-to-results = Rezultate: { $count }. Primul: { $first }
 go-to-row = { $name }, { $kind }, { $position } din { $total }
 menu-go-to = &Salt la…
 
-# ── Distraction-free themes (Settings ▸ Editor ▸ Distraction-free themes) ──
-settings-page-distraction-free-themes = Teme pentru modul fără distrageri
-settings-themes-builtin = Teme incluse
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Teme
+settings-themes-description = O temă colorează întreaga aplicație, precum și modul fără distrageri. Duplicați una pentru a o face pe a dumneavoastră, apoi alegeți unde se folosește cu „Folosește pentru…”.
+settings-themes-filter = Filtrează temele
+settings-themes-count = { $n ->
+    [one] 1 temă
+    [few] { $n } teme
+   *[other] { $n } de teme
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] O temă din fișierul bibliotecii nu a putut fi citită. Rămâne în fișier, neatinsă.
+    [few] { $n } teme din fișierul bibliotecii nu au putut fi citite. Rămân în fișier, neatinse.
+   *[other] { $n } de teme din fișierul bibliotecii nu au putut fi citite. Rămân în fișier, neatinse.
+}
 settings-themes-builtin-badge = Inclusă
-settings-themes-user = Temele mele
+settings-themes-builtin-hint = O temă inclusă nu poate fi modificată. Duplicați-o pentru a o face pe a dumneavoastră.
 settings-themes-editor-group = Editare temă
-settings-themes-editor-empty = Alegeți o temă din „Temele mele” pentru a o edita.
-settings-themes-use = Folosește
+settings-themes-editor-pick = Alegeți o temă din listă pentru a o vedea aici.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Folosește pentru…
+settings-themes-use-light = Tema luminoasă
+settings-themes-use-dark = Tema întunecată
+settings-themes-use-distraction-free = Modul fără distrageri
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = folosită ca temă luminoasă
+settings-themes-used-dark = folosită ca temă întunecată
+settings-themes-used-distraction-free = folosită în modul fără distrageri
 settings-themes-duplicate = Duplică
-settings-themes-edit = Editează
 settings-themes-delete = Șterge
+settings-themes-delete-title = Ștergeți această temă?
+settings-themes-delete-body = „{ $name }” va fi ștearsă. Unde era folosită, o înlocuiește tema implicită.
 settings-themes-export = Exportă…
+settings-themes-export-all = Exportă tot…
 settings-themes-import = Importă…
 settings-themes-copy-suffix = copie
+settings-themes-untitled = Temă fără titlu
 settings-themes-json-filter = Temă (JSON)
-settings-themes-imported = Temă importată
-settings-themes-import-failed = Tema nu a putut fi importată
+settings-themes-imported-n = { $n ->
+    [one] O temă importată
+    [few] { $n } teme importate
+   *[other] { $n } de teme importate
+}
+settings-themes-imported-renamed = Redenumită, deoarece numele era deja folosit
+settings-themes-import-notices = O parte din ce spuneau fișierele nu a fost folosită
+settings-themes-import-some-failed = Aceste fișiere nu au dat nicio temă
+settings-themes-import-unreadable = { $file }: nu a putut fi citit
+settings-themes-import-not-a-theme = { $file }: nu este un fișier de temă
+settings-themes-import-no-themes = { $file }: nu conține nicio temă
+settings-themes-import-newer = { $file }: creat de o versiune mai nouă a aplicației
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: „{ $key }” nu este o culoare pe care această versiune o cunoaște. A fost omisă.
+settings-themes-notice-unreadable-color = { $theme }: „{ $value }” nu este o culoare ({ $key }). Aplicația o stabilește singură.
+settings-themes-notice-unknown-appearance = { $theme }: „{ $value }” nu este nici luminoasă, nici întunecată. A decis fundalul.
+settings-themes-not-saved = Biblioteca de teme nu a putut fi salvată
 settings-themes-exported = Temă exportată
+settings-themes-exported-n = { $n ->
+    [one] O temă exportată
+    [few] { $n } teme exportate
+   *[other] { $n } de teme exportate
+}
 settings-themes-export-failed = Tema nu a putut fi exportată
-# Shown on a theme whose text and page are below the WCAG AA contrast floor.
-settings-themes-low-contrast = contrast scăzut
-# Shown when the page and the text are fine but the caret band is what hides
-# the prose: a different fault, and one the row's own swatches do not show.
-settings-themes-low-contrast-band = evidențierea ascunde textul
+settings-themes-export-nothing = Nu aveți nicio temă proprie de exportat.
+settings-themes-export-not-written = Nu s-a putut scrie { $path }
 settings-themes-field-name = Nume
-settings-themes-field-paper = Pagină
-settings-themes-field-ink = Text
-settings-themes-field-general = Fundal
-settings-themes-field-widget-text = Textul barei de control
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Fel
+settings-themes-colors-group = Culori
+settings-themes-colors-hint = Stabiliți culorile care vă interesează. Aplicația calculează fiecare culoare rămasă pe Automat pornind de la cele stabilite de dumneavoastră.
+settings-themes-more-colors-group = Mai multe culori
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automat
+settings-themes-automatic-tip = Lasă aplicația să calculeze această culoare pornind de la celelalte
+settings-themes-undo-changes = Anulează modificările mele
+settings-themes-undo-changes-tip = Readuce tema așa cum era când ați deschis-o
+# The twelve colors of a theme.
+settings-themes-color-background = Fundal
+settings-themes-color-text = Text
+settings-themes-color-accent = Accent
+# The sheet the manuscript is written on.
+settings-themes-color-page = Pagină
+settings-themes-color-ink = Textul manuscrisului
 # The shading drawn around the caret: the sentence or paragraph being written,
-# per Editor ▸ "Highlight around the caret". This field is the color it uses in
-# distraction-free mode.
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Evidențiere în jurul cursorului
+settings-themes-color-panels = Panouri
+settings-themes-color-fields = Câmpuri
+settings-themes-color-secondary-text = Text secundar
+settings-themes-color-borders = Borduri
+settings-themes-color-link = Linkuri
+settings-themes-color-error = Erori
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Textul manuscrisului pe pagină
+settings-themes-pair-ink-on-caret-band = Textul manuscrisului pe evidențierea din jurul cursorului
+settings-themes-pair-text-on-background = Textul pe fundal
+settings-themes-pair-text-on-panels = Textul pe panouri
+settings-themes-pair-text-on-fields = Textul din câmpuri
+settings-themes-pair-secondary-on-background = Textul secundar pe fundal
+settings-themes-pair-secondary-on-panels = Textul secundar pe panouri
+settings-themes-pair-secondary-on-fields = Textul secundar din câmpuri
+settings-themes-pair-link-on-background = Linkurile pe fundal
+settings-themes-pair-link-on-page = Linkurile pe pagină
+settings-themes-pair-error-on-background = Erorile pe fundal
+settings-themes-pair-text-on-accent = Textul pe accent
+settings-themes-pair-accent-on-background = Accentul pe fundal
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: greu de citit. Contrastul este { $ratio }, iar de la { $required } în sus se citește confortabil.
+settings-themes-fix = Corectează
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Mută „{ $color }” la cea mai apropiată culoare care se citește bine
+settings-themes-mismatch-light = Această temă este setată ca luminoasă, dar fundalul ei este întunecat. Barele de derulare și alte detalii vor părea nelalocul lor.
+settings-themes-mismatch-dark = Această temă este setată ca întunecată, dar fundalul ei este luminos. Barele de derulare și alte detalii vor părea nelalocul lor.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Afișată ajustat, deoarece altfel interfața nu ar putea fi citită: { $colors }
+settings-themes-preview-group = Previzualizare
+settings-themes-preview-interface = Interfață
+settings-themes-preview-distraction-free = Fără distrageri
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Ploaia încetase când ea a ajuns în port.
+settings-themes-preview-prose-caret = Aceasta este fraza care se scrie acum.
+
 
 # The distraction-free strip's quick-settings gear, and the way through to the
 # full theme library from inside it.
@@ -4708,6 +4802,7 @@ help-topic-goals-and-pace = Ținte și ritm
 help-topic-pictures = Imaginile și galeria
 help-topic-resources = Fișiere și linkuri pentru documentarea dumneavoastră
 help-topic-scratchpad = Notițe personale alături de fiecare element
+help-topic-themes = Teme și culori proprii
 help-topic-comments = Comentarii
 help-topic-round-trip = Trimiterea cărții către un cititor
 help-topic-export = Exportul

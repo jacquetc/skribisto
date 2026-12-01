@@ -454,6 +454,21 @@ pub(crate) fn reset_targets(vm: &SettingsViewModel) -> Vec<ResetTarget> {
             crate::DISTRACTION_FREE_THEME_DEFAULT,
             "midnight",
         ),
+        // ── The interface's two theme slots ──
+        // The stored ids only. Telling the library and repainting is
+        // `reset_appearance`'s half, with the mode.
+        text(
+            crate::LIGHT_THEME_KEY,
+            vm.theme_slot(crate::themes::Appearance::Light),
+            crate::LIGHT_THEME_DEFAULT,
+            "paper",
+        ),
+        text(
+            crate::DARK_THEME_KEY,
+            vm.theme_slot(crate::themes::Appearance::Dark),
+            crate::DARK_THEME_DEFAULT,
+            "skribisto.space-opera",
+        ),
         flag(
             crate::DISTRACTION_FREE_TITLE_KEY,
             vm.distraction_free_title(),
@@ -716,14 +731,16 @@ mod tests {
         SettingsStore::open(path).expect("open temp settings store")
     }
 
+    /// The theme a launch under *System* seeds: the style's own light or dark,
+    /// stamped as teksilo stamps a theme it resolved from the desktop.
+    fn system_theme(dark: bool) -> Theme {
+        crate::style::theme(dark).with_id(crate::SYSTEM_THEME_ID)
+    }
+
     /// A factory-state world: the theme the launch seeds for a writer who has
     /// never chosen (follow the desktop), and no interface language chosen.
     fn factory_gate(vm: &SettingsViewModel) -> Signal<bool> {
-        let theme = Signal::new(crate::startup::theme_for(
-            Some(crate::THEME_MODE_SYSTEM),
-            false,
-            false,
-        ));
+        let theme = Signal::new(system_theme(false));
         build_not_defaults(&theme, &None, &Signal::new(TEXT_SCALE_DEFAULT), vm)
     }
 
@@ -913,11 +930,7 @@ mod tests {
         let vm = SettingsViewModel::new(&store);
 
         for desktop_is_dark in [false, true] {
-            let theme = Signal::new(crate::startup::theme_for(
-                Some(crate::THEME_MODE_SYSTEM),
-                false,
-                desktop_is_dark,
-            ));
+            let theme = Signal::new(system_theme(desktop_is_dark));
             let gate = build_not_defaults(&theme, &None, &Signal::new(TEXT_SCALE_DEFAULT), &vm);
             assert!(
                 !gate.get(),
@@ -1001,11 +1014,7 @@ mod tests {
     fn the_interface_text_scale_still_reaches_the_button() {
         let store = temp_store();
         let vm = SettingsViewModel::new(&store);
-        let theme = Signal::new(crate::startup::theme_for(
-            Some(crate::THEME_MODE_SYSTEM),
-            false,
-            false,
-        ));
+        let theme = Signal::new(system_theme(false));
         let scale = Signal::new(TEXT_SCALE_DEFAULT);
         let gate = build_not_defaults(&theme, &None, &scale, &vm);
 

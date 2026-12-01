@@ -173,9 +173,10 @@ impl Widget for CoverBlock {
 
         let id = teksu!(ctx => VStack {
             spacing: 6.0
+            // The block sits on a Book's own page, so its words are the page's.
             GroupHeader::new(tr!(cover_heading())) {
                 style: TextStyleRole::SmallBold
-                color: TextRole::Secondary
+                color: crate::shared::page::PAGE_CAPTION
             }
             HStack {
                 spacing: 12.0
@@ -241,10 +242,11 @@ fn view_cover(
     crate::picture_viewer::present(ctx, vec![entry.clone()], 0, media_dir.clone());
 }
 
+/// A line in place of the picture, on the page.
 fn note(text: LocalizedString) -> TextWidget {
     TextWidget::new(text)
         .style(TextStyleRole::Small)
-        .color(TextRole::Secondary)
+        .color(crate::shared::page::PAGE_CAPTION)
 }
 
 #[cfg(test)]

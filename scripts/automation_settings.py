@@ -290,8 +290,10 @@ BELOW_FOLD_PAGE = ["text replacements", "remplacements de texte"]
 # These three carry real accessible names, are Appearance-only, and are absent
 # from every other pane — so they also serve as step 4's "the pane really
 # switched" signal. `Language` and `Text scale` are literals inside Teksilo's
-# own widgets (never localized, hence no French variant); `Theme` comes from
-# Teksilo's catalogue (`theme-switcher-label`) and does get translated.
+# own widgets (never localized, hence no French variant); `Theme` is the app's
+# own combo box (`settings-field-app-theme`) and does get translated. The
+# "Light theme" and "Dark theme" pickers below it match too, which is fine:
+# all three are Appearance-only.
 APPEARANCE_CONTROLS = [
     ("ComboBox", ["language"]),
     ("ComboBox", ["theme", "th\u00e8me"]),
@@ -322,7 +324,7 @@ def controls_present(spec):
     """Which of `spec`'s `(role, label variants)` are on screen right now.
 
     Matches role AND name on ONE node, so "theme" cannot be satisfied by the
-    "Distraction-free themes" rail row — which a `joined()` substring test
+    "Themes" rail row — which a `joined()` substring test
     would happily accept.
     """
     found = []

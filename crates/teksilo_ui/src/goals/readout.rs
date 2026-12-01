@@ -77,20 +77,24 @@ pub fn bar(written: i64, goal: i64) -> impl Widget + use<> {
 ///
 /// Renders the plain count with no bar when there is no target: a bar against nothing would
 /// be a progress indicator for a journey with no destination.
-pub fn line(written: usize, goal: i64, unit: &GoalUnit) -> impl Widget + use<> {
+///
+/// `caption` is the label's colour, which depends on where the line is put:
+/// `TextRole::Secondary` on the interface (the Inspector, the Pace panel), and
+/// [`PAGE_CAPTION`](crate::shared::page::PAGE_CAPTION) on a container's own page.
+pub fn line(written: usize, goal: i64, unit: &GoalUnit, caption: TextRole) -> impl Widget + use<> {
     let row = HStack::new().spacing(8.0);
     let content = if goal > 0 {
         row.child(bar(written as i64, goal)).child(
             TextWidget::new(progress_label(written as i64, goal, unit))
                 .style(TextStyleRole::Small)
-                .color(TextRole::Secondary)
+                .color(caption)
                 .single_line(),
         )
     } else {
         row.child(
             TextWidget::new(count_label(written, unit))
                 .style(TextStyleRole::Small)
-                .color(TextRole::Secondary)
+                .color(caption)
                 .single_line(),
         )
     };

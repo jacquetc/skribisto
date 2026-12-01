@@ -275,7 +275,7 @@ settings-desc-notes = إعداد الملاحظات، بمعزل عن المخط
 settings-desc-scratchpad = إعداد المفكرة، بمعزل عن الملاحظات.
 settings-desc-corkboard = حجم البطاقة، وما تعرضه، وطريقة ترتيبها على اللوحة.
 settings-desc-distraction-free = الطباعة وعرض العمود وشريط التحكم للكتابة بملء الشاشة.
-settings-desc-distraction-free-themes = مكتبة سمات الكتابة بملء الشاشة: السمات المرفقة وسماتك الخاصة.
+settings-desc-themes = مكتبة السمات: السمات المرفقة وسماتك الخاصة، للتطبيق كله ولوضع بلا تشتيت.
 settings-desc-page-layout = عرض النص والإزاحة حسب المستوى وموضع الملخص والاقتباسات الاستهلالية.
 settings-desc-focus = التمرير على طريقة الآلة الكاتبة والتظليل حول المؤشر وتعتيم بقية النص.
 settings-desc-images-files = ما يحدث للصور الكبيرة المُدرجة والملفات الكبيرة المرفقة.
@@ -356,6 +356,12 @@ settings-distraction-free-chrome-hint = يبقى زر الخروج دائمًا 
 settings-field-app-theme = السمة
 settings-theme-light = فاتحة
 settings-theme-dark = داكنة
+# The third choice beside Light and Dark: follow the desktop.
+settings-theme-system = النظام
+settings-field-light-theme = السمة الفاتحة
+settings-field-dark-theme = السمة الداكنة
+settings-manage-themes = إدارة السمات…
+settings-hint-theme-slots = مع «النظام»، يستخدم التطبيق السمة الفاتحة ما دام سطح المكتب فاتحًا، والسمة الداكنة ما دام داكنًا.
 settings-field-text-scale = حجم نص الواجهة
 settings-group-text-rendering = النص على الشاشة
 settings-text-contrast = تباين النص
@@ -4347,32 +4353,139 @@ go-to-no-matches = لا يطابق هذا البحث أي عنصر.
 go-to-results = النتائج: { $count }. الأولى: { $first }
 go-to-row = { $name }، { $kind }، { $position } من { $total }
 menu-go-to = انتقال إلى… (&G)
-settings-page-distraction-free-themes = سمات وضع بلا تشتيت
-settings-themes-builtin = السمات المدمجة
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = السمات
+settings-themes-description = تلوّن السمة التطبيق كله، ووضع بلا تشتيت أيضًا. كرّر سمة لتصنع سمتك الخاصة، ثم اختر مكان استخدامها من «استخدام في…».
+settings-themes-filter = تصفية السمات
+settings-themes-count = { $n ->
+    [zero] لا سمات
+    [one] سمة واحدة
+    [two] سمتان
+    [few] { $n } سمات
+    [many] { $n } سمة
+   *[other] { $n } سمة
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [zero] لا سمات تعذّرت قراءتها في ملف المكتبة.
+    [one] تعذّرت قراءة سمة واحدة في ملف المكتبة. وهي محفوظة في الملف كما هي.
+    [two] تعذّرت قراءة سمتين في ملف المكتبة. وهما محفوظتان في الملف كما هما.
+    [few] تعذّرت قراءة { $n } سمات في ملف المكتبة. وهي محفوظة في الملف كما هي.
+    [many] تعذّرت قراءة { $n } سمة في ملف المكتبة. وهي محفوظة في الملف كما هي.
+   *[other] تعذّرت قراءة { $n } سمة في ملف المكتبة. وهي محفوظة في الملف كما هي.
+}
 settings-themes-builtin-badge = مدمجة
-settings-themes-user = سماتي
+settings-themes-builtin-hint = لا يمكن تغيير السمة المدمجة. كرّرها لتصنع سمتك الخاصة.
 settings-themes-editor-group = تحرير السمة
-settings-themes-editor-empty = اختر سمة تحت «سماتي» لتحريرها.
-settings-themes-use = استخدام
+settings-themes-editor-pick = اختر سمة من القائمة لتظهر هنا.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = استخدام في…
+settings-themes-use-light = السمة الفاتحة
+settings-themes-use-dark = السمة الداكنة
+settings-themes-use-distraction-free = وضع بلا تشتيت
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = مستخدمة كسمة فاتحة
+settings-themes-used-dark = مستخدمة كسمة داكنة
+settings-themes-used-distraction-free = مستخدمة في وضع بلا تشتيت
 settings-themes-duplicate = تكرار
-settings-themes-edit = تحرير
 settings-themes-delete = حذف
+settings-themes-delete-title = حذف هذه السمة؟
+settings-themes-delete-body = ستُحذف السمة «{ $name }». وحيث كانت مستخدمة، تحلّ محلها السمة الافتراضية.
 settings-themes-export = تصدير…
+settings-themes-export-all = تصدير الكل…
 settings-themes-import = استيراد…
 settings-themes-copy-suffix = نسخة
+settings-themes-untitled = سمة بلا عنوان
 settings-themes-json-filter = سمة (JSON)
-settings-themes-imported = استُوردت السمة
-settings-themes-import-failed = تعذّر استيراد هذه السمة
+settings-themes-imported-n = { $n ->
+    [zero] لم تُستورد أي سمة
+    [one] استُوردت سمة واحدة
+    [two] استُوردت سمتان
+    [few] استُوردت { $n } سمات
+    [many] استُوردت { $n } سمة
+   *[other] استُوردت { $n } سمة
+}
+settings-themes-imported-renamed = غُيّر الاسم لأنه مستخدم
+settings-themes-import-notices = لم يُستخدم بعض ما في الملفات
+settings-themes-import-some-failed = لم تُعطِ هذه الملفات أي سمة
+settings-themes-import-unreadable = { $file }: تعذّرت قراءته
+settings-themes-import-not-a-theme = { $file }: ليس ملف سمة
+settings-themes-import-no-themes = { $file }: لا يحتوي على سمة
+settings-themes-import-newer = { $file }: أنشأه إصدار أحدث من التطبيق
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: «{ $key }» ليس لونًا يعرفه هذا الإصدار. لذلك استُبعد.
+settings-themes-notice-unreadable-color = { $theme }: «{ $value }» ليس لونًا ({ $key }). سيحدد التطبيق هذا اللون.
+settings-themes-notice-unknown-appearance = { $theme }: «{ $value }» ليس فاتحًا ولا داكنًا. فحسمت الخلفية الأمر.
+settings-themes-not-saved = تعذّر حفظ مكتبة السمات
 settings-themes-exported = صُدّرت السمة
+settings-themes-exported-n = { $n ->
+    [zero] لم تُصدَّر أي سمة
+    [one] صُدّرت سمة واحدة
+    [two] صُدّرت سمتان
+    [few] صُدّرت { $n } سمات
+    [many] صُدّرت { $n } سمة
+   *[other] صُدّرت { $n } سمة
+}
 settings-themes-export-failed = تعذّر تصدير هذه السمة
-settings-themes-low-contrast = تباين منخفض
-settings-themes-low-contrast-band = التظليل يخفي النص
+settings-themes-export-nothing = لا توجد سمة من سماتك لتصديرها.
+settings-themes-export-not-written = تعذّرت الكتابة في { $path }
 settings-themes-field-name = الاسم
-settings-themes-field-paper = الصفحة
-settings-themes-field-ink = النص
-settings-themes-field-general = الخلفية
-settings-themes-field-widget-text = نص شريط التحكم
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = النوع
+settings-themes-colors-group = الألوان
+settings-themes-colors-hint = اضبط الألوان التي تهمّك. أما الألوان المتروكة على «تلقائي» فيحدّدها التطبيق انطلاقًا مما ضبطته.
+settings-themes-more-colors-group = ألوان إضافية
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = تلقائي
+settings-themes-automatic-tip = دع التطبيق يحدّد هذا اللون انطلاقًا من الألوان الأخرى
+settings-themes-undo-changes = تراجع عن تغييراتي
+settings-themes-undo-changes-tip = أعد السمة كما كانت عند فتحها
+# The twelve colors of a theme.
+settings-themes-color-background = الخلفية
+settings-themes-color-text = النص
+settings-themes-color-accent = لون التمييز
+# The sheet the manuscript is written on.
+settings-themes-color-page = الصفحة
+settings-themes-color-ink = نص المخطوطة
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = التظليل حول المؤشر
+settings-themes-color-panels = اللوحات
+settings-themes-color-fields = الحقول
+settings-themes-color-secondary-text = النص الثانوي
+settings-themes-color-borders = الحدود
+settings-themes-color-link = الروابط
+settings-themes-color-error = الأخطاء
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = نص المخطوطة على الصفحة
+settings-themes-pair-ink-on-caret-band = نص المخطوطة على التظليل حول المؤشر
+settings-themes-pair-text-on-background = النص على الخلفية
+settings-themes-pair-text-on-panels = النص على اللوحات
+settings-themes-pair-text-on-fields = النص في الحقول
+settings-themes-pair-secondary-on-background = النص الثانوي على الخلفية
+settings-themes-pair-secondary-on-panels = النص الثانوي على اللوحات
+settings-themes-pair-secondary-on-fields = النص الثانوي في الحقول
+settings-themes-pair-link-on-background = الروابط على الخلفية
+settings-themes-pair-link-on-page = الروابط على الصفحة
+settings-themes-pair-error-on-background = الأخطاء على الخلفية
+settings-themes-pair-text-on-accent = النص على لون التمييز
+settings-themes-pair-accent-on-background = لون التمييز على الخلفية
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: يصعب قراءته. التباين { $ratio }، وتباين { $required } أو أكثر يُقرأ بارتياح.
+settings-themes-fix = إصلاح
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = انقل «{ $color }» إلى أقرب لون يُقرأ جيدًا
+settings-themes-mismatch-light = ضُبطت هذه السمة على أنها فاتحة، لكن خلفيتها داكنة. ستبدو أشرطة التمرير وبعض التفاصيل الأخرى في غير مكانها.
+settings-themes-mismatch-dark = ضُبطت هذه السمة على أنها داكنة، لكن خلفيتها فاتحة. ستبدو أشرطة التمرير وبعض التفاصيل الأخرى في غير مكانها.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = تظهر معدّلة لأن الواجهة لا تُقرأ بغير ذلك: { $colors }
+settings-themes-preview-group = معاينة
+settings-themes-preview-interface = الواجهة
+settings-themes-preview-distraction-free = وضع بلا تشتيت
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = كان المطر قد توقف حين بلغت الميناء.
+settings-themes-preview-prose-caret = هذه هي الجملة التي تُكتب الآن.
 statusbar-focus-settings = إعدادات وضع بلا تشتيت
 statusbar-focus-no-text = وضع بلا تشتيت. لا يوجد هنا نص للكتابة فيه.
 statusbar-focus-manage-themes = إدارة السمات…
@@ -5306,6 +5419,7 @@ help-topic-goals-and-pace = الأهداف والوتيرة
 help-topic-pictures = الصور والمعرض
 help-topic-resources = ملفات وروابط لأبحاثك
 help-topic-scratchpad = ملاحظات خاصة بجانب كل عنصر
+help-topic-themes = السمات وألوانك الخاصة
 help-topic-comments = التعليقات
 help-topic-round-trip = إرسال كتابك إلى قارئ
 help-topic-export = التصدير

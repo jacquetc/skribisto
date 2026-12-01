@@ -281,7 +281,7 @@ settings-desc-notes = Skład notatek, niezależny od rękopisu.
 settings-desc-scratchpad = Skład brudnopisu, niezależny od notatek.
 settings-desc-corkboard = Rozmiar kart, co pokazuje karta i jak tablica je rozmieszcza.
 settings-desc-distraction-free = Typografia, szerokość kolumny i pasek sterowania podczas pisania na pełnym ekranie.
-settings-desc-distraction-free-themes = Biblioteka motywów do pisania na pełnym ekranie: wbudowane i własne.
+settings-desc-themes = Biblioteka motywów: wbudowane i własne, dla całej aplikacji i dla trybu bez rozpraszania.
 settings-desc-page-layout = Szerokość tekstu, wcięcie według poziomu oraz położenie streszczenia i mott.
 settings-desc-focus = Przewijanie jak w maszynie do pisania, podświetlenie wokół kursora i przygaszanie reszty tekstu.
 settings-desc-images-files = Co dzieje się z dużymi wstawionymi obrazami i dużymi dołączonymi plikami.
@@ -365,6 +365,11 @@ settings-distraction-free-chrome-hint = Przycisk „Wyjdź” zostaje zawsze, ni
 settings-field-app-theme = Motyw
 settings-theme-light = Jasny
 settings-theme-dark = Ciemny
+settings-theme-system = Systemowy
+settings-field-light-theme = Jasny motyw
+settings-field-dark-theme = Ciemny motyw
+settings-manage-themes = Zarządzaj motywami…
+settings-hint-theme-slots = Przy ustawieniu „Systemowy” aplikacja używa jasnego motywu, gdy pulpit jest jasny, a ciemnego, gdy jest ciemny.
 settings-field-text-scale = Rozmiar tekstu interfejsu
 settings-group-text-rendering = Tekst na ekranie
 settings-text-contrast = Kontrast tekstu
@@ -3800,32 +3805,131 @@ go-to-results = Wyniki: { $count }. Pierwszy: { $first }
 go-to-row = { $name }, { $kind }, { $position } z { $total }
 menu-go-to = Przejdź &do…
 
-settings-page-distraction-free-themes = Motywy trybu bez rozpraszania
-settings-themes-builtin = Motywy wbudowane
+# ── Themes (Settings ▸ Appearance & Behaviour ▸ Themes) ──
+# One library of themes, for the whole interface and for distraction-free mode.
+settings-page-themes = Motywy
+settings-themes-description = Motyw nadaje kolory całej aplikacji, a także trybowi bez rozpraszania. Zduplikuj motyw, aby stworzyć własny, a potem wybierz, gdzie ma być używany, przyciskiem „Użyj jako…”.
+settings-themes-filter = Filtruj motywy
+settings-themes-count = { $n ->
+    [one] 1 motyw
+    [few] { $n } motywy
+    [many] { $n } motywów
+   *[other] { $n } motywu
+}
+# Shown when lines of the library file are damaged. Nothing is deleted.
+settings-themes-damaged = { $n ->
+    [one] Nie można odczytać jednego motywu z pliku biblioteki. Pozostaje w pliku bez zmian.
+    [few] Nie można odczytać { $n } motywów z pliku biblioteki. Pozostają w pliku bez zmian.
+    [many] Nie można odczytać { $n } motywów z pliku biblioteki. Pozostają w pliku bez zmian.
+   *[other] Nie można odczytać { $n } motywów z pliku biblioteki. Pozostają w pliku bez zmian.
+}
 settings-themes-builtin-badge = Wbudowany
-settings-themes-user = Moje motywy
+settings-themes-builtin-hint = Motywu wbudowanego nie można zmienić. Zduplikuj go, aby stworzyć własny.
 settings-themes-editor-group = Edytuj motyw
-settings-themes-editor-empty = Wybierz motyw w sekcji „Moje motywy”, aby go edytować.
-settings-themes-use = Użyj
+settings-themes-editor-pick = Wybierz motyw na liście, aby zobaczyć go tutaj.
+# A button opening a short menu: the light theme, the dark theme, distraction-free mode.
+settings-themes-use-for = Użyj jako…
+settings-themes-use-light = Jasny motyw
+settings-themes-use-dark = Ciemny motyw
+settings-themes-use-distraction-free = Tryb bez rozpraszania
+# Second line of a theme's row, after "Light" or "Dark", saying where it is in use.
+settings-themes-used-light = używany jako jasny motyw
+settings-themes-used-dark = używany jako ciemny motyw
+settings-themes-used-distraction-free = używany w trybie bez rozpraszania
 settings-themes-duplicate = Duplikuj
-settings-themes-edit = Edytuj
 settings-themes-delete = Usuń
+settings-themes-delete-title = Usunąć ten motyw?
+settings-themes-delete-body = Motyw „{ $name }” zostanie usunięty. Tam, gdzie był używany, zastąpi go motyw domyślny.
 settings-themes-export = Eksportuj…
+settings-themes-export-all = Eksportuj wszystkie…
 settings-themes-import = Importuj…
 settings-themes-copy-suffix = kopia
+settings-themes-untitled = Motyw bez nazwy
 settings-themes-json-filter = Motyw (JSON)
-settings-themes-imported = Zaimportowano motyw
-settings-themes-import-failed = Nie można zaimportować tego motywu
+settings-themes-imported-n = { $n ->
+    [one] Zaimportowano 1 motyw
+    [few] Zaimportowano { $n } motywy
+    [many] Zaimportowano { $n } motywów
+   *[other] Zaimportowano { $n } motywu
+}
+settings-themes-imported-renamed = Zmieniono nazwę, bo ta była zajęta
+settings-themes-import-notices = Część tego, co zawierały pliki, nie została użyta
+settings-themes-import-some-failed = Z tych plików nie wczytano żadnego motywu
+settings-themes-import-unreadable = { $file }: nie można odczytać
+settings-themes-import-not-a-theme = { $file }: to nie jest plik motywu
+settings-themes-import-no-themes = { $file }: nie zawiera motywów
+settings-themes-import-newer = { $file }: utworzony w nowszej wersji aplikacji
+# $key is the name of a color as written in the file, for instance "panels".
+settings-themes-notice-unknown-color = { $theme }: „{ $key }” to kolor nieznany tej wersji. Pominięto go.
+settings-themes-notice-unreadable-color = { $theme }: „{ $value }” nie jest kolorem ({ $key }). Ten kolor dobierze aplikacja.
+settings-themes-notice-unknown-appearance = { $theme }: „{ $value }” nie oznacza ani jasnego, ani ciemnego. Rozstrzygnęło tło.
+settings-themes-not-saved = Nie można zapisać biblioteki motywów
 settings-themes-exported = Wyeksportowano motyw
+settings-themes-exported-n = { $n ->
+    [one] Wyeksportowano 1 motyw
+    [few] Wyeksportowano { $n } motywy
+    [many] Wyeksportowano { $n } motywów
+   *[other] Wyeksportowano { $n } motywu
+}
 settings-themes-export-failed = Nie można wyeksportować tego motywu
-settings-themes-low-contrast = niski kontrast
-settings-themes-low-contrast-band = podświetlenie zasłania tekst
+settings-themes-export-nothing = Nie masz żadnego własnego motywu do wyeksportowania.
+settings-themes-export-not-written = Nie można zapisać pliku { $path }
 settings-themes-field-name = Nazwa
-settings-themes-field-paper = Strona
-settings-themes-field-ink = Tekst
-settings-themes-field-general = Tło
-settings-themes-field-widget-text = Tekst paska sterowania
+# Whether the theme is a light one or a dark one. The choices are "Light" and "Dark".
+settings-themes-field-appearance = Rodzaj
+settings-themes-colors-group = Kolory
+settings-themes-colors-hint = Ustaw kolory, na których Ci zależy. Każdy kolor ustawiony na Automatyczny aplikacja dobierze na podstawie wybranych przez Ciebie.
+settings-themes-more-colors-group = Więcej kolorów
+# A button beside each color: hand the color back to the app to work out.
+settings-themes-automatic = Automatyczny
+settings-themes-automatic-tip = Niech aplikacja dobierze ten kolor na podstawie pozostałych
+settings-themes-undo-changes = Cofnij moje zmiany
+settings-themes-undo-changes-tip = Przywróć motyw do stanu z chwili otwarcia
+# The twelve colors of a theme.
+settings-themes-color-background = Tło
+settings-themes-color-text = Tekst
+settings-themes-color-accent = Kolor akcentu
+# The sheet the manuscript is written on.
+settings-themes-color-page = Strona
+settings-themes-color-ink = Tekst rękopisu
+# The shading drawn around the caret: the sentence or paragraph being written,
+# per Editor ▸ "Highlight around the caret".
 settings-themes-field-caret-band = Podświetlenie wokół kursora
+settings-themes-color-panels = Panele
+settings-themes-color-fields = Pola
+settings-themes-color-secondary-text = Tekst pomocniczy
+settings-themes-color-borders = Obramowania
+settings-themes-color-link = Odnośniki
+settings-themes-color-error = Błędy
+# What is read on what, in a warning about two colors too close to each other.
+settings-themes-pair-ink-on-page = Tekst rękopisu na stronie
+settings-themes-pair-ink-on-caret-band = Tekst rękopisu na podświetleniu wokół kursora
+settings-themes-pair-text-on-background = Tekst na tle
+settings-themes-pair-text-on-panels = Tekst na panelach
+settings-themes-pair-text-on-fields = Tekst w polach
+settings-themes-pair-secondary-on-background = Tekst pomocniczy na tle
+settings-themes-pair-secondary-on-panels = Tekst pomocniczy na panelach
+settings-themes-pair-secondary-on-fields = Tekst pomocniczy w polach
+settings-themes-pair-link-on-background = Odnośniki na tle
+settings-themes-pair-link-on-page = Odnośniki na stronie
+settings-themes-pair-error-on-background = Błędy na tle
+settings-themes-pair-text-on-accent = Tekst na kolorze akcentu
+settings-themes-pair-accent-on-background = Kolor akcentu na tle
+# $pair is one of the lines above. $ratio and $required are contrast ratios such as 3.2 and 4.5.
+settings-themes-low-contrast-pair = { $pair }: trudno to czytać. Kontrast wynosi { $ratio }, a od { $required } czyta się wygodnie.
+settings-themes-fix = Popraw
+# $color is the name of one of the twelve colors.
+settings-themes-fix-tip = Przesuń „{ $color }” do najbliższego koloru, który dobrze się czyta
+settings-themes-mismatch-light = Ten motyw jest ustawiony jako jasny, ale jego tło jest ciemne. Paski przewijania i inne szczegóły będą wyglądać nie na miejscu.
+settings-themes-mismatch-dark = Ten motyw jest ustawiony jako ciemny, ale jego tło jest jasne. Paski przewijania i inne szczegóły będą wyglądać nie na miejscu.
+# $colors is a list of color names. The app refuses interface text nobody could read.
+settings-themes-floored = Pokazano z korektą, bo inaczej interfejsu nie dałoby się czytać: { $colors }
+settings-themes-preview-group = Podgląd
+settings-themes-preview-interface = Interfejs
+settings-themes-preview-distraction-free = Tryb bez rozpraszania
+# Two sample sentences of a novel, shown on the page in the preview.
+settings-themes-preview-prose = Deszcz przestał padać, zanim dotarła do portu.
+settings-themes-preview-prose-caret = To jest zdanie, które właśnie powstaje.
 
 statusbar-focus-settings = Ustawienia trybu bez rozpraszania
 statusbar-focus-no-text = Tryb bez rozpraszania. Nie ma tu tekstu, w którym można pisać.
@@ -4694,6 +4798,7 @@ help-topic-goals-and-pace = Cele i tempo
 help-topic-pictures = Obrazy i galeria
 help-topic-resources = Pliki i odnośniki do Twoich badań
 help-topic-scratchpad = Prywatne notatki obok każdego elementu
+help-topic-themes = Motywy i własne kolory
 help-topic-comments = Komentarze
 help-topic-round-trip = Wysyłanie książki do czytelnika
 help-topic-export = Eksportowanie

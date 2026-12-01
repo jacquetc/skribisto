@@ -99,12 +99,13 @@ use teksilo::core::signal::Signal;
 use skribisto_model::mentions::DiscoverableEntity;
 
 use crate::margin_lane::subject::hits;
+use crate::shared::page::doc_color;
 
 /// The format every marked name is drawn in.
 ///
 /// `DocColor` and the theme's `Color` are different types with different component
-/// ranges (0..255 against 0..1), the same conversion the find banner's own
-/// `highlight_of` makes.
+/// ranges (0..255 against 0..1): [`page::doc_color`](crate::shared::page::doc_color)
+/// crosses between them, as it does for the find banner.
 pub fn subject_format(color: ThemeColor) -> HighlightFormat {
     HighlightFormat {
         // Light enough that the prose reads through it and heavy enough to find from
@@ -114,13 +115,6 @@ pub fn subject_format(color: ThemeColor) -> HighlightFormat {
         background_color: Some(doc_color(color.with_alpha(0.22))),
         ..Default::default()
     }
-}
-
-/// The theme's `Color` (components 0..1) as a document highlight colour (0..255) — the
-/// same conversion the find banner's own `highlight_of` makes.
-fn doc_color(c: ThemeColor) -> teksilo::text_document::Color {
-    let to_u8 = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    teksilo::text_document::Color::rgba(to_u8(c.r()), to_u8(c.g()), to_u8(c.b()), to_u8(c.a()))
 }
 
 /// **The one mention the reader is standing on**, drawn to be findable on a page where

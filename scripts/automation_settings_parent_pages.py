@@ -382,7 +382,7 @@ shots.append(s.shot(os.path.join(fixture.SCRATCH, "settings-parent-editor.png"))
 print("== 2. the Typography group's own page, followed from the section's ==")
 follow_link("Typography")
 require_links(
-    ["Scene", "Synopsis", "Notes", "Corkboard", "Distraction-free", "Distraction-free themes"],
+    ["Scene", "Synopsis", "Notes", "Corkboard", "Distraction-free"],
     "Typography group page",
 )
 if not row_is_selected("Typography"):
@@ -436,7 +436,7 @@ shots.append(s.shot(os.path.join(fixture.SCRATCH, "settings-parent-work.png")))
 # inside.
 print("== 5. every other section's page ==")
 for section, children in [
-    ("Appearance & Behavior", ["Appearance", "Notifications", "Tabs & views"]),
+    ("Appearance & Behavior", ["Appearance", "Themes", "Notifications", "Tabs & views"]),
     ("Spelling", ["Spell-checking", "Dictionaries"]),
     ("Backup & Sync", ["Autosave", "Backup defaults"]),
     ("Compile & Export", ["Export Formats", "Paratext Structures"]),

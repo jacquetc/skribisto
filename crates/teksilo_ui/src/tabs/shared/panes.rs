@@ -153,7 +153,10 @@ fn epigraph_section(tab: &ContentTab, before: f32, after: f32) -> Option<impl Wi
         });
     let disclosure = crate::widgets::tip::RichTip::new(
         crate::tooltip_registry::CONCEPT_EPIGRAPH,
-        Accordion::new(tr!(epigraph()), tab.epigraph_expanded.clone()).content(body),
+        // Its title is written on the page, every pane that shows an epigraph being one.
+        Accordion::new(tr!(epigraph()), tab.epigraph_expanded.clone())
+            .title_color(crate::shared::page::INK)
+            .content(body),
     );
     Some(VisibleWhen::new(
         tab.visible_epigraph.clone(),
@@ -575,7 +578,7 @@ pub fn folder_own_pane(tab: &ContentTab) -> Box<dyn Widget> {
             .child(
                 GroupHeader::new(tr!(synopsis()))
                     .style(TextStyleRole::SmallBold)
-                    .color(TextRole::Secondary),
+                    .color(crate::shared::page::PAGE_CAPTION),
             )
             .child({
                 let editor = synopsis_column(
@@ -832,7 +835,7 @@ pub fn heading(tab: &ContentTab) -> Box<dyn Widget> {
             .child(
                 GroupHeader::new(tr!(synopsis()))
                     .style(TextStyleRole::SmallBold)
-                    .color(TextRole::Secondary),
+                    .color(crate::shared::page::PAGE_CAPTION),
             )
             .child({
                 let editor = synopsis_column(
@@ -890,7 +893,7 @@ pub fn placeholder(tab: &ContentTab) -> Box<dyn Widget> {
         teksu!(
             Center {
                 child: TextWidget::new(tr!(no_content())) {
-                    color: TextRole::Secondary
+                    color: crate::shared::page::PAGE_CAPTION
                 }
             }
         ),
@@ -919,6 +922,7 @@ pub fn folder_synopsis_with_resources(tab: &ContentTab) -> Box<dyn Widget> {
             Box::new(folder_synopsis_body(
                 tab,
                 segment_will_show(tab, segments::SEG_OWN),
+                crate::shared::page::PAGE_CAPTION,
             )) as Box<dyn Widget>,
         ),
         (
@@ -939,7 +943,13 @@ pub fn folder_synopsis_with_resources(tab: &ContentTab) -> Box<dyn Widget> {
 /// The synopsis page itself, without the tab backdrop: one segment of a folder's bar
 /// ([`folder_synopsis_with_overview`], [`folder_synopsis_with_resources`]), whose
 /// wrapper owns the backdrop for the bar and its pages.
-fn folder_synopsis_body(tab: &ContentTab, will_show: bool) -> impl Widget {
+///
+/// `caption` is the colour of the "Synopsis" heading, which the caller picks because
+/// the segment decides what it sits on: a plain folder's own page is the page
+/// ([`crate::shared::page::PAGE_CAPTION`]), while a notes folder's Notes segment is an
+/// interface surface (`segments::is_manuscript_segment`) and keeps the interface's
+/// secondary text.
+fn folder_synopsis_body(tab: &ContentTab, will_show: bool, caption: TextRole) -> impl Widget {
     let (area, port, page) = writing_page_scroll(tab, will_show);
     // One token for this page: the editors below and the lane beside them are the
     // same surface, and nothing else may answer for it. See
@@ -952,7 +962,7 @@ fn folder_synopsis_body(tab: &ContentTab, will_show: bool) -> impl Widget {
             .child(
                 GroupHeader::new(tr!(synopsis()))
                     .style(TextStyleRole::SmallBold)
-                    .color(TextRole::Secondary),
+                    .color(caption),
             )
             .child({
                 let editor = synopsis_column(
@@ -1036,6 +1046,7 @@ pub fn folder_synopsis_with_overview(tab: &ContentTab) -> Box<dyn Widget> {
         Box::new(folder_synopsis_body(
             tab,
             segment_will_show(tab, segments::SEG_NOTES),
+            TextRole::Secondary,
         )) as Box<dyn Widget>,
     )];
     // **A notes folder only.** This function is also `Folder/Paratext`'s body (see
@@ -1299,6 +1310,7 @@ fn subtitle_tag_dots(tab: &ContentTab) -> impl Widget {
                 crate::tags::tag_chip::MAX_VISIBLE_EDITOR,
             )
             .reachable_when_empty()
+            .on_page()
             .with_palette(tab.tags()),
         )
         .child(Expand::horizontal().child(Spacer::new()))

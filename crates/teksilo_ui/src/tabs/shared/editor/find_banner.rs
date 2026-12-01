@@ -4,8 +4,8 @@
 //! Find and replace inside one editor — the banner over the writing column.
 //!
 //! Distinct from the project-wide search dock: this one is scoped to the open
-//! document, keeps the caret, and paints its matches through the same highlight
-//! the caret band uses ([`highlight_of`]).
+//! document, keeps the caret, and paints its matches in the formats the search
+//! preview uses too ([`find_formats`](crate::shared::page::find_formats)).
 
 use super::*;
 
@@ -18,27 +18,6 @@ const REPLACE_FIELD_MIN_WIDTH: f32 = 120.0;
 /// The narrowest the Preserve-case checkbox gets: its box's own 24 px hit area, so
 /// the box itself is never cut and only the label gives way.
 const PRESERVE_CASE_MIN_WIDTH: f32 = 24.0;
-
-/// A highlight format from a background `SurfaceRole` and an optional foreground
-/// `TextRole` — so highlighted text keeps its contrast (a strong current-match
-/// background needs an on-that-surface text colour, or the glyphs disappear into
-/// it). Theme colours are f32 components (0..1); document highlight colours are
-/// `u8` (0..255). Shared with the search preview's find-highlight session.
-pub(crate) fn highlight_of(
-    bg: SurfaceRole,
-    fg: Option<TextRole>,
-    colors: &teksilo::tokens::ColorTokens,
-) -> HighlightFormat {
-    let to_u8 = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    let to_doc = |c: teksilo::tokens::Color| {
-        DocColor::rgba(to_u8(c.r()), to_u8(c.g()), to_u8(c.b()), to_u8(c.a()))
-    };
-    HighlightFormat {
-        background_color: Some(to_doc(bg.resolve(colors))),
-        foreground_color: fg.map(|role| to_doc(role.resolve(colors))),
-        ..Default::default()
-    }
-}
 
 /// Shift+Enter in a find-bar field: back to the previous match.
 ///
@@ -108,10 +87,13 @@ impl Widget for FindBanner {
         // current match in the accent colour with on-accent text (a solid, legible
         // highlight), the rest in a subtle accent tint that keeps the normal text
         // colour. Both paint-only, so they stay out of the accessibility tree.
-        let colors = &ctx.theme().colors;
-        let current = highlight_of(SurfaceRole::Accent, Some(TextRole::OnAccent), colors);
-        let other = highlight_of(SurfaceRole::AccentSubtle, None, colors);
-        self.find.ensure_session(current, other);
+        // Again on every theme change: a layer keeps the colours it was made with,
+        // and a theme change repaints without rebuilding this banner.
+        let find = self.find.clone();
+        crate::shared::page::on_theme_colors(ctx, move |colors| {
+            let (current, other) = crate::shared::page::find_formats(colors);
+            find.ensure_session(current, other);
+        });
 
         // Reactive layer: re-run the query when it or the match options change,
         // and re-derive once per frame if an edit moved the matched offsets.

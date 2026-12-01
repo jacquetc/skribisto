@@ -40,9 +40,15 @@ pub(in crate::app) fn install(
     spell: &SpellcheckService,
     dictionaries: &DictionariesViewModel,
 ) {
-    // Squiggle colour from the theme's error role (re-attaches only on a real change, e.g. a
-    // light/dark switch).
-    docs.set_squiggle_color(spell_underline_color(ctx.theme().colors.text_error));
+    // Squiggle colour from the theme's error role, now and on every theme change: a theme
+    // change repaints without rebuilding `App`, so a colour read once here stayed the old
+    // theme's. Re-attaches only on a real change of colour.
+    {
+        let docs = docs.clone();
+        crate::shared::page::on_theme_colors(ctx, move |colors| {
+            docs.set_squiggle_color(spell_underline_color(colors.text_error));
+        });
+    }
 
     // A dictionary installed or removed → drop the engine's per-id cache (so a cached miss
     // can't hide a fresh install, nor a cached `Arc` keep a removed dictionary alive), then

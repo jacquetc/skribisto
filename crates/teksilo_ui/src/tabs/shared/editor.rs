@@ -16,7 +16,6 @@ use teksilo::core::widget_builder::HandlerSet;
 use teksilo::prelude::*;
 use teksilo::text::EditorTypographyDefaults;
 use teksilo::text_document::TextDocument;
-use teksilo::text_document::{Color as DocColor, HighlightFormat};
 use teksilo::tokens::{BorderRole, CornerRadius, SurfaceRole};
 use teksilo::widgets::SplitterModel;
 use teksilo::widgets::rich_text::{EditCommandKind, EditorHandle, RichTextEditor, ScrollPolicy};
@@ -36,7 +35,6 @@ mod scroll_sync;
 mod synopsis;
 
 pub(crate) use bound_editor::wire_spell;
-pub(crate) use find_banner::highlight_of;
 pub use page_caret::{PageCaret, PageTail};
 pub use scroll_sync::{PROSE_MIN_WIDTH, side_synopsis_editor};
 pub(crate) use scroll_sync::{
@@ -1422,7 +1420,8 @@ pub fn writing_section(
         .child(
             GroupHeader::new(tr!(text_heading()))
                 .style(TextStyleRole::SmallBold)
-                .color(TextRole::Secondary),
+                // Written straight on the page, above the prose.
+                .color(crate::shared::page::PAGE_CAPTION),
         )
         .child(writing_column(
             doc,
@@ -1463,7 +1462,11 @@ pub fn writing_section(
 /// combinations paints its background — so the distraction-free surface can ask
 /// for `Transparent` and paint its own page underneath, without a second
 /// renderer and without any per-combination branching.
-pub fn tab_backdrop(background: SurfaceRole, body: impl Widget + 'static) -> Box<dyn Widget> {
+pub fn tab_backdrop(
+    background: impl Into<teksilo::core::color_prop::ColorProp>,
+    body: impl Widget + 'static,
+) -> Box<dyn Widget> {
+    let background = background.into();
     Box::new(teksu!(
         Panel {
             background: background
@@ -1660,16 +1663,16 @@ impl RichTextEditorStyle for WritingEditorStyle {
             };
         }
         // Honour an app-supplied fill (`RichTextEditor::background`) the way the
-        // framework's own recipe style does, defaulting to the writing surface.
+        // framework's own recipe style does, defaulting to the page.
         // Without this the Side synopsis could not sit flush on its pane: this rect
         // covers the whole padded viewport, so a caller that drops the outer box
-        // would still get a Content slab where the dock chrome should be.
+        // would still get a page slab where the dock chrome should be.
         let bg = ctx.add(
             RectWidget::new()
                 .background(
                     cfg.background
                         .clone()
-                        .unwrap_or_else(|| SurfaceRole::Content.into()),
+                        .unwrap_or_else(|| crate::shared::page::PAGE.into()),
                 )
                 .border_color(BorderRole::Default)
                 .border_width(0.0)

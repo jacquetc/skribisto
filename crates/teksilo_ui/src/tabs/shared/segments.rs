@@ -50,6 +50,21 @@ use frontend::common::entities::BinderItemSubRole;
 
 use crate::tabs::ContentTab;
 
+/// Whether a segment shows the manuscript's own text, and so is painted on the
+/// page ([`crate::shared::page::PAGE`]). Every other segment is a view *about*
+/// the manuscript (a table, a board, a chart, a list) built of interface
+/// widgets, and sits on the interface's own surface: a theme whose page is a
+/// colour of its own would otherwise put the interface's text on a sheet it was
+/// never checked against.
+///
+/// A segment an extension contributes is interface, like the app's own tables.
+pub fn is_manuscript_segment(id: &str) -> bool {
+    matches!(
+        id,
+        SEG_OWN | SEG_MANUSCRIPT | SEG_SYNOPSIS | SEG_NOTE_OWN | SEG_NOTE_IN_PROSE
+    )
+}
+
 /// The container's own page — its title, subtitle and synopsis.
 pub const SEG_OWN: &str = "own";
 /// The manuscript stream (Full Book / Full Part / Full Chapter).

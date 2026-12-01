@@ -73,6 +73,8 @@ pub mod list_naming;
 /// `mod`) because those view-models live across many feature directories
 /// rather than as descendants of this module.
 pub(crate) mod long_op;
+// The page and its ink: the one place that says which tokens the manuscript sits on.
+pub mod page;
 mod progress_recorder;
 /// The progress toasts' `NN % · phase` body: the backend's phase codes
 /// translated, everything else shown as data. `pub(crate)` for the same reason

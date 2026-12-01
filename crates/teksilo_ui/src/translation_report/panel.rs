@@ -287,7 +287,11 @@ fn report_column(vm: &TranslationReportViewModel) -> impl Widget + 'static {
     .on_select(move |k, _ctx| kind_vm.choose_kind(*k));
 
     let explain_vm = vm.clone();
+    // Two form fields, not manuscript: interface text on the fields' colour. Left
+    // to itself an editor paints the page's ink, which a theme may set for a page
+    // of another colour than these fields.
     let explanation = RichTextEditor::editor(vm.explanation())
+        .text_color(TextRole::Primary)
         .label(tr!(translation_report_explain()))
         .tab_key(TabKey::MoveFocus)
         .min_lines(2)
@@ -296,6 +300,7 @@ fn report_column(vm: &TranslationReportViewModel) -> impl Widget + 'static {
 
     let suggest_vm = vm.clone();
     let suggestion = RichTextEditor::editor(vm.suggestion())
+        .text_color(TextRole::Primary)
         .label(tr!(translation_report_suggestion()))
         .tab_key(TabKey::MoveFocus)
         .min_lines(3)

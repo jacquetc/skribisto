@@ -87,9 +87,8 @@ use crate::{
     SYNOPSIS_PANE_KEY, SYNOPSIS_PARA_SPACING_AFTER_DEFAULT, SYNOPSIS_PARA_SPACING_AFTER_KEY,
     SYNOPSIS_PARA_SPACING_BEFORE_DEFAULT, SYNOPSIS_PARA_SPACING_BEFORE_KEY, SYNOPSIS_PLACEMENT_KEY,
     SYNOPSIS_SIDE_WIDTH_DEFAULT, SYNOPSIS_SIDE_WIDTH_KEY, SYNOPSIS_SIZE_DEFAULT, SYNOPSIS_SIZE_KEY,
-    TAB_LIMIT_KEY, THEME_MODE_DARK, THEME_MODE_DEFAULT, THEME_MODE_KEY, THEME_MODE_LIGHT,
-    THEME_MODE_SYSTEM, TYPEWRITER_ANCHOR_KEY, TYPEWRITER_DEFAULT, TYPEWRITER_KEY,
-    USER_INITIALS_KEY, USER_NAME_KEY,
+    TAB_LIMIT_KEY, THEME_MODE_DARK, THEME_MODE_DEFAULT, THEME_MODE_KEY, THEME_MODE_SYSTEM,
+    TYPEWRITER_ANCHOR_KEY, TYPEWRITER_DEFAULT, TYPEWRITER_KEY, USER_INITIALS_KEY, USER_NAME_KEY,
 };
 
 /// Which of the writing surfaces a typography bundle dresses.
@@ -467,7 +466,8 @@ pub struct SettingsViewModel {
     distraction_free_width: Signal<f32>,
     /// Which items the distraction-free control strip keeps. Exit is
     /// The id of the distraction-free theme in force. An ordinary setting so
-    /// there is one live handle behind it — see `DistractionFreeThemesViewModel`.
+    /// there is one live handle behind it. It names a theme of the one library
+    /// (`crate::themes`); an id that names nothing falls back to the default.
     distraction_free_theme: Signal<String>,
     distraction_free_title: Signal<bool>,
     distraction_free_word_count: Signal<bool>,
@@ -930,7 +930,7 @@ impl SettingsViewModel {
     /// default: the next launch would hand the desktop a vote the writer never
     /// gave it, and someone who had pinned Dark on a light desktop would come
     /// back to a light one. That is exactly why
-    /// [`crate::startup::theme_for`] reads an absent key as "fall back to
+    /// `ThemesViewModel::launch_theme` reads an absent key as "fall back to
     /// `ui.dark`", and why `cli::persisted_theme_mode` reads the file directly
     /// — an upgrade path that depends on a key staying absent cannot have a
     /// reader that creates it. The Reset gate deliberately reads the *live
@@ -1201,53 +1201,76 @@ impl SettingsViewModel {
 
     // ── business API ──
 
-    /// Switch theme live and persist the choice.
+    /// Choose one of the three theme answers: record it, persist it, and ask
+    /// for it to be put on screen.
     ///
-    /// Records the *mode* as well as the resulting light/dark state: "the writer
-    /// asked for dark" is an answer `ui.dark` alone cannot hold, because a
-    /// writer following a dark desktop stores the same `true`.
-    pub fn set_dark(&self, ctx: &mut EventContext, dark: bool) {
-        self.set_theme_mode(
-            ctx,
-            if dark {
-                THEME_MODE_DARK
-            } else {
-                THEME_MODE_LIGHT
-            },
-        );
-        self.dark.set(dark); // same cached signal → persisted
-    }
-
-    /// Apply one of the three theme answers live, and persist it.
+    /// `"system"` hands the desktop the decision, and keeps handing it over as
+    /// the desktop changes. The two others pin the theme of the library that
+    /// fills the light or the dark slot.
     ///
-    /// `"system"` hands the desktop the decision (and keeps handing it over, as
-    /// the desktop changes) rather than resolving it once here — which is the
-    /// whole difference between this and [`Self::set_dark`], and the reason the
-    /// mode is stored at all.
+    /// Written here, explicitly, and not left to the effect in `App::build`
+    /// that mirrors the live theme into the store: that effect exists only
+    /// where a project window does, so a mode chosen in Settings opened from
+    /// the Launcher used to be forgotten on the next launch.
     ///
-    /// An unrecognised mode is ignored rather than guessed at: the three answers
-    /// are validated at every door the value can come through
+    /// An unrecognised mode is ignored rather than guessed at: the three
+    /// answers are validated at every door the value can come through
     /// (`crate::settings_keys`' spec, `cli::persisted_theme_mode`), so reaching
     /// here with a fourth means a caller invented one.
-    pub fn set_theme_mode(&self, ctx: &mut EventContext, mode: &str) {
-        match mode {
-            THEME_MODE_LIGHT => ctx.set_theme(crate::style::light()),
-            THEME_MODE_DARK => ctx.set_theme(crate::style::dark()),
-            THEME_MODE_SYSTEM => ctx.follow_system_theme(),
-            _ => {
-                eprintln!("settings: ignoring unknown theme mode {mode:?}");
-                return;
-            }
+    pub fn set_theme_mode(&self, themes: &crate::themes::ThemesViewModel, mode: &str) {
+        if !crate::THEME_MODES.contains(&mode) {
+            eprintln!("settings: ignoring unknown theme mode {mode:?}");
+            return;
         }
+        themes.set_mode(mode);
         let persisted = self.theme_mode();
         if persisted.get() != mode {
             persisted.set(mode.to_string());
         }
-        // `dark` is the *resolved* state and is mirrored from the live theme by
-        // `App`'s theme effect, which runs whichever route the change took
-        // (here, or the Settings window's `ThemeSwitcher`). Deliberately not
-        // written here too: under `"system"` this function does not yet know
-        // what the desktop will answer.
+        // `dark` is the *resolved* state. Under the two manual answers it is
+        // known here; under `"system"` only the desktop knows, and the mirror
+        // in `App::build` records what it turned out to be.
+        if mode != THEME_MODE_SYSTEM {
+            let dark = mode == THEME_MODE_DARK;
+            if self.dark.get() != dark {
+                self.dark.set(dark);
+            }
+        }
+        themes.request_apply();
+    }
+
+    /// The id of the theme filling the interface's light or dark slot
+    /// ([`crate::LIGHT_THEME_KEY`], [`crate::DARK_THEME_KEY`]).
+    ///
+    /// Reached on demand like [`Self::theme_mode`], though seeding these two
+    /// does no harm: an absent slot and a slot holding the default id are the
+    /// same theme.
+    pub fn theme_slot(&self, appearance: crate::themes::Appearance) -> Signal<String> {
+        match appearance {
+            crate::themes::Appearance::Light => self.store.signal(
+                crate::LIGHT_THEME_KEY,
+                crate::LIGHT_THEME_DEFAULT.to_string(),
+            ),
+            crate::themes::Appearance::Dark => self
+                .store
+                .signal(crate::DARK_THEME_KEY, crate::DARK_THEME_DEFAULT.to_string()),
+        }
+    }
+
+    /// Fill the interface's light or dark slot with the theme `id`: record
+    /// it, persist it, and ask for it to be put on screen.
+    pub fn set_theme_slot(
+        &self,
+        themes: &crate::themes::ThemesViewModel,
+        appearance: crate::themes::Appearance,
+        id: &str,
+    ) {
+        themes.set_slot(appearance, id);
+        let persisted = self.theme_slot(appearance);
+        if persisted.get() != id {
+            persisted.set(id.to_string());
+        }
+        themes.request_apply();
     }
 
     /// Switch locale live and persist the choice.
@@ -1309,12 +1332,35 @@ impl SettingsViewModel {
 /// back, and then left the Reset button lit on every dark desktop, because the
 /// enable-gate could see the mismatch the reset had just created.
 ///
-/// Neither value is written to the store here. Both are mirrored out of the
-/// live theme and locale by `App`'s own effects — the same route the Settings
-/// window's `ThemeSwitcher` and `LanguageSwitcher` take — so persisting them a
-/// second time here would be a second writer for one fact.
+/// The two theme slots go back to the shipped Light and Dark with it. Their
+/// stored ids are reset rows like any other setting
+/// ([`super::defaults::reset_targets`]); what happens here is the half a
+/// stored id cannot do, telling the library and putting the result on screen.
+///
+/// The mode and the locale are not written to the store here. Both are
+/// mirrored out of the live theme and locale by `App`'s own effects, so
+/// persisting them a second time here would be a second writer for one fact.
 pub(crate) fn reset_appearance(ctx: &mut EventContext) {
-    ctx.follow_system_theme();
+    match ctx.app_state::<crate::themes::ThemesViewModel>().cloned() {
+        Some(themes) => {
+            themes.set_mode(THEME_MODE_SYSTEM);
+            themes.set_slot(crate::themes::Appearance::Light, crate::LIGHT_THEME_DEFAULT);
+            themes.set_slot(crate::themes::Appearance::Dark, crate::DARK_THEME_DEFAULT);
+            themes.apply(ctx);
+            // Written here and not left to the effect in `App::build` that
+            // mirrors the live theme: that effect exists only where a project
+            // window does, and a reset from the Launcher's Settings would be
+            // forgotten at the next launch.
+            if let Some(store) = ctx.app_state::<SettingsStore>().cloned() {
+                let mode = store.signal(THEME_MODE_KEY, THEME_MODE_DEFAULT.to_string());
+                if mode.get() != THEME_MODE_SYSTEM {
+                    mode.set(THEME_MODE_SYSTEM.to_string());
+                }
+            }
+        }
+        // No library registered (a headless tree): the mode alone.
+        None => ctx.follow_system_theme(),
+    }
     // The factory language is "whatever a fresh install on this machine would
     // have picked", not a flat en-US — resetting a French account to English
     // would be restoring somebody else's default.
@@ -1350,7 +1396,7 @@ mod tests {
     /// write `ui.theme_mode = "system"` into every install that predates the
     /// key. The launch after that would hand the desktop a vote nobody gave
     /// it, and a writer who had pinned Dark on a light desktop would come back
-    /// to a light one. The upgrade path in `startup::theme_for` depends on the
+    /// to a light one. The upgrade path in `ThemesViewModel::launch_theme` depends on the
     /// key staying absent until something deliberately writes it, and this is
     /// what keeps it absent.
     #[test]
