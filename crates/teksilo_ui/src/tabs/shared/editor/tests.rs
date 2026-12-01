@@ -1268,3 +1268,63 @@ fn a_bundle_without_an_ink_writes_in_the_manuscript_colour() {
         assert_eq!(prop.resolve(&theme, true), theme.colors.editor_fg);
     }
 }
+
+/// The labels of the rows the text's context menu offers for `handle`, in order,
+/// read off the mounted menu's accessibility tree.
+fn context_menu_labels(handle: &EditorHandle, doc: &TextDocument) -> Vec<String> {
+    let menu = editor_context_menu(
+        handle.clone(),
+        Signal::new(0),
+        None,
+        doc.clone(),
+        None,
+        None,
+        None,
+        None,
+        Vec::new(),
+    );
+    let mut tree = WidgetTree::new();
+    tree.add(menu);
+    tree.layout(SizeProposal::exact(300.0, 600.0));
+    tree.sync_accessibility()
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.label().map(|s| s.replace('&', "")))
+        .collect()
+}
+
+/// **A picture and the Format panel are one right-click away** on a text that takes
+/// writes, after Select all and in a group of their own, and a trashed item's text
+/// (read-only) offers neither, by the same rule Paste follows. A synopsis-kind editor
+/// is a writable editor like any other here: the Document menu's Insert image row is
+/// enabled there, so the context menu agrees.
+#[test]
+fn the_context_menu_offers_a_picture_and_the_format_panel_where_the_text_takes_writes() {
+    use crate::format::FormatSurface;
+    let format = FormatViewModel::new(Rc::new(|| (None, FormatSurface::None)));
+    let typo = test_typo();
+    let (_live_tree, live, live_doc) = mounted_scratchpad(false, &format, &typo, "to do");
+    let (_ro_tree, read_only, ro_doc) = mounted_scratchpad(true, &format, &typo, "to do");
+
+    crate::test_support::with_real_messages(|| {
+        let picture = tr!(image_insert()).resolve_now().replace('&', "");
+        let panel = tr!(shortcut_name_format_show()).resolve_now();
+        let select_all = tr!(menu_select_all()).resolve_now();
+
+        let labels = context_menu_labels(&live, &live_doc);
+        let at = |label: &str| labels.iter().position(|l| l == label);
+        let (Some(sel), Some(pic), Some(pan)) = (at(&select_all), at(&picture), at(&panel)) else {
+            panic!("Select all, the picture row and the panel row must all be there: {labels:?}");
+        };
+        assert!(
+            sel < pic && pic < pan,
+            "the group follows Select all, picture first: {labels:?}"
+        );
+
+        let labels = context_menu_labels(&read_only, &ro_doc);
+        assert!(
+            !labels.contains(&picture) && !labels.contains(&panel),
+            "a read-only text offers neither row: {labels:?}"
+        );
+    });
+}

@@ -1222,6 +1222,22 @@ fn editor_context_menu(
     list = list.separator().item(
         MenuItem::new(tr!(menu_select_all())).on_activate_fn(move |_ctx| select.select_all()),
     );
+    // A picture and the Format panel: the two things a writer looks for here that
+    // the icon strip cannot hold. Both write, so both follow Paste's rule. A picture
+    // goes into synopsis editors too, as the Document menu's row (enabled by the same
+    // `accepts_writes` gate, whatever the editor's kind) allows.
+    if writable {
+        list = list
+            .separator()
+            .item(
+                MenuItem::new(tr!(image_insert()))
+                    .on_activate_fn(|ctx| ctx.send_intent(Intent::new("editor.insert_image"))),
+            )
+            .item(
+                MenuItem::new(tr!(shortcut_name_format_show()))
+                    .on_activate_fn(|ctx| ctx.send_intent(Intent::new("format.show"))),
+            );
+    }
     if let Some(split) = split.filter(|s| writable && s.is_offered()) {
         list = list.separator().item(
             MenuItem::new(tr!(split_scene()))
