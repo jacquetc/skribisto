@@ -34,7 +34,8 @@ impl<F: WriteUoWFactory> CreateOrphanUseCase<F> {
     pub fn execute_multi(&mut self, entities: &[F::Entity]) -> Result<Vec<F::Entity>> {
         let mut uow = self.uow_factory.create();
         uow.begin_transaction()?;
-        let created = uow.create_orphan_multi(entities)?;
+        // Every created row is dated: see `crate::dated`.
+        let created = uow.create_orphan_multi(&crate::dated::dated_now(entities))?;
         uow.commit()?;
         Ok(created)
     }
@@ -70,7 +71,8 @@ impl<F: WriteUoWFactory> UndoableCreateOrphanUseCase<F> {
     pub fn execute_multi(&mut self, entities: &[F::Entity]) -> Result<Vec<F::Entity>> {
         let mut uow = self.uow_factory.create();
         uow.begin_transaction()?;
-        let created = uow.create_orphan_multi(entities)?;
+        // Every created row is dated: see `crate::dated`.
+        let created = uow.create_orphan_multi(&crate::dated::dated_now(entities))?;
         uow.commit()?;
         self.undo_stack.push_back(created.clone());
         self.redo_stack.clear();

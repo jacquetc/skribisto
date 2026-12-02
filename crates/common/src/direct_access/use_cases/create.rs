@@ -53,7 +53,8 @@ impl<F: OwnedWriteUoWFactory> CreateUseCase<F> {
     ) -> Result<Vec<F::Entity>> {
         let mut uow = self.uow_factory.create();
         uow.begin_transaction()?;
-        let created = uow.create_multi(entities, owner_id, index)?;
+        // Every created row is dated: see `crate::dated`.
+        let created = uow.create_multi(&crate::dated::dated_now(entities), owner_id, index)?;
         uow.commit()?;
         Ok(created)
     }
@@ -117,7 +118,8 @@ impl<F: OwnedWriteUoWFactory> UndoableCreateUseCase<F> {
             }
         }
 
-        let created = uow.create_multi(entities, owner_id, index)?;
+        // Every created row is dated: see `crate::dated`.
+        let created = uow.create_multi(&crate::dated::dated_now(entities), owner_id, index)?;
         uow.commit()?;
 
         self.created_entities = created.clone();

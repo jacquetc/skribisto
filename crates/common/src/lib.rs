@@ -12,6 +12,7 @@
 /// reads is inside it.
 pub mod arrival;
 pub mod database;
+pub mod dated;
 pub mod direct_access;
 pub mod entities;
 pub mod error;

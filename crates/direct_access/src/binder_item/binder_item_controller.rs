@@ -389,6 +389,53 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
+    // a created row is dated
+    // -----------------------------------------------------------------------
+
+    /// Every way in dates the row it makes, when the caller did not: the generic create
+    /// use cases do, for every entity (`common::dated`).
+    #[test]
+    fn every_created_item_is_dated_now_when_its_caller_gave_no_date() {
+        let mut ctx = TestContext::new();
+        let owner = create_owner_chain(&mut ctx);
+        let before = chrono::Utc::now();
+        let dto = CreateBinderItemDto::default();
+        let mut made = vec![
+            create_orphan(&ctx.db, &ctx.hub, &mut ctx.undo, None, &dto).unwrap(),
+            create(&ctx.db, &ctx.hub, &mut ctx.undo, None, &dto, owner, -1).unwrap(),
+        ];
+        let two = [dto.clone(), dto.clone()];
+        made.extend(create_orphan_multi(&ctx.db, &ctx.hub, &mut ctx.undo, None, &two).unwrap());
+        made.extend(create_multi(&ctx.db, &ctx.hub, &mut ctx.undo, None, &two, owner, -1).unwrap());
+        assert_eq!(made.len(), 6);
+        for item in made {
+            assert!(item.created_at >= before, "{:?}", item.created_at);
+            assert_eq!(item.updated_at, item.created_at);
+            // What was stored, not only what was answered.
+            let stored = get(&ctx.db, &item.id).unwrap().unwrap();
+            assert_eq!(stored.created_at, item.created_at);
+        }
+    }
+
+    /// A date the caller supplied is the row's: an import's, or a row made again.
+    #[test]
+    fn a_created_item_keeps_the_date_its_caller_gave() {
+        use chrono::TimeZone;
+        let mut ctx = TestContext::new();
+        let then = chrono::Utc
+            .with_ymd_and_hms(2019, 3, 4, 5, 6, 7)
+            .single()
+            .unwrap();
+        let dto = CreateBinderItemDto {
+            created_at: then,
+            ..Default::default()
+        };
+        let made = create_orphan(&ctx.db, &ctx.hub, &mut ctx.undo, None, &dto).unwrap();
+        assert_eq!(made.created_at, then);
+        assert_eq!(made.updated_at, then, "never before it was made");
+    }
+
+    // -----------------------------------------------------------------------
     // get nonexistent
     // -----------------------------------------------------------------------
 
