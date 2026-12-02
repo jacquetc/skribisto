@@ -93,7 +93,8 @@ Une suggestion n’apparaît que si un seul nom correspond à ce que vous avez t
 - Les majuscules comptent, comme partout dans la bible narrative : « nau » ne suggère rien. Les
   accents ne comptent pas, et le nom entre avec ses propres accents.
 - Quand deux noms commencent de la même façon, rien n’apparaît avant que les lettres suivantes
-  les distinguent.
+  les distinguent. Si l’un est le début de l’autre, comme un prénom que vous gardez dans
+  les *Autres noms* du nom complet, le plus court est proposé d’abord.
 - Quand ce que vous avez tapé est déjà un nom entier, rien n’apparaît, même si un nom plus long
   commence de la même façon. Tapez l’espace et la lettre suivante pour obtenir le plus long.
 

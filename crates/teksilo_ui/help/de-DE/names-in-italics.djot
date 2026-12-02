@@ -96,7 +96,8 @@ Ein Vorschlag erscheint nur, wenn genau ein Name zu dem passt, was Sie getippt h
 - Groß- und Kleinschreibung zählen, wie überall in der Geschichtenbibel: „nau“ schlägt nichts
   vor. Akzente zählen nicht, und der Name kommt mit seinen eigenen Akzenten in den Text.
 - Wenn zwei Namen gleich beginnen, erscheint nichts, bis die nächsten Buchstaben sie
-  unterscheiden.
+  unterscheiden. Ist einer der Anfang des anderen, etwa ein Vorname, den Sie beim vollen Namen unter
+  *Auch bekannt als* führen, wird zuerst der kürzere vorgeschlagen.
 - Wenn das Getippte schon ein ganzer Name ist, erscheint nichts, auch wenn ein längerer Name
   gleich beginnt. Tippen Sie das Leerzeichen und den nächsten Buchstaben, um den längeren zu
   bekommen.

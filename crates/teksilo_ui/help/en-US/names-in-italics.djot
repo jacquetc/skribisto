@@ -83,7 +83,9 @@ A suggestion appears only when one name fits what you typed.
   name.
 - Capitals count, as everywhere in the story bible: "nau" suggests nothing. Accents do not, and
   the name goes in with its own accents.
-- When two names begin the same way, nothing appears until the next letters tell them apart.
+- When two names begin the same way, nothing appears until the next letters tell them apart. If one of them is the beginning of the
+  other, such as a first name you list under *Also known as* for the full name, the shorter one is
+  suggested first.
 - When what you typed is already a whole name, nothing appears, even if a longer name begins
   the same way. Type the space and the next letter to get the longer one.
 

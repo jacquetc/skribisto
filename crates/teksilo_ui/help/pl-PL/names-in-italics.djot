@@ -88,7 +88,8 @@ Podpowiedź pojawia się tylko wtedy, gdy do tego, co wpisałeś, pasuje jedna n
 - Wielkie litery się liczą, jak wszędzie w biblii opowieści: „nau” niczego nie podpowiada.
   Znaki diakrytyczne się nie liczą, a nazwa trafia do tekstu z własnymi znakami.
 - Gdy dwie nazwy zaczynają się tak samo, nic się nie pojawia, dopóki kolejne litery ich nie
-  rozróżnią.
+  rozróżnią. Jeśli jedna jest początkiem drugiej, na przykład imię zapisane w polu
+  *Inne nazwy* pełnego imienia i nazwiska, najpierw podpowiadana jest krótsza.
 - Gdy to, co wpisałeś, jest już całą nazwą, nic się nie pojawia, nawet jeśli dłuższa nazwa
   zaczyna się tak samo. Wpisz spację i następną literę, aby dostać dłuższą.
 

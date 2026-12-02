@@ -133,6 +133,39 @@ fn two_names_sharing_the_prefix_suggest_nothing() {
     assert_eq!(at("and then Mariu").map(|s| s.remainder), Some("s".into()));
 }
 
+/// A name and a longer one that begins with it, such as a first name kept as an alias of
+/// the full name: they agree on what comes next, so the shorter is suggested. Written, it
+/// is a whole name and nothing more is offered until the writer types on.
+#[test]
+fn names_that_begin_with_the_shortest_suggest_the_shortest() {
+    let elise = NameSuggestions::new(
+        &[
+            entity(1, "Elise Laroche", &["Elise"]),
+            entity(2, "Eliott", &[]),
+        ],
+        &HashSet::new(),
+    );
+    let at = |before: &str| {
+        elise
+            .suggest(before, FoldLocale::default())
+            .map(|s| (s.name, s.remainder))
+    };
+    assert_eq!(at("and then Eli"), None, "Eliott parts ways with Elise");
+    assert_eq!(
+        at("and then Elis"),
+        Some(("Elise".into(), "e".into())),
+        "both names left begin with Elise"
+    );
+    assert_eq!(at("and then Elise"), None, "a whole name");
+    assert_eq!(at("and then Elise "), None);
+    assert_eq!(
+        at("and then Elise L"),
+        Some(("Elise Laroche".into(), "aroche".into()))
+    );
+    // Two entries, no alias: the shorter title is suggested the same way.
+    assert_eq!(rest("she called Gra"), Some("ce".to_string()));
+}
+
 /// The same spelling in two entries is one name, not two candidates.
 #[test]
 fn one_spelling_in_two_entries_is_one_name() {

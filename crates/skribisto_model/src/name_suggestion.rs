@@ -31,8 +31,9 @@
 //!   count). It may span words: "Millennium Fa" suggests "lcon". The longest prefix that
 //!   some name extends is the one that counts, as the longest name wins in the scan.
 //! - **Exactly one** name (titles and aliases, each distinct spelling once) strictly
-//!   extends it. Two names sharing the prefix give nothing until the next letters tell
-//!   them apart. No dictionary is at hand to say "The" is a word, so a unique candidate is
+//!   extends it, or several that all begin with the shortest of them, which is then the
+//!   one suggested: "Elise Laroche" with its alias "Elise" suggests "se" for "Eli". Two
+//!   names that part ways give nothing until the next letters tell them apart. No dictionary is at hand to say "The" is a word, so a unique candidate is
 //!   the first line of defence against suggesting "dora" for every "The".
 //! - The prefix is not itself a complete name, with or without the space just typed.
 //!   "Grace" and "Grace " suggest nothing even when "Grace Kelly" exists: the writer may
@@ -230,8 +231,8 @@ impl NameSuggestions {
             // The prefix without the space just typed, which may be a whole name.
             let word = prefix.trim_end();
             let mut complete = false;
-            let mut found: Option<(usize, usize)> = None;
-            let mut several = false;
+            // Every name that extends the prefix: (index, chars of the name matched).
+            let mut extending: Vec<(usize, usize)> = Vec::new();
             for (index, folded) in names.iter().enumerate() {
                 let name_len = self.candidates[index].name.chars().count();
                 let starts = |needle: &str| {
@@ -251,23 +252,17 @@ impl NameSuggestions {
                     complete = true;
                     break;
                 }
-                if found.is_some() {
-                    several = true;
-                } else {
-                    found = Some((index, m.char_len));
-                }
+                extending.push((index, m.char_len));
             }
             if complete {
                 // The writer may be done: a longer name is offered once they type on.
                 return None;
             }
-            let Some((index, matched)) = found else {
+            if extending.is_empty() {
                 // No name starts this way: perhaps one starts at a later word.
                 continue;
-            };
-            if several {
-                return None;
             }
+            let (index, matched) = self.the_one_to_suggest(&extending, names)?;
             let head: String = chars[..start].iter().collect();
             let needed = if starts_sentence(&head) {
                 SENTENCE_START_MIN_PREFIX_CHARS
@@ -288,6 +283,33 @@ impl NameSuggestions {
             });
         }
         None
+    }
+
+    /// Among the names that extend the typed prefix, the one to suggest: the only one, or
+    /// the shortest when every other begins with it.
+    ///
+    /// "Elise Laroche" with the alias "Elise" are two names for "Eli", and they agree on
+    /// what comes next: "se". The shortest is suggested, and once it is written it is a
+    /// whole name, so nothing more is offered until the writer types on ("Elise L" then
+    /// leaves "Elise Laroche" alone). Names that part ways ("Elise" and "Eliott") still
+    /// give nothing until the letters tell them apart.
+    fn the_one_to_suggest(
+        &self,
+        extending: &[(usize, usize)],
+        names: &[FoldedText],
+    ) -> Option<(usize, usize)> {
+        let shortest = *extending
+            .iter()
+            .min_by_key(|(index, _)| self.candidates[*index].name.chars().count())?;
+        let stem = &self.candidates[shortest.0].name;
+        let all_begin_with_it = extending.iter().all(|(index, _)| {
+            *index == shortest.0
+                || names[*index]
+                    .find_all(stem, false)
+                    .iter()
+                    .any(|m| m.char_start == 0)
+        });
+        all_begin_with_it.then_some(shortest)
     }
 }
 
