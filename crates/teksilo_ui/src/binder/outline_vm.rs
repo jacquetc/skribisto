@@ -258,7 +258,14 @@ impl OutlineViewModel {
     /// The first selected **item** row's `(item_id, title)`, if the selection is
     /// an item (not a binder root). Backs the outline's "Open to the Side"
     /// keyboard shortcut.
+    ///
+    /// `None` while a row is renamed in place: the shortcut is scoped to the binder,
+    /// the field is inside it, and Ctrl+Enter typed in the field is not a request to
+    /// open the row.
     pub fn selected_item(&self) -> Option<(u64, String)> {
+        if self.renaming().is_some() {
+            return None;
+        }
         let key = self.selection.selected_keys().first().copied()?;
         match self.node_item(key)? {
             (Some(item_id), title) => Some((item_id, title)),
@@ -470,7 +477,7 @@ impl OutlineViewModel {
     /// As [`Self::add_recommended`], for a create made **in the binder** (its ＋ Create
     /// button, a row's Add ▸ menu): a row of a type the writer names (a note, a folder,
     /// a paratext) then opens straight into an in-place rename, its placeholder name
-    /// selected. Escape or clicking away keeps that name.
+    /// selected. Escape keeps that name; Enter or clicking away keeps what was typed.
     ///
     /// Only from the binder, because the field takes the keyboard: a create made from
     /// the Overview or the corkboard must leave it where the writer is, not hand it to a
@@ -687,6 +694,21 @@ impl OutlineViewModel {
             Some(title) => self.rename(key, &title),
             // Nothing to store, but the row still has to give its title back.
             None => self.reload(),
+        }
+    }
+
+    /// The rename field of `key` lost the keyboard: the edit is finished as by
+    /// [`Self::commit_rename`], unless the keyboard went to the field's own context
+    /// menu, which gives it back when it closes (see
+    /// [`inline_rename::left_for_its_own_menu`]).
+    pub(crate) fn rename_field_left(
+        &self,
+        key: BinderTreeKey,
+        pointer_over_field: bool,
+        ctx: &EventContext,
+    ) {
+        if !inline_rename::left_for_its_own_menu(pointer_over_field, ctx) {
+            self.commit_rename(key);
         }
     }
 
@@ -1199,7 +1221,14 @@ impl OutlineViewModel {
     }
 
     /// Duplicate the selected items (the `binder.duplicate` command).
+    ///
+    /// Nothing while a row is renamed in place: Ctrl+D is a window-wide shortcut, and
+    /// pressed in the field it would copy the row under the edit. The menu's
+    /// Duplicate is unaffected, because opening the menu ends the edit first.
     pub fn duplicate_selected(&self) {
+        if self.renaming().is_some() {
+            return;
+        }
         let sel = self.selection.selected_keys();
         self.duplicate_keys(&sel);
     }

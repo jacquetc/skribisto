@@ -2188,6 +2188,133 @@ mod in_place {
         );
     }
 
+    /// Right-clicking the field opens its own Cut, Copy and Paste menu, which takes the
+    /// keyboard. That used to count as leaving the field: the edit was stored and the
+    /// field rebuilt away, so what the menu then did was lost. The edit now stays open
+    /// through the menu, and the keyboard comes back to the field when it closes.
+    #[test]
+    fn the_fields_own_menu_keeps_the_edit_open() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        let key = key_of(&outline, item);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+        outline.begin_rename(key);
+        b.settle();
+        b.type_text("Rain");
+        let field = b.field();
+
+        let at = b.tree.bounds(field).center();
+        b.tree.pointer_move(at);
+        b.tree.pointer_down_button(at, PointerButton::Secondary);
+        b.tree.pointer_up_button(at, PointerButton::Secondary);
+        b.settle();
+        assert_ne!(b.tree.focused(), Some(field), "the menu took the keyboard");
+        assert_eq!(
+            outline.renaming(),
+            Some(key),
+            "opening the menu ended the edit"
+        );
+        assert_eq!(
+            title(&outline, item),
+            "Item/Scene",
+            "the menu stored the title"
+        );
+
+        // Escape closes the menu, and the keyboard is back in the same field.
+        b.press(Key::Escape);
+        assert_eq!(b.focused_field(), Some(field));
+        assert_eq!(outline.renaming(), Some(key));
+        b.type_text("y");
+        b.press(Key::Enter);
+        assert_eq!(title(&outline, item), "Rainy");
+    }
+
+    /// With the pointer resting over the field, Tab still leaves it and ends the edit:
+    /// only a pointer press keeps it open for the field's own menu.
+    #[test]
+    fn tab_ends_the_edit_with_the_pointer_over_the_field() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        let mut b = Binder::mount(&outline);
+        b.tree.add(teksilo::widgets::Button::new(lit!("elsewhere")));
+        b.focus_tree();
+        outline.begin_rename(key_of(&outline, item));
+        b.settle();
+        b.type_text("Dusk");
+        let field = b.field();
+        b.tree.pointer_move(b.tree.bounds(field).center());
+        b.settle();
+
+        b.press(Key::Tab);
+
+        assert_ne!(b.tree.focused(), Some(field), "Tab did not leave the field");
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(title(&outline, item), "Dusk");
+    }
+
+    /// A right-click on another row is a real departure: the edit ends and keeps what
+    /// was typed.
+    #[test]
+    fn a_right_click_elsewhere_ends_the_edit() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        // A second row, below the first, to right-click.
+        scene(&outline, binder, 1);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+        outline.begin_rename(key_of(&outline, item));
+        b.settle();
+        b.type_text("Dusk");
+        let field = b.field();
+        let below = b.tree.bounds(field).center();
+        let at = teksilo::prelude::Point {
+            x: below.x,
+            y: below.y + 3.0 * b.tree.bounds(field).height,
+        };
+        b.tree.pointer_move(at);
+        b.tree.pointer_down_button(at, PointerButton::Secondary);
+        b.tree.pointer_up_button(at, PointerButton::Secondary);
+        b.settle();
+
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(title(&outline, item), "Dusk");
+    }
+
+    /// While the keyboard is in the field, the shortcuts that act on the binder's
+    /// selection do nothing: Ctrl+D would copy the row under the edit, and Ctrl+Enter
+    /// would open it to the side.
+    #[test]
+    fn the_selection_shortcuts_stay_out_of_an_edit() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        let key = key_of(&outline, item);
+        outline.selection().select(key);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+        assert!(outline.selected_item().is_some());
+        outline.begin_rename(key);
+        b.settle();
+        let rows = order_of(&outline, binder).len();
+
+        outline.duplicate_selected();
+        b.settle();
+        assert_eq!(
+            order_of(&outline, binder).len(),
+            rows,
+            "Ctrl+D copied the row"
+        );
+        assert_eq!(
+            outline.selected_item(),
+            None,
+            "Ctrl+Enter would open the row"
+        );
+        assert_eq!(outline.renaming(), Some(key));
+
+        b.press(Key::Escape);
+        assert_eq!(outline.selected_item().map(|(id, _)| id), Some(item));
+    }
+
     /// Enter on an untouched title writes nothing, so it leaves no undo step.
     #[test]
     fn an_unchanged_title_adds_no_undo_step() {
@@ -2503,6 +2630,9 @@ mod in_place {
             b.focused_field().is_none(),
             "no field is left holding the keyboard"
         );
+        // The keyboard is not left on nothing: the framework hands it from the
+        // destroyed field to the nearest focusable above it, the tree.
+        assert_eq!(b.tree.focused(), Some(b.tree_id()));
 
         // The row trashed under the edit.
         outline.begin_rename(key_of(&outline, second));
@@ -2513,5 +2643,6 @@ mod in_place {
         assert_eq!(outline.renaming(), None);
         assert_eq!(title(&outline, first), "Theirs");
         assert!(b.focused_field().is_none());
+        assert_eq!(b.tree.focused(), Some(b.tree_id()));
     }
 }

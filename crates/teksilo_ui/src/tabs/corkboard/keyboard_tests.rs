@@ -669,3 +669,32 @@ fn clearing_a_card_title_stores_it_empty() {
     board.press(Key::Enter, Modifiers::NONE);
     assert_eq!(stored_title(&board, 1), "", "a cleared title was refused");
 }
+
+/// A right-click on the title's field opens the field's own menu, which takes the
+/// keyboard: the rename stays open through it, and the keyboard comes back to the
+/// field when it closes.
+#[test]
+fn the_title_fields_own_menu_keeps_the_rename_open() {
+    let mut board = board_of(3);
+    board.on_card(1);
+    let item = board.vm.ordered_cards()[1].item_id;
+    board.press(Key::F2, Modifiers::NONE);
+    let field = board.focused();
+    assert_eq!(board.vm.editing_item().get(), Some(item));
+
+    let at = board.tree.bounds(field).center();
+    board.tree.pointer_move(at);
+    board.tree.pointer_down_button(at, PointerButton::Secondary);
+    board.tree.pointer_up_button(at, PointerButton::Secondary);
+    settle(&mut board.tree);
+    assert_ne!(board.focused(), field, "the menu took the keyboard");
+    assert_eq!(
+        board.vm.editing_item().get(),
+        Some(item),
+        "opening the menu ended the rename"
+    );
+
+    board.press(Key::Escape, Modifiers::NONE);
+    assert_eq!(board.focused(), field, "the keyboard did not come back");
+    assert_eq!(board.vm.editing_item().get(), Some(item));
+}

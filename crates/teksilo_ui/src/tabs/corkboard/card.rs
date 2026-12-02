@@ -433,6 +433,13 @@ impl Widget for InlineTitle {
             // A live buffer seeded with the stored title. Enter, or finishing with the
             // field (`on_commit_fn`), commits it; Esc restores the original so the commit
             // that follows as focus goes back to the grid is a no-op.
+            // Whether the pointer is over the field: a right-click on it opens the
+            // field's own menu, which must not end the edit (see
+            // `crate::binder::inline_rename::left_for_its_own_menu`).
+            let hovered = Signal::new(false);
+            ctx.apply_self_handlers(
+                teksilo::core::widget_builder::HandlerSet::new().hover_within(hovered.clone()),
+            );
             let buffer = Signal::new(self.stored.clone());
             let original = self.stored.clone();
             let mut input = TextInput::new(buffer.clone())
@@ -456,7 +463,12 @@ impl Widget for InlineTitle {
                     let vm = self.vm.clone();
                     let buffer = buffer.clone();
                     let item_id = self.item_id;
-                    move |ctx| vm.rename(ctx, item_id, &buffer.get())
+                    move |ctx| {
+                        if !crate::binder::inline_rename::left_for_its_own_menu(hovered.get(), ctx)
+                        {
+                            vm.rename(ctx, item_id, &buffer.get());
+                        }
+                    }
                 })
                 .on_key({
                     let vm = self.vm.clone();

@@ -182,6 +182,20 @@ pub(crate) fn is_a_tree_key(key: Key, modifiers: Modifiers) -> bool {
     ) || (modifiers.command() && key == Key::A)
 }
 
+/// Whether the field lost the keyboard to its own context menu (Cut, Copy, Paste,
+/// Select all), which a right-click on it opens and which takes the keyboard before
+/// any of its rows can run.
+///
+/// That menu edits the field, so the edit has to outlive it: when it closes, the menu
+/// gives the keyboard back to the field. A focus loss does not say where the keyboard
+/// went, so this reads it from the pointer: the blur came from a pointer event, and
+/// the pointer is over the field. A click anywhere else, Tab, or Enter in another
+/// control still ends the edit. The context-menu key opens the same menu without a
+/// pointer, and still ends the edit.
+pub(crate) fn left_for_its_own_menu(pointer_over_field: bool, ctx: &EventContext) -> bool {
+    pointer_over_field && ctx.pointer_position().is_some()
+}
+
 /// The text field a row shows in place of its title while it is being renamed.
 ///
 /// Built by the tree's delegate for the edited row only, as the row's label slot, so
@@ -214,6 +228,12 @@ impl Widget for RenameField {
         // Bound to the view-model's buffer, so a rebuilt row keeps what was typed.
         // The accessible name says what the field is for: "Rename, edit text,
         // <title>", rather than a bare "edit text".
+        // Whether the pointer is over the field, which tells a right-click on it (its
+        // own menu) from one elsewhere. See `left_for_its_own_menu`.
+        let hovered = Signal::new(false);
+        ctx.apply_self_handlers(
+            teksilo::core::widget_builder::HandlerSet::new().hover_within(hovered.clone()),
+        );
         let mut input = TextInput::new(self.outline.rename_buffer()).label(tr!(dialog_rename()));
         if let Some(generated) = self.outline.rename_placeholder() {
             input = input.placeholder(lit!(generated));
@@ -236,7 +256,8 @@ impl Widget for RenameField {
             // After Enter or Escape the edit is already closed and this does nothing.
             .on_commit_fn({
                 let vm = self.outline.clone();
-                move |_ctx| vm.commit_rename(key)
+                let hovered = hovered.clone();
+                move |ctx| vm.rename_field_left(key, hovered.get(), ctx)
             })
             .on_key({
                 let vm = self.outline.clone();
