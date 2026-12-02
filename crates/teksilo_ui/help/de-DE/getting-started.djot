@@ -60,8 +60,9 @@ Unter *Beispiele* in der Seitenleiste können Sie ein Beispielprojekt erkunden.
 - Mit `Strg+Eingabe` öffnen Sie den ausgewählten Eintrag im anderen Editorbereich.
 - Damit sich keine Tabs ansammeln, wählen Sie unter *Einstellungen ▸ Erscheinungsbild und
   Verhalten ▸ Tabs und Ansichten* bei *Offene Tabs* eine Grenze. Mit *Einer* ersetzt jedes
-  Element, das Sie öffnen, den Tab, in dem Sie waren. Mit *Letzte 5* schließt ein sechster Tab den, den Sie
-  am längsten nicht angesehen haben. Ein angehefteter Tab bleibt immer offen.
+  Element, das Sie öffnen, den Tab, in dem Sie waren. Mit *Letzte 5*, der Voreinstellung, schließt ein sechster Tab den, den Sie
+  am längsten nicht angesehen haben. Mit *Alle* bleibt jeder Tab offen, bis Sie ihn
+  schließen. Ein angehefteter Tab bleibt immer offen.
 - Beim Erstellen eines Projekts ermöglicht *Einzelkapitel* das direkte Schreiben im Kapitel,
   ohne es in Szenen aufzuteilen. *Ordner* speichert das Projekt als Ordner statt als einzelne Datei.
 

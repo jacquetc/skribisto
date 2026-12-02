@@ -3029,7 +3029,7 @@ pub(crate) mod test_support {
             tags,
             statuses,
             mention_index,
-            Signal::new(crate::shared::TabLimit::default()),
+            Signal::new(crate::shared::TabLimit::All),
         )
     }
 

@@ -1777,13 +1777,13 @@ mod tests {
     }
 
     /// The tab limit is an enum in a store that speaks TOML scalars, so each variant has
-    /// to survive the round trip, and Reset has to bring back "All", which is what every
-    /// installation did before the setting existed.
+    /// to survive the round trip, and Reset has to bring back "Last five", the limit a
+    /// fresh installation starts on.
     #[test]
     fn the_tab_limit_persists_every_variant_and_resets() {
         let store = temp_store();
         let vm = SettingsViewModel::new(&store);
-        assert_eq!(vm.tab_limit().get(), TabLimit::All);
+        assert_eq!(vm.tab_limit().get(), TabLimit::Five);
 
         for limit in [TabLimit::One, TabLimit::Five, TabLimit::All] {
             vm.tab_limit().set(limit);
@@ -1797,7 +1797,7 @@ mod tests {
 
         vm.tab_limit().set(TabLimit::One);
         vm.reset_editor_defaults();
-        assert_eq!(vm.tab_limit().get(), TabLimit::All);
+        assert_eq!(vm.tab_limit().get(), TabLimit::Five);
     }
 
     /// The two text-drawing signals are teksilo's own keys, the ones `run()` follows:

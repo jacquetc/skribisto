@@ -20,11 +20,12 @@ use serde::{Deserialize, Serialize};
 pub enum TabLimit {
     /// One: each item opened replaces the tab the writer was on.
     One,
-    /// The five most recently used.
-    Five,
-    /// Every tab stays until the writer closes it. The default, because it is how every
-    /// existing installation already behaves.
+    /// The five most recently used. The default: enough to move between the scenes in
+    /// hand without the tab bar filling up. An installation that never chose a limit
+    /// gets it too, at the next tab it opens.
     #[default]
+    Five,
+    /// Every tab stays until the writer closes it.
     All,
 }
 
@@ -54,7 +55,7 @@ impl TabLimit {
         }
     }
 
-    /// The limit at a control slot. Out of range reads as the default rather than
+    /// The limit at a control slot. Out of range reads as [`All`](Self::All) rather than
     /// panicking, so a stray index can never start closing tabs.
     pub fn from_index(index: usize) -> Self {
         match index {
@@ -70,9 +71,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_keeps_every_tab_so_existing_installations_are_unchanged() {
-        assert_eq!(TabLimit::default(), TabLimit::All);
-        assert_eq!(TabLimit::default().cap(), None);
+    fn the_default_keeps_the_last_five_tabs() {
+        assert_eq!(TabLimit::default(), TabLimit::Five);
+        assert_eq!(TabLimit::default().cap(), Some(5));
     }
 
     #[test]

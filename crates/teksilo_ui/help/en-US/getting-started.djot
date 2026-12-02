@@ -62,9 +62,9 @@ To explore a sample project, open *Examples* in the sidebar.
   Editor ▸ Focus*, *Keep bright* chooses whether the sentence or the whole
   paragraph stays at full strength, and *Strength* chooses how far the rest fades.
 - To keep tabs from piling up, choose *Tabs kept open* in *Settings ▸ Appearance & Behavior ▸
-  Tabs & views*. With *One*, each item you open replaces the tab you were on. With *Last five*,
-  opening a sixth closes the one you have not looked at for the longest time. A pinned tab
-  always stays open.
+  Tabs & views*. With *One*, each item you open replaces the tab you were on. With *Last five*, the choice Skribisto starts with,
+  opening a sixth closes the one you have not looked at for the longest time. With *All*, every tab
+  stays until you close it. A pinned tab always stays open.
 - In *Full Book*, *Full Part*, *Full Chapter* and *Full Synopsis*, each level sits
   further in than the one it belongs to. *Indent by level* in *Settings ▸ Editor ▸ Page
   layout* chooses how far, from *None* to *Large*.

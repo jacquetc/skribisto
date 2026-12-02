@@ -58,7 +58,8 @@ Aby obejrzeć przykładowy projekt, otwórz *Przykłady* na pasku bocznym.
 - Naciśnij `Ctrl+Enter` na zaznaczonym elemencie, aby otworzyć go w drugim panelu edytora.
 - Aby karty się nie mnożyły, wybierz opcję *Otwarte karty* w *Ustawienia ▸ Wygląd i
   zachowanie ▸ Karty i widoki*. Przy opcji *Jedna* każdy otwarty element zastępuje bieżącą
-  kartę. Przy opcji *Ostatnie 5* otwarcie szóstej karty zamyka tę, której najdłużej nie oglądano.
+  kartę. Przy opcji *Ostatnie 5*, ustawionej domyślnie, otwarcie szóstej karty zamyka tę, której najdłużej nie oglądano.
+  Przy opcji *Wszystkie* każda karta pozostaje otwarta, dopóki jej nie zamkniesz.
   Przypięta karta zawsze pozostaje otwarta.
 - Przy tworzeniu projektu opcja *Rozdziały płaskie* pozwala pisać bezpośrednio w każdym
   rozdziale, bez dzielenia go na sceny. *Folder projektu* zapisuje projekt jako folder zamiast

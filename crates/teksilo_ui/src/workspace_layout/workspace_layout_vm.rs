@@ -1177,7 +1177,7 @@ mod tests {
             crate::tags::TagsViewModel::detached(app_ctx.clone(), ids.clone()),
             crate::statuses::StatusesViewModel::new(app_ctx.clone(), ids.clone()),
             crate::mentions::MentionIndex::new(app_ctx.clone(), ids.clone()),
-            Signal::new(crate::shared::TabLimit::default()),
+            Signal::new(crate::shared::TabLimit::All),
         );
         editors.set_item_view_states(item_view_states.clone());
 

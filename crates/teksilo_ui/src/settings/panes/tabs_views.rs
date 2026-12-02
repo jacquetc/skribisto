@@ -203,7 +203,7 @@ mod tests {
         index.set(1);
         assert_eq!(limit.get(), TabLimit::Five);
 
-        limit.set(TabLimit::All); // as Reset to defaults does
+        limit.set(TabLimit::All); // written from outside the control, as Reset does
         assert_eq!(index.get(), 2, "the control must follow the setting");
         drop(tree);
     }

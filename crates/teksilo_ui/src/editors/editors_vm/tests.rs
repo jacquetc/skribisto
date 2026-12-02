@@ -946,7 +946,7 @@ fn release_own_open_docs_releases_only_this_windows_items_never_a_siblings() {
         crate::tags::TagsViewModel::detached(app_ctx.clone(), ids_a.clone()),
         crate::statuses::StatusesViewModel::new(app_ctx.clone(), ids_a.clone()),
         index_a,
-        Signal::new(crate::shared::TabLimit::default()),
+        Signal::new(crate::shared::TabLimit::All),
     );
     let ids_b = AppIds::new();
     let index_b = crate::mentions::MentionIndex::new(app_ctx.clone(), ids_b.clone());
@@ -984,7 +984,7 @@ fn release_own_open_docs_releases_only_this_windows_items_never_a_siblings() {
         crate::tags::TagsViewModel::detached(app_ctx.clone(), ids_b.clone()),
         crate::statuses::StatusesViewModel::new(app_ctx.clone(), ids_b.clone()),
         index_b,
-        Signal::new(crate::shared::TabLimit::default()),
+        Signal::new(crate::shared::TabLimit::All),
     );
 
     // Window A has item 1 in its primary pane and item 2 in its side pane;

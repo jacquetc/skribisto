@@ -69,8 +69,9 @@ Pour découvrir un projet d’exemple, ouvrez *Exemples* dans la barre latérale
   reste s’efface.
 - Pour que les onglets ne s’accumulent pas, réglez *Onglets gardés ouverts* dans *Paramètres
   ▸ Apparence et comportement ▸ Onglets et vues*. Avec *Un seul*, chaque élément que vous
-  ouvrez remplace l’onglet où vous étiez. Avec *5 derniers*, en ouvrir un sixième ferme celui que
-  vous n’avez pas regardé depuis le plus longtemps. Un onglet épinglé reste toujours ouvert.
+  ouvrez remplace l’onglet où vous étiez. Avec *5 derniers*, le réglage de départ, en ouvrir un sixième ferme celui que
+  vous n’avez pas regardé depuis le plus longtemps. Avec *Tous*, chaque onglet reste
+  ouvert jusqu’à ce que vous le fermiez. Un onglet épinglé reste toujours ouvert.
 - Dans *Livre complet*, *Partie complète*, *Chapitre complet* et *Synopsis complet*,
   chaque niveau est plus en retrait que celui auquel il appartient. *Retrait par niveau*,
   dans *Paramètres ▸ Éditeur ▸ Mise en page*, règle ce retrait, d’*Aucun* à
