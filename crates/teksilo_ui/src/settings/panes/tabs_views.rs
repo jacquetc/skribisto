@@ -35,6 +35,29 @@ pub(in crate::settings) fn default_view_choices(slot: ViewSlot) -> Vec<String> {
         .collect()
 }
 
+/// The items of a type's choice when `stored` is what is stored: [`default_view_choices`],
+/// and the stored id after them when the bar no longer offers it (an extension's view,
+/// the extension since removed).
+///
+/// A combo box shows its placeholder for a value that is not one of its items, so
+/// without it the choice still in force would read as a blank, and the fallback in
+/// [`default_view_label`] would never be reached.
+fn default_view_items(slot: ViewSlot, stored: Option<&str>) -> Vec<String> {
+    let mut items = default_view_choices(slot);
+    if let Some(id) = stored.filter(|id| !id.is_empty() && !items.iter().any(|item| item == id)) {
+        items.push(id.to_string());
+    }
+    items
+}
+
+/// The choice for one type of container, over its stored setting.
+fn default_view_combo(slot: ViewSlot, selected: Signal<Option<String>>) -> ComboBox<String> {
+    let items = default_view_items(slot, selected.get().as_deref());
+    ComboBox::from_items(items, selected, move |id: &String| {
+        default_view_label(slot, id)
+    })
+}
+
 /// The label of one choice: the sentinel's own, or the label the bar gives the view.
 fn default_view_label(slot: ViewSlot, id: &str) -> LocalizedString {
     if id == DEFAULT_VIEW_LAST {
@@ -125,11 +148,7 @@ pub(in crate::settings) fn tabs_views_pane(
     let form = ViewSlot::ALL.into_iter().fold(form, |form, slot| {
         form.line(
             field_label(view_slot_label(slot)),
-            ComboBox::from_items(
-                default_view_choices(slot),
-                vm.default_view(slot),
-                move |id: &String| default_view_label(slot, id),
-            ),
+            default_view_combo(slot, vm.default_view(slot)),
         )
     });
 
@@ -205,13 +224,77 @@ mod tests {
         }
     }
 
+    /// The text a mounted combo shows, read off its accessibility tree.
+    fn shown_by(combo: ComboBox<String>) -> Vec<String> {
+        let mut tree = WidgetTree::new();
+        tree.add(combo);
+        tree.layout(SizeProposal::exact(300.0, 40.0));
+        tree.sync_accessibility()
+            .nodes
+            .iter()
+            .flat_map(|(_, n)| [n.label(), n.value()])
+            .flatten()
+            .map(str::to_string)
+            .collect()
+    }
+
     /// A choice made for an extension's view the app no longer offers is shown by its id
-    /// rather than as a blank.
+    /// rather than as a blank: a combo shows its placeholder for a value that is not one
+    /// of its items, so the stored id is one.
     #[test]
     fn a_choice_no_longer_offered_is_shown_by_its_id() {
-        assert_eq!(
-            default_view_label(ViewSlot::Book, "ext.gone").resolve_now(),
-            "ext.gone"
+        let stored = Signal::new(Some("ext.gone".to_string()));
+        let shown = shown_by(default_view_combo(ViewSlot::Book, stored.clone()));
+        assert!(
+            shown.iter().any(|text| text == "ext.gone"),
+            "the combo must show the stored id: {shown:?}"
         );
+        assert_eq!(stored.get().as_deref(), Some("ext.gone"), "and keep it");
+
+        // An id the bar offers is not listed twice, and an empty value adds nothing.
+        let offered = default_view_choices(ViewSlot::Book);
+        assert_eq!(
+            default_view_items(ViewSlot::Book, Some(&offered[1])),
+            offered
+        );
+        assert_eq!(default_view_items(ViewSlot::Book, Some("")), offered);
+        assert_eq!(
+            default_view_items(ViewSlot::Book, Some("ext.gone"))
+                .last()
+                .map(String::as_str),
+            Some("ext.gone")
+        );
+    }
+
+    /// The hint above the choices names every type that has one, the note folder
+    /// included, in every shipped language, in the words that language's binder uses
+    /// for it.
+    #[test]
+    fn the_hint_names_the_note_folder_in_every_language() {
+        fn value(file: &str, key: &str) -> Option<String> {
+            let prefix = format!("{key} =");
+            file.lines()
+                .find_map(|line| line.strip_prefix(&prefix))
+                .map(|v| v.trim().to_lowercase())
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales");
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&root).expect("the locales folder") {
+            let dir = entry.expect("a locale").path();
+            let Ok(file) = std::fs::read_to_string(dir.join("main.ftl")) else {
+                continue;
+            };
+            let hint = value(&file, "settings-default-view-hint").expect("the hint");
+            let name = value(&file, "create-note-folder").expect("the type's name");
+            for word in name.split_whitespace() {
+                assert!(
+                    hint.contains(word),
+                    "{}: the hint does not name the note folder ({name}): {hint}",
+                    dir.display()
+                );
+            }
+            seen += 1;
+        }
+        assert_eq!(seen, 24, "every shipped language was read");
     }
 }

@@ -507,7 +507,7 @@ settings-stream-indent-medium = Medium
 settings-stream-indent-large = Large
 settings-hint-stream-indent = In Full Chapter, Full Part, Full Book and Full Synopsis, each chapter sits further in than its part, and each scene further in than its chapter.
 settings-group-container-views = Container views
-settings-default-view-hint = The view a book, part, chapter or folder opens on the first time you open it. After that, each one reopens on the view you left it on.
+settings-default-view-hint = The view a book, part, chapter, note folder or folder opens on the first time you open it. After that, each one reopens on the view you left it on.
 settings-default-view-last = Last view used
 # Goals & Word Count pane
 settings-group-counting = Word counting

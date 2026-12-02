@@ -488,7 +488,7 @@ settings-stream-indent-medium = Moyen
 settings-stream-indent-large = Grand
 settings-hint-stream-indent = Dans Chapitre complet, Partie complète, Livre complet et Synopsis complet, chaque chapitre est plus en retrait que sa partie, et chaque scène plus que son chapitre.
 settings-group-container-views = Vues des conteneurs
-settings-default-view-hint = La vue dans laquelle s’ouvre un livre, une partie, un chapitre ou un dossier la première fois que vous l’ouvrez. Ensuite, chacun se rouvre dans la vue où vous l’avez laissé.
+settings-default-view-hint = La vue dans laquelle s’ouvre un livre, une partie, un chapitre, un dossier de notes ou un dossier la première fois que vous l’ouvrez. Ensuite, chacun se rouvre dans la vue où vous l’avez laissé.
 settings-default-view-last = Dernière vue utilisée
 # Volet Objectifs et comptage des mots
 settings-group-counting = Comptage des mots
