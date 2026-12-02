@@ -6,11 +6,23 @@
 //!
 //! ## The same notes as the Overview, never a second opinion
 //!
-//! The Gallery has no search, filter or sort of its own. It reads the folder's rows
-//! through [`shaped_subtree`], the function the Overview's own rows go through, with the
-//! Overview's own filter signals ([`OverviewViewModel::filters`]). So a search typed in
-//! one view holds in the other, the two always agree about which notes match, and a rule
-//! added to the Overview's search reaches the Gallery for free.
+//! The Gallery has no search or filter of its own, and one order of its own. It reads the
+//! folder's rows through [`shaped_subtree`], the function the Overview's own rows go
+//! through, with the Overview's own filter signals ([`OverviewViewModel::filters`]). So a
+//! search typed in one view holds in the other, the two always agree about which notes
+//! match, and a rule added to the Overview's search reaches the Gallery for free.
+//!
+//! ## By date added, the one order that is the Gallery's
+//!
+//! The Overview orders notes; "the pictures I added last" is a question about pictures,
+//! which it has no column for. So that order is kept here ([`GalleryViewModel::date_order`])
+//! and laid over the Overview's, which it leaves as it was: [`tiles`] sorts the tiles by
+//! the date of their pictures, and the Overview's order decides between two of one date.
+//! A picture resource's date is the day it was attached to the project. A picture of a
+//! text has the date of its stored file (`Asset`), so the same picture pasted again later
+//! keeps its first date. A picture put into a text before version 3.5.2 has none
+//! ([`tiles::dated`]) and counts as the oldest; its note's date is not lent to it, since a
+//! picture pasted last week into a note made last year was not added last year.
 //!
 //! ## Where a note's pictures come from
 //!
@@ -63,7 +75,7 @@ use teksilo::core::ObserverHandle;
 use teksilo::prelude::Signal;
 
 use frontend::AppContext;
-use frontend::commands::{binder_item_commands, content_commands};
+use frontend::commands::{asset_commands, binder_item_commands, content_commands, work_commands};
 use frontend::common::entities::{BinderItemRole, ContentRole};
 
 use crate::models::{OpenDocsStore, ResourceRow, ResourcesListModel};
@@ -71,7 +83,9 @@ use crate::models::{row_matches, search_needle, shaped_subtree};
 use crate::overview::OverviewViewModel;
 use crate::picture_viewer::{ViewerEntry, ViewerFile, ViewerItem};
 use crate::shared::images::{ImageRef, parse_images};
-pub use tiles::{GalleryNote, GalleryOptions, GalleryPicture, GalleryTile};
+use crate::shared::picture_cache;
+use tiles::Added;
+pub use tiles::{DateOrder, GalleryNote, GalleryOptions, GalleryPicture, GalleryTile};
 
 /// Why a Gallery shows no tile, from [`GalleryViewModel::empty_reason`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,6 +139,9 @@ struct Inner {
     /// The subfolders entered in Nested, outermost first, with their titles for the
     /// breadcrumb. Empty: the tab's own folder.
     trail: Signal<Vec<(u64, String)>>,
+    /// The tiles by the date their pictures were added, over the Overview's order.
+    /// `None`: the Overview's order alone.
+    date_order: Signal<Option<DateOrder>>,
     /// Bumped when an open note's pictures change under the store.
     revision: Signal<u64>,
     /// The pictures each open note had when last looked at, and the observers on those
@@ -165,6 +182,7 @@ impl GalleryViewModel {
                 overview,
                 docs,
                 trail: Signal::new(Vec::new()),
+                date_order: Signal::new(None),
                 revision: Signal::new(0),
                 live: RefCell::new(HashMap::new()),
                 observers: RefCell::new(Vec::new()),
@@ -203,6 +221,11 @@ impl GalleryViewModel {
 
     pub fn trail(&self) -> Signal<Vec<(u64, String)>> {
         self.inner.trail.clone()
+    }
+
+    /// The Gallery's own order, by date added: `None` leaves the Overview's alone.
+    pub fn date_order(&self) -> Signal<Option<DateOrder>> {
+        self.inner.date_order.clone()
     }
 
     pub fn revision(&self) -> Signal<u64> {
@@ -314,12 +337,14 @@ impl GalleryViewModel {
                 is_folder: false,
                 pictures,
                 excerpt: String::new(),
+                created: None,
             });
         if rows.is_empty() && own.is_none() {
             self.watch_open_notes(&[]);
             return Vec::new();
         }
-        let texts = self.note_texts(&ids);
+        let (texts, created) = self.note_texts(&ids);
+        let stored = self.asset_dates();
         // The shaped rows' depths are relative to the folder whose subtree was loaded.
         let base = rows.iter().map(|r| r.depth).min().unwrap_or(0);
         let notes: Vec<GalleryNote> = own
@@ -335,9 +360,14 @@ impl GalleryViewModel {
                 } else {
                     texts.get(&item.item_id).cloned().unwrap_or_default()
                 };
+                let made = created.get(&item.item_id).copied();
                 let mut pictures: Vec<GalleryPicture> = parse_images(&text)
                     .into_iter()
-                    .map(GalleryPicture::in_text)
+                    .map(|image| {
+                        let added = picture_cache::asset_hash(&image.src)
+                            .and_then(|hash| stored.get(hash).copied());
+                        GalleryPicture::in_text(image).added_at(added)
+                    })
                     .collect();
                 // Ancestors kept to show a match in context contribute no pictures of their own.
                 if item.matches_tags_and_status(&tags, &statuses) {
@@ -359,6 +389,7 @@ impl GalleryViewModel {
                     is_folder,
                     pictures,
                     excerpt: tiles::excerpt(&plain),
+                    created: made,
                 }
             }))
             .collect();
@@ -486,23 +517,45 @@ impl GalleryViewModel {
             .unwrap_or_default()
     }
 
-    /// Each note's own text as Djot: the live document for a note open in an editor,
-    /// the store's copy for the rest, read in one batch.
-    fn note_texts(&self, ids: &[u64]) -> HashMap<u64, String> {
-        let mut texts = HashMap::new();
-        let mut stored = Vec::new();
-        for &id in ids {
-            match self.live_text(id) {
-                Some(djot) => {
-                    texts.insert(id, djot);
-                }
-                None => stored.push(id),
-            }
-        }
-        let items = binder_item_commands::get_binder_item_multi(&self.inner.app_ctx, &stored)
+    /// When each picture file this project stores was added, by content hash.
+    ///
+    /// This Work's pictures, never `get_all_asset`: one process holds every open project
+    /// in one store, and the same picture in two of them is two rows with two dates.
+    fn asset_dates(&self) -> HashMap<String, Added> {
+        use frontend::common::direct_access::work::WorkRelationshipField;
+        let Some(work_id) = self.inner.work_id.get() else {
+            return HashMap::new();
+        };
+        let ctx = &self.inner.app_ctx;
+        work_commands::get_work_relationship(ctx, &work_id, &WorkRelationshipField::Assets)
+            .and_then(|ids| asset_commands::get_asset_multi(ctx, &ids))
+            .unwrap_or_default()
+            .into_iter()
+            .flatten()
+            .filter_map(|asset| Some((asset.content_hash, tiles::dated(asset.created_at)?)))
+            .collect()
+    }
+
+    /// Each note's own text as Djot (the live document for a note open in an editor, the
+    /// store's copy for the rest, read in one batch), and when each note was made.
+    fn note_texts(&self, ids: &[u64]) -> (HashMap<u64, String>, HashMap<u64, Added>) {
+        // The live documents first, and whatever the store answers: a picture pasted a
+        // minute ago must show even if the read below fails.
+        let mut texts: HashMap<u64, String> = ids
+            .iter()
+            .filter_map(|&id| Some((id, self.live_text(id)?)))
+            .collect();
+        let mut created = HashMap::new();
+        let items = binder_item_commands::get_binder_item_multi(&self.inner.app_ctx, ids)
             .unwrap_or_default();
         let mut owner: HashMap<u64, u64> = HashMap::new();
         for item in items.into_iter().flatten() {
+            if let Some(made) = tiles::dated(item.created_at) {
+                created.insert(item.id, made);
+            }
+            if texts.contains_key(&item.id) {
+                continue;
+            }
             for content in item.contents {
                 owner.insert(content, item.id);
             }
@@ -518,7 +571,7 @@ impl GalleryViewModel {
                 texts.insert(*item, content.data);
             }
         }
-        texts
+        (texts, created)
     }
 
     /// The live Djot of `item_id`'s own text, when it is open in an editor.

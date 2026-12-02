@@ -242,6 +242,7 @@ fn the_viewer_walks_the_picture_tiles_in_their_order() {
         all_images: true,
         nested: true,
         text_notes: true,
+        date_order: None,
     };
     let tiles = build_tiles(&gallery.notes(), options);
     let (entries, at) = gallery.viewer_entries(&tiles);
@@ -385,6 +386,7 @@ fn a_picture_resource_is_a_picture_of_its_note_after_those_of_its_text() {
             all_images: true,
             nested: false,
             text_notes: false,
+            date_order: None,
         },
     );
     assert_eq!(all.len(), 7, "coast, a, b, quay, gull, lamp, c: {all:?}");
@@ -765,4 +767,247 @@ fn a_drop_keeps_only_the_pictures_the_gallery_draws() {
             PathBuf::from("/r/entrance.webp"),
         ]
     );
+}
+
+// ── by date added ───────────────────────────────────────────────────────────
+
+/// Noon on the `n`th day of November 2026.
+fn day(n: u32) -> chrono::DateTime<chrono::Utc> {
+    use chrono::TimeZone;
+    chrono::Utc
+        .with_ymd_and_hms(2026, 11, n, 12, 0, 0)
+        .single()
+        .unwrap_or_default()
+}
+
+impl Fixture {
+    /// Record the stored file of the picture `src`, added to the project at `added`.
+    ///
+    /// The empty date is what a project saved before 3.5.2 holds. Creating a row always
+    /// dates it now, so that one is written afterwards, as a load would bring it.
+    fn asset(&self, src: &str, added: chrono::DateTime<chrono::Utc>) {
+        let hash = crate::shared::picture_cache::asset_hash(src)
+            .unwrap_or_else(|| panic!("{src} names no stored picture"));
+        let made = frontend::commands::asset_commands::create_asset(
+            &self.app_ctx,
+            None,
+            &frontend::asset::dtos::CreateAssetDto {
+                created_at: added,
+                updated_at: added,
+                content_hash: hash.to_string(),
+                file_name: "shot.png".into(),
+                mime_type: "image/png".into(),
+                width: 1600,
+                height: 900,
+                byte_size: 1024,
+                alt: String::new(),
+            },
+            self.ids.work_id.get().unwrap_or_default(),
+            -1,
+        )
+        .unwrap_or_else(|e| panic!("asset: {e}"));
+        if made.created_at != added {
+            let mut undated: frontend::asset::dtos::UpdateAssetDto = made.into();
+            undated.created_at = added;
+            undated.updated_at = added;
+            frontend::commands::asset_commands::update_asset(&self.app_ctx, None, &undated)
+                .unwrap_or_else(|e| panic!("asset: {e}"));
+        }
+    }
+}
+
+/// The picture each tile shows, by the two letters of its source or its file name.
+fn shown(tiles: &[GalleryTile]) -> Vec<String> {
+    tiles
+        .iter()
+        .filter_map(|t| match t {
+            GalleryTile::Picture { picture, .. } => Some(match &picture.resource {
+                Some(r) => r.file_name.clone(),
+                None => picture.image.src[7..9].to_string(),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_picture_of_a_text_is_dated_by_its_stored_file() {
+    let f = Fixture::new();
+    f.note(
+        "First trip",
+        1,
+        &format!("{}\n\n{}", picture(A), picture(B)),
+    );
+    f.note("Second trip", 1, &picture(C));
+    f.asset(A, day(20));
+    f.asset(B, day(3));
+    f.asset(C, day(11));
+    let gallery = f.gallery();
+    let notes = gallery.notes();
+    let dates: Vec<_> = notes
+        .iter()
+        .flat_map(|n| n.pictures.iter().map(|p| p.added))
+        .collect();
+    assert_eq!(dates, [Some(day(20)), Some(day(3)), Some(day(11))]);
+
+    let all = |order| {
+        let options = GalleryOptions {
+            all_images: true,
+            nested: false,
+            text_notes: false,
+            date_order: Some(order),
+        };
+        shown(&build_tiles(&notes, options))
+    };
+    assert_eq!(all(DateOrder::NewestFirst), ["aa", "cc", "bb"]);
+    assert_eq!(all(DateOrder::OldestFirst), ["bb", "cc", "aa"]);
+    // The viewer goes through the pictures in the order the Gallery shows them.
+    let tiles = build_tiles(
+        &notes,
+        GalleryOptions {
+            all_images: true,
+            nested: false,
+            text_notes: false,
+            date_order: Some(DateOrder::NewestFirst),
+        },
+    );
+    let (entries, _) = gallery.viewer_entries(&tiles);
+    let srcs: Vec<&str> = entries.iter().map(|e| e.src.as_str()).collect();
+    assert_eq!(srcs, [A, C, B]);
+}
+
+/// Until 3.5.2 a picture put into a text was recorded with the default date. It has
+/// none: it is the oldest, never a picture from 1970 nor one of today.
+#[test]
+fn a_picture_recorded_with_the_empty_date_has_no_date_and_counts_as_the_oldest() {
+    let f = Fixture::new();
+    f.note("Old shot", 1, &picture(A));
+    f.note("New shot", 1, &picture(B));
+    f.note("Never recorded", 1, &picture(C));
+    f.asset(A, Default::default());
+    f.asset(B, day(11));
+    let notes = f.gallery().notes();
+    let dates: Vec<_> = notes
+        .iter()
+        .flat_map(|n| n.pictures.iter().map(|p| p.added))
+        .collect();
+    assert_eq!(dates, [None, Some(day(11)), None]);
+    let newest = GalleryOptions {
+        date_order: Some(DateOrder::NewestFirst),
+        ..GalleryOptions::default()
+    };
+    // The undated two after the dated one, in binder order between themselves.
+    assert_eq!(shown(&build_tiles(&notes, newest)), ["bb", "aa", "cc"]);
+}
+
+/// A note's date is not lent to its pictures: one pasted last week into a note made last
+/// year was not added last year. The note's own date files its text tile only.
+#[test]
+fn a_notes_date_is_not_lent_to_its_undated_pictures() {
+    let f = Fixture::new();
+    let index = f.next.get();
+    f.next.set(index + 1);
+    let imported = binder_item_commands::create_binder_item(
+        &f.app_ctx,
+        None,
+        &CreateBinderItemDto {
+            created_at: day(8),
+            title: "Imported".into(),
+            role: BinderItemRole::Item,
+            sub_role: BinderItemSubRole::Note,
+            activated: true,
+            indent: 1,
+            ..Default::default()
+        },
+        f.binder,
+        index,
+    )
+    .unwrap_or_else(|e| panic!("item: {e}"))
+    .id;
+    f.text(imported, &format!("{}\n\n{}", picture(A), picture(B)));
+    f.asset(B, day(14));
+    let notes = f.gallery().notes();
+    assert_eq!(notes[0].created, Some(day(8)));
+    let dates: Vec<_> = notes[0].pictures.iter().map(|p| p.added).collect();
+    assert_eq!(dates, [None, Some(day(14))]);
+}
+
+/// One process holds every open project in one store. The same picture in another open
+/// project is another stored file, with its own date, which is not this project's.
+#[test]
+fn a_pictures_date_is_never_read_from_another_open_project() {
+    let f = Fixture::new();
+    f.note("Harbour", 1, &picture(A));
+    f.asset(A, day(4));
+    let other = work_commands::create_orphan_work(
+        &f.app_ctx,
+        None,
+        &CreateWorkDto {
+            unique_id: "the-other-project".into(),
+            // A one-to-one relationship: two Works may not name the same one.
+            smart_punctuation: 901,
+            ..Default::default()
+        },
+    )
+    .unwrap_or_else(|e| panic!("work: {e:#}"))
+    .id;
+    let hash = crate::shared::picture_cache::asset_hash(A).unwrap_or_default();
+    frontend::commands::asset_commands::create_asset(
+        &f.app_ctx,
+        None,
+        &frontend::asset::dtos::CreateAssetDto {
+            created_at: day(27),
+            updated_at: day(27),
+            content_hash: hash.to_string(),
+            file_name: "shot.png".into(),
+            mime_type: "image/png".into(),
+            width: 1600,
+            height: 900,
+            byte_size: 1024,
+            alt: String::new(),
+        },
+        other,
+        -1,
+    )
+    .unwrap_or_else(|e| panic!("asset: {e}"));
+    let notes = f.gallery().notes();
+    assert_eq!(notes[0].pictures[0].added, Some(day(4)));
+}
+
+#[test]
+fn a_picture_resource_is_dated_by_the_day_it_was_attached() {
+    let f = Fixture::new();
+    let note = f.note("Harbour", 1, &picture(A));
+    f.asset(A, day(2));
+    let research = Research::new(&f);
+    let before = chrono::Utc::now();
+    research.attach(&[note], "Quay.jpg");
+    let gallery = f.gallery_with(&research);
+    let notes = gallery.notes();
+    let attached = notes[0].pictures[1].added;
+    assert!(
+        attached.is_some_and(|at| at >= before),
+        "attached just now: {attached:?}"
+    );
+    let options = GalleryOptions {
+        all_images: true,
+        date_order: Some(DateOrder::NewestFirst),
+        ..GalleryOptions::default()
+    };
+    assert_eq!(shown(&build_tiles(&notes, options)), ["Quay.jpg", "aa"]);
+}
+
+/// The order by date is the Gallery's own: it is not one of the Overview's filters, and
+/// clearing the filters leaves it.
+#[test]
+fn the_order_by_date_is_not_a_filter() {
+    let f = Fixture::new();
+    f.note("Gull on a post", 1, &picture(A));
+    let gallery = f.gallery();
+    gallery.date_order().set(Some(DateOrder::NewestFirst));
+    assert!(!gallery.is_filtered());
+    gallery.overview().search_query_signal().set("gull".into());
+    gallery.clear_filters();
+    assert_eq!(gallery.date_order().get(), Some(DateOrder::NewestFirst));
+    assert_eq!(gallery.overview().sort_signal().get(), None);
 }

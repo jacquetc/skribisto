@@ -63,6 +63,13 @@ Ces choix valent pour toutes les galeries que vous ouvrez.
 La galerie partage avec la *Vue d’ensemble* son champ de recherche, ses filtres d’étiquettes et
 de statuts et son ordre. Ce que vous restreignez dans une vue l’est aussi dans l’autre.
 
+Deux ordres sont propres à la galerie : *Date d’ajout, les plus récentes d’abord* et *Date
+d’ajout, les plus anciennes d’abord*. Ils suivent le jour où chaque image est entrée dans le
+projet : le premier montre donc ce que vous avez ajouté en dernier. Une note montre alors son
+image la plus récente, ou la plus ancienne, et un sous-dossier ses quatre premières dans cet
+ordre. La *Vue d’ensemble* garde pendant ce temps son propre ordre. Une image placée dans un
+texte avec une version antérieure à la 3.5.2 n’a pas de date, et compte comme la plus ancienne.
+
 Dans la galerie, une recherche trouve aussi une image ressource par son titre, son nom de
 fichier ou sa description. Sa note est alors montrée avec cette seule image.
 

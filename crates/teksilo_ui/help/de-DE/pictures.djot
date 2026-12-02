@@ -67,6 +67,13 @@ Die Galerie teilt ihr Suchfeld, ihre Filter nach Schlagwörtern und Status und i
 Reihenfolge mit der *Übersicht*. Was Sie in einer Ansicht eingrenzen, ist auch in der anderen
 eingegrenzt.
 
+Zwei Reihenfolgen gehören der Galerie allein: *Hinzugefügt am, neueste zuerst* und
+*Hinzugefügt am, älteste zuerst*. Sie richten sich nach dem Tag, an dem jedes Bild ins Projekt
+kam; die erste zeigt also, was Sie zuletzt hinzugefügt haben. Eine Notiz zeigt dann ihr
+neuestes oder ihr ältestes Bild, ein Unterordner seine ersten vier in dieser Reihenfolge. Die
+*Übersicht* behält währenddessen ihre eigene Reihenfolge. Ein Bild, das Sie mit einer Version
+vor 3.5.2 in einen Text gesetzt haben, hat kein Datum und gilt als das älteste.
+
 In der Galerie findet eine Suche auch ein Ressourcenbild über seinen Titel, seinen Dateinamen
 oder seine Beschreibung. Seine Notiz wird dann nur mit diesem Bild gezeigt.
 

@@ -64,6 +64,13 @@ Estas opciones valen para todas las galerías que abra.
 La galería comparte con la *Vista general* su campo de búsqueda, sus filtros de etiquetas y de
 estados y su orden. Lo que acota en una vista queda acotado en la otra.
 
+Dos órdenes son propios de la galería: *Fecha de adición, primero las más recientes* y *Fecha
+de adición, primero las más antiguas*. Siguen el día en que cada imagen entró en el proyecto,
+así que el primero muestra lo que añadió en último lugar. Una nota muestra entonces su imagen
+más reciente, o la más antigua, y una subcarpeta sus cuatro primeras en ese orden. La *Vista
+general* conserva mientras tanto su propio orden. Una imagen puesta en un texto con una versión
+anterior a la 3.5.2 no tiene fecha, y cuenta como la más antigua.
+
 En la galería, una búsqueda también encuentra una imagen recurso por su título, su nombre de
 archivo o su descripción. Su nota se muestra entonces solo con esa imagen.
 

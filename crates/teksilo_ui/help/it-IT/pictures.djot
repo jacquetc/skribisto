@@ -47,6 +47,8 @@ Queste scelte valgono per tutte le gallerie che apri.
 
 La galleria condivide con la *Panoramica* il campo di ricerca, i filtri per etichette e stati e l'ordine. Ciò che restringi in una vista viene ristretto anche nell'altra.
 
+Due ordini sono propri della galleria: *Data di aggiunta, prima le più recenti* e *Data di aggiunta, prima le meno recenti*. Seguono il giorno in cui ogni immagine è entrata nel progetto: il primo mostra quindi ciò che hai aggiunto per ultimo. Una nota mostra allora la sua immagine più recente, o la meno recente, e una sottocartella le sue prime quattro in quell'ordine. La *Panoramica* conserva intanto il proprio ordine. Un'immagine inserita in un testo con una versione precedente alla 3.5.2 non ha data, e conta come la meno recente.
+
 Nella galleria una ricerca trova anche un'immagine risorsa dal suo titolo, dal nome del file o dalla descrizione. La sua nota viene allora mostrata con quella sola immagine.
 
 Fai doppio clic su una miniatura, o premi `Invio`, per aprirla nel visualizzatore di immagini. Le frecce scorrono poi le immagini mostrate dalla galleria, nel suo ordine. Fai clic con il pulsante destro su una miniatura e scegli *Apri la nota* per aprire la nota che la contiene.

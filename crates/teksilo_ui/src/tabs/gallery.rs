@@ -46,8 +46,8 @@ use teksilo::widgets::{
 };
 
 use crate::gallery::{
-    GalleryEmpty, GalleryOptions, GalleryPicture, GalleryTile, GalleryViewModel, pictures_among,
-    tiles,
+    DateOrder, GalleryEmpty, GalleryOptions, GalleryPicture, GalleryTile, GalleryViewModel,
+    pictures_among, tiles,
 };
 use crate::intents::AppIntent;
 use crate::models::{COL_STATUS, COL_TITLE};
@@ -119,6 +119,7 @@ impl GallerySettings {
             all_images: self.all_images.get(),
             nested: self.nested.get(),
             text_notes: self.text_notes.get(),
+            date_order: None,
         }
     }
 }
@@ -235,6 +236,7 @@ fn gallery_header(
         )
         .child(GallerySortControl {
             sort: overview.sort_signal(),
+            date: vm.date_order(),
             selected: Signal::new(None),
             root: None,
         });
@@ -392,26 +394,36 @@ impl Widget for BoolSegments {
     }
 }
 
-/// The orders the Gallery offers, each one the Overview's sort under another name.
+/// The orders the Gallery offers: the Overview's sorts under other names, and the two by
+/// date added, which are its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GallerySort {
     Binder,
+    NewestFirst,
+    OldestFirst,
     TitleAscending,
     TitleDescending,
     Status,
+    /// The Overview's sort, whatever it is: the row shown for a sort the Gallery has no
+    /// name for (a word count sorted from the table), and the way back to it from an
+    /// order by date, which no other row gives without replacing that sort.
+    Overview,
 }
 
 impl GallerySort {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 7] = [
         Self::Binder,
+        Self::NewestFirst,
+        Self::OldestFirst,
         Self::TitleAscending,
         Self::TitleDescending,
         Self::Status,
+        Self::Overview,
     ];
 
     /// The Overview's sort as one of these, `None` for a column the Gallery has no name
-    /// for (a word count sorted from the table): the control then says the order is the
-    /// Overview's.
+    /// for (a word count sorted from the table): the control then shows
+    /// [`Self::Overview`].
     fn of(sort: &Option<(String, SortDirection)>) -> Option<Self> {
         match sort {
             None => Some(Self::Binder),
@@ -424,28 +436,78 @@ impl GallerySort {
         }
     }
 
+    /// The order the Gallery is in: by date when that is on, since it is laid over the
+    /// Overview's sort, else the Overview's.
+    fn current(sort: &Option<(String, SortDirection)>, date: Option<DateOrder>) -> Self {
+        match date {
+            Some(DateOrder::NewestFirst) => Self::NewestFirst,
+            Some(DateOrder::OldestFirst) => Self::OldestFirst,
+            None => Self::of(sort).unwrap_or(Self::Overview),
+        }
+    }
+
+    /// The Gallery's own order this is, `None` for one of the Overview's.
+    fn date(self) -> Option<DateOrder> {
+        match self {
+            Self::NewestFirst => Some(DateOrder::NewestFirst),
+            Self::OldestFirst => Some(DateOrder::OldestFirst),
+            _ => None,
+        }
+    }
+
+    /// The Overview's sort this is. An order by date has none, nor has
+    /// [`Self::Overview`]: they leave the Overview's as it is.
     fn sort(self) -> Option<(String, SortDirection)> {
         match self {
-            Self::Binder => None,
+            Self::Binder | Self::NewestFirst | Self::OldestFirst | Self::Overview => None,
             Self::TitleAscending => Some((COL_TITLE.to_string(), SortDirection::Ascending)),
             Self::TitleDescending => Some((COL_TITLE.to_string(), SortDirection::Descending)),
             Self::Status => Some((COL_STATUS.to_string(), SortDirection::Ascending)),
         }
     }
 
+    /// Put the Gallery in this order. By date: only the Gallery's own order moves, and
+    /// the Overview keeps its sort. [`Self::Overview`]: the order by date goes, and the
+    /// Overview's sort stays whatever it is. Any other: the order by date goes, and the
+    /// Overview's sort becomes this one, in the Overview too.
+    fn choose(
+        self,
+        sort: &Signal<Option<(String, SortDirection)>>,
+        date: &Signal<Option<DateOrder>>,
+    ) {
+        if Self::current(&sort.get(), date.get()) == self {
+            return;
+        }
+        if let Some(order) = self.date() {
+            date.set(Some(order));
+            return;
+        }
+        if self != Self::Overview && Self::of(&sort.get()) != Some(self) {
+            sort.set(self.sort());
+        }
+        if date.get().is_some() {
+            date.set(None);
+        }
+    }
+
     fn label(&self) -> teksilo::i18n::LocalizedString {
         match self {
             Self::Binder => tr!(gallery_sort_binder()),
+            Self::NewestFirst => tr!(gallery_sort_newest_first()),
+            Self::OldestFirst => tr!(gallery_sort_oldest_first()),
             Self::TitleAscending => tr!(gallery_sort_title_ascending()),
             Self::TitleDescending => tr!(gallery_sort_title_descending()),
             Self::Status => tr!(gallery_sort_status()),
+            Self::Overview => tr!(gallery_sort_overview()),
         }
     }
 }
 
-/// The order, bound both ways to the Overview's sort signal.
+/// The order, bound both ways to the Overview's sort signal and to the Gallery's own
+/// order by date.
 struct GallerySortControl {
     sort: Signal<Option<(String, SortDirection)>>,
+    date: Signal<Option<DateOrder>>,
     selected: Signal<Option<GallerySort>>,
     root: Option<WidgetId>,
 }
@@ -458,21 +520,35 @@ impl std::fmt::Debug for GallerySortControl {
 
 impl Widget for GallerySortControl {
     fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
-        self.selected.set(GallerySort::of(&self.sort.get()));
+        self.selected.set(Some(GallerySort::current(
+            &self.sort.get(),
+            self.date.get(),
+        )));
         {
             let selected = self.selected.clone();
+            let date = self.date.clone();
             ctx.effect(&self.sort, move |sort| {
-                selected.set_if_changed(GallerySort::of(sort));
+                selected.set_if_changed(Some(GallerySort::current(sort, date.get())));
+            });
+        }
+        {
+            let selected = self.selected.clone();
+            let sort = self.sort.clone();
+            ctx.effect(&self.date, move |date| {
+                selected.set_if_changed(Some(GallerySort::current(&sort.get(), *date)));
             });
         }
         {
             let sort = self.sort.clone();
+            let date = self.date.clone();
+            let selected = self.selected.clone();
             ctx.effect(&self.selected, move |chosen| {
-                if let Some(chosen) = chosen
-                    && GallerySort::of(&sort.get()) != Some(*chosen)
-                {
-                    sort.set(chosen.sort());
+                if let Some(chosen) = chosen {
+                    chosen.choose(&sort, &date);
                 }
+                // The row shown is the order the Gallery is in: "As sorted in the
+                // Overview", chosen while the Overview is by title, shows the title row.
+                selected.set_if_changed(Some(GallerySort::current(&sort.get(), date.get())));
             });
         }
         let combo = ComboBox::from_items(
@@ -480,8 +556,7 @@ impl Widget for GallerySortControl {
             self.selected.clone(),
             |s: &GallerySort| s.label(),
         )
-        .label(tr!(gallery_sort_label()))
-        .placeholder(tr!(gallery_sort_overview()));
+        .label(tr!(gallery_sort_label()));
         let id = ctx.add(combo);
         self.root = Some(id);
         vec![id]
@@ -547,7 +622,13 @@ impl Widget for GalleryGrid {
             .status_filter
             .bind_to(sid, reg, BindingLevel::Rebuild);
 
-        let options = self.settings.options();
+        self.vm
+            .date_order()
+            .bind_to(sid, reg, BindingLevel::Rebuild);
+        let options = GalleryOptions {
+            date_order: self.vm.date_order().get(),
+            ..self.settings.options()
+        };
         let notes = self.vm.notes();
         let tiles = tiles::build_tiles(&notes, options);
         if tiles.is_empty() {
@@ -1011,7 +1092,9 @@ mod tests {
     #[test]
     fn the_gallery_orders_are_the_overviews_sorts() {
         for order in GallerySort::ALL {
-            assert_eq!(GallerySort::of(&order.sort()), Some(order));
+            if order.date().is_none() && order != GallerySort::Overview {
+                assert_eq!(GallerySort::of(&order.sort()), Some(order));
+            }
         }
         // A sort the Gallery has no name for is shown as the Overview's.
         assert_eq!(
@@ -1020,6 +1103,78 @@ mod tests {
                 SortDirection::Ascending
             ))),
             None
+        );
+    }
+
+    /// The order by date is the Gallery's own: choosing it leaves the Overview's sort as
+    /// it is, and choosing one of the Overview's sorts ends it.
+    #[test]
+    fn an_order_by_date_is_laid_over_the_overviews_sort_and_any_other_ends_it() {
+        let by_title = Some((COL_TITLE.to_string(), SortDirection::Ascending));
+        let sort = Signal::new(by_title.clone());
+        let date = Signal::new(None);
+        let current =
+            |sort: &Signal<_>, date: &Signal<_>| GallerySort::current(&sort.get(), date.get());
+
+        GallerySort::NewestFirst.choose(&sort, &date);
+        assert_eq!(date.get(), Some(DateOrder::NewestFirst));
+        assert_eq!(sort.get(), by_title, "the Overview keeps its sort");
+        assert_eq!(current(&sort, &date), GallerySort::NewestFirst);
+
+        GallerySort::OldestFirst.choose(&sort, &date);
+        assert_eq!(current(&sort, &date), GallerySort::OldestFirst);
+
+        // Back to the sort the Overview already has: only the order by date goes.
+        GallerySort::TitleAscending.choose(&sort, &date);
+        assert_eq!(date.get(), None);
+        assert_eq!(sort.get(), by_title);
+
+        GallerySort::NewestFirst.choose(&sort, &date);
+        GallerySort::Binder.choose(&sort, &date);
+        assert_eq!((sort.get(), date.get()), (None, None));
+        assert_eq!(current(&sort, &date), GallerySort::Binder);
+
+        // A sort made in the Overview while the Gallery is by date does not end it.
+        GallerySort::NewestFirst.choose(&sort, &date);
+        sort.set(Some((
+            crate::models::COL_OWN_WORDS.to_string(),
+            SortDirection::Ascending,
+        )));
+        assert_eq!(current(&sort, &date), GallerySort::NewestFirst);
+    }
+
+    /// From an order by date over a sort the Gallery has no name for, "As sorted in the
+    /// Overview" is the way back: every other row would replace that sort.
+    #[test]
+    fn as_sorted_in_the_overview_ends_an_order_by_date_and_keeps_the_overviews_sort() {
+        let by_words = Some((
+            crate::models::COL_OWN_WORDS.to_string(),
+            SortDirection::Ascending,
+        ));
+        let sort = Signal::new(by_words.clone());
+        let date = Signal::new(None);
+        assert_eq!(
+            GallerySort::current(&sort.get(), date.get()),
+            GallerySort::Overview
+        );
+        GallerySort::NewestFirst.choose(&sort, &date);
+        assert_eq!(sort.get(), by_words);
+        GallerySort::Overview.choose(&sort, &date);
+        assert_eq!((sort.get(), date.get()), (by_words, None));
+        assert_eq!(
+            GallerySort::current(&sort.get(), date.get()),
+            GallerySort::Overview
+        );
+
+        // Chosen while the Overview is by title, it changes nothing there either.
+        let by_title = Some((COL_TITLE.to_string(), SortDirection::Ascending));
+        sort.set(by_title.clone());
+        date.set(Some(DateOrder::OldestFirst));
+        GallerySort::Overview.choose(&sort, &date);
+        assert_eq!((sort.get(), date.get()), (by_title, None));
+        assert_eq!(
+            GallerySort::current(&sort.get(), date.get()),
+            GallerySort::TitleAscending
         );
     }
 }

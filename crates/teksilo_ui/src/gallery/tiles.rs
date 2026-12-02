@@ -23,7 +23,17 @@
 //!
 //! The order is the order of the notes the caller hands in, which is the Overview's:
 //! binder order, or the Overview's sort, with its search and filters applied
-//! (`models::overview_rows_model::shaped_subtree`). This module does not reorder.
+//! (`models::overview_rows_model::shaped_subtree`).
+//!
+//! ## By date added
+//!
+//! The one order that is the Gallery's own ([`DateOrder`]) asks about pictures, not
+//! notes: when each one came into the project. So it reorders the tiles themselves, and
+//! every level answers the same question. A note's pictures are put in that order, so
+//! *First image* shows its newest (or oldest) and files the note there; a folder tile
+//! previews the first four of everything beneath it in that order and is filed by the
+//! first; a text tile is filed by the day its note was made. What has no date counts as
+//! the oldest, and tiles of one date keep the order the notes came in.
 
 use crate::models::ResourceRow;
 use crate::shared::images::ImageRef;
@@ -34,6 +44,49 @@ pub const FOLDER_PREVIEWS: usize = 4;
 /// How many characters of a text note a tile shows.
 pub const EXCERPT_CHARS: usize = 280;
 
+/// When something came into the project.
+pub type Added = chrono::DateTime<chrono::Utc>;
+
+/// The Gallery's own order: its tiles by the date their pictures were added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateOrder {
+    NewestFirst,
+    OldestFirst,
+}
+
+impl DateOrder {
+    /// `a` against `b` in this order. No date counts as older than every date: what has
+    /// none was put in before Skribisto recorded the date (see [`dated`]), so it is last
+    /// when the newest come first and first when the oldest do.
+    fn compare(self, a: Option<Added>, b: Option<Added>) -> std::cmp::Ordering {
+        match self {
+            Self::NewestFirst => b.cmp(&a),
+            Self::OldestFirst => a.cmp(&b),
+        }
+    }
+}
+
+/// `stamp` as a date something was added, `None` when it is the empty date.
+///
+/// Until version 3.5.2 a picture put into a text, and a note made in the app, were
+/// recorded with the default date, 1970-01-01. That date says nothing: it must not read
+/// as "added fifty years ago".
+pub fn dated(stamp: Added) -> Option<Added> {
+    (stamp != Added::default()).then_some(stamp)
+}
+
+/// `pictures` in `order`, as they came with none. The sort is stable.
+fn in_order<'a>(
+    pictures: impl Iterator<Item = &'a GalleryPicture>,
+    order: Option<DateOrder>,
+) -> Vec<&'a GalleryPicture> {
+    let mut pictures: Vec<&GalleryPicture> = pictures.collect();
+    if let Some(order) = order {
+        pictures.sort_by(|a, b| order.compare(a.added, b.added));
+    }
+    pictures
+}
+
 /// One picture of a note: one in its text, or a picture resource attached to it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GalleryPicture {
@@ -42,6 +95,10 @@ pub struct GalleryPicture {
     pub image: ImageRef,
     /// The resource it is, `None` for a picture in a note's text.
     pub resource: Option<Box<ResourceRow>>,
+    /// When it was added to the project: a resource when it was attached, a picture of
+    /// the text when it was first put into a text (the same picture in two notes is one
+    /// stored file, with one date). `None` when nothing says.
+    pub added: Option<Added>,
 }
 
 impl GalleryPicture {
@@ -50,7 +107,14 @@ impl GalleryPicture {
         Self {
             image,
             resource: None,
+            added: None,
         }
+    }
+
+    /// The same picture, added to the project at `added`.
+    pub fn added_at(mut self, added: Option<Added>) -> Self {
+        self.added = added;
+        self
     }
 
     /// A picture resource, `index`th among its item's pictures.
@@ -73,6 +137,7 @@ impl GalleryPicture {
                 alt,
                 size,
             },
+            added: row.created_at.and_then(dated),
             resource: Some(Box::new(row)),
         }
     }
@@ -96,9 +161,11 @@ pub struct GalleryNote {
     pub pictures: Vec<GalleryPicture>,
     /// Its opening words, for a tile when it has no picture.
     pub excerpt: String,
+    /// When the note was made: where its text tile goes in an order by date.
+    pub created: Option<Added>,
 }
 
-/// The Gallery's three switches.
+/// The Gallery's three switches, and its order when that is its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GalleryOptions {
     /// One tile per picture, rather than one per note.
@@ -107,6 +174,8 @@ pub struct GalleryOptions {
     pub nested: bool,
     /// Text-only notes as tiles of their opening words.
     pub text_notes: bool,
+    /// The tiles by the date their pictures were added. `None`: in the notes' order.
+    pub date_order: Option<DateOrder>,
 }
 
 impl Default for GalleryOptions {
@@ -115,6 +184,7 @@ impl Default for GalleryOptions {
             all_images: false,
             nested: true,
             text_notes: false,
+            date_order: None,
         }
     }
 }
@@ -183,7 +253,8 @@ impl GalleryTile {
 
 /// The tiles for `notes` under `options`.
 pub fn build_tiles(notes: &[GalleryNote], options: GalleryOptions) -> Vec<GalleryTile> {
-    let mut tiles = Vec::new();
+    // Each tile with the date an order by date files it under.
+    let mut tiles: Vec<(Option<Added>, GalleryTile)> = Vec::new();
     for (at, note) in notes.iter().enumerate() {
         if options.nested && note.depth > 0 {
             // Inside a subfolder: that folder's tile stands for it.
@@ -195,22 +266,26 @@ pub fn build_tiles(notes: &[GalleryNote], options: GalleryOptions) -> Vec<Galler
                 // A resource on the folder and on a note inside it is one file: counted
                 // once, and one preview. A picture in two notes' texts is a copy in each.
                 let mut seen = std::collections::HashSet::new();
-                let pictures: Vec<&GalleryPicture> = note
-                    .pictures
-                    .iter()
-                    .chain(beneath.iter().flat_map(|n| n.pictures.iter()))
-                    .filter(|p| p.resource.as_ref().is_none_or(|r| seen.insert(r.id)))
-                    .collect();
-                tiles.push(GalleryTile::Folder {
-                    item_id: note.item_id,
-                    title: note.title.clone(),
-                    previews: pictures
+                let pictures = in_order(
+                    note.pictures
                         .iter()
-                        .take(FOLDER_PREVIEWS)
-                        .map(|p| (*p).clone())
-                        .collect(),
-                    pictures: pictures.len(),
-                });
+                        .chain(beneath.iter().flat_map(|n| n.pictures.iter()))
+                        .filter(|p| p.resource.as_ref().is_none_or(|r| seen.insert(r.id))),
+                    options.date_order,
+                );
+                tiles.push((
+                    pictures.first().and_then(|p| p.added),
+                    GalleryTile::Folder {
+                        item_id: note.item_id,
+                        title: note.title.clone(),
+                        previews: pictures
+                            .iter()
+                            .take(FOLDER_PREVIEWS)
+                            .map(|p| (*p).clone())
+                            .collect(),
+                        pictures: pictures.len(),
+                    },
+                ));
             } else if !note.pictures.is_empty() {
                 // A folder's own synopsis is not a note's text, so in Flat it is never a
                 // text tile; its picture resources are pictures like any other.
@@ -227,28 +302,47 @@ pub fn build_tiles(notes: &[GalleryNote], options: GalleryOptions) -> Vec<Galler
         }
         note_tiles(note, options, &mut tiles);
     }
-    tiles
+    if let Some(order) = options.date_order {
+        tiles.sort_by(|(a, _), (b, _)| order.compare(*a, *b));
+    }
+    tiles.into_iter().map(|(_, tile)| tile).collect()
 }
 
-fn note_tiles(note: &GalleryNote, options: GalleryOptions, tiles: &mut Vec<GalleryTile>) {
-    match note.pictures.split_first() {
-        Some((first, rest)) if !options.all_images => tiles.push(GalleryTile::Picture {
-            item_id: note.item_id,
-            title: note.title.clone(),
-            picture: first.clone(),
-            more: rest.len(),
-        }),
-        Some(_) => tiles.extend(note.pictures.iter().map(|picture| GalleryTile::Picture {
-            item_id: note.item_id,
-            title: note.title.clone(),
-            picture: picture.clone(),
-            more: 0,
+fn note_tiles(
+    note: &GalleryNote,
+    options: GalleryOptions,
+    tiles: &mut Vec<(Option<Added>, GalleryTile)>,
+) {
+    let pictures = in_order(note.pictures.iter(), options.date_order);
+    match pictures.split_first() {
+        Some((first, rest)) if !options.all_images => tiles.push((
+            first.added,
+            GalleryTile::Picture {
+                item_id: note.item_id,
+                title: note.title.clone(),
+                picture: (*first).clone(),
+                more: rest.len(),
+            },
+        )),
+        Some(_) => tiles.extend(pictures.into_iter().map(|picture| {
+            (
+                picture.added,
+                GalleryTile::Picture {
+                    item_id: note.item_id,
+                    title: note.title.clone(),
+                    picture: picture.clone(),
+                    more: 0,
+                },
+            )
         })),
-        None if options.text_notes => tiles.push(GalleryTile::Text {
-            item_id: note.item_id,
-            title: note.title.clone(),
-            excerpt: note.excerpt.clone(),
-        }),
+        None if options.text_notes => tiles.push((
+            note.created,
+            GalleryTile::Text {
+                item_id: note.item_id,
+                title: note.title.clone(),
+                excerpt: note.excerpt.clone(),
+            },
+        )),
         None => {}
     }
 }
@@ -338,6 +432,7 @@ mod tests {
                 })
                 .collect(),
             excerpt: excerpt.to_string(),
+            created: None,
         }
     }
 
@@ -349,6 +444,7 @@ mod tests {
             is_folder: true,
             pictures: Vec::new(),
             excerpt: String::new(),
+            created: None,
         }
     }
 
@@ -401,6 +497,7 @@ mod tests {
             all_images: true,
             nested: false,
             text_notes: false,
+            date_order: None,
         };
         let tiles = build_tiles(&folder_of_research(), options);
         assert_eq!(
@@ -517,6 +614,7 @@ mod tests {
             all_images: true,
             nested: false,
             text_notes: true,
+            date_order: None,
         };
         let tiles = build_tiles(&research_with_resources(), options);
         assert_eq!(
@@ -550,6 +648,171 @@ mod tests {
             ..GalleryOptions::default()
         };
         assert_eq!(srcs(&build_tiles(&notes, options)), ["res:Map+0"]);
+    }
+
+    // ── by date added ────────────────────────────────────────────────────────
+
+    /// Noon on the `n`th day of November 2026.
+    fn day(n: u32) -> Added {
+        use chrono::TimeZone;
+        chrono::Utc
+            .with_ymd_and_hms(2026, 11, n, 12, 0, 0)
+            .single()
+            .unwrap_or_default()
+    }
+
+    /// A note whose pictures were each added on the day beside them, `0` for no date.
+    fn dated_note(id: u64, depth: usize, pictures: &[(&str, u32)]) -> GalleryNote {
+        GalleryNote {
+            pictures: pictures
+                .iter()
+                .map(|(src, n)| picture(src).added_at((*n > 0).then(|| day(*n))))
+                .collect(),
+            ..note(id, depth, &[], "")
+        }
+    }
+
+    fn by_date(order: DateOrder, all_images: bool, nested: bool) -> GalleryOptions {
+        GalleryOptions {
+            all_images,
+            nested,
+            text_notes: true,
+            date_order: Some(order),
+        }
+    }
+
+    /// Pictures added over a month, out of order in the binder, one of them undated.
+    fn a_month_of_research() -> Vec<GalleryNote> {
+        vec![
+            dated_note(1, 0, &[("a", 5), ("b", 20), ("c", 0)]),
+            folder(2, 0),
+            dated_note(3, 1, &[("d", 9), ("e", 25)]),
+            dated_note(4, 1, &[("f", 2), ("g", 12), ("h", 18)]),
+            dated_note(5, 0, &[("i", 15)]),
+        ]
+    }
+
+    #[test]
+    fn newest_first_orders_every_picture_across_the_notes() {
+        let tiles = build_tiles(
+            &a_month_of_research(),
+            by_date(DateOrder::NewestFirst, true, false),
+        );
+        // `c` has no date: it was put in before dates were kept, so it is the oldest.
+        assert_eq!(
+            srcs(&tiles),
+            [
+                "e+0", "b+0", "h+0", "i+0", "g+0", "d+0", "a+0", "f+0", "c+0"
+            ]
+        );
+    }
+
+    #[test]
+    fn oldest_first_is_the_same_order_backwards_with_the_undated_ahead() {
+        let tiles = build_tiles(
+            &a_month_of_research(),
+            by_date(DateOrder::OldestFirst, true, false),
+        );
+        assert_eq!(
+            srcs(&tiles),
+            [
+                "c+0", "f+0", "a+0", "d+0", "g+0", "i+0", "h+0", "b+0", "e+0"
+            ]
+        );
+    }
+
+    /// In First image a note is one tile: by date it shows the picture that order puts
+    /// first, and is filed where that picture is. The badge still counts the others.
+    #[test]
+    fn in_first_image_a_note_shows_and_is_filed_by_its_first_picture_in_that_order() {
+        let notes = a_month_of_research();
+        let newest = build_tiles(&notes, by_date(DateOrder::NewestFirst, false, false));
+        assert_eq!(srcs(&newest), ["e+1", "b+2", "h+2", "i+0"]);
+        let oldest = build_tiles(&notes, by_date(DateOrder::OldestFirst, false, false));
+        assert_eq!(srcs(&oldest), ["c+2", "f+2", "d+1", "i+0"]);
+    }
+
+    /// A folder tile previews the first four of everything beneath it in that order, and
+    /// is filed by the first of them.
+    #[test]
+    fn a_folder_tile_previews_and_is_filed_by_the_pictures_beneath_it_in_that_order() {
+        let notes = a_month_of_research();
+        let newest = build_tiles(&notes, by_date(DateOrder::NewestFirst, false, true));
+        assert_eq!(srcs(&newest), ["folder[ehgd]/5", "b+2", "i+0"]);
+        let oldest = build_tiles(&notes, by_date(DateOrder::OldestFirst, false, true));
+        assert_eq!(srcs(&oldest), ["c+2", "folder[fdgh]/5", "i+0"]);
+    }
+
+    /// A note of words only has no picture to date it: its tile goes by the day the note
+    /// was made.
+    #[test]
+    fn a_text_tile_is_filed_by_the_day_its_note_was_made() {
+        let notes = vec![
+            dated_note(1, 0, &[("a", 5)]),
+            GalleryNote {
+                created: Some(day(10)),
+                ..note(2, 0, &[], "a quotation typed by hand")
+            },
+            dated_note(3, 0, &[("b", 20)]),
+        ];
+        let tiles = build_tiles(&notes, by_date(DateOrder::NewestFirst, false, true));
+        assert_eq!(srcs(&tiles), ["b+0", "text 2", "a+0"]);
+    }
+
+    /// Pictures brought in together (an import) share a date: they stay in the order the
+    /// notes came in, which is the Overview's.
+    #[test]
+    fn pictures_of_one_date_keep_the_order_of_their_notes() {
+        let notes = vec![
+            dated_note(1, 0, &[("a", 7), ("b", 7)]),
+            dated_note(2, 0, &[("c", 7)]),
+            dated_note(3, 0, &[("d", 8)]),
+        ];
+        for (order, expected) in [
+            (DateOrder::NewestFirst, ["d+0", "a+0", "b+0", "c+0"]),
+            (DateOrder::OldestFirst, ["a+0", "b+0", "c+0", "d+0"]),
+        ] {
+            let tiles = build_tiles(&notes, by_date(order, true, false));
+            assert_eq!(srcs(&tiles), expected, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn with_no_order_by_date_the_dates_change_nothing() {
+        let options = GalleryOptions {
+            date_order: None,
+            ..by_date(DateOrder::NewestFirst, true, false)
+        };
+        assert_eq!(
+            srcs(&build_tiles(&a_month_of_research(), options)),
+            [
+                "a+0", "b+0", "c+0", "d+0", "e+0", "f+0", "g+0", "h+0", "i+0"
+            ]
+        );
+    }
+
+    /// The date Skribisto wrote before it recorded one says nothing, on a resource as on
+    /// anything else.
+    #[test]
+    fn the_empty_date_is_no_date() {
+        assert_eq!(dated(Added::default()), None);
+        assert_eq!(dated(day(3)), Some(day(3)));
+        let undated = GalleryPicture::of_resource(
+            ResourceRow {
+                created_at: Some(Added::default()),
+                ..Default::default()
+            },
+            0,
+        );
+        assert_eq!(undated.added, None);
+        let attached = GalleryPicture::of_resource(
+            ResourceRow {
+                created_at: Some(day(3)),
+                ..Default::default()
+            },
+            0,
+        );
+        assert_eq!(attached.added, Some(day(3)));
     }
 
     #[test]

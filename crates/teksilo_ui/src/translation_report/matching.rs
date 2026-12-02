@@ -790,6 +790,11 @@ mod tests {
                 {
                     continue;
                 }
+                // As in the test above: a value that shows braces of its own cannot be
+                // told from a variable in the shown text.
+                if form.shown.matches("{ $").count() != form.search.matches(WILD).count() {
+                    continue;
+                }
                 let query = fill_variables(&form.shown);
                 let groups = group(&index, &index.search(&query));
                 let found = groups

@@ -63,6 +63,13 @@ Estas escolhas valem para todas as galerias que abrir.
 A galeria partilha com a *Vista geral* o seu campo de pesquisa, os seus filtros de etiquetas e
 de estados e a sua ordem. O que restringir numa vista fica restringido na outra.
 
+Duas ordens são próprias da galeria: *Data de adição, primeiro as mais recentes* e *Data de
+adição, primeiro as mais antigas*. Seguem o dia em que cada imagem entrou no projeto, pelo que
+a primeira mostra o que adicionou por último. Uma nota mostra então a sua imagem mais recente,
+ou a mais antiga, e uma subpasta as suas quatro primeiras por essa ordem. A *Vista geral*
+mantém entretanto a sua própria ordem. Uma imagem colocada num texto com uma versão anterior à
+3.5.2 não tem data, e conta como a mais antiga.
+
 Na galeria, uma pesquisa também encontra uma imagem recurso pelo seu título, nome de ficheiro
 ou descrição. A sua nota é então mostrada só com essa imagem.
 

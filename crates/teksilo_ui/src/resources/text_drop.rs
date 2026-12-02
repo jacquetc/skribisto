@@ -102,7 +102,7 @@ pub fn dragged_rows(payload: &mut DragPayload) -> Option<Vec<ResourceRow>> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DropAction {
     /// Ask between the picture and a link to it.
-    AskPictureOrLink(ResourceRow),
+    AskPictureOrLink(Box<ResourceRow>),
     /// Insert these links: `(words, address)`.
     Links(Vec<(String, String)>),
 }
@@ -112,7 +112,7 @@ pub fn drop_action(rows: &[ResourceRow]) -> DropAction {
     if let [row] = rows
         && ResourcesViewModel::offers_picture(row)
     {
-        return DropAction::AskPictureOrLink(row.clone());
+        return DropAction::AskPictureOrLink(Box::new(row.clone()));
     }
     DropAction::Links(rows.iter().map(link_words).collect())
 }
@@ -317,7 +317,15 @@ impl Widget for ResourceDropHost {
                         attach_to_item(c, item, &rows);
                     }
                     DropAction::AskPictureOrLink(row) => {
-                        open_menu(c, DroppedResource { row, handle, at }, window);
+                        open_menu(
+                            c,
+                            DroppedResource {
+                                row: *row,
+                                handle,
+                                at,
+                            },
+                            window,
+                        );
                     }
                 }
                 true

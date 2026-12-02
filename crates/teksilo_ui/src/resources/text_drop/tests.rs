@@ -22,7 +22,7 @@ fn one_picture_asks_and_everything_else_links() {
     let picture = row(1, "Lighthouse", "Lighthouse.jpg");
     assert_eq!(
         drop_action(std::slice::from_ref(&picture)),
-        DropAction::AskPictureOrLink(picture.clone())
+        DropAction::AskPictureOrLink(Box::new(picture.clone()))
     );
 
     let map = row(2, "Village map", "Village map.pdf");

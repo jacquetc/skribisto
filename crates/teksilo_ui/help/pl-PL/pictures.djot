@@ -63,6 +63,13 @@ Te wybory dotyczą każdej galerii, którą otworzysz.
 Galeria dzieli z widokiem *Przegląd* pole wyszukiwania, filtry znaczników i statusów oraz
 kolejność. To, co zawęzisz w jednym widoku, jest zawężone także w drugim.
 
+Dwie kolejności należą tylko do galerii: *Data dodania, najpierw najnowsze* i *Data dodania,
+najpierw najstarsze*. Kierują się dniem, w którym każdy obraz trafił do projektu, więc pierwsza
+pokazuje to, co dodano ostatnio. Notatka pokazuje wtedy swój najnowszy albo najstarszy obraz,
+a podfolder swoje pierwsze cztery w tej kolejności. *Przegląd* zachowuje w tym czasie własną
+kolejność. Obraz wstawiony do tekstu w wersji starszej niż 3.5.2 nie ma daty i liczy się jako
+najstarszy.
+
 W galerii wyszukiwanie znajduje też obraz będący zasobem po jego tytule, nazwie pliku lub
 opisie. Jego notatka jest wtedy pokazana tylko z tym obrazem.
 

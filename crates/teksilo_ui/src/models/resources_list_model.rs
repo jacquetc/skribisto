@@ -48,6 +48,8 @@ pub struct ResourceRow {
     pub content_hash: String,
     pub width: u64,
     pub height: u64,
+    /// When it was added to the project. `None` when the row does not say.
+    pub created_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Where the bytes are on this machine: the stored file in the project's resources
     /// directory, or the linked file. `None` for a web link.
     pub path: Option<PathBuf>,
@@ -577,6 +579,7 @@ mod imp {
             content_hash: dto.content_hash,
             width: dto.width,
             height: dto.height,
+            created_at: Some(dto.created_at),
             path,
             missing,
         }

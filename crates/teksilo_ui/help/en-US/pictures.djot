@@ -58,6 +58,12 @@ These choices apply to every gallery you open.
 The gallery shares its search field, its tag and status filters and its order with the
 *Overview*. What you narrow in one view is narrowed in the other.
 
+Two orders are the gallery's own: *Date added, newest first* and *Date added, oldest first*.
+They go by the day each picture came into the project, so the first one shows what you added
+last. A note then shows its newest picture, or its oldest, and a subfolder its first four in
+that order. The *Overview* keeps its own order meanwhile. A picture you put into a text with
+a version older than 3.5.2 has no date, and counts as the oldest.
+
 In the gallery, a search also finds a picture resource by its title, its file name or its
 description. Its note is then shown with that picture alone.
 

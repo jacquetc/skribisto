@@ -415,12 +415,14 @@ pub fn record(
 ) -> Result<(), ImageError> {
     let work_id = ids.work_id.get().unwrap_or_default();
     if !work_has_asset(app_ctx, work_id, &image.content_hash) {
+        let now = chrono::Utc::now();
         frontend::commands::asset_commands::create_asset(
             app_ctx,
             ids.stack_id.get(),
             &frontend::asset::dtos::CreateAssetDto {
-                created_at: Default::default(),
-                updated_at: Default::default(),
+                // The date the Gallery orders its pictures by.
+                created_at: now,
+                updated_at: now,
                 content_hash: image.content_hash.clone(),
                 file_name: image.file_name.clone(),
                 mime_type: image.mime_type.clone(),
