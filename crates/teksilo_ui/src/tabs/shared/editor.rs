@@ -486,6 +486,7 @@ pub fn writing_column(
         let doc = doc.clone();
         let spell = spell.clone();
         let comments = comments.clone();
+        let menu_format = format.clone();
         editor = editor.context_menu(move |pt, ctx| {
             // Only a pointer names a place: a menu opened from the keyboard is anchored
             // on the editor's centre, and moving the caret there sent Paste away from
@@ -510,6 +511,7 @@ pub fn writing_column(
                 item,
                 capture.clone(),
                 recents,
+                menu_format.clone(),
             )))
         });
     }
@@ -1038,9 +1040,10 @@ fn render_capture_menu(
     list
 }
 
-// Eight, and every one of them is a distinct door this menu opens: the handle and
+// Ten, and every one of them is a distinct door this menu opens: the handle and
 // cursor it acts through, the split callback, the document, spelling, comments, the
-// item, and the tag palette. Bundling them would only move the list somewhere else.
+// item, the tag palette and its recents, and the formatting view-model. Bundling them
+// would only move the list somewhere else.
 #[allow(clippy::too_many_arguments)]
 fn editor_context_menu(
     handle: EditorHandle,
@@ -1067,6 +1070,10 @@ fn editor_context_menu(
     // caller, which has a context to read the app's own service through; see
     // [`capture_recents`].
     recents: Vec<uuid::Uuid>,
+    // The window's formatting view-model, where Insert image… parks this text for the
+    // command. `None` on the surfaces built with no app around them, which then offer
+    // no Insert image… row: sent bare, the command would go to the text with focus.
+    format: Option<FormatViewModel>,
 ) -> MenuList {
     // One resolution for the whole spelling group — only misspelled words are
     // offered, filtered through this editor's live spell-checker so the group
@@ -1201,6 +1208,7 @@ fn editor_context_menu(
     let copy = handle.clone();
     let paste = handle.clone();
     let paste_plain = handle.clone();
+    let picture_target = handle.clone();
     let select = handle;
     // Cut takes prose away, so it answers to the same policy Ctrl+X does. The
     // menu is rebuilt on every right-click, so reading the filter here is live —
@@ -1226,17 +1234,28 @@ fn editor_context_menu(
     // the icon strip cannot hold. Both write, so both follow Paste's rule. A picture
     // goes into synopsis editors too, as the Document menu's row (enabled by the same
     // `accepts_writes` gate, whatever the editor's kind) allows.
+    //
+    // The picture goes into **this** text, at the caret the right-click left, as the
+    // rows above act on the captured handle: a right-click moves no focus, so the
+    // command's own "text with focus" is often another scene of the stream. The text
+    // and the caret are parked for the command, which keeps them across its file
+    // dialog. The Format panel row writes nothing itself, so the global intent is right.
     if writable {
-        list = list
-            .separator()
-            .item(
-                MenuItem::new(tr!(image_insert()))
-                    .on_activate_fn(|ctx| ctx.send_intent(Intent::new("editor.insert_image"))),
-            )
-            .item(
-                MenuItem::new(tr!(shortcut_name_format_show()))
-                    .on_activate_fn(|ctx| ctx.send_intent(Intent::new("format.show"))),
+        list = list.separator();
+        if let Some(format) = format {
+            let target = picture_target;
+            let at = target.cursor_position();
+            list = list.item(
+                MenuItem::new(tr!(image_insert())).on_activate_fn(move |ctx| {
+                    format.park_image_target(&target, at);
+                    ctx.send_intent(Intent::new("editor.insert_image"));
+                }),
             );
+        }
+        list = list.item(
+            MenuItem::new(tr!(shortcut_name_format_show()))
+                .on_activate_fn(|ctx| ctx.send_intent(Intent::new("format.show"))),
+        );
     }
     if let Some(split) = split.filter(|s| writable && s.is_offered()) {
         list = list.separator().item(

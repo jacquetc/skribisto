@@ -257,6 +257,7 @@ fn add_as_note_row_is_offered(
         // this asks about.
         None,
         Vec::new(),
+        None,
     );
     let mut tree = WidgetTree::new();
     tree.add(menu);
@@ -356,6 +357,7 @@ fn activating_add_as_note_sends_the_intent_with_the_right_item_id_and_selection(
         Some(42),
         None,
         Vec::new(),
+        None,
     );
 
     /// What the action saw: the item, the selection, and the tag the writer picked.
@@ -1271,7 +1273,11 @@ fn a_bundle_without_an_ink_writes_in_the_manuscript_colour() {
 
 /// The labels of the rows the text's context menu offers for `handle`, in order,
 /// read off the mounted menu's accessibility tree.
-fn context_menu_labels(handle: &EditorHandle, doc: &TextDocument) -> Vec<String> {
+fn context_menu_labels(
+    handle: &EditorHandle,
+    doc: &TextDocument,
+    format: &FormatViewModel,
+) -> Vec<String> {
     let menu = editor_context_menu(
         handle.clone(),
         Signal::new(0),
@@ -1282,6 +1288,7 @@ fn context_menu_labels(handle: &EditorHandle, doc: &TextDocument) -> Vec<String>
         None,
         None,
         Vec::new(),
+        Some(format.clone()),
     );
     let mut tree = WidgetTree::new();
     tree.add(menu);
@@ -1311,7 +1318,7 @@ fn the_context_menu_offers_a_picture_and_the_format_panel_where_the_text_takes_w
         let panel = tr!(shortcut_name_format_show()).resolve_now();
         let select_all = tr!(menu_select_all()).resolve_now();
 
-        let labels = context_menu_labels(&live, &live_doc);
+        let labels = context_menu_labels(&live, &live_doc, &format);
         let at = |label: &str| labels.iter().position(|l| l == label);
         let (Some(sel), Some(pic), Some(pan)) = (at(&select_all), at(&picture), at(&panel)) else {
             panic!("Select all, the picture row and the panel row must all be there: {labels:?}");
@@ -1321,10 +1328,103 @@ fn the_context_menu_offers_a_picture_and_the_format_panel_where_the_text_takes_w
             "the group follows Select all, picture first: {labels:?}"
         );
 
-        let labels = context_menu_labels(&read_only, &ro_doc);
+        let labels = context_menu_labels(&read_only, &ro_doc, &format);
         assert!(
             !labels.contains(&picture) && !labels.contains(&panel),
             "a read-only text offers neither row: {labels:?}"
         );
     });
+}
+
+/// **Insert image… from a text's context menu puts the picture in that text**, at the
+/// caret the right-click left, not in the text with focus. In a Full Chapter stream a
+/// right-click on scene B while the caret is in scene A moves no focus, and the row
+/// used to send the bare command, which resolved scene A. A read-only text the menu
+/// was opened on is refused, not swapped for the one with focus.
+#[test]
+fn a_picture_from_the_context_menu_lands_in_the_text_that_was_clicked() {
+    use crate::format::FormatSurface;
+    use crate::shared::images::ImageTarget;
+
+    let format = FormatViewModel::detached();
+    let typo = test_typo();
+    let (_a_tree, focused, _a_doc) = mounted_scratchpad(false, &format, &typo, "scene A");
+    let (_b_tree, clicked, b_doc) = mounted_scratchpad(false, &format, &typo, "scene B");
+    let (_ro_tree, read_only, ro_doc) = mounted_scratchpad(true, &format, &typo, "scene C");
+    let focus = focused.clone();
+    format.attach(Rc::new(move || (Some(focus.clone()), FormatSurface::Scene)));
+    clicked.select_range(3, 3);
+    let ids = crate::app_ids::AppIds::new();
+
+    // What `editor.insert_image` is handed: the text and the place it resolves.
+    type Landed = Rc<RefCell<Vec<Option<(String, Option<usize>)>>>>;
+    let landed: Landed = Rc::default();
+    let pick = |handle: &EditorHandle, doc: &TextDocument| {
+        let format_for_action = format.clone();
+        let ids = ids.clone();
+        let landed = landed.clone();
+        let action = Action::new("editor.insert_image").on_invoke(move |_i, _c| {
+            let target = format_for_action.take_image_target();
+            let landing = target
+                .takes_writes(&format_for_action)
+                .then(|| target.landing(&format_for_action, &ids))
+                .flatten()
+                .and_then(|l| Some((l.editor.upgrade()?.to_plain_text(), l.at)));
+            landed.borrow_mut().push(landing);
+        });
+        let menu = editor_context_menu(
+            handle.clone(),
+            Signal::new(0),
+            None,
+            doc.clone(),
+            None,
+            None,
+            None,
+            None,
+            Vec::new(),
+            Some(format.clone()),
+        );
+        let mut tree = WidgetTree::new();
+        let host = tree.add(ActionHost {
+            menu: Some(menu),
+            action: Some(action),
+            menu_id: None,
+        });
+        tree.layout(SizeProposal::exact(300.0, 600.0));
+        let menu_id = tree.children(host)[0];
+        tree.focus(menu_id);
+        // "Insert image…" is the one row whose label starts with an I.
+        tree.press_key(Key::I, Modifiers::NONE);
+        tree.press_key(Key::Enter, Modifiers::NONE);
+    };
+
+    crate::test_support::with_real_messages(|| {
+        pick(&clicked, &b_doc);
+        assert_eq!(
+            landed.borrow_mut().pop(),
+            Some(Some(("scene B".to_string(), Some(3)))),
+            "the picture must go into the text that was clicked, at its caret"
+        );
+
+        pick(&read_only, &ro_doc);
+        assert!(
+            landed.borrow().is_empty(),
+            "a read-only text offers no Insert image row"
+        );
+    });
+
+    // The Document menu's path is unchanged: the text with focus, at its caret then.
+    let target = format.take_image_target();
+    assert!(matches!(target, ImageTarget::Current));
+    let landing = target.landing(&format, &ids).expect("a text has focus");
+    assert_eq!(landing.at, None);
+    assert_eq!(
+        landing.editor.upgrade().map(|h| h.to_plain_text()),
+        Some("scene A".to_string())
+    );
+
+    // A pin on a text that no longer takes writes is refused, not swapped for the text
+    // with focus.
+    format.park_image_target(&read_only, 0);
+    assert!(!format.take_image_target().takes_writes(&format));
 }

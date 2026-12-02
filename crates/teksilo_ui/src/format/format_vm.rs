@@ -518,6 +518,10 @@ pub struct FormatViewModel {
     /// itself, for the command that does it. Parked here for the reason
     /// [`Self::dropped_files`] is: see [`crate::resources::text_drop`].
     dropped_resource: Rc<RefCell<Option<crate::resources::text_drop::DroppedResource>>>,
+    /// The text a context menu's Insert image… was chosen in, and its caret then, for
+    /// the command that inserts it. Parked here for the reason [`Self::dropped_files`]
+    /// is: a right-click moves no focus, so the editor with focus is often another one.
+    image_target: Rc<RefCell<Option<(teksilo::widgets::rich_text::WeakEditorHandle, usize)>>>,
 
     bold: Signal<bool>,
     italic: Signal<bool>,
@@ -714,6 +718,21 @@ impl FormatViewModel {
         self.dropped_resource.borrow_mut().take()
     }
 
+    /// Park the text a context menu's Insert image… was chosen in, at `at`, for
+    /// `editor.insert_image`: see [`Self::take_image_target`].
+    pub fn park_image_target(&self, handle: &EditorHandle, at: usize) {
+        *self.image_target.borrow_mut() = Some((handle.downgrade(), at));
+    }
+
+    /// Where `editor.insert_image` puts its picture: the text parked by
+    /// [`Self::park_image_target`], taken, or else the text the commands act on.
+    pub fn take_image_target(&self) -> crate::shared::images::ImageTarget {
+        match self.image_target.borrow_mut().take() {
+            Some((editor, at)) => crate::shared::images::ImageTarget::Pinned { editor, at },
+            None => crate::shared::images::ImageTarget::Current,
+        }
+    }
+
     /// Record a click on an inline image, or clear the record.
     pub fn set_active_image(&self, image: Option<(usize, String)>) {
         self.active_image.set(image);
@@ -732,6 +751,7 @@ impl FormatViewModel {
             active_image: Signal::new(None),
             dropped_files: Rc::new(RefCell::new(None)),
             dropped_resource: Rc::new(RefCell::new(None)),
+            image_target: Rc::new(RefCell::new(None)),
             bold: Signal::new(false),
             italic: Signal::new(false),
             underline: Signal::new(false),

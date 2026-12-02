@@ -363,6 +363,45 @@ impl Landing {
     }
 }
 
+/// Which text Insert image… puts its picture into, chosen when the command is asked
+/// for and kept across the file dialog.
+#[derive(Debug, Clone)]
+pub enum ImageTarget {
+    /// The text the commands act on (the Document menu's row), asked again once the
+    /// file is chosen, at its caret when the picture lands.
+    Current,
+    /// The text a context menu was opened on, at the caret it had then. A right-click
+    /// moves no focus, so in a stream of scenes the text with focus is often another
+    /// one; this is the pin the drop path makes too.
+    Pinned { editor: WeakEditorHandle, at: usize },
+}
+
+impl ImageTarget {
+    /// Whether there is a text to insert into that takes writes (not a trashed item's).
+    pub fn takes_writes(&self, format: &crate::format::FormatViewModel) -> bool {
+        match self {
+            Self::Current => format.writable_handle().is_some(),
+            Self::Pinned { editor, .. } => editor
+                .upgrade()
+                .is_some_and(|handle| crate::shared::editor_writes::accepts_writes(&handle)),
+        }
+    }
+
+    /// The landing for the picture, once its file is chosen, for the Work `ids` has
+    /// open: `None` when the text is gone, or, for [`Self::Current`], when nothing
+    /// that takes writes has focus any more.
+    pub fn landing(
+        &self,
+        format: &crate::format::FormatViewModel,
+        ids: &crate::app_ids::AppIds,
+    ) -> Option<Landing> {
+        match self {
+            Self::Current => Some(Landing::new(&format.writable_handle()?, None, ids)),
+            Self::Pinned { editor, at } => Some(Landing::new(&editor.upgrade()?, Some(*at), ids)),
+        }
+    }
+}
+
 /// Record `image` (already [`prepare`]d into `stored_in`) as an `Asset` of the open Work,
 /// unless one with the same bytes already is, and put it into the text `landing` names,
 /// described as `alt`. Back on the interface thread, after the file work.

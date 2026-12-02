@@ -159,10 +159,13 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
 
     ctx.register_action_global(Action::new("editor.insert_image").on_invoke(
         move |_intent, c: &mut EventContext| {
+            // The text a context menu was opened on, if it was asked from one; else the
+            // text the commands act on.
+            let target = format.take_image_target();
             // Nothing to insert into: the command is reachable from the menu
             // whatever has focus, so this is the ordinary case, not an error. Nor
             // into a trashed item's text, which takes no writes.
-            if format.writable_handle().is_none() {
+            if !target.takes_writes(&format) {
                 return;
             }
             let media_dir = docs.media_dir();
@@ -198,16 +201,17 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
                     crate::models::FolderPurpose::InsertImage,
                     &path,
                 );
-                // The text the commands act on now, which the picture goes into once it
-                // is read, wherever the caret is in it then.
-                let Some(handle) = format.writable_handle() else {
+                // From the Document menu, the text the commands act on now, which the
+                // picture goes into once it is read, wherever the caret is in it then.
+                // From a text's context menu, that text, at the caret it had.
+                let Some(landing) = target.landing(&format, &ids) else {
                     return;
                 };
                 let deps = InsertDeps {
                     docs: docs.clone(),
                     ids: ids.clone(),
                     app_ctx: app_ctx.clone(),
-                    landing: Landing::new(&handle, None, &ids),
+                    landing,
                 };
                 examine_all(c, vec![path], move |examined, c| {
                     for (_, result) in examined {

@@ -324,6 +324,7 @@ fn field_editor(
         let cursor = editor.cursor_position_signal();
         let doc = doc.clone();
         let spell = spell.clone();
+        let menu_format = format.clone();
         editor = editor.context_menu(move |pt, ctx| {
             // A pointer only, as in the writing surface's menu.
             if ctx.context_menu_trigger().is_some_and(|t| t.is_pointer()) {
@@ -340,6 +341,7 @@ fn field_editor(
                 item,
                 capture.clone(),
                 recents,
+                menu_format.clone(),
             )))
         });
     }
@@ -554,6 +556,7 @@ pub fn card_synopsis_editor(
         let cursor = editor.cursor_position_signal();
         let doc = doc.clone();
         let spell = spell.clone();
+        let menu_format = format.clone();
         editor = editor.context_menu(move |pt, ctx| {
             // A pointer only, as in the writing surface's menu.
             if ctx.context_menu_trigger().is_some_and(|t| t.is_pointer()) {
@@ -574,6 +577,7 @@ pub fn card_synopsis_editor(
                 Option::None,
                 // No palette, so nothing to rank.
                 Vec::new(),
+                menu_format.clone(),
             )))
         });
     }
