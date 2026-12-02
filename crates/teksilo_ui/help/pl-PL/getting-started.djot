@@ -24,10 +24,13 @@ Możesz je ukryć w *Ustawienia ▸ Edytor ▸ Układ strony*.
 Kliknij jego tytuł, aby je zwinąć w tej scenie, i ponownie, aby je rozwinąć. Każda scena
 zapamiętuje ten wybór.
 
-Aby zmienić nazwę elementu, zaznacz go w *Segregatorze* i naciśnij `F2` albo kliknij go prawym
-przyciskiem myszy i wybierz *Zmień nazwę*. Jego nazwa staje się polem: wpisz nową i naciśnij
-`Enter` albo naciśnij `Esc`, aby zachować starą. Nowa notatka lub nowy folder utworzone
-w *Segregatorze* od razu pytają o nazwę.
+Aby zmienić nazwę elementu, zaznacz go w *Segregatorze* i naciśnij `F2`, kliknij dwukrotnie
+jego nazwę albo kliknij go prawym przyciskiem myszy i wybierz *Zmień nazwę*. Jego nazwa staje
+się polem: wpisz nową i naciśnij `Enter` albo naciśnij `Esc`, aby zachować starą. Nowa
+notatka lub nowy folder utworzone w *Segregatorze* od razu pytają o nazwę. Tak samo nowy
+rozdział, nowa część lub nowa książka, gdy Twoja książka ich nie numeruje (*Numeruj rozdziały
+i części* w *Ustawienia ▸ Projekt ▸ Struktura*). Jeśli zostawisz pole puste, element pozostanie
+bez tytułu.
 
 ## Zapisz i otwórz projekt ponownie
 

@@ -51,7 +51,8 @@ elemento a otro. La flecha derecha abre una carpeta y la flecha izquierda la cie
 - `F2` le cambia el nombre, y `Supr` lo envía a la papelera. El nombre se convierte en un
   campo, con todo el nombre seleccionado: escriba el nuevo y pulse `Intro`, o pulse `Esc` para
   conservar el anterior. En los dos casos vuelve al elemento. Una nota o una carpeta nueva
-  creada en el Archivador empieza en ese campo.
+  creada en el Archivador empieza en ese campo, y también un capítulo, una parte o un libro
+  nuevo cuando su libro no los numera.
 - `Alt+↑` y `Alt+↓` lo suben o lo bajan. `Ctrl+]` y `Ctrl+[` lo desplazan un nivel hacia
   dentro o hacia fuera.
 - `Mayús+F10` o la tecla de menú abre su menú, con todas las órdenes del elemento y, al

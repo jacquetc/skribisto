@@ -51,7 +51,8 @@ elemento all'altro. La freccia destra apre una cartella, la freccia sinistra la 
 - `F2` lo rinomina, e `Canc` lo sposta nel cestino. Il nome diventa un campo, tutto
   selezionato: scrivi quello nuovo e premi `Invio`, oppure premi `Esc` per tenere il vecchio.
   In entrambi i casi torni sull'elemento. Una nuova nota o una nuova cartella creata nel
-  Raccoglitore comincia in quel campo.
+  Raccoglitore comincia in quel campo, e così un nuovo capitolo, una nuova parte o un nuovo
+  libro quando il tuo libro non li numera.
 - `Alt+↑` e `Alt+↓` lo spostano in su o in giù. `Ctrl+]` e `Ctrl+[` lo spostano di un
   livello verso l'interno o verso l'esterno.
 - `Maiusc+F10` o il tasto Menu apre il suo menu, con tutti i comandi dell'elemento e, alla

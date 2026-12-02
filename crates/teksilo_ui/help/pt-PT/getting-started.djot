@@ -15,7 +15,7 @@ O painel *Arquivador*, à esquerda, apresenta capítulos, cenas e notas. Clique 
 
 Ao lado do texto principal está a *Sinopse*: um resumo para planear a cena. Pode ocultá-la em *Definições ▸ Editor ▸ Disposição da página*. Clique no seu título para a recolher nessa cena e de novo para a expandir. Cada cena lembra-se disso.
 
-Para mudar o nome de um item, selecione-o no *Arquivador* e prima `F2`, ou clique com o botão direito e escolha *Mudar o nome*. O nome passa a ser um campo: escreva o novo e prima `Enter`, ou prima `Esc` para manter o antigo. Uma nota ou pasta nova criada no *Arquivador* pede logo o seu nome.
+Para mudar o nome de um item, selecione-o no *Arquivador* e prima `F2`, faça duplo clique no seu nome, ou clique com o botão direito e escolha *Mudar o nome*. O nome passa a ser um campo: escreva o novo e prima `Enter`, ou prima `Esc` para manter o antigo. Uma nota ou pasta nova criada no *Arquivador* pede logo o seu nome. O mesmo faz um capítulo, uma parte ou um livro novo quando o seu livro não os numera (*Numerar capítulos e partes*, em *Definições ▸ Projeto ▸ Estrutura*). Se deixar o campo vazio, fica sem título.
 
 ## Guarde e reabra o projeto
 

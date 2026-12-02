@@ -476,8 +476,10 @@ impl OutlineViewModel {
 
     /// As [`Self::add_recommended`], for a create made **in the binder** (its ＋ Create
     /// button, a row's Add ▸ menu): a row of a type the writer names (a note, a folder,
-    /// a paratext) then opens straight into an in-place rename, its placeholder name
-    /// selected. Escape keeps that name; Enter or clicking away keeps what was typed.
+    /// a paratext, and a book, part or chapter when the book does not number them; see
+    /// [`create_labels::named_on_creation`](crate::binder::create_labels::named_on_creation))
+    /// then opens straight into an in-place rename, its placeholder name selected.
+    /// Escape keeps that name; Enter or clicking away keeps what was typed.
     ///
     /// Only from the binder, because the field takes the keyboard: a create made from
     /// the Overview or the corkboard must leave it where the writer is, not hand it to a
@@ -486,7 +488,8 @@ impl OutlineViewModel {
         let Some(id) = self.add_recommended_returning_id(anchor, rec) else {
             return;
         };
-        if crate::binder::create_labels::named_on_creation(rec.create_type)
+        let numbers_chapters = binder_ops::numbers_chapters(&self.app_ctx, &self.ids);
+        if crate::binder::create_labels::named_on_creation(rec.create_type, numbers_chapters)
             && let Some(key) = self.key_for_item(id)
         {
             self.begin_rename(key);
@@ -650,6 +653,44 @@ impl OutlineViewModel {
         // The tree builds a row's widgets when its source changes, so this is what
         // puts the field in the row.
         self.reload();
+    }
+
+    /// A primary press landed on a row. See [`inline_rename::TitleClicks`].
+    pub(crate) fn row_pressed(&self) {
+        self.rename.clicks().row_pressed();
+    }
+
+    /// A press landed on `key`'s title, at `at` on the input clock. See
+    /// [`inline_rename::TitleClicks::title_pressed`].
+    pub(crate) fn title_pressed(
+        &self,
+        key: BinderTreeKey,
+        at: teksilo::core::EventTime,
+        position: Point,
+        button: PointerButton,
+        modifiers: Modifiers,
+        profile: &teksilo::tokens::GestureProfile,
+    ) {
+        self.rename
+            .clicks()
+            .title_pressed(key, at, position, button, modifiers, profile);
+    }
+
+    /// The tree activated `key` (a click, Enter): what that activation does.
+    ///
+    /// The second click of a double-click on the row's title renames the row in place,
+    /// as F2 does; anything else opens it, as it always has. The first click of that
+    /// double-click has already opened the row, so the rename starts with the row open
+    /// beside it, and the field takes the keyboard from the editor the click put it in.
+    ///
+    /// `true` when the activation started a rename, and so must not also open the row.
+    pub(crate) fn activation_renames(&self, key: BinderTreeKey, ctx: &EventContext) -> bool {
+        let now = ctx.pointer_position().map(|_| ctx.pointer().time);
+        if !self.rename.clicks().take_double_click(key, now) {
+            return false;
+        }
+        self.begin_rename(key);
+        true
     }
 
     /// The row being renamed in place, if any.

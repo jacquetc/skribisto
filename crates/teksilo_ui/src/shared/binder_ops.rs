@@ -62,6 +62,16 @@ pub(crate) fn chapter_mode(app_ctx: &AppContext, ids: &AppIds) -> skribisto_mode
         .unwrap_or_default()
 }
 
+/// Whether the open project numbers its books, parts and chapters
+/// (`Work.number_chapters`). Off when the Work cannot be read, as numbering itself
+/// is (see `models::numbers_for_work`).
+pub(crate) fn numbers_chapters(app_ctx: &AppContext, ids: &AppIds) -> bool {
+    ids.work_id
+        .get()
+        .and_then(|id| work_commands::get_work(app_ctx, &id).ok().flatten())
+        .is_some_and(|w| w.number_chapters)
+}
+
 /// Fetch one item, or `None` if it is gone (trashed and purged, or never existed).
 pub(crate) fn item_dto(app_ctx: &AppContext, id: u64) -> Option<BinderItemDto> {
     binder_item_commands::get_binder_item(app_ctx, &id)

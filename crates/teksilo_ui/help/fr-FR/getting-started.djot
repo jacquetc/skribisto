@@ -29,10 +29,13 @@ la scène. Vous pouvez le masquer dans *Paramètres ▸ Éditeur ▸ Mise en pag
 Cliquez sur son titre pour le replier sur cette scène, puis à nouveau pour le déplier. Chaque
 scène s’en souvient.
 
-Pour renommer un élément, sélectionnez-le dans le *Classeur* et appuyez sur `F2`, ou faites un
-clic droit dessus et choisissez *Renommer*. Son nom devient un champ : tapez le nouveau et
-appuyez sur `Entrée`, ou appuyez sur `Échap` pour garder l’ancien. Une nouvelle note ou un
-nouveau dossier créé dans le *Classeur* demande aussitôt son nom.
+Pour renommer un élément, sélectionnez-le dans le *Classeur* et appuyez sur `F2`,
+double-cliquez sur son nom, ou faites un clic droit dessus et choisissez *Renommer*. Son nom
+devient un champ : tapez le nouveau et appuyez sur `Entrée`, ou appuyez sur `Échap` pour garder
+l’ancien. Une nouvelle note ou un nouveau dossier créé dans le *Classeur* demande aussitôt son
+nom. Un nouveau chapitre, une nouvelle partie ou un nouveau livre le demande aussi quand votre
+livre ne les numérote pas (*Numéroter les chapitres et les parties*, dans
+*Paramètres ▸ Œuvre ▸ Structure*). Laissez le champ vide et il reste sans titre.
 
 ## Enregistrer et retrouver votre travail
 

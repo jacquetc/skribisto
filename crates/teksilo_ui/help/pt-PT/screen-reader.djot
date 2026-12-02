@@ -51,7 +51,8 @@ de item em item. A seta para a direita abre uma pasta e a seta para a esquerda f
 - `Ctrl+Enter` abre-o na outra metade do centro.
 - `F2` muda-lhe o nome, e `Delete` envia-o para o lixo. O nome passa a ser um campo, todo
   selecionado: escreva o novo e prima `Enter`, ou prima `Esc` para manter o antigo. Em ambos os
-  casos volta ao item. Uma nota ou pasta nova criada no Arquivador começa nesse campo.
+  casos volta ao item. Uma nota ou pasta nova criada no Arquivador começa nesse campo, e
+  também um capítulo, uma parte ou um livro novo quando o seu livro não os numera.
 - `Alt+↑` e `Alt+↓` sobem-no ou descem-no. `Ctrl+]` e `Ctrl+[` deslocam-no um nível para
   dentro ou para fora.
 - `Shift+F10` ou a tecla de menu abre o seu menu, com todos os comandos do item e, no fim,

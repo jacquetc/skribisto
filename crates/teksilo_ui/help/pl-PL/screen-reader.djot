@@ -51,7 +51,8 @@ elementu do elementu. Strzałka w prawo otwiera folder, a strzałka w lewo go za
 - `F2` zmienia jego nazwę, a `Delete` przenosi go do kosza. Nazwa staje się polem, w którym
   jest cała zaznaczona: wpisz nową i naciśnij `Enter` albo naciśnij `Esc`, aby zachować starą.
   W obu przypadkach wracasz na element. Nowa notatka lub nowy folder utworzone w segregatorze
-  zaczynają się w tym polu.
+  zaczynają się w tym polu, podobnie jak nowy rozdział, nowa część lub nowa książka, gdy Twoja
+  książka ich nie numeruje.
 - `Alt+↑` i `Alt+↓` przesuwają go w górę lub w dół. `Ctrl+]` i `Ctrl+[` przesuwają go o
   jeden poziom do środka lub na zewnątrz.
 - `Shift+F10` lub klawisz menu otwiera jego menu, ze wszystkimi poleceniami elementu i na

@@ -183,26 +183,31 @@ pub fn initial_title(create_type: CreateType) -> String {
 }
 
 /// Whether a row of this type, created in the binder, asks for its name at once: its
-/// row opens into an in-place rename with the placeholder name selected.
+/// row opens into an in-place rename, the placeholder name selected.
 ///
 /// The types [`initial_title`] gives a placeholder to, since those are the rows the
 /// writer names; a placeholder left standing is a "New Note" they have to come back to.
-/// Not a book, part, chapter or scene, which are born untitled and named by their place,
-/// nor an end of book, which is never named. Not a story bible entry either: it opens
-/// its own configuration step, which asks for the name with the rest.
-pub fn named_on_creation(create_type: CreateType) -> bool {
+///
+/// A book, a part or a chapter asks only when the book does not number its chapters
+/// (`numbers_chapters` is `Work.number_chapters`). Numbered, it is named by its place
+/// ("Chapter 3") and needs nothing typed. Unnumbered, an untitled one is shown as the
+/// bare word ("Chapter"), which tells one from the next apart no better than "New
+/// Note" would, so it asks like a note does. The field opens empty, the bare word as
+/// its placeholder, and leaving it empty keeps the row untitled: nothing is stored
+/// that the export would print.
+///
+/// Never a scene, which is always named by its place in its chapter; nor an end of
+/// book, which is never named. Not a story bible entry either: it opens its own
+/// configuration step, which asks for the name with the rest.
+pub fn named_on_creation(create_type: CreateType, numbers_chapters: bool) -> bool {
     match create_type {
         CreateType::Note
         | CreateType::NoteFolder
         | CreateType::Folder
         | CreateType::Paratext
         | CreateType::ParatextFolder => true,
-        CreateType::Book
-        | CreateType::Part
-        | CreateType::Chapter
-        | CreateType::Scene
-        | CreateType::EndOfBook
-        | CreateType::StoryBibleEntry => false,
+        CreateType::Book | CreateType::Part | CreateType::Chapter => !numbers_chapters,
+        CreateType::Scene | CreateType::EndOfBook | CreateType::StoryBibleEntry => false,
     }
 }
 

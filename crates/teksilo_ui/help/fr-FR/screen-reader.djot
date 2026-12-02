@@ -55,7 +55,8 @@ vont d’un élément à l’autre. La flèche Droite ouvre un dossier, la flèc
 - `F2` le renomme, et `Suppr` le met à la corbeille. Le nom devient un champ, entièrement
   sélectionné : tapez le nouveau et appuyez sur `Entrée`, ou appuyez sur `Échap` pour garder
   l’ancien. Dans les deux cas, vous revenez sur l’élément. Une nouvelle note ou un nouveau
-  dossier créé dans le classeur commence dans ce champ.
+  dossier créé dans le classeur commence dans ce champ, de même qu’un nouveau chapitre, une
+  nouvelle partie ou un nouveau livre quand votre livre ne les numérote pas.
 - `Alt+↑` et `Alt+↓` le montent ou le descendent. `Ctrl+]` et `Ctrl+[` le décalent d’un
   niveau vers l’intérieur ou vers l’extérieur.
 - `Maj+F10` ou la touche Menu ouvre son menu, avec toutes les commandes de l’élément et, à

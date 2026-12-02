@@ -31,7 +31,7 @@ use crate::binder::OutlineViewModel;
 use crate::binder::create_labels::{
     recommendation_label, recommendation_placement, recommendation_tooltip_key,
 };
-use crate::binder::inline_rename::{RenameField, TreeHost};
+use crate::binder::inline_rename::{RenameField, RowTitle, TreeHost};
 use crate::binder::switcher_button::{BinderSwitcherButton, binder_search_button};
 use crate::docks::create_split_button::CreateSplitButton;
 use crate::intents::AppIntent;
@@ -115,6 +115,7 @@ pub(super) fn binder_tree(
     // the source — NOT on selection, so arrow-key navigation only moves the
     // highlight and never spawns a tab.
     let activate_model = outline.model();
+    let activate_outline = outline.clone();
     let card_model = outline.model();
     // Cloned before `app_ctx` is moved into the binder switcher below.
     let card_ctx = app_ctx.clone();
@@ -135,7 +136,7 @@ pub(super) fn binder_tree(
                 node.fallback_label.as_deref(),
                 node.number,
             );
-            let mut item = StandardTreeItem::new(lit!(label))
+            let mut item = StandardTreeItem::new(lit!(label.clone()))
                 .depth(row.depth)
                 .has_children(row.has_children)
                 .is_expanded(row.is_expanded)
@@ -169,16 +170,17 @@ pub(super) fn binder_tree(
             // active editor tab shows an accent title + icon — independent of
             // selection and focus, so you can always see what's open. Reactive
             // (no rebuild); the same signal drives both title and icon color.
+            let mut title_color = None;
             if let Some(item_id) = node.item_id {
-                let title_color = active_item.map(move |a| {
+                let color = active_item.map(move |a| {
                     if *a == Some(item_id) {
                         TextRole::Accent
                     } else {
                         TextRole::Primary
                     }
                 });
-                item = item.label_color(title_color.clone());
-                icon = icon.color(title_color);
+                icon = icon.color(color.clone());
+                title_color = Some(color);
             }
             item = item.leading_slot(icon);
             // The chapter's ordinal, between the icon and the title — which is exactly what
@@ -191,12 +193,25 @@ pub(super) fn binder_tree(
             }
             // In place of the drawn title only: the row keeps its label as its accessible
             // name, its icon, its badge and its subtitle.
+            //
+            // Otherwise the title is drawn by a `RowTitle`, the same text in the same
+            // colour, which also notices a double-click on it: that renames the row, as
+            // F2 does. See `OutlineViewModel::activation_renames`.
             if renaming {
                 item = item
                     .label_slot(RenameField::new(menu_outline.clone(), key))
                     .label_fills_width(true);
+            } else {
+                item = item.label_slot(RowTitle::new(
+                    menu_outline.clone(),
+                    key,
+                    label,
+                    title_color.map(Into::into),
+                    selected,
+                ));
             }
             let cm = menu_outline.clone();
+            let pressed = menu_outline.clone();
             // Middle-click opens the item to the side (only for item rows).
             let mid = node.item_id.map(|id| (id, node.title.clone()));
             let row = item
@@ -210,6 +225,15 @@ pub(super) fn binder_tree(
                 // builds a tap gesture arena that would swallow the tree's own
                 // primary-click activation; we consume only the middle button.
                 .on_pointer_event(move |ev, ctx| {
+                    // Any primary press on the row, before its title hears of it: a
+                    // double-click on the title has to be two presses on the title.
+                    if let WidgetEvent::PointerDown {
+                        button: PointerButton::Primary,
+                        ..
+                    } = ev
+                    {
+                        pressed.row_pressed();
+                    }
                     if let WidgetEvent::PointerDown {
                         button: PointerButton::Middle,
                         ..
@@ -292,10 +316,16 @@ pub(super) fn binder_tree(
     // one drag can drop inside the tree (reorder) or onto a pane (open).
     .exportable(DragTransferMode::Copy)
     // Single-click to open (the outliner convention) — arrow-key navigation only
-    // moves the highlight, so stepping through the binder never spawns tabs.
+    // moves the highlight, so stepping through the binder never spawns tabs. A
+    // double-click on a row's title opens it with its first click and renames it with
+    // its second; on the rest of the row it only opens, as it always did.
     .activate_on(ActivateOn::SingleClick)
     .on_activate(move |idx, ctx| {
         if let Some(key) = activate_model.key_at(idx) {
+            // The second click of a double-click on the title renames instead.
+            if activate_outline.activation_renames(key, ctx) {
+                return;
+            }
             // Binder rows have `item_id == None` and don't open an editor.
             if let Some((Some(item_id), title)) = activate_model.node_of(&key) {
                 on_open(item_id, title, ctx);

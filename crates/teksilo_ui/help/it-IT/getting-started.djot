@@ -15,7 +15,7 @@ Il pannello *Raccoglitore* a sinistra elenca capitoli, scene e note. Fai clic su
 
 Accanto al testo principale trovi la *Sinossi*: un breve riassunto per pianificare la scena. Puoi nasconderla in *Impostazioni ▸ Editor ▸ Impaginazione*. Fai clic sul suo titolo per chiuderla in quella scena, e di nuovo per riaprirla. Ogni scena lo ricorda.
 
-Per rinominare un elemento, selezionalo nel *Raccoglitore* e premi `F2`, oppure fai clic con il pulsante destro e scegli *Rinomina*. Il suo nome diventa un campo: scrivi quello nuovo e premi `Invio`, oppure premi `Esc` per tenere il vecchio. Una nuova nota o una nuova cartella creata nel *Raccoglitore* chiede subito il suo nome.
+Per rinominare un elemento, selezionalo nel *Raccoglitore* e premi `F2`, fai doppio clic sul suo nome, oppure fai clic con il pulsante destro e scegli *Rinomina*. Il suo nome diventa un campo: scrivi quello nuovo e premi `Invio`, oppure premi `Esc` per tenere il vecchio. Una nuova nota o una nuova cartella creata nel *Raccoglitore* chiede subito il suo nome. Lo chiede anche un nuovo capitolo, una nuova parte o un nuovo libro quando il tuo libro non li numera (*Numera capitoli e parti*, in *Impostazioni ▸ Progetto ▸ Struttura*). Se lasci il campo vuoto, resta senza titolo.
 
 ## Salva e riapri il progetto
 

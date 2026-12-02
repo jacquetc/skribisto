@@ -52,7 +52,7 @@ Right arrow opens a folder, and the Left arrow closes it.
 - `F2` renames it, and `Delete` moves it to the trash. The name becomes a field, with the
   whole name selected: type the new one and press `Enter`, or press `Escape` to keep the old
   one. Either way you are back on the item. A new note or folder made in the binder starts in
-  that field.
+  that field, and so does a new chapter, part or book when your book does not number them.
 - `Alt+↑` and `Alt+↓` move it up or down. `Ctrl+]` and `Ctrl+[` move it one level in or out.
 - `Shift+F10` or the Menu key opens its menu, with every command for the item and, at the
   end, *Move*.

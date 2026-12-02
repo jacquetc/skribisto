@@ -55,7 +55,8 @@ nach links schließt ihn.
 - `F2` benennt ihn um, und `Entf` legt ihn in den Papierkorb. Der Name wird zu einem Feld, in
   dem er ganz markiert ist: Geben Sie den neuen ein und drücken Sie `Eingabe`, oder drücken
   Sie `Esc`, um den alten zu behalten. In beiden Fällen sind Sie wieder auf dem Eintrag. Eine
-  neue Notiz oder ein neuer Ordner aus der Projektmappe beginnt in diesem Feld.
+  neue Notiz oder ein neuer Ordner aus der Projektmappe beginnt in diesem Feld, ebenso ein
+  neues Kapitel, ein neuer Teil oder ein neues Buch, wenn Ihr Buch sie nicht nummeriert.
 - `Alt+↑` und `Alt+↓` verschieben ihn nach oben oder unten. `Strg+]` und `Strg+[` rücken
   ihn um eine Ebene ein oder aus.
 - `Umschalt+F10` oder die Menütaste öffnet sein Menü, mit allen Befehlen für den Eintrag

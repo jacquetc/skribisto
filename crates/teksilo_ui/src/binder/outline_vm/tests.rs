@@ -2008,6 +2008,7 @@ mod in_place {
     struct Binder {
         outline: OutlineViewModel,
         tree: WidgetTree,
+        root: WidgetId,
         opened: Rc<RefCell<Vec<u64>>>,
     }
 
@@ -2018,7 +2019,7 @@ mod in_place {
             let on_open: crate::binder::dock::OpenItemFn =
                 Rc::new(move |id, _title, _ctx| record.borrow_mut().push(id));
             let mut tree = crate::test_support::tree_with_events(&outline.app_ctx);
-            tree.add_boxed(Box::new(crate::binder::dock::binder_tree(
+            let root = tree.add_boxed(Box::new(crate::binder::dock::binder_tree(
                 outline.clone(),
                 outline.app_ctx.clone(),
                 on_open,
@@ -2028,6 +2029,7 @@ mod in_place {
             let mut binder = Self {
                 outline: outline.clone(),
                 tree,
+                root,
                 opened,
             };
             binder.settle();
@@ -2082,6 +2084,38 @@ mod in_place {
         fn field(&self) -> WidgetId {
             self.focused_field()
                 .expect("the rename field must hold the keyboard")
+        }
+
+        /// The drawn titles of the rows, top to bottom.
+        fn titles(&self) -> Vec<WidgetId> {
+            let mut out = Vec::new();
+            let mut stack = vec![self.root];
+            while let Some(id) = stack.pop() {
+                if self
+                    .tree
+                    .widget_type_name(id)
+                    .is_some_and(|n| n.ends_with("RowTitle"))
+                {
+                    out.push(id);
+                }
+                stack.extend(self.tree.children(id));
+            }
+            out.sort_by(|a, b| self.tree.bounds(*a).y.total_cmp(&self.tree.bounds(*b).y));
+            out
+        }
+
+        /// The centre of the `row`th row's title (0 is the binder's own row).
+        fn title_at(&self, row: usize) -> teksilo::canvas::Point {
+            let titles = self.titles();
+            self.tree.bounds(titles[row]).center()
+        }
+
+        /// One plain click at `at`, and the frame after it.
+        fn click_at(&mut self, at: teksilo::canvas::Point) {
+            self.tree.pointer_move(at);
+            self.tree.pointer_down_button(at, PointerButton::Primary);
+            self.tree.pointer_up_button(at, PointerButton::Primary);
+            self.settle();
         }
     }
 
@@ -2543,11 +2577,23 @@ mod in_place {
         );
     }
 
+    /// Turn the seeded Work's chapter numbering on or off.
+    fn set_numbering(outline: &OutlineViewModel, on: bool) {
+        let work_id = outline.ids.work_id.get().unwrap();
+        let mut work = work_commands::get_work(&outline.app_ctx, &work_id)
+            .unwrap()
+            .unwrap();
+        work.number_chapters = on;
+        work_commands::update_work(&outline.app_ctx, None, &work.into()).unwrap();
+        outline.reload();
+    }
+
     /// A row born untitled and named by its place does not ask for a name, even from
     /// the binder; and a create from anywhere else never does.
     #[test]
     fn only_a_named_type_created_in_the_binder_asks_for_its_name() {
         let (outline, _binder) = seed();
+        set_numbering(&outline, true);
         let mut b = Binder::mount(&outline);
         b.focus_tree();
 
@@ -2568,18 +2614,85 @@ mod in_place {
         assert_eq!(b.tree.focused(), Some(b.tree_id()));
     }
 
+    /// With numbering on, the types that ask are the ones born with a placeholder.
+    /// With it off, a book, a part and a chapter ask too, though they are born
+    /// untitled: nothing names them apart. A scene never asks.
     #[test]
     fn the_types_the_writer_names_are_the_types_born_with_a_placeholder() {
+        use crate::binder::create_labels::{initial_title, named_on_creation};
         for create_type in CreateType::ALL {
-            let asks = crate::binder::create_labels::named_on_creation(create_type);
+            let asks = named_on_creation(create_type, true);
             if create_type == CreateType::StoryBibleEntry {
                 assert!(!asks, "a story bible entry asks in its own step");
+                assert!(!named_on_creation(create_type, false));
                 continue;
             }
-            let named = !crate::binder::create_labels::initial_title(create_type).is_empty()
-                && create_type != CreateType::EndOfBook;
+            let named =
+                !initial_title(create_type).is_empty() && create_type != CreateType::EndOfBook;
             assert_eq!(asks, named, "{create_type:?}");
+            let structural = matches!(
+                create_type,
+                CreateType::Book | CreateType::Part | CreateType::Chapter
+            );
+            assert_eq!(
+                named_on_creation(create_type, false),
+                named || structural,
+                "{create_type:?}, numbering off"
+            );
         }
+    }
+
+    /// In a book that does not number its chapters, a chapter created in the binder
+    /// asks for its name, as a note does. The field opens empty, with the word the
+    /// row shows ("Chapter") as its placeholder; Escape leaves the chapter untitled,
+    /// and what is typed is its title. Created anywhere else, it still takes nothing.
+    #[test]
+    fn an_unnumbered_chapter_created_in_the_binder_asks_for_its_name() {
+        let (outline, binder) = seed();
+        set_numbering(&outline, false);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        outline.add_recommended_in_binder(None, &rec(CreateType::Chapter, Relation::Child));
+        let chapter = order_of(&outline, binder)[0];
+        let key = key_of(&outline, chapter);
+        assert_eq!(outline.renaming(), Some(key));
+        b.settle();
+        b.field();
+        assert_eq!(
+            outline.rename_buffer().get(),
+            "",
+            "nothing is stored to show"
+        );
+        let shown = outline.model.node(&key).and_then(|n| n.fallback_label);
+        assert!(shown.as_deref().is_some_and(|s| !s.is_empty()));
+        assert_eq!(
+            outline.rename_placeholder(),
+            shown,
+            "the placeholder is what the row shows"
+        );
+
+        b.press(Key::Escape);
+        assert_eq!(title(&outline, chapter), "", "Escape leaves it untitled");
+
+        outline.selection().clear();
+        outline.add_recommended_in_binder(None, &rec(CreateType::Chapter, Relation::Child));
+        let second = *order_of(&outline, binder)
+            .iter()
+            .find(|id| **id != chapter)
+            .unwrap();
+        b.settle();
+        b.type_text("The Crossing");
+        b.press(Key::Enter);
+        assert_eq!(title(&outline, second), "The Crossing");
+
+        outline.add_recommended(None, &rec(CreateType::Chapter, Relation::Child));
+        b.settle();
+        assert_eq!(
+            outline.renaming(),
+            None,
+            "a chapter created outside the binder must not take the keyboard"
+        );
     }
 
     /// An outside change to the row being renamed (an undo, another view renaming it,
@@ -2644,5 +2757,114 @@ mod in_place {
         assert_eq!(title(&outline, first), "Theirs");
         assert!(b.focused_field().is_none());
         assert_eq!(b.tree.focused(), Some(b.tree_id()));
+    }
+
+    /// A double-click on a row's title renames it in place, as F2 does: the first
+    /// click opens the row as a click always has, the second puts the field in the row
+    /// with the keyboard in it and the title selected, and does not open it again.
+    #[test]
+    fn a_double_click_on_the_title_renames_the_row() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        let key = key_of(&outline, item);
+        outline.model.expand_ancestors(&key);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        let at = b.title_at(1);
+        b.click_at(at);
+        assert_eq!(
+            *b.opened.borrow(),
+            vec![item],
+            "the first click opens the row"
+        );
+        assert_eq!(outline.renaming(), None, "one click is not a rename");
+        b.click_at(b.title_at(1));
+
+        assert_eq!(outline.renaming(), Some(key));
+        b.field();
+        assert_eq!(
+            *b.opened.borrow(),
+            vec![item],
+            "the second click did not open it again"
+        );
+
+        // The title was selected: typing replaces it.
+        b.type_text("Harbour");
+        b.press(Key::Enter);
+        assert_eq!(title(&outline, item), "Harbour");
+    }
+
+    /// Two clicks further apart than a double-click are two clicks: the row opens
+    /// twice and nothing is renamed.
+    #[test]
+    fn two_slow_clicks_on_the_title_only_open_the_row() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        outline.model.expand_ancestors(&key_of(&outline, item));
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        b.click_at(b.title_at(1));
+        b.tree.advance_time(std::time::Duration::from_secs(1));
+        b.click_at(b.title_at(1));
+
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(*b.opened.borrow(), vec![item, item]);
+    }
+
+    /// A double-click on the rest of the row (its icon) still only opens it: the
+    /// rename belongs to the title.
+    #[test]
+    fn a_double_click_beside_the_title_only_opens_the_row() {
+        let (outline, binder) = seed();
+        let item = scene(&outline, binder, 0);
+        outline.model.expand_ancestors(&key_of(&outline, item));
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        let title = b.tree.bounds(b.titles()[1]);
+        // Left of the title, on the icon.
+        let icon = teksilo::canvas::Point::new(title.x - 12.0, title.y + title.height / 2.0);
+        b.click_at(icon);
+        b.click_at(icon);
+
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(*b.opened.borrow(), vec![item, item]);
+    }
+
+    /// One click on the title and one on the next row's title are not a double-click
+    /// on either.
+    #[test]
+    fn clicks_on_two_rows_are_not_a_double_click() {
+        let (outline, binder) = seed();
+        let first = scene(&outline, binder, 0);
+        let second = scene(&outline, binder, 1);
+        outline.model.expand_ancestors(&key_of(&outline, second));
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        b.click_at(b.title_at(1));
+        b.click_at(b.title_at(2));
+
+        assert_eq!(outline.renaming(), None);
+        assert_eq!(*b.opened.borrow(), vec![first, second]);
+    }
+
+    /// A binder's own row has nothing to open, and a double-click on its name renames
+    /// it like F2 does.
+    #[test]
+    fn a_double_click_on_a_binder_name_renames_it() {
+        let (outline, binder) = seed();
+        let key = binder_key_of(&outline, binder);
+        let mut b = Binder::mount(&outline);
+        b.focus_tree();
+
+        b.click_at(b.title_at(0));
+        b.click_at(b.title_at(0));
+
+        assert_eq!(outline.renaming(), Some(key));
+        b.field();
+        assert!(b.opened.borrow().is_empty());
     }
 }
