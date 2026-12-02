@@ -58,3 +58,19 @@ story-bible-capture-where-untagged = Dit wordt één keer gevraagd. Notities zon
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Item in verhaalbijbel
 binder-row-story-bible-entry-with-label = Item in verhaalbijbel, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Naam invoegen…
+shortcut-name-story-bible-insert-name = Naam uit de verhaalbijbel invoegen
+name-picker-title = Naam invoegen
+name-picker-field = In te voegen naam
+name-picker-placeholder = Typ een deel van een naam
+name-picker-alias-of = Andere naam van { $entry }
+name-picker-in-italics = Cursief geschreven
+name-picker-alias-of-in-italics = Andere naam van { $entry }, cursief geschreven
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } van { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } van { $total }
+name-picker-no-match = Geen enkele naam komt overeen met die zoekopdracht.
+name-picker-empty = Je verhaalbijbel heeft nog geen namen. Selecteer een naam in je tekst en kies Toevoegen als notitie, of voeg een Item in verhaalbijbel toe in de ordner.

@@ -58,3 +58,19 @@ story-bible-capture-where-untagged = Du blir spurt én gang. Notater uten stikko
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Oppføring i historiebibelen
 binder-row-story-bible-entry-with-label = Oppføring i historiebibelen, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Sett inn et navn…
+shortcut-name-story-bible-insert-name = Sett inn et navn fra historiebibelen
+name-picker-title = Sett inn et navn
+name-picker-field = Navn som skal settes inn
+name-picker-placeholder = Skriv en del av et navn
+name-picker-alias-of = Annet navn for { $entry }
+name-picker-in-italics = Skrives i kursiv
+name-picker-alias-of-in-italics = Annet navn for { $entry }, skrives i kursiv
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } av { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } av { $total }
+name-picker-no-match = Ingen navn samsvarer med søket.
+name-picker-empty = Historiebibelen din har ingen navn ennå. Merk et navn i teksten og velg Legg til som notat, eller legg til en Oppføring i historiebibelen i permen.

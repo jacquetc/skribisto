@@ -93,3 +93,19 @@ story-bible-capture-where-untagged = Întrebare unică. De acum înainte, notele
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Intrare în biblia poveștii
 binder-row-story-bible-entry-with-label = Intrare în biblia poveștii, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Inserează un nume…
+shortcut-name-story-bible-insert-name = Inserează un nume din biblia poveștii
+name-picker-title = Inserează un nume
+name-picker-field = Numele de inserat
+name-picker-placeholder = Tastați o parte din nume
+name-picker-alias-of = Alt nume pentru { $entry }
+name-picker-in-italics = Scris cu italice
+name-picker-alias-of-in-italics = Alt nume pentru { $entry }, scris cu italice
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } din { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } din { $total }
+name-picker-no-match = Niciun nume nu corespunde acestei căutări.
+name-picker-empty = Biblia poveștii dumneavoastră nu are încă nume. Selectați un nume în text și alegeți Adaugă ca notă sau adăugați o Intrare în biblia poveștii în clasor.

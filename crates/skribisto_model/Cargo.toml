@@ -25,6 +25,9 @@ uuid = { workspace = true }
 # The analysis tokenizer: one UAX #29 word definition shared by every repetition and
 # vocabulary measure, so they cannot disagree about what a word is.
 unicode-segmentation = "1"
+# The name picker's alphabetical order: letters compared without their accents, so
+# "Élodie" sorts with the E's and not after "Zoé".
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 # Most of this crate is pure functions over arbitrary prose, which is exactly the shape a

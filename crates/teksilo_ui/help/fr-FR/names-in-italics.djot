@@ -48,3 +48,22 @@ Quand vous sélectionnez un nom dans votre texte, faites un clic droit dessus et
 sous *Ajouter comme note*, une étiquette avec *Écrire en italique* : les mots sélectionnés
 passent aussi en italique. *Annuler* dans le message qui confirme la nouvelle note les remet
 droits, tout comme `Ctrl+Z` dans votre texte.
+
+## Insérer un nom
+
+Pour mettre un nom de votre bible narrative dans votre texte sans le taper, faites un clic
+droit à l’endroit voulu et choisissez *Insérer un nom*. Une petite liste s’ouvre au curseur
+avec les titres de vos entrées : celles dont l’étiquette a *Repérer dans le texte*.
+
+- Tapez quelques lettres pour réduire la liste. Elles peuvent se trouver n’importe où dans le
+  nom, et ni les majuscules ni les accents ne comptent. Les autres noms d’une entrée sont
+  trouvés aussi, avec l’entrée à laquelle ils appartiennent écrite en dessous.
+- `↑` et `↓` parcourent la liste. `Entrée` ou un clic met le nom dans votre texte, à la place
+  de ce que vous aviez sélectionné. `Échap` ferme la liste et laisse votre texte tel qu’il
+  était.
+- Un nom dont l’étiquette a *Écrire en italique* arrive en italique, et ce que vous tapez
+  ensuite reste droit. `Ctrl+Z` retire le nom en entier.
+
+La commande n’a pas de touche à elle. Pour lui en donner une, ouvrez *Paramètres ▸ Raccourcis
+clavier* et choisissez une touche pour *Insérer un nom de la bible narrative*, sous
+*Document*.

@@ -64,3 +64,19 @@ story-bible-capture-where-untagged = Ερωτάται μία φορά. Οι ση
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Καταχώριση βίβλου ιστορίας
 binder-row-story-bible-entry-with-label = Καταχώριση βίβλου ιστορίας, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Εισαγωγή ονόματος…
+shortcut-name-story-bible-insert-name = Εισαγωγή ονόματος από τη βίβλο ιστορίας
+name-picker-title = Εισαγωγή ονόματος
+name-picker-field = Όνομα για εισαγωγή
+name-picker-placeholder = Πληκτρολογήστε μέρος ενός ονόματος
+name-picker-alias-of = Άλλο όνομα του { $entry }
+name-picker-in-italics = Γράφεται με πλάγια
+name-picker-alias-of-in-italics = Άλλο όνομα του { $entry }, γράφεται με πλάγια
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } από { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } από { $total }
+name-picker-no-match = Κανένα όνομα δεν αντιστοιχεί σε αυτή την αναζήτηση.
+name-picker-empty = Η βίβλος ιστορίας σας δεν έχει ακόμη ονόματα. Επιλέξτε ένα όνομα στο κείμενό σας και διαλέξτε Προσθήκη ως σημείωση, ή προσθέστε μια Καταχώριση βίβλου ιστορίας στο ντοσιέ.

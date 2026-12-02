@@ -56,3 +56,19 @@ story-bible-capture-where-untagged = この確認は初回のみです。今後�
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = 設定資料集の項目
 binder-row-story-bible-entry-with-label = 設定資料集の項目、{ $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = 名前を挿入…
+shortcut-name-story-bible-insert-name = 設定資料集から名前を挿入
+name-picker-title = 名前を挿入
+name-picker-field = 挿入する名前
+name-picker-placeholder = 名前の一部を入力
+name-picker-alias-of = { $entry } の別名
+name-picker-in-italics = 斜体で書く名前
+name-picker-alias-of-in-italics = { $entry } の別名、斜体で書く名前
+name-picker-row-label = { $name }、{ $detail }
+name-picker-row = { $name }、{ $total } 件中 { $position } 件目
+name-picker-row-detail = { $name }、{ $detail }、{ $total } 件中 { $position } 件目
+name-picker-no-match = 検索に一致する名前はありません。
+name-picker-empty = 設定資料集にはまだ名前がありません。本文で名前を選択して「ノートとして追加」を選ぶか、バインダーで「設定資料集の項目」を追加してください。

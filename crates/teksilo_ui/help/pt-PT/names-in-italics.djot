@@ -45,3 +45,20 @@ Quando seleciona um nome no seu texto, clica nele com o botão direito e escolhe
 com *Escrever em itálico* em *Adicionar como nota*, as palavras selecionadas também passam a
 itálico. *Anular* na mensagem que confirma a nova nota volta a pô-las em letra normal, tal
 como `Ctrl+Z` no seu texto.
+
+## Inserir um nome
+
+Para pôr um nome da sua bíblia da história no seu texto sem o escrever, clique com o botão
+direito onde ele deve ficar e escolha *Inserir um nome*. Abre-se uma pequena lista junto ao
+cursor com os títulos das suas entradas: aquelas cuja etiqueta tem *Procurar na prosa*.
+
+- Escreva algumas letras para reduzir a lista. Podem estar em qualquer parte do nome, e não
+  contam nem as maiúsculas nem os acentos. Os outros nomes de uma entrada também são
+  encontrados, com a entrada a que pertencem escrita por baixo.
+- `↑` e `↓` percorrem a lista. `Enter` ou um clique põe o nome no seu texto, no lugar do que
+  tinha selecionado. `Esc` fecha a lista e deixa o seu texto como estava.
+- Um nome cuja etiqueta tem *Escrever em itálico* entra em itálico, e o que escreve a seguir
+  fica em letra normal. `Ctrl+Z` retira o nome inteiro.
+
+O comando não tem tecla própria. Para lhe dar uma, abra *Definições ▸ Atalhos de teclado* e
+atribua uma tecla a *Inserir um nome da bíblia da história*, em *Documento*.

@@ -66,3 +66,19 @@ story-bible-capture-where-untagged = Pytanie pada tylko raz. Notatki bez znaczni
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Wpis biblii opowieści
 binder-row-story-bible-entry-with-label = Wpis biblii opowieści, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Wstaw nazwę…
+shortcut-name-story-bible-insert-name = Wstaw nazwę z biblii opowieści
+name-picker-title = Wstaw nazwę
+name-picker-field = Nazwa do wstawienia
+name-picker-placeholder = Wpisz część nazwy
+name-picker-alias-of = Inna nazwa: { $entry }
+name-picker-in-italics = Pisane kursywą
+name-picker-alias-of-in-italics = Inna nazwa: { $entry }, pisane kursywą
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } z { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } z { $total }
+name-picker-no-match = Żadna nazwa nie pasuje do tego wyszukiwania.
+name-picker-empty = Twoja biblia opowieści nie ma jeszcze nazw. Zaznacz nazwę w tekście i wybierz Dodaj jako notatkę albo dodaj Wpis w biblii opowieści w segregatorze.

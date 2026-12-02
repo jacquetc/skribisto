@@ -829,6 +829,10 @@ pub struct App {
     go: crate::go::GoAvailability,
     /// This window's "jump to any item" popup state — see `GoToViewModel`.
     go_to: crate::go::GoToViewModel,
+    /// This window's Insert a name popup: its state, and the host that shows it, mounted
+    /// beside the shell. Per window for the reason `go_to` is.
+    name_picker: crate::story_bible::name_picker::NamePickerViewModel,
+    name_picker_host: Option<WidgetId>,
     /// `true` while the open work has edits not yet written to disk. Read by the
     /// close guard, `work.close` and the switch guard to decide whether to prompt,
     /// and by `can_save` for the Save affordances.
@@ -1011,6 +1015,8 @@ impl App {
             image_menu_id: teksilo::core::menu_item_id::MenuItemId::next(),
             go,
             go_to,
+            name_picker: crate::story_bible::name_picker::NamePickerViewModel::new(),
+            name_picker_host: None,
             unsaved,
             pending_exit,
             exit_seq: Rc::new(std::cell::Cell::new(None)),
@@ -2073,6 +2079,7 @@ impl Widget for App {
             scratchpad: scratchpad.clone(),
             resources: resources.clone(),
             save_as: save_as_vm.clone(),
+            name_picker: self.name_picker.clone(),
             unsaved: self.unsaved.clone(),
             backup_mode: self.backup_mode.clone(),
         };
@@ -2505,6 +2512,12 @@ impl Widget for App {
             },
         );
         self.root_child = Some(root);
+        // The Insert a name popup's host: no size, beside the shell, always mounted, so the
+        // command can present the popup whatever the window shows.
+        let name_picker_host = ctx.add(crate::story_bible::name_picker::NamePickerHost::new(
+            self.name_picker.clone(),
+        ));
+        self.name_picker_host = Some(name_picker_host);
 
         // Perform this project window's one backend mutation (load the argv
         // path / a Launcher-picked recent, or create a brand-new work)
@@ -2600,7 +2613,7 @@ impl Widget for App {
             }
         }
 
-        vec![root]
+        vec![root, name_picker_host]
     }
 
     fn layout_response(&self, proposal: SizeProposal, ctx: &LayoutContext) -> LayoutResponse {
@@ -2619,12 +2632,20 @@ impl Widget for App {
     ) {
         for child in children.iter_mut() {
             child.origin = bounds.origin();
-            child.size = bounds.size();
+            // The name picker's host has no size: its popup is the overlay manager's.
+            child.size = if Some(child.id) == self.name_picker_host {
+                Size::ZERO
+            } else {
+                bounds.size()
+            };
         }
     }
 
     fn children(&self) -> Vec<WidgetId> {
-        self.root_child.into_iter().collect()
+        self.root_child
+            .into_iter()
+            .chain(self.name_picker_host)
+            .collect()
     }
 }
 

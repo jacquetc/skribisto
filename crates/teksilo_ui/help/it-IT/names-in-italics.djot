@@ -45,3 +45,20 @@ Quando selezioni un nome nel testo, fai clic destro su di esso e scegli un'etich
 *Scrivi in corsivo* in *Aggiungi come nota*, anche le parole selezionate diventano corsive.
 *Annulla* nel messaggio che conferma la nuova nota le riporta in tondo, e così `Ctrl+Z` nel
 testo.
+
+## Inserisci un nome
+
+Per mettere nel testo un nome della tua bibbia narrativa senza scriverlo, fai clic destro dove
+deve andare e scegli *Inserisci un nome*. Al cursore si apre un piccolo elenco con i titoli
+delle tue voci: quelle la cui etichetta ha *Cerca nel testo*.
+
+- Scrivi qualche lettera per restringere l'elenco. Possono stare in qualunque punto del nome,
+  e non contano né le maiuscole né gli accenti. Si trovano anche gli altri nomi di una voce,
+  con sotto la voce a cui appartengono.
+- `↑` e `↓` scorrono l'elenco. `Invio` o un clic mette il nome nel testo, al posto di ciò che
+  avevi selezionato. `Esc` chiude l'elenco e lascia il testo com'era.
+- Un nome la cui etichetta ha *Scrivi in corsivo* entra in corsivo, e quello che scrivi dopo
+  resta in tondo. `Ctrl+Z` toglie il nome per intero.
+
+Il comando non ha un tasto suo. Per dargliene uno, apri *Impostazioni ▸ Scorciatoie da
+tastiera* e assegna un tasto a *Inserisci un nome dalla bibbia narrativa*, sotto *Documento*.

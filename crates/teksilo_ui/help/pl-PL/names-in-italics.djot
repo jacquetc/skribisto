@@ -45,3 +45,20 @@ Gdy zaznaczysz nazwę w tekście, klikniesz ją prawym przyciskiem i w *Dodaj ja
 wybierzesz znacznik z włączonym *Pisz kursywą*, zaznaczone słowa także zmienią się w kursywę.
 *Cofnij* w komunikacie potwierdzającym nową notatkę przywraca je do pisma prostego, tak samo
 jak `Ctrl+Z` w tekście.
+
+## Wstawianie nazwy
+
+Aby wstawić do tekstu nazwę z biblii opowieści bez jej wpisywania, kliknij prawym przyciskiem
+miejsce, w którym ma się znaleźć, i wybierz *Wstaw nazwę*. Przy kursorze otworzy się mała lista
+z tytułami twoich wpisów: tych, których znacznik ma włączone *Wyszukuj w prozie*.
+
+- Wpisz kilka liter, aby zawęzić listę. Mogą być w dowolnym miejscu nazwy, a wielkość liter
+  i znaki diakrytyczne nie mają znaczenia. Znajdują się też inne nazwy wpisu, a pod nimi
+  wpis, do którego należą.
+- `↑` i `↓` przesuwają po liście. `Enter` lub kliknięcie wstawia nazwę do tekstu, w miejsce
+  tego, co było zaznaczone. `Esc` zamyka listę i zostawia tekst bez zmian.
+- Nazwa, której znacznik ma włączone *Pisz kursywą*, trafia do tekstu kursywą, a to, co
+  wpiszesz po niej, zostaje pismem prostym. `Ctrl+Z` cofa całą nazwę.
+
+Polecenie nie ma własnego klawisza. Aby mu go nadać, otwórz *Ustawienia ▸ Skróty klawiszowe*
+i ustaw klawisz dla *Wstaw nazwę z biblii opowieści* w grupie *Dokument*.

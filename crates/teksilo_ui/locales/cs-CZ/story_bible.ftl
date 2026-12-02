@@ -63,3 +63,19 @@ story-bible-capture-where-untagged = Ptáme se jen jednou. Poznámky bez štítk
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Záznam bible příběhu
 binder-row-story-bible-entry-with-label = Záznam bible příběhu, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Vložit jméno…
+shortcut-name-story-bible-insert-name = Vložit jméno z bible příběhu
+name-picker-title = Vložit jméno
+name-picker-field = Jméno k vložení
+name-picker-placeholder = Napište část jména
+name-picker-alias-of = Jiné jméno pro { $entry }
+name-picker-in-italics = Psáno kurzívou
+name-picker-alias-of-in-italics = Jiné jméno pro { $entry }, psáno kurzívou
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } z { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } z { $total }
+name-picker-no-match = Hledání neodpovídá žádné jméno.
+name-picker-empty = Vaše bible příběhu zatím nemá žádná jména. Vyberte jméno v textu a zvolte Přidat jako poznámku, nebo přidejte Záznam bible příběhu v pořadači.

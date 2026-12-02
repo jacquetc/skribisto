@@ -58,3 +58,19 @@ story-bible-capture-where-untagged = Csak egyszer kérdezzük. A címke nélkül
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Történetbiblia-bejegyzés
 binder-row-story-bible-entry-with-label = Történetbiblia-bejegyzés, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Név beszúrása…
+shortcut-name-story-bible-insert-name = Név beszúrása a történetbibliából
+name-picker-title = Név beszúrása
+name-picker-field = Beszúrandó név
+name-picker-placeholder = Írja be a név egy részét
+name-picker-alias-of = { $entry } másik neve
+name-picker-in-italics = Dőlt betűvel írva
+name-picker-alias-of-in-italics = { $entry } másik neve, dőlt betűvel írva
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } / { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } / { $total }
+name-picker-no-match = Egyetlen név sem felel meg a keresésnek.
+name-picker-empty = A történetbibliájában még nincsenek nevek. Jelöljön ki egy nevet a szövegben, és válassza a Hozzáadás jegyzetként parancsot, vagy adjon hozzá egy Történetbiblia-bejegyzést az iratrendezőben.

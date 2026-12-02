@@ -41,3 +41,20 @@ does what you type next.
 When you select a name in your text, right-click it and choose a tag with *Write in italics*
 under *Add as note*, the selected words turn italic as well. *Undo* in the message that
 confirms the new note also puts them back upright, and so does `Ctrl+Z` in your text.
+
+## Insert a name
+
+To put a name from your story bible into your text without typing it, right-click where it
+goes and choose *Insert a name*. A small list opens at the cursor with the titles of your
+entries: the ones whose tag has *Find in prose*.
+
+- Type a few letters to narrow the list. They can be anywhere in the name, and neither
+  capitals nor accents count. The other names of an entry are found too, with the entry they
+  belong to written below them.
+- `↑` and `↓` move through the list. `Enter` or a click puts the name in your text, in place
+  of what you had selected. `Escape` closes the list and leaves your text as it was.
+- A name whose tag has *Write in italics* goes in in italics, and what you type after it stays
+  upright. `Ctrl+Z` takes the whole name back.
+
+The command has no key of its own. To give it one, open *Settings ▸ Keymap* and set a key for
+*Insert a name from the story bible*, under *Document*.

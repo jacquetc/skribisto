@@ -91,3 +91,19 @@ story-bible-capture-where-untagged = Asked once. Notes with no tag will go here 
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Story bible entry
 binder-row-story-bible-entry-with-label = Story bible entry, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Insert a name…
+shortcut-name-story-bible-insert-name = Insert a name from the story bible
+name-picker-title = Insert a name
+name-picker-field = Name to insert
+name-picker-placeholder = Type part of a name
+name-picker-alias-of = Alias of { $entry }
+name-picker-in-italics = Written in italics
+name-picker-alias-of-in-italics = Alias of { $entry }, written in italics
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } of { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } of { $total }
+name-picker-no-match = No name matches that search.
+name-picker-empty = Your story bible has no names yet. Select a name in your text and choose Add as note, or add a Story bible entry in the binder.

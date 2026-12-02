@@ -66,3 +66,19 @@ story-bible-capture-where-untagged = Спрашиваем один раз. За�
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Запись библии истории
 binder-row-story-bible-entry-with-label = Запись библии истории, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Вставить имя…
+shortcut-name-story-bible-insert-name = Вставить имя из библии истории
+name-picker-title = Вставить имя
+name-picker-field = Имя для вставки
+name-picker-placeholder = Введите часть имени
+name-picker-alias-of = Другое имя: { $entry }
+name-picker-in-italics = Пишется курсивом
+name-picker-alias-of-in-italics = Другое имя: { $entry }, пишется курсивом
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } из { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } из { $total }
+name-picker-no-match = Ни одно имя не соответствует запросу.
+name-picker-empty = В вашей библии истории пока нет имён. Выделите имя в тексте и выберите Добавить как заметку или добавьте Запись библии истории в подшивке.

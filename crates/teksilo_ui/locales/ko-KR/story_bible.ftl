@@ -50,3 +50,19 @@ story-bible-capture-where-untagged = 한 번만 묻습니다. 앞으로 태그�
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = 설정집 항목
 binder-row-story-bible-entry-with-label = 설정집 항목, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = 이름 삽입…
+shortcut-name-story-bible-insert-name = 설정집에서 이름 삽입
+name-picker-title = 이름 삽입
+name-picker-field = 삽입할 이름
+name-picker-placeholder = 이름의 일부를 입력하세요
+name-picker-alias-of = { $entry }의 다른 이름
+name-picker-in-italics = 기울임꼴로 쓰는 이름
+name-picker-alias-of-in-italics = { $entry }의 다른 이름, 기울임꼴로 쓰는 이름
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $total }개 중 { $position }번째
+name-picker-row-detail = { $name }, { $detail }, { $total }개 중 { $position }번째
+name-picker-no-match = 검색에 맞는 이름이 없습니다.
+name-picker-empty = 설정집에 아직 이름이 없습니다. 본문에서 이름을 선택하고 노트로 추가를 고르거나, 문서 트리에서 설정집 항목을 추가하세요.

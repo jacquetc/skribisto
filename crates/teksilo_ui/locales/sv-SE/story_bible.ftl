@@ -53,3 +53,19 @@ story-bible-capture-where-untagged = Frågas bara en gång. Anteckningar utan ta
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Post i berättelsebibeln
 binder-row-story-bible-entry-with-label = Post i berättelsebibeln, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Infoga ett namn…
+shortcut-name-story-bible-insert-name = Infoga ett namn från berättelsebibeln
+name-picker-title = Infoga ett namn
+name-picker-field = Namn att infoga
+name-picker-placeholder = Skriv en del av ett namn
+name-picker-alias-of = Annat namn för { $entry }
+name-picker-in-italics = Skrivs i kursiv
+name-picker-alias-of-in-italics = Annat namn för { $entry }, skrivs i kursiv
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } av { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } av { $total }
+name-picker-no-match = Inget namn matchar sökningen.
+name-picker-empty = Din berättelsebibel har inga namn än. Markera ett namn i texten och välj Lägg till som anteckning, eller lägg till en Post i berättelsebibeln i pärmen.

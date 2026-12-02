@@ -5807,6 +5807,7 @@ dependencies = [
  "serde",
  "skribisto-common",
  "text-document",
+ "unicode-normalization",
  "unicode-segmentation",
  "uuid",
 ]

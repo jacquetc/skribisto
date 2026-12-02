@@ -62,3 +62,19 @@ story-bible-capture-where-untagged = השאלה נשאלת פעם אחת. פתק
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = רשומה בתיק הסיפור
 binder-row-story-bible-entry-with-label = רשומה בתיק הסיפור, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = הוספת שם…
+shortcut-name-story-bible-insert-name = הוספת שם מתיק הסיפור
+name-picker-title = הוספת שם
+name-picker-field = השם להוספה
+name-picker-placeholder = מקלידים חלק מהשם
+name-picker-alias-of = שם נוסף של { $entry }
+name-picker-in-italics = נכתב בנטוי
+name-picker-alias-of-in-italics = שם נוסף של { $entry }, נכתב בנטוי
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } מתוך { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } מתוך { $total }
+name-picker-no-match = אין שם שתואם לחיפוש הזה.
+name-picker-empty = בתיק הסיפור עדיין אין שמות. בוחרים שם בטקסט ובוחרים הוספה כפתק, או מוסיפים רשומה בתיק הסיפור בקלסר.

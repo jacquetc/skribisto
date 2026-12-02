@@ -62,3 +62,19 @@ story-bible-capture-where-untagged = Kysytään vain kerran. Tunnisteettomat mui
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Tietopankin merkintä
 binder-row-story-bible-entry-with-label = Tietopankin merkintä, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Lisää nimi…
+shortcut-name-story-bible-insert-name = Lisää nimi tietopankista
+name-picker-title = Lisää nimi
+name-picker-field = Lisättävä nimi
+name-picker-placeholder = Kirjoita osa nimestä
+name-picker-alias-of = Toinen nimi kohteelle { $entry }
+name-picker-in-italics = Kirjoitetaan kursiivilla
+name-picker-alias-of-in-italics = Toinen nimi kohteelle { $entry }, kirjoitetaan kursiivilla
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position }/{ $total }
+name-picker-row-detail = { $name }, { $detail }, { $position }/{ $total }
+name-picker-no-match = Mikään nimi ei vastaa hakua.
+name-picker-empty = Tietopankissasi ei ole vielä nimiä. Valitse nimi tekstistä ja valitse Lisää muistiinpanona, tai lisää Tietopankin merkintä mappiin.

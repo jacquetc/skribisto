@@ -36,6 +36,10 @@ mod image_policy_tests;
 pub mod casing;
 pub mod language;
 pub mod mentions;
+/// The story bible's names offered at the caret: which match a query, in which order.
+/// Folded with the mention matcher's own rules, so a name found in prose and a name
+/// found in the picker are found the same way.
+pub mod name_choices;
 
 /// Locale typography facts — quote glyphs, pre-punctuation spacing, dialogue dashes.
 /// The data half of what used to live in the UI's `text_replacement::typography`; the

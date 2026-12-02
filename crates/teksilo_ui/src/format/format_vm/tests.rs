@@ -2133,3 +2133,32 @@ fn the_caret_item_is_the_tab_editor_with_focus_and_never_a_dock() {
     vm.refresh();
     assert_eq!(vm.caret_item().get(), None, "neither is the preview band");
 }
+
+/// **A name goes where "Add as note" files from**: a text, a synopsis, never the
+/// scratchpad; and the Insert a name shortcut is live only while there is such a text.
+#[test]
+fn the_story_bible_names_go_into_an_items_text_and_not_a_scratchpad() {
+    let vm = vm_detached();
+    let w = ids(2);
+    let (_scene_editor, scene) = loose_editor("scene text");
+    let (_pad_editor, pad) = loose_editor("jotted down");
+    vm.register(w[0], scene.clone(), EditorKind::Prose);
+    vm.register(w[1], pad.clone(), EditorKind::Scratchpad);
+
+    vm.refresh();
+    assert!(!vm.can_insert_name().get(), "no caret anywhere yet");
+
+    pad.focused_signal().set(true);
+    vm.refresh();
+    assert!(vm.name_target().is_none(), "never into a scratchpad");
+    assert!(!vm.can_insert_name().get());
+
+    pad.focused_signal().set(false);
+    scene.focused_signal().set(true);
+    vm.refresh();
+    assert_eq!(
+        vm.name_target().map(|h| h.to_plain_text()),
+        Some("scene text".to_string())
+    );
+    assert!(vm.can_insert_name().get());
+}

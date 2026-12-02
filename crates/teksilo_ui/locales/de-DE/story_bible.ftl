@@ -54,3 +54,19 @@ story-bible-capture-where-untagged = Einmalige Frage. Notizen ohne Schlagwort we
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Eintrag in der Geschichtenbibel
 binder-row-story-bible-entry-with-label = Eintrag in der Geschichtenbibel, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Namen einfügen…
+shortcut-name-story-bible-insert-name = Namen aus der Geschichtenbibel einfügen
+name-picker-title = Namen einfügen
+name-picker-field = Einzufügender Name
+name-picker-placeholder = Teil eines Namens eingeben
+name-picker-alias-of = Alternativname von { $entry }
+name-picker-in-italics = Kursiv geschrieben
+name-picker-alias-of-in-italics = Alternativname von { $entry }, kursiv geschrieben
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } von { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } von { $total }
+name-picker-no-match = Kein Name entspricht dieser Suche.
+name-picker-empty = Ihre Geschichtenbibel enthält noch keine Namen. Markieren Sie einen Namen im Text und wählen Sie Als Notiz hinzufügen, oder legen Sie in der Projektmappe einen Eintrag in die Geschichtenbibel an.

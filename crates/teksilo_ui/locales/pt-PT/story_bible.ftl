@@ -58,3 +58,19 @@ story-bible-capture-where-untagged = Perguntado uma só vez. As notas sem etique
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Entrada da bíblia da história
 binder-row-story-bible-entry-with-label = Entrada da bíblia da história, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Inserir um nome…
+shortcut-name-story-bible-insert-name = Inserir um nome da bíblia da história
+name-picker-title = Inserir um nome
+name-picker-field = Nome a inserir
+name-picker-placeholder = Escreva parte de um nome
+name-picker-alias-of = Outro nome de { $entry }
+name-picker-in-italics = Escrito em itálico
+name-picker-alias-of-in-italics = Outro nome de { $entry }, escrito em itálico
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } de { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } de { $total }
+name-picker-no-match = Nenhum nome corresponde a essa pesquisa.
+name-picker-empty = A sua bíblia da história ainda não tem nomes. Selecione um nome no seu texto e escolha Adicionar como nota, ou adicione uma Entrada da bíblia da história no arquivador.

@@ -54,3 +54,19 @@ story-bible-capture-where-untagged = Demandita unufoje. Notoj sen etikedo ekde n
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Ero de la rakonta gvidilo
 binder-row-story-bible-entry-with-label = Ero de la rakonta gvidilo, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Enmeti nomon…
+shortcut-name-story-bible-insert-name = Enmeti nomon el la rakonta gvidilo
+name-picker-title = Enmeti nomon
+name-picker-field = Enmetota nomo
+name-picker-placeholder = Tajpu parton de nomo
+name-picker-alias-of = Alia nomo de { $entry }
+name-picker-in-italics = Skribata kursive
+name-picker-alias-of-in-italics = Alia nomo de { $entry }, skribata kursive
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } el { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } el { $total }
+name-picker-no-match = Neniu nomo kongruas kun la serĉo.
+name-picker-empty = Via rakonta gvidilo ankoraŭ havas neniujn nomojn. Elektu nomon en via teksto kaj elektu Aldoni kiel noton, aŭ aldonu Eron de la rakonta gvidilo en la kolektujo.

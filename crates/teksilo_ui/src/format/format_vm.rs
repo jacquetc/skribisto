@@ -522,6 +522,9 @@ pub struct FormatViewModel {
     /// the command that inserts it. Parked here for the reason [`Self::dropped_files`]
     /// is: a right-click moves no focus, so the editor with focus is often another one.
     image_target: Rc<RefCell<Option<(teksilo::widgets::rich_text::WeakEditorHandle, usize)>>>,
+    /// The text a context menu's Insert a name… was chosen in, for the command that opens
+    /// the name picker there. Parked for the reason [`Self::image_target`] is.
+    name_target: Rc<RefCell<Option<teksilo::widgets::rich_text::WeakEditorHandle>>>,
 
     bold: Signal<bool>,
     italic: Signal<bool>,
@@ -615,6 +618,9 @@ pub struct FormatViewModel {
     /// [`Self::has_caret_target`], and that editor takes writes: the enablement of
     /// the commands that insert at the caret (Insert footnote, Insert image).
     can_edit_at_caret: Signal<bool>,
+    /// A caret is in an editor where the story bible's names may be inserted: see
+    /// [`Self::name_target`]. The enablement of the Insert a name shortcut.
+    can_insert_name: Signal<bool>,
     /// The focused tab holds a scene's own prose and its editor takes writes: the
     /// scene-break rows. The first half is `App`'s per-window answer, handed over
     /// each frame through [`Self::note_scene_focused`]; see there.
@@ -733,6 +739,37 @@ impl FormatViewModel {
         }
     }
 
+    /// Park the text a context menu's Insert a name… was chosen in, for
+    /// `story_bible.insert_name`: see [`Self::name_target`].
+    pub fn park_name_target(&self, handle: &EditorHandle) {
+        *self.name_target.borrow_mut() = Some(handle.downgrade());
+    }
+
+    /// Where `story_bible.insert_name` opens the name picker: the text parked by
+    /// [`Self::park_name_target`], taken, or else the registered editor the commands act
+    /// on (the focused one, else the one the menu is sticky on).
+    ///
+    /// `None` for a scratchpad, which is not part of the work: the story bible's
+    /// names are offered where "Add as note" is, in the texts of the binder's items.
+    /// `None` too for an editor that takes no writes, a trashed item's text.
+    pub fn name_target(&self) -> Option<EditorHandle> {
+        if let Some(parked) = self.name_target.borrow_mut().take() {
+            return parked.upgrade().filter(accepts_writes);
+        }
+        let (_, handle, kind) = self.resolved_registration()?;
+        (kind != EditorKind::Scratchpad && accepts_writes(&handle)).then_some(handle)
+    }
+
+    /// [`Self::name_target`] without taking a parked text or latching: what the
+    /// enablement mirror reads once a frame.
+    fn has_name_target(&self) -> bool {
+        let live = self.focused_registered();
+        let found = live.or_else(|| self.sticky.borrow().clone());
+        found.is_some_and(|(_, handle, kind)| {
+            kind != EditorKind::Scratchpad && accepts_writes(&handle)
+        })
+    }
+
     /// Record a click on an inline image, or clear the record.
     pub fn set_active_image(&self, image: Option<(usize, String)>) {
         self.active_image.set(image);
@@ -752,6 +789,7 @@ impl FormatViewModel {
             dropped_files: Rc::new(RefCell::new(None)),
             dropped_resource: Rc::new(RefCell::new(None)),
             image_target: Rc::new(RefCell::new(None)),
+            name_target: Rc::new(RefCell::new(None)),
             bold: Signal::new(false),
             italic: Signal::new(false),
             underline: Signal::new(false),
@@ -778,6 +816,7 @@ impl FormatViewModel {
             writing_focused: Signal::new(false),
             can_edit: Signal::new(false),
             can_edit_at_caret: Signal::new(false),
+            can_insert_name: Signal::new(false),
             can_break_scene: Signal::new(false),
             scene_focused: Rc::new(Cell::new(false)),
             can_edit_table: Signal::new(false),
@@ -1364,6 +1403,12 @@ impl FormatViewModel {
         self.can_edit_at_caret.clone()
     }
 
+    /// Whether the story bible's names may be inserted at a caret: see
+    /// [`Self::can_insert_name`].
+    pub fn can_insert_name(&self) -> Signal<bool> {
+        self.can_insert_name.clone()
+    }
+
     /// Whether the caret's table may be edited — see [`Self::can_edit_table`].
     pub fn can_edit_table(&self) -> Signal<bool> {
         self.can_edit_table.clone()
@@ -1491,6 +1536,7 @@ impl FormatViewModel {
             writable && self.has_caret_target.get(),
         );
         set_if_changed(&self.can_break_scene, writable && self.scene_focused.get());
+        set_if_changed(&self.can_insert_name, self.has_name_target());
         let table = writable && handle.is_some_and(EditorHandle::is_in_table);
         set_if_changed(&self.can_edit_table, table);
         set_if_changed(

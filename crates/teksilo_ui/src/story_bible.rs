@@ -24,6 +24,9 @@
 //! configuration path, its tags/aliases/books, as one composite); `infer_book` holds the
 //! two ways a fresh entry's `books` pre-set is guessed, never written until the writer
 //! confirms it; `modal` is the widget the first door opens.
+//!
+//! [`name_picker`] goes the other way: it takes a name out of the story bible and puts
+//! it into the text at the caret.
 
 pub mod capture;
 pub mod capture_flow;
@@ -31,6 +34,7 @@ pub mod create;
 pub mod highlight;
 pub mod infer_book;
 pub mod modal;
+pub mod name_picker;
 
 /// Whether an item wearing `tag_ids` is a story bible entry, read from the store.
 ///

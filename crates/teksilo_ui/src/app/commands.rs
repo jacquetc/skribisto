@@ -158,6 +158,8 @@ pub(super) struct CommandDeps {
     /// This window's Resources view-model: the two commands a text fires at it, and
     /// the files dropped on a text that are not pictures.
     pub resources: crate::resources::ResourcesViewModel,
+    /// This window's name picker, which `story_bible.insert_name` opens at the caret.
+    pub name_picker: crate::story_bible::name_picker::NamePickerViewModel,
     /// This window's Save As view-model, for the named `work.save_as_folder` command.
     pub save_as: crate::save::SaveAsViewModel,
     /// Derived: the work has edits not on disk.

@@ -91,3 +91,19 @@ story-bible-capture-where-untagged = Du bliver kun spurgt én gang. Noter uden m
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Opslag i historiebiblen
 binder-row-story-bible-entry-with-label = Opslag i historiebiblen, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Indsæt et navn…
+shortcut-name-story-bible-insert-name = Indsæt et navn fra historiebiblen
+name-picker-title = Indsæt et navn
+name-picker-field = Navn der skal indsættes
+name-picker-placeholder = Skriv en del af et navn
+name-picker-alias-of = Andet navn for { $entry }
+name-picker-in-italics = Skrives i kursiv
+name-picker-alias-of-in-italics = Andet navn for { $entry }, skrives i kursiv
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } af { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } af { $total }
+name-picker-no-match = Intet navn matcher søgningen.
+name-picker-empty = Din historiebibel har ingen navne endnu. Markér et navn i teksten, og vælg Tilføj som note, eller tilføj et Opslag i historiebiblen i ringbindet.

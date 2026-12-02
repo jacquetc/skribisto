@@ -1256,8 +1256,8 @@ fn editor_context_menu(
     list = list.separator().item(
         MenuItem::new(tr!(menu_select_all())).on_activate_fn(move |_ctx| select.select_all()),
     );
-    // A picture and the Format panel: the two things a writer looks for here that
-    // the icon strip cannot hold. Both write, so both follow Paste's rule. A picture
+    // A name, a picture and the Format panel: the things a writer looks for here that
+    // the icon strip cannot hold. All write, so all follow Paste's rule. A picture
     // goes into synopsis editors too, as the Document menu's row (enabled by the same
     // `accepts_writes` gate, whatever the editor's kind) allows.
     //
@@ -1269,6 +1269,7 @@ fn editor_context_menu(
     if writable {
         list = list.separator();
         if let Some(format) = format {
+            let (name_format, name_target) = (format.clone(), picture_target.clone());
             let target = picture_target;
             let at = target.cursor_position();
             list = list.item(
@@ -1277,6 +1278,18 @@ fn editor_context_menu(
                     ctx.send_intent(Intent::new("editor.insert_image"));
                 }),
             );
+            // A name from the story bible, at the caret, in the texts "Add as note" files
+            // from: the ones with an item behind them, which leaves out the scratchpad.
+            // Parked like the picture, for the same reason.
+            if item_id.is_some() {
+                let (format, target) = (name_format, name_target);
+                list = list.item(MenuItem::new(tr!(name_picker_menu_row())).on_activate_fn(
+                    move |ctx| {
+                        format.park_name_target(&target);
+                        ctx.send_intent(Intent::new(crate::story_bible::name_picker::INSERT_NAME));
+                    },
+                ));
+            }
         }
         list = list.item(
             MenuItem::new(tr!(shortcut_name_format_show()))

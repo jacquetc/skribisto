@@ -1429,3 +1429,124 @@ fn a_picture_from_the_context_menu_lands_in_the_text_that_was_clicked() {
     format.park_image_target(&read_only, 0);
     assert!(!format.take_image_target().takes_writes(&format));
 }
+
+/// The labels of the rows the context menu offers for `handle`, built for a text with
+/// the item `item` behind it (or none, as a scratchpad has).
+fn context_menu_labels_for_item(
+    handle: &EditorHandle,
+    doc: &TextDocument,
+    format: &FormatViewModel,
+    item: Option<u64>,
+) -> Vec<String> {
+    let menu = editor_context_menu(
+        handle.clone(),
+        Signal::new(0),
+        None,
+        doc.clone(),
+        None,
+        None,
+        item,
+        None,
+        Vec::new(),
+        Some(format.clone()),
+    );
+    let mut tree = WidgetTree::new();
+    tree.add(menu);
+    tree.layout(SizeProposal::exact(300.0, 800.0));
+    tree.sync_accessibility()
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.label().map(|s| s.replace('&', "")))
+        .collect()
+}
+
+/// **Insert a name… is offered where "Add as note" is**: in a text with an item behind
+/// it that takes writes, beside Insert image…. Not in a trashed item's text (read-only),
+/// and not in a text with no item, the scratchpad.
+#[test]
+fn the_context_menu_offers_insert_a_name_in_a_writable_text_of_an_item() {
+    use crate::format::FormatSurface;
+    let format = FormatViewModel::new(Rc::new(|| (None, FormatSurface::None)));
+    let typo = test_typo();
+    let (_live_tree, live, live_doc) = mounted_scratchpad(false, &format, &typo, "to do");
+    let (_ro_tree, read_only, ro_doc) = mounted_scratchpad(true, &format, &typo, "to do");
+
+    crate::test_support::with_real_messages(|| {
+        let name = tr!(name_picker_menu_row()).resolve_now();
+        let picture = tr!(image_insert()).resolve_now().replace('&', "");
+
+        let labels = context_menu_labels_for_item(&live, &live_doc, &format, Some(7));
+        let at = |label: &str| labels.iter().position(|l| l == label);
+        let (Some(pic), Some(row)) = (at(&picture), at(&name)) else {
+            panic!("the picture row and Insert a name… must both be there: {labels:?}");
+        };
+        assert_eq!(row, pic + 1, "right after Insert image…: {labels:?}");
+
+        let labels = context_menu_labels_for_item(&read_only, &ro_doc, &format, Some(7));
+        assert!(
+            !labels.contains(&name),
+            "a read-only text offers no Insert a name…: {labels:?}"
+        );
+
+        let labels = context_menu_labels_for_item(&live, &live_doc, &format, None);
+        assert!(
+            !labels.contains(&name),
+            "a text with no item, the scratchpad, offers none: {labels:?}"
+        );
+    });
+}
+
+/// **Insert a name… from a text's context menu opens the picker on that text**, not on
+/// the one with focus: the row parks the text it was chosen in, and the command takes it.
+#[test]
+fn insert_a_name_from_the_context_menu_targets_the_text_that_was_clicked() {
+    use crate::format::FormatSurface;
+
+    let format = FormatViewModel::detached();
+    let typo = test_typo();
+    let (_a_tree, focused, _a_doc) = mounted_scratchpad(false, &format, &typo, "scene A");
+    let (_b_tree, clicked, b_doc) = mounted_scratchpad(false, &format, &typo, "scene B");
+    let focus = focused.clone();
+    format.attach(Rc::new(move || (Some(focus.clone()), FormatSurface::Scene)));
+
+    let reached: Rc<RefCell<Vec<Option<String>>>> = Rc::default();
+    let action = {
+        let (format, reached) = (format.clone(), reached.clone());
+        Action::new(crate::story_bible::name_picker::INSERT_NAME).on_invoke(move |_i, _c| {
+            reached
+                .borrow_mut()
+                .push(format.name_target().map(|h| h.to_plain_text()));
+        })
+    };
+    let menu = editor_context_menu(
+        clicked.clone(),
+        Signal::new(0),
+        None,
+        b_doc.clone(),
+        None,
+        None,
+        Some(7),
+        None,
+        Vec::new(),
+        Some(format.clone()),
+    );
+    crate::test_support::with_real_messages(|| {
+        let mut tree = WidgetTree::new();
+        tree.add(ActionHost {
+            menu: Some(menu),
+            action: Some(action),
+            menu_id: None,
+        });
+        tree.layout(SizeProposal::exact(300.0, 800.0));
+        let _ = tree.sync_accessibility();
+        let row = tree
+            .find_by_label(&tr!(name_picker_menu_row()).resolve_now())
+            .expect("the row");
+        crate::test_support::click(&mut tree, row);
+    });
+    assert_eq!(
+        reached.borrow().as_slice(),
+        [Some("scene B".to_string())],
+        "the picker opens on the text that was clicked"
+    );
+}

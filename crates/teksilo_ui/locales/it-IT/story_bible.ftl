@@ -54,3 +54,19 @@ story-bible-capture-where-untagged = Questa domanda viene posta una sola volta. 
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = Voce della bibbia narrativa
 binder-row-story-bible-entry-with-label = Voce della bibbia narrativa, { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = Inserisci un nome…
+shortcut-name-story-bible-insert-name = Inserisci un nome dalla bibbia narrativa
+name-picker-title = Inserisci un nome
+name-picker-field = Nome da inserire
+name-picker-placeholder = Scrivi parte di un nome
+name-picker-alias-of = Altro nome di { $entry }
+name-picker-in-italics = Scritto in corsivo
+name-picker-alias-of-in-italics = Altro nome di { $entry }, scritto in corsivo
+name-picker-row-label = { $name }, { $detail }
+name-picker-row = { $name }, { $position } di { $total }
+name-picker-row-detail = { $name }, { $detail }, { $position } di { $total }
+name-picker-no-match = Nessun nome corrisponde alla ricerca.
+name-picker-empty = La tua bibbia narrativa non ha ancora nomi. Seleziona un nome nel testo e scegli Aggiungi come nota, oppure aggiungi una Voce della bibbia narrativa nel raccoglitore.

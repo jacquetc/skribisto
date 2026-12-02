@@ -46,3 +46,20 @@ Cuando selecciona un nombre en su texto, hace clic derecho sobre él y elige una
 *Escribir en cursiva* en *Añadir como nota*, las palabras seleccionadas pasan también a
 cursiva. *Deshacer* en el mensaje que confirma la nueva nota las devuelve a redonda, igual que
 `Ctrl+Z` en su texto.
+
+## Insertar un nombre
+
+Para poner un nombre de su biblia narrativa en su texto sin escribirlo, haga clic derecho donde
+va y elija *Insertar un nombre*. Se abre una pequeña lista en el cursor con los títulos de sus
+entradas: las que tienen una etiqueta con *Buscar en la prosa*.
+
+- Escriba unas letras para acotar la lista. Pueden estar en cualquier parte del nombre, y no
+  cuentan ni las mayúsculas ni los acentos. También se encuentran los otros nombres de una
+  entrada, con la entrada a la que pertenecen escrita debajo.
+- `↑` y `↓` recorren la lista. `Intro` o un clic pone el nombre en su texto, en lugar de lo que
+  había seleccionado. `Esc` cierra la lista y deja su texto como estaba.
+- Un nombre cuya etiqueta tiene *Escribir en cursiva* entra en cursiva, y lo que escribe
+  después queda en redonda. `Ctrl+Z` retira el nombre entero.
+
+La orden no tiene tecla propia. Para darle una, abra *Configuración ▸ Asignación de teclas* y
+asigne una tecla a *Insertar un nombre de la biblia narrativa*, en *Documento*.

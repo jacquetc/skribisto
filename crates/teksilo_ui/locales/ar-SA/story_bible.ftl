@@ -66,3 +66,19 @@ story-bible-capture-where-untagged = يُسأل هذا مرة واحدة. ستو
 # says so on screen, and this says it aloud. The second form keeps the row's label.
 binder-row-story-bible-entry = مدخل مرجع القصة
 binder-row-story-bible-entry-with-label = مدخل مرجع القصة، { $label }
+
+## Insert a name: the story bible's names in a small list at the caret. See
+## `story_bible::name_picker`.
+name-picker-menu-row = إدراج اسم…
+shortcut-name-story-bible-insert-name = إدراج اسم من مرجع القصة
+name-picker-title = إدراج اسم
+name-picker-field = الاسم المراد إدراجه
+name-picker-placeholder = اكتب جزءًا من الاسم
+name-picker-alias-of = اسم آخر لـ { $entry }
+name-picker-in-italics = يُكتب بخط مائل
+name-picker-alias-of-in-italics = اسم آخر لـ { $entry }، يُكتب بخط مائل
+name-picker-row-label = { $name }، { $detail }
+name-picker-row = { $name }، { $position } من { $total }
+name-picker-row-detail = { $name }، { $detail }، { $position } من { $total }
+name-picker-no-match = لا يطابق هذا البحث أي اسم.
+name-picker-empty = لا يحتوي مرجع القصة على أسماء بعد. حدّد اسمًا في نصك واختر إضافة كملاحظة، أو أضف مدخلًا في مرجع القصة من الحافظة.

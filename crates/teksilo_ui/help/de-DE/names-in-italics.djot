@@ -48,3 +48,23 @@ Wenn Sie einen Namen in Ihrem Text markieren, mit der rechten Maustaste darauf k
 unter *Als Notiz hinzufügen* ein Schlagwort mit *Kursiv schreiben* wählen, werden die
 markierten Wörter ebenfalls kursiv. *Rückgängig* in der Meldung, die die neue Notiz bestätigt,
 stellt sie wieder gerade, ebenso `Strg+Z` in Ihrem Text.
+
+## Namen einfügen
+
+Um einen Namen aus Ihrer Geschichtenbibel in Ihren Text zu setzen, ohne ihn zu tippen, klicken
+Sie mit der rechten Maustaste an die gewünschte Stelle und wählen Sie *Namen einfügen*. Am
+Cursor öffnet sich eine kleine Liste mit den Titeln Ihrer Einträge: denen, deren Schlagwort
+*Im Text suchen* hat.
+
+- Tippen Sie ein paar Buchstaben, um die Liste einzugrenzen. Sie dürfen irgendwo im Namen
+  stehen, und weder Groß- und Kleinschreibung noch Akzente zählen. Auch die anderen Namen
+  eines Eintrags werden gefunden, darunter steht der Eintrag, zu dem sie gehören.
+- `↑` und `↓` bewegen sich durch die Liste. `Eingabe` oder ein Klick setzt den Namen in Ihren
+  Text, anstelle dessen, was Sie markiert hatten. `Esc` schließt die Liste und lässt Ihren Text,
+  wie er war.
+- Ein Name, dessen Schlagwort *Kursiv schreiben* hat, wird kursiv eingefügt, und was Sie
+  danach tippen, bleibt gerade. `Strg+Z` nimmt den ganzen Namen zurück.
+
+Der Befehl hat keine eigene Taste. Um ihm eine zu geben, öffnen Sie *Einstellungen ▸
+Tastenbelegung* und legen Sie unter *Dokument* eine Taste für *Namen aus der Geschichtenbibel
+einfügen* fest.

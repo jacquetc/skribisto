@@ -235,6 +235,12 @@ impl ItalicNames {
         self.marked.is_empty()
     }
 
+    /// Whether the entry `id` has its names written in italics. What the name picker
+    /// asks of a row, so that a name it inserts is set the way a typed one would be.
+    pub fn is_marked(&self, id: u64) -> bool {
+        self.marked.contains(&id)
+    }
+
     /// How many characters before the caret [`typed_before`](Self::typed_before) needs,
     /// the delimiter included: twice the longest name and the delimiter.
     ///
