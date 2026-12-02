@@ -217,6 +217,11 @@ pub(in crate::app) fn install_backup_sniff(ctx: &mut BuildContext, deps: BackupS
                         // pumped into the real project's retention pool before
                         // anyone knew it was a backup.
                         backup_scheduler.on_open();
+                        // The launch's one tip, if this is the first project of
+                        // it. Here and not at window mount, because only here is
+                        // the file known not to be a backup: `backup_mode` is
+                        // set by this very event, after the window is up.
+                        crate::tips::view_model().start_if_due(std::time::Instant::now());
                         // One-time "no backups configured" nudge (only when the
                         // effective policy has every trigger off — a project on
                         // defaults still backs up on close, so it never nags).
@@ -659,6 +664,10 @@ pub(in crate::app) fn install_lifecycle(
                 if let Some(&work_id) = event.ids.first() {
                     lifecycle_new.on_new(work_id);
                     registry_for_new.register(work_id, my_session.clone());
+                    // A project just created is the first of the launch as much
+                    // as one just opened, and its writer is the likeliest to be
+                    // new to the application. See the `LoadWork` arm above.
+                    crate::tips::view_model().start_if_due(std::time::Instant::now());
                     // Point the new project's document store at its media
                     // directory, exactly as the `LoadWork` seed does. A new Work
                     // has no file on disk yet, but `new_work` mints its

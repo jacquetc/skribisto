@@ -101,6 +101,10 @@ miejsce.
   wiersza, `Tab` przechodzi między jego polami, a `Esc` wraca do listy.
 - `F1` otwiera tę pomoc. `Enter` na temacie przenosi cię do jego tekstu. Na stronie `Tab`
   przechodzi od łącza do łącza, a `Enter` otwiera łącze.
+- Kilka sekund po otwarciu projektu czytnik ekranu mówi wskazówkę: słowo *Wskazówka*, a potem
+  jedno zdanie. Kursor zostaje tam, gdzie był. *Pomoc ▸ Pokaż wskazówkę* mówi następną, kiedy o
+  to poprosisz. Aby nie słyszeć ich przy uruchomieniu, wyłącz *Pokazuj wskazówkę przy
+  uruchomieniu* w oknie *Ustawienia ▸ Wygląd i zachowanie ▸ Wygląd*.
 
 ## Na co uważać
 

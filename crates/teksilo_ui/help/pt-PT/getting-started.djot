@@ -35,5 +35,11 @@ Na janela inicial, *Criar a partir de…* inicia um projeto a partir de [documen
 - Prima `Ctrl+Enter` num item selecionado para o abrir no outro painel do editor.
 - Para que os separadores não se acumulem, escolha uma opção em *Separadores mantidos abertos*, em *Definições ▸ Aparência e comportamento ▸ Separadores e vistas*. Com *Um*, cada elemento que abre substitui o separador onde estava. Com *Últimos 5*, a opção inicial, abrir um sexto fecha aquele que não vê há mais tempo. Com *Todos*, cada separador fica aberto até o fechar. Um separador fixado fica sempre aberto.
 - Ao criar um projeto, *Capítulos simples* permite escrever diretamente em cada capítulo, sem o dividir em cenas. *Pasta de projeto* guarda o projeto como pasta em vez de ficheiro único.
+- Alguns segundos depois de abrir um projeto, aparece uma dica curta na barra de estado, que
+  desaparece ao fim de um minuto. A lâmpada à sua esquerda mostra a frase inteira quando a barra
+  a cortou. Os botões à sua direita abrem aquilo de que a dica fala, mostram outra ou
+  ocultam-na. *Ajuda ▸ Mostrar uma dica* mostra uma em qualquer altura. Para deixar de as ver ao
+  iniciar, desative *Mostrar uma dica ao iniciar* em *Definições ▸ Aparência e comportamento ▸
+  Aparência*.
 
 Consulte [livros, capítulos e cenas](:help-writing-model) para saber como organizar o manuscrito.

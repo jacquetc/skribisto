@@ -283,7 +283,7 @@ pub(crate) fn tree_with_app_state(
     tree_with_events_and_state(app_ctx, state)
 }
 
-fn tree_with_events_and_state(
+pub(crate) fn tree_with_events_and_state(
     app_ctx: &Rc<AppContext>,
     state: HashMap<TypeId, Box<dyn Any>>,
 ) -> WidgetTree {

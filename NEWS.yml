@@ -1,5 +1,5 @@
-Version: 3.5.2
-Date: 2026-11-28
+Version: 3.6.0
+Date: 2026-12-02
 Type: stable
 Description:
 - "Themes. Skribisto now has a theme library for the whole app, in Settings ▸ Appearance & Behavior ▸ Themes. Beside Light and Dark it comes with Space Opera, Snowblind and The Answer to Snowblind from the first Skribisto, and the five distraction-free themes now work for the whole app too. Duplicate a theme to make your own: it has twelve colors, among them the page you write on and the color of your text, apart from the rest of the window. Set the ones you care about and the app works out the others. It warns you when two colors are hard to read together and offers to fix them, and a preview shows the result. Themes can be exported and imported as files"
@@ -20,6 +20,7 @@ Description:
 - "A tag can now write the names of its story bible entries in italics as you type them, for ships, newspapers or books. Turn on Write in italics beside Find in prose in Settings ▸ Work ▸ Tags, or when you create a tag. Type the title or another name of such an entry, then a space or a punctuation mark, and the name turns italic while the space and what follows stay upright. Backspace or Ctrl+Z straight after puts it back upright. Choosing such a tag in Add as note turns the selected words italic too. Pasted text and names already in your text are left as they are"
 - "You can now put a name from your story bible into your text without typing it: right-click where it goes and choose Insert a name, or set a key for Insert a name from the story bible in Settings ▸ Keymap. A small list opens at the cursor with the names of your entries and their other names. Type a few letters to narrow it, then press Enter or click the name. A name whose tag writes it in italics goes in in italics, and what you type after it stays upright. Ctrl+Z takes the whole name back"
 - "Skribisto can now finish a name from your story bible while you type it. Type the first letters of a name and the rest appears in grey after the cursor: Tab puts the whole name in your text, in italics when its tag asks for it, and Escape or simply typing on ignores it. It is off by default: turn on Suggest names from the story bible as you type in Settings ▸ Editor ▸ Punctuation defaults"
+- "Skribisto now shows a short tip in the status bar a few seconds after a project opens: one sentence about something you may not have found yet, such as a shortcut, a setting or a menu. It leaves by itself after a minute, and stays while your pointer is on it. Three small buttons on its right open what the tip is about, show the next tip, or hide it, and the light bulb on its left shows the whole sentence when the bar has cut it short. Tips you have seen do not come back until you have seen them all. Help ▸ Show a tip shows one at any time, and a screen reader says each tip once. To stop the tip at startup, turn off Show a tip at startup in Settings ▸ Appearance & Behavior ▸ Appearance"
 ---
 Version: 3.5.1
 Date: 2026-11-26

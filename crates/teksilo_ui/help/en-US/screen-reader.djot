@@ -99,6 +99,10 @@ from card to card, and your screen reader says each card's title and place.
   line, `Tab` moves between its fields, and `Escape` comes back to the list.
 - `F1` opens this help. `Enter` on a topic takes you into its text. In a page, `Tab` goes
   from link to link, and `Enter` follows one.
+- A few seconds after a project opens, your screen reader says a tip: the word *Tip*, then one
+  sentence. The cursor stays where it was. *Help ▸ Show a tip* says another one whenever you
+  ask. To stop the tip at startup, turn off *Show a tip at startup* in *Settings ▸ Appearance &
+  Behavior ▸ Appearance*.
 
 ## Where to take care
 

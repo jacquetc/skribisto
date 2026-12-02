@@ -84,6 +84,8 @@ braille display. Please get in touch if you hit a glaring gap.
 - Margin marks: a strip beside the scroll bar saying where the comments, the search hits and
   the document boundaries are
 - Distraction-free writing mode, with a theme of its own choosing
+- A tip in the status bar when a project opens, one sentence about something you may not have
+  found yet, with a button that takes you there
 - "Always forward", a mode that refuses every way of taking back what you have already
   written, so a first draft can only grow
 - One Undo for the whole application. Ctrl+Z takes back whatever you were looking at, and the

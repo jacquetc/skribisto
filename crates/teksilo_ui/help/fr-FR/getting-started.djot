@@ -79,5 +79,11 @@ Pour découvrir un projet d’exemple, ouvrez *Exemples* dans la barre latérale
 - À la création du projet, *Chapitres à plat* permet d’écrire directement dans chaque chapitre,
   sans le diviser en scènes. Le format *Dossier* conserve le projet dans un dossier plutôt
   que dans un fichier unique.
+- Une courte astuce apparaît dans la barre d’état quelques secondes après l’ouverture d’un
+  projet, puis s’en va au bout d’une minute. L’ampoule à sa gauche affiche la phrase entière
+  quand la barre l’a coupée. Les boutons à sa droite ouvrent ce dont parle l’astuce, en montrent
+  une autre, ou la masquent. *Aide ▸ Afficher une astuce* en montre une à tout moment. Pour ne
+  plus en voir au démarrage, désactivez *Afficher une astuce au démarrage* dans *Paramètres ▸
+  Apparence et comportement ▸ Apparence*.
 
 Voir [livres, chapitres et scènes](:help-writing-model) pour organiser votre manuscrit.

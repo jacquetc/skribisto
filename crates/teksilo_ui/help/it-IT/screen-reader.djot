@@ -103,6 +103,10 @@ scheda e il suo posto.
   all'elenco.
 - `F1` apre questa guida. `Invio` su un argomento ti porta nel suo testo. In una pagina,
   `Tab` va da un collegamento all'altro, e `Invio` ne segue uno.
+- Qualche secondo dopo l'apertura di un progetto, il lettore di schermo dice un consiglio: la
+  parola *Consiglio*, poi una frase. Il cursore resta dov'era. *Aiuto ▸ Mostra un consiglio* ne
+  dice un altro quando lo chiedi. Per non sentirne più all'avvio, disattiva *Mostra un consiglio
+  all'avvio* in *Impostazioni ▸ Aspetto e comportamento ▸ Aspetto*.
 
 ## Dove fare attenzione
 

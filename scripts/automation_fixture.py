@@ -392,7 +392,7 @@ def toml_pins(pins):
 
 
 def write_settings(config_home, locale="en-US", dark=False, show_welcome=True, pins=None,
-                   pace_summary=False):
+                   pace_summary=False, show_tips=False):
     """Write `general.toml` into a sandbox **you** already built. Returns its path.
 
     The other half of [`isolated_config`], for the probes that roll their own
@@ -423,12 +423,19 @@ def write_settings(config_home, locale="en-US", dark=False, show_welcome=True, p
     page's shortcuts do not reach past one and the click that dismisses it does
     not reach the page either: a probe that did not dismiss it first lost its
     first click and its first chord, and failed on something else entirely.
+
+    `show_tips` is the tip the status bar shows a few seconds after a project
+    opens (`ui.show_tips`), off unless a probe asks for it. A tip puts four
+    buttons and a sentence into the bar at a moment the probe did not choose,
+    and a probe that reads the bar, or screenshots it, must not depend on
+    whether eight seconds have passed. Help > Show a tip still works with it off.
     """
     settings = {
         "ui.dark": bool(dark),
         "ui.locale": locale,
         "ui.show_welcome": bool(show_welcome),
         "pace.summary_on_open": bool(pace_summary),
+        "ui.show_tips": bool(show_tips),
     }
     settings.update(pins or {})
     cfg = app_config_dir(sandbox_env(config_home, base={}))
@@ -440,7 +447,7 @@ def write_settings(config_home, locale="en-US", dark=False, show_welcome=True, p
 
 
 def isolated_config(locale="fr-FR", label="cfg", dark=False, show_welcome=True, pins=None,
-                    pace_summary=False):
+                    pace_summary=False, show_tips=False):
     """A private settings sandbox with the app's settings pinned. Returns an env dict.
 
     The sandbox is built by [`sandbox_env`]: a private `XDG_CONFIG_HOME` on
@@ -484,7 +491,7 @@ def isolated_config(locale="fr-FR", label="cfg", dark=False, show_welcome=True, 
     base = SCRATCH if os.path.isdir(SCRATCH) else tempfile.gettempdir()
     root = os.path.join(base, f"probe-config-{label}-{os.getpid()}")
     write_settings(root, locale=locale, dark=dark, show_welcome=show_welcome, pins=pins,
-                   pace_summary=pace_summary)
+                   pace_summary=pace_summary, show_tips=show_tips)
     return sandbox_env(root)
 
 

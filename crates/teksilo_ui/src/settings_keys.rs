@@ -291,6 +291,18 @@ pub const COMMENTS_VISIBLE_DEFAULT: bool = true;
 /// itself has no inline copy of this — see `welcome_panel.rs`'s module docs).
 pub const SHOW_WELCOME_KEY: &str = "ui.show_welcome";
 
+/// Whether a tip appears in the status bar when the first project of a launch
+/// has opened. On by default.
+///
+/// It governs the tip that arrives unasked, and only that one. Help ▸ Show a tip
+/// works either way: a writer who has turned the startup tip off has said they
+/// do not want to be interrupted, not that they never want to read one.
+///
+/// Which tips were already shown is not a setting and is not kept here; see
+/// `crate::models::tips_file`.
+pub const SHOW_TIPS_KEY: &str = "ui.show_tips";
+pub const SHOW_TIPS_DEFAULT: bool = true;
+
 /// Whether the application may ask, once a day at most, whether a newer release
 /// exists. On by default.
 ///
@@ -945,6 +957,14 @@ pub static SETTINGS: &[SettingSpec] = &[
         check: check::<bool>,
         doc: "Open the Launcher on a bare launch; when false, reopen the most recent \
               reachable project instead.",
+    },
+    SettingSpec {
+        key: crate::SHOW_TIPS_KEY,
+        ty: "bool",
+        default: || val(crate::SHOW_TIPS_DEFAULT),
+        check: check::<bool>,
+        doc: "Show one tip in the status bar when the first project of a launch has \
+              opened. Help > Show a tip works whatever this says.",
     },
     SettingSpec {
         key: crate::CHECK_FOR_UPDATES_KEY,

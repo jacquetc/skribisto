@@ -65,6 +65,12 @@ Para explorar un proyecto de muestra, abra *Ejemplos* en la barra lateral.
 - Al crear un proyecto, *Capítulos planos* le permite escribir directamente en cada capítulo
   en lugar de dividirlo en escenas. *Carpeta* guarda el proyecto como una carpeta en lugar de
   un único archivo.
+- Unos segundos después de abrir un proyecto aparece un consejo breve en la barra de estado, que
+  se va al cabo de un minuto. La bombilla a su izquierda muestra la frase entera cuando la barra
+  la ha cortado. Los botones a su derecha abren aquello de lo que trata el consejo, muestran
+  otro o lo ocultan. *Ayuda ▸ Mostrar un consejo* muestra uno en cualquier momento. Para dejar
+  de verlos al iniciar, desactive *Mostrar un consejo al iniciar* en *Configuración ▸ Apariencia
+  y comportamiento ▸ Apariencia*.
 
 Consulte [libros, capítulos y escenas](:help-writing-model) para saber más sobre cómo
 organizar su manuscrito.

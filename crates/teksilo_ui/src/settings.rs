@@ -89,6 +89,8 @@ pub(crate) use fields::{
     Crumbs, FocusBack, FocusTarget, empty_pane, field_label, group, hint, index_to_method,
     method_to_index, pane_frame, section_title, slider_field, slider_field_tipped,
 };
+#[cfg(test)]
+pub(crate) use nav::pane_is_placed;
 pub(crate) use nav::{Navigator, Pane, Sec, tree_spec};
 
 pub use settings_vm::{
@@ -368,6 +370,25 @@ impl SettingsPanel {
     /// the one the button named.
     pub fn open_to_themes(session: WorkSession, undo: &crate::edit::UndoGroupViewModel) -> Self {
         Self::opening_at(Pane::Themes, Some(session), Some(undo))
+    }
+
+    /// Open straight to the page whose [`Pane::id`] is `page`: what a tip's
+    /// "Show me" fires, through the `app.settings.page` action.
+    ///
+    /// Looked up among the pages a window with a project shows, since that is
+    /// the only window a tip appears in. An id no page answers to opens Settings
+    /// as the menu would, on the page shown last: a tip that promised a page and
+    /// opened nothing would be worse than one that opened the right window on
+    /// the wrong page.
+    pub(crate) fn open_to_page(
+        page: &str,
+        session: WorkSession,
+        undo: &crate::edit::UndoGroupViewModel,
+    ) -> Self {
+        match nav::pane_by_id(&tree_spec(true, &[]), page) {
+            Some(pane) => Self::opening_at(pane, Some(session), Some(undo)),
+            None => Self::new(session, undo),
+        }
     }
 
     fn opening_at(

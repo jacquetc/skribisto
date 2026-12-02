@@ -64,5 +64,11 @@ Aby obejrzeć przykładowy projekt, otwórz *Przykłady* na pasku bocznym.
 - Przy tworzeniu projektu opcja *Rozdziały płaskie* pozwala pisać bezpośrednio w każdym
   rozdziale, bez dzielenia go na sceny. *Folder projektu* zapisuje projekt jako folder zamiast
   pojedynczego pliku.
+- Kilka sekund po otwarciu projektu na pasku stanu pojawia się krótka wskazówka, która znika po
+  minucie. Żarówka po jej lewej stronie pokazuje całe zdanie, gdy pasek je uciął. Przyciski po
+  prawej stronie otwierają to, czego wskazówka dotyczy, pokazują następną albo ją ukrywają.
+  *Pomoc ▸ Pokaż wskazówkę* pokazuje wskazówkę w dowolnej chwili. Aby nie widzieć ich przy
+  uruchomieniu, wyłącz *Pokazuj wskazówkę przy uruchomieniu* w oknie *Ustawienia ▸ Wygląd i
+  zachowanie ▸ Wygląd*.
 
 Więcej o porządkowaniu rękopisu znajdziesz w temacie [książki, rozdziały i sceny](:help-writing-model).

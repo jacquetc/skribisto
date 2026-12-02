@@ -557,6 +557,7 @@ pub struct SettingsViewModel {
     spellcheck_enabled: Signal<bool>,
     comments_visible: Signal<bool>,
     show_welcome: Signal<bool>,
+    show_tips: Signal<bool>,
     text_contrast: Signal<TextContrastLevel>,
     glyph_rendering: Signal<GlyphRenderingPreference>,
     check_for_updates: Signal<bool>,
@@ -645,6 +646,7 @@ impl SettingsViewModel {
             spellcheck_enabled: store.signal(SPELLCHECK_ENABLED_KEY, SPELLCHECK_ENABLED_DEFAULT),
             comments_visible: store.signal(COMMENTS_VISIBLE_KEY, COMMENTS_VISIBLE_DEFAULT),
             show_welcome: store.signal(SHOW_WELCOME_KEY, true),
+            show_tips: store.signal(crate::SHOW_TIPS_KEY, crate::SHOW_TIPS_DEFAULT),
             text_contrast: store.signal_for(&TEXT_CONTRAST_KEY),
             glyph_rendering: store.signal_for(&GLYPH_RENDERING_KEY),
             check_for_updates: store.signal(CHECK_FOR_UPDATES_KEY, CHECK_FOR_UPDATES_DEFAULT),
@@ -916,6 +918,12 @@ impl SettingsViewModel {
     /// `SHOW_WELCOME_KEY` signal the Welcome dialog's inline checkbox binds.
     pub fn show_welcome(&self) -> Signal<bool> {
         self.show_welcome.clone()
+    }
+
+    /// Whether a tip appears in the status bar when a project opens (default
+    /// on). See [`crate::SHOW_TIPS_KEY`].
+    pub fn show_tips(&self) -> Signal<bool> {
+        self.show_tips.clone()
     }
 
     /// How dark text edges are drawn: teksilo's own key, which `run()` binds and

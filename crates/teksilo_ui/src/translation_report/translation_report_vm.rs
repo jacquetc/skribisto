@@ -1079,6 +1079,8 @@ pub(crate) fn location_hint(entry: &CatalogueEntry) -> String {
                 tr!(translation_report_where_help(page = page))
             } else if entry.file == "tooltips.ftl" {
                 tr!(translation_report_where_tooltip())
+            } else if id.starts_with("tip-") {
+                tr!(translation_report_where_tip())
             } else if id.starts_with("menu-") {
                 tr!(translation_report_where_menu())
             } else if id.starts_with("settings-") {

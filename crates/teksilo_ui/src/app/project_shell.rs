@@ -12,7 +12,7 @@ use teksilo::prelude::*;
 use teksilo::widgets::{
     Divider, DockAction, DockActionId, DockActionPlacement, DockCorner, DockRail, DockRailItemSize,
     DockSide, DockingLayout, DropRegion, DropTarget, DropTargetVariant, Expand, HStack, IconButton,
-    IconButtonSize, IconWidget, NotificationArchiveModel, RowDragData, Spacer, Splitter, StatusBar,
+    IconButtonSize, IconWidget, NotificationArchiveModel, RowDragData, Splitter, StatusBar,
     TabBarVisibility, TextWidget, VStack,
 };
 
@@ -802,7 +802,16 @@ impl App {
                     self.backup_mode.clone(),
                 ))
                 .child(word_count_indicator)
-                .child(Spacer::new())
+                // The bar's one flexible stretch. It was a bare `Spacer`; it is
+                // now where a tip appears, and `TipLine` fills it the same way
+                // with or without one, so nothing on either side moves.
+                .child(
+                    Expand::new().child(crate::statusbar::tip_line::TipLine::new(
+                        crate::tips::view_model(),
+                        self.focus.active_signal(),
+                        self.backup_mode.clone(),
+                    )),
+                )
                 // "Go to…" sits before the session readout, on the trailing
                 // side: it is an action, and the two items to its right are
                 // readouts. Hidden with no project — there is nothing to jump

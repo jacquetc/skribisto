@@ -212,6 +212,7 @@ pub mod text_overflow;
 pub mod text_replacement;
 pub mod themes;
 pub mod timeline;
+pub(crate) mod tips;
 pub mod toast_scope;
 pub mod translation_report;
 pub mod trash;

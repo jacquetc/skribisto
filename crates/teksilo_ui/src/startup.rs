@@ -243,6 +243,7 @@ pub(crate) const LOCALE_FILES: &[&str] = &[
     "templates.ftl",
     "story_bible.ftl",
     "resources.ftl",
+    "tips.ftl",
 ];
 
 /// Every locale's catalogue, compiled into the binary.
@@ -282,6 +283,7 @@ pub(crate) fn app_locales() -> &'static [(&'static str, &'static [&'static str])
             "templates.ftl",
             "story_bible.ftl",
             "resources.ftl",
+            "tips.ftl",
         ],
     )
 }

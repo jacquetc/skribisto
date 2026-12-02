@@ -66,6 +66,7 @@ mod story_bible_entries;
 mod stream_rows_model;
 mod text_replacement_rule_list_model;
 mod themes_file;
+pub mod tips_file;
 mod trash_tree_model;
 mod tree_expansion_file;
 pub mod updates_file;

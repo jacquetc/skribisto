@@ -330,6 +330,7 @@ pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedStr
         (tr!(settings_glyph_rendering()), Pane::Appearance),
         (tr!(settings_field_language()), Pane::Appearance),
         (tr!(settings_show_welcome()), Pane::Appearance),
+        (tr!(settings_show_tips()), Pane::Appearance),
         (tr!(settings_autosave()), Pane::Autosave),
     ];
     // Typeface / Size / Line height / First-line indent / the two paragraph

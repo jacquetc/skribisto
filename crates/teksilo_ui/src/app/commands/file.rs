@@ -317,6 +317,26 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
         }));
     }
 
+    // Settings, opened at whichever page the intent names: what a tip's "Show
+    // me" fires. One action carrying the page rather than one action per page,
+    // because a tip may lead to any of them and each new tip would otherwise
+    // need a new action here.
+    {
+        let session = deps.session.clone();
+        let undo = deps.undo_group.clone();
+        ctx.register_action_global(Action::new("app.settings.page").on_invoke(move |i, c| {
+            let Some(AppIntent::OpenSettingsPage { page }) = AppIntent::from_intent(i) else {
+                return;
+            };
+            let page = page.to_string();
+            let session = session.clone();
+            let undo = undo.clone();
+            crate::settings::present(c, move || {
+                SettingsPanel::open_to_page(&page, session, &undo)
+            });
+        }));
+    }
+
     // Quit (Ctrl+Q): really terminates the process, accounting for **every** open Work
     // first — see `QuitSequencer`'s module doc. Single-instance means several project
     // windows in one process is the ordinary shape, so Quit must guard all of them, not

@@ -679,6 +679,13 @@ pub(crate) fn all_panes(spec: &[Root]) -> Vec<Pane> {
     out
 }
 
+/// Whether this tree places `pane`. For the tests that hold a link to a page
+/// (a tip's "Show me") to a page that is really there.
+#[cfg(test)]
+pub(crate) fn pane_is_placed(spec: &[Root], pane: Pane) -> bool {
+    all_panes(spec).contains(&pane)
+}
+
 /// The page whose [`Pane::id`] is `id`, if this tree places one.
 ///
 /// How the page shown last comes back (`crate::SETTINGS_LAST_PAGE_KEY`). Looked

@@ -253,6 +253,11 @@ pub(crate) fn reset_targets(vm: &SettingsViewModel) -> Vec<ResetTarget> {
             crate::COMMENTS_VISIBLE_DEFAULT,
         ),
         flag(crate::SHOW_WELCOME_KEY, vm.show_welcome(), true),
+        flag(
+            crate::SHOW_TIPS_KEY,
+            vm.show_tips(),
+            crate::SHOW_TIPS_DEFAULT,
+        ),
         choice(
             TEXT_CONTRAST_KEY.key,
             vm.text_contrast(),

@@ -108,6 +108,10 @@ carte et sa place.
   et `Échap` revient à la liste.
 - `F1` ouvre cette aide. `Entrée` sur une rubrique vous amène dans son texte. Dans une page,
   `Tab` va de lien en lien, et `Entrée` en suit un.
+- Quelques secondes après l’ouverture d’un projet, votre lecteur d’écran dit une astuce : le mot
+  *Astuce*, puis une phrase. Le curseur reste où il était. *Aide ▸ Afficher une astuce* en dit
+  une autre quand vous le demandez. Pour ne plus en entendre au démarrage, désactivez *Afficher
+  une astuce au démarrage* dans *Paramètres ▸ Apparence et comportement ▸ Apparence*.
 
 ## Là où il faut être attentif
 

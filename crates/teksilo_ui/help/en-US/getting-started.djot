@@ -70,5 +70,10 @@ To explore a sample project, open *Examples* in the sidebar.
   layout* chooses how far, from *None* to *Large*.
 - When creating a project, *Flat chapters* lets you write directly in each chapter instead
   of dividing it into scenes. *Bundle* saves the project as a folder instead of a single file.
+- A short tip appears in the status bar a few seconds after a project opens, and leaves after a
+  minute. The light bulb on its left shows the whole sentence when the bar has cut it short. The
+  buttons on its right open what the tip is about, show another tip, or hide it. *Help ▸ Show a
+  tip* shows one at any time. To stop the tip at startup, turn off *Show a tip at startup* in
+  *Settings ▸ Appearance & Behavior ▸ Appearance*.
 
 See [books, chapters and scenes](:help-writing-model) for more about organizing your manuscript.

@@ -144,6 +144,15 @@ pub enum AppIntent {
     #[name = "work.open_path"]
     OpenWorkPath { path: String },
 
+    /// Open Settings straight at one page, named by its stable id
+    /// (`settings::nav::Pane::id`). Fired by a tip's "Show me", which lives in
+    /// the status bar and holds neither the window's `WorkSession` nor its undo
+    /// group; the global `app.settings.page` action in `App::build` holds both.
+    /// An id no page answers to opens Settings where it would have opened
+    /// anyway, rather than nothing.
+    #[name = "app.settings.page"]
+    OpenSettingsPage { page: String },
+
     /// Open an already-chosen `.skrib` in a window of its own, leaving this window's
     /// project where it is. Fired by **Open now** after a Scrivener import: a project
     /// brought across from another program is a new project beside the one being
@@ -461,6 +470,21 @@ mod tests {
         match AppIntent::from_intent(&intent) {
             Some(AppIntent::TrashBinder { binder_id }) => assert_eq!(*binder_id, 42),
             other => panic!("expected TrashBinder, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn open_settings_page_round_trips_its_page() {
+        // A tip's "Show me" names the page across the bus. A lost payload would
+        // open Settings wherever it was last left, which is not what was promised.
+        let intent: Intent = AppIntent::OpenSettingsPage {
+            page: "backup".to_string(),
+        }
+        .into();
+        assert_eq!(intent.name, "app.settings.page");
+        match AppIntent::from_intent(&intent) {
+            Some(AppIntent::OpenSettingsPage { page }) => assert_eq!(page, "backup"),
+            other => panic!("expected OpenSettingsPage, got {other:?}"),
         }
     }
 

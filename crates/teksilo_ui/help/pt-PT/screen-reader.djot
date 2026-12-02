@@ -102,6 +102,10 @@ de cada cartão e o seu lugar.
   numa linha, `Tab` passa de um campo para outro, e `Esc` volta à lista.
 - `F1` abre esta ajuda. `Enter` sobre um tópico leva-o ao seu texto. Numa página, `Tab` vai
   de ligação em ligação, e `Enter` segue uma.
+- Alguns segundos depois de abrir um projeto, o seu leitor de ecrã diz uma dica: a palavra
+  *Dica* e depois uma frase. O cursor fica onde estava. *Ajuda ▸ Mostrar uma dica* diz outra
+  quando o pedir. Para deixar de as ouvir ao iniciar, desative *Mostrar uma dica ao iniciar* em
+  *Definições ▸ Aparência e comportamento ▸ Aparência*.
 
 ## Onde ter cuidado
 

@@ -88,6 +88,23 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
     ctx.register_action_global(Action::new("help.screen_reader").on_invoke(|_i, c| {
         open_or_focus_help(c, Some(crate::help::SCREEN_READER_TOPIC));
     }));
+    // Another tip in the status bar, now, whatever the startup setting says: the
+    // way to read one on purpose, and the way to get one back after it has left
+    // by itself. No chord, like its neighbours.
+    ctx.register_shortcut_global(
+        Shortcut::new("help.tip")
+            .group(ShortcutGroup::Help)
+            .name(tr!(shortcut_name_help_tip()))
+            .build(),
+    );
+    ctx.register_action_global(Action::new("help.tip").on_invoke(|_i, c| {
+        let mut spoken = None;
+        crate::tips::view_model()
+            .show_another(std::time::Instant::now(), |text| spoken = Some(text));
+        if let Some(text) = spoken {
+            c.announce(text);
+        }
+    }));
     // Settings, opened straight at Keymap: every chord the app has, searchable, and
     // where one is changed. It used to open a read-only sheet whose rows took no
     // focus, so a keyboard reader met a filter field and two buttons and nothing

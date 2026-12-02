@@ -103,6 +103,10 @@ título de cada tarjeta y su lugar.
   a la lista.
 - `F1` abre esta ayuda. `Intro` sobre un tema le lleva a su texto. En una página, `Tab` va
   de enlace en enlace, e `Intro` sigue uno.
+- Unos segundos después de abrir un proyecto, su lector de pantalla dice un consejo: la palabra
+  *Consejo* y luego una frase. El cursor se queda donde estaba. *Ayuda ▸ Mostrar un consejo*
+  dice otro cuando usted lo pida. Para dejar de oírlos al iniciar, desactive *Mostrar un consejo
+  al iniciar* en *Configuración ▸ Apariencia y comportamiento ▸ Apariencia*.
 
 ## Dónde tener cuidado
 

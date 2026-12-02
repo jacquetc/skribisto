@@ -566,6 +566,9 @@ pub(crate) fn build_project_menu(parts: ProjectMenuParts) -> MenuModel {
                         .shortcut("help.shortcuts"),
                 )
                 .item(MenuEntry::new(tr!(menu_help_screen_reader())).intent("help.screen_reader"))
+                // With the other ways to learn the application, and the only
+                // way to a tip for a writer who turned the startup one off.
+                .item(MenuEntry::new(tr!(menu_help_tip())).intent("help.tip"))
                 .separator();
             // The outward rows follow the running edition's addresses
             // (`identity::links`), conditional in step with their registration in

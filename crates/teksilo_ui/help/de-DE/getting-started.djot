@@ -65,6 +65,12 @@ Unter *Beispiele* in der Seitenleiste können Sie ein Beispielprojekt erkunden.
   schließen. Ein angehefteter Tab bleibt immer offen.
 - Beim Erstellen eines Projekts ermöglicht *Einzelkapitel* das direkte Schreiben im Kapitel,
   ohne es in Szenen aufzuteilen. *Ordner* speichert das Projekt als Ordner statt als einzelne Datei.
+- Einige Sekunden nach dem Öffnen eines Projekts erscheint in der Statusleiste ein kurzer Tipp,
+  der nach einer Minute wieder verschwindet. Die Glühbirne links davon zeigt den ganzen Satz,
+  wenn die Leiste ihn abgeschnitten hat. Die Schaltflächen rechts davon öffnen, worum es im Tipp
+  geht, zeigen einen weiteren Tipp oder blenden ihn aus. *Hilfe ▸ Tipp anzeigen* zeigt jederzeit
+  einen. Wenn Sie beim Start keinen Tipp mehr sehen möchten, schalten Sie *Beim Start einen Tipp
+  anzeigen* unter *Einstellungen ▸ Erscheinungsbild und Verhalten ▸ Erscheinungsbild* aus.
 
 Mehr zur Organisation Ihres Manuskripts erfahren Sie unter
 [Bücher, Kapitel und Szenen](:help-writing-model).

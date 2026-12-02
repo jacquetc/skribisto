@@ -240,6 +240,18 @@ pub(in crate::settings) fn appearance_pane(
                     "settings.show_welcome",
                     tr!(settings_show_welcome_tip()),
                 )),
+        )
+        // Beside the other thing the application does unasked when it starts.
+        // The tooltip names the way to read a tip on purpose, because that is
+        // what a writer who turns this off most needs to know still exists.
+        .line(
+            field_label(tr!(settings_show_tips())),
+            Toggle::new(vm.show_tips())
+                .labelled_externally()
+                .rich_tooltip_content(TooltipContent::new(
+                    "settings.show_tips",
+                    tr!(settings_show_tips_tip()),
+                )),
         );
 
     pane_frame(crumbs.of(Pane::Appearance), form)

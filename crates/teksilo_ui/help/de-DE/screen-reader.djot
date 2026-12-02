@@ -109,6 +109,11 @@ ihre Stelle.
   zur Liste zurück.
 - `F1` öffnet diese Hilfe. `Eingabe` auf einem Thema bringt Sie in seinen Text. Auf einer
   Seite geht `Tab` von Link zu Link, und `Eingabe` folgt einem.
+- Einige Sekunden nach dem Öffnen eines Projekts sagt Ihr Screenreader einen Tipp an: das Wort
+  *Tipp*, dann einen Satz. Der Cursor bleibt, wo er war. *Hilfe ▸ Tipp anzeigen* sagt einen
+  weiteren an, wann immer Sie möchten. Wenn Sie beim Start keinen Tipp mehr hören möchten,
+  schalten Sie *Beim Start einen Tipp anzeigen* unter *Einstellungen ▸ Erscheinungsbild und
+  Verhalten ▸ Erscheinungsbild* aus.
 
 ## Wo Sie aufpassen sollten
 
