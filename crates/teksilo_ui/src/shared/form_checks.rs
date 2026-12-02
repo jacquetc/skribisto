@@ -177,7 +177,7 @@ pub(crate) fn retry_refusals(ctx: &mut BuildContext, form: impl DiskChecked, eve
         Rc::new(move |at: Instant| {
             let at = due.get().map_or(at, |pending| pending.min(at));
             due.set(Some(at));
-            wake.set(Some(wake.get().map_or(at, |other| other.min(at))));
+            crate::shared::wake::request(&wake, at);
         })
     };
 

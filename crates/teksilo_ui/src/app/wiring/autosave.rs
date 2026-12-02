@@ -110,7 +110,7 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &AutosaveDeps) {
             let autosave = autosave.clone();
             ctx.effect(&deps.save_state.dirty_seq(), move |_| {
                 if let Some(at) = countdown.on_mutation(Instant::now(), autosave.get()) {
-                    wake.set(Some(at));
+                    crate::shared::wake::request(&wake, at);
                 }
             });
         }
@@ -180,7 +180,7 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &AutosaveDeps) {
                     editors.save_to_disk();
                 }
                 if let Some(at) = resleep {
-                    wake.set(Some(at));
+                    crate::shared::wake::request(&wake, at);
                 }
             });
         }
@@ -203,10 +203,10 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &AutosaveDeps) {
             let interval = scheduler.interval_secs().map(Duration::from_secs);
             match countdown.tick(Instant::now(), interval, scheduler.completed_epoch()) {
                 IntervalTick::Disarmed => {}
-                IntervalTick::Sleep(at) => wake.set(Some(at)),
+                IntervalTick::Sleep(at) => crate::shared::wake::request(&wake, at),
                 IntervalTick::Fire(next) => {
                     scheduler.interval_tick();
-                    wake.set(Some(next));
+                    crate::shared::wake::request(&wake, next);
                 }
             }
         });

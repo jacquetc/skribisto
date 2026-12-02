@@ -74,7 +74,7 @@ impl ReloadCoalescer {
         // Now, not "soon": this is a coalescer, not a debounce. The point is to
         // do the reload at the first opportunity and no more than once, never to
         // make the writer wait for it.
-        wake.set(Some(Instant::now()));
+        crate::shared::wake::request(wake, Instant::now());
     }
 
     /// Take the pending reload, if there is one.

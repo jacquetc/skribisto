@@ -110,6 +110,8 @@ pub(crate) mod ui_locale;
 /// the eight destructive-op toasts so they cannot drift apart again.
 pub(crate) mod undo_toast;
 mod view_state;
+/// The one way to ask a window to wake at an instant: keeps the earlier deadline.
+pub(crate) mod wake;
 
 pub(crate) use binder_ops::{is_prose_bearing, is_synopsis_bearing};
 pub use caret_dim::{CaretDimSettings, DimScope, DimStrength};

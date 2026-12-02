@@ -232,7 +232,7 @@ impl Widget for SessionStatusItem {
             let wake = wake.clone();
             ctx.effect(&tick, move |_| {
                 if let Some(at) = vm.poll(Instant::now()) {
-                    wake.set(Some(at));
+                    crate::shared::wake::request(&wake, at);
                 }
             });
         }
@@ -240,7 +240,7 @@ impl Widget for SessionStatusItem {
             let vm = self.vm.clone();
             ctx.effect(&self.vm.running(), move |_| {
                 if let Some(at) = vm.poll(Instant::now()) {
-                    wake.set(Some(at));
+                    crate::shared::wake::request(&wake, at);
                 }
             });
         }

@@ -310,11 +310,7 @@ impl LiveCastOverlay {
 
     fn arm(&self, at: Instant, wake: &Rc<Cell<Option<Instant>>>) {
         self.due.set(Some(at));
-        let cur = wake.get();
-        match cur {
-            Some(existing) if existing <= at => {}
-            _ => wake.set(Some(at)),
-        }
+        crate::shared::wake::request(wake, at);
     }
 
     /// Frame-tick handler: if due, run `fetch_prose(item_id)` and store the result.

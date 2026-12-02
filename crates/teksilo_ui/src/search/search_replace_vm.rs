@@ -1389,7 +1389,7 @@ impl SearchReplaceViewModel {
             Rc::new(move || {
                 let at = Instant::now() + DEBOUNCE;
                 deadline.set(Some(at));
-                wake.set(Some(at));
+                crate::shared::wake::request(&wake, at);
             })
         };
         // One arm effect per input signal, observed at its concrete type —
@@ -1428,7 +1428,7 @@ impl SearchReplaceViewModel {
                 deadline.set(None);
                 me.run_now();
             } else {
-                wake.set(Some(at));
+                crate::shared::wake::request(&wake, at);
             }
         });
     }

@@ -95,7 +95,7 @@ impl SaveIndicator {
     fn poll_gate(gate: &Rc<RefCell<SpinnerGate>>, visible: &Signal<bool>, wake: &WakeAt) {
         let mut g = gate.borrow_mut();
         if let Some(at) = g.poll(Instant::now()) {
-            wake.set(Some(at));
+            crate::shared::wake::request(wake, at);
         }
         let now_visible = g.visible();
         drop(g);
