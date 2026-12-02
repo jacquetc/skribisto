@@ -3507,6 +3507,10 @@ settings-punctuation-dialogue = Ouvrir un paragraphe saisi "- " par un tiret de 
 settings-punctuation-dialogue-hint = Pour les langues qui marquent le dialogue par un tiret plutôt que par des guillemets : français, espagnol, russe et d’autres. Ne se déclenche qu’en tout début de paragraphe.
 settings-punctuation-auto-lists = Commencer une liste par un paragraphe saisi "- ", "* " ou "1. "
 settings-punctuation-auto-lists-hint = Le paragraphe devient une liste à puces ou numérotée. Si le tiret de dialogue est activé et que la langue en a un, "- " ouvre plutôt une réplique. Un retour arrière juste après rend ce que vous avez saisi.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Noms de la bible narrative
+settings-suggest-names = Suggérer les noms de la bible narrative pendant la saisie
+settings-suggest-names-hint = La fin du nom s’affiche en gris après le curseur. Appuyez sur Tab pour l’accepter. Appuyez sur Échap, ou continuez simplement à écrire, pour l’ignorer.
 
 ## Aller à (rejoindre n'importe quel élément)
 statusbar-go-to = Aller à…

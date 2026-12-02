@@ -74,3 +74,6 @@ name-picker-row = { $name }, { $position } van { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } van { $total }
 name-picker-no-match = Geen enkele naam komt overeen met die zoekopdracht.
 name-picker-empty = Je verhaalbijbel heeft nog geen namen. Selecteer een naam in je tekst en kies Toevoegen als notitie, of voeg een Item in verhaalbijbel toe in de ordner.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Voorstel: { $name }. Druk op Tab om het over te nemen.

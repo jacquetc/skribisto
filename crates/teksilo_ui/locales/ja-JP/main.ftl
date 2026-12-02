@@ -2395,6 +2395,10 @@ settings-punctuation-dialogue = 段落の先頭に "- " と入力すると会話
 settings-punctuation-dialogue-hint = フランス語、スペイン語、ロシア語など、引用符の代わりにダッシュで会話を示す言語向けです。段落の先頭でのみ動作します。
 settings-punctuation-auto-lists = 段落の先頭に "- "、"* "、"1. " と入力するとリストを開始
 settings-punctuation-auto-lists-hint = その段落が箇条書きまたは番号付きリストになります。会話用ダッシュが有効で、その言語に会話用ダッシュがある場合は、"- " は代わりに台詞を始めます。直後に Backspace を押すと、入力した文字に戻ります。
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = 設定資料集の名前
+settings-suggest-names = 入力中に設定資料集の名前を候補として表示
+settings-suggest-names-hint = 名前の残りがカーソルの後ろに灰色で表示されます。Tab キーで確定します。Escape キーを押すか、そのまま入力を続けると無視されます。
 
 statusbar-go-to = 項目へ移動…
 go-to-placeholder = バインダーを検索

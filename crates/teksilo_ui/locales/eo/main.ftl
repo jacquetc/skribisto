@@ -3040,6 +3040,10 @@ settings-punctuation-dialogue = Komenci alineon tajpitan kiel «- » per dialoga
 settings-punctuation-dialogue-hint = Por lingvoj, kiuj markas parolon per streko anstataŭ citiloj: la franca, hispana, rusa kaj aliaj. Funkcias nur ĉe la komenco de alineo.
 settings-punctuation-auto-lists = Komenci liston per alineo tajpita kiel "- ", "* " aŭ "1. "
 settings-punctuation-auto-lists-hint = La alineo iĝas buleta aŭ numerita listo. Kie la dialoga streko estas ŝaltita kaj la lingvo havas ĝin, "- " anstataŭe malfermas replikon. Premu Backspace tuj poste por rehavi tion, kion vi tajpis.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Nomoj el la rakonta gvidilo
+settings-suggest-names = Proponi nomojn el la rakonta gvidilo dum tajpado
+settings-suggest-names-hint = La resto de la nomo aperas grize post la kursoro. Premu Tab por akcepti ĝin. Premu Escape, aŭ simple plu tajpu, por ignori ĝin.
 statusbar-go-to = Iri al…
 go-to-placeholder = Serĉi en la kolektujo
 go-to-no-matches = Neniu ero kongruas kun la serĉo.

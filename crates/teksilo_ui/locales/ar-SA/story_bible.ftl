@@ -82,3 +82,6 @@ name-picker-row = { $name }، { $position } من { $total }
 name-picker-row-detail = { $name }، { $detail }، { $position } من { $total }
 name-picker-no-match = لا يطابق هذا البحث أي اسم.
 name-picker-empty = لا يحتوي مرجع القصة على أسماء بعد. حدّد اسمًا في نصك واختر إضافة كملاحظة، أو أضف مدخلًا في مرجع القصة من الحافظة.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = اقتراح: { $name }. اضغط Tab للقبول.

@@ -3450,6 +3450,10 @@ settings-punctuation-dialogue = Odstavec začínající „- “ otevřít dialo
 settings-punctuation-dialogue-hint = Pro jazyky, které přímou řeč označují pomlčkou místo uvozovek: francouzštinu, španělštinu, ruštinu a další. Uplatní se jen na úplném začátku odstavce.
 settings-punctuation-auto-lists = Začít seznam odstavcem napsaným jako "- ", "* " nebo "1. "
 settings-punctuation-auto-lists-hint = Z odstavce se stane odrážkový nebo číslovaný seznam. Kde je zapnutá dialogová pomlčka a jazyk ji má, otevře "- " místo toho repliku. Klávesou Backspace hned poté vrátíte, co jste napsali.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Jména z bible příběhu
+settings-suggest-names = Navrhovat jména z bible příběhu při psaní
+settings-suggest-names-hint = Zbytek jména se zobrazí šedě za kurzorem. Klávesou Tab ho přijmete. Klávesou Escape, nebo prostě tím, že píšete dál, ho přejdete.
 
 statusbar-go-to = Přejít na…
 go-to-placeholder = Hledat v pořadači

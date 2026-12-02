@@ -70,3 +70,6 @@ name-picker-row = { $name }, { $position } el { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } el { $total }
 name-picker-no-match = Neniu nomo kongruas kun la serĉo.
 name-picker-empty = Via rakonta gvidilo ankoraŭ havas neniujn nomojn. Elektu nomon en via teksto kaj elektu Aldoni kiel noton, aŭ aldonu Eron de la rakonta gvidilo en la kolektujo.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Propono: { $name }. Premu Tab por akcepti.

@@ -3137,6 +3137,10 @@ settings-punctuation-dialogue = Abrir com um travessão de diálogo um parágraf
 settings-punctuation-dialogue-hint = Para línguas que marcam a fala com um travessão em vez de aspas: francês, espanhol, russo e outras. Só atua no início de um parágrafo.
 settings-punctuation-auto-lists = Começar uma lista a partir de um parágrafo escrito como "- ", "* " ou "1. "
 settings-punctuation-auto-lists-hint = O parágrafo torna-se uma lista com marcas ou numerada. Onde o travessão de diálogo está ativado e a língua tem um, "- " abre antes uma fala. Prima Backspace logo a seguir para recuperar o que escreveu.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Nomes da bíblia da história
+settings-suggest-names = Sugerir nomes da bíblia da história durante a escrita
+settings-suggest-names-hint = O resto do nome aparece a cinzento depois do cursor. Prima Tab para o aceitar. Prima Esc, ou continue simplesmente a escrever, para o ignorar.
 
 statusbar-go-to = Ir para…
 go-to-placeholder = Pesquisar no arquivador

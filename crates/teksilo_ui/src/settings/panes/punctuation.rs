@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
-//! Editor ▸ Punctuation — the application-level smart-punctuation preference.
+//! Editor ▸ Punctuation: the application-level smart-punctuation preference, and the
+//! other switch that acts as the writer types: suggesting story bible names.
 
 use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{Segment, SegmentedControl};
@@ -140,7 +141,16 @@ pub(in crate::settings) fn punctuation_pane(
                     "settings.punct_auto_lists",
                     tr!(settings_punctuation_auto_lists_hint()),
                 )),
-        );
+        )
+        // The other aid that acts while the writer types, beside the punctuation rules
+        // rather than on a page of its own. It is the writer's preference, not the
+        // project's, so it has no Work tier.
+        .full_width(group(tr!(settings_group_name_suggestions())))
+        .line(
+            field_label(tr!(settings_suggest_names())),
+            Toggle::new(vm.suggest_names()).labelled_externally(),
+        )
+        .full_width(hint(tr!(settings_suggest_names_hint())));
 
     pane_frame(crumbs.of(Pane::Punctuation), form)
 }

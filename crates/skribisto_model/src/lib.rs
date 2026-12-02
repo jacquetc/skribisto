@@ -40,6 +40,9 @@ pub mod mentions;
 /// Folded with the mention matcher's own rules, so a name found in prose and a name
 /// found in the picker are found the same way.
 pub mod name_choices;
+/// The story bible's names suggested while the writer types one: when the rest of a name is
+/// offered after the caret, and which name. Matched with the mention scan's own rules.
+pub mod name_suggestion;
 
 /// Locale typography facts — quote glyphs, pre-punctuation spacing, dialogue dashes.
 /// The data half of what used to live in the UI's `text_replacement::typography`; the

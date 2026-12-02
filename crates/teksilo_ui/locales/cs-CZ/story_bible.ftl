@@ -79,3 +79,6 @@ name-picker-row = { $name }, { $position } z { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } z { $total }
 name-picker-no-match = Hledání neodpovídá žádné jméno.
 name-picker-empty = Vaše bible příběhu zatím nemá žádná jména. Vyberte jméno v textu a zvolte Přidat jako poznámku, nebo přidejte Záznam bible příběhu v pořadači.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Návrh: { $name }. Stiskněte Tab pro přijetí.

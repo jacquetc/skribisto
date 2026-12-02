@@ -459,6 +459,7 @@ fn the_editor_behavior_split_puts_each_page_and_field_where_it_belongs() {
         (tr!(settings_dim_text()), Pane::Focus),
         (tr!(settings_dim_scope()), Pane::Focus),
         (tr!(settings_dim_strength()), Pane::Focus),
+        (tr!(settings_suggest_names()), Pane::Punctuation),
         (tr!(settings_field_image_size_policy()), Pane::ImagesFiles),
         (tr!(settings_resources_large_file()), Pane::ImagesFiles),
         (tr!(settings_tab_limit()), Pane::TabsViews),

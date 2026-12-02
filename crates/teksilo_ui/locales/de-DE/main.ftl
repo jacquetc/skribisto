@@ -3230,6 +3230,10 @@ settings-punctuation-dialogue = Einen mit „- “ begonnenen Absatz mit einem D
 settings-punctuation-dialogue-hint = Für Sprachen, die wörtliche Rede mit einem Strich statt mit Anführungszeichen markieren: Französisch, Spanisch, Russisch und andere. Wirkt nur ganz am Absatzanfang.
 settings-punctuation-auto-lists = Einen mit "- ", "* " oder "1. " begonnenen Absatz zur Liste machen
 settings-punctuation-auto-lists-hint = Der Absatz wird zu einer Aufzählung oder einer nummerierten Liste. Wo der Dialogstrich eingeschaltet ist und die Sprache einen hat, eröffnet "- " stattdessen eine Dialogzeile. Drücken Sie direkt danach die Rücktaste, um das Getippte zurückzubekommen.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Namen aus der Geschichtenbibel
+settings-suggest-names = Namen aus der Geschichtenbibel beim Tippen vorschlagen
+settings-suggest-names-hint = Der Rest des Namens erscheint grau hinter dem Cursor. Drücken Sie Tab, um ihn zu übernehmen. Drücken Sie Esc oder schreiben Sie einfach weiter, um ihn zu übergehen.
 statusbar-go-to = Gehe zu…
 go-to-placeholder = Projektmappe durchsuchen
 go-to-no-matches = Kein Eintrag entspricht dieser Suche.

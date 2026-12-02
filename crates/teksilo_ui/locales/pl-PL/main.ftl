@@ -3791,6 +3791,10 @@ settings-punctuation-dialogue = Zaczynaj akapit wpisany jako „- ” od myślni
 settings-punctuation-dialogue-hint = Dla języków, które oznaczają wypowiedzi myślnikiem zamiast cudzysłowu: francuskiego, hiszpańskiego, rosyjskiego i innych. Działa tylko na samym początku akapitu.
 settings-punctuation-auto-lists = Zaczynaj listę od akapitu wpisanego jako "- ", "* " lub "1. "
 settings-punctuation-auto-lists-hint = Akapit staje się listą punktowaną lub numerowaną. Tam, gdzie myślnik dialogowy jest włączony, a język go ma, "- " otwiera zamiast tego kwestię dialogową. Naciśnij Backspace zaraz potem, aby odzyskać to, co wpisano.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Nazwy z biblii opowieści
+settings-suggest-names = Podpowiadaj nazwy z biblii opowieści podczas pisania
+settings-suggest-names-hint = Reszta nazwy pojawia się na szaro za kursorem. Naciśnij Tab, aby ją przyjąć. Naciśnij Esc albo po prostu pisz dalej, aby ją pominąć.
 
 statusbar-go-to = Przejdź do…
 go-to-placeholder = Przeszukaj segregator

@@ -288,6 +288,9 @@ pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedStr
         (tr!(settings_dim_text()), Pane::Focus),
         (tr!(settings_dim_scope()), Pane::Focus),
         (tr!(settings_dim_strength()), Pane::Focus),
+        // By the words of its switch: someone who saw a name finished in grey and wants
+        // it gone (or back) types "suggest", not "punctuation".
+        (tr!(settings_suggest_names()), Pane::Punctuation),
         // The two "Don't ask again" answers: someone looking for the way back types
         // the words the question used, not the page's name.
         (tr!(settings_field_image_size_policy()), Pane::ImagesFiles),

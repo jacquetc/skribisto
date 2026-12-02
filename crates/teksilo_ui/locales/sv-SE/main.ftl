@@ -3040,6 +3040,10 @@ settings-punctuation-dialogue = Inled ett stycke som skrivs som ”- ” med ett
 settings-punctuation-dialogue-hint = För språk som markerar repliker med ett streck i stället för citattecken: franska, spanska, ryska med flera. Det utlöses bara allra först i ett stycke.
 settings-punctuation-auto-lists = Börja en lista från ett stycke som skrivs som "- ", "* " eller "1. "
 settings-punctuation-auto-lists-hint = Stycket blir en punktlista eller en numrerad lista. Där repliksstrecket är påslaget och språket har ett, inleder "- " i stället en replik. Tryck på Backsteg direkt efteråt för att få tillbaka det du skrev.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Namn från berättelsebibeln
+settings-suggest-names = Föreslå namn från berättelsebibeln medan du skriver
+settings-suggest-names-hint = Resten av namnet visas i grått efter markören. Tryck på Tab för att använda det. Tryck på Escape, eller skriv bara vidare, för att strunta i det.
 statusbar-go-to = Gå till…
 go-to-placeholder = Sök i pärmen
 go-to-no-matches = Inget objekt matchar sökningen.

@@ -78,3 +78,6 @@ name-picker-row = { $name }, { $position }/{ $total }
 name-picker-row-detail = { $name }, { $detail }, { $position }/{ $total }
 name-picker-no-match = Bu aramayla eşleşen ad yok.
 name-picker-empty = Hikâye rehberinizde henüz ad yok. Metninizde bir ad seçip Not olarak ekle komutunu seçin ya da dizine bir Hikâye rehberi kaydı ekleyin.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Öneri: { $name }. Kabul etmek için Tab tuşuna basın.

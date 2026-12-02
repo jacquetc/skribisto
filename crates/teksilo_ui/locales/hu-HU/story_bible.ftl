@@ -74,3 +74,6 @@ name-picker-row = { $name }, { $position } / { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } / { $total }
 name-picker-no-match = Egyetlen név sem felel meg a keresésnek.
 name-picker-empty = A történetbibliájában még nincsenek nevek. Jelöljön ki egy nevet a szövegben, és válassza a Hozzáadás jegyzetként parancsot, vagy adjon hozzá egy Történetbiblia-bejegyzést az iratrendezőben.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Javaslat: { $name }. Az elfogadáshoz nyomja meg a Tab billentyűt.

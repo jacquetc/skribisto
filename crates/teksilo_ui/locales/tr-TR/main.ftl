@@ -3090,6 +3090,10 @@ settings-punctuation-dialogue = "- " ile başlayan paragrafı konuşma çizgisiy
 settings-punctuation-dialogue-hint = Konuşmayı tırnak yerine çizgiyle gösteren diller için: Fransızca, İspanyolca, Rusça ve diğerleri. Yalnızca paragrafın en başında devreye girer.
 settings-punctuation-auto-lists = "- ", "* " veya "1. " ile başlayan paragraftan liste başlat
 settings-punctuation-auto-lists-hint = Paragraf madde işaretli veya numaralı bir listeye dönüşür. Konuşma çizgisinin açık olduğu ve dilin böyle bir çizgisi olduğu yerde "- " bunun yerine bir konuşma satırı açar. Yazdığınızı geri almak için hemen ardından Geri silme tuşuna basın.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Hikâye rehberindeki adlar
+settings-suggest-names = Yazarken hikâye rehberinden ad öner
+settings-suggest-names-hint = Adın geri kalanı imlecin ardında gri olarak görünür. Kabul etmek için Tab tuşuna basın. Yok saymak için Escape tuşuna basın ya da yazmaya devam edin.
 
 statusbar-go-to = Git…
 go-to-placeholder = Dizinde ara

@@ -70,3 +70,6 @@ name-picker-row = { $name }, { $position } von { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } von { $total }
 name-picker-no-match = Kein Name entspricht dieser Suche.
 name-picker-empty = Ihre Geschichtenbibel enthält noch keine Namen. Markieren Sie einen Namen im Text und wählen Sie Als Notiz hinzufügen, oder legen Sie in der Projektmappe einen Eintrag in die Geschichtenbibel an.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Vorschlag: { $name }. Drücken Sie Tab, um ihn zu übernehmen.

@@ -72,3 +72,6 @@ name-picker-row = { $name }、{ $total } 件中 { $position } 件目
 name-picker-row-detail = { $name }、{ $detail }、{ $total } 件中 { $position } 件目
 name-picker-no-match = 検索に一致する名前はありません。
 name-picker-empty = 設定資料集にはまだ名前がありません。本文で名前を選択して「ノートとして追加」を選ぶか、バインダーで「設定資料集の項目」を追加してください。
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = 候補: { $name }。Tab キーで確定します。

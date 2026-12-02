@@ -73,11 +73,16 @@ use crate::text_replacement::TextReplacementSession;
 ///
 /// The session notices an edit by comparing the document revision, so this costs
 /// one field read on the frames where nothing was typed.
+///
+/// `suggest_names` is the writer's switch for suggesting story bible names, passed only
+/// for an editor where names may be inserted. Read on each frame, so turning it on or off
+/// acts in every open editor at once; off, it costs that one read.
 fn wire_replacements(
     ctx: &mut BuildContext,
     handle: &EditorHandle,
     doc: &TextDocument,
     session: &Rc<TextReplacementSession>,
+    suggest_names: Option<Signal<bool>>,
 ) {
     let session = session.clone();
     let handle = handle.clone();
@@ -93,6 +98,9 @@ fn wire_replacements(
             return;
         }
         session.tick(&handle, &doc);
+        if suggest_names.as_ref().is_some_and(Signal::get) {
+            session.suggest_name(&handle, &doc);
+        }
     });
 }
 

@@ -59,6 +59,21 @@ fn column_dressed(
     Rc<TextReplacementSession>,
     WidgetTree,
 ) {
+    column_in(read_only, typo, WidgetTree::new())
+}
+
+/// [`column_dressed`], added to `tree`: one carrying app state (a settings store) the
+/// column reads.
+fn column_in(
+    read_only: bool,
+    typo: &EditorTypography,
+    mut tree: WidgetTree,
+) -> (
+    TextDocument,
+    EditorHandle,
+    Rc<TextReplacementSession>,
+    WidgetTree,
+) {
     let doc = TextDocument::new();
     let ctx = Rc::new(AppContext::new());
     let work = SingleWork::new(ctx.clone());
@@ -115,7 +130,6 @@ fn column_dressed(
         tr!(editor_text_name()),
         None,
     );
-    let mut tree = WidgetTree::new();
     tree.add(col);
     tree.layout(SizeProposal::exact(900.0, 600.0));
     let handle = find
@@ -568,4 +582,153 @@ fn a_trashed_items_empty_text_is_not_justified() {
     handle.insert_text("I");
     frame(&mut tree);
     assert_eq!(handle.get_alignment(), Alignment::Left);
+}
+
+// ── story bible names suggested as they are typed ───────────────────────
+
+/// A column over a tree with a settings store, the session holding a story bible (the
+/// Nautilus, in italics, and Pierre Aronnax), the writer's click in the text giving it the
+/// keyboard. The switch is the store's: off until a test turns it on.
+fn suggesting_column() -> (
+    TextDocument,
+    EditorHandle,
+    WidgetTree,
+    teksilo::settings::SettingsStore,
+) {
+    use skribisto_model::mentions::DiscoverableEntity;
+    use teksilo::canvas::Point;
+    use teksilo::core::event::{Modifiers, PointerButton, WidgetEvent};
+
+    let app_ctx = Rc::new(AppContext::new());
+    let store = crate::test_support::temp_settings_store();
+    let tree = crate::test_support::tree_with_settings_store(&app_ctx, &store);
+    let (doc, handle, session, mut tree) = column_in(false, &typo(), tree);
+    session.set_italic_names(crate::mentions::ItalicNamesSource::fixed_table(
+        &[
+            DiscoverableEntity {
+                id: 1,
+                title: "Nautilus".to_string(),
+                aliases: Vec::new(),
+            },
+            DiscoverableEntity {
+                id: 2,
+                title: "Pierre Aronnax".to_string(),
+                aliases: Vec::new(),
+            },
+        ],
+        &[1],
+    ));
+    let _ = tree.render();
+    let in_the_text = Point::new(450.0, 14.0);
+    tree.dispatch_event(WidgetEvent::pointer_down(
+        in_the_text,
+        PointerButton::Primary,
+        Modifiers::NONE,
+    ));
+    tree.dispatch_event(WidgetEvent::pointer_up(
+        in_the_text,
+        PointerButton::Primary,
+        Modifiers::NONE,
+    ));
+    frame(&mut tree);
+    (doc, handle, tree, store)
+}
+
+fn switch(store: &teksilo::settings::SettingsStore) -> Signal<bool> {
+    crate::settings::SettingsViewModel::suggest_names_in(store)
+}
+
+/// Type at the keyboard, two frames for each key: the editor takes the key in on one, and
+/// the session's tick may run ahead of the editor's.
+fn type_at_keyboard(tree: &mut WidgetTree, s: &str) {
+    for c in s.chars() {
+        let target = tree.focused().expect("the editor holds the keyboard");
+        tree.type_text(target, &c.to_string());
+        frame(tree);
+        frame(tree);
+        let _ = tree.render();
+    }
+}
+
+fn shown(handle: &EditorHandle) -> Option<String> {
+    handle.inline_suggestion().map(|s| s.text().to_string())
+}
+
+/// Off by default: nothing is suggested in a writing column.
+#[test]
+fn the_switch_off_suggests_nothing_in_a_writing_column() {
+    let (doc, handle, mut tree, store) = suggesting_column();
+    assert!(!switch(&store).get(), "off by default");
+    type_at_keyboard(&mut tree, "aboard the Nau");
+    assert_eq!(plain(&doc), "aboard the Nau");
+    assert_eq!(shown(&handle), None);
+}
+
+/// The switch is read where the column is wired: turning it on in Settings acts on the
+/// next letter typed in an editor already open, and turning it off takes away the
+/// suggestion on screen.
+#[test]
+fn the_switch_acts_at_once_in_an_open_column() {
+    let (_doc, handle, mut tree, store) = suggesting_column();
+    type_at_keyboard(&mut tree, "aboard the Nau");
+    assert_eq!(shown(&handle), None);
+    switch(&store).set(true);
+    type_at_keyboard(&mut tree, "t");
+    assert_eq!(shown(&handle).as_deref(), Some("ilus"));
+    assert!(handle.inline_suggestion_shown(), "drawn after the caret");
+    switch(&store).set(false);
+    frame(&mut tree);
+    assert_eq!(shown(&handle), None, "gone at once");
+}
+
+/// Tab through the real wiring: the column's callback hands it to the session, which
+/// writes the whole name in italics.
+#[test]
+fn tab_in_a_writing_column_writes_the_name() {
+    use teksilo::core::event::{Key, Modifiers, WidgetEvent};
+    let (doc, handle, mut tree, store) = suggesting_column();
+    switch(&store).set(true);
+    type_at_keyboard(&mut tree, "aboard the Nau");
+    assert_eq!(shown(&handle).as_deref(), Some("tilus"));
+    tree.dispatch_event(WidgetEvent::KeyDown {
+        key: Key::Tab,
+        modifiers: Modifiers::NONE,
+        text: None,
+    });
+    frame(&mut tree);
+    assert_eq!(plain(&doc), "aboard the Nautilus");
+    assert!(crate::text_replacement::session::range_is_italic(
+        &doc, 11, 19
+    ));
+    assert_eq!(handle.cursor_position(), 19);
+}
+
+/// A screen reader is told the whole name and how to take it, once while the writer types
+/// it on.
+#[test]
+fn the_suggestion_is_announced_once_with_the_whole_name() {
+    let (_doc, handle, mut tree, store) = suggesting_column();
+    switch(&store).set(true);
+    let heard = |tree: &mut WidgetTree, text: &str| {
+        for _ in 0..4 {
+            frame(tree);
+            let _ = tree.render();
+            let _ = tree.sync_accessibility();
+        }
+        tree.announcements_since(0)
+            .iter()
+            .filter(|a| a.text == text)
+            .count()
+    };
+    let expected: String = tr!(name_suggestion_announcement(name = "Pierre Aronnax")).into();
+    type_at_keyboard(&mut tree, "with Pierre");
+    assert_eq!(shown(&handle).as_deref(), Some(" Aronnax"));
+    assert_eq!(heard(&mut tree, &expected), 1);
+    type_at_keyboard(&mut tree, " Ar");
+    assert_eq!(shown(&handle).as_deref(), Some("onnax"));
+    assert_eq!(
+        heard(&mut tree, &expected),
+        1,
+        "renewed, not announced again"
+    );
 }

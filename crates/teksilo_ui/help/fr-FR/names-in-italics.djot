@@ -67,3 +67,36 @@ avec les titres de vos entrées : celles dont l’étiquette a *Repérer dans le
 La commande n’a pas de touche à elle. Pour lui en donner une, ouvrez *Paramètres ▸ Raccourcis
 clavier* et choisissez une touche pour *Insérer un nom de la bible narrative*, sous
 *Document*.
+
+## Noms suggérés pendant la frappe
+
+Skribisto peut aussi finir un nom pour vous pendant que vous le tapez. C’est désactivé tant que
+vous ne l’activez pas : ouvrez *Paramètres ▸ Éditeur ▸ Réglages de ponctuation* et activez
+*Suggérer les noms de la bible narrative pendant la saisie*, sous *Noms de la bible narrative*.
+
+Tapez les premières lettres d’un nom de votre bible narrative, par exemple « Nau » pour
+« Nautilus ». La fin du nom s’affiche en gris après le curseur.
+
+- Appuyez sur `Tab` pour l’accepter. Le nom entier entre dans votre texte, en italique quand
+  son étiquette a *Écrire en italique*, et ce que vous tapez ensuite reste droit.
+- Appuyez sur `Échap` pour la refuser. Aucun nom n’est plus suggéré avant que vous commenciez
+  un nouveau mot.
+- Ou continuez simplement à taper. Le texte gris n’est qu’une suggestion : il n’est pas dans
+  votre livre tant que vous n’appuyez pas sur `Tab`.
+- `Ctrl+Z` juste après `Tab` rend les lettres telles que vous les aviez tapées.
+
+## Quand une suggestion apparaît
+
+Une suggestion n’apparaît que si un seul nom correspond à ce que vous avez tapé.
+
+- Il faut trois lettres, et quatre en début de phrase, où une majuscule ne signale pas un nom.
+- Les majuscules comptent, comme partout dans la bible narrative : « nau » ne suggère rien. Les
+  accents ne comptent pas, et le nom entre avec ses propres accents.
+- Quand deux noms commencent de la même façon, rien n’apparaît avant que les lettres suivantes
+  les distinguent.
+- Quand ce que vous avez tapé est déjà un nom entier, rien n’apparaît, même si un nom plus long
+  commence de la même façon. Tapez l’espace et la lettre suivante pour obtenir le plus long.
+
+Cela fonctionne quand vous écrivez en fin de ligne. Aucune suggestion n’apparaît au milieu d’un
+texte existant, dans un tableau, dans une citation, dans un texte écrit de droite à
+gauche, ni dans le bloc-notes.

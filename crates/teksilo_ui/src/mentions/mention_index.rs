@@ -41,6 +41,7 @@ use frontend::mention_management::{
     MentionEntity, MentionHit, MentionHits, MentionTable, ScanMentionsDto,
 };
 use skribisto_model::mentions::{self, DiscoverableEntity, ItalicNames};
+use skribisto_model::name_suggestion::NameSuggestions;
 use teksilo::prelude::Signal;
 use teksilo::text_document::matching::FoldLocale;
 
@@ -119,20 +120,25 @@ struct Inner {
     /// scan lands and never in between. Shared with every [`ItalicNamesSource`] handed
     /// out, so a session reads the latest without subscribing to anything.
     italic: Rc<RefCell<Rc<ItalicNames>>>,
+    /// The names the typing sessions suggest while the writer types one, built with the
+    /// italics above and shared the same way.
+    suggestions: Rc<RefCell<Rc<NameSuggestions>>>,
     /// Bumped whenever a scan completes, so models rebuild.
     version: Signal<u64>,
 }
 
-/// The story bible's names to set in italics as they are typed: the narrow view of the
-/// index a typing session is given.
+/// The story bible's names as a typing session uses them: those to set in italics as they
+/// are typed, and those to suggest while one is typed. The narrow view of the index a
+/// typing session is given.
 ///
-/// One `Rc` read per question, and the question is asked only on the keystroke that ends
-/// a word. The matcher behind it is rebuilt when a scan lands, so a session never copies
-/// the table itself. Until the first scan of a project lands, it holds nothing and the
-/// rule does nothing.
+/// One `Rc` read per question, and the questions are asked only on a keystroke. The
+/// matchers behind it are rebuilt when a scan lands, so a session never copies the table
+/// itself. Until the first scan of a project lands, it holds nothing and neither rule does
+/// anything.
 #[derive(Clone, Default)]
 pub struct ItalicNamesSource {
     names: Rc<RefCell<Rc<ItalicNames>>>,
+    suggestions: Rc<RefCell<Rc<NameSuggestions>>>,
 }
 
 impl ItalicNamesSource {
@@ -141,11 +147,29 @@ impl ItalicNamesSource {
         self.names.borrow().clone()
     }
 
-    /// A source answering `names` for good, for tests that have no scan to land.
+    /// The names to suggest, as the last scan left them.
+    pub fn suggestions(&self) -> Rc<NameSuggestions> {
+        self.suggestions.borrow().clone()
+    }
+
+    /// A source answering `names` for good and suggesting nothing, for tests that have no
+    /// scan to land.
     #[cfg(all(test, feature = "mocks"))]
     pub(crate) fn fixed(names: ItalicNames) -> Self {
         Self {
             names: Rc::new(RefCell::new(Rc::new(names))),
+            suggestions: Rc::default(),
+        }
+    }
+
+    /// A source answering for `table` for good, the entries in `marked` written in
+    /// italics: both the italics and the suggestions, as a scan would leave them.
+    #[cfg(all(test, feature = "mocks"))]
+    pub(crate) fn fixed_table(table: &[DiscoverableEntity], marked: &[u64]) -> Self {
+        let marked: std::collections::HashSet<u64> = marked.iter().copied().collect();
+        Self {
+            names: Rc::new(RefCell::new(Rc::new(ItalicNames::new(table, &marked)))),
+            suggestions: Rc::new(RefCell::new(Rc::new(NameSuggestions::new(table, &marked)))),
         }
     }
 }
@@ -169,6 +193,7 @@ impl MentionIndex {
                 by_target: RefCell::new(HashMap::new()),
                 table: RefCell::new(Vec::new()),
                 italic: Rc::new(RefCell::new(Rc::new(ItalicNames::default()))),
+                suggestions: Rc::default(),
                 version: Signal::new(0),
             }),
         }
@@ -179,6 +204,7 @@ impl MentionIndex {
     pub fn italic_names(&self) -> ItalicNamesSource {
         ItalicNamesSource {
             names: self.inner.italic.clone(),
+            suggestions: self.inner.suggestions.clone(),
         }
     }
 
@@ -331,6 +357,7 @@ impl MentionIndex {
                 .collect();
             // Once per scan, here, so no keystroke ever copies the table.
             *self.inner.italic.borrow_mut() = Rc::new(ItalicNames::new(&table, &marked));
+            *self.inner.suggestions.borrow_mut() = Rc::new(NameSuggestions::new(&table, &marked));
             *self.inner.table.borrow_mut() = table;
         }
         *self.inner.by_owner.borrow_mut() = by_owner;

@@ -63,3 +63,36 @@ entradas: las que tienen una etiqueta con *Buscar en la prosa*.
 
 La orden no tiene tecla propia. Para darle una, abra *Configuración ▸ Asignación de teclas* y
 asigne una tecla a *Insertar un nombre de la biblia narrativa*, en *Documento*.
+
+## Nombres sugeridos mientras escribe
+
+Skribisto también puede terminar un nombre por usted mientras lo escribe. Está desactivado
+hasta que lo active: abra *Configuración ▸ Editor ▸ Puntuación predeterminada* y active
+*Sugerir nombres de la biblia narrativa al escribir*, en *Nombres de la biblia narrativa*.
+
+Escriba las primeras letras de un nombre de su biblia narrativa, por ejemplo «Nau» para
+«Nautilus». El resto del nombre aparece en gris tras el cursor.
+
+- Pulse `Tab` para aceptarlo. El nombre entero entra en su texto, en cursiva cuando su etiqueta
+  tiene *Escribir en cursiva*, y lo que escribe después queda en redonda.
+- Pulse `Esc` para rechazarlo. No se sugiere ningún nombre más hasta que empiece una palabra
+  nueva.
+- O simplemente siga escribiendo. El texto gris es solo una sugerencia: no está en su libro
+  hasta que pulse `Tab`.
+- `Ctrl+Z` justo después de `Tab` le devuelve las letras tal como las escribió.
+
+## Cuándo aparece una sugerencia
+
+Una sugerencia solo aparece cuando un único nombre encaja con lo que ha escrito.
+
+- Hacen falta tres letras, y cuatro al principio de una frase, donde una mayúscula no indica un
+  nombre.
+- Las mayúsculas cuentan, como en toda la biblia narrativa: «nau» no sugiere nada. Los acentos
+  no, y el nombre entra con sus propios acentos.
+- Cuando dos nombres empiezan igual, no aparece nada hasta que las letras siguientes los
+  distinguen.
+- Cuando lo que ha escrito ya es un nombre entero, no aparece nada, aunque un nombre más largo
+  empiece igual. Escriba el espacio y la letra siguiente para obtener el más largo.
+
+Funciona cuando escribe al final de una línea. No aparece en medio de un texto ya escrito, en
+una tabla, en una cita en bloque, en un texto de derecha a izquierda ni en el bloc de notas.

@@ -390,7 +390,21 @@ pub(crate) fn insert_name(
     handle.select_range(anchor.min(len), caret.min(len));
     crate::shared::editor_writes::collapse_selection_before_insert(handle);
     let (anchor, caret) = handle.selection();
-    let (start, end) = (anchor.min(caret), anchor.max(caret));
+    write_name(handle, anchor.min(caret), anchor.max(caret), name, italic);
+}
+
+/// Write `name` over `[start, end)`, in italics when `italic`, as one undo step, and leave
+/// the caret after it with the text typed next upright. What [`insert_name`] does once it
+/// knows the range; also what a suggested name accepted with Tab does, over the letters
+/// the writer typed of it (see `text_replacement::session`), so the two give the same
+/// text, the same italics and the same undo step.
+pub(crate) fn write_name(
+    handle: &EditorHandle,
+    start: usize,
+    end: usize,
+    name: &str,
+    italic: bool,
+) {
     // Upright where the name goes: the format typed text would take at `start`.
     handle.select_range(start, start);
     let upright_here = handle.caret_char_format().font_italic != Some(true);

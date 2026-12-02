@@ -78,3 +78,6 @@ name-picker-row = { $name }, { $position }/{ $total }
 name-picker-row-detail = { $name }, { $detail }, { $position }/{ $total }
 name-picker-no-match = Mikään nimi ei vastaa hakua.
 name-picker-empty = Tietopankissasi ei ole vielä nimiä. Valitse nimi tekstistä ja valitse Lisää muistiinpanona, tai lisää Tietopankin merkintä mappiin.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Ehdotus: { $name }. Hyväksy painamalla Tab.

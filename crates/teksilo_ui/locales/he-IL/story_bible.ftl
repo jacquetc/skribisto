@@ -78,3 +78,6 @@ name-picker-row = { $name }, { $position } מתוך { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } מתוך { $total }
 name-picker-no-match = אין שם שתואם לחיפוש הזה.
 name-picker-empty = בתיק הסיפור עדיין אין שמות. בוחרים שם בטקסט ובוחרים הוספה כפתק, או מוסיפים רשומה בתיק הסיפור בקלסר.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = הצעה: { $name }. לחצו על Tab כדי לקבל.

@@ -4341,6 +4341,10 @@ settings-punctuation-dialogue = بدء الفقرة المكتوبة بـ "- " �
 settings-punctuation-dialogue-hint = للغات التي تميّز الكلام بشرطة بدلًا من علامات التنصيص: الفرنسية والإسبانية والروسية وغيرها. لا يعمل إلا في بداية الفقرة تمامًا.
 settings-punctuation-auto-lists = بدء قائمة من فقرة مكتوبة بـ "- " أو "* " أو "1. "
 settings-punctuation-auto-lists-hint = تصبح الفقرة قائمة نقطية أو مرقّمة. حيث تكون شرطة الحوار مفعّلة وللغة شرطة حوار، يفتح "- " سطر حوار بدلًا من ذلك. اضغط Backspace بعد ذلك مباشرة لاستعادة ما كتبته.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = أسماء مرجع القصة
+settings-suggest-names = اقتراح أسماء من مرجع القصة أثناء الكتابة
+settings-suggest-names-hint = تظهر بقية الاسم باللون الرمادي بعد المؤشر. اضغط Tab لقبوله. اضغط Escape، أو تابع الكتابة ببساطة، لتجاهله.
 statusbar-go-to = انتقال إلى…
 go-to-placeholder = البحث في الحافظة
 go-to-no-matches = لا يطابق هذا البحث أي عنصر.

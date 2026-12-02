@@ -83,10 +83,11 @@ use crate::{
     SCRATCHPAD_PARA_SPACING_BEFORE_DEFAULT, SCRATCHPAD_PARA_SPACING_BEFORE_KEY,
     SCRATCHPAD_SIZE_DEFAULT, SCRATCHPAD_SIZE_KEY, SHOW_EPIGRAPHS_DEFAULT, SHOW_EPIGRAPHS_KEY,
     SHOW_WELCOME_KEY, SPELLCHECK_ENABLED_DEFAULT, SPELLCHECK_ENABLED_KEY, STREAM_INDENT_KEY,
-    SYNOPSIS_FIRST_LINE_INDENT_DEFAULT, SYNOPSIS_FIRST_LINE_INDENT_KEY, SYNOPSIS_FOLDED_DEFAULT,
-    SYNOPSIS_FOLDED_KEY, SYNOPSIS_FONT_FAMILY_DEFAULT, SYNOPSIS_FONT_FAMILY_KEY,
-    SYNOPSIS_LINE_HEIGHT_DEFAULT, SYNOPSIS_LINE_HEIGHT_KEY, SYNOPSIS_PANE_DEFAULT,
-    SYNOPSIS_PANE_KEY, SYNOPSIS_PARA_SPACING_AFTER_DEFAULT, SYNOPSIS_PARA_SPACING_AFTER_KEY,
+    SUGGEST_NAMES_DEFAULT, SUGGEST_NAMES_KEY, SYNOPSIS_FIRST_LINE_INDENT_DEFAULT,
+    SYNOPSIS_FIRST_LINE_INDENT_KEY, SYNOPSIS_FOLDED_DEFAULT, SYNOPSIS_FOLDED_KEY,
+    SYNOPSIS_FONT_FAMILY_DEFAULT, SYNOPSIS_FONT_FAMILY_KEY, SYNOPSIS_LINE_HEIGHT_DEFAULT,
+    SYNOPSIS_LINE_HEIGHT_KEY, SYNOPSIS_PANE_DEFAULT, SYNOPSIS_PANE_KEY,
+    SYNOPSIS_PARA_SPACING_AFTER_DEFAULT, SYNOPSIS_PARA_SPACING_AFTER_KEY,
     SYNOPSIS_PARA_SPACING_BEFORE_DEFAULT, SYNOPSIS_PARA_SPACING_BEFORE_KEY, SYNOPSIS_PLACEMENT_KEY,
     SYNOPSIS_SIDE_WIDTH_DEFAULT, SYNOPSIS_SIDE_WIDTH_KEY, SYNOPSIS_SIZE_DEFAULT, SYNOPSIS_SIZE_KEY,
     TAB_LIMIT_KEY, THEME_MODE_DARK, THEME_MODE_DEFAULT, THEME_MODE_KEY, THEME_MODE_SYSTEM,
@@ -594,6 +595,7 @@ pub struct SettingsViewModel {
     punct_spacing: Signal<bool>,
     punct_dialogue: Signal<bool>,
     punct_auto_lists: Signal<bool>,
+    suggest_names: Signal<bool>,
     typewriter: Signal<bool>,
     typewriter_anchor: Signal<Option<TypewriterAnchor>>,
     highlight_scope: Signal<HighlightScope>,
@@ -851,6 +853,7 @@ impl SettingsViewModel {
             punct_spacing: store.signal(PUNCT_SPACING_KEY, PUNCT_SPACING_DEFAULT),
             punct_dialogue: store.signal(PUNCT_DIALOGUE_KEY, PUNCT_DIALOGUE_DEFAULT),
             punct_auto_lists: store.signal(PUNCT_AUTO_LISTS_KEY, PUNCT_AUTO_LISTS_DEFAULT),
+            suggest_names: Self::suggest_names_in(store),
             typewriter: store.signal(TYPEWRITER_KEY, TYPEWRITER_DEFAULT),
             typewriter_anchor: store
                 .signal(TYPEWRITER_ANCHOR_KEY, Some(TypewriterAnchor::default())),
@@ -1202,6 +1205,18 @@ impl SettingsViewModel {
     /// Make a list of a paragraph typed as `- `, `* ` or `1. `.
     pub fn punct_auto_lists(&self) -> Signal<bool> {
         self.punct_auto_lists.clone()
+    }
+
+    /// Suggest the rest of a story bible name after the caret while it is typed. Off by
+    /// default.
+    pub fn suggest_names(&self) -> Signal<bool> {
+        self.suggest_names.clone()
+    }
+
+    /// [`Self::suggest_names`] straight from `store`, for a writing editor's wiring, which
+    /// needs this one switch and not the whole view-model.
+    pub fn suggest_names_in(store: &SettingsStore) -> Signal<bool> {
+        store.signal(SUGGEST_NAMES_KEY, SUGGEST_NAMES_DEFAULT)
     }
 
     /// Typewriter scrolling (keep the caret line centred).
@@ -1774,6 +1789,28 @@ mod tests {
             StreamIndent::default(),
             "Reset reaches the file too"
         );
+    }
+
+    /// Name suggestions are off until the writer turns them on, survive the file, are what
+    /// a writing editor's wiring reads, and Reset turns them off again.
+    #[test]
+    fn name_suggestions_start_off_persist_and_reset() {
+        let store = temp_store();
+        let vm = SettingsViewModel::new(&store);
+        assert!(!vm.suggest_names().get(), "off by default");
+        let reread = || {
+            store.flush_now().expect("write the settings file");
+            let fresh = SettingsStore::open(store.path().to_path_buf()).expect("reopen it");
+            SettingsViewModel::new(&fresh).suggest_names().get()
+        };
+        vm.suggest_names().set(true);
+        assert!(reread(), "turned on, it stays on");
+        assert!(
+            SettingsViewModel::suggest_names_in(&store).get(),
+            "the editors' signal is the same setting"
+        );
+        vm.reset_editor_defaults();
+        assert!(!reread(), "Reset turns it off, in the file too");
     }
 
     /// The tab limit is an enum in a store that speaks TOML scalars, so each variant has

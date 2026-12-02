@@ -3826,6 +3826,10 @@ settings-punctuation-dialogue = Починати абзац, набраний я
 settings-punctuation-dialogue-hint = Для мов, що позначають пряму мову тире, а не лапками: української, французької, іспанської, російської та інших. Спрацьовує лише на самому початку абзацу.
 settings-punctuation-auto-lists = Починати список з абзацу, набраного як "- ", "* " або "1. "
 settings-punctuation-auto-lists-hint = Абзац стає маркованим або нумерованим списком. Якщо тире діалогу ввімкнено і в мові воно є, "- " натомість відкриває репліку. Натисніть Backspace одразу після цього, щоб повернути набране.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Імена з довідника історії
+settings-suggest-names = Пропонувати імена з довідника історії під час набору
+settings-suggest-names-hint = Решта імені з’являється сірим після курсора. Натисніть Tab, щоб прийняти її. Натисніть Escape або просто пишіть далі, щоб пропустити її.
 statusbar-go-to = Перейти до…
 go-to-placeholder = Шукати в підшивці
 go-to-no-matches = Жоден елемент не відповідає цьому пошуку.

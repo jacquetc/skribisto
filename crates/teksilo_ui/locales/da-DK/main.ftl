@@ -3419,6 +3419,10 @@ settings-punctuation-dialogue = Begynd et afsnit, der indledes med »- «, med e
 settings-punctuation-dialogue-hint = Til sprog, der markerer replikker med en tankestreg i stedet for anførselstegn: fransk, spansk, russisk og andre. Det sker kun helt i begyndelsen af et afsnit.
 settings-punctuation-auto-lists = Start en liste fra et afsnit, der skrives som "- ", "* " eller "1. "
 settings-punctuation-auto-lists-hint = Afsnittet bliver til en punktopstilling eller en nummereret liste. Hvor replikstregen er slået til, og sproget har en, indleder "- " i stedet en replik. Tryk på Backspace lige efter for at få det, du skrev, tilbage.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Navne fra historiebiblen
+settings-suggest-names = Foreslå navne fra historiebiblen, mens du skriver
+settings-suggest-names-hint = Resten af navnet vises med gråt efter markøren. Tryk på Tab for at bruge det. Tryk på Escape, eller skriv bare videre, for at se bort fra det.
 
 ## Go to (jump to any item)
 statusbar-go-to = Gå til…

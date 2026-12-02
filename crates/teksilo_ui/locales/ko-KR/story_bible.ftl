@@ -66,3 +66,6 @@ name-picker-row = { $name }, { $total }개 중 { $position }번째
 name-picker-row-detail = { $name }, { $detail }, { $total }개 중 { $position }번째
 name-picker-no-match = 검색에 맞는 이름이 없습니다.
 name-picker-empty = 설정집에 아직 이름이 없습니다. 본문에서 이름을 선택하고 노트로 추가를 고르거나, 문서 트리에서 설정집 항목을 추가하세요.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = 제안: { $name }. 받아들이려면 Tab 키를 누르세요.

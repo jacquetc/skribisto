@@ -68,3 +68,39 @@ Cursor öffnet sich eine kleine Liste mit den Titeln Ihrer Einträge: denen, der
 Der Befehl hat keine eigene Taste. Um ihm eine zu geben, öffnen Sie *Einstellungen ▸
 Tastenbelegung* und legen Sie unter *Dokument* eine Taste für *Namen aus der Geschichtenbibel
 einfügen* fest.
+
+## Namen beim Tippen vorgeschlagen
+
+Skribisto kann einen Namen auch für Sie vervollständigen, während Sie ihn tippen. Das ist aus,
+bis Sie es einschalten: Öffnen Sie *Einstellungen ▸ Editor ▸ Standards für Zeichensetzung* und
+schalten Sie *Namen aus der Geschichtenbibel beim Tippen vorschlagen* unter *Namen aus der
+Geschichtenbibel* ein.
+
+Tippen Sie die ersten Buchstaben eines Namens aus Ihrer Geschichtenbibel, etwa „Nau“ für
+„Nautilus“. Der Rest des Namens erscheint grau hinter dem Cursor.
+
+- Drücken Sie `Tab`, um ihn zu übernehmen. Der ganze Name kommt in Ihren Text, kursiv, wenn
+  sein Schlagwort *Kursiv schreiben* hat, und was Sie danach tippen, bleibt gerade.
+- Drücken Sie `Esc`, um ihn abzulehnen. Bis Sie ein neues Wort beginnen, wird kein Name mehr
+  vorgeschlagen.
+- Oder tippen Sie einfach weiter. Der graue Text ist nur ein Vorschlag: Er steht erst in Ihrem
+  Buch, wenn Sie `Tab` drücken.
+- `Strg+Z` direkt nach `Tab` gibt Ihnen die Buchstaben zurück, wie Sie sie getippt hatten.
+
+## Wann ein Vorschlag erscheint
+
+Ein Vorschlag erscheint nur, wenn genau ein Name zu dem passt, was Sie getippt haben.
+
+- Es braucht drei Buchstaben, am Satzanfang vier, denn dort zeigt ein Großbuchstabe keinen
+  Namen an.
+- Groß- und Kleinschreibung zählen, wie überall in der Geschichtenbibel: „nau“ schlägt nichts
+  vor. Akzente zählen nicht, und der Name kommt mit seinen eigenen Akzenten in den Text.
+- Wenn zwei Namen gleich beginnen, erscheint nichts, bis die nächsten Buchstaben sie
+  unterscheiden.
+- Wenn das Getippte schon ein ganzer Name ist, erscheint nichts, auch wenn ein längerer Name
+  gleich beginnt. Tippen Sie das Leerzeichen und den nächsten Buchstaben, um den längeren zu
+  bekommen.
+
+Das funktioniert, wenn Sie am Ende einer Zeile schreiben. Kein Vorschlag erscheint mitten in
+vorhandenem Text, in einer Tabelle, in einem Blockzitat, in Text von rechts nach links oder im
+Notizblock.

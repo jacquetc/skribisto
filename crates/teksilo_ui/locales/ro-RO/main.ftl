@@ -3731,6 +3731,10 @@ settings-punctuation-dialogue = Începe cu o linie de dialog un paragraf tastat 
 settings-punctuation-dialogue-hint = Pentru limbile care marchează vorbirea cu o linie în loc de ghilimele: franceza, spaniola, rusa și altele. Se aplică doar chiar la începutul unui paragraf.
 settings-punctuation-auto-lists = Începe o listă dintr-un paragraf tastat ca "- ", "* " sau "1. "
 settings-punctuation-auto-lists-hint = Paragraful devine o listă cu marcatori sau numerotată. Acolo unde linia de dialog este activată și limba are una, "- " deschide în schimb o replică. Apăsați Backspace imediat după pentru a recupera ce ați tastat.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Nume din biblia poveștii
+settings-suggest-names = Sugerează nume din biblia poveștii în timp ce scrieți
+settings-suggest-names-hint = Restul numelui apare cu gri după cursor. Apăsați Tab pentru a-l accepta. Apăsați Escape, sau pur și simplu continuați să scrieți, pentru a-l ignora.
 
 ## Go to (jump to any item)
 statusbar-go-to = Salt la…

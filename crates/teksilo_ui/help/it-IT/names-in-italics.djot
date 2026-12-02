@@ -62,3 +62,35 @@ delle tue voci: quelle la cui etichetta ha *Cerca nel testo*.
 
 Il comando non ha un tasto suo. Per dargliene uno, apri *Impostazioni ▸ Scorciatoie da
 tastiera* e assegna un tasto a *Inserisci un nome dalla bibbia narrativa*, sotto *Documento*.
+
+## Nomi suggeriti mentre scrivi
+
+Skribisto può anche completare un nome per te mentre lo scrivi. È spento finché non lo attivi:
+apri *Impostazioni ▸ Editor ▸ Punteggiatura predefinita* e attiva *Suggerisci i nomi della
+bibbia narrativa durante la digitazione*, sotto *Nomi della bibbia narrativa*.
+
+Scrivi le prime lettere di un nome della tua bibbia narrativa, per esempio «Nau» per
+«Nautilus». Il resto del nome appare in grigio dopo il cursore.
+
+- Premi `Tab` per accettarlo. Il nome intero entra nel testo, in corsivo quando la sua etichetta
+  ha *Scrivi in corsivo*, e quello che scrivi dopo resta in tondo.
+- Premi `Esc` per rifiutarlo. Nessun nome viene più suggerito finché non inizi una nuova parola.
+- Oppure continua semplicemente a scrivere. Il testo grigio è solo un suggerimento: non è nel
+  tuo libro finché non premi `Tab`.
+- `Ctrl+Z` subito dopo `Tab` ti restituisce le lettere come le avevi scritte.
+
+## Quando compare un suggerimento
+
+Un suggerimento compare solo quando un solo nome corrisponde a quello che hai scritto.
+
+- Servono tre lettere, e quattro all'inizio di una frase, dove una maiuscola non indica un nome.
+- Le maiuscole contano, come ovunque nella bibbia narrativa: «nau» non suggerisce nulla. Gli
+  accenti no, e il nome entra con i suoi accenti.
+- Quando due nomi iniziano allo stesso modo, non compare nulla finché le lettere successive non
+  li distinguono.
+- Quando quello che hai scritto è già un nome intero, non compare nulla, anche se un nome più
+  lungo inizia allo stesso modo. Scrivi lo spazio e la lettera seguente per avere quello più
+  lungo.
+
+Funziona quando scrivi alla fine di una riga. Non compare in mezzo a un testo già scritto, in
+una tabella, in una citazione in blocco, in un testo da destra a sinistra o nel blocco note.

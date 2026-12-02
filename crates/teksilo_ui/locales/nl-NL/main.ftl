@@ -3136,6 +3136,10 @@ settings-punctuation-dialogue = Een alinea die begint met "- " openen met een di
 settings-punctuation-dialogue-hint = Voor talen die gesproken tekst met een streepje aangeven in plaats van met aanhalingstekens: Frans, Spaans, Russisch en andere. Werkt alleen helemaal aan het begin van een alinea.
 settings-punctuation-auto-lists = Een lijst beginnen met een alinea die begint met "- ", "* " of "1. "
 settings-punctuation-auto-lists-hint = De alinea wordt een opsomming of een genummerde lijst. Waar het dialoogstreepje aan staat en de taal er een heeft, opent "- " in plaats daarvan een dialoogregel. Druk direct daarna op Backspace om terug te krijgen wat u typte.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Namen uit de verhaalbijbel
+settings-suggest-names = Namen uit de verhaalbijbel voorstellen tijdens het typen
+settings-suggest-names-hint = De rest van de naam verschijnt grijs na de cursor. Druk op Tab om hem over te nemen. Druk op Escape, of typ gewoon verder, om hem te negeren.
 
 statusbar-go-to = Ga naar…
 go-to-placeholder = De ordner doorzoeken

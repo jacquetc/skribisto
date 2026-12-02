@@ -69,3 +69,6 @@ name-picker-row = { $name }, { $position } av { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } av { $total }
 name-picker-no-match = Inget namn matchar sökningen.
 name-picker-empty = Din berättelsebibel har inga namn än. Markera ett namn i texten och välj Lägg till som anteckning, eller lägg till en Post i berättelsebibeln i pärmen.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Förslag: { $name }. Tryck på Tab för att använda det.

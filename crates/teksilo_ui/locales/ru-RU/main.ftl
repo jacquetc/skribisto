@@ -3922,6 +3922,10 @@ settings-punctuation-dialogue = Начинать абзац, набранный 
 settings-punctuation-dialogue-hint = Для языков, где прямая речь обозначается тире, а не кавычками: французского, испанского, русского и других. Срабатывает только в самом начале абзаца.
 settings-punctuation-auto-lists = Начинать список с абзаца, набранного как "- ", "* " или "1. "
 settings-punctuation-auto-lists-hint = Абзац становится маркированным или нумерованным списком. Если тире прямой речи включено и в языке оно есть, "- " вместо этого открывает реплику. Нажмите Backspace сразу после этого, чтобы вернуть набранное.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Имена из библии истории
+settings-suggest-names = Предлагать имена из библии истории при наборе
+settings-suggest-names-hint = Остаток имени появляется серым после курсора. Нажмите Tab, чтобы принять его. Нажмите Escape или просто продолжайте печатать, чтобы пропустить его.
 
 statusbar-go-to = Перейти к…
 go-to-placeholder = Поиск в подшивке

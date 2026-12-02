@@ -350,6 +350,53 @@ impl Widget for TypographyBoundEditor {
             .take()
             .expect("TypographyBoundEditor built once");
         let handle = editor.handle();
+        // Story bible names suggested as the writer types one, where the name picker is
+        // offered: a writable editor of the work's text with a typing session, so not a
+        // scratchpad. Tab and Escape reach the session through the editor's callbacks,
+        // which can only be installed before it is added; the writer's switch is read on
+        // each frame (see `wire_replacements`), and turning it off takes away a suggestion
+        // on screen.
+        let suggesting = self
+            .replacement
+            .clone()
+            .filter(|_| {
+                self.kind != EditorKind::Scratchpad
+                    && handle.command_filter()
+                        != teksilo::widgets::rich_text::CommandFilter::ReadOnly
+            })
+            .and_then(|(doc, session)| {
+                let on = crate::settings::SettingsViewModel::suggest_names_in(ctx.try_settings()?);
+                Some((doc, session, on))
+            });
+        let (editor, suggest_names) = match suggesting {
+            Some((doc, session, on)) => {
+                let weak = handle.downgrade();
+                let accepting = Rc::downgrade(&session);
+                let declining = Rc::downgrade(&session);
+                let editor = editor
+                    .on_inline_suggestion_accepted(move |shown, _ctx| {
+                        if let (Some(handle), Some(session)) = (weak.upgrade(), accepting.upgrade())
+                        {
+                            session.accept_name(&handle, &doc, shown);
+                        }
+                    })
+                    .on_inline_suggestion_dismissed(move |_, _ctx| {
+                        if let Some(session) = declining.upgrade() {
+                            session.decline_name();
+                        }
+                    });
+                (editor, Some(on))
+            }
+            None => (editor, None),
+        };
+        if let Some(on) = &suggest_names {
+            let h = handle.clone();
+            ctx.effect(on, move |&on| {
+                if !on {
+                    h.clear_inline_suggestion();
+                }
+            });
+        }
         let id = match self.access_description.take() {
             Some(description) => ctx.add(editor.access_description(description)),
             None => ctx.add(editor),
@@ -566,7 +613,7 @@ impl Widget for TypographyBoundEditor {
         // lexicon trigger into its expansion), which is not taking a committed word
         // back.
         if let Some((doc, replacement)) = self.replacement.clone().filter(|_| !read_only) {
-            wire_replacements(ctx, &handle, &doc, &replacement);
+            wire_replacements(ctx, &handle, &doc, &replacement, suggest_names);
         }
         // Starting a new text justified, from the frame tick for the reason
         // `wire_replacements` gives, and with its activation gate: a parked tab's

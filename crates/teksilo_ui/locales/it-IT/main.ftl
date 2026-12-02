@@ -3099,6 +3099,10 @@ settings-punctuation-dialogue = Inizia con una lineetta di dialogo i paragrafi d
 settings-punctuation-dialogue-hint = Per lingue che segnano il dialogo con una lineetta anziché con virgolette, come francese, spagnolo e russo. Funziona solo all'inizio del paragrafo.
 settings-punctuation-auto-lists = Inizia un elenco da un paragrafo digitato come "- ", "* " o "1. "
 settings-punctuation-auto-lists-hint = Il paragrafo diventa un elenco puntato o numerato. Dove la lineetta di dialogo è attiva e la lingua ne ha una, "- " apre invece una battuta di dialogo. Premi Backspace subito dopo per riavere ciò che hai digitato.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Nomi della bibbia narrativa
+settings-suggest-names = Suggerisci i nomi della bibbia narrativa durante la digitazione
+settings-suggest-names-hint = Il resto del nome appare in grigio dopo il cursore. Premi Tab per accettarlo. Premi Esc, o continua semplicemente a scrivere, per ignorarlo.
 statusbar-go-to = Vai a…
 go-to-placeholder = Cerca nel raccoglitore
 go-to-no-matches = Nessun elemento corrisponde alla ricerca.

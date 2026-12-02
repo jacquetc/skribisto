@@ -62,3 +62,35 @@ cursor com os títulos das suas entradas: aquelas cuja etiqueta tem *Procurar na
 
 O comando não tem tecla própria. Para lhe dar uma, abra *Definições ▸ Atalhos de teclado* e
 atribua uma tecla a *Inserir um nome da bíblia da história*, em *Documento*.
+
+## Nomes sugeridos enquanto escreve
+
+O Skribisto também pode acabar um nome por si enquanto o escreve. Está desligado até o ligar:
+abra *Definições ▸ Editor ▸ Pontuação predefinida* e ligue *Sugerir nomes da bíblia da história
+durante a escrita*, em *Nomes da bíblia da história*.
+
+Escreva as primeiras letras de um nome da sua bíblia da história, por exemplo «Nau» para
+«Nautilus». O resto do nome aparece a cinzento depois do cursor.
+
+- Prima `Tab` para o aceitar. O nome inteiro entra no seu texto, em itálico quando a sua
+  etiqueta tem *Escrever em itálico*, e o que escreve a seguir fica em letra normal.
+- Prima `Esc` para o recusar. Nenhum nome volta a ser sugerido até começar uma palavra nova.
+- Ou continue simplesmente a escrever. O texto cinzento é só uma sugestão: não está no seu livro
+  até premir `Tab`.
+- `Ctrl+Z` logo a seguir a `Tab` devolve as letras tal como as escreveu.
+
+## Quando aparece uma sugestão
+
+Uma sugestão só aparece quando um único nome corresponde ao que escreveu.
+
+- São precisas três letras, e quatro no início de uma frase, onde uma maiúscula não indica um
+  nome.
+- As maiúsculas contam, como em toda a bíblia da história: «nau» não sugere nada. Os acentos
+  não, e o nome entra com os seus próprios acentos.
+- Quando dois nomes começam da mesma forma, nada aparece até as letras seguintes os
+  distinguirem.
+- Quando o que escreveu já é um nome inteiro, nada aparece, mesmo que um nome mais longo comece
+  da mesma forma. Escreva o espaço e a letra seguinte para obter o mais longo.
+
+Funciona quando escreve no fim de uma linha. Não aparece no meio de um texto já escrito, numa
+tabela, numa citação em bloco, num texto da direita para a esquerda nem no bloco de notas.

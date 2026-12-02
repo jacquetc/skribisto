@@ -58,3 +58,34 @@ entries: the ones whose tag has *Find in prose*.
 
 The command has no key of its own. To give it one, open *Settings ▸ Keymap* and set a key for
 *Insert a name from the story bible*, under *Document*.
+
+## Names suggested as you type
+
+Skribisto can also finish a name for you while you type it. This is off until you turn it on:
+open *Settings ▸ Editor ▸ Punctuation defaults* and turn on *Suggest names from the story bible
+as you type*, under *Story bible names*.
+
+Type the first letters of a name from your story bible, such as "Nau" for "Nautilus". The rest
+of the name appears in grey after the cursor.
+
+- Press `Tab` to accept it. The whole name goes into your text, in italics when its tag has
+  *Write in italics*, and what you type next stays upright.
+- Press `Escape` to turn it down. No name is suggested again until you start a new word.
+- Or simply type on. The grey text is only a suggestion: it is not in your book until you press
+  `Tab`.
+- `Ctrl+Z` straight after `Tab` gives back the letters as you typed them.
+
+## When a suggestion appears
+
+A suggestion appears only when one name fits what you typed.
+
+- You need three letters, and four at the start of a sentence, where a capital does not mean a
+  name.
+- Capitals count, as everywhere in the story bible: "nau" suggests nothing. Accents do not, and
+  the name goes in with its own accents.
+- When two names begin the same way, nothing appears until the next letters tell them apart.
+- When what you typed is already a whole name, nothing appears, even if a longer name begins
+  the same way. Type the space and the next letter to get the longer one.
+
+It works when you write at the end of a line. It does not appear in the middle of existing
+text, in a table, in a block quotation, in right-to-left text, or in the scratchpad.

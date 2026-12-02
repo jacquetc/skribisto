@@ -584,6 +584,12 @@ pub const PUNCT_AUTO_LISTS_KEY: &str = "editor.punctuation.auto_lists";
 /// On: a paragraph typed as `- `, `* ` or `1. ` means a list in every language,
 /// and where `- ` means a line of dialogue instead the dialogue dash takes it.
 pub const PUNCT_AUTO_LISTS_DEFAULT: bool = true;
+/// Whether the rest of a story bible name is shown in grey after the caret while the
+/// writer types it, for Tab to accept. See `skribisto_model::name_suggestion`.
+pub const SUGGEST_NAMES_KEY: &str = "editor.suggest_story_bible_names";
+/// Off: text appearing after the caret is a surprise nobody asked for, and the rule
+/// can be wrong (a capital at the start of a sentence says little), so a writer opts in.
+pub const SUGGEST_NAMES_DEFAULT: bool = false;
 /// How much text around the caret gets an ambient band — none, the sentence, or the whole
 /// paragraph. See [`crate::shared::HighlightScope`].
 ///
@@ -1280,6 +1286,13 @@ pub static SETTINGS: &[SettingSpec] = &[
         default: || val(crate::PUNCT_AUTO_LISTS_DEFAULT),
         check: check::<bool>,
         doc: "Make a list of a paragraph typed as \"- \", \"* \" or \"1. \" (a hyphen gives way to the dialogue dash).",
+    },
+    SettingSpec {
+        key: crate::SUGGEST_NAMES_KEY,
+        ty: "bool",
+        default: || val(crate::SUGGEST_NAMES_DEFAULT),
+        check: check::<bool>,
+        doc: "Show the rest of a story bible name after the caret while it is typed; Tab accepts it.",
     },
     // ── Editor typography: Scene ──────────────────────────────────────────────
     SettingSpec {

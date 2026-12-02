@@ -82,3 +82,6 @@ name-picker-row = { $name }, { $position } z { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } z { $total }
 name-picker-no-match = Żadna nazwa nie pasuje do tego wyszukiwania.
 name-picker-empty = Twoja biblia opowieści nie ma jeszcze nazw. Zaznacz nazwę w tekście i wybierz Dodaj jako notatkę albo dodaj Wpis w biblii opowieści w segregatorze.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Podpowiedź: { $name }. Naciśnij Tab, aby przyjąć.

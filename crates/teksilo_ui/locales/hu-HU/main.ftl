@@ -3127,6 +3127,10 @@ settings-punctuation-dialogue = A „- ” jellel kezdett bekezdés párbeszédj
 settings-punctuation-dialogue-hint = Olyan nyelvekhez, amelyek az idézőjelek helyett gondolatjellel jelölik a beszédet: a magyar, a francia, a spanyol, az orosz és mások. Csak a bekezdés legelején lép működésbe.
 settings-punctuation-auto-lists = Lista indítása "- ", "* " vagy "1. " jellel kezdett bekezdésből
 settings-punctuation-auto-lists-hint = A bekezdés felsorolássá vagy számozott listává válik. Ahol a párbeszédjel be van kapcsolva, és a nyelvnek van ilyen, ott a "- " ehelyett párbeszédsort nyit. Közvetlenül utána a Backspace megnyomásával visszakapja, amit begépelt.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Nevek a történetbibliából
+settings-suggest-names = Nevek javaslata a történetbibliából gépelés közben
+settings-suggest-names-hint = A név többi része szürkén jelenik meg a kurzor után. A Tab billentyűvel elfogadhatja. Az Escape billentyűvel, vagy egyszerűen továbbgépeléssel, figyelmen kívül hagyhatja.
 statusbar-go-to = Ugrás…
 go-to-placeholder = Keresés az iratrendezőben
 go-to-no-matches = Egyetlen elem sem felel meg a keresésnek.

@@ -3480,6 +3480,10 @@ settings-punctuation-dialogue = פתיחת פסקה שהוקלדה כ־"- " בק
 settings-punctuation-dialogue-hint = לשפות שמסמנות דיבור בקו במקום במירכאות: צרפתית, ספרדית, רוסית ואחרות. פועל רק בתחילתה של פסקה.
 settings-punctuation-auto-lists = התחלת רשימה מפסקה שהוקלדה כ־"- ", "* " או "1. "
 settings-punctuation-auto-lists-hint = הפסקה הופכת לרשימת תבליטים או לרשימה ממוספרת. כשקו הדיאלוג מופעל ולשפה יש כזה, "- " פותח במקום זאת שורת דיאלוג. לחצו על Backspace מיד אחר כך כדי לקבל בחזרה את מה שהקלדתם.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = שמות מתיק הסיפור
+settings-suggest-names = הצעת שמות מתיק הסיפור בזמן ההקלדה
+settings-suggest-names-hint = המשך השם מופיע באפור אחרי הסמן. לחצו על Tab כדי לקבל אותו. לחצו על Escape, או פשוט המשיכו להקליד, כדי להתעלם ממנו.
 
 statusbar-go-to = מעבר אל…
 go-to-placeholder = חיפוש בקלסר

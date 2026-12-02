@@ -107,3 +107,6 @@ name-picker-row = { $name }, { $position } af { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } af { $total }
 name-picker-no-match = Intet navn matcher søgningen.
 name-picker-empty = Din historiebibel har ingen navne endnu. Markér et navn i teksten, og vælg Tilføj som note, eller tilføj et Opslag i historiebiblen i ringbindet.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Forslag: { $name }. Tryk på Tab for at bruge det.

@@ -71,6 +71,27 @@
 //! back an expansion ([`PendingItalic`]). It is not behind the project's
 //! custom-replacements switch: the mark on the tag is the switch.
 //!
+//! ## Suggesting a name
+//!
+//! With the writer's setting on, the rest of a story bible name they are typing is shown
+//! in grey after the caret ([`suggest_name`](TextReplacementSession::suggest_name)), for
+//! Tab to accept. The rule is the model's ([`NameSuggestions`](skribisto_model::name_suggestion::NameSuggestions));
+//! this side decides when to ask it: after a typed change this session looked at, in the
+//! focused editor, with no selection, no composition and nothing to redo, and only where
+//! the name picker is offered (the wiring passes no switch for a scratchpad). The editor
+//! keeps the suggestion while the writer types its next letters and drops it on its own
+//! when anything else happens, so a renewal is setting it again after each letter, with
+//! the same announcement, and nothing is done on a keystroke that matches no name.
+//!
+//! Tab ([`accept_name`](TextReplacementSession::accept_name)) writes the whole name over
+//! the typed letters with the name picker's own call, so the text, the italics and the
+//! undo step are the picker's: one Ctrl+Z gives back the letters as typed. The write is
+//! the session's own: it is not reported as an arrival, and the revision and caret are
+//! taken as seen, so the next keystroke is judged on its own (a space after the name is
+//! typing, and the italics rule finds the name italic already). Escape
+//! ([`decline_name`](TextReplacementSession::decline_name)) stops suggestions until the
+//! writer leaves the word, the way a reverted italic stays roman at its spot.
+//!
 //! ## Typed text only, in the editor the writer is in
 //!
 //! The editors report what arrived and how ([`note_arrival`](TextReplacementSession::note_arrival)).
@@ -85,9 +106,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use teksilo::prelude::*;
 use teksilo::text_document::TextDocument;
 use teksilo::widgets::EditSource;
-use teksilo::widgets::rich_text::EditorHandle;
+use teksilo::widgets::rich_text::{EditorHandle, InlineSuggestion};
 
 use teksilo::text_document::matching::FoldLocale;
 
@@ -190,6 +212,22 @@ struct SuppressedItalic {
     name_end: usize,
 }
 
+/// The name suggestion last put up after the caret, for Tab and Escape to act on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SuggestedName {
+    /// Where the typed prefix starts.
+    start: usize,
+    /// Where the last word of the typed prefix starts: the word an Escape turns
+    /// suggestions off in.
+    word_start: usize,
+    /// The caret when it was put up, after the typed prefix.
+    caret: usize,
+    /// The whole name, and the rest of it shown after the caret.
+    name: String,
+    remainder: String,
+    italic: bool,
+}
+
 /// How the text that changed the document since the last look got there, as the
 /// editors reported it. See [`TextReplacementSession::note_arrival`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -252,6 +290,14 @@ pub struct TextReplacementSession {
     suppressed_italic: RefCell<Option<SuppressedItalic>>,
     /// What arrived since the last change this session looked at.
     arrivals: Cell<Arrivals>,
+    /// The typed change the last tick looked at, as `(revision, caret)`, for the name
+    /// suggestion asked for right after it. Taken by [`suggest_name`](Self::suggest_name).
+    typed_at: Cell<Option<(u64, usize)>>,
+    /// The name suggestion last put up.
+    suggested: RefCell<Option<SuggestedName>>,
+    /// The start of the word in which the writer turned a suggestion down with Escape:
+    /// none is made again until the caret leaves it.
+    declined_at: Cell<Option<usize>>,
     /// Caret position at the previous tick; `None` until the first one.
     last_caret: Cell<Option<usize>>,
     /// Document revision at the previous tick. Most frames change nothing, so
@@ -297,6 +343,9 @@ impl TextReplacementSession {
             pending_italic: RefCell::new(None),
             suppressed_italic: RefCell::new(None),
             arrivals: Cell::new(Arrivals::default()),
+            typed_at: Cell::new(None),
+            suggested: RefCell::new(None),
+            declined_at: Cell::new(None),
             last_caret: Cell::new(None),
             last_revision: Cell::new(None),
             applying: Cell::new(false),
@@ -351,6 +400,7 @@ impl TextReplacementSession {
             self.pending.borrow_mut().take();
             self.pending_list.borrow_mut().take();
             self.pending_italic.borrow_mut().take();
+            self.declined_at.set(None);
             return;
         }
 
@@ -384,7 +434,13 @@ impl TextReplacementSession {
         if arrivals.other {
             self.suppressed.borrow_mut().take();
             self.suppressed_italic.borrow_mut().take();
+            self.declined_at.set(None);
             return;
+        }
+        // Typing forward: the one kind of change a name may be suggested after, once the
+        // rules below have had it (any of them that writes moves the revision past this).
+        if arrivals.typed {
+            self.typed_at.set(Some((revision, caret)));
         }
         self.refresh_engine();
         self.refresh_typography();
@@ -417,6 +473,136 @@ impl TextReplacementSession {
             return;
         }
         self.try_typography(handle, doc, caret);
+    }
+
+    /// Suggest the rest of a story bible name after the caret, if the change [`tick`](Self::tick)
+    /// just looked at was typed and the text before the caret calls for one. Called from
+    /// the frame tick right after `tick`, by an editor where names may be suggested and
+    /// while the writer's setting is on. See the module docs.
+    ///
+    /// Sets the suggestion again on each letter the writer types into it, with the same
+    /// announcement, which the editor neither repaints nor announces again. Does nothing
+    /// when no name is called for: the editor has already dropped the last one.
+    pub fn suggest_name(&self, handle: &EditorHandle, doc: &TextDocument) {
+        // Only the editor the writer is in, checked before the change is taken: an idle
+        // pane of a split view ticking first must not use it up.
+        if self.applying.get() || !handle.focused_signal().get() {
+            return;
+        }
+        let Some((revision, caret)) = self.typed_at.take() else {
+            return;
+        };
+        // A rule rewrote what was typed, or the caret has moved since.
+        if doc.content_revision() != revision || handle.cursor_position() != caret {
+            return;
+        }
+        if handle.has_selection().get()
+            || handle.is_composing()
+            || !crate::shared::editor_writes::accepts_writes(handle)
+        {
+            return;
+        }
+        let Some(source) = self.italic_names.borrow().clone() else {
+            return;
+        };
+        let names = source.suggestions();
+        if names.is_empty() {
+            return;
+        }
+        let window_chars = names.window_chars();
+        if let Some(word_start) = self.declined_at.get() {
+            let still_in_word = caret > word_start
+                && caret - word_start <= window_chars
+                && text_before(doc, caret, caret - word_start)
+                    .is_some_and(|typed| skribisto_model::name_suggestion::is_one_word(&typed));
+            if still_in_word {
+                return;
+            }
+            self.declined_at.set(None);
+        }
+        let in_block = doc.cursor_at(caret).position_in_block();
+        let Some(window) = text_before(doc, caret, in_block.min(window_chars)) else {
+            return;
+        };
+        let locale = FoldLocale::from_tag(&self.locale.borrow());
+        let Some(found) = names.suggest(&window, locale) else {
+            return;
+        };
+        // Accepting writes the name over the typed letters. Where the writer typed them
+        // otherwise (without the accents), that takes letters away, which "Always
+        // forward" forbids: no suggestion there.
+        if !found.typed_as_stored && !crate::shared::editor_writes::accepts_deletions(handle) {
+            return;
+        }
+        let Some(start) = caret.checked_sub(found.typed_chars) else {
+            return;
+        };
+        let last_word = window
+            .chars()
+            .rev()
+            .take(found.typed_chars)
+            .take_while(|c| !skribisto_model::replacement::is_delimiter(*c))
+            .count();
+        let announcement: String =
+            tr!(name_suggestion_announcement(name = found.name.clone())).into();
+        // Whether it is drawn is the editor's business: where it cannot be (text after the
+        // caret, a table, a block quotation, right-to-left text), Tab and Escape never
+        // reach the session for it. Kept all the same, since the placement is checked
+        // again when the key comes, against a layout that may since have caught up.
+        let _drawn = handle.set_inline_suggestion(
+            InlineSuggestion::new(found.remainder.clone(), announcement).italic(found.italic),
+        );
+        *self.suggested.borrow_mut() = Some(SuggestedName {
+            start,
+            word_start: caret - last_word,
+            caret,
+            name: found.name,
+            remainder: found.remainder,
+            italic: found.italic,
+        });
+    }
+
+    /// The writer pressed Tab on the suggested name: write the whole name over what they
+    /// typed of it, as the name picker writes a name, and take the change as seen. `shown`
+    /// is what the editor still showed, which is shorter than what was suggested when the
+    /// writer typed its first letters in the meantime.
+    pub fn accept_name(&self, handle: &EditorHandle, doc: &TextDocument, shown: &InlineSuggestion) {
+        let Some(made) = self.suggested.borrow_mut().take() else {
+            return;
+        };
+        let suggested = made.remainder.chars().count();
+        let left = shown.text().chars().count();
+        if left > suggested || !made.remainder.ends_with(shown.text()) {
+            return;
+        }
+        let caret = made.caret + (suggested - left);
+        if handle.cursor_position() != caret
+            || !crate::shared::editor_writes::accepts_writes(handle)
+        {
+            return;
+        }
+        self.apply(|| {
+            crate::story_bible::name_picker::write_name(
+                handle,
+                made.start,
+                caret,
+                &made.name,
+                made.italic,
+            )
+        });
+        // The session's own write, seen: neither typing for the rules nor a paste that
+        // would keep them from the next keystroke.
+        self.arrivals.take();
+        self.typed_at.set(None);
+        self.last_caret.set(Some(handle.cursor_position()));
+        self.last_revision.set(Some(doc.content_revision()));
+    }
+
+    /// The writer pressed Escape on the suggested name: suggest nothing more in this word.
+    pub fn decline_name(&self) {
+        if let Some(made) = self.suggested.borrow_mut().take() {
+            self.declined_at.set(Some(made.word_start));
+        }
     }
 
     /// Hand the session the story bible's names to set in italics. Idempotent; the
@@ -1097,3 +1283,8 @@ mod tests;
 /// whose list model only fabricates rows in that feature set.
 #[cfg(all(test, feature = "mocks"))]
 mod live_editor_tests;
+
+/// Story bible names suggested while they are typed, against a live editor: set, renewed,
+/// accepted with Tab, turned down with Escape. `mocks` for the lexicon, as above.
+#[cfg(all(test, feature = "mocks"))]
+mod name_suggestion_tests;

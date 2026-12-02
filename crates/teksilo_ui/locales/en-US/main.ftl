@@ -3553,6 +3553,10 @@ settings-punctuation-dialogue = Open a paragraph typed as "- " with a dialogue d
 settings-punctuation-dialogue-hint = For languages that mark speech with a dash rather than quotation marks: French, Spanish, Russian and others. It only fires at the very start of a paragraph.
 settings-punctuation-auto-lists = Start a list from a paragraph typed as "- ", "* " or "1. "
 settings-punctuation-auto-lists-hint = The paragraph becomes a bulleted or numbered list. Where the dialogue dash is on and the language has one, "- " opens a line of dialogue instead. Press Backspace right after to get back what you typed.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Story bible names
+settings-suggest-names = Suggest names from the story bible as you type
+settings-suggest-names-hint = The rest of the name appears in grey after the cursor. Press Tab to accept it. Press Escape, or simply type on, to ignore it.
 
 ## Go to (jump to any item)
 statusbar-go-to = Go to…

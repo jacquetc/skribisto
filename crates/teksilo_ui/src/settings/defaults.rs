@@ -632,6 +632,11 @@ pub(crate) fn reset_targets(vm: &SettingsViewModel) -> Vec<ResetTarget> {
             vm.punct_auto_lists(),
             crate::PUNCT_AUTO_LISTS_DEFAULT,
         ),
+        flag(
+            crate::SUGGEST_NAMES_KEY,
+            vm.suggest_names(),
+            crate::SUGGEST_NAMES_DEFAULT,
+        ),
         // ── Goals & word count ──
         choice(
             crate::GOALS_COUNTING_METHOD_KEY,
@@ -853,6 +858,8 @@ mod tests {
             crate::PUNCT_SPACING_KEY,
             crate::PUNCT_DIALOGUE_KEY,
             crate::PUNCT_AUTO_LISTS_KEY,
+            // The name suggestions beside them.
+            crate::SUGGEST_NAMES_KEY,
             // Corkboard, all eleven.
             crate::CORKBOARD_NESTED_KEY,
             crate::CORKBOARD_CARD_SIZE_KEY,

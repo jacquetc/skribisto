@@ -62,3 +62,35 @@ z tytułami twoich wpisów: tych, których znacznik ma włączone *Wyszukuj w pr
 
 Polecenie nie ma własnego klawisza. Aby mu go nadać, otwórz *Ustawienia ▸ Skróty klawiszowe*
 i ustaw klawisz dla *Wstaw nazwę z biblii opowieści* w grupie *Dokument*.
+
+## Nazwy podpowiadane podczas pisania
+
+Skribisto może też dokończyć za ciebie nazwę, gdy ją piszesz. Jest to wyłączone, dopóki tego nie
+włączysz: otwórz *Ustawienia ▸ Edytor ▸ Domyślna interpunkcja* i włącz *Podpowiadaj nazwy z
+biblii opowieści podczas pisania* w grupie *Nazwy z biblii opowieści*.
+
+Wpisz pierwsze litery nazwy z twojej biblii opowieści, na przykład „Nau” dla „Nautilus”. Reszta
+nazwy pojawia się na szaro za kursorem.
+
+- Naciśnij `Tab`, aby ją przyjąć. Cała nazwa trafia do tekstu, kursywą, gdy jej znacznik ma
+  *Pisz kursywą*, a to, co wpiszesz potem, zostaje pismem prostym.
+- Naciśnij `Esc`, aby ją odrzucić. Żadna nazwa nie jest już podpowiadana, dopóki nie zaczniesz
+  nowego słowa.
+- Albo po prostu pisz dalej. Szary tekst to tylko podpowiedź: nie ma go w twojej książce, dopóki
+  nie naciśniesz `Tab`.
+- `Ctrl+Z` zaraz po `Tab` oddaje litery w takiej postaci, w jakiej je wpisałeś.
+
+## Kiedy pojawia się podpowiedź
+
+Podpowiedź pojawia się tylko wtedy, gdy do tego, co wpisałeś, pasuje jedna nazwa.
+
+- Potrzebne są trzy litery, a na początku zdania cztery, bo tam wielka litera nie oznacza nazwy.
+- Wielkie litery się liczą, jak wszędzie w biblii opowieści: „nau” niczego nie podpowiada.
+  Znaki diakrytyczne się nie liczą, a nazwa trafia do tekstu z własnymi znakami.
+- Gdy dwie nazwy zaczynają się tak samo, nic się nie pojawia, dopóki kolejne litery ich nie
+  rozróżnią.
+- Gdy to, co wpisałeś, jest już całą nazwą, nic się nie pojawia, nawet jeśli dłuższa nazwa
+  zaczyna się tak samo. Wpisz spację i następną literę, aby dostać dłuższą.
+
+Działa to, gdy piszesz na końcu wiersza. Podpowiedź nie pojawia się w środku istniejącego
+tekstu, w tabeli, w cytacie blokowym, w tekście pisanym od prawej do lewej ani w brudnopisie.

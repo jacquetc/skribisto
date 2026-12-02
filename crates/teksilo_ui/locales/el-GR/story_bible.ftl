@@ -80,3 +80,6 @@ name-picker-row = { $name }, { $position } από { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } από { $total }
 name-picker-no-match = Κανένα όνομα δεν αντιστοιχεί σε αυτή την αναζήτηση.
 name-picker-empty = Η βίβλος ιστορίας σας δεν έχει ακόμη ονόματα. Επιλέξτε ένα όνομα στο κείμενό σας και διαλέξτε Προσθήκη ως σημείωση, ή προσθέστε μια Καταχώριση βίβλου ιστορίας στο ντοσιέ.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Πρόταση: { $name }. Πατήστε Tab για αποδοχή.

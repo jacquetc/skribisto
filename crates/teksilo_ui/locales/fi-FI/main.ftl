@@ -3198,6 +3198,10 @@ settings-punctuation-dialogue = Aloita kappale, joka kirjoitetaan muodossa ”- 
 settings-punctuation-dialogue-hint = Kielille, jotka merkitsevät puheen viivalla eivätkä lainausmerkeillä: ranska, espanja, venäjä ja muut. Toimii vain aivan kappaleen alussa.
 settings-punctuation-auto-lists = Aloita luettelo kappaleesta, joka kirjoitetaan muodossa "- ", "* " tai "1. "
 settings-punctuation-auto-lists-hint = Kappaleesta tulee luettelomerkitty tai numeroitu luettelo. Jos repliikkiviiva on käytössä ja kielellä on sellainen, "- " aloittaa sen sijaan repliikin. Paina askelpalautinta heti perään, niin saat kirjoittamasi takaisin.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = Tietopankin nimet
+settings-suggest-names = Ehdota nimiä tietopankista kirjoittaessa
+settings-suggest-names-hint = Nimen loppuosa näkyy harmaana kohdistimen jälkeen. Hyväksy se painamalla Tab. Ohita se painamalla Escape tai yksinkertaisesti jatkamalla kirjoittamista.
 
 statusbar-go-to = Siirry kohteeseen…
 go-to-placeholder = Hae mapista

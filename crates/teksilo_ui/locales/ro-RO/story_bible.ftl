@@ -109,3 +109,6 @@ name-picker-row = { $name }, { $position } din { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } din { $total }
 name-picker-no-match = Niciun nume nu corespunde acestei căutări.
 name-picker-empty = Biblia poveștii dumneavoastră nu are încă nume. Selectați un nume în text și alegeți Adaugă ca notă sau adăugați o Intrare în biblia poveștii în clasor.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Sugestie: { $name }. Apăsați Tab pentru a accepta.

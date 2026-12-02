@@ -70,3 +70,6 @@ name-picker-row = { $name }, { $position } di { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } di { $total }
 name-picker-no-match = Nessun nome corrisponde alla ricerca.
 name-picker-empty = La tua bibbia narrativa non ha ancora nomi. Seleziona un nome nel testo e scegli Aggiungi come nota, oppure aggiungi una Voce della bibbia narrativa nel raccoglitore.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Suggerimento: { $name }. Premi Tab per accettarlo.

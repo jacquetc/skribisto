@@ -2322,6 +2322,10 @@ settings-punctuation-dialogue = 문단 첫머리에 "- "를 입력하면 대화 
 settings-punctuation-dialogue-hint = 프랑스어, 스페인어, 러시아어처럼 따옴표 대신 줄표로 대화를 표시하는 언어에 사용합니다. 문단 맨 앞에서만 작동합니다.
 settings-punctuation-auto-lists = 문단 첫머리에 "- ", "* ", "1. "를 입력하면 목록 시작
 settings-punctuation-auto-lists-hint = 그 문단이 글머리 기호 목록이나 번호 목록이 됩니다. 대화 줄표가 켜져 있고 해당 언어에 대화 줄표가 있으면 "- "는 대신 대사를 엽니다. 바로 뒤에 Backspace를 누르면 입력한 내용으로 돌아갑니다.
+# A switch on the same page: suggest the rest of a story bible name while it is typed.
+settings-group-name-suggestions = 설정집 이름
+settings-suggest-names = 입력하는 동안 설정집의 이름 제안
+settings-suggest-names-hint = 이름의 나머지 부분이 커서 뒤에 회색으로 표시됩니다. Tab 키를 누르면 받아들입니다. Esc 키를 누르거나 그냥 계속 입력하면 무시됩니다.
 
 statusbar-go-to = 이동…
 go-to-placeholder = 문서 트리 검색

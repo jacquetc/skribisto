@@ -78,3 +78,6 @@ name-picker-row = { $name }, { $position } з { $total }
 name-picker-row-detail = { $name }, { $detail }, { $position } з { $total }
 name-picker-no-match = Жодне ім’я не відповідає цьому пошуку.
 name-picker-empty = У вашому довіднику історії ще немає імен. Виділіть ім’я в тексті й виберіть Додати як нотатку або додайте Запис довідника історії в підшивці.
+# What a screen reader hears when the rest of a story bible name is suggested after
+# the caret: the whole name, and how to take it.
+name-suggestion-announcement = Пропозиція: { $name }. Натисніть Tab, щоб прийняти.
