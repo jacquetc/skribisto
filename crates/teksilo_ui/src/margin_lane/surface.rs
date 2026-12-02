@@ -749,6 +749,9 @@ impl LaneHost {
         // of the same question — the theme's generation.
         let colors = &theme.get().colors;
 
+        // Every row of this pass shares one read of the Work's names, for the
+        // boundary marks of untitled rows.
+        let _names = super::providers::names_pass();
         let mut marks = Vec::new();
         let mut units = Vec::new();
         #[cfg(feature = "debug-traces")]

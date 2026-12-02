@@ -73,6 +73,8 @@ impl Widget for CorkboardTile {
                 vm: self.vm.clone(),
                 item_id: self.card.item_id,
                 title: title_text,
+                stored: self.card.title.clone(),
+                generated: self.card.fallback_label.clone(),
                 root: None,
             }))
             .child(
@@ -395,13 +397,23 @@ pub(super) fn refocus_grid(vm: &CorkboardViewModel, ctx: &mut EventContext) {
 
 /// The card's title, editable in place. Normally a one-line label; a single click on
 /// it (or F2 / the ⋮ menu on the selection) swaps in a focused text field. Enter or
-/// clicking away commits; Esc restores the old name; a blank name is rejected (the
-/// old title stands). Only the card whose id matches the view-model's `editing_item`
-/// is in edit mode, so exactly one edits at a time.
+/// clicking away commits; Esc restores the old name. Only the card whose id matches
+/// the view-model's `editing_item` is in edit mode, so exactly one edits at a time.
+///
+/// The field holds the **stored** title, not the one on the card face: an untitled
+/// scene reads "Scene 3" on its card, and seeding the field with that would store the
+/// generated name on Enter, freezing it against every later move. The generated name
+/// is the field's placeholder instead, and clearing the field leaves the item untitled.
 pub(super) struct InlineTitle {
     pub(super) vm: CorkboardViewModel,
     pub(super) item_id: u64,
+    /// What the card shows: the stored title, or the generated name of an untitled row.
     pub(super) title: String,
+    /// The title as stored, which the field edits.
+    pub(super) stored: String,
+    /// The generated name ("Scene 3", "Chapter 2") of an untitled row, shown as the
+    /// field's placeholder.
+    pub(super) generated: Option<String>,
     pub(super) root: Option<WidgetId>,
 }
 impl std::fmt::Debug for InlineTitle {
@@ -418,16 +430,19 @@ impl Widget for InlineTitle {
         );
         let editing = self.vm.editing_item().get() == Some(self.item_id);
         let id = if editing {
-            // A live buffer seeded with the current title. Enter, or finishing with the
+            // A live buffer seeded with the stored title. Enter, or finishing with the
             // field (`on_commit_fn`), commits it; Esc restores the original so the commit
             // that follows as focus goes back to the grid is a no-op.
-            let buffer = Signal::new(self.title.clone());
-            let original = self.title.clone();
-            let input = TextInput::new(buffer.clone())
+            let buffer = Signal::new(self.stored.clone());
+            let original = self.stored.clone();
+            let mut input = TextInput::new(buffer.clone())
                 // Accessible name: a screen reader announces "Rename item, edit
                 // text, <current title>" instead of a bare "edit text". The
                 // visible title is unchanged (this is a11y-only).
                 .label(tr!(corkboard_rename_field()));
+            if let Some(generated) = self.generated.clone() {
+                input = input.placeholder(lit!(generated));
+            }
             // The node that holds focus: a `TextInput`'s outer node cannot.
             let focus_slot = input.field_id();
             let field = input

@@ -222,10 +222,14 @@ pub(super) fn insert_label(card: &CorkboardCard) -> Option<LocalizedString> {
 /// shows a bare numeral (as an index card does); "Card 3" is the *spoken* form,
 /// because "3, Copyright, Scene" would leave a screen-reader user to infer what
 /// the 3 counts.
+///
+/// The title is the one the card face shows, so an untitled scene is announced by its
+/// generated name ("Scene 2"), not by a blank.
 pub(super) fn card_a11y_name(card: &CorkboardCard, number: Option<usize>) -> String {
+    let (title, _) =
+        crate::models::label_and_badge(&card.title, card.fallback_label.as_deref(), None);
     let mut name = format!(
-        "{}, {}",
-        card.title,
+        "{title}, {}",
         sub_role_badge_label(&card.sub_role).resolve_now()
     );
     if !card.label.is_empty() {
@@ -254,5 +258,31 @@ pub(crate) fn sub_role_badge_label(sub_role: &BinderItemSubRole) -> LocalizedStr
         None => tr!(corkboard_badge_folder()),
         BookEnd => tr!(corkboard_badge_end()),
         Text => tr!(corkboard_badge_text()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An untitled scene's card is announced by the name its face shows, not by a
+    /// leading comma.
+    #[test]
+    fn an_untitled_card_is_announced_by_its_generated_name() {
+        let card = CorkboardCard {
+            sub_role: BinderItemSubRole::Scene,
+            fallback_label: Some("Scene 2".to_string()),
+            ..Default::default()
+        };
+        assert!(
+            card_a11y_name(&card, None).starts_with("Scene 2, "),
+            "{}",
+            card_a11y_name(&card, None)
+        );
+        let titled = CorkboardCard {
+            title: "Rain".to_string(),
+            ..card
+        };
+        assert!(card_a11y_name(&titled, None).starts_with("Rain, "));
     }
 }

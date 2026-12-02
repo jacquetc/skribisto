@@ -202,9 +202,10 @@ impl Widget for OverviewTable {
             // rebuilds constantly and every rebuild destroys and re-creates the open
             // editor: focus leaves it many times during an edit nobody interrupted.
             .on_cell_edit_dismissed(move |_idx, _col_id, _ctx| dismiss_vm.commit_open_edit())
-            // Type-ahead jumps by title. The delegate is handed the row itself, so there
-            // is nothing to resolve and the closure captures nothing.
-            .type_ahead_label(|row: &OverviewRow| row.title.clone())
+            // Type-ahead jumps by the title the cell shows, an untitled scene's "Scene 2"
+            // included. The delegate is handed the row itself, so there is nothing to
+            // resolve and the closure captures nothing.
+            .type_ahead_label(|row: &OverviewRow| row.shown_title())
             // Reorder by drag, exactly as in the outline tree: the source owns the
             // commit, so a drop is one `move_items` call with undo.
             //

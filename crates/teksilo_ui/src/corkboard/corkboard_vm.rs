@@ -625,18 +625,18 @@ impl CorkboardViewModel {
     }
 
     /// Commit an inline rename: write `title` to the item (entity field **and** its
-    /// title `Content` row — one title, two homes) and leave edit mode. A blank or
-    /// *unchanged* title writes nothing — so Enter-with-no-change and the
-    /// Esc→restore→blur cancel path are both quiet no-ops (no stray undo entry).
+    /// title `Content` row — one title, two homes) and leave edit mode. An *unchanged*
+    /// title writes nothing, so Enter-with-no-change and the Esc→restore→blur cancel
+    /// path are both quiet no-ops (no stray undo entry). A cleared title is stored as
+    /// empty: the item is then named by its place ("Scene 3"), as in the binder.
     pub fn rename(&self, _ctx: &mut EventContext, id: u64, title: &str) {
-        let title = title.trim();
         let current = binder_ops::item_dto(&self.inner.app_ctx, id)
             .map(|d| d.title)
             .unwrap_or_default();
-        if !title.is_empty() && title != current {
+        if let Some(title) = crate::binder::inline_rename::title_to_write(false, &current, title) {
             let probe = SingleBinderItem::new(self.inner.app_ctx.clone());
             probe.set_id(Some(id));
-            let _ = probe.set_title(title, self.stack());
+            let _ = probe.set_title(&title, self.stack());
         }
         self.inner.editing_item.set(None);
     }

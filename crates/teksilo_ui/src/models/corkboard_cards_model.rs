@@ -64,12 +64,13 @@ pub struct CorkboardCard {
     pub number: Option<usize>,
     /// What to call this row when it has no title of its own — "Chapter 3", localized.
     /// See `crate::models::label_and_badge` for the rule; `title` stays the writer's own
-    /// string, because that is what renames seed from and what search matches.
+    /// string, because that is what renames seed from. Search matches both.
     pub fallback_label: Option<String>,
 }
 
 /// Whether a card matches the corkboard's text filter — a case-insensitive
-/// substring of the title or the status label. The single predicate both the
+/// substring of the title the card shows (the generated name of an untitled row
+/// included) or the status label. The single predicate both the
 /// real and the mock projection register, so the filter behaves identically and
 /// is unit-testable without a backend.
 pub(crate) fn card_text_matches(card: &CorkboardCard, query: &str) -> bool {
@@ -77,7 +78,9 @@ pub(crate) fn card_text_matches(card: &CorkboardCard, query: &str) -> bool {
     if q.is_empty() {
         return true;
     }
-    card.title.to_lowercase().contains(&q) || card.label.to_lowercase().contains(&q)
+    let (shown, _) =
+        crate::models::label_and_badge(&card.title, card.fallback_label.as_deref(), None);
+    shown.to_lowercase().contains(&q) || card.label.to_lowercase().contains(&q)
 }
 
 #[cfg(test)]
@@ -91,6 +94,23 @@ mod filter_tests {
             title: title.to_string(),
             ..Default::default()
         }
+    }
+
+    /// An untitled scene's card reads "Scene 2", and the filter finds it by that name.
+    #[test]
+    fn the_filter_matches_the_generated_name_of_an_untitled_card() {
+        let untitled = CorkboardCard {
+            fallback_label: Some("Scene 2".to_string()),
+            ..card(1, "")
+        };
+        assert!(card_text_matches(&untitled, "scene 2"));
+        assert!(!card_text_matches(&untitled, "scene 3"));
+        // A titled card is matched by its title, not by a name it does not show.
+        let titled = CorkboardCard {
+            fallback_label: None,
+            ..card(2, "Rain")
+        };
+        assert!(card_text_matches(&titled, "rain"));
     }
 
     /// The projection's search filter (the "free" corkboard search) narrows the

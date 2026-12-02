@@ -118,7 +118,9 @@ pub enum MentionNaming {
 /// the book, and a list ordered by match quality throws it away.
 ///
 /// **Names.** A row carries its target's title, never its owner's, so a backlink list has
-/// to look the documents up. Batched here rather than per row.
+/// to look the documents up. Batched here rather than per row. An untitled document is
+/// named as the binder names it ("Scene 2", "Chapter 3"); only a document with no
+/// generated name (an untitled note) is left blank for the caller's "Untitled".
 ///
 /// Rows whose owner is not in the stream keep their relative order at the end rather than
 /// being dropped: the scan already excludes trashed and deactivated owners, so anything
@@ -129,14 +131,20 @@ pub fn documents_in_manuscript_order(
     work_id: u64,
     mut rows: Vec<MentionRow>,
 ) -> (Vec<MentionRow>, MentionNaming) {
-    let flat = crate::models::binder_stream::ordered_flat_items(ctx, work_id);
+    // The whole stream, trashed rows included, because that is what the generated names
+    // are counted over; the trashed rows themselves are then left out, as before.
+    let all = crate::models::ordered_item_dtos(ctx, work_id);
+    let numbers = crate::models::numbers_for_items(ctx, work_id, &all);
+    let langs = crate::models::work_language_tags(ctx, work_id);
     let mut position: std::collections::HashMap<u64, usize> =
-        std::collections::HashMap::with_capacity(flat.len());
+        std::collections::HashMap::with_capacity(all.len());
     let mut titles: std::collections::HashMap<u64, String> =
-        std::collections::HashMap::with_capacity(flat.len());
-    for (i, (_, it)) in flat.iter().enumerate() {
+        std::collections::HashMap::with_capacity(all.len());
+    for (i, (_, it)) in all.iter().filter(|(_, it)| it.activated).enumerate() {
         position.insert(it.id, i);
-        titles.insert(it.id, it.title.clone());
+        let generated = crate::models::fallback_label_for(it, &numbers, &langs);
+        let (name, _) = crate::models::label_and_badge(&it.title, generated.as_deref(), None);
+        titles.insert(it.id, name);
     }
     rows.sort_by_key(|r| position.get(&r.owner_id).copied().unwrap_or(usize::MAX));
     (rows, MentionNaming::Owner(titles))
@@ -231,8 +239,8 @@ impl Widget for MentionList {
             let unresolved = name.trim().is_empty();
             let missing = match &self.naming {
                 MentionNaming::Target => tr!(cast_unresolved()),
-                // A document with no title of its own is ordinary, not stale: it is what
-                // the binder itself calls an unnamed row, not a pin pointing at nothing.
+                // A document with no name at all, not even a generated one (an untitled
+                // note), is ordinary, not stale: not a pin pointing at nothing.
                 MentionNaming::Owner(_) => tr!(note_details_untitled_document()),
             };
             let label = if unresolved {
@@ -671,5 +679,32 @@ mod tests {
             "a row that is both confirmed and point of view still shows exactly one badge, \
              not two"
         );
+    }
+
+    /// A backlink to an untitled scene names it as the binder does, "Scene 2", not
+    /// "Untitled"; a titled one keeps its title, and the rows come in story order.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_backlink_names_an_untitled_scene_by_its_place() {
+        let project = crate::test_support::RealProject::empty_novel();
+        let (first, _) = project.scenes()[0];
+        let (untitled, _) = project.add_scene_after(first, "");
+        let (titled, _) = project.add_scene_after(untitled, "Rain");
+        let owned_by = |owner_id: u64| MentionRow {
+            owner_id,
+            ..row(9, "Elizabeth", false, "")
+        };
+        let (rows, naming) = documents_in_manuscript_order(
+            &project.app_ctx,
+            project.work_id,
+            vec![owned_by(titled), owned_by(untitled)],
+        );
+        let order: Vec<u64> = rows.iter().map(|r| r.owner_id).collect();
+        assert_eq!(order, vec![untitled, titled]);
+        let MentionNaming::Owner(titles) = naming else {
+            panic!("a backlink list is named by its owners");
+        };
+        assert_eq!(titles.get(&untitled).map(String::as_str), Some("Scene 2"));
+        assert_eq!(titles.get(&titled).map(String::as_str), Some("Rain"));
     }
 }

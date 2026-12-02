@@ -36,6 +36,7 @@
 //! misspelling in the first line of a scene -- the boundary draws over the dot,
 //! because a later group paints last and the division is the more structural fact.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use common::types::EntityId;
@@ -400,7 +401,8 @@ fn mark_id(item: EntityId, ordinal: usize) -> u64 {
     hash
 }
 
-/// This row's title, or a stated absence.
+/// This row's title, the name an untitled row is shown under ("Scene 2", as the
+/// stream's own heading says), or a stated absence.
 ///
 /// Read through the backend rather than from a stream view-model, because a
 /// provider is called for a surface and holds no view-model: the same read the
@@ -412,11 +414,55 @@ fn document_title(ctx: &LaneContext<'_>) -> String {
             .flatten()
             .map(|item| item.title)
             .unwrap_or_default();
-    if title.trim().is_empty() {
-        crate::tr!(margin_lane_boundary_untitled()).resolve_now()
-    } else {
-        title
+    if !title.trim().is_empty() {
+        return title;
     }
+    generated_name(ctx).unwrap_or_else(|| crate::tr!(margin_lane_boundary_untitled()).resolve_now())
+}
+
+thread_local! {
+    /// The names of the lane pass in progress, read at most once per pass.
+    ///
+    /// `None` outside a pass. Inside one, `Some(None)` until a row first needs a
+    /// generated name. A generated name depends on every row before it, so reading
+    /// it costs a walk of the whole Work, and a stream calls this provider once per
+    /// row on every keystroke: one walk per pass rather than one per untitled row.
+    static PASS_NAMES: RefCell<Option<Option<crate::models::NameContext>>> =
+        const { RefCell::new(None) };
+}
+
+/// Holds a lane pass open for [`generated_name`]'s shared read; the pass ends when
+/// this is dropped, so nothing read in it outlives it.
+pub(super) struct NamesPass(());
+
+impl Drop for NamesPass {
+    fn drop(&mut self) {
+        PASS_NAMES.with(|names| *names.borrow_mut() = None);
+    }
+}
+
+/// Open a lane pass: the rows the host maps until the returned guard drops share one
+/// read of the Work's names.
+pub(super) fn names_pass() -> NamesPass {
+    PASS_NAMES.with(|names| *names.borrow_mut() = Some(None));
+    NamesPass(())
+}
+
+/// The generated name of the untitled row `ctx` maps, through the one naming path
+/// ([`crate::models::NameContext`]), or `None` for a row that has none (a note).
+fn generated_name(ctx: &LaneContext<'_>) -> Option<String> {
+    let work_id = ctx.ids.work_id.get()?;
+    let name_in = |names: &crate::models::NameContext| {
+        names
+            .item(ctx.item_id)
+            .and_then(|it| names.generated_name(it))
+    };
+    PASS_NAMES.with(|pass| match pass.borrow_mut().as_mut() {
+        Some(slot) => name_in(
+            slot.get_or_insert_with(|| crate::models::NameContext::read(ctx.app_ctx, work_id)),
+        ),
+        None => name_in(&crate::models::NameContext::read(ctx.app_ctx, work_id)),
+    })
 }
 
 // ── the story-bible subject ──────────────────────────────────────────────────
@@ -547,6 +593,40 @@ fn story_bible() -> LaneProviderSpec {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stream row's boundary names an untitled scene the way the stream's heading
+    /// does, "Scene 2", not "an untitled document"; inside a pass and outside one.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_boundary_names_an_untitled_scene_by_its_place() {
+        let project = crate::test_support::RealProject::empty_novel();
+        let (first, _) = project.scenes()[0];
+        let (untitled, _) = project.add_scene_after(first, "");
+        let (titled, _) = project.add_scene_after(untitled, "Rain");
+        let doc = teksilo::text_document::TextDocument::new();
+        let anchors: Vec<crate::margin_lane::CommentAnchor> = Vec::new();
+        let locate = |_: usize| Some(0.25_f32);
+        let title_of = |item_id: EntityId| {
+            document_title(&LaneContext {
+                kind: crate::format::EditorKind::Prose,
+                app_ctx: &project.app_ctx,
+                ids: &project.ids,
+                surface: LaneSurface::Stream,
+                doc: &doc,
+                item_id,
+                comment_anchors: &anchors,
+                misspellings: &[],
+                color: teksilo::tokens::Color::from_hex("#009E73"),
+                group: 3,
+                locate: &locate,
+            })
+        };
+        assert_eq!(title_of(untitled), "Scene 2");
+        assert_eq!(title_of(titled), "Rain");
+        let _pass = names_pass();
+        assert_eq!(title_of(untitled), "Scene 2");
+        assert_eq!(title_of(titled), "Rain");
+    }
 
     /// **A mark id has to be unique across every document one lane maps.**
     ///
@@ -823,7 +903,6 @@ mod tests {
         use frontend::commands::work_commands;
         use frontend::direct_access::CreateWorkDto;
         use skribisto_model::mentions::DiscoverableEntity;
-        use std::cell::RefCell;
 
         let app_ctx = Rc::new(frontend::AppContext::new());
         let work = work_commands::create_orphan_work(&app_ctx, None, &CreateWorkDto::default())

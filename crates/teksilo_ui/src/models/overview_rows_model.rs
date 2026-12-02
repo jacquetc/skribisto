@@ -128,7 +128,8 @@ pub struct OverviewRow {
     pub number: Option<usize>,
     /// What to call this row when it has no title of its own — "Chapter 3", localized.
     /// See `crate::models::label_and_badge` for the rule; `title` stays the writer's own
-    /// string, because that is what renames seed from and what search matches.
+    /// string, because that is what renames seed from. Search and type-ahead go by
+    /// [`OverviewRow::shown_title`], which is what the Title cell shows.
     pub fallback_label: Option<String>,
     /// Open (unresolved, non-orphaned) comment threads anchored to *this row's own*
     /// Content rows.
@@ -670,12 +671,12 @@ fn shape(
     let mut sieve = TreeRowFilter::new().filter_mode(TreeFilterMode::KeepAncestors);
     if needle.is_some() || !tag_filter.is_empty() || !status_filter.is_empty() {
         sieve = sieve.filter(move |r: &OverviewRow| {
-            // Title and label only: the two things the table actually shows.
-            // Matching on data with no column would keep rows the writer sees no
-            // reason for.
+            // Title and label only: the two things the table actually shows, the
+            // title as the cell shows it. Matching on data with no column would keep
+            // rows the writer sees no reason for.
             let text_ok = needle
                 .as_ref()
-                .is_none_or(|n| row_search::row_matches(n, &[&r.title, &r.label]));
+                .is_none_or(|n| row_search::row_matches(n, &[&r.shown_title(), &r.label]));
             text_ok && r.matches_tags_and_status(&tag_filter, &status_filter)
         });
     }
@@ -690,6 +691,12 @@ fn shape(
 }
 
 impl OverviewRow {
+    /// The title as the Title cell shows it: the writer's own, or the generated name of
+    /// an untitled row ("Scene 2").
+    pub(crate) fn shown_title(&self) -> String {
+        crate::models::label_and_badge(&self.title, self.fallback_label.as_deref(), None).0
+    }
+
     pub(crate) fn matches_tags_and_status(&self, tags: &[u64], statuses: &[u64]) -> bool {
         let tag_ok = tags.is_empty() || self.tags.iter().any(|tag| tags.contains(tag));
         // Zero is the filter's "unset" option, including a rung that no longer resolves.
@@ -1833,6 +1840,37 @@ mod tests {
             vec![0, 1, 1, 0],
             "chapter, its 2 scenes, flat chapter"
         );
+    }
+
+    // ── search: what the Title cell shows ───────────────────────────────────
+
+    /// An untitled scene's cell reads "Scene 2"; the search finds it by that name, and
+    /// the type-ahead jumps by the same string.
+    #[test]
+    fn an_untitled_row_is_searched_by_its_generated_name() {
+        let untitled = OverviewRow {
+            item_id: 1,
+            fallback_label: Some("Scene 2".into()),
+            ..Default::default()
+        };
+        let titled = OverviewRow {
+            item_id: 2,
+            title: "Rain".into(),
+            ..Default::default()
+        };
+        assert_eq!(untitled.shown_title(), "Scene 2");
+        assert_eq!(titled.shown_title(), "Rain");
+        let rows = vec![
+            TreeRow::new(common::uid::fixture_uid(1), untitled, 0),
+            TreeRow::new(common::uid::fixture_uid(2), titled, 0),
+        ];
+        let filters = OverviewFilters::new();
+        filters.query.set("scene 2".to_string());
+        let found: Vec<u64> = shape(rows, &filters)
+            .into_iter()
+            .map(|r| r.item.item_id)
+            .collect();
+        assert_eq!(found, vec![1]);
     }
 
     // ── status: the filter ───────────────────────────────────────────────────

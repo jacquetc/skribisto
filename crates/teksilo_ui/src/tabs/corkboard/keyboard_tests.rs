@@ -130,14 +130,23 @@ fn mount(app_ctx: &Rc<AppContext>, vm: &CorkboardViewModel) -> Mounted {
 /// A board of `scenes` + 1 scene cards, under a real project's chapter.
 #[cfg(not(feature = "mocks"))]
 fn board_of(scenes: usize) -> Board {
+    let titles: Vec<String> = (0..scenes).map(|n| format!("Scene {n}")).collect();
+    let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+    board_with(&titles)
+}
+
+/// A board of the novel's first scene, then one scene per title, under a real
+/// project's chapter.
+#[cfg(not(feature = "mocks"))]
+fn board_with(titles: &[&str]) -> Board {
     use frontend::commands::binder_item_commands::get_binder_item;
     use frontend::common::entities::{BinderItemRole, BinderItemSubRole};
 
     let project = crate::test_support::RealProject::empty_novel();
     let (first, _) = project.scenes()[0];
     let mut last = first;
-    for n in 0..scenes {
-        last = project.add_scene_after(last, &format!("Scene {n}")).0;
+    for title in titles {
+        last = project.add_scene_after(last, title).0;
     }
     let chapter =
         crate::models::binder_stream::ordered_binder_items(&project.app_ctx, project.work_id)
@@ -619,4 +628,44 @@ mod synopsis {
             );
         });
     }
+}
+
+/// The stored title of the card at `index`.
+#[cfg(not(feature = "mocks"))]
+fn stored_title(board: &Board, index: usize) -> String {
+    let id = board.vm.ordered_cards()[index].item_id;
+    crate::shared::binder_ops::item_dto(&board.vm.app_ctx(), id)
+        .map(|d| d.title)
+        .expect("the card's item exists")
+}
+
+/// An untitled scene's card reads "Scene 2", and renaming it opens on the stored
+/// title, which is empty: Enter with no change used to store the generated name, so
+/// the scene stopped following its place in the chapter.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn confirming_an_untitled_scene_keeps_it_untitled() {
+    let mut board = board_with(&["", "Rain"]);
+    assert_eq!(
+        board.vm.ordered_cards()[1].fallback_label.as_deref(),
+        Some("Scene 2")
+    );
+    board.on_card(1);
+    board.press(Key::F2, Modifiers::NONE);
+    board.press(Key::Enter, Modifiers::NONE);
+    assert_eq!(board.vm.editing_item().get(), None, "Enter did not commit");
+    assert_eq!(stored_title(&board, 1), "", "the generated name was stored");
+}
+
+/// Clearing a titled card's name leaves the item untitled, named by its place.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn clearing_a_card_title_stores_it_empty() {
+    let mut board = board_with(&["Rain"]);
+    board.on_card(1);
+    board.press(Key::F2, Modifiers::NONE);
+    board.press(Key::A, Modifiers::CTRL);
+    board.press(Key::Backspace, Modifiers::NONE);
+    board.press(Key::Enter, Modifiers::NONE);
+    assert_eq!(stored_title(&board, 1), "", "a cleared title was refused");
 }
