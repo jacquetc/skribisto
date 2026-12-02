@@ -290,6 +290,41 @@ impl CorkboardViewModel {
         self.enter(folder_id);
     }
 
+    /// What each crumb of the breadcrumb reads, root first: the trail's titles, the
+    /// last one live from the container. An untitled chapter, part or book reads as it
+    /// does in the binder ("Chapter 3"), not as a blank crumb; the numbering is read
+    /// once, and only when a crumb is untitled.
+    pub fn crumb_names(&self) -> Vec<String> {
+        let trail = self.inner.trail.get();
+        let live = self.inner.container_probe.title().get();
+        let last = trail.len().saturating_sub(1);
+        let mut names: Vec<String> = trail
+            .iter()
+            .enumerate()
+            .map(|(i, (_, title))| {
+                if i == last && !live.is_empty() {
+                    live.clone()
+                } else {
+                    title.clone()
+                }
+            })
+            .collect();
+        if names.iter().any(|n| n.trim().is_empty())
+            && let Some(work_id) = self.inner.ids.work_id.get()
+        {
+            let context = crate::models::NameContext::read(&self.inner.app_ctx, work_id);
+            for (name, (id, _)) in names.iter_mut().zip(trail.iter()) {
+                if name.trim().is_empty()
+                    && let Some(generated) =
+                        context.item(*id).and_then(|it| context.generated_name(it))
+                {
+                    *name = generated;
+                }
+            }
+        }
+        names
+    }
+
     // ── Persisted board navigation ───────────────────────────────────────────
 
     /// The drilled-into trail as store ids, root-first and root-inclusive — what
@@ -1386,15 +1421,18 @@ mod tests {
     fn vm() -> CorkboardViewModel {
         // An empty AppContext: the model/probe reads find nothing (graceful) — the
         // navigation logic under test manipulates only signals.
-        let ctx = Rc::new(AppContext::new());
-        let ids = AppIds::new();
+        vm_on(Rc::new(AppContext::new()), AppIds::new(), 100)
+    }
+
+    /// A board on `container` of the store behind `ctx`.
+    fn vm_on(ctx: Rc<AppContext>, ids: AppIds, container: u64) -> CorkboardViewModel {
         let docs = OpenDocsStore::new(ctx.clone());
         let tags = crate::tags::TagsViewModel::detached(ctx.clone(), ids.clone());
         CorkboardViewModel::new(
             ctx,
             ids,
             docs,
-            100,
+            container,
             Signal::new(true),
             Signal::new(200.0),
             Signal::new(true),
@@ -1407,6 +1445,42 @@ mod tests {
             FormatViewModel::detached(),
             tags,
         )
+    }
+
+    /// Drilled into an untitled chapter, the breadcrumb names it as the binder does,
+    /// not with a blank crumb.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn an_untitled_chapter_crumb_reads_its_generated_name() {
+        use frontend::commands::binder_item_commands;
+        use frontend::common::entities::{BinderItemRole, BinderItemSubRole};
+        let project = crate::test_support::RealProject::empty_novel();
+        let ctx = project.app_ctx.clone();
+        let items = crate::models::binder_stream::ordered_flat_items(&ctx, project.work_id);
+        let folder = |sub: BinderItemSubRole| {
+            items
+                .iter()
+                .find(|(_, it)| it.role == BinderItemRole::Folder && it.sub_role == sub)
+                .map(|(_, it)| it.clone())
+                .expect("the empty novel has this folder")
+        };
+        let (book, mut chapter) = (
+            folder(BinderItemSubRole::Book),
+            folder(BinderItemSubRole::ChapterScene),
+        );
+        chapter.title = String::new();
+        binder_item_commands::update_binder_item(&ctx, None, &chapter.clone().into()).unwrap();
+        let names = crate::models::NameContext::read(&ctx, project.work_id);
+        let generated = names
+            .item(chapter.id)
+            .and_then(|it| names.generated_name(it))
+            .expect("an untitled chapter has a name");
+
+        let vm = vm_on(ctx.clone(), project.ids.clone(), book.id);
+        vm.drill_into(chapter.id, String::new());
+        let crumbs = vm.crumb_names();
+        assert_eq!(crumbs.last(), Some(&generated), "{crumbs:?}");
+        assert!(crumbs.iter().all(|c| !c.trim().is_empty()), "{crumbs:?}");
     }
 
     #[test]

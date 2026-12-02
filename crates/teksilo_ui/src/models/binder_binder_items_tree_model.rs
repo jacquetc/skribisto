@@ -554,7 +554,9 @@ impl BinderBinderItemsTreeModel {
     /// parenthood is positional — so this is the only place the question can be
     /// answered cheaply.
     ///
-    /// Untitled ancestors are skipped rather than rendered blank: a crumb of
+    /// Each ancestor reads as its row does: an untitled chapter by its generated name
+    /// ("Chapter 3"), the name the row above it in the tree shows. One with no name at
+    /// all (an untitled note folder) is skipped rather than rendered blank: a crumb of
     /// empty strings reads as a broken path.
     pub fn ancestor_titles(&self, key: &BinderTreeKey) -> Vec<String> {
         let mut out = Vec::new();
@@ -567,10 +569,14 @@ impl BinderBinderItemsTreeModel {
                 break;
             }
             guard += 1;
-            if let Some((_, title)) = self.node_of(&k)
-                && !title.is_empty()
+            if let Some(name) = self
+                .slice
+                .with_key(&k, |n| {
+                    super::label_and_badge(&n.title, n.fallback_label.as_deref(), None).0
+                })
+                .filter(|name| !name.trim().is_empty())
             {
-                out.push(title);
+                out.push(name);
             }
             cursor = self.slice.parent_of(&k);
         }
@@ -1779,6 +1785,28 @@ mod scene_label_tests {
             1,
             "a flat chapter's second scene row reads 'Scene 3', and only it"
         );
+    }
+
+    /// The outline card's breadcrumb names an untitled chapter as its row does, rather
+    /// than leaving it out of the path.
+    #[test]
+    fn the_breadcrumb_names_an_untitled_chapter() {
+        let (fx, work) = fixture();
+        let chapter = fx.item(
+            fx.manuscript,
+            -1,
+            "",
+            BinderItemRole::Folder,
+            BinderItemSubRole::ChapterScene,
+            0,
+        );
+        let scene = fx.scene(fx.manuscript, -1, "Dawn", 1);
+
+        let m = BinderBinderItemsTreeModel::new(fx.ctx.clone(), Signal::new(Some(work)), filters());
+        let chapter_name = label(&m, chapter).expect("an untitled chapter has a name");
+        let key = m.key_for_item(scene).expect("loaded");
+        let crumbs = m.ancestor_titles(&key);
+        assert_eq!(crumbs.last(), Some(&chapter_name), "{crumbs:?}");
     }
 
     /// Inserting a scene above renames the untitled scenes after it, and trashing it gives

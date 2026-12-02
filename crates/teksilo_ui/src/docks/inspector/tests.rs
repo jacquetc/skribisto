@@ -569,3 +569,135 @@ fn the_goal_box_is_announced_by_name() {
         .collect();
     assert_eq!(names, vec![tr!(inspector_goal()).resolve_now()]);
 }
+
+/// Add a row to `binder_id` at `index`, at `indent`, returning its id.
+#[cfg(not(feature = "mocks"))]
+fn add_row(
+    ctx: &Rc<AppContext>,
+    binder_id: u64,
+    index: i32,
+    title: &str,
+    role: BinderItemRole,
+    sub_role: BinderItemSubRole,
+    indent: i64,
+) -> u64 {
+    binder_item_commands::create_binder_item(
+        ctx,
+        None,
+        &CreateBinderItemDto {
+            status: None,
+            title: title.into(),
+            role,
+            sub_role,
+            indent: indent as _,
+            activated: true,
+            is_exportable: true,
+            ..Default::default()
+        },
+        binder_id,
+        index,
+    )
+    .unwrap()
+    .id
+}
+
+/// **The header follows the binder when the manuscript is renumbered.** An untitled
+/// scene is named by its place in its chapter (after a flat chapter, whose own prose is
+/// its first scene, the first scene row is "Scene 2"); a scene inserted above it makes
+/// it "Scene 3" in the binder and on its tab, and the header used to go on saying "Scene
+/// 2": nothing about the focused item itself had changed, so nothing rebuilt the panel.
+/// A numbered chapter's badge went stale the same way.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn the_header_follows_a_renumbering_above_the_item() {
+    let ctx = Rc::new(AppContext::new());
+    let (work_id, chapter) = work_with_item(&ctx, BinderItemSubRole::ChapterScene);
+    let mut work = work_commands::get_work(&ctx, &work_id).unwrap().unwrap();
+    work.number_chapters = true;
+    work.dict_language = vec!["en".into()];
+    work_commands::update_work(&ctx, None, &work.into()).unwrap();
+    let binder = binder_of(&ctx, work_id);
+    let scene = add_row(
+        &ctx,
+        binder,
+        1,
+        "",
+        BinderItemRole::Item,
+        BinderItemSubRole::Scene,
+        1,
+    );
+
+    let focus = Signal::new(Some(scene));
+    let mut tree = crate::test_support::tree_with_events(&ctx);
+    let inspector = panel(&ctx, work_id, focus.clone());
+    let header = inspector.header.clone();
+    tree.add_boxed(Box::new(inspector));
+    tree.layout(SizeProposal::exact(SLOT_W, 4000.0));
+    let shown = || {
+        header
+            .shown
+            .borrow()
+            .clone()
+            .map(|(_, name, badge)| (name, badge))
+    };
+    assert_eq!(shown(), Some(("Scene 2".to_string(), None)));
+
+    // Another scene, above it in the same chapter. The store says so with a
+    // `BinderItem(Created)`, which reaches the panel as `restructured`.
+    add_row(
+        &ctx,
+        binder,
+        1,
+        "",
+        BinderItemRole::Item,
+        BinderItemSubRole::Scene,
+        1,
+    );
+    header.restructured();
+    tree.layout(SizeProposal::exact(SLOT_W, 4000.0));
+    assert_eq!(shown(), Some(("Scene 3".to_string(), None)));
+
+    // A titled, numbered chapter keeps its title and shows its new number.
+    focus.set(Some(chapter));
+    tree.layout(SizeProposal::exact(SLOT_W, 4000.0));
+    assert_eq!(shown(), Some(("A row".to_string(), Some(1))));
+    add_row(
+        &ctx,
+        binder,
+        0,
+        "Prologue",
+        BinderItemRole::Folder,
+        BinderItemSubRole::ChapterScene,
+        0,
+    );
+    header.restructured();
+    tree.layout(SizeProposal::exact(SLOT_W, 4000.0));
+    assert_eq!(shown(), Some(("A row".to_string(), Some(2))));
+}
+
+/// A Book is born untitled, and its chip in a Books section (and its row in the picker)
+/// read nothing at all: it is named as the binder names it.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn an_untitled_book_is_offered_by_its_generated_name() {
+    let ctx = Rc::new(AppContext::new());
+    let (work_id, _scene) = work_with_item(&ctx, BinderItemSubRole::Scene);
+    let mut work = work_commands::get_work(&ctx, &work_id).unwrap().unwrap();
+    work.number_chapters = true;
+    work.dict_language = vec!["en".into()];
+    work_commands::update_work(&ctx, None, &work.into()).unwrap();
+    let book = add_book(&ctx, binder_of(&ctx, work_id), "");
+    let ids = crate::app_ids::AppIds::new();
+    ids.work_id.set(Some(work_id));
+
+    let names = crate::models::NameContext::read(&ctx, work_id);
+    let generated = names
+        .item(book)
+        .and_then(|it| names.generated_name(it))
+        .expect("an untitled Book has a name");
+    assert!(!generated.trim().is_empty());
+
+    let books = super::live_books(&ctx, &ids);
+    let offered: Vec<(u64, &str)> = books.iter().map(|b| (b.id, b.title.as_str())).collect();
+    assert_eq!(offered, [(book, generated.as_str())]);
+}

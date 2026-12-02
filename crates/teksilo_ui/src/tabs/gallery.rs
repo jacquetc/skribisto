@@ -756,7 +756,13 @@ impl Widget for GalleryGrid {
                         menu.separator(),
                         row,
                         menu_resources.clone(),
-                        DetachFrom::Items(vec![AttachedItem { id: item_id, title }]),
+                        DetachFrom::Items(vec![AttachedItem {
+                            id: item_id,
+                            title,
+                            // A gallery shows notes and their folders, which have no
+                            // generated name.
+                            generated: None,
+                        }]),
                     );
                 }
                 Some(Box::new(menu) as Box<dyn Widget>)

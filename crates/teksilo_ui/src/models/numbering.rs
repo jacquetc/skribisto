@@ -227,6 +227,39 @@ fn fallback_label_in(
     })
 }
 
+/// What a row **out of the stream** is called when it has no title: one deleted since a
+/// version recorded it, or a row only a version still holds. The bare word of its type
+/// ("Scene", "Chapter", "Part"), in `langs`, exactly as a trashed row is named; `None` for
+/// a titled row and for a type with no generated name (a note).
+///
+/// Never a number. An ordinal is a place among the rows the manuscript has now, and this
+/// row has none: "Scene 3" would name whichever scene is third today, not this one.
+pub fn out_of_stream_name(
+    sub_role: &BinderItemSubRole,
+    title: &str,
+    langs: &[String],
+) -> Option<String> {
+    let it = BinderItemDto {
+        title: title.to_string(),
+        sub_role: sub_role.clone(),
+        ..Default::default()
+    };
+    fallback_label_for(&it, &WorkNumbers::default(), langs)
+}
+
+/// What **one** item is called on screen: its title, or for an untitled one the name the
+/// binder shows it under ("Scene 2", "Chapter 3"). `None` for an untitled item with no
+/// generated name (a note), which the caller words as it words one elsewhere.
+///
+/// For a caller naming a single item now and then (a header, a status line). A titled
+/// item costs nothing; an untitled one reads the whole Work's numbering, once.
+pub fn shown_name(ctx: &AppContext, work_id: Option<u64>, it: &BinderItemDto) -> Option<String> {
+    if !it.title.trim().is_empty() {
+        return Some(it.title.clone());
+    }
+    NameContext::read(ctx, work_id?).generated_name(it)
+}
+
 /// The Work's own language tags, for [`fallback_label_for`]'s per-row resolution.
 pub fn work_language_tags(ctx: &AppContext, work_id: u64) -> Vec<String> {
     work_commands::get_work(ctx, &work_id)
@@ -487,6 +520,26 @@ mod tests {
             fallback_label_for(&it, &WorkNumbers::default(), &["it".into()]).as_deref(),
             Some("Scena")
         );
+    }
+
+    /// A row out of the stream is named by its bare word, never by a number, and in the
+    /// language given; a titled row and a note have no such name.
+    #[test]
+    fn a_row_out_of_the_stream_is_named_by_its_bare_word() {
+        let en = ["en".to_string()];
+        assert_eq!(
+            out_of_stream_name(&BinderItemSubRole::Scene, "", &en).as_deref(),
+            Some("Scene")
+        );
+        assert_eq!(
+            out_of_stream_name(&BinderItemSubRole::ChapterScene, " ", &["fr".into()]).as_deref(),
+            Some("Chapitre")
+        );
+        assert_eq!(
+            out_of_stream_name(&BinderItemSubRole::Scene, "Rain", &en),
+            None
+        );
+        assert_eq!(out_of_stream_name(&BinderItemSubRole::Note, "", &en), None);
     }
 
     /// A note has no generated name, so it stays blank rather than acquiring a label like

@@ -48,16 +48,24 @@ pub const NAMED_ITEMS: usize = 3;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AttachedItem {
     pub id: u64,
+    /// The item's stored title, empty when the writer never named it.
     pub title: String,
+    /// The name an untitled item is shown under everywhere else ("Scene 2",
+    /// "Chapter 3"), from [`crate::models::NameContext`]. `None` for a titled item and
+    /// for one with no generated name (a note).
+    pub generated: Option<String>,
 }
 
 impl AttachedItem {
-    /// The item's title, or "Untitled" for one the writer never named.
+    /// The item's title; for one the writer never named, the name the binder shows it
+    /// under, or "Untitled" when it has none.
     pub fn label(&self) -> String {
-        if self.title.trim().is_empty() {
-            tr!(untitled()).resolve_now()
-        } else {
-            self.title.clone()
+        if !self.title.trim().is_empty() {
+            return self.title.clone();
+        }
+        match &self.generated {
+            Some(name) => name.clone(),
+            None => tr!(untitled()).resolve_now(),
         }
     }
 }

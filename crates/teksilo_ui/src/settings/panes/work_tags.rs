@@ -767,19 +767,31 @@ fn folder_options(app_ctx: &frontend::AppContext, ids: &crate::app_ids::AppIds) 
     let Some(work_id) = ids.work_id.get() else {
         return out;
     };
-    for (_, it) in crate::models::binder_stream::ordered_flat_items(app_ctx, work_id) {
-        if it.role == BinderItemRole::Folder {
-            out.push(PickOption {
-                id: Some(it.id),
-                // An untitled folder is ordinary, not an edge case: a picker row
-                // reading nothing at all is unpickable.
-                label: if it.title.trim().is_empty() {
-                    tr!(settings_tags_creates_in_untitled()).resolve_now()
-                } else {
-                    it.title.clone()
-                },
-            });
-        }
+    let folders: Vec<_> = crate::models::binder_stream::ordered_flat_items(app_ctx, work_id)
+        .into_iter()
+        .map(|(_, it)| it)
+        .filter(|it| it.role == BinderItemRole::Folder)
+        .collect();
+    // An untitled chapter, part or book folder is named as the binder names it
+    // ("Chapter 3"); the numbering is read once, and only when one is untitled.
+    let names = folders
+        .iter()
+        .any(|it| it.title.trim().is_empty())
+        .then(|| crate::models::NameContext::read(app_ctx, work_id));
+    for it in folders {
+        let generated = names.as_ref().and_then(|n| n.generated_name(&it));
+        out.push(PickOption {
+            id: Some(it.id),
+            // An untitled folder is ordinary, not an edge case: a picker row
+            // reading nothing at all is unpickable.
+            label: if !it.title.trim().is_empty() {
+                it.title.clone()
+            } else if let Some(name) = generated {
+                name
+            } else {
+                tr!(settings_tags_creates_in_untitled()).resolve_now()
+            },
+        });
     }
     out
 }
@@ -838,8 +850,12 @@ fn trashed_destination(
     if item.activated {
         return None;
     }
+    // A trashed folder is out of the stream: an untitled chapter there is "Chapter",
+    // as the trash names it, never a number it no longer has. In the row's own
+    // language when it has one, else the interface's.
     let name = if item.title.trim().is_empty() {
-        tr!(settings_tags_creates_in_untitled()).resolve_now()
+        crate::models::out_of_stream_name(&item.sub_role, &item.title, &item.dict_language)
+            .unwrap_or_else(|| tr!(settings_tags_creates_in_untitled()).resolve_now())
     } else {
         item.title.clone()
     };
@@ -1022,6 +1038,72 @@ mod tests {
             1,
             "the Settings panel itself was rebuilt: the pane's filter query and its \
              filtered model went with it"
+        );
+    }
+
+    /// An untitled chapter folder is offered under the name the binder shows for it,
+    /// not as an untitled folder; an untitled plain folder still is one.
+    #[test]
+    fn an_untitled_chapter_folder_is_offered_by_its_generated_name() {
+        use frontend::commands::{binder_commands, binder_item_commands, work_commands};
+        use frontend::common::entities::BinderItemSubRole;
+        use frontend::direct_access::{CreateBinderDto, CreateBinderItemDto, CreateWorkDto};
+
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let work = work_commands::create_orphan_work(
+            &app_ctx,
+            None,
+            &CreateWorkDto {
+                number_chapters: true,
+                dict_language: vec!["en".into()],
+                ..Default::default()
+            },
+        )
+        .expect("create work");
+        let binder = binder_commands::create_binder(
+            &app_ctx,
+            None,
+            &CreateBinderDto {
+                name: "Manuscript".into(),
+                activated: true,
+                ..Default::default()
+            },
+            work.id,
+            -1,
+        )
+        .expect("create binder");
+        for sub_role in [BinderItemSubRole::ChapterScene, BinderItemSubRole::None] {
+            binder_item_commands::create_binder_item(
+                &app_ctx,
+                None,
+                &CreateBinderItemDto {
+                    status: None,
+                    title: String::new(),
+                    role: BinderItemRole::Folder,
+                    sub_role,
+                    activated: true,
+                    is_exportable: true,
+                    ..Default::default()
+                },
+                binder.id,
+                -1,
+            )
+            .expect("create folder");
+        }
+        let ids = crate::app_ids::AppIds::new();
+        ids.work_id.set(Some(work.id));
+
+        let labels: Vec<String> = folder_options(&app_ctx, &ids)
+            .into_iter()
+            .skip(1)
+            .map(|o| o.label)
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "Chapter 1".to_string(),
+                tr!(settings_tags_creates_in_untitled()).resolve_now()
+            ]
         );
     }
 

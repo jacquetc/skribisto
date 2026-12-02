@@ -88,6 +88,11 @@ pub struct DistractionFreeSurfaceViewModel {
     /// **rename** made from inside the mode (a ChapterScene's own title field is
     /// right there on the page).
     item: SingleBinderItem,
+    /// What the strip calls the item: its title, or the name an untitled one goes by
+    /// everywhere else ("Scene 2"). Re-read whenever [`Self::item`] changes. See
+    /// [`Self::refresh_name`].
+    name: Signal<String>,
+    app_ctx: Rc<frontend::AppContext>,
     /// Whether the item currently on the surface is one of the three that render
     /// the dual-pane writing editor — see `tabs::renders_prose`.
     ///
@@ -127,7 +132,9 @@ impl DistractionFreeSurfaceViewModel {
             go_to,
             ids,
             deps: Rc::new(RefCell::new(None)),
-            item: SingleBinderItem::new(app_ctx),
+            item: SingleBinderItem::new(app_ctx.clone()),
+            name: Signal::new(String::new()),
+            app_ctx,
             synopsis_capable: Signal::new(false),
             // Seeded transparent, not black: before `attach` there is no library
             // to ask, and the surface is not on screen either — but a black seed
@@ -194,11 +201,30 @@ impl DistractionFreeSurfaceViewModel {
         // Point the strip's name — and its synopsis toggle's enabled state — at
         // this document.
         self.item.set_id(Some(item_id));
+        self.refresh_name();
         self.synopsis_capable.set(tab.renders_prose());
         if let Some(state) = editors.view_state_of(item_id) {
             tab.seed_remembered_view_state(state);
         }
         Some((tab, self.ids.stack_id.get()))
+    }
+
+    /// Name the item on the surface in the strip: its title, or for an untitled scene
+    /// or chapter the name it goes by on its tab and in the binder, never a blank. An
+    /// untitled note reads "Untitled", as its tab does.
+    ///
+    /// Read when the surface opens a document and when the item itself changes. The
+    /// manuscript is not restructured from inside the mode, so its place cannot change
+    /// under it there.
+    pub(crate) fn refresh_name(&self) {
+        let name = match self.item.dto() {
+            Some(it) => crate::models::shown_name(&self.app_ctx, self.ids.work_id.get(), &it)
+                .unwrap_or_else(|| crate::tr!(untitled()).resolve_now()),
+            None => String::new(),
+        };
+        if self.name.get() != name {
+            self.name.set(name);
+        }
     }
 
     /// Hand the surface's position back to the pane underneath, on the way out.
@@ -230,6 +256,10 @@ impl DistractionFreeSurfaceViewModel {
     /// until they navigated to another scene.
     pub fn wire(&self, ctx: &mut teksilo::prelude::BuildContext) {
         self.item.wire(ctx);
+        {
+            let me = self.clone();
+            ctx.effect(&self.item.dto_signal(), move |_| me.refresh_name());
+        }
         self.sync_band_color();
         self.sync_page();
         if let Some((theme_id, library)) = self.theme_signals() {
@@ -311,7 +341,7 @@ impl DistractionFreeSurfaceViewModel {
         Some(FocusStrip::new(
             self.go_to.clone(),
             Some((d.settings.clone(), d.themes.clone())),
-            self.item.title(),
+            self.name.clone(),
             d.stats.clone(),
             d.session_vm.clone(),
             d.has_work.clone(),
@@ -374,6 +404,77 @@ mod tests {
             GoToViewModel::new(app_ctx.clone(), AppIds::new()),
             AppIds::new(),
         )
+    }
+
+    /// The strip names an untitled scene as its tab does ("Scene 2"), not with a blank.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn the_strip_names_an_untitled_scene_by_its_place() {
+        use frontend::commands::{binder_commands, binder_item_commands, work_commands};
+        use frontend::common::entities::{BinderItemRole, BinderItemSubRole};
+        use frontend::direct_access::{CreateBinderDto, CreateBinderItemDto, CreateWorkDto};
+
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let work = work_commands::create_orphan_work(
+            &app_ctx,
+            None,
+            &CreateWorkDto {
+                dict_language: vec!["en".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let binder = binder_commands::create_binder(
+            &app_ctx,
+            None,
+            &CreateBinderDto {
+                name: "Manuscript".into(),
+                activated: true,
+                ..Default::default()
+            },
+            work.id,
+            0,
+        )
+        .unwrap();
+        let row = |title: &str, role, sub_role, indent| {
+            binder_item_commands::create_binder_item(
+                &app_ctx,
+                None,
+                &CreateBinderItemDto {
+                    status: None,
+                    title: title.into(),
+                    role,
+                    sub_role,
+                    indent,
+                    activated: true,
+                    is_exportable: true,
+                    ..Default::default()
+                },
+                binder.id,
+                -1,
+            )
+            .unwrap()
+            .id
+        };
+        row(
+            "",
+            BinderItemRole::Folder,
+            BinderItemSubRole::ChapterScene,
+            0,
+        );
+        row("Dawn", BinderItemRole::Item, BinderItemSubRole::Scene, 1);
+        let scene = row("", BinderItemRole::Item, BinderItemSubRole::Scene, 1);
+        let ids = AppIds::new();
+        ids.work_id.set(Some(work.id));
+        let vm = DistractionFreeSurfaceViewModel::new(
+            app_ctx.clone(),
+            FocusViewModel::new(),
+            GoToViewModel::new(app_ctx.clone(), ids.clone()),
+            ids,
+        );
+        vm.item.set_id(Some(scene));
+        vm.refresh_name();
+        assert_eq!(vm.name.get(), "Scene 2");
     }
 
     #[test]

@@ -214,6 +214,60 @@ fn a_deleted_row_keeps_the_name_it_had_when_it_existed() {
     assert_eq!(got[0].0, "Cut opening");
 }
 
+/// A removed row with the title it was recorded with, and its type.
+fn removed(n: u128, title: &str, sub_role: BinderItemSubRole) -> RowChange {
+    RowChange {
+        uid: uid(n),
+        title: title.to_string(),
+        kind: ChangeKind::Removed,
+        source: None,
+        gone: Some(GoneRow {
+            role: BinderItemRole::Item,
+            sub_role,
+            title: title.to_string(),
+            sub_title: String::new(),
+            indent: 0,
+            is_exportable: true,
+            prose: Vec::new(),
+            from: VersionRef {
+                path: PathBuf::from("/nonexistent"),
+                taken_at: chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+                source: SourceKind::Backup,
+            },
+        }),
+    }
+}
+
+/// **The defect.** A deleted scene the writer never named listed as a blank line. It
+/// is called what a trashed one is, the bare word of its type in its language, never a
+/// number (it has no place in the manuscript any more); a note, which has no such word,
+/// is "Untitled". The title that would bring it back stays empty, so nothing generated
+/// is ever stored.
+#[test]
+fn an_untitled_removed_row_is_named_by_its_type() {
+    let mut rows = vec![
+        removed(1, "", BinderItemSubRole::Scene),
+        removed(2, "", BinderItemSubRole::ChapterScene),
+        removed(3, "", BinderItemSubRole::Note),
+        removed(4, "Cut opening", BinderItemSubRole::Scene),
+    ];
+    let french = LanguageTag::parse("fr").expect("a valid tag");
+    name_untitled_removed(&mut rows, |u| (u == uid(2)).then(|| french.clone()));
+
+    let names: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
+    let untitled = crate::tr!(untitled()).resolve_now();
+    assert_eq!(names[0], "Scene");
+    assert_eq!(names[1], "Chapitre", "in the row's language");
+    assert_eq!(names[2], untitled);
+    assert_eq!(names[3], "Cut opening");
+    assert!(
+        rows.iter()
+            .take(3)
+            .all(|r| r.gone.as_ref().is_some_and(|g| g.title.is_empty())),
+        "the recorded title is what brings the row back"
+    );
+}
+
 // ── the view-model's own state ──────────────────────────────────────────
 
 #[test]

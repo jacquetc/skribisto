@@ -619,7 +619,7 @@ fn container_header(vm: &StreamViewModel) -> impl Widget {
     HStack::new()
         .child(
             TextWidget::new(lit!(""))
-                .text(vm.container_title())
+                .text(vm.container_name())
                 .style(TextStyleRole::BodyBold)
                 // On the page, above the rows.
                 .color(crate::shared::page::INK)

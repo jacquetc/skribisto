@@ -286,15 +286,11 @@ fn report_flush_failures(c: &mut EventContext, editors: &EditorsViewModel, work_
     let Some(first) = failures.first() else {
         return;
     };
+    // Each document by the name its tab shows: an untitled scene is "Scene 2" there,
+    // not "Untitled".
     let titles = failures
         .iter()
-        .map(|f| {
-            if f.title.trim().is_empty() {
-                tr!(untitled()).resolve_now()
-            } else {
-                f.title.clone()
-            }
-        })
+        .map(|f| editors.caption_text(f.item_id, &f.title))
         .collect::<Vec<_>>()
         .join(", ");
     c.show_toast(

@@ -287,6 +287,18 @@ mod captions {
         );
     }
 
+    /// A sentence naming a document (the toast after a save that could not include it)
+    /// names an untitled scene as its tab does, not "Untitled".
+    #[test]
+    fn a_document_is_named_in_a_sentence_as_its_tab_names_it() {
+        let vm = editors();
+        let binder = seed_work(&vm);
+        seed_item(&vm, binder, "", BinderItemSubRole::ChapterScene, -1);
+        let scene = seed_item(&vm, binder, "", BinderItemSubRole::Scene, -1);
+        assert_eq!(vm.caption_text(scene, ""), "Scene 2");
+        assert_eq!(vm.caption_text(scene, "Rain"), "Rain");
+    }
+
     /// **Inserting a scene above renames the open tab**, exactly as a chapter does: the
     /// open scene is not touched, only its place in the chapter changes.
     #[test]

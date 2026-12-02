@@ -121,11 +121,18 @@ fn active_plans(app_ctx: &AppContext, ids: &AppIds) -> Vec<PlanRow> {
     let Some(work_id) = ids.work_id.get() else {
         return Vec::new();
     };
-    plan_books(app_ctx, ids)
+    let books = plan_books(app_ctx, ids);
+    // A Book is born untitled: its section is headed by the name the binder shows for it
+    // ("Book 2"), read once, and only when one is untitled.
+    let names = books
+        .iter()
+        .any(|(_, title, _)| title.trim().is_empty())
+        .then(|| crate::models::NameContext::read(app_ctx, work_id));
+    books
         .into_iter()
         .map(|(book_item_id, title, goal)| PlanRow {
             book_item_id,
-            title,
+            title: book_heading(names.as_ref(), book_item_id, title),
             goal,
             // Live, from the one measurement service, so this panel cannot disagree with
             // the Book's own page about how far along it is.
@@ -139,6 +146,17 @@ fn active_plans(app_ctx: &AppContext, ids: &AppIds) -> Vec<PlanRow> {
             .map_or(0, |m| m.subtree.words as i64),
         })
         .collect()
+}
+
+/// A plan's section heading: the Book's title, or for an untitled one its generated
+/// name, else "Untitled" so the section is never headed by nothing.
+fn book_heading(names: Option<&crate::models::NameContext>, id: u64, title: String) -> String {
+    if !title.trim().is_empty() {
+        return title;
+    }
+    names
+        .and_then(|n| n.item(id).and_then(|it| n.generated_name(it)))
+        .unwrap_or_else(|| tr!(untitled()).resolve_now())
 }
 
 /// Whether this project has anything worth opening the panel for.
@@ -387,6 +405,38 @@ mod tests {
     use super::*;
     use crate::statuses::completion::{Completion, Tally};
     use teksilo::core::widget_tree::WidgetTree;
+
+    /// A plan's section is headed by its Book's name; an untitled Book by the name the
+    /// binder shows for it, never by nothing.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn an_untitled_book_heads_its_plan_by_its_generated_name() {
+        use frontend::common::entities::{BinderItemRole, BinderItemSubRole};
+        let project = crate::test_support::RealProject::empty_novel();
+        let ctx = project.app_ctx.clone();
+        let mut book = crate::models::binder_stream::ordered_flat_items(&ctx, project.work_id)
+            .into_iter()
+            .map(|(_, it)| it)
+            .find(|it| it.role == BinderItemRole::Folder && it.sub_role == BinderItemSubRole::Book)
+            .expect("the empty novel has a Book");
+        book.title = String::new();
+        binder_item_commands::update_binder_item(&ctx, None, &book.clone().into()).unwrap();
+        let names = crate::models::NameContext::read(&ctx, project.work_id);
+        let generated = names
+            .item(book.id)
+            .and_then(|it| names.generated_name(it))
+            .expect("an untitled Book has a name");
+
+        assert_eq!(
+            book_heading(Some(&names), book.id, String::new()),
+            generated
+        );
+        assert_eq!(book_heading(Some(&names), book.id, "Tides".into()), "Tides");
+        assert_eq!(
+            book_heading(None, book.id, String::new()),
+            tr!(untitled()).resolve_now()
+        );
+    }
 
     fn panel(rows: Vec<PlanRow>, completion: Completion) -> (WidgetTree, WidgetId) {
         let mut tree = WidgetTree::new()

@@ -90,6 +90,10 @@ struct Inner {
     level: StreamLevel,
     rows: StreamRowsModel,
     container_probe: SingleBinderItem,
+    /// What the page's header calls the container: its title, or for an untitled one the
+    /// name it goes by in the binder and on its tab ("Chapter 3"). See
+    /// [`StreamViewModel::refresh_container_name`].
+    container_name: Signal<String>,
     /// One handle per row, created lazily and reused across list refreshes so an edited
     /// row's document survives structural changes.
     row_handles: RefCell<HashMap<u64, RowHandle>>,
@@ -172,7 +176,7 @@ impl StreamViewModel {
         let rows = StreamRowsModel::new(app_ctx.clone(), ids.work_id.clone(), container_id, level);
         let container_probe = SingleBinderItem::new(app_ctx.clone());
         container_probe.set_id(Some(container_id));
-        Some(Self {
+        let vm = Self {
             inner: Rc::new(Inner {
                 app_ctx,
                 ids,
@@ -182,6 +186,7 @@ impl StreamViewModel {
                 level,
                 rows,
                 container_probe,
+                container_name: Signal::new(String::new()),
                 row_handles: RefCell::new(HashMap::new()),
                 reading_on: Signal::new(false),
                 working_on: Signal::new(true),
@@ -192,7 +197,9 @@ impl StreamViewModel {
                 reading_style: Signal::new(None),
                 styles: RefCell::new(None),
             }),
-        })
+        };
+        vm.refresh_container_name();
+        Some(vm)
     }
 
     /// Subscribe once (row list + per-row metadata) and fill the list.
@@ -238,6 +245,12 @@ impl StreamViewModel {
                     if event.ids.contains(&inner.container_id) {
                         inner.container_probe.set_id(Some(inner.container_id));
                     }
+                    // Its own rename, or another row's update that renumbers it (a
+                    // chapter excluded from numbering above it).
+                    StreamViewModel {
+                        inner: inner.clone(),
+                    }
+                    .refresh_container_name();
                     let want: HashMap<u64, BinderItemSubRole> = inner
                         .rows
                         .rows()
@@ -271,6 +284,17 @@ impl StreamViewModel {
                     }
                 },
             );
+        }
+
+        // A chapter inserted, moved or trashed above an untitled container renames it
+        // ("Chapter 3" becomes "Chapter 4"), with no event about the container itself.
+        for origin in crate::editors::structural_origins() {
+            let weak = Rc::downgrade(&self.inner);
+            ctx.subscribe_event(origin, move |_event: &Event| {
+                if let Some(inner) = weak.upgrade() {
+                    StreamViewModel { inner }.refresh_container_name();
+                }
+            });
         }
 
         // The reading follows the book's remembered style, so it moves when the Work does
@@ -540,6 +564,27 @@ impl StreamViewModel {
 
     pub fn container_title(&self) -> Signal<String> {
         self.inner.container_probe.title()
+    }
+
+    /// What the page's header calls the container. Unlike [`Self::container_title`],
+    /// never blank for an untitled chapter, part or book: it reads as its tab does.
+    /// Display only; a rename starts from the stored title.
+    pub fn container_name(&self) -> Signal<String> {
+        self.inner.container_name.clone()
+    }
+
+    /// Name the container again, from the store: its title, or the name an untitled one
+    /// goes by (see [`crate::models::shown_name`]); "Untitled" for one with none.
+    pub(crate) fn refresh_container_name(&self) {
+        let inner = &self.inner;
+        let name = match inner.container_probe.dto() {
+            Some(it) => crate::models::shown_name(&inner.app_ctx, inner.ids.work_id.get(), &it)
+                .unwrap_or_else(|| tr!(untitled()).resolve_now()),
+            None => String::new(),
+        };
+        if inner.container_name.get() != name {
+            inner.container_name.set(name);
+        }
     }
 
     /// The row's shared live documents, opened through the store — so a row and a
@@ -1466,6 +1511,87 @@ mod tests {
             book.row_parents(1).is_empty(),
             "the container's own text is not a row"
         );
+    }
+
+    /// The page's header names an untitled chapter as its tab and its binder row do,
+    /// and follows a renumbering: it used to be blank. The stored title stays empty.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn the_header_names_an_untitled_chapter_and_follows_its_number() {
+        use crate::test_support::RealProject;
+        let project = RealProject::empty_novel();
+        let ctx = project.app_ctx.clone();
+        let chapter = crate::models::binder_stream::ordered_binder_items(&ctx, project.work_id)
+            .into_iter()
+            .map(|r| r.id)
+            .find(|id| {
+                binder_item_commands::get_binder_item(&ctx, id)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|it| it.role == Folder && it.sub_role == ChapterScene)
+            })
+            .expect("the novel has a chapter folder");
+        let mut dto = binder_item_commands::get_binder_item(&ctx, &chapter)
+            .unwrap()
+            .unwrap();
+        dto.title = String::new();
+        binder_item_commands::update_binder_item(&ctx, None, &dto.clone().into()).unwrap();
+        let name_of = |id: u64| {
+            let names = crate::models::NameContext::read(&ctx, project.work_id);
+            names
+                .item(id)
+                .and_then(|it| names.generated_name(it))
+                .expect("an untitled chapter has a generated name")
+        };
+
+        let vm = StreamViewModel::new(
+            ctx.clone(),
+            project.ids.clone(),
+            OpenDocsStore::new(ctx.clone()),
+            chapter,
+            &Folder,
+            &ChapterScene,
+        )
+        .expect("a chapter hosts a stream");
+        let first = name_of(chapter);
+        assert_eq!(vm.container_name().get(), first);
+        assert_eq!(vm.container_title().get(), "", "nothing is stored");
+
+        // Another chapter right before it, at the same level. The empty novel's
+        // manuscript is its first binder, so the chapter's place in the stream is its
+        // place in that binder.
+        let manuscript = frontend::commands::work_commands::get_work_relationship(
+            &ctx,
+            &project.work_id,
+            &frontend::common::direct_access::work::WorkRelationshipField::Binders,
+        )
+        .unwrap()[0];
+        let index = crate::models::binder_stream::ordered_binder_items(&ctx, project.work_id)
+            .iter()
+            .position(|r| r.id == chapter)
+            .expect("in the stream") as i32;
+        binder_item_commands::create_binder_item(
+            &ctx,
+            None,
+            &frontend::direct_access::CreateBinderItemDto {
+                status: None,
+                title: "Before".into(),
+                role: Folder,
+                sub_role: ChapterScene,
+                indent: dto.indent,
+                activated: true,
+                is_exportable: true,
+                ..Default::default()
+            },
+            manuscript,
+            index,
+        )
+        .unwrap();
+        // The structural event the page subscribes to, delivered by hand.
+        vm.refresh_container_name();
+        let second = name_of(chapter);
+        assert_ne!(first, second, "fixture: the chapter was renumbered");
+        assert_eq!(vm.container_name().get(), second);
     }
 
     /// **A structural action does nothing while levels are hidden**, however it is

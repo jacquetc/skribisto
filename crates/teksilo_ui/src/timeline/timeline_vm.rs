@@ -682,19 +682,60 @@ impl TimelineViewModel {
         let handle = self.project.get();
         let work = move || compare(&handle, &moment, &now);
 
-        let out = self.changes.clone();
+        let this = self.clone();
         let rt = self.async_rt.borrow().clone();
         match rt {
             Some(rt) => {
                 rt.spawn_local(async move {
                     if let Ok(rows) = spawn_blocking(work).await {
-                        out.set(rows);
+                        this.set_changes(rows);
                     }
                 })
                 .detach();
             }
-            None => out.set(work()),
+            None => self.set_changes(work()),
         }
+    }
+
+    /// Publish a compared change list, its untitled removed rows named first.
+    ///
+    /// Here, on the UI thread, rather than in [`compare`]: the names are words of the
+    /// interface's catalogue and of the row's language, which the blocking half cannot
+    /// read. See [`name_untitled_removed`].
+    fn set_changes(&self, mut rows: Vec<RowChange>) {
+        name_untitled_removed(&mut rows, |uid| self.language_of(uid));
+        self.changes.set(rows);
+    }
+}
+
+/// Give a name to each **removed** row that had no title, so the change list does not
+/// show a blank line for it.
+///
+/// A removed row is gone from the project, so it has no place in the manuscript and no
+/// ordinal: it is called what a trashed row is called, the bare word of its type
+/// ("Scene", "Chapter"), in its language (`language`, the project's for a row that is
+/// gone), through [`crate::models::out_of_stream_name`]. A type with no such word (a note)
+/// reads "Untitled", as an untitled tab does.
+///
+/// Only the row's displayed name changes. What would put it back (`RowChange::gone`)
+/// keeps the title it was recorded with, empty, so a recreated scene comes back untitled
+/// and named by its new place, and no generated name is ever stored.
+fn name_untitled_removed(
+    rows: &mut [RowChange],
+    language: impl Fn(uuid::Uuid) -> Option<LanguageTag>,
+) {
+    for row in rows.iter_mut() {
+        let Some(gone) = &row.gone else {
+            continue;
+        };
+        if row.kind != ChangeKind::Removed || !row.title.trim().is_empty() {
+            continue;
+        }
+        let langs: Vec<String> = language(row.uid)
+            .map(|tag| vec![tag.as_str().to_string()])
+            .unwrap_or_default();
+        row.title = crate::models::out_of_stream_name(&gone.sub_role, &gone.title, &langs)
+            .unwrap_or_else(|| crate::tr!(untitled()).resolve_now());
     }
 }
 

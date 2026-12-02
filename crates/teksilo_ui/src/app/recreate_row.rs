@@ -177,7 +177,13 @@ pub fn recreate_row(
         return refuse(ctx, cx.ids.work_id.get(), why);
     }
 
-    let shown_title = display_title(&row.title);
+    let langs = cx
+        .ids
+        .work_id
+        .get()
+        .map(|id| crate::models::work_language_tags(&cx.app_ctx, id))
+        .unwrap_or_default();
+    let shown_title = display_title(&row.title, &row.sub_role, &langs);
     MessageBox::question(tr!(versions_recreate_confirm_title(
         item = shown_title.clone()
     )))
@@ -494,14 +500,18 @@ fn read_all(
 
 /// What to call a row that was never named.
 ///
-/// A structural row usually carries no title of its own — every other surface
-/// derives one — and a confirmation reading `Bring back ""?` is not a question.
-fn display_title(title: &str) -> String {
-    if title.trim().is_empty() {
-        tr!(versions_recreate_untitled()).resolve_now()
-    } else {
-        title.to_string()
+/// A structural row usually carries no title of its own (every other surface
+/// derives one), and a confirmation reading `Bring back ""?` is not a question. A
+/// deleted scene or chapter is called what the Timeline's change list calls it, the
+/// bare word of its type in the project's language (`langs`): it has no place in the
+/// manuscript, so no number (see [`crate::models::out_of_stream_name`]). A type with no
+/// such word (a note) is an "untitled item".
+fn display_title(title: &str, sub_role: &BinderItemSubRole, langs: &[String]) -> String {
+    if !title.trim().is_empty() {
+        return title.to_string();
     }
+    crate::models::out_of_stream_name(sub_role, title, langs)
+        .unwrap_or_else(|| tr!(versions_recreate_untitled()).resolve_now())
 }
 
 /// Say why, in the writer's terms. Every refusal is named: a recovery that
@@ -529,6 +539,22 @@ fn refuse(ctx: &mut EventContext, work_id: Option<u64>, why: RecreateRefusal) {
 mod tests {
     use super::*;
     use crate::shared::stamps::{Zone, override_writer_zone};
+
+    /// A deleted scene the writer never named is asked about by the word the change list
+    /// shows for it, not as an "untitled item"; a note, which has no such word, still is.
+    #[test]
+    fn the_question_names_an_untitled_scene_by_its_type() {
+        let en = ["en".to_string()];
+        assert_eq!(display_title("", &BinderItemSubRole::Scene, &en), "Scene");
+        assert_eq!(
+            display_title("", &BinderItemSubRole::Note, &en),
+            tr!(versions_recreate_untitled()).resolve_now()
+        );
+        assert_eq!(
+            display_title("Cut opening", &BinderItemSubRole::Scene, &en),
+            "Cut opening"
+        );
+    }
 
     /// **The defect.** The question dated the recorded row on UTC's clock, so
     /// a writer in Tokyo was offered back "the row as it was at 23:30" the

@@ -19,6 +19,7 @@ fn item(id: u64, title: &str) -> AttachedItem {
     AttachedItem {
         id,
         title: title.into(),
+        generated: None,
     }
 }
 
@@ -245,6 +246,59 @@ mod real {
                 ("Map".to_string(), vec![fx.scene]),
                 ("Tides".to_string(), vec![fx.chapter]),
             ]
+        );
+    }
+
+    /// An untitled scene or chapter a resource is on is named as the binder names it,
+    /// not "Untitled"; a titled one keeps its title.
+    #[test]
+    fn an_untitled_item_is_named_by_its_generated_name() {
+        let fx = fixture();
+        link(&fx, &[fx.chapter, fx.scene, fx.second], "Map");
+        for id in [fx.chapter, fx.scene] {
+            let mut dto = binder_item_commands::get_binder_item(&fx.project.app_ctx, &id)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| panic!("item {id}"));
+            dto.title = String::new();
+            binder_item_commands::update_binder_item(
+                &fx.project.app_ctx,
+                None,
+                &frontend::direct_access::UpdateBinderItemDto::from(dto),
+            )
+            .unwrap_or_else(|e| panic!("untitle: {e}"));
+        }
+        let names = crate::models::NameContext::read(&fx.project.app_ctx, fx.project.work_id);
+        let generated = |id: u64| {
+            names
+                .item(id)
+                .and_then(|it| names.generated_name(it))
+                .unwrap_or_else(|| panic!("item {id} has a generated name"))
+        };
+
+        // The book's page, where the chapter is not the container (its title then
+        // comes from the tab, which names it already).
+        let entries = page(&fx, fx.book, "Book").entries();
+        let map = entries
+            .iter()
+            .find(|e| e.row.title == "Map")
+            .unwrap_or_else(|| panic!("the map is listed: {entries:?}"));
+        let labels: Vec<String> = map.items.iter().map(AttachedItem::label).collect();
+        assert_eq!(
+            labels,
+            [
+                generated(fx.chapter),
+                generated(fx.scene),
+                "The quay".to_string()
+            ]
+        );
+        assert!(
+            !labels.contains(&crate::tr!(untitled()).resolve_now()),
+            "{labels:?}"
+        );
+        assert!(
+            map.items.iter().take(2).all(|i| i.title.is_empty()),
+            "the stored title stays empty"
         );
     }
 

@@ -2835,6 +2835,12 @@ impl EditorsViewModel {
         Self::caption_of(title, generated)
     }
 
+    /// What `item_id` is called in a sentence about it (a toast naming documents that
+    /// could not be saved): exactly its tab's caption, so the two never disagree.
+    pub(crate) fn caption_text(&self, item_id: u64, title: &str) -> String {
+        self.caption(item_id, title).resolve_now()
+    }
+
     /// The caption for a row whose title and generated name are both already known.
     fn caption_of(title: &str, generated: Option<String>) -> LocalizedString {
         if !title.trim().is_empty() {

@@ -181,10 +181,14 @@ impl FolderResourcesViewModel {
     }
 
     /// The folder, then its subtree, by name.
+    ///
+    /// An untitled chapter or scene is named as the binder names it ("Chapter 3",
+    /// "Scene 2"), read once for the whole list, and only when one of them is untitled.
     pub fn items(&self) -> Vec<AttachedItem> {
         let mut items = vec![AttachedItem {
             id: self.inner.container,
             title: self.inner.container_title.get(),
+            generated: None,
         }];
         items.extend(
             crate::models::subtree_items(
@@ -193,8 +197,19 @@ impl FolderResourcesViewModel {
                 self.inner.container,
             )
             .into_iter()
-            .map(|(id, title)| AttachedItem { id, title }),
+            .map(|(id, title)| AttachedItem {
+                id,
+                title,
+                generated: None,
+            }),
         );
+        let untitled = items.iter().any(|i| i.title.trim().is_empty());
+        if let (true, Some(work_id)) = (untitled, self.inner.work_id.get()) {
+            let names = crate::models::NameContext::read(&self.inner.app_ctx, work_id);
+            for item in items.iter_mut().filter(|i| i.title.trim().is_empty()) {
+                item.generated = names.item(item.id).and_then(|it| names.generated_name(it));
+            }
+        }
         items
     }
 

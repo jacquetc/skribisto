@@ -20,6 +20,7 @@
 //! body goes in a [`ScrollArea`], which also supplies the bounded width the `Wrap`s
 //! in here (tags, Books chips) need to break at all.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 mod exportable;
@@ -46,6 +47,7 @@ use frontend::common::direct_access::binder::BinderRelationshipField;
 use frontend::common::direct_access::work::WorkRelationshipField;
 use frontend::common::entities::{BinderItemRole, BinderItemSubRole, GoalUnit};
 use frontend::common::event::{BinderItemManagementEvent, Event, Origin};
+use frontend::direct_access::BinderItemDto;
 
 use skribisto_model::compile::ItemMeta;
 use skribisto_model::counting::CountingMethodSetting;
@@ -178,7 +180,95 @@ pub(crate) fn live_books(
             }
         }
     }
+    // A Book is born untitled: name one as the binder does ("Book 2"), so its chip and
+    // its row in a picker are never blank. The numbering is read once, and only then.
+    if out.iter().any(|b| b.title.trim().is_empty()) {
+        let names = crate::models::NameContext::read(ctx, work_id);
+        for book in out.iter_mut().filter(|b| b.title.trim().is_empty()) {
+            if let Some(name) = names.item(book.id).and_then(|it| names.generated_name(it)) {
+                book.title = name;
+            }
+        }
+    }
     out
+}
+
+/// What the header calls the focused item, and the badge beside it: named the way the
+/// binder names it.
+///
+/// **Through the one resolver** the outline row and the outline card go through. An
+/// untitled structural row is not nameless: it answers to its ordinal, in its own
+/// language, and `label_and_badge` drops the separate number badge then, because
+/// "Chapter 7" already carries the number and showing both reads as a stutter. An
+/// untitled scene is named by its place in its chapter ("Scene 3").
+///
+/// `metas` is the Work's live stream ([`live_item_metas`]), `None` for a row that has
+/// neither an ordinal nor a place-name (a note), which then needs no walk.
+fn identity_of(
+    app_ctx: &AppContext,
+    ids: &AppIds,
+    d: &BinderItemDto,
+    metas: Option<&[ItemMeta]>,
+) -> (String, Option<usize>) {
+    let work_id = ids.work_id.get();
+    let numbers = metas
+        .and_then(|m| work_id.map(|id| crate::models::numbers_for_work(app_ctx, id, m)))
+        .unwrap_or_default();
+    let numbered = numbers.get(&d.id).copied();
+    let work_langs = work_id
+        .map(|id| crate::models::work_language_tags(app_ctx, id))
+        .unwrap_or_default();
+    let fallback = crate::models::fallback_label_for(d, &numbers, &work_langs);
+    crate::models::label_and_badge(&d.title, fallback.as_deref(), numbered.map(|n| n.number()))
+}
+
+/// Whether `d`'s header depends on where it sits: a book, part or chapter (its number,
+/// or its generated name), or an untitled scene ("Scene 3").
+fn named_by_place(d: &BinderItemDto) -> bool {
+    skribisto_model::numbering::level_of(&d.sub_role).is_some()
+        || (d.sub_role == BinderItemSubRole::Scene && d.title.trim().is_empty())
+}
+
+/// What the header shows: the item's id, its name and its badge.
+type ShownHeader = (u64, String, Option<usize>);
+
+/// Keeps the header's name in step with the binder's.
+///
+/// The panel rebuilds when focus moves and when the focused item itself changes. A
+/// name given by place changes with neither: a scene inserted above "Scene 3" makes it
+/// "Scene 4" in the binder and on its tab, and the header went on saying "Scene 3". So
+/// the panel hands every change that can renumber the manuscript to
+/// [`Self::restructured`], which names the item again and rebuilds the panel only
+/// if the name or the badge moved.
+#[derive(Clone)]
+pub(super) struct HeaderWatch {
+    app_ctx: Rc<AppContext>,
+    ids: AppIds,
+    probe: SingleBinderItem,
+    /// The item the header shows, and the name and badge it shows it with.
+    shown: Rc<RefCell<Option<ShownHeader>>>,
+    /// The panel's rebuild trigger.
+    rebuild: Signal<u64>,
+}
+
+impl HeaderWatch {
+    /// The manuscript may have been renumbered: rebuild the panel if the header's name
+    /// or badge is no longer what the binder would show.
+    pub(super) fn restructured(&self) {
+        let Some((id, name, badge)) = self.shown.borrow().clone() else {
+            return;
+        };
+        let Some(d) = self.probe.dto().filter(|d| d.id == id) else {
+            return;
+        };
+        if !named_by_place(&d) {
+            return;
+        }
+        let metas = live_item_metas(&self.app_ctx, &self.ids);
+        if identity_of(&self.app_ctx, &self.ids, &d, Some(&metas)) != (name, badge) {
+            self.rebuild.set(self.rebuild.get().wrapping_add(1));
+        }
+    }
 }
 
 /// Package the inspector as a trailing `DockWidget`. `focus` is the active
@@ -228,7 +318,10 @@ pub(super) struct Inspector {
     /// Rebuild trigger bumped on binder moves — a same-indent cross-container move can
     /// change a Part/Chapter's enclosing Book (or slide a Book boundary past it) without
     /// touching the item's own row, so nothing else here would re-resolve the milestone.
+    /// [`HeaderWatch`] bumps it too, when the name in the header goes stale.
     moves: Signal<u64>,
+    /// Keeps the header's name and badge in step with the binder. See [`HeaderWatch`].
+    header: HeaderWatch,
     root_child: Option<WidgetId>,
     /// The counting method the rest of this window displays with, so the target readout
     /// cannot disagree with the number the status bar prints for the same scene.
@@ -289,15 +382,25 @@ impl Inspector {
         counting_method: Signal<CountingMethodSetting>,
         goal_unit: Signal<GoalUnit>,
     ) -> Self {
+        let probe = SingleBinderItem::new(app_ctx.clone());
+        let moves = Signal::new(0);
+        let header = HeaderWatch {
+            app_ctx: app_ctx.clone(),
+            ids: outline.ids(),
+            probe: probe.clone(),
+            shown: Rc::new(RefCell::new(None)),
+            rebuild: moves.clone(),
+        };
         Self {
             statuses,
-            probe: SingleBinderItem::new(app_ctx.clone()),
+            probe,
             app_ctx,
             outline,
             focus,
             counting_method,
             goal_unit,
-            moves: Signal::new(0),
+            moves,
+            header,
             root_child: None,
             scroll_kept: None,
             scrolled_item: None,
@@ -348,6 +451,24 @@ impl Widget for Inspector {
                 move |_e: &Event| moves.set(moves.get().wrapping_add(1)),
             );
         }
+        // An untitled scene or chapter is named by its place, and a numbered one shows its
+        // number: a row inserted, moved, trashed or retyped above it, or the numbering
+        // switched off, changes the header without touching the item. The same events the
+        // binder re-sources on and the open tabs re-caption on, plus any other item's
+        // update (a chapter excluded from numbering). The watch rebuilds only when the name
+        // or the badge actually moved.
+        for origin in
+            crate::editors::structural_origins()
+                .into_iter()
+                .chain([Origin::DirectAccess(
+                    frontend::common::event::DirectAccessEntity::BinderItem(
+                        frontend::common::event::EntityEvent::Updated,
+                    ),
+                )])
+        {
+            let header = self.header.clone();
+            ctx.subscribe_event(origin, move |_e: &Event| header.restructured());
+        }
 
         let item_id = self.focus.get();
         // Only re-point on a genuine focus change: `set_id` re-reads synchronously and
@@ -390,36 +511,9 @@ impl Widget for Inspector {
                 let metas = (skribisto_model::numbering::level_of(&d.sub_role).is_some()
                     || d.sub_role == BinderItemSubRole::Scene)
                     .then(|| live_item_metas(&self.app_ctx, &self.outline.ids()));
-                let work_id = self.outline.ids().work_id.get();
-                let numbers = metas
-                    .as_ref()
-                    .and_then(|m| {
-                        work_id.map(|id| crate::models::numbers_for_work(&self.app_ctx, id, m))
-                    })
-                    .unwrap_or_default();
-                let numbered = numbers.get(&d.id).copied();
-                // **Named the way the tree names it**, through the one resolver both the
-                // outline row and the outline card already go through. An untitled
-                // structural row is not nameless: it answers to its ordinal, in its own
-                // language, and `label_and_badge` also *drops* the separate number badge in
-                // that case, because "Chapter 7" already carries the number and showing both
-                // reads as a stutter.
-                //
-                // Resolved here rather than rendered raw because the Inspector was doing
-                // exactly what `fallback_label_for`'s own doc warns about: showing a bare
-                // "2." with nothing beside it, which reads as a broken row rather than an
-                // untitled chapter. Two surfaces disagreeing about what a row is *called* is
-                // the same drift this crate guards everywhere else, so this calls the shared
-                // resolver rather than growing a third answer of its own.
-                let work_langs = work_id
-                    .map(|id| crate::models::work_language_tags(&self.app_ctx, id))
-                    .unwrap_or_default();
-                let fallback = crate::models::fallback_label_for(&d, &numbers, &work_langs);
-                let (name, ordinal) = crate::models::label_and_badge(
-                    &d.title,
-                    fallback.as_deref(),
-                    numbered.map(|n| n.number()),
-                );
+                let (name, ordinal) =
+                    identity_of(&self.app_ctx, &self.outline.ids(), &d, metas.as_deref());
+                *self.header.shown.borrow_mut() = Some((d.id, name.clone(), ordinal));
                 let mut header = HStack::new().spacing(6.0);
                 if ordinal.is_some() {
                     header = header.child(crate::widgets::StructureNumber::new(ordinal));

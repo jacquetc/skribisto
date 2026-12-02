@@ -122,7 +122,7 @@ pub use note_prose_rows::{
 #[allow(unused_imports)]
 pub use numbering::{
     NameContext, WorkNumbers, fallback_label_for, item_meta_of, label_and_badge, numbers_for_items,
-    numbers_for_work, ordered_item_dtos, work_language_tags,
+    numbers_for_work, ordered_item_dtos, out_of_stream_name, shown_name, work_language_tags,
 };
 pub use open_docs::{
     FlushFailure, OpenDoc, OpenDocsStore, ScratchpadViewerGuard, SynopsisViewerGuard,

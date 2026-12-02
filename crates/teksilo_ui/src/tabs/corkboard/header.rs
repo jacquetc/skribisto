@@ -118,24 +118,18 @@ impl Widget for CorkboardBreadcrumb {
             ctx.binding_registry(),
             BindingLevel::Rebuild,
         );
-        let trail = self.vm.trail_signal().get();
-        let current_title = self.vm.container_title().get();
-        let last = trail.len().saturating_sub(1);
+        // The current container's name comes from the live probe; an untitled one reads
+        // as the binder names it. See `CorkboardViewModel::crumb_names`.
+        let names = self.vm.crumb_names();
+        let last = names.len().saturating_sub(1);
         let mut bc = Breadcrumb::new().label(tr!(corkboard_grid_label()));
-        for (i, (_id, title)) in trail.iter().enumerate() {
+        for (i, name) in names.into_iter().enumerate() {
             if i == last {
-                // The current container — its title comes from the live probe.
-                let t = if current_title.is_empty() {
-                    title.clone()
-                } else {
-                    current_title.clone()
-                };
-                bc = bc.item(BreadcrumbItem::current(lit!(t)));
+                bc = bc.item(BreadcrumbItem::current(lit!(name)));
             } else {
                 let vm = self.vm.clone();
-                let title = title.clone();
                 bc = bc.item(
-                    BreadcrumbItem::new(lit!(title)).on_activate_fn(move |_ctx| vm.go_to_crumb(i)),
+                    BreadcrumbItem::new(lit!(name)).on_activate_fn(move |_ctx| vm.go_to_crumb(i)),
                 );
             }
         }
