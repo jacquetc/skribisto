@@ -38,6 +38,9 @@ pub struct TagRow {
     pub details: String,
     /// Items carrying this tag are story-bible material for the mention index.
     pub discoverable: bool,
+    /// The names of items carrying this tag turn italic as the writer types them. Acts
+    /// only while `discoverable` is set; the value is kept either way.
+    pub write_in_italics: bool,
     /// Where a note created under this tag lands, and what shape it starts in. Both
     /// are the writer's own filing, set on the Tags page or answered once the first
     /// time they file under the tag, and both are what let "Add as note" ask a single
@@ -48,6 +51,16 @@ pub struct TagRow {
     /// other four fields share.
     pub creates_in: Option<u64>,
     pub note_template: Option<u64>,
+}
+
+/// A tag's two switches, named so that two adjacent `bool`s cannot be passed in the
+/// wrong order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TagFlags {
+    /// "Find in prose": items carrying the tag are story-bible material.
+    pub discoverable: bool,
+    /// "Write in italics": their names turn italic as they are typed.
+    pub write_in_italics: bool,
 }
 
 /// Sort key: case-insensitive, then exact, so equal-fold names keep a deterministic order.
@@ -113,7 +126,7 @@ mod imp {
 
     use crate::app_ids::AppIds;
 
-    use super::{TagRow, build_lookup, sort_rows};
+    use super::{TagFlags, TagRow, build_lookup, sort_rows};
 
     struct Inner {
         model: ListModel<TagRow>,
@@ -262,7 +275,7 @@ mod imp {
             name: &str,
             color: &str,
             details: &str,
-            discoverable: bool,
+            flags: TagFlags,
             owner_id: Option<u64>,
             stack_id: Option<u64>,
         ) -> Option<u64> {
@@ -275,7 +288,8 @@ mod imp {
                 name: name.trim().to_string(),
                 color: color.to_string(),
                 details: details.to_string(),
-                discoverable,
+                discoverable: flags.discoverable,
+                write_in_italics: flags.write_in_italics,
                 // A tag is born unfiled and untemplated: the writer sets both on the
                 // Tags page, or answers once the first time they file under it.
                 creates_in: None,
@@ -304,7 +318,7 @@ mod imp {
             name: &str,
             color: &str,
             details: &str,
-            discoverable: bool,
+            flags: TagFlags,
             stack_id: Option<u64>,
         ) {
             let existing = match binder_tag_commands::get_binder_tag(&self.inner.ctx, &id) {
@@ -325,7 +339,8 @@ mod imp {
                 name: name.trim().to_string(),
                 color: color.to_string(),
                 details: details.to_string(),
-                discoverable,
+                discoverable: flags.discoverable,
+                write_in_italics: flags.write_in_italics,
             };
             if let Err(e) = binder_tag_commands::update_binder_tag(&self.inner.ctx, stack_id, &dto)
             {
@@ -402,6 +417,7 @@ mod imp {
                 colors: rows.iter().map(|r| r.color.clone()).collect(),
                 details: rows.iter().map(|r| r.details.clone()).collect(),
                 discoverables: rows.iter().map(|r| r.discoverable).collect(),
+                write_in_italics: rows.iter().map(|r| r.write_in_italics).collect(),
             };
             match tag_management_commands::import_tags(&self.inner.ctx, stack_id, &dto) {
                 Ok(res) => res.skipped_names,
@@ -450,6 +466,7 @@ mod imp {
                 color: t.color,
                 details: t.details,
                 discoverable: t.discoverable,
+                write_in_italics: t.write_in_italics,
                 creates_in: t.creates_in,
                 note_template: t.note_template,
             })
@@ -479,7 +496,7 @@ mod imp {
 
     use crate::app_ids::AppIds;
 
-    use super::{TagRow, build_lookup, name_key, sort_rows};
+    use super::{TagFlags, TagRow, build_lookup, name_key, sort_rows};
 
     struct Inner {
         model: ListModel<TagRow>,
@@ -507,6 +524,7 @@ mod imp {
             color: color.to_string(),
             details: details.to_string(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         }
@@ -597,14 +615,17 @@ mod imp {
             name: &str,
             color: &str,
             details: &str,
-            discoverable: bool,
+            flags: TagFlags,
             _owner_id: Option<u64>,
             _stack_id: Option<u64>,
         ) -> Option<u64> {
             let id = self.inner.next_id.get();
             self.inner.next_id.set(id + 1);
             let mut rows = self.rows();
-            rows.push(row(id, name.trim(), color, details, discoverable));
+            rows.push(TagRow {
+                write_in_italics: flags.write_in_italics,
+                ..row(id, name.trim(), color, details, flags.discoverable)
+            });
             self.replace(rows);
             Some(id)
         }
@@ -615,7 +636,7 @@ mod imp {
             name: &str,
             color: &str,
             details: &str,
-            discoverable: bool,
+            flags: TagFlags,
             _stack_id: Option<u64>,
         ) {
             let mut rows = self.rows();
@@ -623,7 +644,8 @@ mod imp {
                 r.name = name.trim().to_string();
                 r.color = color.to_string();
                 r.details = details.to_string();
-                r.discoverable = discoverable;
+                r.discoverable = flags.discoverable;
+                r.write_in_italics = flags.write_in_italics;
             }
             self.replace(rows);
         }
@@ -673,7 +695,10 @@ mod imp {
                 }
                 let id = self.inner.next_id.get();
                 self.inner.next_id.set(id + 1);
-                current.push(row(id, r.name.trim(), &r.color, &r.details, r.discoverable));
+                current.push(TagRow {
+                    write_in_italics: r.write_in_italics,
+                    ..row(id, r.name.trim(), &r.color, &r.details, r.discoverable)
+                });
             }
             self.replace(current);
             skipped

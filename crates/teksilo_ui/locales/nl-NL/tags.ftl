@@ -65,6 +65,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Wat deze tag betekent
 settings-tags-name-label = Tagnaam
 settings-tags-discoverable = Zoeken in proza
+settings-tags-write-in-italics = Cursief schrijven
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Werkt alleen zolang “Zoeken in proza” aan staat.
 settings-tags-creates-in = Nieuwe notities gaan naar
 settings-tags-creates-in-unset = De eerste keer vragen
 settings-tags-creates-in-untitled = Naamloze map

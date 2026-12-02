@@ -30,6 +30,17 @@
 //! the one-time question lands on the undo stack: it is an edit to the project, and a
 //! writer who answers the question by mistake must be able to take it back the same way
 //! they take back anything else.
+//!
+//! ## A tag that writes its names in italics
+//!
+//! When the tag is discoverable and has "Write in italics", the captured words turn
+//! italic where they stand, as the same words would had the writer typed them after
+//! the entry existed. Only once the note has landed, so a capture that asks where to
+//! file and is cancelled leaves the text alone. The italics are a format change in the
+//! text's own history, not on the project's undo stack where the note is, so they cannot
+//! be one entry with it. They are their own step there (Ctrl+Z in the text takes them
+//! back), and the snackbar's Undo, which takes back the note, sets the words back in
+//! roman too when they are still as the capture left them.
 
 use std::rc::Rc;
 
@@ -48,6 +59,8 @@ use frontend::commands::{
 use frontend::common::direct_access::binder::BinderRelationshipField;
 use frontend::common::direct_access::work::WorkRelationshipField;
 use frontend::trash_management::DropPosition;
+use teksilo::text_document::TextDocument;
+use teksilo::widgets::rich_text::WeakEditorHandle;
 
 use crate::app_ids::AppIds;
 use crate::editors::EditorsViewModel;
@@ -65,6 +78,27 @@ use crate::widgets::destination_picker::{BinderDestination, DestinationPicker};
 /// than this specific note: after the writer has typed anything else, the top is no
 /// longer the capture and the button would take back the wrong thing.
 const UNDO_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Where the captured words sit in the text they were selected in, so a tag that writes
+/// its names in italics can set them so. Weak: the menu that made it may outlive the
+/// editor by the time the writer answers a question.
+#[derive(Clone)]
+pub struct CaptureSelection {
+    pub editor: WeakEditorHandle,
+    pub doc: TextDocument,
+    /// Character range, start before end whichever way the selection was made.
+    pub start: usize,
+    pub end: usize,
+}
+
+impl std::fmt::Debug for CaptureSelection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CaptureSelection")
+            .field("start", &self.start)
+            .field("end", &self.end)
+            .finish_non_exhaustive()
+    }
+}
 
 /// Everything the capture action reads. Assembled once at registration, from the
 /// same session view-models the modal used.
@@ -109,6 +143,7 @@ pub fn capture(
     item_id: u64,
     selected_text: &str,
     tag_id: Option<u64>,
+    selection: Option<CaptureSelection>,
     ctx: &mut EventContext,
 ) {
     let Some(prefill) =
@@ -121,12 +156,12 @@ pub fn capture(
     }
     match remembered_folder(deps, tag_id) {
         Some(folder) => {
-            if let Some(item_id) = commit(deps, &prefill, tag_id, folder, ctx) {
-                announce(deps, &prefill, item_id, ctx);
+            if let Some(item_id) = commit(deps, &prefill, tag_id, folder, &selection, ctx) {
+                announce(deps, &prefill, item_id, tag_id, selection.as_ref(), ctx);
             }
         }
         // Never filed under this tag before: ask, once.
-        None => ask_destination(deps.clone(), prefill, tag_id, ctx),
+        None => ask_destination(deps.clone(), prefill, tag_id, selection, ctx),
     }
 }
 
@@ -248,6 +283,7 @@ fn commit(
     prefill: &modal::Prefill,
     tag_id: Option<u64>,
     folder: u64,
+    selection: &Option<CaptureSelection>,
     ctx: &mut EventContext,
 ) -> Option<u64> {
     let work_id = deps.ids.work_id.get();
@@ -263,7 +299,13 @@ fn commit(
             .and_then(|w| place_inside(&deps.app_ctx, w, folder))
             .is_none()
         {
-            ask_destination(deps.clone(), prefill.clone(), tag_id, ctx);
+            ask_destination(
+                deps.clone(),
+                prefill.clone(),
+                tag_id,
+                selection.clone(),
+                ctx,
+            );
         } else {
             ctx.show_toast(
                 Toast::error(tr!(story_bible_modal_failed()))
@@ -278,7 +320,18 @@ fn commit(
 }
 
 /// Say the note was filed, and offer to open it or take it back.
-fn announce(deps: &CaptureDeps, prefill: &modal::Prefill, item_id: u64, ctx: &mut EventContext) {
+///
+/// Sets the captured words in italics first when the tag asks for it, so taking the
+/// note back can set them back in roman.
+fn announce(
+    deps: &CaptureDeps,
+    prefill: &modal::Prefill,
+    item_id: u64,
+    tag_id: Option<u64>,
+    selection: Option<&CaptureSelection>,
+    ctx: &mut EventContext,
+) {
+    let italicised = italicise_capture(deps, tag_id, &prefill.name, selection);
     let work_id = deps.ids.work_id.get();
     let stack = deps.ids.stack_id.get();
     let app_ctx = deps.app_ctx.clone();
@@ -304,10 +357,96 @@ fn announce(deps: &CaptureDeps, prefill: &modal::Prefill, item_id: u64, ctx: &mu
             ))
             .action(ToastAction::new(
                 tr!(story_bible_capture_undo()),
-                crate::shared::undo_toast::undo_handler(app_ctx, stack, seq, |_c| {}),
+                crate::shared::undo_toast::undo_handler(app_ctx, stack, seq, move |_c| {
+                    if let Some(span) = &italicised {
+                        span.set_back_in_roman();
+                    }
+                }),
             )),
     );
     ctx.request_frame();
+}
+
+/// Captured words a capture set in italics, so taking the note back can undo that too.
+struct ItalicisedCapture {
+    selection: CaptureSelection,
+    text: String,
+}
+
+impl ItalicisedCapture {
+    /// Back in roman, if the words are still where and what the capture left them,
+    /// still italic. Anything else means the writer has worked on them since, and their
+    /// formatting is theirs.
+    fn set_back_in_roman(&self) {
+        let s = &self.selection;
+        let Some(handle) = s.editor.upgrade() else {
+            return;
+        };
+        if text_in(&s.doc, s.start, s.end).as_deref() != Some(self.text.as_str())
+            || !crate::text_replacement::session::range_is_italic(&s.doc, s.start, s.end)
+        {
+            return;
+        }
+        crate::text_replacement::session::set_range_italic(&handle, s.start, s.end, false);
+    }
+}
+
+/// The text of `[start, end)`, or `None` if the document no longer reaches that far.
+fn text_in(doc: &TextDocument, start: usize, end: usize) -> Option<String> {
+    let len = end.checked_sub(start)?;
+    doc.cursor_at(end).text_before(len).ok()
+}
+
+/// Set the captured words in italics when `tag_id` is a discoverable tag with "Write in
+/// italics", and they are still the words that were captured. `None` when nothing was
+/// done: no such tag, no editor any more, the text moved, or the words were italic
+/// already, which leaves nothing for an Undo to take back.
+fn italicise_capture(
+    deps: &CaptureDeps,
+    tag_id: Option<u64>,
+    captured: &str,
+    selection: Option<&CaptureSelection>,
+) -> Option<ItalicisedCapture> {
+    let tag = deps
+        .tags
+        .rows()
+        .into_iter()
+        .find(|r| Some(r.id) == tag_id)?;
+    italicise_selection(&tag, captured, selection)
+}
+
+/// [`italicise_capture`] once the tag is in hand: the part a test can drive without a
+/// project.
+fn italicise_selection(
+    tag: &crate::models::TagRow,
+    captured: &str,
+    selection: Option<&CaptureSelection>,
+) -> Option<ItalicisedCapture> {
+    if !(tag.discoverable && tag.write_in_italics) {
+        return None;
+    }
+    let selection = selection?;
+    let handle = selection.editor.upgrade()?;
+    let text = text_in(&selection.doc, selection.start, selection.end)?;
+    if text.trim() != captured.trim()
+        || crate::text_replacement::session::range_is_italic(
+            &selection.doc,
+            selection.start,
+            selection.end,
+        )
+    {
+        return None;
+    }
+    crate::text_replacement::session::set_range_italic(
+        &handle,
+        selection.start,
+        selection.end,
+        true,
+    );
+    Some(ItalicisedCapture {
+        selection: selection.clone(),
+        text,
+    })
 }
 
 /// The draft a capture files: the selection as the title, the one chosen tag, and
@@ -420,6 +559,7 @@ fn ask_destination(
     deps: CaptureDeps,
     prefill: modal::Prefill,
     tag_id: Option<u64>,
+    selection: Option<CaptureSelection>,
     ctx: &mut EventContext,
 ) {
     let title = tr!(story_bible_capture_where_title());
@@ -428,8 +568,13 @@ fn ask_destination(
             let title = title.clone();
             move |t| {
                 t.add(
-                    ModalContainer::new(WherePanel::new(deps.clone(), prefill.clone(), tag_id))
-                        .title(title.clone()),
+                    ModalContainer::new(WherePanel::new(
+                        deps.clone(),
+                        prefill.clone(),
+                        tag_id,
+                        selection.clone(),
+                    ))
+                    .title(title.clone()),
                 )
             }
         })
@@ -444,17 +589,24 @@ struct WherePanel {
     deps: CaptureDeps,
     prefill: modal::Prefill,
     tag_id: Option<u64>,
+    selection: Option<CaptureSelection>,
     picker: DestinationPicker,
     root_child: Option<WidgetId>,
 }
 
 impl WherePanel {
-    fn new(deps: CaptureDeps, prefill: modal::Prefill, tag_id: Option<u64>) -> Self {
+    fn new(
+        deps: CaptureDeps,
+        prefill: modal::Prefill,
+        tag_id: Option<u64>,
+        selection: Option<CaptureSelection>,
+    ) -> Self {
         let picker = DestinationPicker::new(deps.app_ctx.clone(), deps.ids.work_id.clone());
         Self {
             deps,
             prefill,
             tag_id,
+            selection,
             picker,
             root_child: None,
         }
@@ -486,6 +638,7 @@ impl Widget for WherePanel {
             let deps = self.deps.clone();
             let prefill = self.prefill.clone();
             let tag_id = self.tag_id;
+            let selection = self.selection.clone();
             let picker = self.picker.clone();
             move |c: &mut EventContext| {
                 let Some(folder) = folder_answered_by(picker.selected().as_ref()) else {
@@ -515,10 +668,10 @@ impl Widget for WherePanel {
                     return;
                 }
                 c.dismiss_modal();
-                let landed = commit(&deps, &prefill, tag_id, folder, c);
+                let landed = commit(&deps, &prefill, tag_id, folder, &selection, c);
                 undo_redo_commands::end_composite(&deps.app_ctx);
                 if let Some(item_id) = landed {
-                    announce(&deps, &prefill, item_id, c);
+                    announce(&deps, &prefill, item_id, tag_id, selection.as_ref(), c);
                 }
             }
         };
@@ -932,5 +1085,105 @@ mod tests {
             String::new(),
         );
         assert!(file_note(&ctx, None, work, &draft, 999_999).is_none());
+    }
+}
+
+/// The italics half of a capture, against a live editor.
+#[cfg(test)]
+mod italics_tests {
+    use teksilo::core::widget_tree::WidgetTree;
+    use teksilo::prelude::SizeProposal;
+    use teksilo::widgets::rich_text::RichTextEditor;
+
+    use super::*;
+    use crate::models::TagRow;
+    use crate::text_replacement::session::range_is_italic;
+
+    const TEXT: &str = "They sailed on the Nautilus at dawn.";
+    const START: usize = 19;
+    const END: usize = 27;
+
+    fn editor() -> (TextDocument, CaptureSelection, WidgetTree) {
+        let doc = TextDocument::new();
+        doc.set_plain_text(TEXT).expect("text");
+        let ed = RichTextEditor::editor(doc.clone());
+        let handle = ed.handle();
+        let mut tree = WidgetTree::new();
+        tree.add(ed);
+        tree.layout(SizeProposal::exact(600.0, 400.0));
+        handle.select_range(START, END);
+        let selection = CaptureSelection {
+            editor: handle.downgrade(),
+            doc: doc.clone(),
+            start: START,
+            end: END,
+        };
+        (doc, selection, tree)
+    }
+
+    fn tag(discoverable: bool, write_in_italics: bool) -> TagRow {
+        TagRow {
+            id: 1,
+            name: "Ships".into(),
+            discoverable,
+            write_in_italics,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_marked_tag_sets_the_captured_words_in_italics() {
+        let (doc, selection, _tree) = editor();
+        let done = italicise_selection(&tag(true, true), "Nautilus", Some(&selection));
+        assert!(done.is_some());
+        assert!(range_is_italic(&doc, START, END));
+        assert!(
+            !range_is_italic(&doc, END, END + 1),
+            "only the selection, not what follows"
+        );
+    }
+
+    #[test]
+    fn an_unmarked_or_undiscoverable_tag_leaves_the_text_alone() {
+        for t in [tag(true, false), tag(false, true)] {
+            let (doc, selection, _tree) = editor();
+            assert!(italicise_selection(&t, "Nautilus", Some(&selection)).is_none());
+            assert!(!range_is_italic(&doc, START, END));
+        }
+    }
+
+    /// The snackbar's Undo takes the note back, and the words with it go back in roman.
+    #[test]
+    fn taking_the_capture_back_sets_the_words_back_in_roman() {
+        let (doc, selection, _tree) = editor();
+        let done = italicise_selection(&tag(true, true), "Nautilus", Some(&selection))
+            .expect("italicised");
+        done.set_back_in_roman();
+        assert!(!range_is_italic(&doc, START, END));
+        assert_eq!(doc.to_plain_text().unwrap_or_default(), TEXT);
+    }
+
+    /// Words the writer has changed since are theirs: the Undo leaves them be.
+    #[test]
+    fn words_changed_since_are_not_touched_by_the_undo() {
+        let (doc, selection, _tree) = editor();
+        let done = italicise_selection(&tag(true, true), "Nautilus", Some(&selection))
+            .expect("italicised");
+        let handle = selection.editor.upgrade().expect("editor alive");
+        handle.replace_range(START, START + 1, "M");
+        done.set_back_in_roman();
+        assert!(
+            range_is_italic(&doc, START + 1, END),
+            "the edited name keeps the format the writer now has"
+        );
+    }
+
+    /// A selection that no longer holds the captured words (the text moved under the
+    /// menu) is not formatted at all.
+    #[test]
+    fn a_selection_that_moved_is_left_alone() {
+        let (doc, selection, _tree) = editor();
+        assert!(italicise_selection(&tag(true, true), "Nemo", Some(&selection)).is_none());
+        assert!(!range_is_italic(&doc, START, END));
     }
 }

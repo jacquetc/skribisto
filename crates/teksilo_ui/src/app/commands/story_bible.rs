@@ -33,9 +33,17 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
                 item_id,
                 selected_text,
                 tag_id,
+                selection,
             }) = AppIntent::from_intent(i)
             {
-                capture_flow::capture(&capture_deps, *item_id, selected_text, *tag_id, c);
+                capture_flow::capture(
+                    &capture_deps,
+                    *item_id,
+                    selected_text,
+                    *tag_id,
+                    selection.clone(),
+                    c,
+                );
             }
         }),
     );

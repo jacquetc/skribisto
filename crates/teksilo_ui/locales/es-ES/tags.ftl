@@ -65,6 +65,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Lo que significa esta etiqueta
 settings-tags-name-label = Nombre de la etiqueta
 settings-tags-discoverable = Buscar en la prosa
+settings-tags-write-in-italics = Escribir en cursiva
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Solo funciona mientras «Buscar en la prosa» está activado.
 settings-tags-creates-in = Las notas nuevas van a
 settings-tags-creates-in-unset = Preguntarme la primera vez
 settings-tags-creates-in-untitled = Carpeta sin título

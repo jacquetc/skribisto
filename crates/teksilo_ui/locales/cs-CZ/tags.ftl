@@ -66,6 +66,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Co tento štítek znamená
 settings-tags-name-label = Název štítku
 settings-tags-discoverable = Hledat v próze
+settings-tags-write-in-italics = Psát kurzívou
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Funguje jen tehdy, když je zapnuté „Hledat v próze“.
 settings-tags-creates-in = Nové poznámky ukládat do
 settings-tags-creates-in-unset = Zeptat se poprvé
 settings-tags-creates-in-untitled = Složka bez názvu

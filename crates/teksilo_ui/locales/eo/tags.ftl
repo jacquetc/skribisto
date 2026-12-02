@@ -58,6 +58,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Signifo de ĉi tiu etikedo
 settings-tags-name-label = Nomo de etikedo
 settings-tags-discoverable = Trovi en la teksto
+settings-tags-write-in-italics = Skribi kursive
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Funkcias nur dum «Trovi en la teksto» estas ŝaltita.
 settings-tags-creates-in = Loko por novaj notoj
 settings-tags-creates-in-unset = Demandi la unuan fojon
 settings-tags-creates-in-untitled = Sentitola dosierujo

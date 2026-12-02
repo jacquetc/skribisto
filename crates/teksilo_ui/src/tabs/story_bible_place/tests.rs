@@ -198,6 +198,7 @@ fn create_tag(f: &Fixture, name: &str, discoverable: bool) -> u64 {
             color: "#2e7d32".to_string(),
             details: String::new(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         },
@@ -227,6 +228,7 @@ fn tag(id: u64, name: &str, discoverable: bool) -> TagRow {
         color: "#2e7d32".to_string(),
         details: String::new(),
         discoverable,
+        write_in_italics: false,
         creates_in: None,
         note_template: None,
     }

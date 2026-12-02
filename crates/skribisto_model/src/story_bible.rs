@@ -30,6 +30,19 @@ pub fn discoverable_tag_ids(tags: impl IntoIterator<Item = (EntityId, bool)>) ->
         .collect()
 }
 
+/// The ids of the tags whose names are written in italics as they are typed, given as
+/// `(id, discoverable, write_in_italics)` triples.
+///
+/// A tag needs both flags. The italics act through the mention index, which only holds
+/// the entries of discoverable tags, so a mark on a tag that is not discoverable is kept
+/// but has no effect. An entry's names are italic when [`is_entry`] holds against this
+/// set, that is when at least one of its tags is in it.
+pub fn italic_tag_ids(tags: impl IntoIterator<Item = (EntityId, bool, bool)>) -> HashSet<EntityId> {
+    tags.into_iter()
+        .filter_map(|(id, discoverable, italics)| (discoverable && italics).then_some(id))
+        .collect()
+}
+
 /// True when an item carrying `item_tags` is a story bible entry: when any of its tags is
 /// one of `discoverable`.
 ///
@@ -60,6 +73,27 @@ mod tests {
     fn only_the_discoverable_tags_are_kept() {
         let ids = discoverable_tag_ids([(1, true), (2, false), (3, true)]);
         assert_eq!(ids, HashSet::from([1, 3]));
+    }
+
+    #[test]
+    fn only_a_discoverable_tag_with_the_mark_writes_in_italics() {
+        let ids = italic_tag_ids([
+            (1, true, true),
+            // The mark on a tag the index never reads: kept, but inert.
+            (2, false, true),
+            (3, true, false),
+            (4, false, false),
+        ]);
+        assert_eq!(ids, HashSet::from([1]));
+    }
+
+    /// One marked tag among several is enough: an entry is italic when any of its
+    /// discoverable tags asks for it.
+    #[test]
+    fn one_marked_tag_among_several_makes_the_entry_italic() {
+        let italic = italic_tag_ids([(1, true, false), (2, true, true)]);
+        assert!(is_entry(&[1, 2], &italic));
+        assert!(!is_entry(&[1], &italic));
     }
 
     #[test]

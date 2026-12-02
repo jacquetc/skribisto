@@ -148,6 +148,7 @@ fn ensure_tags(bundle: &mut WorkBundle, spec: &Spec) -> BTreeMap<String, u64> {
             color: declared.color.clone(),
             details: declared.details.clone(),
             discoverable: declared.discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         });

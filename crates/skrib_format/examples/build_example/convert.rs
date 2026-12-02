@@ -144,6 +144,7 @@ fn build(spec: &Spec, chapters: &[RawChapter]) -> Result<WorkBundle> {
             color: t.color.clone(),
             details: t.details.clone(),
             discoverable: t.discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         })

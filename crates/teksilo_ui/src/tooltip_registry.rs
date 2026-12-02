@@ -71,6 +71,11 @@ pub const SCENE_BREAK_MAJOR: &str = "scene-break-major";
 /// settings pane and the same switch in the tag pill field's "New tag…" form,
 /// and both must say the same thing.
 pub const WM_FIND_IN_PROSE: &str = "wm-find-in-prose";
+/// The `write_in_italics` flag on a tag, surfaced as the "Write in italics" switch
+/// beside [`WM_FIND_IN_PROSE`] in the same two places, for the same reason: what it does
+/// (names turning italic as they are typed) cannot be read off a three-word label, nor
+/// can the condition it depends on.
+pub const WM_WRITE_IN_ITALICS: &str = "wm-write-in-italics";
 /// The Story bible place itself (C2): a card grid, one per notes folder, of
 /// every item a [`WM_FIND_IN_PROSE`] tag has matched.
 ///
@@ -132,6 +137,7 @@ pub const WM_KEYS: &[&str] = &[
     SCENE_BREAK_MINOR,
     SCENE_BREAK_MAJOR,
     WM_FIND_IN_PROSE,
+    WM_WRITE_IN_ITALICS,
     WM_STORY_BIBLE,
     GOAL_TARGET,
     GOAL_UNIT,
@@ -232,6 +238,8 @@ pub fn writing_model_tooltips() -> Vec<TooltipContent> {
             .for_shortcut("format.major_scene_break"),
         TooltipContent::new(WM_FIND_IN_PROSE, tr!(wm_find_in_prose()))
             .with_more(tr!(wm_find_in_prose_more())),
+        TooltipContent::new(WM_WRITE_IN_ITALICS, tr!(wm_write_in_italics()))
+            .with_more(tr!(wm_write_in_italics_more())),
         TooltipContent::new(WM_STORY_BIBLE, tr!(wm_story_bible()))
             .with_more(tr!(wm_story_bible_more())),
         TooltipContent::new(GOAL_TARGET, tr!(goal_target())).with_more(tr!(goal_target_more())),

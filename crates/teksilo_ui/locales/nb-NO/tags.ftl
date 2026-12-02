@@ -65,6 +65,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Hva dette stikkordet betyr
 settings-tags-name-label = Navn på stikkord
 settings-tags-discoverable = Finn i teksten
+settings-tags-write-in-italics = Skriv i kursiv
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Virker bare mens «Finn i teksten» er slått på.
 settings-tags-creates-in = Nye notater havner i
 settings-tags-creates-in-unset = Spør meg første gang
 settings-tags-creates-in-untitled = Mappe uten tittel

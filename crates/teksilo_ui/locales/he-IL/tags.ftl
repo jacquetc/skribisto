@@ -64,6 +64,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = מה התג הזה אומר
 settings-tags-name-label = שם התג
 settings-tags-discoverable = איתור בטקסט
+settings-tags-write-in-italics = כתיבה בנטוי
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = פועל רק כל עוד "איתור בטקסט" מופעל.
 settings-tags-creates-in = פתקים חדשים נכנסים אל
 settings-tags-creates-in-unset = לשאול אותי בפעם הראשונה
 settings-tags-creates-in-untitled = תיקייה ללא כותרת

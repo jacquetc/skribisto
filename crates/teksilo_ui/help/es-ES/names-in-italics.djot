@@ -1,0 +1,48 @@
+Algunos nombres se imprimen en cursiva: un barco, un periódico, una novela, un cuadro.
+Skribisto puede ponerlos en cursiva por usted mientras escribe, para los nombres de su biblia
+narrativa.
+
+## Activarlo
+
+El interruptor pertenece a una etiqueta. Abra *Configuración ▸ Proyecto ▸ Etiquetas* y active
+*Escribir en cursiva* para la etiqueta que da a estas entradas, por ejemplo «Barcos». Cuando
+crea una etiqueta desde el campo de etiquetas de un elemento, el mismo interruptor está ahí.
+
+*Escribir en cursiva* solo funciona mientras *Buscar en la prosa* está activado para la misma
+etiqueta: Skribisto tiene que conocer los nombres antes de poder reconocerlos. Mientras
+*Buscar en la prosa* está desactivado, el interruptor aparece atenuado. Su elección se
+conserva y vuelve a actuar en cuanto active de nuevo *Buscar en la prosa*.
+
+## Mientras escribe
+
+Escriba el título de una entrada con esa etiqueta, o uno de sus otros nombres, y luego un
+espacio o un signo de puntuación. El nombre pasa a cursiva. El espacio o el signo que lo sigue
+queda en redonda, igual que lo que escriba después.
+
+- Los nombres se reconocen igual que la biblia narrativa los encuentra en su texto. Las
+  mayúsculas cuentan, así que «Esperanza» es un nombre y «esperanza» no. Las tildes no, así
+  que «Ines» encuentra «Inés».
+- Un nombre de varias palabras pasa a cursiva entero en cuanto escribe el espacio después de
+  su última palabra.
+- Cuando dos nombres se solapan, gana el más largo.
+
+## Si cambia de idea
+
+- Pulse `Retroceso` justo después: la cursiva desaparece, y también el espacio o el signo que
+  escribió. Vuelva a escribirlo y esta vez el nombre queda en redonda.
+- O pulse `Ctrl+Z` justo después: la cursiva desaparece y su texto queda tal como lo escribió.
+
+## Lo que no se toca
+
+- Los nombres que ya están en su texto. Solo cambia el nombre que acaba de escribir, así que
+  activar el interruptor nunca reescribe su manuscrito.
+- El texto que pega o arrastra.
+- Un nombre en japonés o en chino seguido directamente de más texto, sin espacio ni
+  puntuación en medio, ya que nada marca dónde termina el nombre.
+
+## Añadir como nota
+
+Cuando selecciona un nombre en su texto, hace clic derecho sobre él y elige una etiqueta con
+*Escribir en cursiva* en *Añadir como nota*, las palabras seleccionadas pasan también a
+cursiva. *Deshacer* en el mensaje que confirma la nueva nota las devuelve a redonda, igual que
+`Ctrl+Z` en su texto.

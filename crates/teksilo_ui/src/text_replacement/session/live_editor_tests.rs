@@ -27,17 +27,25 @@ fn editor(
     Rc<TextReplacementSession>,
     WidgetTree,
 ) {
-    let doc = TextDocument::new();
-    doc.set_plain_text(text).unwrap();
-    let ed = RichTextEditor::editor(doc.clone());
-    let handle = ed.handle();
-    let mut tree = WidgetTree::new();
-    tree.add(ed);
-    tree.layout(SizeProposal::exact(600.0, 400.0));
+    editor_with_switch(text, true)
+}
 
+/// [`editor`], with the project's custom-replacements switch as given.
+///
+/// The editor reports how text arrives to the session, as a writing surface's does,
+/// and holds the focus: the session acts only in the editor the writer is in.
+fn editor_with_switch(
+    text: &str,
+    enabled: bool,
+) -> (
+    TextDocument,
+    EditorHandle,
+    Rc<TextReplacementSession>,
+    WidgetTree,
+) {
     let ctx = Rc::new(AppContext::new());
     let work = SingleWork::new(ctx.clone());
-    work.set_custom_replacement_rules_enabled(true);
+    work.set_custom_replacement_rules_enabled(enabled);
     let ids = AppIds::new();
     let vm = TextReplacementRulesViewModel::new(
         TextReplacementRuleListModel::new(ctx, ids.clone()),
@@ -45,6 +53,15 @@ fn editor(
         ids,
     );
     let session = TextReplacementSession::new(vm);
+
+    let doc = TextDocument::new();
+    doc.set_plain_text(text).unwrap();
+    let ed = RichTextEditor::editor(doc.clone()).on_text_inserted(session.arrival_listener());
+    let handle = ed.handle();
+    let mut tree = WidgetTree::new();
+    tree.add(ed);
+    tree.layout(SizeProposal::exact(600.0, 400.0));
+    handle.focused_signal().set(true);
     (doc, handle, session, tree)
 }
 
@@ -763,6 +780,9 @@ fn the_master_switch_off_disables_every_rule() {
     let mut tree = WidgetTree::new();
     tree.add(ed);
     tree.layout(SizeProposal::exact(600.0, 400.0));
+    // Focused, or the test would pass for the wrong reason: the session acts only in
+    // the editor the writer is in.
+    handle.focused_signal().set(true);
 
     let ctx = Rc::new(AppContext::new());
     let work = SingleWork::new(ctx.clone());
@@ -967,4 +987,324 @@ fn leaving_the_list_after_typing_keeps_the_text() {
     settle(&mut tree);
     session.tick(&handle, &doc);
     assert_eq!(plain(&doc), "Milk");
+}
+
+// ── Names in italics ─────────────────────────────────────────────────────
+
+use skribisto_model::mentions::{DiscoverableEntity, ItalicNames};
+
+use super::range_is_italic;
+use crate::mentions::ItalicNamesSource;
+
+fn entry(id: u64, title: &str, aliases: &[&str]) -> DiscoverableEntity {
+    DiscoverableEntity {
+        id,
+        title: title.to_string(),
+        aliases: aliases.iter().map(|a| a.to_string()).collect(),
+    }
+}
+
+/// Give the session a story bible: `table`, with the entries in `marked` italic.
+fn names(session: &TextReplacementSession, table: &[DiscoverableEntity], marked: &[u64]) {
+    session.set_italic_names(ItalicNamesSource::fixed(ItalicNames::new(
+        table,
+        &marked.iter().copied().collect(),
+    )));
+}
+
+/// The usual fixture: the Nautilus is a ship, written in italics; Nemo is not.
+fn ships(session: &TextReplacementSession) {
+    names(
+        session,
+        &[entry(1, "Nautilus", &[]), entry(2, "Nemo", &[])],
+        &[1],
+    );
+}
+
+/// Type `s` at the caret one key at a time, **reported as typing**, the way the
+/// keyboard reaches a writing surface, ticking the session after each.
+fn type_keys(handle: &EditorHandle, doc: &TextDocument, session: &TextReplacementSession, s: &str) {
+    session.tick(handle, doc);
+    for c in s.chars() {
+        let at = handle.cursor_position();
+        handle.replace_range_from(at, at, &c.to_string(), EditSource::Keyboard);
+        session.tick(handle, doc);
+    }
+}
+
+/// Backspace: the character before the caret goes, as typing would take it.
+fn backspace(handle: &EditorHandle, doc: &TextDocument, session: &TextReplacementSession) {
+    let end = handle.cursor_position();
+    handle.replace_range(end - 1, end, "");
+    session.tick(handle, doc);
+}
+
+fn italic(doc: &TextDocument, start: usize, end: usize) -> bool {
+    range_is_italic(doc, start, end)
+}
+
+#[test]
+fn a_marked_name_turns_italic_when_the_writer_closes_it() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "aboard the Nautilus ");
+    assert_eq!(plain(&doc), "aboard the Nautilus ");
+    assert!(italic(&doc, 11, 19), "the name");
+    assert!(!italic(&doc, 0, 11), "nothing before it");
+    assert_eq!(
+        handle.cursor_position(),
+        20,
+        "the caret stays after the space"
+    );
+    assert!(
+        !handle.has_selection().get(),
+        "and nothing is left selected"
+    );
+}
+
+/// Not before the word is closed: mid-word the name could still be a longer word.
+#[test]
+fn nothing_turns_italic_before_the_delimiter() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus");
+    assert!(!italic(&doc, 4, 12));
+}
+
+/// The delimiter stays roman, and so does what the writer types next.
+#[test]
+fn the_delimiter_and_what_follows_stay_roman() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus, then more");
+    assert!(italic(&doc, 4, 12));
+    assert!(!italic(&doc, 12, 13), "the comma");
+    assert!(!italic(&doc, 13, 23), "the words after it");
+}
+
+/// A format change does not move the content revision: the session cannot see its
+/// own edit coming back as a change.
+#[test]
+fn a_format_change_does_not_move_the_content_revision() {
+    let (doc, handle, _session, _tree) = editor("the Nautilus ");
+    let before = doc.content_revision();
+    super::set_range_italic(&handle, 4, 12, true);
+    assert!(italic(&doc, 4, 12));
+    assert_eq!(doc.content_revision(), before);
+}
+
+/// Ctrl+Z straight after takes back the italics, and only them: the name and the
+/// space the writer typed stay.
+#[test]
+fn ctrl_z_right_after_takes_back_only_the_italics() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus ");
+    assert!(italic(&doc, 4, 12));
+    handle.undo();
+    session.tick(&handle, &doc);
+    assert_eq!(
+        plain(&doc),
+        "the Nautilus ",
+        "the typing is not undone with it"
+    );
+    assert!(!italic(&doc, 4, 12));
+}
+
+/// Backspace straight after takes the delimiter, as it always does, and the
+/// italics with it.
+#[test]
+fn backspace_right_after_sets_the_name_back_in_roman() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus ");
+    backspace(&handle, &doc, &session);
+    assert_eq!(plain(&doc), "the Nautilus");
+    assert!(!italic(&doc, 4, 12));
+}
+
+/// Having taken them back, typing the delimiter again leaves the name roman.
+#[test]
+fn the_name_does_not_turn_italic_again_after_a_revert() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus ");
+    backspace(&handle, &doc, &session);
+    type_keys(&handle, &doc, &session, " ");
+    assert_eq!(plain(&doc), "the Nautilus ");
+    assert!(!italic(&doc, 4, 12), "the writer already said no");
+    // One-shot: the next time the name is typed, it turns italic again.
+    type_keys(&handle, &doc, &session, "and the Nautilus ");
+    assert!(italic(&doc, 21, 29));
+}
+
+/// Typing on after the italics accepts them: a later Backspace deletes a character
+/// and leaves the name as it is.
+#[test]
+fn typing_on_keeps_the_italics() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus s");
+    backspace(&handle, &doc, &session);
+    assert!(italic(&doc, 4, 12));
+}
+
+/// Already italic: nothing to do, and so nothing for Backspace to take back.
+#[test]
+fn an_already_italic_name_is_left_alone() {
+    let (doc, handle, session, _tree) = editor("the Nautilus");
+    ships(&session);
+    // The writer set it in italics themselves.
+    super::set_range_italic(&handle, 4, 12, true);
+    handle.select_range(12, 12);
+    type_keys(&handle, &doc, &session, " ");
+    assert!(italic(&doc, 4, 12));
+    backspace(&handle, &doc, &session);
+    assert_eq!(plain(&doc), "the Nautilus");
+    assert!(
+        italic(&doc, 4, 12),
+        "no revert was armed, so the Backspace only deleted the space"
+    );
+}
+
+/// The story bible's rule: capitals count.
+#[test]
+fn case_counts() {
+    let (doc, handle, session, _tree) = editor("");
+    names(&session, &[entry(1, "Hope", &[])], &[1]);
+    type_keys(&handle, &doc, &session, "with hope ");
+    assert!(!italic(&doc, 5, 9), "an ordinary word");
+    type_keys(&handle, &doc, &session, "aboard Hope ");
+    assert!(italic(&doc, 17, 21), "the ship");
+}
+
+#[test]
+fn a_multi_word_name_turns_italic_whole() {
+    let (doc, handle, session, _tree) = editor("");
+    names(&session, &[entry(1, "Le Grand Bleu", &[])], &[1]);
+    type_keys(&handle, &doc, &session, "sur Le Grand ");
+    assert!(!italic(&doc, 4, 12), "half a name is no name");
+    type_keys(&handle, &doc, &session, "Bleu.");
+    assert!(italic(&doc, 4, 17));
+    assert!(!italic(&doc, 17, 18));
+}
+
+#[test]
+fn an_alias_turns_italic_too() {
+    let (doc, handle, session, _tree) = editor("");
+    names(
+        &session,
+        &[entry(1, "The Daily Prophet", &["Prophet"])],
+        &[1],
+    );
+    type_keys(&handle, &doc, &session, "read the Prophet ");
+    assert!(italic(&doc, 9, 16));
+}
+
+/// Longest wins, as in the story bible: Grace Kelly the character beats Kelly the
+/// ship, so her name stays roman.
+#[test]
+fn the_longest_name_wins() {
+    let (doc, handle, session, _tree) = editor("");
+    names(
+        &session,
+        &[entry(1, "Grace Kelly", &[]), entry(2, "Kelly", &[])],
+        &[2],
+    );
+    type_keys(&handle, &doc, &session, "met Grace Kelly ");
+    assert!(!italic(&doc, 4, 15));
+    type_keys(&handle, &doc, &session, "on the Kelly ");
+    assert!(italic(&doc, 23, 28));
+}
+
+#[test]
+fn an_unmarked_name_stays_roman() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_keys(&handle, &doc, &session, "said Nemo ");
+    assert!(!italic(&doc, 5, 9));
+}
+
+/// Until the story bible's first scan lands the table is empty, and nothing happens.
+#[test]
+fn no_names_yet_means_nothing_happens() {
+    let (doc, handle, session, _tree) = editor("");
+    names(&session, &[entry(1, "Nautilus", &[])], &[]);
+    type_keys(&handle, &doc, &session, "the Nautilus ");
+    assert!(!italic(&doc, 4, 12));
+}
+
+/// The mark on the tag is the switch: the project's custom-replacements switch off
+/// does not stop it.
+#[test]
+fn the_custom_replacements_switch_does_not_gate_the_italics() {
+    let (doc, handle, session, _tree) = editor_with_switch("", false);
+    ships(&session);
+    type_keys(&handle, &doc, &session, "the Nautilus ");
+    assert!(italic(&doc, 4, 12));
+}
+
+/// Pasted text is the writer's to format, even when it ends in a name and a space.
+#[test]
+fn pasted_text_is_not_italicised() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    session.tick(&handle, &doc);
+    handle.replace_range_from(0, 0, "aboard the Nautilus ", EditSource::Clipboard);
+    session.tick(&handle, &doc);
+    assert!(!italic(&doc, 11, 19));
+}
+
+/// Text that arrives with no report at all (moved by drag and drop) is not typing
+/// either.
+#[test]
+fn unreported_text_is_not_italicised() {
+    let (doc, handle, session, _tree) = editor("");
+    ships(&session);
+    type_text(&handle, &doc, &session, "the Nautilus ");
+    assert!(!italic(&doc, 4, 12));
+}
+
+/// The same guard covers the lexicon: a paste ending in a trigger and a space is a
+/// quotation, not shorthand.
+#[test]
+fn a_paste_does_not_fire_a_lexicon_rule() {
+    let (doc, handle, session, _tree) = editor("");
+    session.tick(&handle, &doc);
+    handle.replace_range_from(0, 0, "I saw btw ", EditSource::Clipboard);
+    session.tick(&handle, &doc);
+    assert_eq!(plain(&doc), "I saw btw ");
+    // …and typing it still does.
+    type_keys(&handle, &doc, &session, "and btw ");
+    assert!(
+        plain(&doc).ends_with("and by the way "),
+        "{:?}",
+        plain(&doc)
+    );
+}
+
+/// Two panes on one document share the session. The idle pane ticking first must not
+/// claim the keystroke typed in the other: before the focus gate it read its own
+/// caret, found it had not moved, used up the revision, and the rule never fired.
+#[test]
+fn only_the_focused_pane_acts() {
+    let (doc, handle, session, mut tree) = editor("");
+    let other = RichTextEditor::editor(doc.clone());
+    let idle = other.handle();
+    tree.add(other);
+    tree.layout(SizeProposal::exact(600.0, 400.0));
+    idle.focused_signal().set(false);
+    ships(&session);
+
+    session.tick(&idle, &doc);
+    session.tick(&handle, &doc);
+    for c in "I saw btw on the Nautilus ".chars() {
+        let at = handle.cursor_position();
+        handle.replace_range_from(at, at, &c.to_string(), EditSource::Keyboard);
+        // The idle pane first, as a frame may well order them.
+        session.tick(&idle, &doc);
+        session.tick(&handle, &doc);
+    }
+    assert_eq!(plain(&doc), "I saw by the way on the Nautilus ");
+    assert!(italic(&doc, 24, 32));
 }

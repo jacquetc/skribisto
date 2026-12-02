@@ -62,6 +62,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = ما يعنيه هذا الوسم
 settings-tags-name-label = اسم الوسم
 settings-tags-discoverable = البحث في النص
+settings-tags-write-in-italics = الكتابة بخط مائل
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = لا يعمل إلا ما دام «البحث في النص» مفعّلًا.
 settings-tags-creates-in = توضع الملاحظات الجديدة في
 settings-tags-creates-in-unset = السؤال في المرة الأولى
 settings-tags-creates-in-untitled = مجلد بلا عنوان

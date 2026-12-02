@@ -88,6 +88,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Ce înseamnă această etichetă
 settings-tags-name-label = Numele etichetei
 settings-tags-discoverable = Căutare în proză
+settings-tags-write-in-italics = Scriere cu italice
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Funcționează doar cât timp „Căutare în proză” este activată.
 settings-tags-creates-in = Notele noi ajung în
 settings-tags-creates-in-unset = Întreabă-mă prima dată
 settings-tags-creates-in-untitled = Dosar fără titlu

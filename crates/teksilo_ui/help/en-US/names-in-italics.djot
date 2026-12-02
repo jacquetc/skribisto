@@ -1,0 +1,43 @@
+Some names are printed in italics: a ship, a newspaper, a novel, a painting. Skribisto can set
+them in italics for you as you type, for the names in your story bible.
+
+## Turning it on
+
+The switch belongs to a tag. Open *Settings ▸ Work ▸ Tags* and turn on *Write in italics* for
+the tag you give these entries, such as "Ships". When you create a tag from the tag field of an
+item, the same switch is there.
+
+*Write in italics* works only while *Find in prose* is on for the same tag: Skribisto has to
+know the names before it can recognize them. While *Find in prose* is off, the switch is dimmed.
+Your choice is kept, and it acts again as soon as you turn *Find in prose* back on.
+
+## As you type
+
+Type the title of an entry with that tag, or one of its other names, then a space or a
+punctuation mark. The name turns italic. The space or the mark after it stays upright, and so
+does what you type next.
+
+- Names are recognized the way the story bible finds them in your text. Capitals count, so
+  "Hope" is a name and "hope" is not. Accents do not, so "Aurelien" finds "Aurélien".
+- A name of several words turns italic as a whole once you type the space after its last word.
+- When two names overlap, the longer one wins.
+
+## Changing your mind
+
+- Press `Backspace` straight after: the italics go, and so does the space or mark you typed.
+  Type it again and the name stays upright this time.
+- Or press `Ctrl+Z` straight after: the italics go and your text stays as you typed it.
+
+## What is left alone
+
+- Names already in your text. Only the name you have just typed changes, so turning the switch
+  on never rewrites your manuscript.
+- Text you paste or drop in.
+- A name in Japanese or Chinese followed directly by more text, with no space or punctuation in
+  between, since nothing marks where the name ends.
+
+## Add as note
+
+When you select a name in your text, right-click it and choose a tag with *Write in italics*
+under *Add as note*, the selected words turn italic as well. *Undo* in the message that
+confirms the new note also puts them back upright, and so does `Ctrl+Z` in your text.

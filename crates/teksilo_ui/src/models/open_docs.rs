@@ -958,6 +958,20 @@ impl OpenDoc {
         }
     }
 
+    /// Tell every session which story bible names to set in italics. Idempotent.
+    pub fn set_italic_names(&self, names: &crate::mentions::ItalicNamesSource) {
+        for session in [
+            &self.replacement_main,
+            &self.replacement_synopsis,
+            &self.replacement_epigraph,
+            &self.replacement_scratchpad,
+        ] {
+            if let Some(s) = session.borrow().as_ref() {
+                s.set_italic_names(names.clone());
+            }
+        }
+    }
+
     /// The replace-while-typing session on the main prose document, if any.
     pub fn replacement_main(&self) -> Option<Rc<TextReplacementSession>> {
         self.replacement_main.borrow().clone()
@@ -1071,6 +1085,9 @@ struct Inner {
     /// `spell`. `None` until then, and then every attach is a no-op — a headless
     /// test opens documents that simply never expand anything.
     text_replacements: RefCell<Option<TextReplacementRulesViewModel>>,
+    /// The project's story bible names to set in italics, handed to every session
+    /// beside the lexicon. `None` until the session installs it.
+    italic_names: RefCell<Option<crate::mentions::ItalicNamesSource>>,
     /// The comments view-model, installed once per window and handed to every
     /// document as it opens (mirroring `text_replacements`).
     comments: RefCell<Option<crate::comments::CommentsViewModel>>,
@@ -1259,6 +1276,7 @@ impl OpenDocsStore {
                 rebuilt: Signal::new(0),
                 spell: RefCell::new(None),
                 text_replacements: RefCell::new(None),
+                italic_names: RefCell::new(None),
                 comments: RefCell::new(None),
                 footnotes: RefCell::new(None),
                 footnote_markers: RefCell::new(std::collections::HashMap::new()),
@@ -1387,8 +1405,29 @@ impl OpenDocsStore {
             .values()
             .map(|e| e.doc.clone())
             .collect();
+        let italic = self.inner.italic_names.borrow().clone();
         for doc in docs {
             doc.attach_replacements(&vm);
+            if let Some(names) = &italic {
+                doc.set_italic_names(names);
+            }
+        }
+    }
+
+    /// Install the story bible's names to set in italics (once, from the Work's
+    /// session), and give them to every document already open, as
+    /// [`set_text_replacements`](Self::set_text_replacements) does for the lexicon.
+    pub fn set_italic_names(&self, names: crate::mentions::ItalicNamesSource) {
+        *self.inner.italic_names.borrow_mut() = Some(names.clone());
+        let docs: Vec<Rc<OpenDoc>> = self
+            .inner
+            .open
+            .borrow()
+            .values()
+            .map(|e| e.doc.clone())
+            .collect();
+        for doc in docs {
+            doc.set_italic_names(&names);
         }
     }
 
@@ -1578,6 +1617,9 @@ impl OpenDocsStore {
         // installed must still expand its own shorthand.
         if let Some(vm) = self.inner.text_replacements.borrow().clone() {
             doc.attach_replacements(&vm);
+            if let Some(names) = self.inner.italic_names.borrow().as_ref() {
+                doc.set_italic_names(names);
+            }
             doc.set_replacement_locale(&self.language_for(doc.item_id));
             // The project's punctuation rules too, and for the same reason the
             // locale is set here: this is the path a doc opened *after* the
@@ -1874,6 +1916,9 @@ impl OpenDocsStore {
         if let Some(vm) = self.inner.text_replacements.borrow().clone() {
             // Idempotent for the fields that already have theirs.
             doc.attach_replacements(&vm);
+            if let Some(names) = self.inner.italic_names.borrow().as_ref() {
+                doc.set_italic_names(names);
+            }
         }
         doc.set_replacement_locale(&tags);
         doc.set_punctuation(self.inner.punctuation.borrow().clone());

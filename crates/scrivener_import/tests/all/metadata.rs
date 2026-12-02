@@ -648,6 +648,8 @@ fn an_untitled_story_bible_folder_names_its_tag_in_the_writers_language() {
         .map(|t| t.name.as_str())
         .collect();
     assert_eq!(bible, ["W-untitled-tag"]);
+    // Scrivener has no notion of names set in italics, so no imported tag asks for it.
+    assert!(bundle.tags.iter().all(|t| !t.write_in_italics));
     assert_eq!(
         tags_of(&bundle, item(&bundle, "Inspector Vane")),
         ["W-untitled-tag"]

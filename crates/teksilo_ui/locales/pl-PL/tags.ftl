@@ -67,6 +67,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Co oznacza ten znacznik
 settings-tags-name-label = Nazwa znacznika
 settings-tags-discoverable = Wyszukuj w prozie
+settings-tags-write-in-italics = Pisz kursywą
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Działa tylko wtedy, gdy włączone jest „Wyszukuj w prozie”.
 settings-tags-creates-in = Nowe notatki trafiają do
 settings-tags-creates-in-unset = Zapytaj mnie za pierwszym razem
 settings-tags-creates-in-untitled = Folder bez nazwy

@@ -267,7 +267,12 @@ fn a_tagged_card_draws_its_dots_from_its_own_project_palette() {
             .expect("the novel has a scene")
             .id;
     let tag = crate::tags::TagsViewModel::detached(project.app_ctx.clone(), project.ids.clone())
-        .create("character", "#2980b9", "", false)
+        .create(
+            "character",
+            "#2980b9",
+            "",
+            crate::models::TagFlags::default(),
+        )
         .expect("the novel takes a tag");
     frontend::commands::binder_item_commands::set_binder_item_relationship(
         &project.app_ctx,
@@ -392,7 +397,12 @@ fn a_tagged_row_draws_its_dots_from_its_own_project_palette() {
     let chapter = folder(&project, BinderItemSubRole::ChapterScene);
     let book = folder(&project, BinderItemSubRole::Book);
     let tag = crate::tags::TagsViewModel::detached(project.app_ctx.clone(), project.ids.clone())
-        .create("character", "#2980b9", "", false)
+        .create(
+            "character",
+            "#2980b9",
+            "",
+            crate::models::TagFlags::default(),
+        )
         .expect("the novel takes a tag");
     frontend::commands::binder_item_commands::set_binder_item_relationship(
         &project.app_ctx,

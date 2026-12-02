@@ -65,6 +65,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Mitä tämä tunniste tarkoittaa
 settings-tags-name-label = Tunnisteen nimi
 settings-tags-discoverable = Etsi tekstistä
+settings-tags-write-in-italics = Kirjoita kursiivilla
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Toimii vain, kun ”Etsi tekstistä” on päällä.
 settings-tags-creates-in = Uudet muistiinpanot sijoitetaan
 settings-tags-creates-in-unset = Kysy ensimmäisellä kerralla
 settings-tags-creates-in-untitled = Nimeämätön kansio

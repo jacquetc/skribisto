@@ -347,6 +347,7 @@ pub(crate) fn materialize(
             color: t.color.clone(),
             details: t.details.clone(),
             discoverable: t.discoverable,
+            write_in_italics: t.write_in_italics,
             // Wired afterwards by `set_binder_tag_relationship`, once every item and
             // template has a store id to point at, exactly as `books` is.
             creates_in: None,
@@ -1282,6 +1283,7 @@ fn legacy_to_loaded(p: legacy::LegacyProject, now: DateTime<Utc>) -> LoadedWork 
                 // dropped — text colour is derived from `color` at render time now.
                 details: String::new(),
                 discoverable: false,
+                write_in_italics: false,
                 // Nor any notion of where a tag files its notes, or what shape they
                 // start in: a legacy project's tags are unfiled and untemplated, and
                 // the writer is asked once the first time they use one.

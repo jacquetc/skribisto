@@ -524,6 +524,7 @@ pub struct BinderTag {
     pub color: String,
     pub details: String,
     pub discoverable: bool,
+    pub write_in_italics: bool,
     pub creates_in: Option<EntityId>,
     pub note_template: Option<EntityId>,
 }

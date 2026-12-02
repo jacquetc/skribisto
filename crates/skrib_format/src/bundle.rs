@@ -536,6 +536,13 @@ pub struct BinderTagFile {
     /// Items carrying this tag are story-bible material for the mention index.
     #[serde(default)]
     pub discoverable: bool,
+    /// A name on an item carrying this tag turns italic as the writer types it. Acts
+    /// only while `discoverable` is set.
+    ///
+    /// Additive, so no `FORMAT_VERSION` bump: a bundle written before this field
+    /// existed loads with `false`, which is what every tag was until then.
+    #[serde(default)]
+    pub write_in_italics: bool,
     /// The folder a note created under this tag lands in, as a `file_id`, resolved on
     /// load exactly as `BinderItemFile::book_ids` is.
     ///

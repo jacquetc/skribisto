@@ -58,6 +58,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Significato dell'etichetta
 settings-tags-name-label = Nome dell'etichetta
 settings-tags-discoverable = Cerca nel testo
+settings-tags-write-in-italics = Scrivi in corsivo
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Funziona solo mentre «Cerca nel testo» è attivo.
 settings-tags-creates-in = Destinazione delle nuove note
 settings-tags-creates-in-unset = Chiedimelo la prima volta
 settings-tags-creates-in-untitled = Cartella senza titolo

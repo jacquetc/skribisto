@@ -57,6 +57,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Vad den här taggen betyder
 settings-tags-name-label = Namn på tagg
 settings-tags-discoverable = Sök i prosan
+settings-tags-write-in-italics = Skriv i kursiv
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Fungerar bara när ”Sök i prosan” är påslaget.
 settings-tags-creates-in = Nya anteckningar hamnar i
 settings-tags-creates-in-unset = Fråga mig första gången
 settings-tags-creates-in-untitled = Namnlös mapp

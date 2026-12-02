@@ -59,6 +59,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Bedeutung dieses Schlagworts
 settings-tags-name-label = Name des Schlagworts
 settings-tags-discoverable = Im Text suchen
+settings-tags-write-in-italics = Kursiv schreiben
+# Wird von einem Bildschirmleser am Schalter „Kursiv schreiben“ vorgelesen, der ausgegraut bleibt,
+# solange „Im Text suchen“ beim selben Schlagwort ausgeschaltet ist.
+settings-tags-write-in-italics-needs-find = Funktioniert nur, solange „Im Text suchen“ eingeschaltet ist.
 settings-tags-creates-in = Neue Notizen ablegen in
 settings-tags-creates-in-unset = Beim ersten Mal fragen
 settings-tags-creates-in-untitled = Unbenannter Ordner

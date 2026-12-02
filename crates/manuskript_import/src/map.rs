@@ -521,6 +521,7 @@ impl<'a> Builder<'a> {
             color: color.to_string(),
             details: String::new(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         });

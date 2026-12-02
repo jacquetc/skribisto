@@ -61,6 +61,7 @@ pub enum MentionEntity {
         id: EntityId,
         title: String,
         aliases: Vec<String>,
+        write_in_italics: bool,
     },
 }
 

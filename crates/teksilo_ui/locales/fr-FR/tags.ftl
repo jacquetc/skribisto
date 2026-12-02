@@ -87,6 +87,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Ce que signifie cette étiquette
 settings-tags-name-label = Nom de l’étiquette
 settings-tags-discoverable = Repérer dans le texte
+settings-tags-write-in-italics = Écrire en italique
+# Lu par un lecteur d’écran sur l’interrupteur « Écrire en italique », qui reste grisé tant que
+# « Repérer dans le texte » est désactivé pour la même étiquette.
+settings-tags-write-in-italics-needs-find = Ne fonctionne que si « Repérer dans le texte » est activé.
 settings-tags-creates-in = Les nouvelles notes vont dans
 settings-tags-creates-in-unset = Me demander la première fois
 settings-tags-creates-in-untitled = Dossier sans titre

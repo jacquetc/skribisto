@@ -1,0 +1,47 @@
+Niektóre nazwy drukuje się kursywą: statek, gazetę, powieść, obraz. Skribisto może zmieniać je
+w kursywę za ciebie już podczas pisania, w przypadku nazw z twojej biblii opowieści.
+
+## Włączanie
+
+Przełącznik należy do znacznika. Otwórz *Ustawienia ▸ Projekt ▸ Znaczniki* i włącz
+*Pisz kursywą* dla znacznika, który nadajesz tym wpisom, na przykład „Statki”. Gdy tworzysz
+znacznik w polu znaczników elementu, ten sam przełącznik też tam jest.
+
+*Pisz kursywą* działa tylko wtedy, gdy dla tego samego znacznika włączone jest
+*Wyszukuj w prozie*: Skribisto musi znać nazwy, zanim je rozpozna. Dopóki *Wyszukuj w prozie* jest
+wyłączone, przełącznik jest wyszarzony. Twój wybór zostaje zapamiętany i znów działa, gdy
+tylko ponownie włączysz *Wyszukuj w prozie*.
+
+## Podczas pisania
+
+Wpisz tytuł wpisu z tym znacznikiem albo jedną z jego innych nazw, a potem spację lub znak
+interpunkcyjny. Nazwa zmienia się w kursywę. Spacja lub znak po niej zostaje prosty, tak
+samo jak to, co piszesz dalej.
+
+- Nazwy są rozpoznawane tak, jak biblia opowieści znajduje je w twoim tekście. Wielkie litery
+  mają znaczenie, więc „Kowal” to nazwa, a „kowal” nie. Znaki diakrytyczne nie mają, więc
+  „Sliwa” znajduje „Śliwa”.
+- Nazwa z kilku słów zmienia się w kursywę w całości, gdy wpiszesz spację po jej ostatnim
+  słowie.
+- Gdy dwie nazwy na siebie zachodzą, wygrywa dłuższa.
+
+## Jeśli zmienisz zdanie
+
+- Naciśnij `Backspace` zaraz potem: kursywa znika, a razem z nią wpisana spacja lub znak.
+  Wpisz go ponownie, a tym razem nazwa zostanie prosta.
+- Albo naciśnij `Ctrl+Z` zaraz potem: kursywa znika, a tekst zostaje taki, jak go wpisałeś.
+
+## Czego to nie dotyka
+
+- Nazw, które już są w twoim tekście. Zmienia się tylko nazwa, którą właśnie wpisałeś, więc
+  włączenie przełącznika nigdy nie przepisuje twojego maszynopisu.
+- Tekstu, który wklejasz lub przeciągasz.
+- Nazwy po japońsku lub chińsku, po której od razu następuje dalszy tekst, bez spacji ani
+  interpunkcji pomiędzy, bo nic nie wskazuje, gdzie nazwa się kończy.
+
+## Dodaj jako notatkę
+
+Gdy zaznaczysz nazwę w tekście, klikniesz ją prawym przyciskiem i w *Dodaj jako notatkę*
+wybierzesz znacznik z włączonym *Pisz kursywą*, zaznaczone słowa także zmienią się w kursywę.
+*Cofnij* w komunikacie potwierdzającym nową notatkę przywraca je do pisma prostego, tak samo
+jak `Ctrl+Z` w tekście.

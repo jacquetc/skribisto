@@ -919,6 +919,7 @@ impl<'c, 't, 'i, 'd> Converter<'c, 't, 'i, 'd> {
                 color: PALETTE[t % PALETTE.len()].to_string(),
                 details: String::new(),
                 discoverable: true,
+                write_in_italics: false,
                 creates_in: notes_ids.get(tag.creates_in as usize).copied(),
                 note_template: tag
                     .template
@@ -940,6 +941,7 @@ impl<'c, 't, 'i, 'd> Converter<'c, 't, 'i, 'd> {
                     color: label.color.clone(),
                     details: label.details.clone(),
                     discoverable: false,
+                    write_in_italics: false,
                     creates_in: None,
                     note_template: None,
                 }),
@@ -960,6 +962,7 @@ impl<'c, 't, 'i, 'd> Converter<'c, 't, 'i, 'd> {
                     color: tag.color.clone(),
                     details: tag.details.clone(),
                     discoverable: false,
+                    write_in_italics: false,
                     creates_in: None,
                     note_template: None,
                 }),

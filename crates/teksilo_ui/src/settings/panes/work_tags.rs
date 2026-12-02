@@ -205,7 +205,15 @@ fn add_row(ctx: &mut BuildContext, vm: &TagsViewModel) -> impl Widget {
                 );
                 return;
             }
-            if vm.create(&name, DEFAULT_NEW_COLOR, "", false).is_some() {
+            if vm
+                .create(
+                    &name,
+                    DEFAULT_NEW_COLOR,
+                    "",
+                    crate::models::TagFlags::default(),
+                )
+                .is_some()
+            {
                 ctx.show_toast(
                     Toast::info(tr!(settings_tags_added(name = name.clone())))
                         .scoped_id("tags.added", vm.work_id())
@@ -626,9 +634,35 @@ impl Widget for TagRowView {
         // what switching it on makes Skribisto do, not what set the tag joins. Bound by
         // registry key so it reads identically here and in the pill field's "New tag…"
         // form.
-        let toggle = Toggle::new(discoverable)
+        let toggle = Toggle::new(discoverable.clone())
             .label(tr!(settings_tags_discoverable()))
             .rich_tooltip(crate::tooltip_registry::WM_FIND_IN_PROSE);
+
+        // Its neighbour, written back the same guarded way. Dimmed while "Find in prose"
+        // is off, because the names it sets in italics come from the mention index and
+        // only a discoverable tag puts names there. Turning "Find in prose" off leaves
+        // this value as it is: switched back on, the tag italicises again without being
+        // asked twice. The dimming alone says nothing to a screen reader, so the reason
+        // rides along as the switch's description.
+        let write_in_italics = Signal::new(self.row.write_in_italics);
+        {
+            let vm = self.vm.clone();
+            ctx.effect(&write_in_italics, move |on| {
+                let current = vm
+                    .rows()
+                    .into_iter()
+                    .find(|r| r.id == id)
+                    .map(|r| r.write_in_italics);
+                if current != Some(*on) {
+                    vm.set_write_in_italics(id, *on);
+                }
+            });
+        }
+        let italics_toggle = Toggle::new(write_in_italics)
+            .label(tr!(settings_tags_write_in_italics()))
+            .enabled(discoverable)
+            .rich_tooltip(crate::tooltip_registry::WM_WRITE_IN_ITALICS)
+            .access_description(tr!(settings_tags_write_in_italics_needs_find()));
 
         // ── Where its notes go, and what shape they start in ────────────────
         //
@@ -707,6 +741,7 @@ impl Widget for TagRowView {
                         .child(color_edit)
                         .child(Expand::horizontal().child(name_field))
                         .child(toggle)
+                        .child(italics_toggle)
                         .child(delete),
                 )
                 .child(Padding::new(0.0, 0.0, 0.0, 26.0).child(details_field))
@@ -1038,6 +1073,44 @@ mod tests {
             1,
             "the Settings panel itself was rebuilt: the pane's filter query and its \
              filtered model went with it"
+        );
+    }
+
+    /// "Write in italics" sits on every row, dimmed where "Find in prose" is off, and
+    /// says why to a screen reader. The mock palette has both kinds of tag.
+    #[cfg(feature = "mocks")]
+    #[test]
+    fn write_in_italics_is_dimmed_while_find_in_prose_is_off() {
+        let (app_ctx, vm, templates) = view_models();
+        let mut tree = crate::test_support::tree_with_settings(&app_ctx);
+        tree.add_boxed(Box::new(Host {
+            vm,
+            templates,
+            builds: Rc::new(Cell::new(0)),
+            child: None,
+        }));
+        tree.layout(SizeProposal::exact(900.0, 2000.0));
+        let label = tr!(settings_tags_write_in_italics()).resolve_now();
+        let reason = tr!(settings_tags_write_in_italics_needs_find()).resolve_now();
+        let update = tree.sync_accessibility();
+        let switches: Vec<_> = update
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.label() == Some(label.as_str()))
+            .collect();
+        assert!(
+            switches.iter().any(|(_, n)| n.is_disabled()),
+            "a tag without Find in prose has its switch dimmed"
+        );
+        assert!(
+            switches.iter().any(|(_, n)| !n.is_disabled()),
+            "a tag with Find in prose has its switch live"
+        );
+        assert!(
+            switches
+                .iter()
+                .all(|(_, n)| n.description() == Some(reason.as_str())),
+            "every switch says what it needs"
         );
     }
 

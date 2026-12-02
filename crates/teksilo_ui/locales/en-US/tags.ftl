@@ -87,6 +87,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = What this tag means
 settings-tags-name-label = Tag name
 settings-tags-discoverable = Find in prose
+settings-tags-write-in-italics = Write in italics
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Works only while Find in prose is on.
 settings-tags-creates-in = New notes go to
 settings-tags-creates-in-unset = Ask me the first time
 settings-tags-creates-in-untitled = Untitled folder

@@ -500,7 +500,7 @@ fn a_tagged_child_does_not_make_its_parents_pictures_match_the_filter() {
     let parent = f.item("Ports", BinderItemRole::Folder, 1, true);
     let child = f.note("Tower", 2, "");
     let tag = crate::tags::TagsViewModel::detached(f.app_ctx.clone(), f.ids.clone())
-        .create("place", "#123456", "", false)
+        .create("place", "#123456", "", crate::models::TagFlags::default())
         .unwrap();
     binder_item_commands::set_binder_item_relationship(
         &f.app_ctx,

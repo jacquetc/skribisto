@@ -209,6 +209,7 @@ impl Widget for TagPillField {
 pub(crate) struct TagPicker {
     query: Signal<String>,
     new_discoverable: Signal<bool>,
+    new_italics: Signal<bool>,
     new_color: Signal<Color>,
     value: Signal<Vec<u64>>,
     set: SetTags,
@@ -221,6 +222,7 @@ impl TagPicker {
         Self {
             query: Signal::new(String::new()),
             new_discoverable: Signal::new(false),
+            new_italics: Signal::new(false),
             new_color: Signal::new(default_create_color()),
             value,
             set,
@@ -262,6 +264,7 @@ impl Widget for TagPicker {
         col = col.child(TagPickerCreate {
             query: self.query.clone(),
             new_discoverable: self.new_discoverable.clone(),
+            new_italics: self.new_italics.clone(),
             new_color: self.new_color.clone(),
             value: self.value.clone(),
             set: self.set.clone(),
@@ -397,6 +400,7 @@ impl Widget for TagPickerList {
 struct TagPickerCreate {
     query: Signal<String>,
     new_discoverable: Signal<bool>,
+    new_italics: Signal<bool>,
     new_color: Signal<Color>,
     value: Signal<Vec<u64>>,
     set: SetTags,
@@ -440,6 +444,7 @@ impl Widget for TagPickerCreate {
         let value = self.value.clone();
         let query = self.query.clone();
         let discoverable = self.new_discoverable.clone();
+        let italics = self.new_italics.clone();
         let color = self.new_color.clone();
         let new_name = name.clone();
         let create: Rc<dyn Fn(&mut EventContext)> = Rc::new(move |c: &mut EventContext| {
@@ -455,7 +460,15 @@ impl Widget for TagPickerCreate {
                 return;
             }
             let hex = color.get().to_hex_lower(false);
-            match vm.create(&new_name, &hex, "", discoverable.get()) {
+            match vm.create(
+                &new_name,
+                &hex,
+                "",
+                crate::models::TagFlags {
+                    discoverable: discoverable.get(),
+                    write_in_italics: italics.get(),
+                },
+            ) {
                 Some(id) => {
                     let mut next = value.get();
                     next.push(id);
@@ -463,6 +476,7 @@ impl Widget for TagPickerCreate {
                     set(next, c);
                     query.set(String::new());
                     discoverable.set(false);
+                    italics.set(false);
                     color.set(default_create_color());
                 }
                 None => {
@@ -512,6 +526,16 @@ impl Widget for TagPickerCreate {
             TextWidget::new(tr!(tags_pill_new_discoverable_hint()))
                 .color(TextRole::Secondary)
                 .style(TextStyleRole::Tiny),
+        );
+        // Below it, the italics switch, dimmed while "Find in prose" is off: the names it
+        // sets in italics come from the mention index, which only discoverable tags
+        // reach. Same registry key, label and spoken reason as the settings pane's.
+        col = col.child(
+            Toggle::new(self.new_italics.clone())
+                .label(tr!(settings_tags_write_in_italics()))
+                .enabled(self.new_discoverable.clone())
+                .rich_tooltip(crate::tooltip_registry::WM_WRITE_IN_ITALICS)
+                .access_description(tr!(settings_tags_write_in_italics_needs_find())),
         );
         col = col.child(
             Button::new(tr!(tags_pill_create(name = name.clone())))
@@ -671,7 +695,8 @@ mod flow_tests {
         if ids_vec.is_empty() {
             // Real backend with no open Work: skip meaningfully.
             for (i, name) in ["A", "B", "C", "D", "E", "F"].iter().enumerate() {
-                if let Some(id) = vm.create(name, "#2980b9", "", false) {
+                if let Some(id) = vm.create(name, "#2980b9", "", crate::models::TagFlags::default())
+                {
                     ids_vec.push(id);
                 } else {
                     // Can't create without a Work — still assert the field lays out.

@@ -225,7 +225,11 @@ impl TextReplacementEngine {
 ///
 /// Defined by exclusion so it holds for every script — see the module
 /// documentation for why, and for what it means for the apostrophe.
-fn is_delimiter(c: char) -> bool {
+///
+/// Public because it is the one definition of "the writer has finished a word" the
+/// typing rules share: the story bible's italics ([`crate::mentions::ItalicNames`])
+/// fire on exactly the keystrokes a lexicon rule fires on.
+pub fn is_delimiter(c: char) -> bool {
     !c.is_alphanumeric()
 }
 

@@ -211,6 +211,7 @@ mod tests {
             color: "#2e7d32".to_string(),
             details: String::new(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         }

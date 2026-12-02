@@ -355,6 +355,9 @@ pub enum AppIntent {
         item_id: u64,
         selected_text: String,
         tag_id: Option<u64>,
+        /// Where the words sit, so a tag that writes its names in italics can set them
+        /// so. `None` from a surface that cannot say.
+        selection: Option<crate::story_bible::capture_flow::CaptureSelection>,
     },
 }
 

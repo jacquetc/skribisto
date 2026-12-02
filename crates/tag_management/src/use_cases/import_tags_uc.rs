@@ -77,17 +77,22 @@ impl ImportTagsUseCase {
     }
 
     pub fn execute(&mut self, dto: &ImportTagsDto) -> Result<ImportTagsResultDto> {
-        // The four vectors are one table transposed into columns (DTOs carry only
+        // The five vectors are one table transposed into columns (DTOs carry only
         // primitives, so a Vec<TagSpec> is not expressible). A length mismatch means the
         // caller built them inconsistently and would otherwise silently truncate.
         let n = dto.names.len();
-        if dto.colors.len() != n || dto.details.len() != n || dto.discoverables.len() != n {
+        if dto.colors.len() != n
+            || dto.details.len() != n
+            || dto.discoverables.len() != n
+            || dto.write_in_italics.len() != n
+        {
             return Err(anyhow!(
-                "import_tags: column lengths differ (names {}, colors {}, details {}, discoverables {})",
+                "import_tags: column lengths differ (names {}, colors {}, details {}, discoverables {}, write_in_italics {})",
                 n,
                 dto.colors.len(),
                 dto.details.len(),
-                dto.discoverables.len()
+                dto.discoverables.len(),
+                dto.write_in_italics.len()
             ));
         }
         if n == 0 {
@@ -145,6 +150,7 @@ impl ImportTagsUseCase {
                 color: dto.colors[i].clone(),
                 details: dto.details[i].clone(),
                 discoverable: dto.discoverables[i],
+                write_in_italics: dto.write_in_italics[i],
                 ..Default::default()
             })?;
             created_ids.push(created.id);

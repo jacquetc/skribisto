@@ -55,6 +55,10 @@ settings-tags-count = タグ{ $n }件
 settings-tags-details-placeholder = このタグの意味
 settings-tags-name-label = タグ名
 settings-tags-discoverable = 本文で検索
+settings-tags-write-in-italics = 斜体で書く
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = 「本文で検索」がオンのときだけ働きます。
 settings-tags-creates-in = 新しいノートの保存先
 settings-tags-creates-in-unset = 初回に確認
 settings-tags-creates-in-untitled = 無題のフォルダー

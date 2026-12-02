@@ -58,6 +58,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Mit jelent ez a címke
 settings-tags-name-label = A címke neve
 settings-tags-discoverable = Keresés a prózában
+settings-tags-write-in-italics = Írás dőlt betűvel
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Csak akkor működik, ha a „Keresés a prózában” be van kapcsolva.
 settings-tags-creates-in = Az új jegyzetek helye
 settings-tags-creates-in-unset = Első alkalommal kérdezzen rá
 settings-tags-creates-in-untitled = Névtelen mappa

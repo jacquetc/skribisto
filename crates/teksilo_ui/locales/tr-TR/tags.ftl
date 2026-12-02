@@ -64,6 +64,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Bu etiketin anlamı
 settings-tags-name-label = Etiket adı
 settings-tags-discoverable = Metinde bul
+settings-tags-write-in-italics = İtalik yaz
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Yalnızca "Metinde bul" açıkken çalışır.
 settings-tags-creates-in = Yeni notların gideceği yer
 settings-tags-creates-in-unset = İlk seferde bana sor
 settings-tags-creates-in-untitled = Adsız klasör

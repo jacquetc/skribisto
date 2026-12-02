@@ -1,0 +1,50 @@
+Certains noms s’impriment en italique : un navire, un journal, un roman, un tableau.
+Skribisto peut les mettre en italique pour vous à mesure que vous tapez, pour les noms de
+votre bible narrative.
+
+## L’activer
+
+L’interrupteur appartient à une étiquette. Ouvrez *Paramètres ▸ Œuvre ▸ Étiquettes* et
+activez *Écrire en italique* pour l’étiquette que vous donnez à ces entrées, par exemple
+« Navires ». Quand vous créez une étiquette depuis le champ des étiquettes d’un élément, le
+même interrupteur s’y trouve.
+
+*Écrire en italique* ne fonctionne que si *Repérer dans le texte* est activé pour la même
+étiquette : Skribisto doit connaître les noms avant de pouvoir les reconnaître. Tant que
+*Repérer dans le texte* est désactivé, l’interrupteur est grisé. Votre choix est conservé, et
+il agit de nouveau dès que vous réactivez *Repérer dans le texte*.
+
+## Pendant la frappe
+
+Tapez le titre d’une entrée qui porte cette étiquette, ou l’un de ses autres noms, puis une
+espace ou un signe de ponctuation. Le nom passe en italique. L’espace ou le signe qui le suit
+reste droit, tout comme ce que vous tapez ensuite.
+
+- Les noms sont reconnus comme la bible narrative les trouve dans votre texte. Les majuscules
+  comptent : « Espérance » est un nom, « espérance » ne l’est pas. Les accents ne comptent
+  pas : « Aurelien » trouve « Aurélien ».
+- Un nom de plusieurs mots passe en italique d’un seul bloc dès que vous tapez l’espace
+  après son dernier mot.
+- Quand deux noms se chevauchent, le plus long l’emporte.
+
+## Changer d’avis
+
+- Appuyez sur `Retour arrière` juste après : l’italique disparaît, et l’espace ou le signe que
+  vous avez tapé aussi. Tapez-le de nouveau, et cette fois le nom reste droit.
+- Ou appuyez sur `Ctrl+Z` juste après : l’italique disparaît et votre texte reste tel que vous
+  l’avez tapé.
+
+## Ce qui n’est pas touché
+
+- Les noms déjà présents dans votre texte. Seul le nom que vous venez de taper change :
+  activer l’interrupteur ne réécrit donc jamais votre manuscrit.
+- Le texte que vous collez ou que vous déposez.
+- Un nom en japonais ou en chinois suivi directement d’autre texte, sans espace ni
+  ponctuation entre les deux, puisque rien ne marque où le nom finit.
+
+## Ajouter comme note
+
+Quand vous sélectionnez un nom dans votre texte, faites un clic droit dessus et choisissez,
+sous *Ajouter comme note*, une étiquette avec *Écrire en italique* : les mots sélectionnés
+passent aussi en italique. *Annuler* dans le message qui confirme la nouvelle note les remet
+droits, tout comme `Ctrl+Z` dans votre texte.

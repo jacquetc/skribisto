@@ -121,6 +121,8 @@ fn column_dressed(
     let handle = find
         .editor_handle()
         .expect("writing_column attached its handle");
+    // The writer is in it: the session acts only in the focused editor.
+    handle.focused_signal().set(true);
     (doc, handle, session, tree)
 }
 
@@ -463,6 +465,57 @@ fn a_punctuation_rule_fires_from_the_frame_tick() {
         frame(&mut tree);
     }
     assert_eq!(plain(&doc), "wait…");
+}
+
+/// Give the column's session a ship to set in italics.
+fn nautilus(session: &TextReplacementSession) {
+    use skribisto_model::mentions::{DiscoverableEntity, ItalicNames};
+    let table = [DiscoverableEntity {
+        id: 1,
+        title: "Nautilus".to_string(),
+        aliases: Vec::new(),
+    }];
+    session.set_italic_names(crate::mentions::ItalicNamesSource::fixed(ItalicNames::new(
+        &table,
+        &[1].into_iter().collect(),
+    )));
+}
+
+/// Type through the handle as the keyboard does, reported as typing, one frame each.
+fn type_keys(handle: &EditorHandle, tree: &mut WidgetTree, s: &str) {
+    for c in s.chars() {
+        let at = handle.cursor_position();
+        handle.replace_range_from(
+            at,
+            at,
+            &c.to_string(),
+            teksilo::widgets::EditSource::Keyboard,
+        );
+        frame(tree);
+    }
+}
+
+/// The writing column reports typing to the session, through the one callback it
+/// shares with the arrival tally, and a story bible name turns italic on the frame.
+#[test]
+fn a_name_turns_italic_from_the_frame_tick() {
+    let (doc, handle, session, mut tree) = column();
+    nautilus(&session);
+    type_keys(&handle, &mut tree, "the Nautilus ");
+    assert!(crate::text_replacement::session::range_is_italic(
+        &doc, 4, 12
+    ));
+}
+
+/// Not over a trashed item's text, which nobody types into.
+#[test]
+fn no_italics_over_a_trashed_items_text() {
+    let (doc, handle, session, mut tree) = column_with(true);
+    nautilus(&session);
+    type_keys(&handle, &mut tree, "the Nautilus ");
+    assert!(!crate::text_replacement::session::range_is_italic(
+        &doc, 4, 12
+    ));
 }
 
 /// Frames on which nothing was typed must be inert — the session's early-out

@@ -73,6 +73,7 @@ fn every_imported_tag_is_created_with_its_own_durable_identity() {
             colors: vec!["#4488cc".to_string(); names.len()],
             details: vec![String::new(); names.len()],
             discoverables: vec![true; names.len()],
+            write_in_italics: vec![false; names.len()],
         },
     )
     .expect("import tags");

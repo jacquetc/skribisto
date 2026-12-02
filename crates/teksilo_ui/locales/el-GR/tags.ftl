@@ -66,6 +66,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Τι σημαίνει αυτή η ετικέτα
 settings-tags-name-label = Όνομα ετικέτας
 settings-tags-discoverable = Εύρεση στην πρόζα
+settings-tags-write-in-italics = Γραφή με πλάγια
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Λειτουργεί μόνο όσο η «Εύρεση στην πρόζα» είναι ενεργή.
 settings-tags-creates-in = Οι νέες σημειώσεις πηγαίνουν στο
 settings-tags-creates-in-unset = Ερώτηση την πρώτη φορά
 settings-tags-creates-in-untitled = Φάκελος χωρίς τίτλο

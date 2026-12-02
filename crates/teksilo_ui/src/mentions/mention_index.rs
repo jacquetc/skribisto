@@ -30,7 +30,7 @@
 //! an idle Inspector repeats no work.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -40,7 +40,7 @@ use frontend::common::event::Event;
 use frontend::mention_management::{
     MentionEntity, MentionHit, MentionHits, MentionTable, ScanMentionsDto,
 };
-use skribisto_model::mentions::{self, DiscoverableEntity};
+use skribisto_model::mentions::{self, DiscoverableEntity, ItalicNames};
 use teksilo::prelude::Signal;
 use teksilo::text_document::matching::FoldLocale;
 
@@ -115,8 +115,39 @@ struct Inner {
     /// The alias table the last batch used, so the focused item can be rescanned against the
     /// same names without another full pass.
     table: RefCell<Vec<DiscoverableEntity>>,
+    /// The names the typing sessions set in italics, built from the same table when a
+    /// scan lands and never in between. Shared with every [`ItalicNamesSource`] handed
+    /// out, so a session reads the latest without subscribing to anything.
+    italic: Rc<RefCell<Rc<ItalicNames>>>,
     /// Bumped whenever a scan completes, so models rebuild.
     version: Signal<u64>,
+}
+
+/// The story bible's names to set in italics as they are typed: the narrow view of the
+/// index a typing session is given.
+///
+/// One `Rc` read per question, and the question is asked only on the keystroke that ends
+/// a word. The matcher behind it is rebuilt when a scan lands, so a session never copies
+/// the table itself. Until the first scan of a project lands, it holds nothing and the
+/// rule does nothing.
+#[derive(Clone, Default)]
+pub struct ItalicNamesSource {
+    names: Rc<RefCell<Rc<ItalicNames>>>,
+}
+
+impl ItalicNamesSource {
+    /// The names as the last scan left them.
+    pub fn current(&self) -> Rc<ItalicNames> {
+        self.names.borrow().clone()
+    }
+
+    /// A source answering `names` for good, for tests that have no scan to land.
+    #[cfg(all(test, feature = "mocks"))]
+    pub(crate) fn fixed(names: ItalicNames) -> Self {
+        Self {
+            names: Rc::new(RefCell::new(Rc::new(names))),
+        }
+    }
 }
 
 /// Cloneable handle; one instance is shared app-wide via `app_state`.
@@ -137,8 +168,17 @@ impl MentionIndex {
                 by_owner: RefCell::new(HashMap::new()),
                 by_target: RefCell::new(HashMap::new()),
                 table: RefCell::new(Vec::new()),
+                italic: Rc::new(RefCell::new(Rc::new(ItalicNames::default()))),
                 version: Signal::new(0),
             }),
+        }
+    }
+
+    /// The names the typing sessions set in italics, live: what the next scan lands is
+    /// what the source answers from then on.
+    pub fn italic_names(&self) -> ItalicNamesSource {
+        ItalicNamesSource {
+            names: self.inner.italic.clone(),
         }
     }
 
@@ -271,15 +311,27 @@ impl MentionIndex {
         // against exactly the same names. Without this the two halves of the index would
         // disagree about who is discoverable.
         if let MentionTable::Entities(entities) = res.table {
-            *self.inner.table.borrow_mut() = entities
+            let mut marked: HashSet<u64> = HashSet::new();
+            let table: Vec<DiscoverableEntity> = entities
                 .into_iter()
                 .filter_map(|e| match e {
-                    MentionEntity::Discoverable { id, title, aliases } => {
+                    MentionEntity::Discoverable {
+                        id,
+                        title,
+                        aliases,
+                        write_in_italics,
+                    } => {
+                        if write_in_italics {
+                            marked.insert(id);
+                        }
                         Some(DiscoverableEntity { id, title, aliases })
                     }
                     MentionEntity::Empty => None,
                 })
                 .collect();
+            // Once per scan, here, so no keystroke ever copies the table.
+            *self.inner.italic.borrow_mut() = Rc::new(ItalicNames::new(&table, &marked));
+            *self.inner.table.borrow_mut() = table;
         }
         *self.inner.by_owner.borrow_mut() = by_owner;
         *self.inner.by_target.borrow_mut() = by_target;

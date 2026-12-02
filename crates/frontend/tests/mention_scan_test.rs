@@ -36,7 +36,7 @@ use frontend::direct_access::{
     BinderItemRelationshipDto, CreateBinderItemDto, CreateBinderTagDto, CreateContentDto,
 };
 use frontend::trash_management::TrashBinderItemsDto;
-use mention_management::{MentionHit, MentionHits, ScanMentionsDto};
+use mention_management::{MentionEntity, MentionHit, MentionHits, MentionTable, ScanMentionsDto};
 use work_management::{NewWorkDto, NewWorkTemplate};
 
 /// The character the fixture is about. Capitalised, because the matcher is case-sensitive by
@@ -139,6 +139,7 @@ fn fixture() -> Fixture {
             color: "#4477aa".into(),
             details: String::new(),
             discoverable: true,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         },
@@ -705,6 +706,75 @@ fn a_project_with_nothing_discoverable_scans_clean() {
             .all(|e| !matches!(e.origin, Origin::DirectAccess(_))),
         "an empty scan must be as write-free as a full one"
     );
+}
+
+/// The table a scan hands back, as `(entity id, write_in_italics)` pairs.
+fn scan_table(fx: &Fixture) -> Vec<(EntityId, bool)> {
+    let id =
+        mention_management_commands::scan_mentions(&fx.ctx, &ScanMentionsDto { work_id: fx.work })
+            .expect("start scan");
+    let completion = fx
+        .ctx
+        .long_operation_manager
+        .lock()
+        .unwrap()
+        .completion_signal();
+    assert!(
+        completion.wait_for(&id, Some(std::time::Duration::from_secs(30))),
+        "the scan did not finish within 30s"
+    );
+    let dto = mention_management_commands::get_scan_mentions_result(&fx.ctx, &id)
+        .expect("scan result")
+        .expect("a finished scan has a result");
+    match dto.table {
+        MentionTable::Entities(entities) => entities
+            .into_iter()
+            .filter_map(|e| match e {
+                MentionEntity::Discoverable {
+                    id,
+                    write_in_italics,
+                    ..
+                } => Some((id, write_in_italics)),
+                MentionEntity::Empty => None,
+            })
+            .collect(),
+        MentionTable::Empty => vec![],
+    }
+}
+
+/// Set the fixture's one tag's two flags.
+fn set_tag_flags(fx: &Fixture, discoverable: bool, write_in_italics: bool) {
+    let tag = work_commands::get_work_relationship(&fx.ctx, &fx.work, &WorkRelationshipField::Tags)
+        .unwrap()
+        .pop()
+        .unwrap();
+    let row = binder_tag_commands::get_binder_tag(&fx.ctx, &tag)
+        .expect("read tag")
+        .expect("the fixture's tag is still there");
+    let mut dto: frontend::direct_access::UpdateBinderTagDto = row.into();
+    dto.discoverable = discoverable;
+    dto.write_in_italics = write_in_italics;
+    binder_tag_commands::update_binder_tag(&fx.ctx, Some(fx.setup), &dto).expect("update");
+}
+
+/// The table says which entries are to be typed in italics: those with a discoverable
+/// tag carrying the mark, and no others.
+#[test]
+fn the_table_says_which_entries_are_written_in_italics() {
+    let fx = fixture();
+    assert_eq!(
+        scan_table(&fx),
+        vec![(fx.character, false)],
+        "no tag has the mark yet"
+    );
+
+    set_tag_flags(&fx, true, true);
+    assert_eq!(scan_table(&fx), vec![(fx.character, true)]);
+
+    // The mark on a tag that is not discoverable: the entry is not in the table at all,
+    // so nothing could set its names in italics.
+    set_tag_flags(&fx, false, true);
+    assert!(scan_table(&fx).is_empty());
 }
 
 /// A scene that names the character **both** ways: through the alias and through the

@@ -12,6 +12,7 @@ pub struct ImportTagsDto {
     pub colors: Vec<String>,
     pub details: Vec<String>,
     pub discoverables: Vec<bool>,
+    pub write_in_italics: Vec<bool>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ImportTagsResultDto {

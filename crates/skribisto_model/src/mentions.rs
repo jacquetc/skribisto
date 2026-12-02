@@ -40,8 +40,8 @@
 //! answer forever. So the key carries a fingerprint of the table as well; see
 //! [`cached_mentions`].
 
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, RwLock};
 
@@ -170,6 +170,114 @@ pub fn scan_prose(prose: &str, table: &[DiscoverableEntity], locale: FoldLocale)
     }
 
     resolve_overlaps(hits)
+}
+
+/// A name the writer has just typed, as [`ItalicNames::typed_before`] finds it: in **char
+/// offsets into the window it was handed**, ending right before the delimiter that
+/// closed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TypedName {
+    pub char_start: usize,
+    pub char_len: usize,
+}
+
+/// The story bible's names, for setting the marked ones in italics as they are typed.
+///
+/// A tag can ask for its entries' names to be written in italics (a ship, a newspaper,
+/// a novel). The typing session asks this, on the keystroke that ends a word, whether
+/// the text before the caret ends with such a name.
+///
+/// **It answers with the story bible's own rules, not the lexicon's.** The match is
+/// [`scan_prose`] itself over the text before the caret, so case counts, diacritics
+/// fold, a name is a whole word, [`MIN_NAME_LEN`] applies, a multi-word name is one
+/// name and the longest name wins an overlap, exactly as in the roster. That is also
+/// why it holds the **whole** table and not only the marked entries: "Grace Kelly" (a
+/// character) must still beat "Kelly" (a ship), or the italics would disagree with the
+/// story bible about which name was written.
+///
+/// Built once per scan of the project, never per keystroke. When no entry is marked it
+/// holds nothing at all, so a project that never uses the switch pays one `is_empty`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ItalicNames {
+    table: Vec<DiscoverableEntity>,
+    marked: HashSet<u64>,
+    /// Length in chars of the longest name that can match.
+    longest: usize,
+}
+
+impl ItalicNames {
+    /// The matcher over `table`, where the entries in `marked` are the italic ones.
+    /// Marked ids that are not in the table are dropped: an entry the index does not
+    /// hold cannot be typed.
+    pub fn new(table: &[DiscoverableEntity], marked: &HashSet<u64>) -> Self {
+        let marked: HashSet<u64> = table
+            .iter()
+            .map(|e| e.id)
+            .filter(|id| marked.contains(id))
+            .collect();
+        if marked.is_empty() {
+            return Self::default();
+        }
+        let longest = table
+            .iter()
+            .flat_map(|e| names_of(e).into_iter().map(|(n, _, _)| n.chars().count()))
+            .max()
+            .unwrap_or(0);
+        Self {
+            table: table.to_vec(),
+            marked,
+            longest,
+        }
+    }
+
+    /// Whether no name is to be written in italics.
+    pub fn is_empty(&self) -> bool {
+        self.marked.is_empty()
+    }
+
+    /// How many characters before the caret [`typed_before`](Self::typed_before) needs,
+    /// the delimiter included: twice the longest name and the delimiter.
+    ///
+    /// Twice, so that any name overlapping the one that ends at the caret is read whole
+    /// and the longest-wins rule sees it; and so that the window never starts inside a
+    /// candidate, which would make a cut word look like a whole one. A caller reading a
+    /// paragraph shorter than this passes the whole paragraph, whose start is a real word
+    /// boundary.
+    pub fn window_chars(&self) -> usize {
+        self.longest * 2 + 1
+    }
+
+    /// The marked name that `window` ends with, followed by the delimiter just typed.
+    ///
+    /// `window` is the text before the caret, its last character the one just typed.
+    /// `None` unless that character is a delimiter (the same notion the lexicon fires on,
+    /// [`crate::replacement::is_delimiter`]) and the story bible's scan of the window
+    /// finds a name ending right before it whose entry is marked. A name that ends there
+    /// but belongs to an unmarked entry, or loses the overlap to a longer unmarked one,
+    /// answers `None`: the story bible says that name is not an italic one.
+    ///
+    /// Only the name ending at the caret is ever reported. Names earlier in the window
+    /// are already in the manuscript and are never touched.
+    pub fn typed_before(&self, window: &str, locale: FoldLocale) -> Option<TypedName> {
+        if self.is_empty() {
+            return None;
+        }
+        let last = window.chars().next_back()?;
+        if !crate::replacement::is_delimiter(last) {
+            return None;
+        }
+        let end = window.chars().count() - 1;
+        if end < MIN_NAME_LEN {
+            return None;
+        }
+        let hit = scan_prose(window, &self.table, locale)
+            .into_iter()
+            .find(|h| h.char_start + h.char_len == end)?;
+        self.marked.contains(&hit.entity_id).then_some(TypedName {
+            char_start: hit.char_start,
+            char_len: hit.char_len,
+        })
+    }
 }
 
 /// Drop every hit that overlaps a longer one.
@@ -540,6 +648,139 @@ mod tests {
 
     fn scan(prose: &str, table: &[DiscoverableEntity]) -> Vec<Mention> {
         scan_prose(prose, table, FoldLocale::default())
+    }
+
+    // ── ItalicNames: the name just typed ─────────────────────────────────
+
+    fn italic(table: &[DiscoverableEntity], marked: &[u64]) -> ItalicNames {
+        ItalicNames::new(table, &marked.iter().copied().collect())
+    }
+
+    fn typed(names: &ItalicNames, window: &str) -> Option<(usize, usize)> {
+        names
+            .typed_before(window, FoldLocale::default())
+            .map(|t| (t.char_start, t.char_len))
+    }
+
+    #[test]
+    fn a_marked_name_followed_by_a_space_is_found() {
+        let names = italic(&[entity(1, "Nautilus", &[])], &[1]);
+        assert_eq!(typed(&names, "aboard the Nautilus "), Some((11, 8)));
+    }
+
+    /// Punctuation closes a name as a space does, the apostrophe included, which is what
+    /// the story bible's whole-word rule already does with a possessive.
+    #[test]
+    fn punctuation_and_an_apostrophe_close_a_name_too() {
+        let names = italic(&[entity(1, "Nautilus", &[])], &[1]);
+        assert_eq!(typed(&names, "the Nautilus,"), Some((4, 8)));
+        assert_eq!(typed(&names, "the Nautilus'"), Some((4, 8)));
+    }
+
+    /// Mid-word nothing is decided: the name may still become a longer word.
+    #[test]
+    fn nothing_is_found_before_the_word_is_finished() {
+        let names = italic(&[entity(1, "Nautilus", &[])], &[1]);
+        assert_eq!(typed(&names, "the Nautilus"), None);
+        assert_eq!(typed(&names, "the Nautiluses "), None);
+    }
+
+    /// The story bible's rule, not the lexicon's: capitals count.
+    #[test]
+    fn case_counts_as_it_does_in_the_story_bible() {
+        let names = italic(&[entity(1, "Hope", &[])], &[1]);
+        assert_eq!(typed(&names, "and hope "), None);
+        assert_eq!(typed(&names, "and Hope "), Some((4, 4)));
+    }
+
+    #[test]
+    fn diacritics_fold_as_they_do_in_the_story_bible() {
+        let names = italic(&[entity(1, "Aurélien", &[])], &[1]);
+        assert_eq!(typed(&names, "with Aurelien "), Some((5, 8)));
+    }
+
+    #[test]
+    fn an_alias_is_a_name_too() {
+        let names = italic(&[entity(1, "The Daily Prophet", &["Prophet"])], &[1]);
+        assert_eq!(typed(&names, "read the Prophet."), Some((9, 7)));
+    }
+
+    /// A name of several words is found whole once its last word is closed, and not
+    /// before: its first word alone is no name.
+    #[test]
+    fn a_multi_word_name_is_found_whole_after_its_last_word() {
+        let names = italic(&[entity(1, "Le Grand Bleu", &[])], &[1]);
+        assert_eq!(typed(&names, "sur Le Grand "), None);
+        assert_eq!(typed(&names, "sur Le Grand Bleu "), Some((4, 13)));
+    }
+
+    /// Longest wins, against an unmarked name too: "Grace Kelly" the character beats
+    /// "Kelly" the ship, so typing the character's name italicises nothing.
+    #[test]
+    fn the_longest_name_wins_even_when_it_is_not_marked() {
+        let table = [entity(1, "Grace Kelly", &[]), entity(2, "Kelly", &[])];
+        let names = italic(&table, &[2]);
+        assert_eq!(typed(&names, "met Grace Kelly "), None);
+        assert_eq!(typed(&names, "aboard the Kelly "), Some((11, 5)));
+    }
+
+    #[test]
+    fn the_longest_marked_name_is_found_whole() {
+        let table = [entity(1, "Grace", &[]), entity(2, "Grace Kelly", &[])];
+        let names = italic(&table, &[1, 2]);
+        assert_eq!(typed(&names, "met Grace Kelly "), Some((4, 11)));
+    }
+
+    #[test]
+    fn an_unmarked_name_is_not_found() {
+        let table = [entity(1, "Nautilus", &[]), entity(2, "Nemo", &[])];
+        let names = italic(&table, &[1]);
+        assert_eq!(typed(&names, "said Nemo "), None);
+    }
+
+    /// Only the name ending at the caret. One earlier in the window is already in the
+    /// manuscript.
+    #[test]
+    fn a_name_earlier_in_the_text_is_never_reported() {
+        let names = italic(&[entity(1, "Nautilus", &[])], &[1]);
+        assert_eq!(typed(&names, "the Nautilus and then "), None);
+    }
+
+    #[test]
+    fn a_name_shorter_than_the_minimum_is_not_found() {
+        let names = italic(&[entity(1, "Al", &["Albatross"])], &[1]);
+        assert_eq!(typed(&names, "the Al "), None);
+        assert_eq!(typed(&names, "the Albatross "), Some((4, 9)));
+    }
+
+    /// With nothing marked the matcher holds nothing, so the per-keystroke cost of a
+    /// project that never uses the switch is one check.
+    #[test]
+    fn nothing_marked_holds_nothing() {
+        let names = italic(&[entity(1, "Nautilus", &[])], &[]);
+        assert!(names.is_empty());
+        assert_eq!(names, ItalicNames::default());
+        assert_eq!(typed(&names, "the Nautilus "), None);
+    }
+
+    /// The window the session reads is enough: cut to `window_chars`, the text still
+    /// answers as the whole paragraph does, including a longer overlapping name.
+    #[test]
+    fn the_window_is_enough_to_decide() {
+        let table = [entity(1, "Grace Kelly", &[]), entity(2, "Kelly", &[])];
+        let names = italic(&table, &[2]);
+        let cut = |s: &str| -> String {
+            let chars: Vec<char> = s.chars().collect();
+            let from = chars.len().saturating_sub(names.window_chars());
+            chars[from..].iter().collect()
+        };
+        // Offsets are relative to the window, so compare how far back the name starts.
+        let back = |s: &str| typed(&names, s).map(|(start, len)| (s.chars().count() - start, len));
+        let long = "A long paragraph before any name at all, and then Grace Kelly ";
+        assert_eq!(back(&cut(long)), back(long));
+        let ship = "A long paragraph before any name at all, and then the Kelly ";
+        assert_eq!(back(&cut(ship)), back(ship));
+        assert!(back(&cut(ship)).is_some());
     }
 
     /// The reason the whole module departs from the framework default. Fold case and a

@@ -1,0 +1,47 @@
+Alcuni nomi si stampano in corsivo: una nave, un giornale, un romanzo, un quadro. Skribisto
+può metterli in corsivo per te mentre scrivi, per i nomi della tua bibbia narrativa.
+
+## Attivarlo
+
+L'interruttore appartiene a un'etichetta. Apri *Impostazioni ▸ Progetto ▸ Etichette* e attiva
+*Scrivi in corsivo* per l'etichetta che dai a queste voci, per esempio «Navi». Quando crei
+un'etichetta dal campo etichette di un elemento, lo stesso interruttore è lì.
+
+*Scrivi in corsivo* funziona solo mentre *Cerca nel testo* è attivo per la stessa etichetta:
+Skribisto deve conoscere i nomi prima di poterli riconoscere. Finché *Cerca nel testo* è
+disattivato, l'interruttore appare in grigio. La tua scelta viene conservata e torna ad agire
+appena riattivi *Cerca nel testo*.
+
+## Mentre scrivi
+
+Scrivi il titolo di una voce con quell'etichetta, o uno dei suoi altri nomi, poi uno spazio o
+un segno di punteggiatura. Il nome diventa corsivo. Lo spazio o il segno che lo segue resta in
+tondo, e così quello che scrivi dopo.
+
+- I nomi vengono riconosciuti come la bibbia narrativa li trova nel tuo testo. Le maiuscole
+  contano, quindi «Rosa» è un nome e «rosa» no. Gli accenti no, quindi «Nicolo» trova
+  «Nicolò».
+- Un nome di più parole diventa corsivo tutto insieme appena scrivi lo spazio dopo la sua
+  ultima parola.
+- Quando due nomi si sovrappongono, vince il più lungo.
+
+## Se cambi idea
+
+- Premi `Backspace` subito dopo: il corsivo sparisce, e con lui lo spazio o il segno che hai
+  scritto. Riscrivilo e questa volta il nome resta in tondo.
+- Oppure premi `Ctrl+Z` subito dopo: il corsivo sparisce e il testo resta come l'hai scritto.
+
+## Cosa resta com'è
+
+- I nomi già presenti nel testo. Cambia solo il nome che hai appena scritto, quindi attivare
+  l'interruttore non riscrive mai il tuo manoscritto.
+- Il testo che incolli o trascini dentro.
+- Un nome in giapponese o in cinese seguito direttamente da altro testo, senza spazio né
+  punteggiatura in mezzo, perché niente segna dove finisce il nome.
+
+## Aggiungi come nota
+
+Quando selezioni un nome nel testo, fai clic destro su di esso e scegli un'etichetta con
+*Scrivi in corsivo* in *Aggiungi come nota*, anche le parole selezionate diventano corsive.
+*Annulla* nel messaggio che conferma la nuova nota le riporta in tondo, e così `Ctrl+Z` nel
+testo.

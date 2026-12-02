@@ -226,6 +226,7 @@ pub(crate) fn sample_inputs() -> SampleInputs {
             color: "#f00".into(),
             details: "Needs a second pass before the beta read".into(),
             discoverable: false,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         },
@@ -238,6 +239,9 @@ pub(crate) fn sample_inputs() -> SampleInputs {
             color: "#0f0".into(),
             details: String::new(),
             discoverable: true,
+            // Non-default too, for the same reason: only a `true` proves the flag
+            // survives the writer, the reader and the mapping in both directions.
+            write_in_italics: true,
             creates_in: None,
             note_template: None,
         },
@@ -754,6 +758,40 @@ fn folder_round_trip_is_lossless() {
     write_bundle(root.to_str().unwrap(), SkribShape::ExplodedFolder, &bundle).unwrap();
     let read = read_bundle(root.to_str().unwrap()).unwrap();
     assert_round_trip(&bundle, &read);
+}
+
+/// The "Write in italics" mark on a tag survives the writer, the reader and the mapping
+/// back to entities, and stays on the tag that has it.
+///
+/// The whole-bundle comparison covers the file half; this one also goes through
+/// `bundle_to_loaded`, so a mapping that dropped the field on the way back to the store
+/// would fail here by name.
+#[test]
+fn write_in_italics_round_trips_to_the_entity() {
+    let bundle = build_bundle(ShapeTag::Folder);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("ItalicsNovel");
+    write_bundle(root.to_str().unwrap(), SkribShape::ExplodedFolder, &bundle).unwrap();
+    let read = read_bundle(root.to_str().unwrap()).unwrap();
+
+    let flag = |name: &str, tags: &[BinderTagFile]| {
+        tags.iter()
+            .find(|t| t.name == name)
+            .map(|t| t.write_in_italics)
+    };
+    assert_eq!(flag("Idea", &read.tags), Some(true));
+    assert_eq!(flag("Important", &read.tags), Some(false));
+
+    let loaded = bundle_to_loaded(read, root.to_str().unwrap()).expect("load");
+    let entity = |name: &str| {
+        loaded
+            .tags
+            .iter()
+            .find(|t| t.name == name)
+            .map(|t| t.write_in_italics)
+    };
+    assert_eq!(entity("Idea"), Some(true));
+    assert_eq!(entity("Important"), Some(false));
 }
 
 /// Point of view survives a save→load, and stays distinct from `references`.
@@ -2221,6 +2259,10 @@ fn parses_a_bundle_written_before_these_fields_existed() {
     // Defaulted, not carried over from the dropped `text_color`.
     assert_eq!(tags[0].details, "");
     assert!(!tags[0].discoverable);
+    assert!(
+        !tags[0].write_in_italics,
+        "a tag written before the italics mark existed must load without it"
+    );
 
     let old_items = r##"[
         BinderItemFile(

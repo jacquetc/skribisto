@@ -318,6 +318,7 @@ mod tests {
                 color: "#2e7d32".into(),
                 details: String::new(),
                 discoverable: false,
+                write_in_italics: false,
                 creates_in: None,
                 note_template: None,
             },

@@ -18,6 +18,7 @@ pub struct BinderTagDto {
     pub color: String,
     pub details: String,
     pub discoverable: bool,
+    pub write_in_italics: bool,
     pub creates_in: Option<EntityId>,
     pub note_template: Option<EntityId>,
 }
@@ -33,6 +34,7 @@ impl From<BinderTagDto> for BinderTag {
             color: dto.color,
             details: dto.details,
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
             creates_in: dto.creates_in,
             note_template: dto.note_template,
         }
@@ -50,6 +52,7 @@ impl From<&BinderTagDto> for BinderTag {
             color: dto.color.clone(),
             details: dto.details.clone(),
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
             creates_in: dto.creates_in,
             note_template: dto.note_template,
         }
@@ -67,6 +70,7 @@ impl From<BinderTag> for BinderTagDto {
             color: entity.color,
             details: entity.details,
             discoverable: entity.discoverable,
+            write_in_italics: entity.write_in_italics,
             creates_in: entity.creates_in,
             note_template: entity.note_template,
         }
@@ -82,6 +86,7 @@ pub struct CreateBinderTagDto {
     pub color: String,
     pub details: String,
     pub discoverable: bool,
+    pub write_in_italics: bool,
     pub creates_in: Option<EntityId>,
     pub note_template: Option<EntityId>,
 }
@@ -97,6 +102,7 @@ impl From<CreateBinderTagDto> for BinderTag {
             color: dto.color,
             details: dto.details,
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
             creates_in: dto.creates_in,
             note_template: dto.note_template,
         }
@@ -114,6 +120,7 @@ impl From<&CreateBinderTagDto> for BinderTag {
             color: dto.color.clone(),
             details: dto.details.clone(),
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
             creates_in: dto.creates_in,
             note_template: dto.note_template,
         }
@@ -130,6 +137,7 @@ impl From<BinderTag> for CreateBinderTagDto {
             color: entity.color,
             details: entity.details,
             discoverable: entity.discoverable,
+            write_in_italics: entity.write_in_italics,
             creates_in: entity.creates_in,
             note_template: entity.note_template,
         }
@@ -145,6 +153,7 @@ pub struct UpdateBinderTagDto {
     pub color: String,
     pub details: String,
     pub discoverable: bool,
+    pub write_in_italics: bool,
 }
 
 impl From<UpdateBinderTagDto> for BinderTag {
@@ -158,6 +167,7 @@ impl From<UpdateBinderTagDto> for BinderTag {
             color: dto.color,
             details: dto.details,
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
             creates_in: Default::default(),
             note_template: Default::default(),
         }
@@ -175,6 +185,7 @@ impl From<&UpdateBinderTagDto> for BinderTag {
             color: dto.color.clone(),
             details: dto.details.clone(),
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
             creates_in: Default::default(),
             note_template: Default::default(),
         }
@@ -192,6 +203,7 @@ impl From<BinderTag> for UpdateBinderTagDto {
             color: entity.color,
             details: entity.details,
             discoverable: entity.discoverable,
+            write_in_italics: entity.write_in_italics,
         }
     }
 }
@@ -207,6 +219,7 @@ impl From<BinderTagDto> for UpdateBinderTagDto {
             color: dto.color,
             details: dto.details,
             discoverable: dto.discoverable,
+            write_in_italics: dto.write_in_italics,
         }
     }
 }

@@ -345,6 +345,11 @@ fn field_editor(
             )))
         });
     }
+    // The session hears how text arrived, to act on typed text only. No arrival
+    // tally on a synopsis, so this is the editor's one listener.
+    if let Some(session) = &replacement {
+        editor = editor.on_text_inserted(session.arrival_listener());
+    }
     let mut bound = TypographyBoundEditor::new(
         editor,
         typo.clone(),
@@ -585,6 +590,11 @@ pub fn card_synopsis_editor(
     // caret in it after mount — a descendant walk from outside cannot reach it
     // (see `SynopsisModal::build`).
     let handle = editor.handle();
+    // The session hears how text arrived, to act on typed text only. No arrival
+    // tally on a synopsis, so this is the editor's one listener.
+    if let Some(session) = &replacement {
+        editor = editor.on_text_inserted(session.arrival_listener());
+    }
     let mut bound = TypographyBoundEditor::new(
         editor,
         typo.clone(),

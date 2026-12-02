@@ -409,6 +409,10 @@ fn concept_topics() -> Vec<HelpTopicSpec> {
             Rc::new(|| tr!(help_concept_find_in_prose())),
         ),
         (
+            tips::WM_WRITE_IN_ITALICS,
+            Rc::new(|| tr!(help_concept_write_in_italics())),
+        ),
+        (
             tips::WM_STORY_BIBLE,
             Rc::new(|| tr!(help_concept_story_bible())),
         ),
@@ -563,6 +567,12 @@ pub fn builtin_topics() -> Vec<HelpTopicSpec> {
             section: HelpSection::Writing,
             title: Rc::new(|| tr!(help_topic_scratchpad())),
             body: djot_topic!("scratchpad"),
+        },
+        HelpTopicSpec {
+            key: "help-names-in-italics",
+            section: HelpSection::Writing,
+            title: Rc::new(|| tr!(help_topic_names_in_italics())),
+            body: djot_topic!("names-in-italics"),
         },
         HelpTopicSpec {
             key: "help-themes",

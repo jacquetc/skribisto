@@ -58,6 +58,7 @@ use crate::search::FindViewModel;
 use crate::settings::EditorTypography;
 use crate::shared::editor_writes::{accepts_deletions, accepts_writes};
 use crate::spellcheck::SpellSession;
+use crate::story_bible::capture_flow::CaptureSelection;
 use crate::tabs::TitleField;
 use crate::text_replacement::TextReplacementSession;
 
@@ -343,14 +344,24 @@ pub fn writing_column(
         tags,
         work_uid: arrival_project.as_ref().and_then(|p| p.uid.clone()),
     });
-    if let Some(project) = arrival_project.map(|p| p.work) {
-        // The toolkit says which channel; what a *manuscript* makes of that is
-        // the application's to decide, so the mapping is here rather than in
-        // teksilo. `Ime` maps to `Typed` because a writer composing in Japanese
-        // is typing — the characters that land are not the keys pressed, but any
-        // other answer would be wrong about them specifically.
-        let tally = common::arrival::shared();
+    // The editor has one `on_text_inserted` slot, and two listeners: the arrival tally
+    // and the replace-while-typing session, which acts only on typed text. One callback
+    // tells both.
+    let tally = arrival_project.map(|p| (p.work, common::arrival::shared()));
+    let session_ear = replacement.as_ref().map(|s| s.arrival_listener());
+    if tally.is_some() || session_ear.is_some() {
         editor = editor.on_text_inserted(move |source, chars| {
+            if let Some(ear) = &session_ear {
+                ear(source, chars);
+            }
+            let Some((project, tally)) = &tally else {
+                return;
+            };
+            // The toolkit says which channel; what a *manuscript* makes of that is
+            // the application's to decide, so the mapping is here rather than in
+            // teksilo. `Ime` maps to `Typed` because a writer composing in Japanese
+            // is typing — the characters that land are not the keys pressed, but any
+            // other answer would be wrong about them specifically.
             use common::arrival::Arrival;
             use teksilo::widgets::EditSource;
             let arrival = match source {
@@ -362,7 +373,7 @@ pub fn writing_column(
                 // says, not typing.
                 EditSource::Programmatic | EditSource::WritingTools => Arrival::Programmatic,
             };
-            tally.record(project, arrival, chars as u64);
+            tally.record(*project, arrival, chars as u64);
         });
     }
     let mut editor = editor
@@ -941,6 +952,7 @@ pub(super) fn capture_recents(
 fn capture_submenu(
     item_id: u64,
     selected_text: &str,
+    selection: Option<CaptureSelection>,
     palette: Option<&CapturePalette>,
     recents: &[uuid::Uuid],
 ) -> MenuList {
@@ -955,7 +967,7 @@ fn capture_submenu(
             )
         })
         .unwrap_or_default();
-    render_capture_menu(item_id, selected_text, menu)
+    render_capture_menu(item_id, selected_text, selection, menu)
 }
 
 /// A tag's own name, safe to hand to a [`MenuItem`].
@@ -978,17 +990,20 @@ fn menu_safe(name: &str) -> String {
 fn render_capture_menu(
     item_id: u64,
     selected_text: &str,
+    selection: Option<CaptureSelection>,
     menu: crate::story_bible::capture::CaptureMenu,
 ) -> MenuList {
     use crate::story_bible::capture::CaptureEntry;
 
     let fire = |tag_id: Option<u64>| {
         let text = selected_text.to_string();
+        let selection = selection.clone();
         move |ctx: &mut EventContext| {
             ctx.send_intent(AppIntent::AddAsNote {
                 item_id,
                 selected_text: text.clone(),
                 tag_id,
+                selection: selection.clone(),
             });
         }
     };
@@ -1012,12 +1027,14 @@ fn render_capture_menu(
                 // than unreachable.
                 let all = menu.all.clone();
                 let text = selected_text.to_string();
+                let selection = selection.clone();
                 list.item(MenuItem::submenu(
                     tr!(ctx_add_as_note_all_tags()),
                     move || {
                         let mut inner = MenuList::new();
                         for t in &all {
                             let (text, tag_id) = (text.clone(), t.id);
+                            let selection = selection.clone();
                             inner = inner.item(
                                 MenuItem::new(lit!(menu_safe(&t.name)))
                                     .icon(crate::tags::tag_chip::swatch(&t.color))
@@ -1027,6 +1044,7 @@ fn render_capture_menu(
                                             item_id,
                                             selected_text: text.clone(),
                                             tag_id: Some(tag_id),
+                                            selection: selection.clone(),
                                         });
                                     }),
                             );
@@ -1192,11 +1210,19 @@ fn editor_context_menu(
         && !selected.trim().is_empty()
     {
         let selected_text = selected;
+        let (anchor, caret) = handle.selection();
+        let selection = CaptureSelection {
+            editor: handle.downgrade(),
+            doc: doc.clone(),
+            start: anchor.min(caret),
+            end: anchor.max(caret),
+        };
         list = list
             .item(MenuItem::submenu(tr!(ctx_add_as_note()), move || {
                 Box::new(capture_submenu(
                     item_id,
                     &selected_text,
+                    Some(selection.clone()),
                     capture.as_ref(),
                     &recents,
                 )) as Box<dyn Widget>

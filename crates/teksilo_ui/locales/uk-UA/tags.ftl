@@ -60,6 +60,10 @@ settings-tags-count = { $n ->
 settings-tags-details-placeholder = Що означає ця мітка
 settings-tags-name-label = Назва мітки
 settings-tags-discoverable = Шукати в прозі
+settings-tags-write-in-italics = Писати курсивом
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = Працює, лише поки ввімкнено «Шукати в прозі».
 settings-tags-creates-in = Нові нотатки потрапляють до
 settings-tags-creates-in-unset = Запитати першого разу
 settings-tags-creates-in-untitled = Тека без назви

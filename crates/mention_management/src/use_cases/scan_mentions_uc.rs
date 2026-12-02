@@ -34,7 +34,7 @@ use skrib_format::{TreeReader, gather};
 use skribisto_model::language;
 use skribisto_model::mentions::{self, DiscoverableEntity};
 use skribisto_model::story_bible;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use text_document::matching::FoldLocale;
@@ -216,12 +216,20 @@ fn run_scan(
     // Which tags mark story-bible material.
     let discoverable =
         story_bible::discoverable_tag_ids(g.tags.iter().map(|t| (t.id, t.discoverable)));
+    // …and which of those ask for their entries' names to be typed in italics. Carried
+    // per entry on the table below, for the typing session; it plays no part in matching.
+    let italic = story_bible::italic_tag_ids(
+        g.tags
+            .iter()
+            .map(|t| (t.id, t.discoverable, t.write_in_italics)),
+    );
 
     // The alias table: every live item carrying one of those tags. Trashed items are
     // excluded here rather than filtered later — a deleted character must not appear in a
     // roster at all, and excluding them at the source also shrinks the matching work.
     let mut table: Vec<DiscoverableEntity> = Vec::new();
     let mut titles: HashMap<EntityId, String> = HashMap::new();
+    let mut italic_entries: HashSet<EntityId> = HashSet::new();
     for b in &g.binders {
         for iwc in &b.items {
             let it = &iwc.item;
@@ -229,6 +237,9 @@ fn run_scan(
                 continue;
             }
             titles.insert(it.id, it.title.clone());
+            if story_bible::is_entry(&it.tags, &italic) {
+                italic_entries.insert(it.id);
+            }
             table.push(DiscoverableEntity {
                 id: it.id,
                 title: it.title.clone(),
@@ -391,6 +402,7 @@ fn run_scan(
             id: e.id,
             title: e.title.clone(),
             aliases: e.aliases.clone(),
+            write_in_italics: italic_entries.contains(&e.id),
         })
         .collect();
 

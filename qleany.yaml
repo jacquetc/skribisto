@@ -1018,6 +1018,17 @@ entities:
   # tag set cannot express, so it lives on `BinderStatus` above.
   - name: discoverable
     type: boolean
+  # A name on an item carrying this tag turns italic as the writer types it: a ship's
+  # name, a newspaper's, a book's. Only the name just typed, at the caret, followed by
+  # a space or a punctuation mark; names already in the manuscript are left as they
+  # are. It works through the mention index, so it has no effect unless `discoverable`
+  # is also set; turning that off keeps this value but stops it acting. An entry is
+  # italic when at least one of its discoverable tags has the mark.
+  #
+  # Additive, so no `FORMAT_VERSION` bump: a bundle written before it existed reads
+  # as false, the rule `discoverable` itself landed under.
+  - name: write_in_italics
+    type: boolean
   # Where a note created under this tag lands, and what shape it starts in.
   #
   # Both are the writer's own filing, set once on the tag and then never asked about
@@ -1680,13 +1691,14 @@ features:
       # The alias table the scan matched against, carried back so the UI can rescan the
       # focused item's own prose live -- against exactly the same names -- without a
       # second full pass. Same escape hatch as `hits`: `entity` declares the row type,
-      # `table` carries the Vec of it.
+      # `table` carries the Vec of it. `write_in_italics` is true when at least one of
+      # the entry's discoverable tags asks for its names to be typed in italics.
       - name: entity
         type: enum
         enum_name: MentionEntity
         enum_values:
         - Empty
-        - "Discoverable { id: EntityId, title: String, aliases: Vec<String> }"
+        - "Discoverable { id: EntityId, title: String, aliases: Vec<String>, write_in_italics: bool }"
       - name: table
         type: enum
         enum_name: MentionTable
@@ -2243,6 +2255,9 @@ features:
         type: string
         is_list: true
       - name: discoverables
+        type: boolean
+        is_list: true
+      - name: write_in_italics
         type: boolean
         is_list: true
     dto_out:

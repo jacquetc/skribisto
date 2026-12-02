@@ -22,7 +22,7 @@ use teksilo::data::ListModel;
 use teksilo::prelude::*;
 
 use crate::app_ids::{AppIds, HasWorkId};
-use crate::models::{TagRow, WorkTagsListModel, name_key};
+use crate::models::{TagFlags, TagRow, WorkTagsListModel, name_key};
 use crate::tags::Preset;
 
 /// Refuse an import larger than this. A tag palette is a hand-curated set of at most a few
@@ -34,7 +34,16 @@ const MAX_IMPORT_ROWS: usize = 500;
 ///
 /// No `text_color` column: it is not stored (it is derived from `color` at paint time), and
 /// a column the writer may fill but which is silently discarded is worse than no column.
-const CSV_HEADER: [&str; 4] = ["name", "color", "details", "discoverable"];
+///
+/// `write_in_italics` came later, as a fifth column: a file written before it parses as
+/// it always did, with every row upright.
+const CSV_HEADER: [&str; 5] = [
+    "name",
+    "color",
+    "details",
+    "discoverable",
+    "write_in_italics",
+];
 
 /// Fallback colour for an imported row with a blank or unparseable one, so a malformed CSV
 /// still yields usable tags rather than invisible ones.
@@ -135,13 +144,7 @@ impl TagsViewModel {
     }
 
     /// Create one tag. `None` when no project is open or the name is blank.
-    pub fn create(
-        &self,
-        name: &str,
-        color: &str,
-        details: &str,
-        discoverable: bool,
-    ) -> Option<u64> {
+    pub fn create(&self, name: &str, color: &str, details: &str, flags: TagFlags) -> Option<u64> {
         if name.trim().is_empty() {
             return None;
         }
@@ -149,7 +152,7 @@ impl TagsViewModel {
             name,
             color,
             details,
-            discoverable,
+            flags,
             self.ids.work_id.get(),
             self.stack(),
         )
@@ -171,6 +174,13 @@ impl TagsViewModel {
 
     pub fn set_discoverable(&self, id: u64, on: bool) {
         self.patch(id, |r| r.discoverable = on);
+    }
+
+    /// Whether the names of items carrying this tag turn italic as they are typed.
+    /// Stored as given even while the tag is not discoverable, where it has no effect,
+    /// so turning "Find in prose" back on finds the writer's choice where they left it.
+    pub fn set_write_in_italics(&self, id: u64, on: bool) {
+        self.patch(id, |r| r.write_in_italics = on);
     }
 
     /// Where notes created under this tag land. `None` clears it, and the writer is
@@ -210,7 +220,10 @@ impl TagsViewModel {
             &row.name,
             &row.color,
             &row.details,
-            row.discoverable,
+            TagFlags {
+                discoverable: row.discoverable,
+                write_in_italics: row.write_in_italics,
+            },
             self.stack(),
         );
     }
@@ -287,6 +300,7 @@ pub fn format_csv(rows: &[TagRow]) -> Result<String> {
             r.color.as_str(),
             r.details.as_str(),
             if r.discoverable { "true" } else { "false" },
+            if r.write_in_italics { "true" } else { "false" },
         ])
         .context("writing CSV row")?;
     }
@@ -297,9 +311,9 @@ pub fn format_csv(rows: &[TagRow]) -> Result<String> {
 /// Parse a palette CSV, returning the usable rows and a count of the malformed ones.
 ///
 /// Deliberately lenient about everything except size: a writer may well edit this file in a
-/// spreadsheet, and one bad row should cost that row, not the import. A missing `details`
-/// or `discoverable` column is fine (they default), and an unrecognised `discoverable`
-/// value reads as `false` rather than failing the file.
+/// spreadsheet, and one bad row should cost that row, not the import. A missing `details`,
+/// `discoverable` or `write_in_italics` column is fine (they default), and an
+/// unrecognised flag value reads as `false` rather than failing the file.
 pub fn parse_csv(text: &str) -> Result<(Vec<TagRow>, usize)> {
     let mut reader = csv::ReaderBuilder::new()
         .flexible(true)
@@ -344,20 +358,22 @@ pub fn parse_csv(text: &str) -> Result<(Vec<TagRow>, usize)> {
                 FALLBACK_COLOR.to_string()
             },
             details: record.get(2).unwrap_or_default().trim().to_string(),
-            discoverable: matches!(
-                record
-                    .get(3)
-                    .unwrap_or_default()
-                    .trim()
-                    .to_lowercase()
-                    .as_str(),
-                "true" | "yes" | "1"
-            ),
+            discoverable: flag(record.get(3)),
+            write_in_italics: flag(record.get(4)),
             creates_in: None,
             note_template: None,
         });
     }
     Ok((rows, malformed))
+}
+
+/// A yes/no column: the obvious spellings of yes, and anything else (blank, missing,
+/// misspelt) as no.
+fn flag(cell: Option<&str>) -> bool {
+    matches!(
+        cell.unwrap_or_default().trim().to_lowercase().as_str(),
+        "true" | "yes" | "1"
+    )
 }
 
 fn is_hex_color(s: &str) -> bool {
@@ -442,6 +458,7 @@ mod tests {
             color: color.into(),
             details: details.into(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         }
@@ -452,6 +469,12 @@ mod tests {
         let rows = vec![
             row("status/draft", "#607d8b", "Not yet revised", false),
             row("character", "#2980b9", "", true),
+            // The italics mark set, so the round trip proves the fifth column is
+            // written and read rather than defaulting to the same value both ways.
+            TagRow {
+                write_in_italics: true,
+                ..row("ship", "#0b5394", "", true)
+            },
         ];
         let text = format_csv(&rows).unwrap();
         let (back, malformed) = parse_csv(&text).unwrap();
@@ -541,7 +564,32 @@ mod tests {
         assert_eq!(malformed, 0);
         assert_eq!(rows[0].details, "");
         assert!(!rows[0].discoverable);
+        assert!(!rows[0].write_in_italics);
         assert_eq!(rows[0].color, "#00aabb");
+    }
+
+    /// A palette exported before the italics column existed still imports, every row
+    /// upright, and a file that has the column reads it.
+    #[test]
+    fn the_italics_column_is_optional_and_read_when_present() {
+        let (rows, malformed) = parse_csv(
+            "name,color,details,discoverable
+ship,#000000,,true
+",
+        )
+        .unwrap();
+        assert_eq!(malformed, 0);
+        assert!(rows[0].discoverable && !rows[0].write_in_italics);
+
+        let (rows, _) = parse_csv(
+            "name,color,details,discoverable,write_in_italics
+ship,#000000,,true,yes
+boat,#000000,,true,no
+",
+        )
+        .unwrap();
+        assert!(rows[0].write_in_italics);
+        assert!(!rows[1].write_in_italics);
     }
 
     #[test]
@@ -572,11 +620,20 @@ mod tests {
         assert!(parse_csv(&text).is_err());
     }
 
-    /// The header names the four stored fields — and deliberately not a fifth for text
+    /// The header names the five stored fields, and deliberately no column for text
     /// colour, which is derived rather than persisted.
     #[test]
     fn the_header_has_no_text_colour_column() {
-        assert_eq!(CSV_HEADER, ["name", "color", "details", "discoverable"]);
+        assert_eq!(
+            CSV_HEADER,
+            [
+                "name",
+                "color",
+                "details",
+                "discoverable",
+                "write_in_italics"
+            ]
+        );
         let text = format_csv(&[row("a", "#000000", "", false)]).unwrap();
         assert!(!text.contains("text_color"));
     }

@@ -374,6 +374,7 @@ fn activating_add_as_note_sends_the_intent_with_the_right_item_id_and_selection(
             item_id,
             selected_text,
             tag_id,
+            ..
         }) = AppIntent::from_intent(i)
         {
             *captured_for_action.borrow_mut() = Some((*item_id, selected_text.clone(), *tag_id));
@@ -434,7 +435,7 @@ fn activating_add_as_note_sends_the_intent_with_the_right_item_id_and_selection(
 #[test]
 fn a_surface_with_no_palette_still_offers_untagged() {
     let mut tree = WidgetTree::new();
-    tree.add(capture_submenu(42, "Elizabeth", None, &[]));
+    tree.add(capture_submenu(42, "Elizabeth", None, None, &[]));
     tree.layout(SizeProposal::exact(300.0, 600.0));
     let labels: Vec<String> = tree
         .sync_accessibility()
@@ -485,7 +486,7 @@ fn a_tag_named_with_an_ampersand_reaches_the_capture_menu_intact() {
     };
 
     let mut tree = WidgetTree::new();
-    let root = tree.add(render_capture_menu(7, "Elise Laroche", menu));
+    let root = tree.add(render_capture_menu(7, "Elise Laroche", None, menu));
     tree.layout(teksilo::prelude::SizeProposal::exact(400.0, 300.0));
 
     fn labels(tree: &WidgetTree, id: teksilo::prelude::WidgetId, out: &mut Vec<String>) {
@@ -529,7 +530,7 @@ fn a_capture_row_shows_the_tag_in_the_writers_own_colour() {
     };
 
     let mut tree = WidgetTree::new();
-    tree.add(render_capture_menu(7, "Elise Laroche", menu));
+    tree.add(render_capture_menu(7, "Elise Laroche", None, menu));
     tree.layout(teksilo::prelude::SizeProposal::exact(400.0, 300.0));
 
     let painted: Vec<[u8; 4]> = tree

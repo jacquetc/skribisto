@@ -1742,6 +1742,7 @@ fn duplicate_reverts_cloned_tag_links() {
             color: "#f00".into(),
             details: String::new(),
             discoverable: false,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         },

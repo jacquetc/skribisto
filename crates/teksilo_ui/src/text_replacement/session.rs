@@ -57,6 +57,30 @@
 //! ([`PendingList`]): the editor answers a Backspace at the start of a list item
 //! by taking the paragraph out of the list, which changes formatting and no text,
 //! so the document revision every other check reads does not move.
+//!
+//! ## Names in italics
+//!
+//! A story bible entry whose tag asks for it (a ship, a newspaper, a novel) has its
+//! name set in italics the moment the writer closes it with a delimiter. The match is
+//! the story bible's own ([`ItalicNames`](skribisto_model::mentions::ItalicNames)), so
+//! case counts and the longest name wins, unlike the lexicon. Only the name is
+//! formatted: the delimiter stays roman, so what the writer types next does too, since
+//! the typing format follows the character before the caret. It is a format change,
+//! made with the caret restored, as its own undo step, so Ctrl+Z takes back the italics
+//! and nothing else. Backspace straight after takes them back too, the way it takes
+//! back an expansion ([`PendingItalic`]). It is not behind the project's
+//! custom-replacements switch: the mark on the tag is the switch.
+//!
+//! ## Typed text only, in the editor the writer is in
+//!
+//! The editors report what arrived and how ([`note_arrival`](TextReplacementSession::note_arrival)).
+//! A change that brought in pasted, dropped or programmatic text fires nothing: the
+//! writer did not type it. The italics go further and need typing to have been
+//! reported, because moving text by drag and drop reports nothing at all.
+//!
+//! One session serves every editor of a document, and each one ticks it. Only the
+//! focused one acts: the first to tick after a keystroke would otherwise read its own
+//! caret, which in a split view is not where the writer is typing.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -65,8 +89,11 @@ use teksilo::text_document::TextDocument;
 use teksilo::widgets::EditSource;
 use teksilo::widgets::rich_text::EditorHandle;
 
+use teksilo::text_document::matching::FoldLocale;
+
 use super::engine::TextReplacementEngine;
 use super::typography::{SmartPunctuationFlags, TypographyEngine};
+use crate::mentions::ItalicNamesSource;
 use crate::settings::TextReplacementRulesViewModel;
 
 /// What a fired rule left behind, so the next keystroke can undo it.
@@ -136,6 +163,44 @@ struct Suppressed {
     key: String,
 }
 
+/// A name just set in italics, so a Backspace right after can set it back.
+///
+/// The sibling of [`PendingRevert`], with the same lifetime: held for exactly one
+/// content change, and the change that may revert is "the writer deleted the delimiter
+/// that closed the name". What goes back is the format, not text: the delimiter's
+/// deletion stands, as it does for an expansion, and the name is roman again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PendingItalic {
+    /// Character range of the name.
+    name_start: usize,
+    name_end: usize,
+    /// The name as it was typed, re-read before reverting so an unrelated edit that
+    /// leaves the caret in the same place cannot be mistaken for the Backspace.
+    name: String,
+    /// `TextDocument::content_revision` right after the italics. A format change does
+    /// not move it, so this is the revision of the keystroke that closed the name.
+    revision: u64,
+}
+
+/// A name that must not turn italic again at this exact spot: the writer has just
+/// taken the italics back. One-shot, like [`Suppressed`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SuppressedItalic {
+    name_start: usize,
+    name_end: usize,
+}
+
+/// How the text that changed the document since the last look got there, as the
+/// editors reported it. See [`TextReplacementSession::note_arrival`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Arrivals {
+    /// Typed: at the keyboard, through an input method, by dictation or by an
+    /// assistive technology, which for some writers is how they type.
+    typed: bool,
+    /// Pasted, or written by the application or a system writing assistant.
+    other: bool,
+}
+
 /// Per-document replace-while-typing state.
 ///
 /// Cloneable by `Rc` at the call site (`Option<Rc<TextReplacementSession>>`,
@@ -180,6 +245,13 @@ pub struct TextReplacementSession {
     pending: RefCell<Option<PendingRevert>>,
     pending_list: RefCell<Option<PendingList>>,
     suppressed: RefCell<Option<Suppressed>>,
+    /// The story bible's names to set in italics, handed in by the open-docs store.
+    /// `None` on a document with no project around it.
+    italic_names: RefCell<Option<ItalicNamesSource>>,
+    pending_italic: RefCell<Option<PendingItalic>>,
+    suppressed_italic: RefCell<Option<SuppressedItalic>>,
+    /// What arrived since the last change this session looked at.
+    arrivals: Cell<Arrivals>,
     /// Caret position at the previous tick; `None` until the first one.
     last_caret: Cell<Option<usize>>,
     /// Document revision at the previous tick. Most frames change nothing, so
@@ -221,6 +293,10 @@ impl TextReplacementSession {
             pending: RefCell::new(None),
             pending_list: RefCell::new(None),
             suppressed: RefCell::new(None),
+            italic_names: RefCell::new(None),
+            pending_italic: RefCell::new(None),
+            suppressed_italic: RefCell::new(None),
+            arrivals: Cell::new(Arrivals::default()),
             last_caret: Cell::new(None),
             last_revision: Cell::new(None),
             applying: Cell::new(false),
@@ -238,6 +314,14 @@ impl TextReplacementSession {
         if self.applying.get() {
             return;
         }
+        // Only the editor the writer is typing in. Every editor of this document
+        // ticks the one session, and the first to tick after a keystroke would claim
+        // the change: an idle pane of a split view read its own caret, found it had
+        // not advanced, and the rule never fired in the pane being typed in. Before
+        // the early-out below, so an unfocused editor cannot use up the revision.
+        if !handle.focused_signal().get() {
+            return;
+        }
         // Before the early-out: the Backspace this waits for changes no text.
         if self.try_revert_list(handle, doc) {
             return;
@@ -247,6 +331,9 @@ impl TextReplacementSession {
         if self.last_revision.replace(Some(revision)) == Some(revision) {
             return;
         }
+        // How this change arrived. Taken whatever happens below, so it describes one
+        // change and never leaks into the next.
+        let arrivals = self.arrivals.take();
         // Mid-composition text is provisional — a Japanese or Korean writer is
         // still choosing characters, and expanding one out from under them would
         // break the IME's own editing model.
@@ -263,6 +350,7 @@ impl TextReplacementSession {
             self.last_caret.set(Some(handle.cursor_position()));
             self.pending.borrow_mut().take();
             self.pending_list.borrow_mut().take();
+            self.pending_italic.borrow_mut().take();
             return;
         }
 
@@ -280,8 +368,22 @@ impl TextReplacementSession {
         {
             return;
         }
+        // The italics' own revert, on the same terms.
+        if let Some(pending) = self.take_pending_italic_if_settled(doc)
+            && self.try_revert_italic(handle, doc, &pending, caret)
+        {
+            return;
+        }
 
         if !advanced || handle.has_selection().get() {
+            return;
+        }
+        // Text the writer did not type: a paste, or something the application or a
+        // writing assistant put there. A paste ending in `btw ` is a quotation, not
+        // shorthand, and a pasted ship's name is the writer's to format.
+        if arrivals.other {
+            self.suppressed.borrow_mut().take();
+            self.suppressed_italic.borrow_mut().take();
             return;
         }
         self.refresh_engine();
@@ -296,6 +398,12 @@ impl TextReplacementSession {
         if self.try_fire(handle, doc, caret) {
             return;
         }
+        // A name closed by this keystroke. It changes formatting and no text, so the
+        // rules below still see the text as typed and may still act on the same
+        // keystroke: a closing quote curls after an italic name as after any word.
+        if arrivals.typed {
+            self.try_italic(handle, doc, caret);
+        }
         // Before the other paragraph rules, though the two never compete: the
         // engine leaves `- ` to the dialogue dash wherever that one fires.
         if self.try_list_start(handle, doc, caret) {
@@ -309,6 +417,46 @@ impl TextReplacementSession {
             return;
         }
         self.try_typography(handle, doc, caret);
+    }
+
+    /// Hand the session the story bible's names to set in italics. Idempotent; the
+    /// source reads the latest scan by itself.
+    pub fn set_italic_names(&self, names: ItalicNamesSource) {
+        *self.italic_names.borrow_mut() = Some(names);
+    }
+
+    /// An editor reports text arriving, with the channel it came through. Wired to
+    /// each editor's `on_text_inserted` (see [`arrival_listener`](Self::arrival_listener)).
+    ///
+    /// What the session does itself is not reported: its own insertions are
+    /// programmatic, and counting them would make the next keystroke look pasted.
+    pub fn note_arrival(&self, source: EditSource) {
+        if self.applying.get() {
+            return;
+        }
+        let mut a = self.arrivals.get();
+        match source {
+            EditSource::Keyboard
+            | EditSource::Ime
+            | EditSource::Dictation
+            | EditSource::Accessibility => a.typed = true,
+            EditSource::Clipboard | EditSource::Programmatic | EditSource::WritingTools => {
+                a.other = true
+            }
+        }
+        self.arrivals.set(a);
+    }
+
+    /// [`note_arrival`](Self::note_arrival) as an `on_text_inserted` callback. Holds the
+    /// session weakly: the editor stores the callback, and the session outliving its
+    /// editors is the open-docs store's business, not the editor's.
+    pub fn arrival_listener(self: &Rc<Self>) -> impl Fn(EditSource, usize) + 'static {
+        let weak = Rc::downgrade(self);
+        move |source, _chars| {
+            if let Some(session) = weak.upgrade() {
+                session.note_arrival(source);
+            }
+        }
     }
 
     /// Set the document's language tag. Cheap and idempotent; a real change
@@ -484,6 +632,107 @@ impl TextReplacementSession {
         *self.suppressed.borrow_mut() = Some(Suppressed {
             span_start: pending.span_start,
             key: pending.typed.to_lowercase(),
+        });
+        self.last_caret.set(Some(handle.cursor_position()));
+        self.last_revision.set(Some(doc.content_revision()));
+        true
+    }
+
+    /// Take the pending italics revert if the document has moved past the keystroke
+    /// that set them, as [`take_pending_if_settled`](Self::take_pending_if_settled).
+    fn take_pending_italic_if_settled(&self, doc: &TextDocument) -> Option<PendingItalic> {
+        let is_echo = {
+            let pending = self.pending_italic.borrow();
+            let pending = pending.as_ref()?;
+            doc.content_revision() == pending.revision
+        };
+        if is_echo {
+            return None;
+        }
+        self.pending_italic.borrow_mut().take()
+    }
+
+    /// Set the name back in roman if this change was exactly "the writer deleted the
+    /// delimiter that closed it". Returns whether it did.
+    fn try_revert_italic(
+        &self,
+        handle: &EditorHandle,
+        doc: &TextDocument,
+        pending: &PendingItalic,
+        caret: usize,
+    ) -> bool {
+        if caret != pending.name_end {
+            return false;
+        }
+        let len = pending.name_end - pending.name_start;
+        if text_before(doc, caret, len).as_deref() != Some(pending.name.as_str()) {
+            return false;
+        }
+        self.apply(|| set_range_italic(handle, pending.name_start, pending.name_end, false));
+        // Typing the delimiter again now must leave the name as the writer just set it.
+        *self.suppressed_italic.borrow_mut() = Some(SuppressedItalic {
+            name_start: pending.name_start,
+            name_end: pending.name_end,
+        });
+        self.last_caret.set(Some(handle.cursor_position()));
+        self.last_revision.set(Some(doc.content_revision()));
+        true
+    }
+
+    /// Set the story bible name the writer has just closed in italics, if its entry is
+    /// marked. Returns whether it did.
+    ///
+    /// Reads the paragraph before the caret, bounded by the matcher's window, and
+    /// formats `[name_start, name_end)` only: never the delimiter, never a name earlier
+    /// in the text.
+    fn try_italic(&self, handle: &EditorHandle, doc: &TextDocument, caret: usize) -> bool {
+        let Some(source) = self.italic_names.borrow().clone() else {
+            return false;
+        };
+        let names = source.current();
+        if names.is_empty() {
+            self.suppressed_italic.borrow_mut().take();
+            return false;
+        }
+        let in_block = doc.cursor_at(caret).position_in_block();
+        let Some(window) = text_before(doc, caret, in_block.min(names.window_chars())) else {
+            return false;
+        };
+        let locale = FoldLocale::from_tag(&self.locale.borrow());
+        let Some(name) = names.typed_before(&window, locale) else {
+            // Anything else typed ends the one-shot suppression, as for the lexicon.
+            self.suppressed_italic.borrow_mut().take();
+            return false;
+        };
+        let window_len = window.chars().count();
+        let Some(name_start) = caret.checked_sub(window_len - name.char_start) else {
+            return false;
+        };
+        let name_end = name_start + name.char_len;
+        let suppressed = self.suppressed_italic.borrow_mut().take();
+        if suppressed
+            == Some(SuppressedItalic {
+                name_start,
+                name_end,
+            })
+        {
+            return false;
+        }
+        // Already italic (the writer formatted it, or it sits in italic prose): there is
+        // nothing to do, and so nothing for Backspace or Ctrl+Z to take back.
+        if range_is_italic(doc, name_start, name_end) {
+            return false;
+        }
+        self.apply(|| set_range_italic(handle, name_start, name_end, true));
+        *self.pending_italic.borrow_mut() = Some(PendingItalic {
+            name_start,
+            name_end,
+            name: window
+                .chars()
+                .skip(name.char_start)
+                .take(name.char_len)
+                .collect(),
+            revision: doc.content_revision(),
         });
         self.last_caret.set(Some(handle.cursor_position()));
         self.last_revision.set(Some(doc.content_revision()));
@@ -760,6 +1009,66 @@ impl TextReplacementSession {
         edit();
         self.applying.set(false);
     }
+}
+
+/// Set `[start, end)` in italics, or back in roman, and put the caret back where it
+/// was, as one undo step of its own.
+///
+/// Through the selection rather than [`EditorHandle::replace_range`], which would
+/// re-insert the text with the format found at `start`. A format change does not merge
+/// with the typing before it (the live tests pin that Ctrl+Z takes back the italics and
+/// leaves the name); the merge is broken on both sides all the same, because typing
+/// coalesces into word-sized steps by the shape of the edits alone, and a step the
+/// writer must be able to take back on its own should not rest on that staying so.
+///
+/// Shared with "Add as note", which italicises the selection it files.
+pub(crate) fn set_range_italic(handle: &EditorHandle, start: usize, end: usize, italic: bool) {
+    let (anchor, caret) = handle.selection();
+    handle.break_undo_merge();
+    handle.edit_block(|| {
+        handle.select_range(start, end);
+        handle.set_italic(italic);
+        handle.select_range(anchor, caret);
+    });
+    handle.break_undo_merge();
+}
+
+/// Whether every character of `[start, end)` is italic. `false` for an empty range,
+/// for one the document cannot answer for, and for one holding anything but text.
+pub(crate) fn range_is_italic(doc: &TextDocument, start: usize, end: usize) -> bool {
+    use teksilo::text_document::FragmentContent;
+    if start >= end {
+        return false;
+    }
+    let Some(block) = doc.block_at_position(start) else {
+        return false;
+    };
+    let base = block.position();
+    let (Some(from), Some(to)) = (start.checked_sub(base), end.checked_sub(base)) else {
+        return false;
+    };
+    let mut covered = 0usize;
+    for fragment in block.fragments() {
+        let (offset, length, italic) = match &fragment {
+            FragmentContent::Text {
+                offset,
+                length,
+                format,
+                ..
+            } => (*offset, *length, format.font_italic == Some(true)),
+            // An image or a footnote marker is not a name, and has no italics to read.
+            _ => continue,
+        };
+        let (lo, hi) = (offset.max(from), (offset + length).min(to));
+        if lo >= hi {
+            continue;
+        }
+        if !italic {
+            return false;
+        }
+        covered += hi - lo;
+    }
+    covered == to - from
 }
 
 /// The last `count` characters before `at`, or `None` if the document could not

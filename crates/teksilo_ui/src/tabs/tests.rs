@@ -3177,7 +3177,15 @@ fn the_details_segment_creates_a_tag_against_the_tabs_own_work() {
 
     // The exact handle the pane's Tags section was built from: it must be able
     // to create a tag, which it can do only if it actually knows the tab's Work.
-    let id = tab.tags().create("Protagonist", "#607d8b", "", true);
+    let id = tab.tags().create(
+        "Protagonist",
+        "#607d8b",
+        "",
+        crate::models::TagFlags {
+            discoverable: true,
+            ..Default::default()
+        },
+    );
     assert!(
         id.is_some(),
         "the Details segment's tags handle could not create a tag against its own Work"
@@ -6738,7 +6746,15 @@ fn the_details_page_reads_the_entry_as_it_is_when_first_shown() {
     let made_before = note_details::note_details_pane(&tab);
     let cast = tab
         .tags()
-        .create("Cast", "#607d8b", "", true)
+        .create(
+            "Cast",
+            "#607d8b",
+            "",
+            crate::models::TagFlags {
+                discoverable: true,
+                ..Default::default()
+            },
+        )
         .expect("a tag on the tab's own Work");
     // No event reaches a headless palette, so it reads the new tag on request.
     tab.tags().refresh();

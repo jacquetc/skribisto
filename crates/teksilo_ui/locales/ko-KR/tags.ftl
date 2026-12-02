@@ -55,6 +55,10 @@ settings-tags-count = 태그 { $n }개
 settings-tags-details-placeholder = 이 태그의 의미
 settings-tags-name-label = 태그 이름
 settings-tags-discoverable = 본문에서 찾기
+settings-tags-write-in-italics = 기울임꼴로 쓰기
+# Read by a screen reader on the "Write in italics" switch, which stays dimmed while
+# "Find in prose" is off on the same tag.
+settings-tags-write-in-italics-needs-find = "본문에서 찾기"가 켜져 있을 때만 작동합니다.
 settings-tags-creates-in = 새 노트의 저장 위치
 settings-tags-creates-in-unset = 처음에 묻기
 settings-tags-creates-in-untitled = 이름 없는 폴더

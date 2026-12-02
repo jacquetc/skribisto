@@ -135,6 +135,7 @@ fn row(name: LocalizedString, color: &str, discoverable: bool) -> TagRow {
         color: color.to_string(),
         details: String::new(),
         discoverable,
+        write_in_italics: false,
         // A preset names a taxonomy, not a filing scheme: where a tag's notes go is
         // the writer's own choice, asked once the first time they file under it.
         creates_in: None,

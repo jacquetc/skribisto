@@ -334,6 +334,7 @@ fn seed_mentionable_scene(
             color: "#4477aa".into(),
             details: String::new(),
             discoverable: true,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         },
@@ -739,6 +740,7 @@ fn import_tags_only_imports_into_the_requested_work() {
             colors: vec!["#607d8b".to_string()],
             details: vec![String::new()],
             discoverables: vec![false],
+            write_in_italics: vec![false],
         },
     )
     .expect("import into A");
@@ -767,6 +769,7 @@ fn import_tags_only_imports_into_the_requested_work() {
             colors: vec!["#2e7d32".to_string()],
             details: vec![String::new()],
             discoverables: vec![false],
+            write_in_italics: vec![false],
         },
     )
     .expect("import into B");

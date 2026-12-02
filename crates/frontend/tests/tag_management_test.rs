@@ -94,6 +94,7 @@ fn mk_tag(fx: &Fixture, name: &str, discoverable: bool) -> EntityId {
             color: "#f00".into(),
             details: String::new(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         },
@@ -313,7 +314,7 @@ fn items_carrying_a_tag_are_discoverable_before_deleting_it() {
 fn import(
     fx: &Fixture,
     stack: u64,
-    rows: &[(&str, &str, &str, bool)],
+    rows: &[(&str, &str, &str, bool, bool)],
 ) -> tag_management::ImportTagsResultDto {
     tag_management_commands::import_tags(
         &fx.ctx,
@@ -324,6 +325,7 @@ fn import(
             colors: rows.iter().map(|r| r.1.to_string()).collect(),
             details: rows.iter().map(|r| r.2.to_string()).collect(),
             discoverables: rows.iter().map(|r| r.3).collect(),
+            write_in_italics: rows.iter().map(|r| r.4).collect(),
         },
     )
     .expect("import_tags")
@@ -339,9 +341,9 @@ fn importing_tags_is_a_single_undo_step() {
         &fx,
         stack,
         &[
-            ("status/draft", "#888", "Not yet revised", false),
-            ("character", "#0a0", "A person in the story", true),
-            ("place", "#00a", "", true),
+            ("status/draft", "#888", "Not yet revised", false, false),
+            ("character", "#0a0", "A person in the story", true, true),
+            ("place", "#00a", "", true, false),
         ],
     );
 
@@ -355,6 +357,14 @@ fn importing_tags_is_a_single_undo_step() {
     assert_eq!(created.name, "character");
     assert_eq!(created.details, "A person in the story");
     assert!(created.discoverable, "discoverability survives the import");
+    assert!(
+        created.write_in_italics,
+        "the italics mark survives the import, on the row that has it"
+    );
+    let draft = binder_tag_commands::get_binder_tag(&fx.ctx, &res.created_ids[0])
+        .unwrap()
+        .expect("tag");
+    assert!(!draft.write_in_italics, "and only on that row");
 
     undo_redo_commands::undo(&fx.ctx, Some(stack)).expect("undo");
     assert!(
@@ -379,15 +389,15 @@ fn importing_tags_is_a_single_undo_step() {
 fn importing_skips_names_already_in_the_palette() {
     let fx = make_fixture();
     let stack = undo_redo_commands::create_new_stack(&fx.ctx);
-    import(&fx, stack, &[("character", "#0a0", "", true)]);
+    import(&fx, stack, &[("character", "#0a0", "", true, false)]);
 
     let stack2 = undo_redo_commands::create_new_stack(&fx.ctx);
     let res = import(
         &fx,
         stack2,
         &[
-            ("  CHARACTER  ", "#f00", "different colour", false),
-            ("place", "#00a", "", true),
+            ("  CHARACTER  ", "#f00", "different colour", false, false),
+            ("place", "#00a", "", true, false),
         ],
     );
 
@@ -406,9 +416,9 @@ fn importing_deduplicates_within_one_batch() {
         &fx,
         stack,
         &[
-            ("place", "#00a", "", true),
-            ("Place", "#0a0", "", false),
-            ("  ", "#000", "blank name", false),
+            ("place", "#00a", "", true, false),
+            ("Place", "#0a0", "", false, false),
+            ("  ", "#000", "blank name", false, false),
         ],
     );
 
@@ -432,6 +442,7 @@ fn importing_rejects_ragged_columns() {
             colors: vec!["#f00".into()],
             details: vec![String::new(), String::new()],
             discoverables: vec![false, false],
+            write_in_italics: vec![false, false],
         },
     )
     .expect_err("should refuse");

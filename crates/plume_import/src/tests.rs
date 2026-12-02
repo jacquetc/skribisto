@@ -372,6 +372,8 @@ fn terminal_project_full_structure() {
         .find(|t| t.name == "Characters")
         .expect("a tag named after the story-bible group");
     assert!(characters_tag.discoverable);
+    // Plume has no notion of names set in italics, so no imported tag asks for it.
+    assert!(bundle.tags.iter().all(|t| !t.write_in_italics));
     assert_eq!(alice.item.tag_ids, vec![characters_tag.file_id]);
 
     // Scene 1.1's attend="-10" resolved to Alice's item id.

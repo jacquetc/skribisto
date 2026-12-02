@@ -286,6 +286,9 @@ impl WorkSession {
         open_docs.set_text_replacements(text_replacements.clone());
 
         let mention_index = MentionIndex::new(app_ctx.clone(), ids.clone());
+        // The names its tags ask to be typed in italics, for every open document's
+        // typing session. Live: each scan that lands is what they read from then on.
+        open_docs.set_italic_names(mention_index.italic_names());
         let progress_recorder = ProgressRecorder::new(app_ctx.clone(), ids.clone());
 
         let tree_expansion =

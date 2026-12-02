@@ -759,6 +759,7 @@ mod tests {
             color: color.to_string(),
             details: String::new(),
             discoverable,
+            write_in_italics: false,
             creates_in: None,
             note_template: None,
         }
@@ -1041,7 +1042,12 @@ mod tests {
         let project = crate::test_support::RealProject::empty_novel();
         let vm = crate::tags::TagsViewModel::detached(project.app_ctx.clone(), project.ids.clone());
         let id = vm
-            .create("character", "#2980b9", "", false)
+            .create(
+                "character",
+                "#2980b9",
+                "",
+                crate::models::TagFlags::default(),
+            )
             .expect("the novel takes a tag");
         vm.refresh();
         (vm, id, project)

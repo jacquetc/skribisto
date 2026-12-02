@@ -1,0 +1,50 @@
+Manche Namen werden kursiv gedruckt: ein Schiff, eine Zeitung, ein Roman, ein Gemälde.
+Skribisto kann sie beim Tippen für Sie kursiv setzen, für die Namen in Ihrer Geschichtenbibel.
+
+## Einschalten
+
+Der Schalter gehört zu einem Schlagwort. Öffnen Sie *Einstellungen ▸ Projekt ▸ Schlagwörter* und
+schalten Sie *Kursiv schreiben* für das Schlagwort ein, das Sie diesen Einträgen geben, etwa
+„Schiffe“. Wenn Sie ein Schlagwort im Schlagwortfeld eines Eintrags anlegen, finden Sie dort
+denselben Schalter.
+
+*Kursiv schreiben* funktioniert nur, solange *Im Text suchen* für dasselbe Schlagwort
+eingeschaltet ist: Skribisto muss die Namen kennen, bevor es sie erkennen kann. Solange
+*Im Text suchen* ausgeschaltet ist, ist der Schalter ausgegraut. Ihre Wahl bleibt erhalten
+und greift wieder, sobald Sie *Im Text suchen* erneut einschalten.
+
+## Beim Tippen
+
+Tippen Sie den Titel eines Eintrags mit diesem Schlagwort oder einen seiner anderen Namen,
+dann ein Leerzeichen oder ein Satzzeichen. Der Name wird kursiv. Das Leerzeichen oder
+Satzzeichen danach bleibt gerade, ebenso alles, was Sie weiter tippen.
+
+- Namen werden so erkannt, wie die Geschichtenbibel sie in Ihrem Text findet. Groß- und
+  Kleinschreibung zählt, also ist „Kühn“ ein Name und „kühn“ nicht. Akzente zählen nicht,
+  also findet „Jose“ auch „José“.
+- Ein Name aus mehreren Wörtern wird als Ganzes kursiv, sobald Sie das Leerzeichen nach
+  seinem letzten Wort tippen.
+- Überschneiden sich zwei Namen, gewinnt der längere.
+
+## Es sich anders überlegen
+
+- Drücken Sie direkt danach die `Rücktaste`: Die Kursivschrift verschwindet, ebenso das
+  Leerzeichen oder Satzzeichen, das Sie getippt haben. Tippen Sie es erneut, bleibt der Name
+  diesmal gerade.
+- Oder drücken Sie direkt danach `Strg+Z`: Die Kursivschrift verschwindet, und Ihr Text bleibt,
+  wie Sie ihn getippt haben.
+
+## Was unberührt bleibt
+
+- Namen, die schon in Ihrem Text stehen. Nur der Name, den Sie gerade getippt haben, ändert
+  sich. Das Einschalten des Schalters schreibt Ihr Manuskript also nie um.
+- Text, den Sie einfügen oder hineinziehen.
+- Ein Name auf Japanisch oder Chinesisch, auf den ohne Leerzeichen oder Satzzeichen direkt
+  weiterer Text folgt, denn nichts zeigt an, wo der Name endet.
+
+## Als Notiz hinzufügen
+
+Wenn Sie einen Namen in Ihrem Text markieren, mit der rechten Maustaste darauf klicken und
+unter *Als Notiz hinzufügen* ein Schlagwort mit *Kursiv schreiben* wählen, werden die
+markierten Wörter ebenfalls kursiv. *Rückgängig* in der Meldung, die die neue Notiz bestätigt,
+stellt sie wieder gerade, ebenso `Strg+Z` in Ihrem Text.

@@ -1,0 +1,47 @@
+Alguns nomes imprimem-se em itálico: um navio, um jornal, um romance, um quadro. O Skribisto
+pode pô-los em itálico por si enquanto escreve, para os nomes da sua bíblia da história.
+
+## Ligar
+
+O interruptor pertence a uma etiqueta. Abra *Definições ▸ Projeto ▸ Etiquetas* e ligue
+*Escrever em itálico* para a etiqueta que dá a estas entradas, por exemplo «Navios». Quando
+cria uma etiqueta a partir do campo de etiquetas de um item, o mesmo interruptor está lá.
+
+*Escrever em itálico* só funciona enquanto *Procurar na prosa* estiver ligado para a mesma
+etiqueta: o Skribisto tem de conhecer os nomes antes de os poder reconhecer. Enquanto
+*Procurar na prosa* estiver desligado, o interruptor aparece esbatido. A sua escolha é
+guardada e volta a agir assim que ligar de novo *Procurar na prosa*.
+
+## Enquanto escreve
+
+Escreva o título de uma entrada com essa etiqueta, ou um dos seus outros nomes, e depois um
+espaço ou um sinal de pontuação. O nome passa a itálico. O espaço ou o sinal que se segue fica
+em letra normal, tal como o que escrever a seguir.
+
+- Os nomes são reconhecidos da mesma forma que a bíblia da história os encontra no seu texto.
+  As maiúsculas contam, por isso «Esperança» é um nome e «esperança» não é. Os acentos não
+  contam, por isso «Ines» encontra «Inês».
+- Um nome de várias palavras passa a itálico por inteiro assim que escreve o espaço depois
+  da sua última palavra.
+- Quando dois nomes se sobrepõem, ganha o mais longo.
+
+## Se mudar de ideias
+
+- Prima `Backspace` logo a seguir: o itálico desaparece, e também o espaço ou o sinal que
+  escreveu. Escreva-o outra vez e, desta vez, o nome fica em letra normal.
+- Ou prima `Ctrl+Z` logo a seguir: o itálico desaparece e o seu texto fica como o escreveu.
+
+## O que fica como está
+
+- Os nomes que já estão no seu texto. Só muda o nome que acabou de escrever, por isso ligar o
+  interruptor nunca reescreve o seu manuscrito.
+- O texto que colar ou arrastar para dentro.
+- Um nome em japonês ou em chinês seguido diretamente de mais texto, sem espaço nem pontuação
+  pelo meio, já que nada marca onde o nome acaba.
+
+## Adicionar como nota
+
+Quando seleciona um nome no seu texto, clica nele com o botão direito e escolhe uma etiqueta
+com *Escrever em itálico* em *Adicionar como nota*, as palavras selecionadas também passam a
+itálico. *Anular* na mensagem que confirma a nova nota volta a pô-las em letra normal, tal
+como `Ctrl+Z` no seu texto.

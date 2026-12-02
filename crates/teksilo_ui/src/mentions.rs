@@ -13,5 +13,5 @@
 mod mention_index;
 mod presence;
 
-pub use mention_index::{MentionIndex, MentionRow};
+pub use mention_index::{ItalicNamesSource, MentionIndex, MentionRow};
 pub use presence::confirm as confirm_presence;

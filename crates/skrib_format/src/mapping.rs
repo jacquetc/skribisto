@@ -375,6 +375,7 @@ pub fn from_entities(
                 color: t.color.clone(),
                 details: t.details.clone(),
                 discoverable: t.discoverable,
+                write_in_italics: t.write_in_italics,
                 creates_in: t.creates_in,
                 note_template: t.note_template,
             })
@@ -690,6 +691,7 @@ pub fn bundle_to_loaded(bundle: WorkBundle, absolute_path: &str) -> Result<Loade
                 color: t.color.clone(),
                 details: t.details.clone(),
                 discoverable: t.discoverable,
+                write_in_italics: t.write_in_italics,
                 creates_in: t.creates_in,
                 note_template: t.note_template,
             })

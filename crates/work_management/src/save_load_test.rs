@@ -162,6 +162,10 @@ pub(crate) fn sample_bundle() -> WorkBundle {
             color: "#f00".into(),
             details: "Needs a second pass".into(),
             discoverable: false,
+            // Set on a tag that is not discoverable, where it has no effect: the
+            // stored value must still survive, so turning "Find in prose" back on
+            // finds the writer's choice where they left it.
+            write_in_italics: true,
             // Filed: notes created under this tag land in item 300, the same Book the
             // fixture files an item under below. Not a trivial `None`, so the round
             // trip below actually proves a tag's own filing survives rather than
@@ -182,6 +186,7 @@ pub(crate) fn sample_bundle() -> WorkBundle {
             color: "#0f0".into(),
             details: String::new(),
             discoverable: true,
+            write_in_italics: false,
             // `Option::None`, qualified: `BinderItemSubRole::None` is in scope
             // under a glob import here and shadows the bare name.
             creates_in: Option::None,
@@ -389,6 +394,7 @@ struct NormTag {
     color: String,
     details: String,
     discoverable: bool,
+    write_in_italics: bool,
 }
 #[derive(Debug, PartialEq)]
 struct Norm {
@@ -417,6 +423,7 @@ fn norm(b: &WorkBundle) -> Norm {
             color: t.color.clone(),
             details: t.details.clone(),
             discoverable: t.discoverable,
+            write_in_italics: t.write_in_italics,
         })
         .collect();
     tags.sort();
@@ -544,6 +551,19 @@ fn save_load_round_trip_through_store() {
         filed.len(),
         1,
         "a tag's own destination must survive the round trip"
+    );
+    // And the italics mark, on the tag the fixture sets it on, through `load_work` and
+    // `gather` as well as the bundle: `norm` compares it, this says which half lost it.
+    let italic: Vec<_> = resaved
+        .tags
+        .iter()
+        .filter(|t| t.write_in_italics)
+        .map(|t| t.name.as_str())
+        .collect();
+    assert_eq!(
+        italic,
+        vec!["Important"],
+        "a tag's italics mark must survive the round trip"
     );
 
     // The ladder, in order, and the item that wears a rung. Asserted separately from the

@@ -79,6 +79,7 @@ fn tag_dto(name: &str) -> CreateBinderTagDto {
         color: "#f00".into(),
         details: String::new(),
         discoverable: false,
+        write_in_italics: false,
         creates_in: None,
         note_template: None,
     }

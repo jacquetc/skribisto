@@ -669,6 +669,8 @@ fn each_group_is_a_notes_folder_carrying_a_discoverable_tag() {
         .find(|t| t.file_id == plots.item.tag_ids[0])
         .expect("its tag");
     assert!(!tag.discoverable);
+    // Manuskript has no notion of names set in italics, so no imported tag asks for it.
+    assert!(mapped.bundle.tags.iter().all(|t| !t.write_in_italics));
 }
 
 #[test]
