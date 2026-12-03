@@ -1,3 +1,9 @@
+Version: 3.6.1
+Date: 2026-12-03
+Type: stable
+Description:
+- "Clicking an item in the binder after scrolling it with the mouse wheel now opens that item. When the cursor was in your text and the item open in the editor had scrolled out of the binder's view, the click made the binder jump back to that item and opened nothing"
+---
 Version: 3.6.0
 Date: 2026-12-02
 Type: stable

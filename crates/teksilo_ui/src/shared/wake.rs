@@ -21,21 +21,16 @@
 //! after which each timer asks again for its own deadline. Nothing in this crate
 //! should write the cell any other way.
 //!
-//! teksilo merges the same way inside `WidgetTree::request_wake_at`, which a
-//! frame-tick effect cannot reach in 0.30.2, the version this crate is pinned
-//! to. The release after it has `teksilo::core::wake::request_wake_at`, taking
-//! the cell: the body below then becomes a call to it and no call site changes.
+//! The merge itself is teksilo's, `teksilo::core::wake::request_wake_at`, since
+//! 0.30.3. This module stays as the crate's one door to it, so the rule above
+//! is written where the timers are.
 
 use std::cell::Cell;
 use std::time::Instant;
 
 /// Ask for the window to wake at `at`, unless it is already due to wake sooner.
 pub(crate) fn request(wake: &Cell<Option<Instant>>, at: Instant) {
-    let merged = match wake.get() {
-        Some(existing) if existing <= at => existing,
-        _ => at,
-    };
-    wake.set(Some(merged));
+    teksilo::core::wake::request_wake_at(wake, at);
 }
 
 #[cfg(test)]
