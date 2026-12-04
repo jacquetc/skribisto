@@ -109,9 +109,9 @@ skribisto_fonts = { package = "skribisto-fonts", version = "3.6.1", path = "crat
 # in `.cargo/config.toml` (gitignored; the table is in the README).
 # CI and a plain clone resolve these from crates.io.
 text-document = "1.16"
-teksilo = "0.30.3"
-teksilo-charts = "0.30.3"
-teksilo-text = "0.30.3"
+teksilo = "0.31.0"
+teksilo-charts = "0.31.0"
+teksilo-text = "0.31.0"
 
 [profile.dev]
 # Debuginfo, not the linker, was the dev loop's biggest single cost. Measured on
@@ -134,10 +134,19 @@ teksilo-text = "0.30.3"
 # `split-debuginfo = "unpacked"` then leaves that reduced DWARF in the object
 # files beside the binary rather than copying it into the executable at link time.
 #
-# Verified NOT to be the cause, so don't re-investigate: `tr!` (2,616 invocations,
-# but `teksilo-i18n-macros` caches the parsed `.ftl` in a `OnceLock` per rustc
-# process) and monomorphization (teksilo's widgets are type-erased — `HStack` is
-# a plain non-generic struct over `Box<dyn Widget>`).
+# Verified NOT to be a cause of compile time, so don't re-investigate: parsing the
+# `.ftl` files in `tr!` (`teksilo-i18n-macros` caches the parse in a `OnceLock` per
+# rustc process) and monomorphization (teksilo's widgets are type-erased: `HStack`
+# is a plain non-generic struct over `Box<dyn Widget>`).
+#
+# `tr!` was a cause of size, though, until teksilo 0.31.0. Each call stored a copy
+# of every source `.ftl` file in the crate's metadata: 4,994 calls over 372 KB made
+# 1.8 GB of metadata, a 2.1 GB `teksilo_ui` rlib and a 2.8 GB incremental cache,
+# all rewritten on every edit. Since 0.31.0 each file is tracked once per crate and
+# stored nowhere. If the rlib grows past a few hundred MB again, this prints what
+# fills the metadata:
+#
+#     RUSTC_BOOTSTRAP=1 cargo rustc -p teksilo_ui --lib -- -Zmeta-stats
 debug = "line-tables-only"
 split-debuginfo = "unpacked"
 

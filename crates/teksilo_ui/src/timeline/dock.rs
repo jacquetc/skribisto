@@ -1980,7 +1980,7 @@ mod tests {
 
     /// Every line of text the reader draws, however deep.
     fn labels(tree: &WidgetTree, id: WidgetId) -> usize {
-        // The name is fully qualified — `teksilo_widgets::primitives::…::TextWidget`.
+        // The name is fully qualified — `teksilo_widgets_base::primitives::…::TextWidget`.
         let mine = usize::from(
             tree.widget_type_name(id)
                 .is_some_and(|n| n.ends_with("TextWidget")),

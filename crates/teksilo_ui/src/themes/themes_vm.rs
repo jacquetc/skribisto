@@ -428,26 +428,15 @@ impl ThemesViewModel {
     /// Paint the interface from the library and the choice. Called by the
     /// app's external-event handler in answer to [`ApplyThemes`].
     ///
-    /// Under *System*, the theme is set and the desktop is then asked again in
-    /// the same turn. Teksilo 0.30.0 does nothing when asked to follow a
-    /// desktop that reads as it did last time, so asking alone would leave an
-    /// edited theme off the screen; setting a theme first makes it forget
-    /// what it had applied. Both requests are served before the next paint,
-    /// theme then follow, so the theme set here is never seen. The teksilo
-    /// that follows 0.30.0 resolves again when asked, and the first call can
-    /// then go (see the project guide's list for the next teksilo release).
+    /// Under *System*, the desktop is asked again: teksilo resolves the theme
+    /// afresh each time it is asked, so an edited theme reaches the screen
+    /// even when the desktop reads as it did last time.
     pub fn apply(&self, ctx: &mut EventContext) {
         let mode = self.inner.choice.borrow().mode.clone();
         match mode.as_str() {
             THEME_MODE_LIGHT => ctx.set_theme(self.interface_theme(false)),
             THEME_MODE_DARK => ctx.set_theme(self.interface_theme(true)),
-            _ => {
-                // Stamped as teksilo stamps what it resolves from the desktop,
-                // so the effect that mirrors the live theme into the settings
-                // never reads this passing theme as a choice of Light.
-                ctx.set_theme(self.interface_theme(false).with_id(crate::SYSTEM_THEME_ID));
-                ctx.follow_system_theme();
-            }
+            _ => ctx.follow_system_theme(),
         }
     }
 

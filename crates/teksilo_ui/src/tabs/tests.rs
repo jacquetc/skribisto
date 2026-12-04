@@ -3705,7 +3705,7 @@ fn reading_a_full_book_as_exported_hides_the_working_chrome() {
         count_type(
             tree,
             rows,
-            "PopoverWidget<teksilo_widgets::icon_button::IconButton>",
+            "PopoverWidget<teksilo_widgets_controls::icon_button::IconButton>",
         )
     };
     let working = menus(&tree);
