@@ -6324,9 +6324,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f4e634606b5a39777c3b98d73a834f0a492b5c759746429212a871d0062d836"
+checksum = "540d721647cf13e61662afd57a23b4943f6db41988d85fe253ce1771b81e4878"
 dependencies = [
  "teksilo-app",
  "teksilo-async",
@@ -6351,9 +6351,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-app"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f41e231d9e7ada6c5f82900917bfd1b4d55271679bf43bc3747bca90aec54b13"
+checksum = "531a3ecfaed8b97434cba591253cd4644a68b3b80ae83a246946784d292c7566"
 dependencies = [
  "base64 0.23.1",
  "png",
@@ -6376,9 +6376,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-async"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a453259e0de675f6767f2aaf001186d2ef50c0c3fedee507dd63e9faa681910"
+checksum = "71c1d9decd212c443478b59915f188b534d679dacd78fba47d204c64c90358b3"
 dependencies = [
  "async-channel 2.5.0",
  "teksilo-app",
@@ -6388,9 +6388,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-async-std"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22deddfc5f5c94dfe0e5223936c20c558d4d9be4a901fb356a99143f60dc7c10"
+checksum = "f33b841d13ea256943f86a4cb12d622072b52a92e89e98a5f0bcc5b99981973f"
 dependencies = [
  "async-std",
  "teksilo-app",
@@ -6400,9 +6400,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-automation"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3e65e4c41820299fffdf6040c436c8e3386415b5c3c14fb55512d7b7daf0bbc"
+checksum = "680e5cf6c926cee88c98aa1fc1acfb4bd990e6730eeab408991dd76037d88a0c"
 dependencies = [
  "serde",
  "serde_json",
@@ -6413,9 +6413,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-canvas"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f63b9295620e2e75e6de3db3fbe599c054f50151a9f1c0d332429e005ae2386f"
+checksum = "2ce35778ff4d1c79072d0e79c8e646330b27c61043777ad81249e3bde37915b5"
 dependencies = [
  "bytemuck",
  "image-webp",
@@ -6432,9 +6432,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-charts"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7196dfcb44d0e3647b3fc8375dea1c3838f0dca4506b8c0e323cddf461a33baf"
+checksum = "99ac991d7fa946b0bd3965b8c93677eb06854d890c7853ccd7f2ce902668b0e1"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6445,9 +6445,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-core"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09eb9f283c4e7996f3a1fb55ec019fc1fda2a8e61b0d51ef33ccbb9ce9669a56"
+checksum = "d938ec5a7b212c62952b3ed7be8ddea81ad08b00ab6da6c040f9d38f7cfc1a42"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -6463,9 +6463,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-data"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89c5e16bdfa9e0f00748d0af1c671f2cbf7346efab7ccf95e5c7cbdd3e7375b3"
+checksum = "c054382bed3cdba6001bbefd8d1c58fb901887612bd992162002a092548609f5"
 dependencies = [
  "slotmap",
  "teksilo-core",
@@ -6473,9 +6473,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-i18n"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd8081a45f3652d8d3ce0654065d895033ad2b8d8fda55fe32b48656a42219ca"
+checksum = "f8d96a7df058279a35e374908de07ac74a2d739e1c579af1ca48806e53ead9a2"
 dependencies = [
  "fixed_decimal",
  "fluent-bundle",
@@ -6498,9 +6498,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-i18n-macros"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28899ad81f5765e95919b5536b7eb01142c89ba63471beb1ebe041e7718f54e6"
+checksum = "de08b120a63bf828f7a246be042e9b2dc1614a10733e3ccf9bc1083d02a4430d"
 dependencies = [
  "fluent-syntax",
  "proc-macro2",
@@ -6510,9 +6510,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-inspector"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4c002295266447e5f244b4629b8633f066bdddea1845eaf3ca76e40a82ad508"
+checksum = "aeb84482c3655d7f523107b28d0bc1af87b457674d63ce05fb6c428c53adbb4e"
 dependencies = [
  "serde_json",
  "teksilo-app",
@@ -6528,9 +6528,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-kde-scheme"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "beca6f29bb41a96050e7cb44074e85e3001e15cf843b1c7353e8e0807600eb3c"
+checksum = "00cc5b46e593cf1a769f909b62e08bccf1db4983c4ec174fbeb44f7a66030cf6"
 dependencies = [
  "teksilo-tokens",
  "thiserror 2.0.20",
@@ -6538,9 +6538,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-macros"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca080d719175f6022c27c2e4dbb4c5fe4868742b30d9704656a318dd73c21417"
+checksum = "5647a05515c39f65acc0e2f835b9cb870108070895501dec97083505e52e6829"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6550,9 +6550,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-parse"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72afdcbb805997305abbb9efe89ab390d81a672ad7572be80427af478b141870"
+checksum = "bc7b9de2a56c70f11ee28b214be928affd6af8c20ade979dd6de62e9b99a797f"
 dependencies = [
  "proc-macro2",
  "syn 3.0.4",
@@ -6560,9 +6560,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-platform"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea12eaac1fc3be342c4e4fca1392a7f228f3bfc70736722535bddf3e5b10ca6f"
+checksum = "f7735a7550194722bf939e8b58e29bc4473578b73e82a8e67d6b64d83b9be8bc"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -6600,9 +6600,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-render"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9bd310a034ce33439c0c726d88d2896736aa5f7435ed7ae23a834df54f857f0d"
+checksum = "f7b31a38368cd28f6de7296f2ca03dcdaac3820b5fadb917f200aece7d3e41b1"
 dependencies = [
  "bytemuck",
  "pollster 1.0.1",
@@ -6614,9 +6614,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-resources"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01a08044ad8f33bcad66a5b9fd8abc9f0115b371115c6a38ba3ce83975af90e5"
+checksum = "695b95d35cbca62b6537ba43e139d7c5671d563bc8402dab83d9ada9c209d483"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6626,9 +6626,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-settings"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "769a9a2cd8694151eff6fc6b6fc1e598e6413907c8846e7d03ed46677ac3af92"
+checksum = "5801aab31abf325d3cd46ae76ad56e1847b6d6736552237639e1c36af8604a36"
 dependencies = [
  "etcetera",
  "fs2",
@@ -6644,9 +6644,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-text"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cbf97bc206d00ca6b3f555cef2ffb14f4fcda9547a8455a68c5607b6eb9e42d"
+checksum = "8d0222393a55f8761dfea60ba044c654568b60fae47cc106735531685de400aa"
 dependencies = [
  "teksilo-canvas",
  "teksilo-tokens",
@@ -6656,9 +6656,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-theme-fluent"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b40cff0bcfab86ac7ef47dec17636fa401b5da29f6a70221b1900a0470bfb73"
+checksum = "c26e15c970a7d6e4c5c29bfe90fb66009ed463673b4af6fc9d9e46c43a709977"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6668,9 +6668,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-theme-macos"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e5f3ba91bdeb89181a6b0c9eba533db55c5249934fcb5fded20b823779edee7"
+checksum = "dd00f6f79bf57a5b2e20dd8974dfeb26bea6307641708b306b8c58a6e89f47a8"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6680,9 +6680,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-theme-material3"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0069d89d519888725931178d34b3eacf3cc69ed0513abd25a4ef406a94adbebf"
+checksum = "82eebf68a06964197354aaca05b738b943f198407e0e95a09b516eab4766d850"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6693,18 +6693,18 @@ dependencies = [
 
 [[package]]
 name = "teksilo-tokens"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f9fe188e7c35b017820d8d77a74af85969cbf8b126d97e986a42b8417030877"
+checksum = "dd66fea2eeaa3d2b24f518f44bf34a802c2cf9ed7026211f63d5d054616d1a46"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "teksilo-widgets"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0af5a360b01cdf90150e7ceadc5fcb683a778b9d87f9b2bcae64cdb766692f9e"
+checksum = "6f7c00f2d7aa4e5af99b783c8329a4df3451ac09e51356cf02c3b8528545ed43"
 dependencies = [
  "teksilo-core",
  "teksilo-data",
@@ -6722,9 +6722,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-base"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bcc5bf94b4735bc6c02522984e6ad4acb4a262aef91f4edb67af5efae03ebb59"
+checksum = "83e5428f9bc2d269d3780d96a6e7e61107c3f2ee8c7bee48d5e91283282e074d"
 dependencies = [
  "open",
  "teksilo-canvas",
@@ -6738,9 +6738,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-collections"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf4028942de8f2ba9ec65067f98d1fbd8a1ada529b78126903b7bc3bcbbe1801"
+checksum = "ce85c722f851a0ec9c7269bdf97194eb81be8d46fa12ab3fa608573d549facab"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6755,9 +6755,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-containers"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78919b9dda2d643bf543aa1f599eec37e8ff539ada0836ebe9e87ca21c79bc56"
+checksum = "a766ea53b8aba914936d9bebf4b283d221f122407486e65a63b0ffbcf1998b3b"
 dependencies = [
  "serde",
  "teksilo-canvas",
@@ -6774,9 +6774,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-controls"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13d9f34a6c5b3bb2822d06e67501f37ad705ea1aab3df22d3fdcbacbdf37cde4"
+checksum = "ef0f16a661322aea663d8f8df49d65ffbb7c6b1813167371b9976e2ce24370f8"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6789,9 +6789,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-dialogs"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fde1a6da3e9f6542adefcbf28c617237a94cbb0b65e0fcb4cb7c11960754ac0e"
+checksum = "d892f7ef43ce34091795654dba228fe383d31afced142bf739836e60b09686ea"
 dependencies = [
  "jiff",
  "serde",
@@ -6814,9 +6814,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-editors"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53c1042fd22e0d906e642bcfe522a3ee47489287a8682ded1fc09f8d1e3f3508"
+checksum = "91613a40a446e626242006a6755a1c9b527af258937dd4b792d5476040e242fd"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6830,9 +6830,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-fields"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20b76a8a003f2f281608453214f50007dfaf2c65aec056865de61f9b90ca0315"
+checksum = "075088b5b356469ac8035ee3f77578d59f8d69b799de015aa450d5d0063dc53e"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
@@ -6847,9 +6847,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-pickers"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa78a2139b4d6ad06242cd42ef03accd68348710c7f7775b8a837384c180a3e4"
+checksum = "db0f69efa6f7b2175ac0de102946c18e7dcfc9811d3531eb3214a90fee2d4cdc"
 dependencies = [
  "jiff",
  "teksilo-canvas",
@@ -6865,9 +6865,9 @@ dependencies = [
 
 [[package]]
 name = "teksilo-widgets-text"
-version = "0.31.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a95e693e7a10dc170e2f87b9c6a5c04ad21fbc7b11b5c06dd4d71897d6b02f07"
+checksum = "b4adb2fcbb5dc8f0d27a96e1b9d49e5f59e7e2b9f5896ce3ad9e9a243188f87e"
 dependencies = [
  "teksilo-canvas",
  "teksilo-core",
