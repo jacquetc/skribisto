@@ -926,7 +926,9 @@
   <releases>
     <release type="stable" version="3.6.2" date="2026-12-05T00:00:00Z">
       <description>
-        <p>Double-clicking a name in the binder now renames it at an ordinary double-click speed. The second click had to come very fast, so most double-clicks only opened the item and put the cursor in its text</p>
+        <ul>
+          <li>Double-clicking a name in the binder now renames it at an ordinary double-click speed. The second click had to come very fast, so most double-clicks only opened the item and put the cursor in its text</li>
+        </ul>
       </description>
     </release>
   </releases>

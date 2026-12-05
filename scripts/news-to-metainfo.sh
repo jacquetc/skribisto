@@ -111,6 +111,42 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 cp "$METAINFO" "$scratch/metainfo.xml"
 appstreamcli news-to-metainfo --limit=1 "$NEWS" "$scratch/metainfo.xml" >/dev/null
+# A release with one note: AppStream 1.0 writes its description as a bare
+# paragraph, AppStream 1.1 as a list of one item. The release machine and CI
+# do not run the same AppStream, so the older form is rewritten to the newer
+# one here, and a file written by either compares equal under the other.
+awk '
+    in_releases && /^[[:space:]]*<description>[[:space:]]*$/ && state == 0 {
+        desc = $0; state = 1; next
+    }
+    state == 1 {
+        if ($0 ~ /^[[:space:]]*<p>.*<\/p>[[:space:]]*$/) { para = $0; state = 2; next }
+        print desc; print; state = 0; next
+    }
+    state == 2 {
+        if ($0 ~ /^[[:space:]]*<\/description>[[:space:]]*$/) {
+            indent = para; sub(/<p>.*$/, "", indent)
+            item = para
+            sub(/^[[:space:]]*<p>/, "", item); sub(/<\/p>[[:space:]]*$/, "", item)
+            print desc
+            print indent "<ul>"
+            print indent "  <li>" item "</li>"
+            print indent "</ul>"
+            print
+        } else {
+            print desc; print para; print
+        }
+        state = 0; next
+    }
+    /<releases>/ { in_releases = 1 }
+    /<\/releases>/ { in_releases = 0 }
+    { print }
+    END {
+        if (state >= 1) print desc
+        if (state == 2) print para
+    }
+' "$scratch/metainfo.xml" >"$scratch/normalised.xml"
+mv "$scratch/normalised.xml" "$scratch/metainfo.xml"
 appstreamcli validate --no-net --strict "$scratch/metainfo.xml" >/dev/null || {
     appstreamcli validate --no-net --strict "$scratch/metainfo.xml" >&2 || true
     echo "error: the regenerated metainfo does not validate; nothing was written." >&2
