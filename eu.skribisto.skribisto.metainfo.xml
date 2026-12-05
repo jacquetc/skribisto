@@ -2,9 +2,8 @@
 <component type="desktop-application">
   <id>eu.skribisto.skribisto</id>
   <name>Skribisto</name>
-  <summary>Plan, write, manage your novels</summary>
-  <summary xml:lang="fr">Planifiez, écrivez, gérez vos romans</summary>
   <summary xml:lang="ar">خطّط لرواياتك واكتبها وأدِرها</summary>
+  <summary>Plan, write, manage your novels</summary>
   <summary xml:lang="cs">Plánujte, pište a spravujte své romány</summary>
   <summary xml:lang="da">Planlæg, skriv og hold styr på dine romaner</summary>
   <summary xml:lang="de">Romane planen, schreiben und verwalten</summary>
@@ -12,6 +11,7 @@
   <summary xml:lang="eo">Planu, verku, organizu viajn romanojn</summary>
   <summary xml:lang="es">Planifique, escriba y organice sus novelas</summary>
   <summary xml:lang="fi">Suunnittele, kirjoita ja hallitse romaanejasi</summary>
+  <summary xml:lang="fr">Planifiez, écrivez, gérez vos romans</summary>
   <summary xml:lang="he">תכננו, כתבו ונהלו את הרומנים שלכם</summary>
   <summary xml:lang="hu">Tervezze, írja és rendezze regényeit</summary>
   <summary xml:lang="it">Pianifica, scrivi e gestisci i tuoi romanzi</summary>
@@ -30,7 +30,6 @@
   <project_license>GPL-3.0-only</project_license>
   <description>
     <p>Skribisto is a writing app for novels, from the first idea to the finished manuscript.</p>
-    <p xml:lang="fr">Skribisto est un logiciel d'écriture pour les romans, de la première idée au manuscrit terminé.</p>
     <p xml:lang="ar">Skribisto تطبيق كتابة للروايات، من الفكرة الأولى حتى المخطوطة المكتملة.</p>
     <p xml:lang="cs">Skribisto je aplikace pro psaní románů, od prvního nápadu až po hotový rukopis.</p>
     <p xml:lang="da">Skribisto er et skriveprogram til romaner, fra den første idé til det færdige manuskript.</p>
@@ -39,6 +38,7 @@
     <p xml:lang="eo">Skribisto estas verkilo por romanoj, de la unua ideo ĝis la finita manuskripto.</p>
     <p xml:lang="es">Skribisto es una aplicación de escritura para novelas, desde la primera idea hasta el manuscrito terminado.</p>
     <p xml:lang="fi">Skribisto on kirjoitusohjelma romaaneille ensimmäisestä ideasta valmiiseen käsikirjoitukseen.</p>
+    <p xml:lang="fr">Skribisto est un logiciel d'écriture pour les romans, de la première idée au manuscrit terminé.</p>
     <p xml:lang="he">Skribisto היא תוכנה לכתיבת רומנים, מהרעיון הראשון ועד כתב היד הגמור.</p>
     <p xml:lang="hu">A Skribisto regényíró alkalmazás az első ötlettől a kész kéziratig.</p>
     <p xml:lang="it">Skribisto è un'applicazione di scrittura per romanzi, dalla prima idea al manoscritto finito.</p>
@@ -55,7 +55,6 @@
     <p xml:lang="uk">Застосунок Skribisto створено для роботи над романом, від першої ідеї до завершеного рукопису.</p>
     <ul>
       <li>Split panes and tabs, and a whole chapter, part or book readable as one text, even as your reader will receive it</li>
-      <li xml:lang="fr">Écran partagé et onglets, et un chapitre, une partie ou le livre entier à lire comme un seul texte, et même tel que votre lecteur le recevra</li>
       <li xml:lang="ar">عرض مقسوم وعلامات تبويب، وفصل أو جزء أو كتاب كامل يُقرأ نصًّا واحدًا، بل كما سيصل إلى قارئك</li>
       <li xml:lang="cs">Rozdělený editor a karty, celá kapitola, část nebo kniha ke čtení jako jeden text, a to i tak, jak ji dostane váš čtenář</li>
       <li xml:lang="da">Opdelt visning og faner, og et helt kapitel, en del eller en hel bog, der kan læses som én tekst, endda sådan som din læser får den</li>
@@ -64,6 +63,7 @@
       <li xml:lang="eo">Dividita vido kaj langetoj, kaj tuta ĉapitro, parto aŭ libro legebla kiel unu teksto, eĉ kiel via leganto ricevos ĝin</li>
       <li xml:lang="es">Editor dividido y pestañas, y un capítulo, una parte o un libro completo para leer como un solo texto, incluso tal como lo recibirá su lector</li>
       <li xml:lang="fi">Jakonäkymä ja välilehdet, ja kokonainen luku, osa tai kirja luettavana yhtenä tekstinä, jopa sellaisena kuin lukijasi sen saa</li>
+      <li xml:lang="fr">Écran partagé et onglets, et un chapitre, une partie ou le livre entier à lire comme un seul texte, et même tel que votre lecteur le recevra</li>
       <li xml:lang="he">תצוגה מפוצלת ולשוניות, ופרק, חלק או ספר שלם לקריאה כטקסט אחד, ואפילו כפי שהקוראים יקבלו אותו</li>
       <li xml:lang="hu">Osztott nézet és lapok, és egy teljes fejezet, rész vagy könyv egyetlen szövegként olvasható, akár úgy is, ahogy az olvasója megkapja</li>
       <li xml:lang="it">Editor diviso e schede, e un capitolo, una parte o un libro intero da leggere come un unico testo, anche così come lo riceverà il tuo lettore</li>
@@ -79,7 +79,6 @@
       <li xml:lang="tr">Bölünmüş görünüm ve sekmeler, ayrıca tek bir metin gibi, hatta okurunuzun alacağı biçimde okunabilen bütün bir bölüm, kısım ya da kitap</li>
       <li xml:lang="uk">Розділений екран і вкладки, а цілий розділ, частину чи книгу можна читати як єдиний текст, навіть у тому вигляді, у якому її отримає читач</li>
       <li>Distraction-free mode, and a fade that leaves only the sentence you are writing in full color</li>
-      <li xml:lang="fr">Mode sans distraction, et un estompage qui ne laisse en pleine couleur que la phrase que vous écrivez</li>
       <li xml:lang="ar">وضع بلا تشتيت، وتعتيم لا يترك بكامل ألوانه إلا الجملة التي تكتبها</li>
       <li xml:lang="cs">Režim bez rozptylování a ztlumení, které v plných barvách nechá jen větu, kterou právě píšete</li>
       <li xml:lang="da">Distraktionsfri tilstand og en nedtoning, der kun lader den sætning, du skriver, stå i fulde farver</li>
@@ -88,6 +87,7 @@
       <li xml:lang="eo">Sendistra reĝimo, kaj paligo, kiu lasas en plena koloro nur la frazon, kiun vi verkas</li>
       <li xml:lang="es">Modo sin distracciones, y una atenuación que deja a todo color solo la frase que está escribiendo</li>
       <li xml:lang="fi">Häiriötön tila ja himmennys, joka jättää täysiin väreihin vain virkkeen, jota kirjoitat</li>
+      <li xml:lang="fr">Mode sans distraction, et un estompage qui ne laisse en pleine couleur que la phrase que vous écrivez</li>
       <li xml:lang="he">מצב ללא הסחות דעת, ועמעום שמשאיר בצבע מלא רק את המשפט שאתם כותבים</li>
       <li xml:lang="hu">Zavarmentes mód, és egy halványítás, amely csak az éppen írt mondatot hagyja teljes színben</li>
       <li xml:lang="it">Modalità senza distrazioni, e un'attenuazione che lascia a pieno colore solo la frase che stai scrivendo</li>
@@ -103,7 +103,6 @@
       <li xml:lang="tr">Dikkat dağıtmayan mod ve yalnızca yazdığınız cümleyi tam renkli bırakan soldurma</li>
       <li xml:lang="uk">Режим без відволікань і приглушення, що лишає в повному кольорі тільки речення, яке ви пишете</li>
       <li>Corkboard, story bible, margin comments and footnotes</li>
-      <li xml:lang="fr">Tableau de liège, bible narrative, commentaires dans la marge et notes de bas de page</li>
       <li xml:lang="ar">لوحة البطاقات ومرجع القصة والتعليقات في الهامش والحواشي السفلية</li>
       <li xml:lang="cs">Nástěnka, bible příběhu, komentáře na okraji a poznámky pod čarou</li>
       <li xml:lang="da">Opslagstavle, historiebibel, kommentarer i margenen og fodnoter</li>
@@ -112,6 +111,7 @@
       <li xml:lang="eo">Kartotabulo, rakonta gvidilo, komentoj en la marĝeno kaj piednotoj</li>
       <li xml:lang="es">Tablón de corcho, biblia narrativa, comentarios en el margen y notas al pie</li>
       <li xml:lang="fi">Korkkitaulu, tarinan tietopankki, kommentit marginaalissa ja alaviitteet</li>
+      <li xml:lang="fr">Tableau de liège, bible narrative, commentaires dans la marge et notes de bas de page</li>
       <li xml:lang="he">לוח שעם, תיק הסיפור, הערות לצד הטקסט והערות שוליים</li>
       <li xml:lang="hu">Parafatábla, történetbiblia, megjegyzések a margón és lábjegyzetek</li>
       <li xml:lang="it">Bacheca, bibbia narrativa, commenti a margine e note a piè di pagina</li>
@@ -127,7 +127,6 @@
       <li xml:lang="tr">Mantar pano, hikâye rehberi, kenar boşluğunda yorumlar ve dipnotlar</li>
       <li xml:lang="uk">Коркова дошка, довідник історії, коментарі на полях і виноски</li>
       <li>Names from your story bible found in your text and completed as you type</li>
-      <li xml:lang="fr">Les noms de votre bible narrative repérés dans votre texte et complétés pendant que vous tapez</li>
       <li xml:lang="ar">أسماء من مرجع قصتك يُعثر عليها في نصك وتُكمَل أثناء الكتابة</li>
       <li xml:lang="cs">Jména z bible příběhu rozpoznaná v textu a doplňovaná při psaní</li>
       <li xml:lang="da">Navne fra din historiebibel genkendes i teksten og fuldføres, mens du skriver</li>
@@ -136,6 +135,7 @@
       <li xml:lang="eo">Nomoj el via rakonta gvidilo trovataj en via teksto kaj kompletigataj dum vi tajpas</li>
       <li xml:lang="es">Los nombres de su biblia narrativa reconocidos en el texto y completados mientras escribe</li>
       <li xml:lang="fi">Tarinan tietopankin nimet tunnistetaan tekstistäsi ja täydennetään kirjoittaessasi</li>
+      <li xml:lang="fr">Les noms de votre bible narrative repérés dans votre texte et complétés pendant que vous tapez</li>
       <li xml:lang="he">שמות מתיק הסיפור מזוהים בטקסט שלכם ומושלמים תוך כדי הקלדה</li>
       <li xml:lang="hu">A történetbiblia neveit felismeri a szövegben, és gépelés közben kiegészíti</li>
       <li xml:lang="it">I nomi della tua bibbia narrativa riconosciuti nel testo e completati mentre scrivi</li>
@@ -151,7 +151,6 @@
       <li xml:lang="tr">Hikâye rehberinizdeki adlar metninizde bulunur ve siz yazarken tamamlanır</li>
       <li xml:lang="uk">Імена з довідника історії розпізнаються в тексті й доповнюються, поки ви друкуєте</li>
       <li>Pictures, files and web links attached to any item, with a gallery and an image viewer</li>
-      <li xml:lang="fr">Images, fichiers et liens web joints à n'importe quel élément, avec une galerie et une visionneuse d'images</li>
       <li xml:lang="ar">صور وملفات وروابط ويب تُرفق بأي عنصر، مع معرض وعارض للصور</li>
       <li xml:lang="cs">Obrázky, soubory a webové odkazy připojené k libovolné položce, s galerií a prohlížečem obrázků</li>
       <li xml:lang="da">Billeder, filer og weblinks knyttet til ethvert element, med et galleri og en billedfremviser</li>
@@ -160,6 +159,7 @@
       <li xml:lang="eo">Bildoj, dosieroj kaj retligiloj alkroĉitaj al iu ajn ero, kun galerio kaj bildomontrilo</li>
       <li xml:lang="es">Imágenes, archivos y enlaces web adjuntos a cualquier elemento, con una galería y un visor de imágenes</li>
       <li xml:lang="fi">Kuvat, tiedostot ja verkkolinkit liitettyinä mihin tahansa kohteeseen, sekä galleria ja kuvankatselin</li>
+      <li xml:lang="fr">Images, fichiers et liens web joints à n'importe quel élément, avec une galerie et une visionneuse d'images</li>
       <li xml:lang="he">תמונות, קבצים וקישורי אינטרנט המצורפים לכל פריט, עם גלריה ומציג תמונות</li>
       <li xml:lang="hu">Képek, fájlok és webes hivatkozások bármelyik elemhez csatolva, galériával és képnézegetővel</li>
       <li xml:lang="it">Immagini, file e collegamenti web allegati a qualsiasi elemento, con una galleria e un visualizzatore di immagini</li>
@@ -175,7 +175,6 @@
       <li xml:lang="tr">Herhangi bir öğeye eklenen resimler, dosyalar ve web bağlantıları, bir galeri ve resim görüntüleyiciyle</li>
       <li xml:lang="uk">Зображення, файли та вебпосилання, прикріплені до будь-якого елемента, з галереєю і переглядачем зображень</li>
       <li>A scratchpad beside each text for private notes, never exported or counted</li>
-      <li xml:lang="fr">Un bloc-notes à côté de chaque texte pour des notes privées, jamais exportées ni comptées</li>
       <li xml:lang="ar">مفكرة بجانب كل نص لملاحظاتك الخاصة، لا تُصدَّر ولا تُحتسب أبدًا</li>
       <li xml:lang="cs">Poznámkový blok vedle každého textu pro soukromé poznámky, které se nikdy neexportují ani nepočítají</li>
       <li xml:lang="da">En kladdeblok ved siden af hver tekst til private noter, som aldrig eksporteres eller tælles med</li>
@@ -184,6 +183,7 @@
       <li xml:lang="eo">Notbloko apud ĉiu teksto por privataj notoj, neniam eksportataj nek kalkulataj</li>
       <li xml:lang="es">Un bloc de notas junto a cada texto para notas privadas, que nunca se exportan ni se cuentan</li>
       <li xml:lang="fi">Muistilehtiö jokaisen tekstin vierellä yksityisille muistiinpanoille, joita ei koskaan viedä eikä lasketa mukaan</li>
+      <li xml:lang="fr">Un bloc-notes à côté de chaque texte pour des notes privées, jamais exportées ni comptées</li>
       <li xml:lang="he">פנקס טיוטה לצד כל טקסט להערות פרטיות, שלעולם אינן מיוצאות או נספרות</li>
       <li xml:lang="hu">Jegyzettömb minden szöveg mellett saját jegyzeteknek, amelyeket soha nem exportál és nem számol bele</li>
       <li xml:lang="it">Un blocco note accanto a ogni testo per appunti privati, mai esportati né conteggiati</li>
@@ -199,7 +199,6 @@
       <li xml:lang="tr">Her metnin yanında kişisel notlarınız için, asla dışa aktarılmayan ve sayılmayan bir karalama defteri</li>
       <li xml:lang="uk">Блокнот поруч із кожним текстом для особистих нотаток, які ніколи не експортуються і не враховуються в підрахунку</li>
       <li>Word goals, writing sessions, pace planning and manuscript analysis</li>
-      <li xml:lang="fr">Objectifs de mots, sessions d'écriture, planification du rythme et analyse du manuscrit</li>
       <li xml:lang="ar">أهداف الكلمات وجلسات الكتابة وتخطيط الوتيرة وتحليل المخطوطة</li>
       <li xml:lang="cs">Cílové počty slov, psací sezení, plánování tempa a analýza rukopisu</li>
       <li xml:lang="da">Ordmål, skrivesessioner, planlægning af tempo og analyse af manuskriptet</li>
@@ -208,6 +207,7 @@
       <li xml:lang="eo">Vortceloj, verkseancoj, ritmoplanado kaj analizo de la manuskripto</li>
       <li xml:lang="es">Objetivos de palabras, sesiones de escritura, planificación del ritmo y análisis del manuscrito</li>
       <li xml:lang="fi">Sanatavoitteet, kirjoitusistunnot, tahdin suunnittelu ja käsikirjoituksen analyysi</li>
+      <li xml:lang="fr">Objectifs de mots, sessions d'écriture, planification du rythme et analyse du manuscrit</li>
       <li xml:lang="he">יעדי מילים, סשני כתיבה, תכנון קצב וניתוח כתב היד</li>
       <li xml:lang="hu">Szócélok, írási munkamenetek, tempótervezés és a kézirat elemzése</li>
       <li xml:lang="it">Obiettivi di parole, sessioni di scrittura, pianificazione del ritmo e analisi del manoscritto</li>
@@ -223,7 +223,6 @@
       <li xml:lang="tr">Sözcük hedefleri, yazma oturumları, tempo planlaması ve el yazması çözümlemesi</li>
       <li xml:lang="uk">Цілі за кількістю слів, сеанси письма, планування темпу й аналіз рукопису</li>
       <li>Statuses you name yourself, from first draft to final</li>
-      <li xml:lang="fr">Des statuts que vous nommez vous-même, du premier jet à la version finale</li>
       <li xml:lang="ar">حالات تسمّيها بنفسك، من المسودة الأولى إلى النسخة النهائية</li>
       <li xml:lang="cs">Stavy, které si sami pojmenujete, od prvního konceptu po finální verzi</li>
       <li xml:lang="da">Statusser, som du selv navngiver, fra første udkast til endelig version</li>
@@ -232,6 +231,7 @@
       <li xml:lang="eo">Statoj, kiujn vi mem nomas, de la unua malneto ĝis la fina versio</li>
       <li xml:lang="es">Estados con los nombres que usted elija, del primer borrador a la versión final</li>
       <li xml:lang="fi">Itse nimeämäsi tilat ensimmäisestä luonnoksesta valmiiseen versioon</li>
+      <li xml:lang="fr">Des statuts que vous nommez vous-même, du premier jet à la version finale</li>
       <li xml:lang="he">מצבים שאתם קובעים להם שם בעצמכם, מהטיוטה הראשונה ועד הגרסה הסופית</li>
       <li xml:lang="hu">Állapotok, amelyeket saját maga nevez el, az első piszkozattól a végleges változatig</li>
       <li xml:lang="it">Stati a cui dai tu il nome, dalla prima bozza alla versione definitiva</li>
@@ -247,7 +247,6 @@
       <li xml:lang="tr">İlk taslaktan son hâline kadar, adlarını kendiniz koyduğunuz durumlar</li>
       <li xml:lang="uk">Стани, які ви називаєте самі, від першої чернетки до остаточної версії</li>
       <li>Themes for the whole app, light, dark or your own, with a check that the colors stay readable</li>
-      <li xml:lang="fr">Des thèmes pour toute l'application, clairs, sombres ou les vôtres, avec une vérification que les couleurs restent lisibles</li>
       <li xml:lang="ar">سمات للتطبيق كله، فاتحة أو داكنة أو من تصميمك، مع التحقق من أن الألوان تبقى مقروءة</li>
       <li xml:lang="cs">Motivy pro celou aplikaci, světlé, tmavé nebo vlastní, s kontrolou, že barvy zůstanou čitelné</li>
       <li xml:lang="da">Temaer til hele appen, lyse, mørke eller dine egne, med en kontrol af, at farverne forbliver læsbare</li>
@@ -256,6 +255,7 @@
       <li xml:lang="eo">Etosoj por la tuta aplikaĵo, helaj, malhelaj aŭ viaj propraj, kun kontrolo, ke la koloroj restu legeblaj</li>
       <li xml:lang="es">Temas para toda la aplicación, claros, oscuros o propios, con una comprobación de que los colores siguen siendo legibles</li>
       <li xml:lang="fi">Teemat koko sovellukselle, vaaleat, tummat tai omasi, ja tarkistus siitä, että värit pysyvät luettavina</li>
+      <li xml:lang="fr">Des thèmes pour toute l'application, clairs, sombres ou les vôtres, avec une vérification que les couleurs restent lisibles</li>
       <li xml:lang="he">ערכות נושא לכל התוכנה, בהירות, כהות או משלכם, עם בדיקה שהצבעים נשארים קריאים</li>
       <li xml:lang="hu">Témák az egész alkalmazáshoz: világos, sötét vagy saját, annak ellenőrzésével, hogy a színek olvashatók maradnak</li>
       <li xml:lang="it">Temi per tutta l'applicazione, chiari, scuri o creati da te, con un controllo che i colori restino leggibili</li>
@@ -271,7 +271,6 @@
       <li xml:lang="tr">Tüm uygulama için açık, koyu ya da size ait temalar, renklerin okunaklı kaldığını doğrulayan bir denetimle</li>
       <li xml:lang="uk">Теми для всього застосунку: світла, темна або ваша власна, з перевіркою того, що кольори лишаються читабельними</li>
       <li>Import from Scrivener, Manuskript, Plume Creator, Word, OpenDocument or Markdown, comments included, with a report of anything left behind</li>
-      <li xml:lang="fr">Import depuis Scrivener, Manuskript, Plume Creator, Word, OpenDocument ou Markdown, commentaires compris, avec un rapport de ce qui n'a pas pu être repris</li>
       <li xml:lang="ar">استيراد من Scrivener أو Manuskript أو Plume Creator أو Word أو OpenDocument أو Markdown، بما فيها التعليقات، مع تقرير بكل ما لم يُنقل</li>
       <li xml:lang="cs">Import ze Scriveneru, Manuskriptu, Plume Creatoru, Wordu, OpenDocumentu nebo Markdownu včetně komentářů, se zprávou o všem, co se nepřeneslo</li>
       <li xml:lang="da">Import fra Scrivener, Manuskript, Plume Creator, Word, OpenDocument eller Markdown, inklusive kommentarer, med en rapport over alt, der ikke kom med</li>
@@ -280,6 +279,7 @@
       <li xml:lang="eo">Importo el Scrivener, Manuskript, Plume Creator, Word, OpenDocument aŭ Markdown, inkluzive de komentoj, kun raporto pri ĉio, kio ne transiris</li>
       <li xml:lang="es">Importación desde Scrivener, Manuskript, Plume Creator, Word, OpenDocument o Markdown, comentarios incluidos, con un informe de todo lo que no se pudo traer</li>
       <li xml:lang="fi">Tuonti ohjelmista ja muodoista Scrivener, Manuskript, Plume Creator, Word, OpenDocument tai Markdown kommentteineen, sekä raportti kaikesta, mikä jäi tuomatta</li>
+      <li xml:lang="fr">Import depuis Scrivener, Manuskript, Plume Creator, Word, OpenDocument ou Markdown, commentaires compris, avec un rapport de ce qui n'a pas pu être repris</li>
       <li xml:lang="he">ייבוא מ־Scrivener, Manuskript, Plume Creator, Word, OpenDocument או Markdown, כולל הערות, עם דוח על כל מה שלא הועבר</li>
       <li xml:lang="hu">Importálás Scrivenerből, Manuskriptből, Plume Creatorból, Wordből, OpenDocumentből vagy Markdownból, a megjegyzésekkel együtt, és jelentés arról, ami nem került át</li>
       <li xml:lang="it">Importazione da Scrivener, Manuskript, Plume Creator, Word, OpenDocument o Markdown, commenti compresi, con un rapporto su ciò che non è stato possibile importare</li>
@@ -295,7 +295,6 @@
       <li xml:lang="tr">Scrivener, Manuskript, Plume Creator, Word, OpenDocument veya Markdown'dan yorumlarla birlikte içe aktarma ve aktarılamayan her şeyin raporu</li>
       <li xml:lang="uk">Імпорт зі Scrivener, Manuskript, Plume Creator, Word, OpenDocument чи Markdown разом із коментарями, зі звітом про все, що не вдалося перенести</li>
       <li>Export to DOCX, ODT, EPUB, PDF and more, with a cover for each book, and finish the page layout in the program you prefer</li>
-      <li xml:lang="fr">Export en DOCX, ODT, EPUB, PDF et d'autres formats, avec une couverture pour chaque livre, pour finir la mise en page dans le logiciel de votre choix</li>
       <li xml:lang="ar">تصدير إلى DOCX وODT وEPUB وPDF وغيرها، مع غلاف لكل كتاب، ثم إكمال تخطيط الصفحات في البرنامج الذي تفضّله</li>
       <li xml:lang="cs">Export do DOCX, ODT, EPUB, PDF a dalších formátů, s obálkou pro každou knihu, a dokončení sazby v programu, který máte nejraději</li>
       <li xml:lang="da">Eksport til DOCX, ODT, EPUB, PDF og mere, med et omslag til hver bog, og gør sidelayoutet færdigt i det program, du foretrækker</li>
@@ -304,6 +303,7 @@
       <li xml:lang="eo">Eksporto al DOCX, ODT, EPUB, PDF kaj aliaj formatoj, kun kovrilo por ĉiu libro, por fini la paĝaranĝon en la programo, kiun vi preferas</li>
       <li xml:lang="es">Exportación a DOCX, ODT, EPUB, PDF y otros formatos, con una cubierta para cada libro, para terminar la maquetación en el programa que prefiera</li>
       <li xml:lang="fi">Vienti muotoihin DOCX, ODT, EPUB, PDF ja muihin, kansi jokaiselle kirjalle, ja taiton viimeistely haluamassasi ohjelmassa</li>
+      <li xml:lang="fr">Export en DOCX, ODT, EPUB, PDF et d'autres formats, avec une couverture pour chaque livre, pour finir la mise en page dans le logiciel de votre choix</li>
       <li xml:lang="he">ייצוא ל־DOCX, ODT, EPUB, PDF ועוד, עם כריכה לכל ספר, וסיום העימוד בתוכנה המועדפת עליכם</li>
       <li xml:lang="hu">Exportálás DOCX, ODT, EPUB, PDF és más formátumokba, minden könyvhöz borítóval, a tördelést pedig befejezheti a kedvenc programjában</li>
       <li xml:lang="it">Esportazione in DOCX, ODT, EPUB, PDF e altri formati, con una copertina per ogni libro, per completare l'impaginazione nel programma che preferisci</li>
@@ -319,7 +319,6 @@
       <li xml:lang="tr">DOCX, ODT, EPUB, PDF ve başka biçimlere, her kitap için bir kapakla dışa aktarma, ardından sayfa düzenini tercih ettiğiniz programda tamamlama</li>
       <li xml:lang="uk">Експорт у DOCX, ODT, EPUB, PDF та інші формати, з обкладинкою для кожної книги, а верстку можна завершити в улюбленій програмі</li>
       <li>Search and replace, autosave, backups and version history</li>
-      <li xml:lang="fr">Rechercher et remplacer, enregistrement automatique, sauvegardes et historique des versions</li>
       <li xml:lang="ar">البحث والاستبدال والحفظ التلقائي والنسخ الاحتياطية وسجل الإصدارات</li>
       <li xml:lang="cs">Hledání a nahrazování, automatické ukládání, zálohy a historie verzí</li>
       <li xml:lang="da">Søg og erstat, automatisk gem, sikkerhedskopier og versionshistorik</li>
@@ -328,6 +327,7 @@
       <li xml:lang="eo">Serĉi kaj anstataŭigi, aŭtomata konservado, sekurkopioj kaj historio de versioj</li>
       <li xml:lang="es">Buscar y reemplazar, guardado automático, copias de seguridad e historial de versiones</li>
       <li xml:lang="fi">Etsi ja korvaa, automaattinen tallennus, varmuuskopiot ja versiohistoria</li>
+      <li xml:lang="fr">Rechercher et remplacer, enregistrement automatique, sauvegardes et historique des versions</li>
       <li xml:lang="he">חיפוש והחלפה, שמירה אוטומטית, גיבויים והיסטוריית גרסאות</li>
       <li xml:lang="hu">Keresés és csere, automatikus mentés, biztonsági másolatok és változatelőzmények</li>
       <li xml:lang="it">Cerca e sostituisci, salvataggio automatico, backup e cronologia delle versioni</li>
@@ -343,7 +343,6 @@
       <li xml:lang="tr">Ara ve değiştir, otomatik kaydetme, yedekler ve sürüm geçmişi</li>
       <li xml:lang="uk">Пошук і заміна, автозбереження, резервні копії та історія версій</li>
       <li>Spell checking, smart punctuation and 24 interface languages</li>
-      <li xml:lang="fr">Correcteur orthographique, ponctuation intelligente et interface en 24 langues</li>
       <li xml:lang="ar">التدقيق الإملائي وعلامات الترقيم الذكية وواجهة بـ24 لغة</li>
       <li xml:lang="cs">Kontrola pravopisu, chytrá interpunkce a rozhraní ve 24 jazycích</li>
       <li xml:lang="da">Stavekontrol, smart tegnsætning og brugerflade på 24 sprog</li>
@@ -352,6 +351,7 @@
       <li xml:lang="eo">Literumkontrolo, inteligenta interpunkcio kaj 24 interfacaj lingvoj</li>
       <li xml:lang="es">Revisión ortográfica, puntuación inteligente e interfaz en 24 idiomas</li>
       <li xml:lang="fi">Oikoluku, älykäs välimerkitys ja käyttöliittymä 24 kielellä</li>
+      <li xml:lang="fr">Correcteur orthographique, ponctuation intelligente et interface en 24 langues</li>
       <li xml:lang="he">בדיקת איות, פיסוק חכם וממשק ב־24 שפות</li>
       <li xml:lang="hu">Helyesírás-ellenőrzés, intelligens írásjelek és 24 nyelvű felület</li>
       <li xml:lang="it">Controllo ortografico, punteggiatura intelligente e interfaccia in 24 lingue</li>
@@ -367,7 +367,6 @@
       <li xml:lang="tr">Yazım denetimi, akıllı noktalama ve 24 arayüz dili</li>
       <li xml:lang="uk">Перевірка правопису, розумна пунктуація і 24 мови інтерфейсу</li>
       <li>Built for accessibility: screen readers, braille displays and keyboard shortcuts</li>
-      <li xml:lang="fr">Pensé pour l'accessibilité : lecteurs d'écran, plages braille et raccourcis clavier</li>
       <li xml:lang="ar">مصمَّم لإمكانية الوصول: قارئات الشاشة وشاشات برايل واختصارات لوحة المفاتيح</li>
       <li xml:lang="cs">Navrženo s ohledem na přístupnost: čtečky obrazovky, braillské řádky a klávesové zkratky</li>
       <li xml:lang="da">Bygget til tilgængelighed: skærmlæsere, punktdisplays og tastaturgenveje</li>
@@ -376,6 +375,7 @@
       <li xml:lang="eo">Farita por alirebleco: ekranlegiloj, brajlaj ekranoj kaj klavkombinoj</li>
       <li xml:lang="es">Pensado para la accesibilidad: lectores de pantalla, líneas braille y atajos de teclado</li>
       <li xml:lang="fi">Suunniteltu saavutettavaksi: ruudunlukijat, pistenäytöt ja pikanäppäimet</li>
+      <li xml:lang="fr">Pensé pour l'accessibilité : lecteurs d'écran, plages braille et raccourcis clavier</li>
       <li xml:lang="he">בנויה לנגישות: קוראי מסך, צגי ברייל וקיצורי מקלדת</li>
       <li xml:lang="hu">Akadálymentes kialakítás: képernyőolvasók, Braille-kijelzők és gyorsbillentyűk</li>
       <li xml:lang="it">Pensato per l'accessibilità: lettori di schermo, display braille e scorciatoie da tastiera</li>
@@ -412,9 +412,8 @@
   </provides>
   <screenshots>
     <screenshot type="default">
-      <caption>The binder, the editor and the inspector, with the dark theme</caption>
-      <caption xml:lang="fr">Le classeur, l'éditeur et l'inspecteur, avec le thème sombre</caption>
       <caption xml:lang="ar">الحافظة والمحرر والخصائص، مع السمة الداكنة</caption>
+      <caption>The binder, the editor and the inspector, with the dark theme</caption>
       <caption xml:lang="cs">Pořadač, editor a inspektor v tmavém motivu</caption>
       <caption xml:lang="da">Ringbindet, editoren og inspektøren med det mørke tema</caption>
       <caption xml:lang="de">Die Projektmappe, der Editor und der Inspektor, im dunklen Design</caption>
@@ -422,6 +421,7 @@
       <caption xml:lang="eo">La kolektujo, la redaktilo kaj la inspektilo, kun la malhela etoso</caption>
       <caption xml:lang="es">El archivador, el editor y el inspector, con el tema oscuro</caption>
       <caption xml:lang="fi">Mappi, muokkain ja Ominaisuudet-paneeli tummalla teemalla</caption>
+      <caption xml:lang="fr">Le classeur, l'éditeur et l'inspecteur, avec le thème sombre</caption>
       <caption xml:lang="he">הקלסר, העורך וחלונית המאפיינים, בערכת הנושא הכהה</caption>
       <caption xml:lang="hu">Az iratrendező, a szerkesztő és a Tulajdonságok panel sötét témával</caption>
       <caption xml:lang="it">Il raccoglitore, l'editor e il pannello Proprietà, con il tema scuro</caption>
@@ -439,9 +439,8 @@
       <image type="source">https://raw.githubusercontent.com/jacquetc/skribisto/master/resources/skribisto_screenshot1.png</image>
     </screenshot>
     <screenshot>
-      <caption>Exporting the manuscript</caption>
-      <caption xml:lang="fr">L'export du manuscrit</caption>
       <caption xml:lang="ar">تصدير المخطوطة</caption>
+      <caption>Exporting the manuscript</caption>
       <caption xml:lang="cs">Export rukopisu</caption>
       <caption xml:lang="da">Eksport af manuskriptet</caption>
       <caption xml:lang="de">Das Manuskript exportieren</caption>
@@ -449,6 +448,7 @@
       <caption xml:lang="eo">Eksportado de la manuskripto</caption>
       <caption xml:lang="es">La exportación del manuscrito</caption>
       <caption xml:lang="fi">Käsikirjoituksen vienti</caption>
+      <caption xml:lang="fr">L'export du manuscrit</caption>
       <caption xml:lang="he">ייצוא כתב היד</caption>
       <caption xml:lang="hu">A kézirat exportálása</caption>
       <caption xml:lang="it">L'esportazione del manoscritto</caption>
@@ -466,9 +466,8 @@
       <image type="source">https://raw.githubusercontent.com/jacquetc/skribisto/master/resources/skribisto_screenshot2.png</image>
     </screenshot>
     <screenshot>
-      <caption>The launcher, listing recent works</caption>
-      <caption xml:lang="fr">Le lanceur, avec les œuvres récentes</caption>
       <caption xml:lang="ar">نافذة البدء، مع قائمة المشاريع الأخيرة</caption>
+      <caption>The launcher, listing recent works</caption>
       <caption xml:lang="cs">Úvodní obrazovka s nedávnými projekty</caption>
       <caption xml:lang="da">Startskærmen med de seneste projekter</caption>
       <caption xml:lang="de">Die Startseite mit den zuletzt verwendeten Projekten</caption>
@@ -476,6 +475,7 @@
       <caption xml:lang="eo">La lanĉilo, kun la lastatempaj verkoj</caption>
       <caption xml:lang="es">El lanzador, con los proyectos recientes</caption>
       <caption xml:lang="fi">Aloitusikkuna ja viimeisimmät projektit</caption>
+      <caption xml:lang="fr">Le lanceur, avec les œuvres récentes</caption>
       <caption xml:lang="he">מסך הפתיחה, עם רשימת הפרויקטים האחרונים</caption>
       <caption xml:lang="hu">Az indítóablak a legutóbbi projektekkel</caption>
       <caption xml:lang="it">La schermata iniziale, con i progetti recenti</caption>
@@ -493,9 +493,8 @@
       <image type="source">https://raw.githubusercontent.com/jacquetc/skribisto/master/resources/skribisto_screenshot3.png</image>
     </screenshot>
     <screenshot>
-      <caption>The corkboard, with the chapters as index cards</caption>
-      <caption xml:lang="fr">Le tableau de liège, avec les chapitres en fiches</caption>
       <caption xml:lang="ar">لوحة البطاقات، مع الفصول على شكل بطاقات</caption>
+      <caption>The corkboard, with the chapters as index cards</caption>
       <caption xml:lang="cs">Nástěnka s kapitolami jako kartičkami</caption>
       <caption xml:lang="da">Opslagstavlen med kapitlerne som kartotekskort</caption>
       <caption xml:lang="de">Die Pinnwand, mit den Kapiteln als Karteikarten</caption>
@@ -503,6 +502,7 @@
       <caption xml:lang="eo">La kartotabulo, kun la ĉapitroj kiel slipoj</caption>
       <caption xml:lang="es">El tablón de corcho, con los capítulos como fichas</caption>
       <caption xml:lang="fi">Korkkitaulu, jossa luvut ovat arkistokortteina</caption>
+      <caption xml:lang="fr">Le tableau de liège, avec les chapitres en fiches</caption>
       <caption xml:lang="he">לוח השעם, עם הפרקים ככרטיסים</caption>
       <caption xml:lang="hu">A parafatábla, a fejezetek kartotékkártyákként</caption>
       <caption xml:lang="it">La bacheca, con i capitoli come schede</caption>
@@ -520,9 +520,8 @@
       <image type="source">https://raw.githubusercontent.com/jacquetc/skribisto/master/resources/skribisto_screenshot4.png</image>
     </screenshot>
     <screenshot>
-      <caption>Distraction-free mode, with the synopsis beside the text</caption>
-      <caption xml:lang="fr">Le mode sans distraction, avec le synopsis à côté du texte</caption>
       <caption xml:lang="ar">وضع بلا تشتيت، مع الملخص بجانب النص</caption>
+      <caption>Distraction-free mode, with the synopsis beside the text</caption>
       <caption xml:lang="cs">Režim bez rozptylování se synopsí vedle textu</caption>
       <caption xml:lang="da">Distraktionsfri tilstand med synopsen ved siden af teksten</caption>
       <caption xml:lang="de">Ablenkungsfreier Modus, mit der Zusammenfassung neben dem Text</caption>
@@ -530,6 +529,7 @@
       <caption xml:lang="eo">Sendistra reĝimo, kun la resumo apud la teksto</caption>
       <caption xml:lang="es">El modo sin distracciones, con la sinopsis junto al texto</caption>
       <caption xml:lang="fi">Häiriötön tila, tiivistelmä tekstin vierellä</caption>
+      <caption xml:lang="fr">Le mode sans distraction, avec le synopsis à côté du texte</caption>
       <caption xml:lang="he">מצב ללא הסחות דעת, עם התקציר לצד הטקסט</caption>
       <caption xml:lang="hu">A zavarmentes mód, a szinopszissal a szöveg mellett</caption>
       <caption xml:lang="it">La modalità senza distrazioni, con la sinossi accanto al testo</caption>
@@ -924,12 +924,9 @@
     <keyword xml:lang="uk">story</keyword>
   </keywords>
   <releases>
-    <release type="stable" version="3.6.1" date="2026-12-03T00:00:00Z">
+    <release type="stable" version="3.6.2" date="2026-12-05T00:00:00Z">
       <description>
-        <ul>
-          <li>Clicking an item in the binder after scrolling it with the mouse wheel now opens that item. When the cursor was in your text and the item open in the editor had scrolled out of the binder's view, the click made the binder jump back to that item and opened nothing</li>
-          <li>Skribisto has a new icon: the orange quill over the globe, redrawn</li>
-        </ul>
+        <p>Double-clicking a name in the binder now renames it at an ordinary double-click speed. The second click had to come very fast, so most double-clicks only opened the item and put the cursor in its text</p>
       </description>
     </release>
   </releases>
