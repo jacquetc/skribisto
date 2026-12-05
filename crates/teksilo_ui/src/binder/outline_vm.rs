@@ -660,20 +660,15 @@ impl OutlineViewModel {
         self.rename.clicks().row_pressed();
     }
 
-    /// A press landed on `key`'s title, at `at` on the input clock. See
+    /// A press landed on `key`'s title. See
     /// [`inline_rename::TitleClicks::title_pressed`].
     pub(crate) fn title_pressed(
         &self,
         key: BinderTreeKey,
-        at: teksilo::core::EventTime,
-        position: Point,
         button: PointerButton,
         modifiers: Modifiers,
-        profile: &teksilo::tokens::GestureProfile,
     ) {
-        self.rename
-            .clicks()
-            .title_pressed(key, at, position, button, modifiers, profile);
+        self.rename.clicks().title_pressed(key, button, modifiers);
     }
 
     /// The tree activated `key` (a click, Enter): what that activation does.
@@ -684,9 +679,12 @@ impl OutlineViewModel {
     /// beside it, and the field takes the keyboard from the editor the click put it in.
     ///
     /// `true` when the activation started a rename, and so must not also open the row.
-    pub(crate) fn activation_renames(&self, key: BinderTreeKey, ctx: &EventContext) -> bool {
-        let now = ctx.pointer_position().map(|_| ctx.pointer().time);
-        if !self.rename.clicks().take_double_click(key, now) {
+    pub(crate) fn activation_renames(
+        &self,
+        key: BinderTreeKey,
+        how: &teksilo::widgets::Activation,
+    ) -> bool {
+        if !self.rename.clicks().take_double_click(key, how) {
             return false;
         }
         self.begin_rename(key);

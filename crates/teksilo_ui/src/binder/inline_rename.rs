@@ -32,14 +32,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use std::time::Duration;
-
 use teksilo::core::color_prop::ColorProp;
 use teksilo::core::widget::WidgetPlacement;
-use teksilo::core::{EventTime, TapStreak};
 use teksilo::prelude::*;
-use teksilo::tokens::GestureProfile;
-use teksilo::widgets::{DeadZone, TextInput, TextWidget, TreeView, TreeViewHandle};
+use teksilo::widgets::{Activation, DeadZone, TextInput, TextWidget, TreeView, TreeViewHandle};
 
 use crate::binder::OutlineViewModel;
 use crate::models::{BinderTreeKey, TreeNode};
@@ -159,97 +155,64 @@ impl InlineRename {
     }
 }
 
-/// Tells the second click of a double-click on a row's title from any other click.
+/// Tells a double-click on a row's **title** from one on the rest of the row.
 ///
 /// A click on a row opens it (the tree activates on a single click), so a
-/// double-click is two activations, and the tree says nothing to tell them apart.
-/// This watches the presses on the titles instead: the press that completes a
-/// double-click on the same title **arms** it, and the activation that press
-/// produces takes the arm and starts a rename in place of opening the row again.
+/// double-click is two activations. The tree says which click of a run each one is
+/// ([`Activation::click_count`]), by the pointer's own double-click rules; what it
+/// cannot say is where on the row the clicks landed, and only the title renames.
+/// This remembers that: which title, if any, each of the last two presses was on.
 ///
-/// The count is kept here, not on the title widget, because the first click
-/// selects the row and the tree rebuilds a row whose selection changes: the widget
-/// that saw the first press is gone by the second.
-///
-/// An arm is spent by the first activation that asks for it, and is good only for
-/// the press that set it: a release later than a long press after it, a keyboard
-/// activation (which has no pointer position) or another row's activation finds
-/// nothing. A press anywhere else on a row disarms it first, so a double-click
-/// whose second press became a drag cannot rename the row a later click opens.
+/// It is kept here, not on the title widget, because the first click selects the
+/// row and the tree rebuilds a row whose selection changes: the widget that saw
+/// the first press is gone by the second.
 #[derive(Debug, Default)]
 pub(crate) struct TitleClicks {
-    /// The title the streak is counting on.
-    key: Option<BinderTreeKey>,
-    streak: TapStreak,
-    armed: Option<Armed>,
-}
-
-/// A double-click on `key`'s title, waiting for the activation of its last press.
-#[derive(Debug, Clone, Copy)]
-struct Armed {
-    key: BinderTreeKey,
-    pressed_at: EventTime,
-    /// How long after the press its release still makes a click: the pointer's
-    /// long press.
-    within: Duration,
+    /// The title the press before the last one landed on.
+    previous: Option<BinderTreeKey>,
+    /// The title the last press landed on.
+    last: Option<BinderTreeKey>,
 }
 
 impl TitleClicks {
     /// A primary press landed on a row, before its title (if it is on one) sees it.
     pub(crate) fn row_pressed(&mut self) {
-        self.armed = None;
+        self.previous = self.last.take();
     }
 
-    /// A press landed on `key`'s title. Arms a double-click when it is the second
-    /// press of a streak on that title, by the pointer's own double-click rules.
+    /// A press landed on `key`'s title.
     ///
     /// Only a plain primary press counts: a Ctrl or Shift click extends the
     /// selection and opens nothing, and another button is a menu or "open to the
-    /// side". Either breaks the streak.
+    /// side". Either forgets the presses before it.
     pub(crate) fn title_pressed(
         &mut self,
         key: BinderTreeKey,
-        at: EventTime,
-        position: Point,
         button: PointerButton,
         modifiers: Modifiers,
-        profile: &GestureProfile,
     ) {
-        self.armed = None;
         if button != PointerButton::Primary || modifiers.command() || modifiers.shift() {
-            self.streak.reset();
-            self.key = None;
+            self.previous = None;
+            self.last = None;
             return;
         }
-        if self.key != Some(key) {
-            self.streak.reset();
-            self.key = Some(key);
-        }
-        if self.streak.advance(at, profile, position, button) == 2 {
-            self.armed = Some(Armed {
-                key,
-                pressed_at: at,
-                within: profile.long_press,
-            });
-        }
+        self.last = Some(key);
     }
 
-    /// Whether the activation of `key` happening `now` is the second click of a
-    /// double-click on its title. Spends the arm either way. `now` is `None` for an
-    /// activation that did not come from a pointer (Enter, an assistive action).
-    pub(crate) fn take_double_click(&mut self, key: BinderTreeKey, now: Option<EventTime>) -> bool {
-        let Some(armed) = self.armed.take() else {
+    /// Whether this activation of `key` is the second click of a double-click on
+    /// its title: the tree counted it as the second click of a run, and both
+    /// presses of the run were on that title. An activation that did not come from
+    /// a pointer (Enter, an assistive action) never is.
+    ///
+    /// A double-click forgets its presses, so a third click cannot rename again.
+    pub(crate) fn take_double_click(&mut self, key: BinderTreeKey, how: &Activation) -> bool {
+        let on_the_title = self.last == Some(key) && self.previous == Some(key);
+        if how.click_count() != Some(2) || !on_the_title {
             return false;
-        };
-        let fired = armed.key == key
-            && now.is_some_and(|now| {
-                now >= armed.pressed_at && now.saturating_since(armed.pressed_at) <= armed.within
-            });
-        if fired {
-            // A third click starts a new count rather than renaming twice.
-            self.streak.reset();
         }
-        fired
+        self.previous = None;
+        self.last = None;
+        true
     }
 }
 
@@ -476,28 +439,15 @@ impl Widget for RowTitle {
             Some(color) => color,
             None => plain_label_color(ctx, self.selected),
         };
-        // The thresholds of the theme this is built under, so a double-click is
-        // what the rest of the window calls one, for a mouse or a finger alike.
-        let input = ctx.theme().input;
         let vm = self.outline.clone();
         let key = self.key;
         ctx.apply_self_handlers(
-            teksilo::core::widget_builder::HandlerSet::new().on_pointer_event(move |ev, ctx| {
+            teksilo::core::widget_builder::HandlerSet::new().on_pointer_event(move |ev, _ctx| {
                 if let WidgetEvent::PointerDown {
-                    position,
-                    button,
-                    modifiers,
-                    ..
+                    button, modifiers, ..
                 } = ev
                 {
-                    vm.title_pressed(
-                        key,
-                        ctx.pointer().time,
-                        *position,
-                        *button,
-                        *modifiers,
-                        input.profile(ctx.pointer_kind()),
-                    );
+                    vm.title_pressed(key, *button, *modifiers);
                 }
                 EventResponse::Ignored
             }),
@@ -663,94 +613,105 @@ mod tests {
         BinderTreeKey::Item(uuid::Uuid::from_u128(n))
     }
 
-    fn ms(n: u64) -> EventTime {
-        EventTime::from_millis(n)
+    /// The activation of the `count`th click of a run.
+    fn nth(count: u8) -> Activation {
+        Activation::Pointer(
+            TapEvent::new(
+                Point { x: 10.0, y: 5.0 },
+                PointerButton::Primary,
+                Modifiers::NONE,
+            )
+            .with_count(count),
+        )
     }
 
-    const AT: Point = Point { x: 10.0, y: 5.0 };
-
-    fn press(clicks: &mut TitleClicks, key: BinderTreeKey, at: u64) {
-        clicks.title_pressed(
-            key,
-            ms(at),
-            AT,
-            PointerButton::Primary,
-            Modifiers::NONE,
-            &GestureProfile::MOUSE,
-        );
+    /// A primary press on `key`'s title, as the row and then the title hear of it.
+    fn press_title(clicks: &mut TitleClicks, key: BinderTreeKey) {
+        clicks.row_pressed();
+        clicks.title_pressed(key, PointerButton::Primary, Modifiers::NONE);
     }
 
     #[test]
-    fn the_second_press_of_a_double_click_arms_its_activation() {
+    fn the_second_click_of_a_run_on_the_title_is_a_double_click() {
         let mut clicks = TitleClicks::default();
-        press(&mut clicks, row(1), 1_000);
+        press_title(&mut clicks, row(1));
         assert!(
-            !clicks.take_double_click(row(1), Some(ms(1_050))),
+            !clicks.take_double_click(row(1), &nth(1)),
             "the first click opens"
         );
-        press(&mut clicks, row(1), 1_200);
-        assert!(clicks.take_double_click(row(1), Some(ms(1_250))));
+        press_title(&mut clicks, row(1));
+        assert!(clicks.take_double_click(row(1), &nth(2)));
         assert!(
-            !clicks.take_double_click(row(1), Some(ms(1_260))),
-            "an arm is spent once"
+            !clicks.take_double_click(row(1), &nth(2)),
+            "a double-click is spent once"
+        );
+        press_title(&mut clicks, row(1));
+        assert!(
+            !clicks.take_double_click(row(1), &nth(3)),
+            "a third click renames nothing"
         );
     }
 
+    /// The tree decides what a run is: two presses on the title that it counts as
+    /// two single clicks (too slow, too far apart) rename nothing.
     #[test]
-    fn slow_clicks_other_rows_and_other_buttons_do_not_arm() {
+    fn two_clicks_the_tree_counts_apart_are_not_a_double_click() {
         let mut clicks = TitleClicks::default();
-        press(&mut clicks, row(1), 1_000);
-        press(&mut clicks, row(1), 2_000);
-        assert!(
-            !clicks.take_double_click(row(1), Some(ms(2_050))),
-            "too slow"
-        );
+        press_title(&mut clicks, row(1));
+        assert!(!clicks.take_double_click(row(1), &nth(1)));
+        press_title(&mut clicks, row(1));
+        assert!(!clicks.take_double_click(row(1), &nth(1)));
+    }
 
-        press(&mut clicks, row(1), 3_000);
-        press(&mut clicks, row(2), 3_100);
-        assert!(
-            !clicks.take_double_click(row(2), Some(ms(3_150))),
-            "two rows"
-        );
+    #[test]
+    fn both_presses_must_be_on_the_same_title() {
+        // The first beside the title, on the row.
+        let mut clicks = TitleClicks::default();
+        clicks.row_pressed();
+        assert!(!clicks.take_double_click(row(1), &nth(1)));
+        press_title(&mut clicks, row(1));
+        assert!(!clicks.take_double_click(row(1), &nth(2)));
 
-        press(&mut clicks, row(3), 4_000);
-        clicks.title_pressed(
-            row(3),
-            ms(4_100),
-            AT,
-            PointerButton::Primary,
-            Modifiers::CTRL,
-            &GestureProfile::MOUSE,
-        );
+        // The second beside the title.
+        let mut clicks = TitleClicks::default();
+        press_title(&mut clicks, row(1));
+        assert!(!clicks.take_double_click(row(1), &nth(1)));
+        clicks.row_pressed();
+        assert!(!clicks.take_double_click(row(1), &nth(2)));
+
+        // Two titles.
+        let mut clicks = TitleClicks::default();
+        press_title(&mut clicks, row(1));
+        press_title(&mut clicks, row(2));
+        assert!(!clicks.take_double_click(row(2), &nth(2)));
+    }
+
+    #[test]
+    fn a_modified_press_another_button_and_the_keyboard_are_not_clicks() {
+        let mut clicks = TitleClicks::default();
+        press_title(&mut clicks, row(1));
+        clicks.row_pressed();
+        clicks.title_pressed(row(1), PointerButton::Primary, Modifiers::CTRL);
         assert!(
-            !clicks.take_double_click(row(3), Some(ms(4_150))),
+            !clicks.take_double_click(row(1), &nth(2)),
             "a Ctrl click selects"
         );
-    }
 
-    #[test]
-    fn an_arm_is_only_for_the_activation_of_its_own_press() {
         let mut clicks = TitleClicks::default();
-        press(&mut clicks, row(1), 1_000);
-        press(&mut clicks, row(1), 1_100);
+        press_title(&mut clicks, row(1));
+        clicks.title_pressed(row(1), PointerButton::Secondary, Modifiers::NONE);
+        press_title(&mut clicks, row(1));
         assert!(
-            !clicks.take_double_click(row(1), None),
+            !clicks.take_double_click(row(1), &nth(2)),
+            "a right click between the two"
+        );
+
+        let mut clicks = TitleClicks::default();
+        press_title(&mut clicks, row(1));
+        press_title(&mut clicks, row(1));
+        assert!(
+            !clicks.take_double_click(row(1), &Activation::Keyboard),
             "Enter is not a click"
-        );
-
-        press(&mut clicks, row(1), 5_000);
-        press(&mut clicks, row(1), 5_100);
-        assert!(
-            !clicks.take_double_click(row(1), Some(ms(9_000))),
-            "a release long after the press"
-        );
-
-        press(&mut clicks, row(1), 10_000);
-        press(&mut clicks, row(1), 10_100);
-        clicks.row_pressed();
-        assert!(
-            !clicks.take_double_click(row(1), Some(ms(10_300))),
-            "a press elsewhere on a row disarms"
         );
     }
 }

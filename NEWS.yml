@@ -1,3 +1,9 @@
+Version: 3.6.2
+Date: 2026-12-05
+Type: stable
+Description:
+- "Double-clicking a name in the binder now renames it at an ordinary double-click speed. The second click had to come very fast, so most double-clicks only opened the item and put the cursor in its text"
+---
 Version: 3.6.1
 Date: 2026-12-03
 Type: stable

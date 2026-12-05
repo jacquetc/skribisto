@@ -320,10 +320,10 @@ pub(super) fn binder_tree(
     // double-click on a row's title opens it with its first click and renames it with
     // its second; on the rest of the row it only opens, as it always did.
     .activate_on(ActivateOn::SingleClick)
-    .on_activate(move |idx, ctx| {
+    .on_activate_with(move |idx, how, ctx| {
         if let Some(key) = activate_model.key_at(idx) {
             // The second click of a double-click on the title renames instead.
-            if activate_outline.activation_renames(key, ctx) {
+            if activate_outline.activation_renames(key, &how) {
                 return;
             }
             // Binder rows have `item_id == None` and don't open an editor.
