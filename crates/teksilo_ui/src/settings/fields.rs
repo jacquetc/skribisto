@@ -22,6 +22,7 @@ use teksilo::widgets::{
 };
 
 use super::nav::{Navigator, Pane, Root, Sec, ancestors_of};
+use super::search::{PageIndex, SearchIndex};
 
 // ── Sending the keyboard back to a field ─────────────────────────────────────
 
@@ -258,6 +259,10 @@ pub(crate) struct Crumbs {
     /// page is reachable.
     work_title: Rc<str>,
     nav: Option<Navigator>,
+    /// Where the pages record what the search can find. An index of nothing
+    /// until [`Self::indexed`] says otherwise, which is what a headless test of
+    /// one page gets.
+    index: SearchIndex,
 }
 
 impl Crumbs {
@@ -266,7 +271,20 @@ impl Crumbs {
             spec,
             work_title: Rc::from(work_title),
             nav,
+            index: SearchIndex::detached(),
         }
+    }
+
+    /// The same, recording into the window's search index.
+    pub(crate) fn indexed(mut self, index: SearchIndex) -> Self {
+        self.index = index;
+        self
+    }
+
+    /// The writer for `pane`'s searchable texts. A page takes it once, beside
+    /// its breadcrumb, and records every text it shows through it.
+    pub(crate) fn index(&self, pane: Pane) -> PageIndex {
+        self.index.page(pane)
     }
 
     /// The label a crumb prints for `pane` — its own, except the open project's

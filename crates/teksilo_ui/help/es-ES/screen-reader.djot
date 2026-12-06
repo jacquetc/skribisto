@@ -97,6 +97,10 @@ título de cada tarjeta y su lugar.
   que también tiene *Cancelar* y *Aceptar*.
 - `Ctrl+,` abre la *Configuración*. En la lista de páginas de la izquierda, use las flechas
   y pulse `Intro` para ir al primer ajuste de la página.
+- La *Configuración* se abre con el cursor en *Buscar en la configuración*. Escriba una palabra y
+  su lector de pantalla dirá cuántos ajustes coinciden. Las flechas arriba y abajo van de un
+  resultado al siguiente, y lee cada uno con el lugar donde está. `Intro` va al ajuste y le da el
+  foco. `Esc` vacía la búsqueda, y un segundo `Esc` cierra la *Configuración*.
 - En la *Configuración*, las listas de las páginas *Etiquetas*, *Estados*, *Plantillas*,
   *Diccionario personal* y *Sustituciones de texto* leen cada línea por lo que contiene.
   `F2` o `Intro` entra en una línea, `Tab` pasa de uno de sus campos a otro, y `Esc` vuelve

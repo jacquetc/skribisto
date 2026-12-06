@@ -1,28 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
-//! The left rail: the category tree and the search field above it.
+//! The left rail: the search field, and under it the category tree or, while
+//! something is searched for, what the search found.
 //!
-//! Both read the same [`tree_spec`](super::nav::tree_spec) the rest of the
-//! window does, and both hand back the pieces a [`Navigator`] is assembled from
-//! — the tree model, the selection model and the page → node map. They are free
-//! functions
-//! rather than methods because the only thing they need from the panel is which
-//! page is open, and taking that as an argument is what makes them reachable
-//! from a test that never builds a `SettingsPanel`.
+//! The tree reads the same [`tree_spec`](super::nav::tree_spec) the rest of the
+//! window does, and hands back the pieces a [`Navigator`] is assembled from: the
+//! tree model, the selection model and the page → node map. What the search
+//! finds is [`super::search`]'s to say; this file only shows it. They are free
+//! functions rather than methods because the only thing they need from the
+//! panel is which page is open, and taking that as an argument is what makes
+//! them reachable from a test that never builds a `SettingsPanel`.
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
 
+use teksilo::core::accesskit::Live;
 use teksilo::data::{KeyedSelectionModel, NodeId, SelectionMode, TreeModel, TreeSliceHandle};
-use teksilo::i18n::LocalizedString;
 use teksilo::prelude::*;
-// The one definition of "a match" in this app: the project-wide search, the
-// editor's Find and this box all fold text the same way. See `matches` below.
-use teksilo::text_document::matching::{FoldLocale, MatchOptions, find_all};
-use teksilo::widgets::{SearchField, StandardTreeItem, TreeView};
+use teksilo::widgets::{
+    ActivateOn, ListView, ListViewHandle, Padding, SearchField, StandardListItem, StandardTreeItem,
+    TextWidget, TreeView, TreeViewHandle,
+};
 
 use super::nav::{Branch, GroupKind, Navigator, PageFocus, Pane, Root, Sec, ancestors_of};
+use super::search::Hit;
+use super::search_vm::{SettingsSearchViewModel, row_place};
 use super::section_title;
 
 /// The parent rows the rail starts **open**.
@@ -86,6 +88,7 @@ pub(crate) fn build_tree(
 ) -> (
     impl Widget,
     Option<TreeSliceHandle<Pane>>,
+    TreeViewHandle,
     KeyedSelectionModel<NodeId>,
     HashMap<Pane, NodeId>,
 ) {
@@ -243,504 +246,180 @@ pub(crate) fn build_tree(
     // `None` only on the `from_source` path; this rail is on the `TreeModel`
     // one, so it is `Some` here in practice.
     let reveal = tree.tree_slice().map(|slice| slice.handle());
+    // …and the way to scroll the rail to a row, for a jump made while the rail
+    // is not where the reader is looking: from a search result, a link, a crumb.
+    let rail = tree.handle();
 
-    (tree, reveal, selection, nodes)
+    (tree, reveal, rail, selection, nodes)
 }
 
-/// Everything the search field can find: a searchable label, and the page it
-/// lives on.
+/// The "Search settings" field. What is typed is searched for in every page's
+/// content ([`super::search`]), and the rail shows the results in place of the
+/// tree (see [`search_results`]).
 ///
-/// Separate from the widget below so it can be asserted on. What is in this list
-/// *is* what a writer can reach without hunting through the tree.
-///
-/// **Every leaf comes off `spec`, not off a hand-written list.** The hand-written
-/// list reached 19 of 32 pages: the Margin marks, Paratext, Punctuation and
-/// Spell-checking pages were missing, and so was every page of the open project's
-/// own section bar one — typing "tags" or "statuses" found nothing, and those are
-/// the two largest editors in the window. This file already diagnosed exactly that
-/// failure for a *contributed* page and then guarded only that one case; the same
-/// argument was true of thirteen built-in ones. Deriving the leaves from the spec
-/// is what makes the guard hold for a page added later, and
-/// `every_page_in_the_tree_is_searchable` below is what stops it rotting again.
-///
-/// What stays hand-written is the *field*-level rows — "Text width", "Typewriter
-/// scrolling", "Your initials" — which name a setting rather than a page and
-/// which no walk of the tree could produce.
-///
-/// Labels are `LocalizedString`s, resolved per keystroke (see [`search_rows`]),
-/// so the whole index follows a runtime locale change.
-pub(crate) fn search_index(spec: &[Root], work_title: &str) -> Vec<(LocalizedString, Pane)> {
-    // ── Fields: a setting by the name the writer saw beside it, not by its page.
-    let mut idx: Vec<(LocalizedString, Pane)> = vec![
-        // Both User fields by name: someone hunting for this is far likelier to
-        // type "initials" — the word they saw beside a comment — than "user".
-        (tr!(settings_field_user_name()), Pane::User),
-        (tr!(settings_field_user_initials()), Pane::User),
-        (tr!(settings_text_width()), Pane::PageLayout),
-        (tr!(settings_preview_width()), Pane::PageLayout),
-        (tr!(settings_stream_indent()), Pane::PageLayout),
-        (tr!(settings_synopsis_placement()), Pane::PageLayout),
-        (tr!(settings_synopsis_folded()), Pane::PageLayout),
-        (tr!(settings_show_epigraphs()), Pane::PageLayout),
-        (tr!(settings_typewriter()), Pane::Focus),
-        (tr!(settings_typewriter_position()), Pane::Focus),
-        (tr!(settings_highlight_scope()), Pane::Focus),
-        (tr!(settings_dim_text()), Pane::Focus),
-        (tr!(settings_dim_scope()), Pane::Focus),
-        (tr!(settings_dim_strength()), Pane::Focus),
-        // By the words of its switch: someone who saw a name finished in grey and wants
-        // it gone (or back) types "suggest", not "punctuation".
-        (tr!(settings_suggest_names()), Pane::Punctuation),
-        // The two "Don't ask again" answers: someone looking for the way back types
-        // the words the question used, not the page's name.
-        (tr!(settings_field_image_size_policy()), Pane::ImagesFiles),
-        (tr!(settings_resources_large_file()), Pane::ImagesFiles),
-        (tr!(settings_tab_limit()), Pane::TabsViews),
-        (tr!(settings_default_view_last()), Pane::TabsViews),
-        // The distraction-free settings are all on their own page now —
-        // typography, the column width and the strip's toggles together —
-        // so every one of them searches there.
-        (
-            tr!(settings_distraction_free_title()),
-            Pane::DistractionFree,
-        ),
-        (
-            tr!(settings_distraction_free_word_count()),
-            Pane::DistractionFree,
-        ),
-        (
-            tr!(settings_distraction_free_session()),
-            Pane::DistractionFree,
-        ),
-        (tr!(settings_distraction_free_go()), Pane::DistractionFree),
-        (
-            tr!(settings_distraction_free_go_to()),
-            Pane::DistractionFree,
-        ),
-        (tr!(settings_field_column_width()), Pane::DistractionFree),
-        (tr!(settings_field_app_theme()), Pane::Appearance),
-        (tr!(settings_field_light_theme()), Pane::Appearance),
-        (tr!(settings_field_dark_theme()), Pane::Appearance),
-        (tr!(settings_themes_colors_group()), Pane::Themes),
-        (tr!(settings_themes_import()), Pane::Themes),
-        (tr!(settings_themes_export_all()), Pane::Themes),
-        (tr!(settings_themes_preview_group()), Pane::Themes),
-        (tr!(settings_field_text_scale()), Pane::Appearance),
-        (tr!(settings_text_contrast()), Pane::Appearance),
-        (tr!(settings_glyph_rendering()), Pane::Appearance),
-        (tr!(settings_field_language()), Pane::Appearance),
-        (tr!(settings_show_welcome()), Pane::Appearance),
-        (tr!(settings_show_tips()), Pane::Appearance),
-        (tr!(settings_autosave()), Pane::Autosave),
-    ];
-    // Typeface / Size / Line height / First-line indent / the two paragraph
-    // spacings repeat on every typography page, so disambiguate each by page
-    // ("Scene — Typeface"). All six, not four: the two spacings were left out, so
-    // "paragraph spacing" found nothing on any of the pages that set it.
-    for (page, pane) in [
-        (tr!(settings_page_scene()), Pane::SceneTypography),
-        (tr!(settings_page_synopsis()), Pane::SynopsisTypography),
-        (tr!(settings_page_notes()), Pane::NotesTypography),
-        (tr!(settings_page_scratchpad()), Pane::ScratchpadTypography),
-        (tr!(settings_page_distraction_free()), Pane::DistractionFree),
-    ] {
-        for field in [
-            tr!(settings_field_typeface()),
-            tr!(settings_field_size()),
-            tr!(settings_field_line_height()),
-            tr!(settings_field_first_line_indent()),
-            tr!(settings_field_paragraph_spacing_before()),
-            tr!(settings_field_paragraph_spacing_after()),
-        ] {
-            let page = page.clone();
-            idx.push((
-                localized(move || format!("{} — {}", page.resolve_now(), field.resolve_now())),
-                pane,
-            ));
-        }
-    }
-    // "Start justified" is on the four pages that name a kind of text, and only
-    // there, so it is disambiguated the same way.
-    for (page, pane) in [
-        (tr!(settings_page_scene()), Pane::SceneTypography),
-        (tr!(settings_page_synopsis()), Pane::SynopsisTypography),
-        (tr!(settings_page_notes()), Pane::NotesTypography),
-        (tr!(settings_page_scratchpad()), Pane::ScratchpadTypography),
-    ] {
-        let field = tr!(settings_justify_new_text());
-        idx.push((
-            localized(move || format!("{} — {}", page.resolve_now(), field.resolve_now())),
-            pane,
-        ));
-    }
-    // "Text color" is on the Synopsis page alone, but bare it would read as a setting
-    // for all the text, so it is named with its page like the rows above.
-    {
-        let (page, field) = (tr!(settings_page_synopsis()), tr!(settings_synopsis_ink()));
-        idx.push((
-            localized(move || format!("{} — {}", page.resolve_now(), field.resolve_now())),
-            Pane::SynopsisTypography,
-        ));
-    }
-    // "Book", "Part", "Chapter", "Note folder" and "Folder" alone would read as the binder's
-    // own words, so each row of the view choice is named with its group, like the rows
-    // above: "Container views — Book".
-    for slot in crate::settings::ViewSlot::ALL {
-        let group = tr!(settings_group_container_views());
-        let name = match slot {
-            crate::settings::ViewSlot::Book => tr!(create_book()),
-            crate::settings::ViewSlot::Part => tr!(create_part()),
-            crate::settings::ViewSlot::Chapter => tr!(create_chapter()),
-            crate::settings::ViewSlot::Note => tr!(create_note_folder()),
-            crate::settings::ViewSlot::Folder => tr!(create_folder()),
-        };
-        idx.push((
-            localized(move || format!("{} — {}", group.resolve_now(), name.resolve_now())),
-            Pane::TabsViews,
-        ));
-    }
-    // ── Pages: every row of the tree, off the same spec the tree is built from.
-    //
-    // Parents included — a section and the Typography group are pages like any
-    // other now, and a search that could not reach them would be the one place in
-    // the window still treating them as mere branches. A contributed page is
-    // reached the same way, which is the only way it *can* be reached: its label
-    // lives in the registry and not in this file.
-    //
-    // `Pane::label()` resolves through the registry per keystroke, like the tree
-    // row's own label, so a runtime locale switch reaches these too.
-    //
-    // One behaviour follows from taking the leaves off the spec rather than a
-    // list: with no project open the spec carries no Work section, so its ten
-    // pages are not searchable either. That is the same condition the tree
-    // applies, and it is the honest answer — the alternative was one of the ten
-    // (Text replacements) being hardcoded and so answering a search by landing on
-    // an empty "no project" placeholder while its nine siblings answered nothing.
-    for root in spec {
-        match root {
-            Root::Page(page) => idx.push((page.label(), *page)),
-            Root::Section(sec, branches) => {
-                idx.push((section_title(*sec, work_title), Pane::Section(*sec)));
-                for branch in branches {
-                    match branch {
-                        Branch::Page(page) => idx.push((page.label(), *page)),
-                        Branch::Group(group, pages) => {
-                            idx.push((group.label(), Pane::Group(*group)));
-                            for page in pages {
-                                idx.push((page.label(), *page));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    idx
-}
-
-/// Each page's parent title — what a colliding row is disambiguated *by*.
-///
-/// A root page (User, Keymap) has no parent and so no entry; a group's pages take
-/// the group, not the section, because that is the narrower answer and the one the
-/// typography rows in [`search_index`] already compose by hand.
-fn parent_titles(spec: &[Root], work_title: &str) -> HashMap<Pane, LocalizedString> {
-    let mut out: HashMap<Pane, LocalizedString> = HashMap::new();
-    for root in spec {
-        let Root::Section(sec, branches) = root else {
-            continue;
-        };
-        let section = section_title(*sec, work_title);
-        for branch in branches {
-            match branch {
-                Branch::Page(page) => {
-                    out.insert(*page, section.clone());
-                }
-                Branch::Group(group, pages) => {
-                    out.insert(Pane::Group(*group), section.clone());
-                    for page in pages {
-                        out.insert(*page, group.label());
-                    }
-                }
-            }
-        }
-    }
-    out
-}
-
-/// The index as the writer sees it *right now*: resolved, disambiguated, deduped.
-///
-/// Resolution happens here rather than in [`search_index`] for one reason: two
-/// pages that read the same in one language may read differently in another, so
-/// **which** rows need disambiguating is a question that can only be answered in
-/// the current locale. Deciding it when the window was built would leave a page
-/// unreachable for anyone who switched language with Settings open — and switching
-/// language is done from a pane in this very window.
-///
-/// A text naming more than one page is prefixed with that page's parent
-/// ("Work: Starforgers — Backups"), the convention the typography rows already
-/// use. Anything still identical after that is dropped, keeping the first — which
-/// is what would make a page unreachable, and what
-/// `every_page_in_the_tree_is_searchable` exists to catch.
-pub(crate) fn search_rows(
-    index: &[(LocalizedString, Pane)],
-    parents: &HashMap<Pane, LocalizedString>,
-) -> Vec<(String, Pane)> {
-    let resolved: Vec<(String, Pane)> = index
-        .iter()
-        .map(|(label, pane)| (label.resolve_now(), *pane))
-        .collect();
-
-    // A text is ambiguous when it names two *different* pages. Plain repetition is
-    // not ambiguity: a page listed once by name and once by a field of its own
-    // resolves to the same string twice and needs no parent.
-    let mut owner: HashMap<&str, Pane> = HashMap::new();
-    let mut ambiguous: HashSet<&str> = HashSet::new();
-    for (text, pane) in &resolved {
-        match owner.get(text.as_str()) {
-            Some(first) if first != pane => {
-                ambiguous.insert(text.as_str());
-            }
-            Some(_) => {}
-            None => {
-                owner.insert(text.as_str(), *pane);
-            }
-        }
-    }
-
-    let mut out: Vec<(String, Pane)> = Vec::with_capacity(resolved.len());
-    for (text, pane) in &resolved {
-        let display = match parents.get(pane) {
-            Some(parent) if ambiguous.contains(text.as_str()) => {
-                format!("{} — {}", parent.resolve_now(), text)
-            }
-            _ => text.clone(),
-        };
-        if !out.iter().any(|(seen, _)| *seen == display) {
-            out.push((display, *pane));
-        }
-    }
-    out
-}
-
-/// How a typed query is compared against a row.
-///
-/// Through `text_document`'s matcher — the same one the project-wide search and
-/// the editor's Find use — rather than `to_lowercase()` + `contains`, which folds
-/// no diacritics: in the app that ships this matcher, `etiquettes` did not find
-/// `Étiquettes`, and no French writer types the accent into a search box. The fold
-/// is locale-aware too, so a Turkish interface folds its dotted and dotless i the
-/// way Turkish does.
-fn matches(text: &str, needle: &str) -> bool {
-    let options = MatchOptions {
-        case_sensitive: false,
-        diacritic_sensitive: false,
-        whole_word: false,
-        locale: teksilo::i18n::current_locale()
-            .map(|sig| FoldLocale::from_tag(&sig.get().to_string()))
-            .unwrap_or_default(),
-    };
-    !find_all(text, needle, &options).is_empty()
-}
-
-/// The "Search settings" field, offering suggestions across every page and
-/// setting; selecting a suggestion jumps to (and highlights) its page.
+/// The field keeps the focus while the reader chooses: Down and Up move the
+/// highlight ([`rail_keys`]) and Enter goes to the highlighted result, which is
+/// the best one until an arrow says otherwise.
 ///
 /// Returns the field's own [`WidgetId`], which the panel hands back as its
 /// initial-focus hint: opening Settings parked focus on the header's ✕ otherwise,
 /// which is the one control in the window nobody opened it to reach.
 pub(crate) fn search_field(
     ctx: &mut BuildContext,
-    spec: &[Root],
-    work_title: &str,
+    search: &SettingsSearchViewModel,
     nav: Navigator,
 ) -> WidgetId {
-    let index: Rc<Vec<(LocalizedString, Pane)>> = Rc::new(search_index(spec, work_title));
-    let parents: Rc<HashMap<Pane, LocalizedString>> = Rc::new(parent_titles(spec, work_title));
-
-    let (suggest_index, suggest_parents) = (index.clone(), parents.clone());
-    let (select_index, select_parents) = (index, parents);
-
+    // The results follow the query. Bound here, below the field and never above
+    // it: a rebuild that took the field with it would put the caret back at 0
+    // with the text selected, and the next letter would replace the query.
+    {
+        let search = search.clone();
+        ctx.effect(&search.query(), move |_| search.refresh());
+    }
+    let submit = search.clone();
     ctx.add(
-        SearchField::new(Signal::new(String::new()))
+        SearchField::new(search.query())
             // A placeholder is gone once the writer types and is never a name.
             .label(tr!(settings_search()))
             .placeholder(tr!(settings_search()))
-            .max_suggestions(8)
-            .with_suggestions(move |prefix: &str| {
-                let needle = prefix.trim();
-                if needle.is_empty() {
-                    return Vec::new();
-                }
-                search_rows(&suggest_index, &suggest_parents)
-                    .into_iter()
-                    .filter(|(text, _)| matches(text, needle))
-                    .map(|(text, _)| text)
-                    .collect()
-            })
-            .on_select(move |value: &str, ctx| {
-                // Resolved the same way the suggestion was, so the string that came
-                // back names exactly one page — including a disambiguated one.
-                if let Some((_, pane)) = search_rows(&select_index, &select_parents)
-                    .into_iter()
-                    .find(|(text, _)| text == value)
-                {
-                    nav.enter(pane, ctx);
+            .on_submit_fn(move |ctx| {
+                if let Some(hit) = submit.chosen() {
+                    go_to(&nav, &hit, ctx);
                 }
             }),
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::settings::nav::{all_panes, tree_spec};
-
-    /// The tree with everything switched on: a project open, one extension page.
-    fn full_spec() -> Vec<Root> {
-        tree_spec(true, &["t.extension.page"])
+/// Take the reader to a result: its page, and the setting on it.
+fn go_to(nav: &Navigator, hit: &Hit, ctx: &mut EventContext) {
+    // First what brings the hit up on its page (the Keymap's filter filled with
+    // the command found), so the reader arrives with it already there.
+    if let Some(bring) = &hit.bring {
+        bring.run();
     }
+    nav.enter_at(hit.pane, hit.anchor.clone(), ctx);
+}
 
-    fn rows(spec: &[Root], work_title: &str) -> Vec<(String, Pane)> {
-        search_rows(
-            &search_index(spec, work_title),
-            &parent_titles(spec, work_title),
-        )
-    }
-
-    /// **Every page in the tree can be found by typing its name.**
-    ///
-    /// The index used to be a hand-written list, and it had drifted to 19 of the
-    /// 32 leaves: Margin marks, Paratext, Punctuation and Spell-checking were
-    /// missing, and so was every page of the open project's section except Text
-    /// replacements — the tag palette, the status ladder and the template library
-    /// among them, which are the largest editors in the window and which the tree
-    /// does not scroll to. Searching is how a writer reaches a page they cannot
-    /// see; for thirteen pages it did nothing.
-    ///
-    /// This is the guard that stops it happening again: it walks the same
-    /// `all_panes` the tree is asserted against, so a page added to the spec and
-    /// forgotten here fails rather than silently going missing.
-    #[test]
-    fn every_page_in_the_tree_is_searchable() {
-        let spec = full_spec();
-        let rows = rows(&spec, "Starforgers");
-        for pane in all_panes(&spec) {
-            assert!(
-                rows.iter().any(|(_, p)| *p == pane),
-                "'{}' has a row in the settings tree and no way to search for it",
-                pane.id()
-            );
+/// What the search found, for the rail to show in place of the tree: one row
+/// per setting, its name over where it is, best first.
+///
+/// A list and not suggestions under the field. A popup of suggestions holds
+/// eight rows of one line each and closes when one is picked; a word like
+/// "font" is on twenty settings, each of which needs its page said beside it,
+/// and a reader who picked the wrong one wants the list still there.
+///
+/// Returns the list's handle too, so the arrows can keep the highlight in view.
+pub(crate) fn search_results(
+    search: &SettingsSearchViewModel,
+    nav: Navigator,
+) -> (impl Widget + 'static, ListViewHandle) {
+    let activate = search.clone();
+    let list = ListView::new(search.hits(), |_index, hit: &Hit, selected| {
+        let place = row_place(hit);
+        let mut row = StandardListItem::new(lit!(hit.title.clone()))
+            .selected(selected)
+            .label_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing));
+        if !place.is_empty() {
+            row = row
+                .subtitle(lit!(place.clone()))
+                // One line, cut: the rail is 262 px and a French path with a
+                // quoted sentence after it wraps to three otherwise. The tooltip
+                // has all of it.
+                .subtitle_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
+                .tooltip(lit!(place));
         }
-    }
-
-    /// **No two pages answer to the same typed text.**
-    ///
-    /// The suggestion list dedupes by resolved text and the selection resolves by
-    /// first match, so a collision does not read as a collision — it silently
-    /// makes the *second* page unreachable. Two pairs collided: both punctuation
-    /// pages resolved through one key, and Backup/Backups read the same in English
-    /// and in French. Disambiguation by parent is the fix; this asserts the result.
-    #[test]
-    fn no_two_pages_answer_to_the_same_search_text() {
-        let spec = full_spec();
-        let mut by_text: HashMap<String, Pane> = HashMap::new();
-        for (text, pane) in rows(&spec, "Starforgers") {
-            if let Some(other) = by_text.insert(text.clone(), pane) {
-                assert_eq!(
-                    other,
-                    pane,
-                    "'{text}' names two different settings pages ('{}' and '{}'), so one of \
-                     them cannot be reached by search",
-                    other.id(),
-                    pane.id()
-                );
-            }
+        Box::new(row)
+    })
+    .selection(search.selection())
+    // A click goes there, as a click on a row of the tree does; the arrows only
+    // move the highlight.
+    .activate_on(ActivateOn::SingleClick)
+    .on_activate(move |index, ctx| {
+        if let Some(hit) = activate.hit(index) {
+            go_to(&nav, &hit, ctx);
         }
-    }
+    })
+    // Rows measure themselves, for the reason the tree's do: the interface text
+    // scale is set from a page of this window.
+    .auto_item_height(44.0);
+    let handle = list.handle();
+    (
+        list.access_label(tr!(settings_search_results_list())),
+        handle,
+    )
+}
 
-    /// **The app-level and project-level twins are told apart on the row itself.**
-    ///
-    /// Not merely in the index: these four are tree rows one section apart, and
-    /// their distinguishing descriptions render only on a parent's landing page.
-    #[test]
-    fn the_app_and_project_twins_have_distinct_labels() {
-        for (app, project) in [
-            (Pane::Punctuation, Pane::WorkPunctuation),
-            (Pane::Backup, Pane::WorkBackup),
-        ] {
-            assert_ne!(
-                app.label().resolve_now(),
-                project.label().resolve_now(),
-                "'{}' and '{}' render the same text in the rail, one section apart",
-                app.id(),
-                project.id()
-            );
+/// The line between the field and the results: how many there are, or that
+/// nothing matches, said where the first result would have been.
+///
+/// A live region, because the focus stays in the field while the reader types:
+/// a screen reader says the line as its words change, which is the only way the
+/// number of results reaches someone who cannot see the list.
+pub(crate) fn search_status(search: &SettingsSearchViewModel) -> impl Widget + 'static {
+    let status = search.status();
+    Padding::symmetric(6.0, 12.0).child(
+        TextWidget::new(lit!(""))
+            .text(status.map(|line| line.clone().unwrap_or_default()))
+            .style(TextStyleRole::Small)
+            .color(TextRole::Secondary)
+            .access_live(Live::Polite)
+            .visible_when(status.map(Option::is_some)),
+    )
+}
+
+/// Down and Up in the rail, while something is searched for: they move the
+/// highlight through the results.
+///
+/// Answered on the rail's column, so the field never has to give up the focus
+/// for the reader to choose. With nothing searched for the arrows are the tree's.
+pub(crate) fn rail_keys(
+    search: &SettingsSearchViewModel,
+    list: ListViewHandle,
+) -> impl Fn(&WidgetEvent, &mut EventContext) -> EventResponse + 'static {
+    let search = search.clone();
+    move |event, ctx| {
+        let WidgetEvent::KeyDown { key, .. } = event else {
+            return EventResponse::Ignored;
+        };
+        if !search.is_searching() {
+            return EventResponse::Ignored;
         }
+        let delta = match key {
+            Key::ArrowDown => 1,
+            Key::ArrowUp => -1,
+            _ => return EventResponse::Ignored,
+        };
+        if let Some((row, described)) = search.step(delta) {
+            // The list follows its own cursor, not a highlight moved from outside.
+            list.ensure_index_visible(row);
+            ctx.announce(described);
+        }
+        EventResponse::Handled
     }
+}
 
-    /// **A collision is disambiguated by parent, and only a collision is.**
-    ///
-    /// The pair below is the one that shipped: "Backups" under Backup & Sync and
-    /// "Backups" under the open project read identically in English *and* in
-    /// French, one section apart. The same page named twice — once by its own
-    /// label and once by a field on it — is not a collision and keeps its bare
-    /// name, which is what stops every row growing a prefix.
-    #[test]
-    fn a_collision_is_disambiguated_by_parent() {
-        let index = vec![
-            (lit!("Backups".to_string()), Pane::Backup),
-            (lit!("Backups".to_string()), Pane::WorkBackup),
-            (lit!("Keymap".to_string()), Pane::Keymap),
-            (lit!("Keymap".to_string()), Pane::Keymap),
-        ];
-        let mut parents: HashMap<Pane, LocalizedString> = HashMap::new();
-        parents.insert(Pane::Backup, lit!("Backup & Sync".to_string()));
-        parents.insert(Pane::WorkBackup, lit!("Work: Starforgers".to_string()));
-
-        assert_eq!(
-            search_rows(&index, &parents),
-            vec![
-                ("Backup & Sync — Backups".to_string(), Pane::Backup),
-                ("Work: Starforgers — Backups".to_string(), Pane::WorkBackup),
-                ("Keymap".to_string(), Pane::Keymap),
-            ]
-        );
-    }
-
-    /// **A query matches without its accents.**
-    ///
-    /// `to_lowercase()` + `contains` — what this used — folds case and nothing
-    /// else, so `etiquettes` did not find `Étiquettes` in an app that ships a
-    /// diacritic-folding matcher and uses it for every other search it offers.
-    #[test]
-    fn a_query_finds_an_accented_label_without_the_accents() {
-        assert!(matches("Étiquettes", "etiquettes"));
-        assert!(matches("Réglages de ponctuation", "REGLAGES"));
-        assert!(!matches("Étiquettes", "statuts"));
-    }
-
-    /// **A page reached only through the extension registry is searchable too**,
-    /// and by its registered label rather than its id.
-    #[test]
-    fn a_contributed_page_carries_its_registered_label() {
-        let _h = crate::settings_ext::register_page(
-            "test.settings.tree.search",
-            crate::settings_ext::SettingsPage {
-                id: "t.tree.search.page",
-                label: Rc::new(|| lit!("Record & check-in".to_string())),
-                build: Rc::new(|_| Box::new(teksilo::widgets::Spacer::new())),
-            },
-        )
-        .expect("register");
-
-        let spec = tree_spec(true, &["t.tree.search.page"]);
-        let rows = rows(&spec, "Starforgers");
-        assert!(
-            rows.iter().any(
-                |(text, pane)| *pane == Pane::Extension("t.tree.search.page")
-                    && text == "Record & check-in"
-            ),
-            "a contributed page must be searchable by its registered label"
-        );
+/// Escape in the rail, while something is searched for: it empties the field and
+/// puts the reader back in it.
+///
+/// **Escape closes the window**, and the window is asked first: a modal offers
+/// the key only to the preview handlers between it and the focus before it goes.
+/// So this is a preview handler, and it takes the key only while there is a query
+/// to drop. A first Escape that closed Settings would throw the search away with
+/// the window; a second one, with the field empty, closes it as it always did.
+pub(crate) fn rail_escape(
+    search: &SettingsSearchViewModel,
+    field: WidgetId,
+) -> impl Fn(&WidgetEvent, &mut EventContext) -> EventResponse + 'static {
+    let search = search.clone();
+    move |event, ctx| match event {
+        WidgetEvent::KeyDown {
+            key: Key::Escape, ..
+        } if search.is_searching() => {
+            search.clear();
+            // The results are parked with the query: the focus may not stay in them.
+            ctx.request_focus(field);
+            EventResponse::Handled
+        }
+        _ => EventResponse::Ignored,
     }
 }

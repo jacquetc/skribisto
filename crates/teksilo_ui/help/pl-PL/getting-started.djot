@@ -70,5 +70,9 @@ Aby obejrzeć przykładowy projekt, otwórz *Przykłady* na pasku bocznym.
   *Pomoc ▸ Pokaż wskazówkę* pokazuje wskazówkę w dowolnej chwili. Aby nie widzieć ich przy
   uruchomieniu, wyłącz *Pokazuj wskazówkę przy uruchomieniu* w oknie *Ustawienia ▸ Wygląd i
   zachowanie ▸ Wygląd*.
+- Aby znaleźć ustawienie, wpisz słowo w polu *Szukaj w ustawieniach*, w lewym górnym rogu okna
+  *Ustawienia*. Wyszukiwanie obejmuje nazwy stron i wszystko, co jest na nich napisane: etykiety,
+  opcje i objaśnienia. Wybierz wynik, aby przejść do ustawienia, które zostanie na chwilę
+  wyróżnione.
 
 Więcej o porządkowaniu rękopisu znajdziesz w temacie [książki, rozdziały i sceny](:help-writing-model).

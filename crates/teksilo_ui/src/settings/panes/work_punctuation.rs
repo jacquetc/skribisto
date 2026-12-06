@@ -4,7 +4,6 @@
 //! Work: `<name>` ▸ Punctuation — the project's typographic house style.
 
 use frontend::common::entities::QuoteStyle;
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{Segment, SegmentedControl};
 
 use crate::text_replacement::typography::{
@@ -195,88 +194,119 @@ pub(in crate::settings) fn work_punctuation_pane(
     // control follows that switch rather than the master one alone.
     let style_enabled = over.zip(&quotes).map(|(o, q)| *o && *q);
 
+    let page = crumbs.index(Pane::WorkPunctuation);
+    let rules = page.group(tr!(settings_group_punctuation()));
+    let override_setting = rules.setting(tr!(settings_punctuation_override()));
+    let dashes_row = rules.setting(tr!(settings_punctuation_dashes()));
+    let ellipsis_row = rules.setting(tr!(settings_punctuation_ellipsis()));
+    let quotes_row = rules.setting(tr!(settings_punctuation_quotes()));
+    let quote_style = rules.setting(tr!(settings_quote_style()));
+    quote_style.also(tr!(settings_also_field_quote_style()));
+    let sample_row = rules.setting(tr!(settings_punctuation_sample()));
+    let spacing_row = rules.setting(tr!(settings_punctuation_spacing()));
+    let dialogue_row = rules.setting(tr!(settings_punctuation_dialogue()));
+    let auto_lists_row = rules.setting(tr!(settings_punctuation_auto_lists()));
+
     let form = FormLayout::new()
         .label(tr!(settings_page_punctuation()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_punctuation())))
+        .full_width(rules.header())
         .line(
-            field_label(tr!(settings_punctuation_override())),
-            Toggle::new(over.clone())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_override",
-                    tr!(settings_punctuation_override_hint()),
-                )),
-        )
-        .line(
-            field_label(tr!(settings_punctuation_dashes())),
-            Toggle::new(dashes)
-                .labelled_externally()
-                .enabled(over.clone()),
-        )
-        .line(
-            field_label(tr!(settings_punctuation_ellipsis())),
-            Toggle::new(ellipsis)
-                .labelled_externally()
-                .enabled(over.clone()),
-        )
-        .line(
-            field_label(tr!(settings_punctuation_quotes())),
-            Toggle::new(quotes)
-                .labelled_externally()
-                .enabled(over.clone()),
-        )
-        .line(
-            field_label(tr!(settings_quote_style())),
-            QUOTE_STYLES
-                .iter()
-                .fold(SegmentedControl::indexed(style_index), |c, s| {
-                    c.segment(Segment::new(quote_style_label(s)))
-                })
-                .enabled(style_enabled),
-        )
-        .line(
-            field_label(tr!(settings_punctuation_sample())),
-            TextWidget::new(lit!(language_sample(
-                &vm.dict_language().get(),
-                &vm.quote_style().get()
-            )))
-            .text(
-                vm.dict_language()
-                    .zip(&vm.quote_style())
-                    .map(|(l, s)| language_sample(l, s)),
+            override_setting.label(),
+            override_setting.control(
+                Toggle::new(over.clone())
+                    .labelled_externally()
+                    .rich_tooltip_content(override_setting.tip(
+                        "settings.punct_override",
+                        tr!(settings_punctuation_override_hint()),
+                    )),
             ),
         )
         .line(
-            field_label(tr!(settings_punctuation_spacing())),
-            Toggle::new(spacing)
-                .labelled_externally()
-                .enabled(over.clone())
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_spacing_work",
-                    tr!(settings_punctuation_spacing_hint()),
-                )),
+            dashes_row.label(),
+            dashes_row.control(
+                Toggle::new(dashes)
+                    .labelled_externally()
+                    .enabled(over.clone()),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_dialogue())),
-            Toggle::new(dialogue)
-                .labelled_externally()
-                .enabled(over.clone())
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_dialogue_work",
-                    tr!(settings_punctuation_dialogue_hint()),
-                )),
+            ellipsis_row.label(),
+            ellipsis_row.control(
+                Toggle::new(ellipsis)
+                    .labelled_externally()
+                    .enabled(over.clone()),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_auto_lists())),
-            Toggle::new(auto_lists)
-                .labelled_externally()
-                .enabled(over.clone())
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_auto_lists_work",
-                    tr!(settings_punctuation_auto_lists_hint()),
-                )),
+            quotes_row.label(),
+            quotes_row.control(
+                Toggle::new(quotes)
+                    .labelled_externally()
+                    .enabled(over.clone()),
+            ),
+        )
+        .line(
+            quote_style.label(),
+            quote_style.control(
+                QUOTE_STYLES
+                    .iter()
+                    .fold(SegmentedControl::indexed(style_index), |c, s| {
+                        c.segment(Segment::new(quote_style.choice(quote_style_label(s))))
+                    })
+                    .enabled(style_enabled),
+            ),
+        )
+        .line(
+            sample_row.label(),
+            sample_row.control(
+                TextWidget::new(lit!(language_sample(
+                    &vm.dict_language().get(),
+                    &vm.quote_style().get()
+                )))
+                .text(
+                    vm.dict_language()
+                        .zip(&vm.quote_style())
+                        .map(|(l, s)| language_sample(l, s)),
+                ),
+            ),
+        )
+        .line(
+            spacing_row.label(),
+            spacing_row.control(
+                Toggle::new(spacing)
+                    .labelled_externally()
+                    .enabled(over.clone())
+                    .rich_tooltip_content(spacing_row.tip(
+                        "settings.punct_spacing_work",
+                        tr!(settings_punctuation_spacing_hint()),
+                    )),
+            ),
+        )
+        .line(
+            dialogue_row.label(),
+            dialogue_row.control(
+                Toggle::new(dialogue)
+                    .labelled_externally()
+                    .enabled(over.clone())
+                    .rich_tooltip_content(dialogue_row.tip(
+                        "settings.punct_dialogue_work",
+                        tr!(settings_punctuation_dialogue_hint()),
+                    )),
+            ),
+        )
+        .line(
+            auto_lists_row.label(),
+            auto_lists_row.control(
+                Toggle::new(auto_lists)
+                    .labelled_externally()
+                    .enabled(over.clone())
+                    .rich_tooltip_content(auto_lists_row.tip(
+                        "settings.punct_auto_lists_work",
+                        tr!(settings_punctuation_auto_lists_hint()),
+                    )),
+            ),
         );
 
     pane_frame(crumbs.of(Pane::WorkPunctuation), form)

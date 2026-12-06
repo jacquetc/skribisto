@@ -102,6 +102,10 @@ carte et sa place.
   `Tab` reste dans le calendrier, qui a aussi *Annuler* et *OK*.
 - `Ctrl+,` ouvre les *Paramètres*. Dans la liste des pages à gauche, utilisez les flèches,
   puis appuyez sur `Entrée` pour aller au premier réglage de la page.
+- Les *Paramètres* s’ouvrent avec le curseur dans *Rechercher un paramètre*. Tapez un mot : votre
+  lecteur d’écran dit combien de réglages correspondent. Les flèches Haut et Bas vont d’un résultat
+  à l’autre, et il lit chacun avec l’endroit où il se trouve. `Entrée` va au réglage et y place le
+  focus. `Échap` vide la recherche, et un second `Échap` ferme les *Paramètres*.
 - Dans les *Paramètres*, les listes des pages *Étiquettes*, *Statuts*, *Modèles*,
   *Dictionnaire personnel* et *Remplacements de texte* lisent chaque ligne par ce qu’elle
   contient. `F2` ou `Entrée` entre dans une ligne, `Tab` passe d’un de ses champs à l’autre,

@@ -20,29 +20,97 @@ use teksilo::data::{ListModel, SortFilterListModel};
 use teksilo::prelude::*;
 use teksilo::widgets::{
     Badge, Button, ButtonVariant, HStack, ListView, MinSize, Padding, SearchField, Spacer,
-    StandardListItem, Switcher, TabWidget, TextWidget, VStack,
+    StandardListItem, Switcher, TabId, TabInfo, TabWidget, TextWidget, VStack,
 };
 
 use crate::models::{DictOrigin, InstalledDictionaryRow};
 use crate::panels::license;
+use crate::settings::search::{PageIndex, Setting};
 use crate::spellcheck::DictionariesViewModel;
 use crate::spellcheck::dictionary_registry;
 
 /// The whole Dictionaries pane body (a two-tab widget). The caller wraps it in `pane_frame`.
-pub fn dictionaries_pane(ctx: &mut BuildContext, vm: &DictionariesViewModel) -> impl Widget {
-    let selected = Signal::new(None);
+pub fn dictionaries_pane(
+    ctx: &mut BuildContext,
+    vm: &DictionariesViewModel,
+    page: &PageIndex,
+) -> impl Widget {
+    // What the page holds, said before any of it is built. The rows of both lists
+    // are made again as the dictionaries change, so what they show is recorded
+    // here, once, against the tab they are in, and the rows are handed the texts.
+    //
+    // Only one tab is shown at a time, so each text also says which tab shows
+    // it: a hit on "Download" opens "Get more" before it arrives.
+    let selected: Signal<Option<TabId>> = Signal::new(None);
+    let (installed_id, get_more_id) = (TabId::fresh(), TabId::fresh());
+    let tab = |id: TabId| {
+        let selected = selected.clone();
+        move || {
+            if selected.get() != Some(id) {
+                selected.set(Some(id));
+            }
+        }
+    };
+    let installed = page.setting(tr!(settings_dict_tab_installed()));
+    installed.shown_by(tab(installed_id));
+    let add = page.action(tr!(dict_add_button()));
+    add.shown_by(tab(installed_id));
+    let installed_texts = InstalledTexts {
+        remove: installed.note(tr!(dict_remove())),
+        system: installed.note(tr!(dict_system_badge())),
+    };
+    let get_more = page.setting(tr!(settings_dict_tab_get_more()));
+    get_more.shown_by(tab(get_more_id));
+    let search = page.setting(tr!(dict_get_more_search()));
+    search.shown_by(tab(get_more_id));
+    // The catalogue is the application's own list, the same on every machine:
+    // a language is found by the name its row shows, and the hit opens the tab.
+    for entry in dictionary_registry::entries() {
+        get_more.note(lit!(entry.display_name.clone()));
+    }
+    let catalog_texts = CatalogTexts {
+        download: get_more.note(tr!(dict_download_button())),
+        downloading: get_more.note(tr!(dict_downloading())),
+        installed: get_more.note(tr!(dict_installed_label())),
+        view_license: get_more.note(tr!(dict_view_license())),
+    };
+
     TabWidget::new(selected)
-        .tab(tr!(settings_dict_tab_installed()), installed_tab(vm))
-        .tab(tr!(settings_dict_tab_get_more()), get_more_tab(ctx, vm))
+        .static_tab_with_id(
+            installed_id,
+            TabInfo::new().title(installed.text()),
+            installed.control(installed_tab(vm, &add, installed_texts)),
+        )
+        .static_tab_with_id(
+            get_more_id,
+            TabInfo::new().title(get_more.text()),
+            get_more.control(get_more_tab(ctx, vm, &search, catalog_texts)),
+        )
+}
+
+/// The fixed texts an installed row shows, recorded once with the page.
+#[derive(Clone)]
+struct InstalledTexts {
+    remove: LocalizedString,
+    system: LocalizedString,
+}
+
+/// The fixed texts a catalogue row shows, recorded once with the page.
+#[derive(Clone)]
+struct CatalogTexts {
+    download: LocalizedString,
+    downloading: LocalizedString,
+    installed: LocalizedString,
+    view_license: LocalizedString,
 }
 
 // ── Installed tab ──
 
-fn installed_tab(vm: &DictionariesViewModel) -> impl Widget {
+fn installed_tab(vm: &DictionariesViewModel, add: &Setting, texts: InstalledTexts) -> impl Widget {
     let model = vm.installed_model().list_model();
     let list_vm = vm.clone();
     let list = ListView::new(model, move |_i, row: &InstalledDictionaryRow, selected| {
-        Box::new(installed_row(&list_vm, row, selected))
+        Box::new(installed_row(&list_vm, row, selected, &texts))
     })
     .auto_item_height(52.0);
 
@@ -50,11 +118,16 @@ fn installed_tab(vm: &DictionariesViewModel) -> impl Widget {
     // `.aff`/`.dic`). Cloning the view-model into the handler lets it present over this window.
     let add_vm = vm.clone();
     let toolbar = HStack::new().spacing(8.0).child(Spacer::new()).child(
-        Button::new(tr!(dict_add_button()))
-            .variant(ButtonVariant::Tinted)
-            .on_activate_fn(move |c| {
-                crate::spellcheck::add_dictionary_panel::present_add_dictionary(c, add_vm.clone())
-            }),
+        add.control(
+            Button::new(add.text())
+                .variant(ButtonVariant::Tinted)
+                .on_activate_fn(move |c| {
+                    crate::spellcheck::add_dictionary_panel::present_add_dictionary(
+                        c,
+                        add_vm.clone(),
+                    )
+                }),
+        ),
     );
 
     // A bounded height so the virtualised list actually shows rows and scrolls internally —
@@ -69,6 +142,7 @@ fn installed_row(
     vm: &DictionariesViewModel,
     row: &InstalledDictionaryRow,
     selected: bool,
+    texts: &InstalledTexts,
 ) -> impl Widget {
     // A trailing slot: a Remove button for our downloads, a read-only badge for system copies.
     let trailing: Box<dyn Widget> = match row.origin {
@@ -76,16 +150,16 @@ fn installed_row(
             let vm = vm.clone();
             let id = row.id.clone();
             Box::new(
-                Button::new(tr!(dict_remove()))
+                Button::new(texts.remove.clone())
                     .variant(ButtonVariant::Plain)
                     .on_activate_fn(move |c| vm.remove(&id, c)),
             )
         }
-        DictOrigin::System => Box::new(Badge::new(tr!(dict_system_badge()))),
+        DictOrigin::System => Box::new(Badge::new(texts.system.clone())),
     };
 
     let subtitle = if row.also_system {
-        tr!(dict_system_badge())
+        texts.system.clone()
     } else {
         lit!(row.id.clone())
     };
@@ -111,7 +185,12 @@ struct CatalogRow {
 
 const NAME_COL: &str = "name";
 
-fn get_more_tab(ctx: &mut BuildContext, vm: &DictionariesViewModel) -> impl Widget {
+fn get_more_tab(
+    ctx: &mut BuildContext,
+    vm: &DictionariesViewModel,
+    search_setting: &Setting,
+    texts: CatalogTexts,
+) -> impl Widget {
     let rows: Vec<CatalogRow> = dictionary_registry::entries()
         .iter()
         .map(|e| CatalogRow {
@@ -135,9 +214,11 @@ fn get_more_tab(ctx: &mut BuildContext, vm: &DictionariesViewModel) -> impl Widg
     // (ties the observer to the widget's lifetime — `filters_signal` would panic on a *derived*
     // signal, which is why the push is imperative).
     let query = Signal::new(String::new());
-    let search = SearchField::new(query.clone())
-        .label(tr!(dict_get_more_search()))
-        .placeholder(tr!(dict_get_more_search()));
+    let search = search_setting.control(
+        SearchField::new(query.clone())
+            .label(search_setting.text())
+            .placeholder(search_setting.text()),
+    );
     {
         let filter_view = filtered.clone();
         ctx.effect(&query, move |q| filter_view.set_filter(NAME_COL, q));
@@ -145,7 +226,7 @@ fn get_more_tab(ctx: &mut BuildContext, vm: &DictionariesViewModel) -> impl Widg
 
     let vm = vm.clone();
     let list = ListView::from_source(filtered, move |_i, row: &CatalogRow, selected| {
-        Box::new(catalog_row(&vm, row, selected))
+        Box::new(catalog_row(&vm, row, selected, &texts))
     })
     .auto_item_height(56.0);
 
@@ -155,7 +236,12 @@ fn get_more_tab(ctx: &mut BuildContext, vm: &DictionariesViewModel) -> impl Widg
         .child(Padding::symmetric(4.0, 0.0).child(MinSize::new(0.0, 340.0).child(list)))
 }
 
-fn catalog_row(vm: &DictionariesViewModel, row: &CatalogRow, selected: bool) -> impl Widget {
+fn catalog_row(
+    vm: &DictionariesViewModel,
+    row: &CatalogRow,
+    selected: bool,
+    texts: &CatalogTexts,
+) -> impl Widget {
     let id = row.id.clone();
 
     // Row state → which trailing widget to show: 0 Download, 1 Downloading, 2 Installed.
@@ -181,7 +267,7 @@ fn catalog_row(vm: &DictionariesViewModel, row: &CatalogRow, selected: bool) -> 
     let download_btn = {
         let vm = vm.clone();
         let id = id.clone();
-        Button::new(tr!(dict_download_button()))
+        Button::new(texts.download.clone())
             .variant(ButtonVariant::Tinted)
             .on_activate_fn(move |c| {
                 if vm.has_accepted(&id) {
@@ -198,13 +284,13 @@ fn catalog_row(vm: &DictionariesViewModel, row: &CatalogRow, selected: bool) -> 
     };
     let trailing = Switcher::new(state_idx)
         .child(download_btn)
-        .child(TextWidget::new(tr!(dict_downloading())).color(TextRole::Secondary))
-        .child(TextWidget::new(tr!(dict_installed_label())).color(TextRole::Secondary));
+        .child(TextWidget::new(texts.downloading.clone()).color(TextRole::Secondary))
+        .child(TextWidget::new(texts.installed.clone()).color(TextRole::Secondary));
 
     // "View licence" + the state widget.
     let view_btn = {
         let id = id.clone();
-        Button::new(tr!(dict_view_license()))
+        Button::new(texts.view_license.clone())
             .variant(ButtonVariant::Plain)
             .on_activate_fn(move |c| license::present_license_view(c, &id))
     };

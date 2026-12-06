@@ -12,11 +12,11 @@ use teksilo::data::ListModel;
 use teksilo::prelude::{
     EffectiveGlyphRendering, GlyphRendering, GlyphRenderingPreference, TextContrastLevel,
 };
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{ComboBox, Segment, SegmentedControl};
 
 use std::rc::Rc;
 
+use crate::settings::search::Setting;
 use crate::themes::{Appearance, ThemesViewModel};
 
 #[allow(unused_imports)]
@@ -26,7 +26,7 @@ use super::super::*;
 /// for a level teksilo adds after this was written (its enum is
 /// `#[non_exhaustive]`): it stays off the page until it is given words here,
 /// rather than appearing under another level's name.
-fn text_contrast_segment(level: TextContrastLevel) -> Option<Segment> {
+fn text_contrast_segment(setting: &Setting, level: TextContrastLevel) -> Option<Segment> {
     let (label, key, tip) = match level {
         TextContrastLevel::Standard => (
             tr!(settings_text_contrast_standard()),
@@ -45,7 +45,7 @@ fn text_contrast_segment(level: TextContrastLevel) -> Option<Segment> {
         ),
         _ => return None,
     };
-    Some(Segment::new(label).rich_tooltip_content(TooltipContent::new(key, tip)))
+    Some(Segment::new(setting.choice(label)).rich_tooltip_content(setting.tip(key, tip)))
 }
 
 /// "System", or, while System is the stored choice, "System (sharp)" or
@@ -77,6 +77,7 @@ fn system_label(
 /// one. `system` replaces System's plain name when the window can report what
 /// following the desktop resolved to ([`system_label`]).
 fn glyph_rendering_segment(
+    setting: &Setting,
     choice: GlyphRenderingPreference,
     system: Option<LocalizedString>,
 ) -> Option<Segment> {
@@ -98,7 +99,7 @@ fn glyph_rendering_segment(
         ),
         _ => return None,
     };
-    Some(Segment::new(label).rich_tooltip_content(TooltipContent::new(key, tip)))
+    Some(Segment::new(setting.choice(label)).rich_tooltip_content(setting.tip(key, tip)))
 }
 
 /// A `SegmentedControl` over `segments`, bound to `stored` through
@@ -166,65 +167,118 @@ pub(in crate::settings) fn appearance_pane(
     // without it (a headless test of this page alone) gets the three modes
     // and two pickers holding only what they were built with.
     let themes = ctx.app_state::<ThemesViewModel>().cloned();
+
+    let page = crumbs.index(Pane::Appearance);
+    let to_themes = crumbs.jump(Pane::Themes);
+    let language_group = page.group(tr!(settings_group_language()));
+    let language = language_group.setting(tr!(settings_field_language()));
+    // The picker keeps its languages to itself until it is opened, and writes
+    // each one as "français (fr-FR)": recorded here the same way, so a language
+    // is found by its own name whatever language the window is in.
+    for tag in crate::startup::SUPPORTED_LOCALES {
+        if let Ok(locale) = tag.parse::<teksilo::i18n::LanguageIdentifier>() {
+            let name = teksilo::i18n::language_endonym(&locale).unwrap_or_else(|| tag.to_string());
+            language.choice(lit!(format!("{name} ({tag})")));
+        }
+    }
+    language.also(tr!(settings_also_field_interface_language()));
+    let theme_group = page.group(tr!(settings_group_theme()));
+    let app_theme = theme_group.setting(tr!(settings_field_app_theme()));
+    app_theme.also(tr!(settings_also_field_theme_mode()));
+    let light_theme = theme_group.setting(tr!(settings_field_light_theme()));
+    let dark_theme = theme_group.setting(tr!(settings_field_dark_theme()));
+    let manage_themes = theme_group.action(tr!(settings_manage_themes()));
+    let text_scale = theme_group.setting(tr!(settings_field_text_scale()));
+    text_scale.also(tr!(settings_also_field_text_scale()));
+    let rendering_group = page.group(tr!(settings_group_text_rendering()));
+    let contrast = rendering_group.setting(tr!(settings_text_contrast()));
+    let glyphs = rendering_group.setting(tr!(settings_glyph_rendering()));
+    let startup_group = page.group(tr!(settings_group_startup()));
+    let welcome = startup_group.setting(tr!(settings_show_welcome()));
+    let tips = startup_group.setting(tr!(settings_show_tips()));
+
     let mut form = FormLayout::new()
         .label(tr!(settings_page_appearance()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_language())))
-        .line(
-            field_label(tr!(settings_field_language())),
-            LanguageSwitcher::new(),
-        );
+        .full_width(language_group.header())
+        .line(language.label(), language.control(LanguageSwitcher::new()));
     // Under the language picker, where someone who has just switched language and
     // met a wrong word looks. Only where the running edition takes such reports.
     if crate::identity::links().translation_form.is_some() {
+        let report = language_group.action(tr!(settings_report_translation()));
         form = form.line(
             TextWidget::new(lit!(String::new())),
-            Button::new(tr!(settings_report_translation()))
-                .variant(ButtonVariant::Link)
-                .on_activate_fn(|ctx| {
-                    crate::translation_report::window::open_or_focus_translation_report(ctx, None)
-                }),
+            report.control(
+                Button::new(report.text())
+                    .variant(ButtonVariant::Link)
+                    .on_activate_fn(|ctx| {
+                        crate::translation_report::window::open_or_focus_translation_report(
+                            ctx, None,
+                        )
+                    }),
+            ),
         );
     }
     let form = form
-        .full_width(group(tr!(settings_group_theme())))
+        .full_width(theme_group.header())
         .line(
-            field_label(tr!(settings_field_app_theme())),
-            theme_mode_control(ctx, vm, themes.as_ref()),
+            app_theme.label(),
+            app_theme.control(theme_mode_control(ctx, vm, themes.as_ref(), &app_theme)),
         )
         .line(
-            field_label(tr!(settings_field_light_theme())),
-            theme_slot_control(ctx, vm, themes.as_ref(), Appearance::Light),
+            light_theme.label(),
+            light_theme.control(theme_slot_control(
+                ctx,
+                vm,
+                themes.as_ref(),
+                Appearance::Light,
+                &light_theme,
+            )),
         )
         .line(
-            field_label(tr!(settings_field_dark_theme())),
-            theme_slot_control(ctx, vm, themes.as_ref(), Appearance::Dark),
+            dark_theme.label(),
+            dark_theme.control(theme_slot_control(
+                ctx,
+                vm,
+                themes.as_ref(),
+                Appearance::Dark,
+                &dark_theme,
+            )),
         )
         .line(
             TextWidget::new(lit!(String::new())),
-            Button::new(tr!(settings_manage_themes()))
-                .variant(ButtonVariant::Link)
-                .on_activate_fn(move |_| selected_pane.set(Pane::Themes)),
+            manage_themes.control(
+                Button::new(manage_themes.text())
+                    .variant(ButtonVariant::Link)
+                    // Through the navigator when there is one, as every other way
+                    // to a page goes: it selects the Themes row in the tree and
+                    // unfolds what is above it, where setting the page alone left
+                    // the tree showing the page just left.
+                    .on_activate_fn(move |ctx| match &to_themes {
+                        Some(go) => go(ctx),
+                        None => selected_pane.set(Pane::Themes),
+                    }),
+            ),
         )
-        .full_width(hint(tr!(settings_hint_theme_slots())))
+        .full_width(theme_group.hint(tr!(settings_hint_theme_slots())))
         .line(
-            field_label(tr!(settings_field_text_scale())),
-            TextScaleControl::new(scale),
+            text_scale.label(),
+            text_scale.control(TextScaleControl::new(scale)),
         )
         // How text is drawn, in every window at once (teksilo redraws them all from
         // the one signal `shared::TextRendering` holds).
-        .full_width(group(tr!(settings_group_text_rendering())))
+        .full_width(rendering_group.header())
         .line(
-            field_label(tr!(settings_text_contrast())),
-            text_contrast_control(ctx, vm),
+            contrast.label(),
+            contrast.control(text_contrast_control(ctx, vm, &contrast)),
         )
         .line(
-            field_label(tr!(settings_glyph_rendering())),
-            glyph_rendering_control(ctx, vm),
+            glyphs.label(),
+            glyphs.control(glyph_rendering_control(ctx, vm, &glyphs)),
         )
-        .full_width(hint(tr!(settings_hint_text_rendering())))
-        .full_width(group(tr!(settings_group_startup())))
+        .full_width(rendering_group.hint(tr!(settings_hint_text_rendering())))
+        .full_width(startup_group.header())
         // In the label column with every other field on the page, not spanning
         // both. A `full_width` row starts at the pane's own left edge while a
         // `.line` field starts at `label_col + gap`, so mixing the two gives one
@@ -233,25 +287,27 @@ pub(in crate::settings) fn appearance_pane(
         // `labelled_externally` only tells the toggle's own assertion so — the
         // relation is pushed after `accessibility()` has already run.
         .line(
-            field_label(tr!(settings_show_welcome())),
-            Toggle::new(vm.show_welcome())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.show_welcome",
-                    tr!(settings_show_welcome_tip()),
-                )),
+            welcome.label(),
+            welcome.control(
+                Toggle::new(vm.show_welcome())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        welcome.tip("settings.show_welcome", tr!(settings_show_welcome_tip())),
+                    ),
+            ),
         )
         // Beside the other thing the application does unasked when it starts.
         // The tooltip names the way to read a tip on purpose, because that is
         // what a writer who turns this off most needs to know still exists.
         .line(
-            field_label(tr!(settings_show_tips())),
-            Toggle::new(vm.show_tips())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.show_tips",
-                    tr!(settings_show_tips_tip()),
-                )),
+            tips.label(),
+            tips.control(
+                Toggle::new(vm.show_tips())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        tips.tip("settings.show_tips", tr!(settings_show_tips_tip())),
+                    ),
+            ),
         );
 
     pane_frame(crumbs.of(Pane::Appearance), form)
@@ -269,6 +325,7 @@ fn theme_mode_control(
     ctx: &mut BuildContext,
     vm: &SettingsViewModel,
     themes: Option<&ThemesViewModel>,
+    setting: &Setting,
 ) -> ComboBox<&'static str> {
     let known = |mode: &str| crate::THEME_MODES.iter().copied().find(|m| *m == mode);
     // From the library's own record of the choice, never `vm.theme_mode()`:
@@ -286,12 +343,16 @@ fn theme_mode_control(
             }
         });
     }
-    let combo = ComboBox::from_items(crate::THEME_MODES.to_vec(), selected, |mode| match *mode {
+    let mode_label = |mode: &&'static str| match *mode {
         crate::THEME_MODE_LIGHT => tr!(settings_theme_light()),
         crate::THEME_MODE_DARK => tr!(settings_theme_dark()),
         _ => tr!(settings_theme_system()),
-    })
-    .label(tr!(settings_field_app_theme()));
+    };
+    // A combo box keeps its items to itself until it is opened, so they are
+    // recorded here, off the same list and the same label function it is given.
+    setting.choices(crate::THEME_MODES.iter().map(mode_label));
+    let combo = ComboBox::from_items(crate::THEME_MODES.to_vec(), selected, mode_label)
+        .label(setting.text());
     match themes {
         Some(themes) => {
             let vm = vm.clone();
@@ -312,11 +373,11 @@ fn theme_slot_control(
     vm: &SettingsViewModel,
     themes: Option<&ThemesViewModel>,
     appearance: Appearance,
+    setting: &Setting,
 ) -> ComboBox<String> {
-    let label = match appearance {
-        Appearance::Light => tr!(settings_field_light_theme()),
-        Appearance::Dark => tr!(settings_field_dark_theme()),
-    };
+    // The theme names are the writer's library, not fixed texts: nothing of the
+    // list is recorded, only the label.
+    let label = setting.text();
     let Some(themes) = themes else {
         let none: Signal<Option<String>> = Signal::new(None);
         return ComboBox::from_items(Vec::<String>::new(), none, |id: &String| lit!(id.clone()))
@@ -370,17 +431,25 @@ fn theme_slot_control(
 
 /// Standard / Stronger / Strongest, in teksilo's order, bound to its text
 /// contrast key.
-fn text_contrast_control(ctx: &mut BuildContext, vm: &SettingsViewModel) -> SegmentedControl {
+fn text_contrast_control(
+    ctx: &mut BuildContext,
+    vm: &SettingsViewModel,
+    setting: &Setting,
+) -> SegmentedControl {
     let segments = TextContrastLevel::all()
         .iter()
-        .filter_map(|&level| text_contrast_segment(level).map(|s| (level, s)))
+        .filter_map(|&level| text_contrast_segment(setting, level).map(|s| (level, s)))
         .collect();
     choice_control(ctx, vm.text_contrast(), segments)
 }
 
 /// System / Smooth / Sharp, in teksilo's order, bound to its glyph rendering key.
 /// System names what the desktop resolved to while it is the choice.
-fn glyph_rendering_control(ctx: &mut BuildContext, vm: &SettingsViewModel) -> SegmentedControl {
+fn glyph_rendering_control(
+    ctx: &mut BuildContext,
+    vm: &SettingsViewModel,
+    setting: &Setting,
+) -> SegmentedControl {
     let stored = vm.glyph_rendering();
     // Present whenever teksilo's `run` built the window; a headless tree has none,
     // and its System segment is then plain "System".
@@ -391,7 +460,7 @@ fn glyph_rendering_control(ctx: &mut BuildContext, vm: &SettingsViewModel) -> Se
         .iter()
         .filter_map(|&choice| {
             let system = effective.as_ref().map(|now| system_label(&stored, now));
-            glyph_rendering_segment(choice, system).map(|s| (choice, s))
+            glyph_rendering_segment(setting, choice, system).map(|s| (choice, s))
         })
         .collect();
     choice_control(ctx, stored, segments)
@@ -400,6 +469,7 @@ fn glyph_rendering_control(ctx: &mut BuildContext, vm: &SettingsViewModel) -> Se
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::search::PageIndex;
     use std::cell::RefCell;
     use teksilo::core::widget_tree::WidgetTree;
 
@@ -456,15 +526,16 @@ mod tests {
     /// given a name and a tooltip, instead of silently staying off the page.
     #[test]
     fn every_choice_teksilo_lists_is_offered() {
+        let setting = PageIndex::detached(Pane::Appearance).setting(tr!(settings_text_contrast()));
         for &level in TextContrastLevel::all() {
             assert!(
-                text_contrast_segment(level).is_some(),
+                text_contrast_segment(&setting, level).is_some(),
                 "{level:?} has no segment"
             );
         }
         for &choice in GlyphRenderingPreference::all() {
             assert!(
-                glyph_rendering_segment(choice, None).is_some(),
+                glyph_rendering_segment(&setting, choice, None).is_some(),
                 "{choice:?} has no segment"
             );
         }

@@ -3,8 +3,6 @@
 
 //! Spelling ▸ Spell-checking — the app-wide master switch.
 
-use teksilo::widgets::tooltip::TooltipContent;
-
 #[allow(unused_imports)]
 use super::super::*;
 
@@ -14,22 +12,29 @@ use super::super::*;
 /// into `set_enabled` + a re-attach. No per-language controls here — those live on the
 /// Work's / an item's Language field (the toggle tip says so).
 pub(in crate::settings) fn spellcheck_pane(crumbs: &Crumbs, vm: &SettingsViewModel) -> impl Widget {
+    let page = crumbs.index(Pane::Spellcheck);
+    let group = page.group(tr!(settings_group_spellcheck()));
+    let enabled = group.setting(tr!(settings_spellcheck_enabled()));
+
     let form = FormLayout::new()
         .label(tr!(settings_page_spellcheck()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::CONCEPT_SPELLCHECK,
-            group(tr!(settings_group_spellcheck())),
-        ))
+        .full_width(group.header_with(|h| {
+            crate::widgets::tip::RichTip::new(
+                group.concept(crate::tooltip_registry::CONCEPT_SPELLCHECK),
+                h,
+            )
+        }))
         .line(
-            field_label(tr!(settings_spellcheck_enabled())),
-            Toggle::new(vm.spellcheck_enabled())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.spellcheck",
-                    tr!(settings_spellcheck_hint()),
-                )),
+            enabled.label(),
+            enabled.control(
+                Toggle::new(vm.spellcheck_enabled())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        enabled.tip("settings.spellcheck", tr!(settings_spellcheck_hint())),
+                    ),
+            ),
         );
 
     pane_frame(crumbs.of(Pane::Spellcheck), form)

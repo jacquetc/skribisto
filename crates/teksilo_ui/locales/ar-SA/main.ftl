@@ -220,6 +220,63 @@ settings-check-for-updates-tip = مرة واحدة في اليوم على الأ
 settings-title = الإعدادات
 settings-close = إغلاق
 settings-search = البحث في الإعدادات
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = النتائج: { $count }
+settings-search-none = لا يوجد إعداد يطابق «{ $query }».
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }، { $place }، { $position } من { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }، { $position } من { $total }
+settings-search-results-list = نتائج البحث
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = الاسم، الأحرف الأولى، التوقيع، كاتب التعليق، من أنا
+settings-also-appearance = الشكل، الألوان، اللغة المحلية، الترجمة، العرض، نص ضبابي، نص واضح
+settings-also-themes = السمات، نظام الألوان، لوحة الألوان، الثيم، ألوان مخصصة، الوضع الداكن، الوضع الليلي
+settings-also-notifications = التنبيهات، الرسائل، السجل، إصدار جديد، ترقية، تحديث
+settings-also-tabs-views = علامات التبويب المفتوحة، حد علامات التبويب، عدد التبويبات، العرض الافتراضي، أي عرض يفتح
+settings-also-typography = الخط، نوع الخط، حجم الخط، تباعد الأسطر، المسافة بين الأسطر، المسافة البادئة، تباعد الفقرات، ضبط النص، المحاذاة، الفونت
+settings-also-page-layout = الهوامش، طول السطر، الأعمدة، نص ضيق، نص عريض، تنسيق الصفحة
+settings-also-focus = وضع الآلة الكاتبة، وضع التركيز، السطر الحالي، تسليط الضوء، تعتيم باقي النص
+settings-also-images-files = الصور الفوتوغرافية، المرفقات، حجم الصورة، ملفات كبيرة
+settings-also-margin-lane = الحاشية، العلامات، الحوار، الكلام، علامات جانبية
+settings-also-goals = عدد الكلمات، الهدف، إحصائيات، عدّ الحروف، الصينية، اليابانية
+settings-also-games = تحدٍّ، التلعيب، بلا حذف، منع المسح، سباق الكتابة، سبرنت
+settings-also-corkboard = بطاقات الفهرسة، البطاقات، اللوحة، لوحة التثبيت، لوحة الفلين
+settings-also-distraction-free = ملء الشاشة، وضع زن، وضع التركيز، إخفاء الواجهة، إخفاء المشتتات
+settings-also-spellcheck = التدقيق الإملائي، الإملاء، الأخطاء المطبعية، خط أحمر، التدقيق اللغوي، التصحيح
+settings-also-dictionaries = لغات الإملاء، تنزيل قاموس، إضافة قاموس، hunspell
+settings-also-punctuation = علامات الاقتباس المنحنية، علامات اقتباس ذكية، الفاصلة العليا، الشرطات، علامة الحذف، علامات التنصيص، مسافة غير قابلة للكسر
+settings-also-autosave = الحفظ الآلي، حفظ تلقائي، فترة الحفظ، كل كم دقيقة
+settings-also-backup = النسخ الاحتياطي، النسخ، اللقطات، استعادة، الاستعادة، مدة الاحتفاظ، نسخة أمان
+settings-also-export = تجميع، تصيير، تنسيق المخطوطة، docx، odt، epub، pdf، نمط التصدير، تقديم المخطوطة، وورد، Word
+settings-also-paratext = المقدمات، الملاحق، صفحة العنوان، الإهداء، صفحة حقوق النشر، الشكر والتقدير، تمهيد، خاتمة
+settings-also-keymap = مفاتيح الاختصار، الاختصارات، الهوت كي، ربط المفاتيح، لوحة المفاتيح
+settings-also-structure = الفصول، الأجزاء، أرقام الفصول، الوحدات، المخطط، الهيكل
+settings-also-author = الاسم المستعار، اسم القلم، الكاتب، اسم المؤلف
+settings-also-statuses = التسميات، مسودة، منقح، التقدم، سير العمل، الحالة
+settings-also-tags = الوسوم، التسميات، الكلمات المفتاحية، الشخصيات، الأماكن، موسوعة القصة، عالم الرواية
+settings-also-templates = قوالب الملاحظات، قالب، بطاقة الشخصية، استمارة فارغة، نموذج فارغ
+settings-also-resources = المرفقات، الملفات، بحث، الصور، المستندات، المصادر
+settings-also-language = لغة المشروع، لغة الإملاء، ثنائي اللغة، متعدد اللغات
+settings-also-personal-dictionary = كلمات مخصصة، كلمات متجاهلة، كلمات متعلمة، أسماء مخترعة، القاموس الشخصي
+settings-also-text-replacements = التصحيح التلقائي، الاختصارات، مقتطفات، توسيع النص، استبدال، بحث واستبدال
+settings-also-field-theme-mode = الوضع الداكن، الوضع الليلي، الوضع الفاتح، الوضع المضيء، اتباع النظام، حسب النظام
+settings-also-field-text-scale = تكبير، تصغير، حجم الواجهة، نص أكبر، نص أصغر، زوم
+settings-also-field-interface-language = اللغة المحلية، الترجمة، تغيير اللغة، لغة العرض، لغة الواجهة
+settings-also-field-typeface = الخط، عائلة الخط، نوع الخط، الفونت، خط نسخ، خط ثلث
+settings-also-field-text-size = حجم الخط، حجم الكتابة، تكبير، تصغير، أكبر، أصغر، النقطة
+settings-also-field-line-height = تباعد الأسطر، المسافة بين الأسطر، تباعد مزدوج، ارتفاع السطر
+settings-also-field-typewriter = وضع الآلة الكاتبة، إبقاء السطر في المنتصف، توسيط المؤشر
+settings-also-field-quote-style = علامات اقتباس ذكية، علامات اقتباس منحنية، علامات اقتباس مستقيمة، علامات التنصيص، الأقواس الفرنسية
 settings-reset = استعادة الافتراضيات
 settings-done = تم
 settings-cancel = إلغاء
@@ -258,7 +315,6 @@ settings-page-autosave = الحفظ التلقائي
 settings-page-export = صيغ التصدير
 settings-page-paratext = بنى النصوص الموازية
 settings-page-keymap = اختصارات لوحة المفاتيح
-settings-keymap-filter = تصفية الاختصارات
 settings-desc-sec-appearance-behaviour = مظهر التطبيق نفسه، وما يفعله عند بدء التشغيل، وكيف يتعامل مع علامات التبويب.
 settings-desc-sec-editor = سطح الكتابة: مظهره، وما يفعله أثناء الكتابة.
 settings-desc-sec-spelling = التدقيق الإملائي، والقواميس التي يعتمد عليها.

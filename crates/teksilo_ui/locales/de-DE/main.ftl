@@ -197,6 +197,63 @@ settings-check-for-updates-tip = Skribisto fragt höchstens einmal täglich auf 
 settings-title = Einstellungen
 settings-close = Schließen
 settings-search = Einstellungen durchsuchen
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Treffer: { $count }
+settings-search-none = Keine Einstellung passt zu „{ $query }“.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } von { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } von { $total }
+settings-search-results-list = Suchergebnisse
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = Name, Initialen, Kürzel, Signatur, Kommentarautor, wer bin ich
+settings-also-appearance = Aussehen, Farben, Anzeige, Übersetzung, Locale, unscharfer Text, scharfer Text
+settings-also-themes = Farbschema, Farbpalette, Skin, eigene Farben, Dunkelmodus, Nachtmodus, Dark Mode
+settings-also-notifications = Hinweise, Meldungen, Verlauf, neue Version, Update
+settings-also-tabs-views = offene Tabs, Tab-Limit, Standardansicht, Reiter, welche Ansicht öffnet sich
+settings-also-typography = Schrift, Schriftart, Schriftgröße, Zeilenabstand, Durchschuss, Einzug, Absatzabstand, Blocksatz, Ausrichtung
+settings-also-page-layout = Ränder, Seitenränder, Zeilenlänge, Spalte, schmaler Text, breiter Text, Textbreite
+settings-also-focus = Schreibmaschinenmodus, Fokusmodus, aktuelle Zeile, Spotlight, anderen Text abdunkeln
+settings-also-images-files = Fotos, Anhänge, Bildgröße, große Dateien, Grafiken
+settings-also-margin-lane = Randspalte, Markierungen, Dialog, wörtliche Rede, Seitenmarkierungen
+settings-also-goals = Wortanzahl, Zielvorgabe, Statistik, Zeichen zählen, Chinesisch, Japanisch, Wörter zählen
+settings-also-games = Herausforderung, Gamification, ohne Rückschritt, nicht löschen, Sprint, Schreibsprint
+settings-also-corkboard = Karteikarten, Karten, Korkwand, Kartenansicht
+settings-also-distraction-free = Vollbild, Zen-Modus, Fokusmodus, Oberfläche ausblenden, Schreibmodus
+settings-also-spellcheck = Rechtschreibung, Tippfehler, Rechtschreibkorrektur, rote Wellenlinie, Korrekturlesen, Duden
+settings-also-dictionaries = Rechtschreibsprachen, Wörterbuch herunterladen, hunspell, Sprachpaket
+settings-also-punctuation = typografische Anführungszeichen, Gänsefüßchen, Apostroph, Gedankenstrich, Auslassungspunkte, Guillemets, geschütztes Leerzeichen
+settings-also-autosave = automatisch speichern, Autosave, Speicherintervall, Zwischenspeichern
+settings-also-backup = Backups, Kopien, Snapshots, Wiederherstellen, Aufbewahrung, Sicherheitskopie, Datensicherung
+settings-also-export = kompilieren, Manuskriptformat, docx, odt, epub, pdf, Exportstil, Einreichung, Ausgabe
+settings-also-paratext = Titelei, Vorspann, Nachspann, Titelseite, Widmung, Impressum, Danksagung
+settings-also-keymap = Tastenkürzel, Shortcuts, Hotkeys, Tastaturbefehle, Tastatur, Kurzbefehle
+settings-also-structure = Kapitel, Teile, Kapitelnummern, Einheiten, Gliederung
+settings-also-author = Pseudonym, Autorenname, Schriftsteller, Verfasser
+settings-also-statuses = Etiketten, Entwurf, überarbeitet, Fortschritt, Arbeitsablauf, Stufen
+settings-also-tags = Etiketten, Stichwörter, Figuren, Orte, Schlagworte, Story Bible
+settings-also-templates = Notizvorlagen, Figurenbogen, Charakterbogen, leeres Formular, Vorlage
+settings-also-resources = Anhänge, Dateien, Recherche, Bilder, Dokumente, Material
+settings-also-language = Projektsprache, Rechtschreibsprache, zweisprachig, Sprache des Projekts
+settings-also-personal-dictionary = eigene Wörter, ignorierte Wörter, gelernte Wörter, erfundene Namen, Benutzerwörterbuch
+settings-also-text-replacements = Autokorrektur, Abkürzungen, Textbausteine, Textexpansion, Kürzel, AutoText
+settings-also-field-theme-mode = Dunkelmodus, Nachtmodus, Hellmodus, System folgen, Dark Mode
+settings-also-field-text-scale = Zoom, Skalierung, größerer Text, kleinerer Text, vergrößern, Oberflächengröße
+settings-also-field-interface-language = Locale, Übersetzung, Sprache ändern, Sprache der Oberfläche
+settings-also-field-typeface = Schrift, Schriftfamilie, Serifen, Schriftart ändern
+settings-also-field-text-size = Schriftgröße, Zoom, größer, kleiner, Textgröße
+settings-also-field-line-height = Zeilenabstand, Durchschuss, doppelter Zeilenabstand, Zeilenhöhe
+settings-also-field-typewriter = Schreibmaschinenmodus, Zeile zentriert halten, mittig scrollen
+settings-also-field-quote-style = intelligente Anführungszeichen, typografische Anführungszeichen, gerade Anführungszeichen, Guillemets, Gänsefüßchen
 settings-reset = Auf Standardwerte zurücksetzen
 settings-done = Fertig
 settings-cancel = Abbrechen
@@ -235,7 +292,6 @@ settings-page-autosave = Automatisches Speichern
 settings-page-export = Exportformate
 settings-page-paratext = Paratextstrukturen
 settings-page-keymap = Tastenbelegung
-settings-keymap-filter = Tastenkürzel filtern
 settings-desc-sec-appearance-behaviour = Aussehen der Anwendung, Verhalten beim Start und Umgang mit Tabs.
 settings-desc-sec-editor = Die Schreibfläche: Aussehen und Verhalten beim Tippen.
 settings-desc-sec-spelling = Rechtschreibprüfung und die verwendeten Wörterbücher.

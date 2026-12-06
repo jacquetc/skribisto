@@ -1,3 +1,13 @@
+Version: 3.7.0
+Date: 2026-12-05
+Type: stable
+Description:
+- "The search field in Settings now looks at what is written on every page, not only at the names of the pages. Type a word from a label, a choice, an explanation or a tooltip and the settings that match are listed, each with the page and the heading it is under. Choosing one opens its page, puts the keyboard on the setting and highlights it for a moment. Words that are written nowhere work too, such as “dark mode”, “font” or “hotkeys”, and so do the names of the commands of the Keymap page"
+- "In the Settings search, the Up and Down arrows move through the results, Enter goes to the one highlighted, and Escape empties the field. A second Escape closes Settings. A screen reader says how many settings match as you type, and reads each result with where it is"
+- "On the Appearance page, “Manage themes…” now also selects the Themes page in the list on the left"
+- "Saving, duplicating or deleting a paratext structure no longer rebuilds the whole Settings window, which lost the place you had scrolled to"
+- "The Keymap page in Settings no longer shows two search fields one above the other"
+---
 Version: 3.6.2
 Date: 2026-12-05
 Type: stable

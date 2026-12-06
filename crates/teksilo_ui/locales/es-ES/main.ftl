@@ -210,6 +210,63 @@ settings-check-for-updates-tip = Como mucho una vez al día, Skribisto pregunta 
 settings-title = Configuración
 settings-close = Cerrar
 settings-search = Buscar en la configuración
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Resultados: { $count }
+settings-search-none = Ningún ajuste coincide con «{ $query }».
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } de { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } de { $total }
+settings-search-results-list = Resultados de la búsqueda
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = nombre, iniciales, firma, autor de comentarios, quién soy
+settings-also-appearance = aspecto, colores, idioma de la interfaz, traducción, pantalla, texto borroso, texto nítido
+settings-also-themes = esquema de colores, paleta, piel, colores personalizados, modo oscuro, modo nocturno
+settings-also-notifications = avisos, alertas, mensajes, historial, nueva versión, actualización
+settings-also-tabs-views = pestañas abiertas, límite de pestañas, vista predeterminada, qué vista se abre
+settings-also-typography = fuente, tipo de letra, tamaño de letra, interlineado, sangría, espaciado de párrafos, justificar, alineación
+settings-also-page-layout = márgenes, longitud de línea, columna, texto estrecho, texto ancho
+settings-also-focus = modo máquina de escribir, modo concentración, línea actual, foco, atenuar el resto
+settings-also-images-files = fotos, imágenes, adjuntos, tamaño de imagen, archivos grandes
+settings-also-margin-lane = canal, marcadores, diálogo, habla, marcas laterales
+settings-also-goals = contador de palabras, meta, estadísticas, contar caracteres, chino, japonés
+settings-also-games = reto, ludificación, sin retroceso, sin borrar, sprint
+settings-also-corkboard = fichas, tarjetas, tablero, corcho
+settings-also-distraction-free = pantalla completa, modo zen, modo concentración, ocultar la interfaz
+settings-also-spellcheck = ortografía, faltas, errores, corrector, subrayado rojo, revisión
+settings-also-dictionaries = idiomas de ortografía, descargar un diccionario, hunspell
+settings-also-punctuation = comillas tipográficas, comillas angulares, comillas curvas, apóstrofo, rayas, guiones, puntos suspensivos, espacio duro
+settings-also-autosave = guardar automáticamente, autoguardado, intervalo de guardado
+settings-also-backup = respaldos, copias, instantáneas, restaurar, retención, copia de respaldo
+settings-also-export = compilar, formato de manuscrito, docx, odt, epub, pdf, estilo de exportación, envío
+settings-also-paratext = preliminares, páginas finales, portada, dedicatoria, página de derechos, agradecimientos
+settings-also-keymap = atajos, atajos de teclado, teclas rápidas, combinaciones de teclas, teclado
+settings-also-structure = capítulos, partes, numeración de capítulos, unidades
+settings-also-author = seudónimo, nombre de pluma, firma, escritor
+settings-also-statuses = etiquetas, borrador, revisado, progreso, flujo de trabajo
+settings-also-tags = etiquetas, palabras clave, personajes, lugares, biblia de la historia
+settings-also-templates = plantillas de notas, ficha de personaje, formulario en blanco
+settings-also-resources = adjuntos, archivos, investigación, imágenes, documentos
+settings-also-language = idioma del proyecto, idioma de ortografía, bilingüe
+settings-also-personal-dictionary = palabras personalizadas, palabras ignoradas, palabras aprendidas, nombres inventados
+settings-also-text-replacements = autocorrección, abreviaturas, fragmentos, expansión de texto, taquigrafía
+settings-also-field-theme-mode = modo oscuro, modo nocturno, modo claro, seguir el sistema
+settings-also-field-text-scale = zoom, escala de la interfaz, texto más grande, texto más pequeño, ampliar
+settings-also-field-interface-language = idioma de la interfaz, traducción, cambiar de idioma
+settings-also-field-typeface = fuente, tipo de letra, familia tipográfica, serif
+settings-also-field-text-size = tamaño de letra, tamaño de fuente, zoom, más grande, más pequeño
+settings-also-field-line-height = interlineado, espaciado de líneas, doble espacio
+settings-also-field-typewriter = modo máquina de escribir, mantener la línea centrada
+settings-also-field-quote-style = comillas tipográficas, comillas curvas, comillas rectas, comillas angulares
 settings-reset = Restablecer valores predeterminados
 settings-done = Listo
 settings-cancel = Cancelar
@@ -249,7 +306,6 @@ settings-page-autosave = Guardado automático
 settings-page-export = Formatos de exportación
 settings-page-paratext = Estructuras de paratexto
 settings-page-keymap = Asignación de teclas
-settings-keymap-filter = Filtrar atajos
 
 settings-desc-sec-appearance-behaviour = El aspecto de la propia aplicación, lo que hace al iniciarse y cómo gestiona las pestañas.
 settings-desc-sec-editor = La superficie de escritura: su aspecto y lo que hace mientras escribe.

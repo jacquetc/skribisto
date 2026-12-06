@@ -28,6 +28,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use teksilo::core::BindingLevel;
+use teksilo::i18n::LocalizedString;
 use teksilo::prelude::*;
 use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{
@@ -37,14 +38,25 @@ use teksilo::widgets::{
 
 use crate::backup::{BackupSettingsViewModel, is_destination_available};
 use crate::models::{BackupPolicy, RetentionMode, uid_is_usable};
-use crate::settings::{field_label, group};
+use crate::settings::field_label;
+use crate::settings::search::{PageIndex, Setting};
 
 type Get = Rc<dyn Fn() -> BackupPolicy>;
 type Set = Rc<dyn Fn(BackupPolicy)>;
 
 /// The general (app-wide default) backup policy pane — a single `FormLayout`,
 /// always editable. The caller wraps it in `pane_frame`.
-pub fn general_pane(ctx: &mut BuildContext, vm: &BackupSettingsViewModel) -> impl Widget {
+pub(in crate::settings) fn general_pane(
+    ctx: &mut BuildContext,
+    page: &PageIndex,
+    vm: &BackupSettingsViewModel,
+) -> impl Widget {
+    // What the page holds, said before any of it is built. The folder's path and
+    // what it holds are not recorded: they are the machine's, not the page's.
+    let location = page.group(tr!(settings_backup_default_location()));
+    let reveal = location.action(tr!(settings_backup_reveal_root()));
+    let measuring = location.note(tr!(settings_backup_usage_measuring()));
+    let empty = location.note(tr!(settings_backup_usage_empty()));
     let get: Get = {
         let vm = vm.clone();
         Rc::new(move || vm.general())
@@ -63,9 +75,10 @@ pub fn general_pane(ctx: &mut BuildContext, vm: &BackupSettingsViewModel) -> imp
             .label(tr!(settings_page_backup()))
             .label_gap(16.0)
             .row_spacing(14.0)
-            .full_width(group(tr!(settings_backup_default_location())))
-            .full_width(DefaultLocationRow::new(vm)),
+            .full_width(location.header())
+            .full_width(DefaultLocationRow::new(vm, reveal, measuring, empty)),
         ctx,
+        page,
         get,
         set,
         always_on,
@@ -83,17 +96,34 @@ pub fn general_pane(ctx: &mut BuildContext, vm: &BackupSettingsViewModel) -> imp
 /// string with runtime arguments**: `tr!(key(count = …))` resolves eagerly, so the
 /// only way to keep it correct as the measurement lands is to rebuild the label.
 /// Same shape, and same reason, as `statusbar::WordCountIndicator`.
+///
+/// Its fixed texts are recorded by [`general_pane`] and handed over: this
+/// widget builds again, and a build records nothing.
 struct DefaultLocationRow {
     root: String,
     usage: Signal<Option<crate::backup_paths::RootUsage>>,
+    /// The Reveal button.
+    reveal: Setting,
+    /// The summary while the folder is being measured.
+    measuring: LocalizedString,
+    /// The summary when the folder holds nothing.
+    empty: LocalizedString,
     root_child: Option<WidgetId>,
 }
 
 impl DefaultLocationRow {
-    fn new(vm: &BackupSettingsViewModel) -> Self {
+    fn new(
+        vm: &BackupSettingsViewModel,
+        reveal: Setting,
+        measuring: LocalizedString,
+        empty: LocalizedString,
+    ) -> Self {
         Self {
             root: crate::backup_paths::backup_root_string(),
             usage: vm.root_usage(),
+            reveal,
+            measuring,
+            empty,
             root_child: None,
         }
     }
@@ -112,8 +142,8 @@ impl Widget for DefaultLocationRow {
         self.usage.bind_to(sid, reg, BindingLevel::Rebuild);
 
         let summary = match self.usage.get() {
-            None => tr!(settings_backup_usage_measuring()),
-            Some(u) if u.count == 0 => tr!(settings_backup_usage_empty()),
+            None => self.measuring.clone(),
+            Some(u) if u.count == 0 => self.empty.clone(),
             // Says how far back the cover reaches, not just how much disk it
             // costs. Most writers open these surfaces two or three times a year;
             // between those times, a sentence that answers "am I covered, and
@@ -129,6 +159,17 @@ impl Widget for DefaultLocationRow {
             )),
         };
         let reveal_target = self.root.clone();
+        let reveal = self.reveal.control(
+            Button::new(self.reveal.text())
+                .variant(ButtonVariant::Ghost)
+                .on_activate_fn(move |_c| {
+                    // Made at launch, but a writer can delete it between
+                    // then and now, and a button that names a folder must
+                    // open one. Idempotent either way.
+                    crate::backup_paths::ensure_backup_root();
+                    crate::backup::BackupsListViewModel::reveal_folder(&reveal_target)
+                }),
+        );
         let id = teksu!(ctx => VStack {
                 spacing: 6.0
                 TextWidget(lit!(self.root.clone())) {
@@ -141,16 +182,9 @@ impl Widget for DefaultLocationRow {
                         color: TextRole::Secondary
                     }
                     Spacer
-                    Button(tr!(settings_backup_reveal_root())) {
-                        variant: ButtonVariant::Ghost
-                        on_activate_fn: move |_c| {
-                            // Made at launch, but a writer can delete it between
-                            // then and now, and a button that names a folder must
-                            // open one. Idempotent either way.
-                            crate::backup_paths::ensure_backup_root();
-                            crate::backup::BackupsListViewModel::reveal_folder(&reveal_target)
-                        }
-                    }
+                    // Built above: a button wrapped in its search anchor is an
+                    // expression, not an element.
+                    #{ reveal }
                 }
             }
         );
@@ -169,14 +203,22 @@ impl Widget for DefaultLocationRow {
 /// The per-project override pane. A "use general settings" toggle sits above the
 /// same control set; when it is on, the controls are **disabled (not hidden)** and
 /// display the inherited values. Toggling it off writes an override keyed by uid.
-pub fn work_backup_pane(
+pub(in crate::settings) fn work_backup_pane(
     ctx: &mut BuildContext,
+    page: &PageIndex,
     vm: &BackupSettingsViewModel,
     uid: String,
     path: String,
     title: String,
     work_id: Option<u64>,
 ) -> impl Widget {
+    // What the page holds, said before any of it is built. The date of the last
+    // backup is not recorded: it changes with every backup.
+    let none_hint = page.note(tr!(settings_backup_none_hint()));
+    let never = page.note(tr!(settings_backup_last_never()));
+    let inherit_setting = page.setting(tr!(settings_backup_inherit()));
+    let open_list_action = page.action(tr!(settings_backup_open_list()));
+
     let usable = uid_is_usable(&uid);
     let has_override = vm.has_override(&uid);
     // `inherit == true` ⇒ no override (use general). Toggling writes/clears it.
@@ -233,9 +275,9 @@ pub fn work_backup_pane(
         let last = vm.last_backup_label(&uid);
         let off = vm.effective_for(&uid).is_effectively_off();
         match (last, off) {
-            (_, true) => tr!(settings_backup_none_hint()),
+            (_, true) => none_hint,
             (Some(dt), _) => tr!(settings_backup_last(date = dt)),
-            (None, _) => tr!(settings_backup_last_never()),
+            (None, _) => never,
         }
     };
 
@@ -243,7 +285,7 @@ pub fn work_backup_pane(
         let vm = vm.clone();
         let uid = uid.clone();
         let path = path.clone();
-        Button::new(tr!(settings_backup_open_list())).on_activate_fn(move |c| {
+        Button::new(open_list_action.text()).on_activate_fn(move |c| {
             let dirs = vm.effective_for(&uid).destinations;
             let (uid, path) = (uid.clone(), path.clone());
             c.present_modal(
@@ -275,27 +317,59 @@ pub fn work_backup_pane(
                 .color(TextRole::Secondary),
         )
         .line(
-            field_label(tr!(settings_backup_inherit())),
-            Toggle::new(inherit).labelled_externally(),
+            inherit_setting.label(),
+            inherit_setting.control(Toggle::new(inherit).labelled_externally()),
         )
         .full_width(Divider::new());
-    add_policy_rows(form, ctx, get, set, enabled)
+    add_policy_rows(form, ctx, page, get, set, enabled)
         .full_width(Divider::new())
-        .full_width(open_list)
+        .full_width(open_list_action.control(open_list))
 }
 
 /// Append the shared policy controls (triggers, destinations, retention, dedup) to
 /// `form`, each wired to read-modify-write the policy via `set` and gated on
 /// `enabled` (always `true` for the general pane). Kept as one FormLayout — no
 /// nested forms — so every row shares the pane's label column and full width.
+///
+/// Its texts are recorded into `page`, the page it is added to.
 fn add_policy_rows(
     form: FormLayout,
     ctx: &mut BuildContext,
+    page: &PageIndex,
     get: Get,
     set: Set,
     enabled: Signal<bool>,
 ) -> FormLayout {
     let p0 = get();
+
+    // What the rows hold, said before any of them is built.
+    let triggers = page.group(tr!(settings_backup_triggers()));
+    let on_close_s = triggers.setting(tr!(settings_backup_on_close()));
+    let on_open_s = triggers.setting(tr!(settings_backup_on_open()));
+    let periodic_s = triggers.setting(tr!(settings_backup_periodic()));
+    let interval_s = triggers.setting(tr!(settings_backup_interval_length()));
+    let destinations = page.group(tr!(settings_backup_destinations()));
+    let dest_texts = DestinationTexts {
+        add: destinations.action(tr!(settings_backup_dest_add())),
+        refresh: destinations.action(tr!(settings_backup_dest_refresh())),
+        none: destinations.note(tr!(settings_backup_dest_none())),
+        remove: destinations.note(tr!(settings_backup_dest_remove())),
+    };
+    let retention = page.group(tr!(settings_backup_retention()));
+    // The tiered-or-keep-N choice has no label of its own: the heading above it
+    // is its label. Recorded as a setting of the page by that same text, so the
+    // two are one row in the results, and its values and its tooltips are
+    // recorded against it. So are the labels of the counts below it, which only
+    // one of its two values shows: a search for one lands on the choice that
+    // brings it up.
+    let mode_s = page.setting(retention.text());
+    let gfs_hourly = mode_s.note(tr!(settings_backup_gfs_hourly()));
+    let gfs_daily = mode_s.note(tr!(settings_backup_gfs_daily()));
+    let gfs_weekly = mode_s.note(tr!(settings_backup_gfs_weekly()));
+    let gfs_monthly = mode_s.note(tr!(settings_backup_gfs_monthly()));
+    let keep_n_label = mode_s.note(tr!(settings_backup_keep_n()));
+    let min_keep_s = retention.setting(tr!(settings_backup_min_keep()));
+    let dedup_s = retention.setting(tr!(settings_backup_dedup()));
 
     // ── Triggers ──
     let on_close = bool_field(ctx, &get, &set, p0.on_close, |p, v| p.on_close = v);
@@ -327,23 +401,17 @@ fn add_policy_rows(
     }
     // The tiered-vs-keep-N explanation, shown as a rich tooltip on each segment
     // (short summary + a "more" disclosure) so the choice is self-documenting.
-    let tiered_tip = TooltipContent::new(
-        "backup-retention-tiered",
-        tr!(settings_backup_retention_tiered()),
-    )
-    .with_more(tr!(settings_backup_retention_tip_more()));
-    let keepn_tip = TooltipContent::new(
-        "backup-retention-keepn",
-        tr!(settings_backup_retention_keep_n()),
-    )
-    .with_more(tr!(settings_backup_retention_tip_more()));
+    // The summary is the segment's own name, so it is recorded once, as the value.
+    let tiered = mode_s.choice(tr!(settings_backup_retention_tiered()));
+    let keep_last = mode_s.choice(tr!(settings_backup_retention_keep_n()));
+    let more = mode_s.note(tr!(settings_backup_retention_tip_more()));
+    let tiered_tip =
+        TooltipContent::new("backup-retention-tiered", tiered.clone()).with_more(more.clone());
+    let keepn_tip =
+        TooltipContent::new("backup-retention-keepn", keep_last.clone()).with_more(more);
     let mode_control = SegmentedControl::indexed(retention_mode.clone())
-        .segment(
-            Segment::new(tr!(settings_backup_retention_tiered())).rich_tooltip_content(tiered_tip),
-        )
-        .segment(
-            Segment::new(tr!(settings_backup_retention_keep_n())).rich_tooltip_content(keepn_tip),
-        )
+        .segment(Segment::new(tiered).rich_tooltip_content(tiered_tip))
+        .segment(Segment::new(keep_last).rich_tooltip_content(keepn_tip))
         .enabled(enabled.clone());
 
     let keep_n = int_field(ctx, &get, &set, p0.keep_last_n as i64, |p, v| {
@@ -376,24 +444,12 @@ fn add_policy_rows(
     let gfs = FormLayout::new()
         .label_gap(12.0)
         .row_spacing(8.0)
-        .line(
-            field_label(tr!(settings_backup_gfs_hourly())),
-            spin_cell(gfs_h, 0, 168, &enabled),
-        )
-        .line(
-            field_label(tr!(settings_backup_gfs_daily())),
-            spin_cell(gfs_d, 0, 60, &enabled),
-        )
-        .line(
-            field_label(tr!(settings_backup_gfs_weekly())),
-            spin_cell(gfs_w, 0, 52, &enabled),
-        )
-        .line(
-            field_label(tr!(settings_backup_gfs_monthly())),
-            spin_cell(gfs_m, 0, 120, &enabled),
-        );
+        .line(field_label(gfs_hourly), spin_cell(gfs_h, 0, 168, &enabled))
+        .line(field_label(gfs_daily), spin_cell(gfs_d, 0, 60, &enabled))
+        .line(field_label(gfs_weekly), spin_cell(gfs_w, 0, 52, &enabled))
+        .line(field_label(gfs_monthly), spin_cell(gfs_m, 0, 120, &enabled));
     let keepn = FormLayout::new().label_gap(12.0).row_spacing(8.0).line(
-        field_label(tr!(settings_backup_keep_n())),
+        field_label(keep_n_label),
         spin_cell(keep_n, 1, 999, &enabled),
     );
     let retention_params = Switcher::new(retention_mode.map(|m| *m))
@@ -407,58 +463,69 @@ fn add_policy_rows(
 
     form
         // Triggers
-        .full_width(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::CONCEPT_BACKUP,
-            group(tr!(settings_backup_triggers())),
-        ))
+        .full_width(triggers.header_with(|header| {
+            crate::widgets::tip::RichTip::new(
+                triggers.concept(crate::tooltip_registry::CONCEPT_BACKUP),
+                header,
+            )
+        }))
         .line(
-            field_label(tr!(settings_backup_on_close())),
-            Toggle::new(on_close)
-                .labelled_externally()
-                .enabled(enabled.clone()),
+            on_close_s.label(),
+            on_close_s.control(
+                Toggle::new(on_close)
+                    .labelled_externally()
+                    .enabled(enabled.clone()),
+            ),
         )
         .line(
-            field_label(tr!(settings_backup_on_open())),
-            Toggle::new(on_open)
-                .labelled_externally()
-                .enabled(enabled.clone()),
+            on_open_s.label(),
+            on_open_s.control(
+                Toggle::new(on_open)
+                    .labelled_externally()
+                    .enabled(enabled.clone()),
+            ),
         )
         // The interval trigger, then its length: two lines of the one label column.
         // The switch used to be the spin box's row label, which read as one phrase
         // to the eye, put the switch on the other side from every other one in the
         // window, and named the spin box after the switch.
         .line(
-            field_label(tr!(settings_backup_periodic())),
-            Toggle::new(interval_on)
-                .labelled_externally()
-                .enabled(enabled.clone()),
-        )
-        .line(
-            field_label(tr!(settings_backup_interval_length())),
-            FixedSize::new().width(120.0).child(
-                SpinBox::new(interval_hours, 1i64, 168)
-                    .suffix(" h")
+            periodic_s.label(),
+            periodic_s.control(
+                Toggle::new(interval_on)
+                    .labelled_externally()
                     .enabled(enabled.clone()),
             ),
         )
+        .line(
+            interval_s.label(),
+            interval_s.control(
+                FixedSize::new().width(120.0).child(
+                    SpinBox::new(interval_hours, 1i64, 168)
+                        .suffix(" h")
+                        .enabled(enabled.clone()),
+                ),
+            ),
+        )
         // Destinations
-        .full_width(group(tr!(settings_backup_destinations())))
+        .full_width(destinations.header())
         .full_width(DestinationsEditor::new(
             get.clone(),
             set.clone(),
             enabled.clone(),
+            dest_texts,
         ))
         // Retention
-        .full_width(group(tr!(settings_backup_retention())))
-        .full_width(mode_control)
+        .full_width(retention.header())
+        .full_width(mode_s.control(mode_control))
         .full_width(retention_params)
         .line(
-            field_label(tr!(settings_backup_min_keep())),
-            spin_cell(min_keep, 1, 99, &enabled),
+            min_keep_s.label(),
+            min_keep_s.control(spin_cell(min_keep, 1, 99, &enabled)),
         )
         .line(
-            field_label(tr!(settings_backup_dedup())),
-            Toggle::new(dedup).labelled_externally().enabled(enabled),
+            dedup_s.label(),
+            dedup_s.control(Toggle::new(dedup).labelled_externally().enabled(enabled)),
         )
 }
 
@@ -525,6 +592,9 @@ struct DestinationsEditor {
     get: Get,
     set: Set,
     enabled: Signal<bool>,
+    /// Its fixed texts, recorded by the page function: this widget builds again
+    /// on every change, and a build records nothing.
+    texts: DestinationTexts,
     /// Bumped on add/remove/refresh/availability-landed so the row list rebuilds.
     epoch: Signal<u64>,
     /// Last-known availability per destination path. `None` (missing key) means
@@ -542,12 +612,26 @@ struct DestinationsEditor {
     root_child: Option<WidgetId>,
 }
 
+/// The fixed texts of [`DestinationsEditor`]. The folders it lists are the
+/// writer's and are not recorded.
+struct DestinationTexts {
+    /// The "Add folder…" button, also the folder picker's title.
+    add: Setting,
+    /// The "Refresh" button.
+    refresh: Setting,
+    /// The line shown when no folder is set.
+    none: LocalizedString,
+    /// Each folder's remove button's tooltip.
+    remove: LocalizedString,
+}
+
 impl DestinationsEditor {
-    fn new(get: Get, set: Set, enabled: Signal<bool>) -> Self {
+    fn new(get: Get, set: Set, enabled: Signal<bool>, texts: DestinationTexts) -> Self {
         Self {
             get,
             set,
             enabled,
+            texts,
             epoch: Signal::new(0),
             availability: Rc::new(RefCell::new(HashMap::new())),
             last_checked: Rc::new(RefCell::new(None)),
@@ -626,7 +710,7 @@ impl Widget for DestinationsEditor {
 
         if dests.is_empty() {
             col = col.child(
-                TextWidget::new(tr!(settings_backup_dest_none()))
+                TextWidget::new(self.texts.none.clone())
                     .style(TextStyleRole::Small)
                     .color(TextRole::Secondary),
             );
@@ -655,7 +739,7 @@ impl Widget for DestinationsEditor {
                 )
                 .child(
                     IconButton::clear()
-                        .tooltip(tr!(settings_backup_dest_remove()))
+                        .tooltip(self.texts.remove.clone())
                         .enabled(self.enabled.clone())
                         .on_activate_fn(move |_c| {
                             let mut p = get();
@@ -675,7 +759,8 @@ impl Widget for DestinationsEditor {
             let get = self.get.clone();
             let set = self.set.clone();
             let epoch = self.epoch.clone();
-            Button::new(tr!(settings_backup_dest_add()))
+            let title = self.texts.add.text();
+            Button::new(self.texts.add.text())
                 .enabled(self.enabled.clone())
                 .on_activate_fn(move |c| {
                     let get = get.clone();
@@ -684,7 +769,7 @@ impl Widget for DestinationsEditor {
                     let req = crate::models::dialog_start_in(
                         c,
                         crate::models::FolderPurpose::BackupDestination,
-                        FileDialogRequest::pick_folder().title(tr!(settings_backup_dest_add())),
+                        FileDialogRequest::pick_folder().title(title.clone()),
                     );
                     let _ = c.pick_folder(req, move |res, _c| {
                         if let FileDialogResult::Folder(Some(path)) = res {
@@ -708,7 +793,7 @@ impl Widget for DestinationsEditor {
         let refresh = {
             let epoch = self.epoch.clone();
             let last_checked = self.last_checked.clone();
-            Button::new(tr!(settings_backup_dest_refresh()))
+            Button::new(self.texts.refresh.text())
                 .variant(ButtonVariant::Plain)
                 .enabled(self.enabled.clone())
                 .on_activate_fn(move |_c| {
@@ -719,7 +804,12 @@ impl Widget for DestinationsEditor {
                     e.set(e.get().wrapping_add(1));
                 })
         };
-        col = col.child(HStack::new().spacing(8.0).child(add).child(refresh));
+        col = col.child(
+            HStack::new()
+                .spacing(8.0)
+                .child(self.texts.add.control(add))
+                .child(self.texts.refresh.control(refresh)),
+        );
 
         let id = ctx.add(col);
         self.root_child = Some(id);
@@ -741,9 +831,13 @@ mod tests {
     use teksilo::core::widget_tree::WidgetTree;
 
     fn row_with(usage: Option<RootUsage>) -> DefaultLocationRow {
+        let page = PageIndex::detached(crate::settings::Pane::Backup);
         DefaultLocationRow {
             root: "/data/backups".to_string(),
             usage: Signal::new(usage),
+            reveal: page.action(tr!(settings_backup_reveal_root())),
+            measuring: tr!(settings_backup_usage_measuring()),
+            empty: tr!(settings_backup_usage_empty()),
             root_child: None,
         }
     }

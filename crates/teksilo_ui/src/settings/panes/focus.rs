@@ -10,7 +10,6 @@
 //! are disabled while the switch above them is off, and that reads clearly only on a
 //! page where nothing else is in between.
 
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{ComboBox, Segment, SegmentedControl};
 
 use crate::shared::{DimScope, DimStrength};
@@ -38,8 +37,8 @@ fn highlight_scope_label(scope: HighlightScope) -> LocalizedString {
 
 /// What each scope does, as a per-segment tooltip — the self-documenting shape the backup
 /// pane's retention control uses, and the reason the three choices need no prose beside them.
-fn highlight_scope_tip(scope: HighlightScope) -> TooltipContent {
-    let (key, text) = match scope {
+fn highlight_scope_tip(scope: HighlightScope) -> (&'static str, LocalizedString) {
+    match scope {
         HighlightScope::None => (
             "settings.highlight_scope.none",
             tr!(settings_highlight_scope_tip_none()),
@@ -52,8 +51,7 @@ fn highlight_scope_tip(scope: HighlightScope) -> TooltipContent {
             "settings.highlight_scope.paragraph",
             tr!(settings_highlight_scope_tip_paragraph()),
         ),
-    };
-    TooltipContent::new(key, text)
+    }
 }
 
 /// Display name for each unit the caret fade keeps bright.
@@ -65,8 +63,8 @@ fn dim_scope_label(scope: DimScope) -> LocalizedString {
 }
 
 /// What each unit does, as a per-segment tooltip, the shape the band's control uses.
-fn dim_scope_tip(scope: DimScope) -> TooltipContent {
-    let (key, text) = match scope {
+fn dim_scope_tip(scope: DimScope) -> (&'static str, LocalizedString) {
+    match scope {
         DimScope::Sentence => (
             "settings.dim_scope.sentence",
             tr!(settings_dim_scope_tip_sentence()),
@@ -75,8 +73,7 @@ fn dim_scope_tip(scope: DimScope) -> TooltipContent {
             "settings.dim_scope.paragraph",
             tr!(settings_dim_scope_tip_paragraph()),
         ),
-    };
-    TooltipContent::new(key, text)
+    }
 }
 
 /// Display name for each fade strength.
@@ -89,8 +86,8 @@ fn dim_strength_label(strength: DimStrength) -> LocalizedString {
 }
 
 /// What each strength looks like, as a per-segment tooltip.
-fn dim_strength_tip(strength: DimStrength) -> TooltipContent {
-    let (key, text) = match strength {
+fn dim_strength_tip(strength: DimStrength) -> (&'static str, LocalizedString) {
+    match strength {
         DimStrength::Light => (
             "settings.dim_strength.light",
             tr!(settings_dim_strength_tip_light()),
@@ -103,8 +100,7 @@ fn dim_strength_tip(strength: DimStrength) -> TooltipContent {
             "settings.dim_strength.strong",
             tr!(settings_dim_strength_tip_strong()),
         ),
-    };
-    TooltipContent::new(key, text)
+    }
 }
 
 /// Bridge the caret band's stored scope to its `SegmentedControl`'s `usize` selection:
@@ -179,11 +175,27 @@ pub(in crate::settings) fn focus_pane(
     crumbs: &Crumbs,
     vm: &SettingsViewModel,
 ) -> impl Widget {
+    // What the page holds, said before any of it is built: the controls below
+    // are made before the form that carries their labels, and each records its
+    // values and its tooltips against the setting it belongs to.
+    let page = crumbs.index(Pane::Focus);
+    let scrolling = page.group(tr!(settings_group_scrolling()));
+    let typewriter = scrolling.setting(tr!(settings_typewriter()));
+    typewriter.also(tr!(settings_also_field_typewriter()));
+    let position = scrolling.setting(tr!(settings_typewriter_position()));
+    let highlight_fade = page.group(tr!(settings_group_highlight_fade()));
+    let highlight = highlight_fade.setting(tr!(settings_highlight_scope()));
+    let dim = highlight_fade.setting(tr!(settings_dim_text()));
+    let dim_scope = highlight_fade.setting(tr!(settings_dim_scope()));
+    let dim_strength = highlight_fade.setting(tr!(settings_dim_strength()));
+
     let highlight_control = HighlightScope::all().into_iter().fold(
         SegmentedControl::indexed(bridge_highlight_scope(ctx, vm.highlight_scope())),
         |control, s| {
+            let (key, text) = highlight_scope_tip(s);
             control.segment(
-                Segment::new(highlight_scope_label(s)).rich_tooltip_content(highlight_scope_tip(s)),
+                Segment::new(highlight.choice(highlight_scope_label(s)))
+                    .rich_tooltip_content(highlight.tip(key, text)),
             )
         },
     );
@@ -191,23 +203,32 @@ pub(in crate::settings) fn focus_pane(
     let dim_scope_control = DimScope::all().into_iter().fold(
         SegmentedControl::indexed(bridge_dim_scope(ctx, vm.dim_scope())),
         |control, s| {
-            control.segment(Segment::new(dim_scope_label(s)).rich_tooltip_content(dim_scope_tip(s)))
+            let (key, text) = dim_scope_tip(s);
+            control.segment(
+                Segment::new(dim_scope.choice(dim_scope_label(s)))
+                    .rich_tooltip_content(dim_scope.tip(key, text)),
+            )
         },
     );
     let dim_strength_control = DimStrength::all().into_iter().fold(
         SegmentedControl::indexed(bridge_dim_strength(ctx, vm.dim_strength())),
         |control, s| {
+            let (key, text) = dim_strength_tip(s);
             control.segment(
-                Segment::new(dim_strength_label(s)).rich_tooltip_content(dim_strength_tip(s)),
+                Segment::new(dim_strength.choice(dim_strength_label(s)))
+                    .rich_tooltip_content(dim_strength.tip(key, text)),
             )
         },
     );
+    // A combo box keeps its items to itself until it is opened, so they are
+    // recorded here, off the same list and the same label function it is given.
+    position.choices(TypewriterAnchor::all().iter().map(typewriter_anchor_label));
 
     let form = FormLayout::new()
         .label(tr!(settings_page_focus()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_scrolling())))
+        .full_width(scrolling.header())
         // In the label column with every other field on this page, not spanning
         // both: a `full_width` row starts at the pane's own left edge while a
         // `.line` field starts at `label_col + gap`, and mixing the two gives one
@@ -215,56 +236,57 @@ pub(in crate::settings) fn focus_pane(
         // `FormLayout::line` wires `access_labelled_by` itself, so
         // `labelled_externally` only tells the toggle's own assertion so.
         .line(
-            field_label(tr!(settings_typewriter())),
-            Toggle::new(vm.typewriter())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.typewriter",
-                    tr!(settings_typewriter_tip()),
-                )),
+            typewriter.label(),
+            typewriter.control(
+                Toggle::new(vm.typewriter())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        typewriter.tip("settings.typewriter", tr!(settings_typewriter_tip())),
+                    ),
+            ),
         )
         // Where the pinned line sits. Presets rather than a percentage slider,
         // following the established convention. Disabled — not hidden — while the
         // toggle above is off, so the choice stays visible as part of what the
         // feature offers instead of appearing out of nowhere when it is enabled.
         .line(
-            field_label(tr!(settings_typewriter_position())),
-            ComboBox::from_items(
-                TypewriterAnchor::all(),
-                vm.typewriter_anchor(),
-                typewriter_anchor_label,
-            )
-            .enabled(vm.typewriter()),
+            position.label(),
+            position.control(
+                ComboBox::from_items(
+                    TypewriterAnchor::all(),
+                    vm.typewriter_anchor(),
+                    typewriter_anchor_label,
+                )
+                .enabled(vm.typewriter()),
+            ),
         )
-        .full_width(group(tr!(settings_group_highlight_fade())))
+        .full_width(highlight_fade.header())
         // How much of the text around the caret is shaded while you write. A three-way choice
         // rather than a toggle: a sentence is the unit you shape word by word, a paragraph the
         // one you shape whole, and neither subsumes the other.
-        .line(
-            field_label(tr!(settings_highlight_scope())),
-            highlight_control,
-        )
+        .line(highlight.label(), highlight.control(highlight_control))
         // The fade: everything but the text being written drawn lighter. Its own switch
         // rather than a fourth segment above, because it combines with the band (a sentence
         // band over a paragraph fade) and because F8 flips it without forgetting the unit and
         // the strength below, which stay visible but disabled while it is off, as the
         // typewriter position does.
         .line(
-            field_label(tr!(settings_dim_text())),
-            Toggle::new(vm.dim_enabled())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.dim_text",
-                    tr!(settings_dim_text_tip()),
-                )),
+            dim.label(),
+            dim.control(
+                Toggle::new(vm.dim_enabled())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        dim.tip("settings.dim_text", tr!(settings_dim_text_tip())),
+                    ),
+            ),
         )
         .line(
-            field_label(tr!(settings_dim_scope())),
-            dim_scope_control.enabled(vm.dim_enabled()),
+            dim_scope.label(),
+            dim_scope.control(dim_scope_control.enabled(vm.dim_enabled())),
         )
         .line(
-            field_label(tr!(settings_dim_strength())),
-            dim_strength_control.enabled(vm.dim_enabled()),
+            dim_strength.label(),
+            dim_strength.control(dim_strength_control.enabled(vm.dim_enabled())),
         );
 
     pane_frame(crumbs.of(Pane::Focus), form)

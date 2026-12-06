@@ -222,6 +222,63 @@ settings-check-for-updates-tip = Το πολύ μία φορά την ημέρα
 settings-title = Ρυθμίσεις
 settings-close = Κλείσιμο
 settings-search = Αναζήτηση ρυθμίσεων
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Αποτελέσματα: { $count }
+settings-search-none = Καμία ρύθμιση δεν ταιριάζει με «{ $query }».
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } από { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } από { $total }
+settings-search-results-list = Αποτελέσματα αναζήτησης
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = όνομα, αρχικά, υπογραφή, συγγραφέας σχολίου, ποιος είμαι, ψευδώνυμο
+settings-also-appearance = χρώματα, γλώσσα διεπαφής, μετάφραση, προβολή, θολό κείμενο, καθαρό κείμενο, κλιμάκωση
+settings-also-themes = χρωματικό σχήμα, παλέτα, εμφάνιση, προσαρμοσμένα χρώματα, σκούρα λειτουργία, νυχτερινή λειτουργία, dark mode
+settings-also-notifications = ειδοποιήσεις, μηνύματα, ιστορικό, νέα έκδοση, ενημέρωση, αναβάθμιση
+settings-also-tabs-views = ανοιχτές καρτέλες, όριο καρτελών, προεπιλεγμένη προβολή, ποια προβολή ανοίγει
+settings-also-typography = γραμματοσειρά, φοντ, μέγεθος γραμματοσειράς, διάστιχο, εσοχή, απόσταση παραγράφων, στοίχιση, πλήρης στοίχιση
+settings-also-page-layout = περιθώρια, μήκος γραμμής, στήλη, στενό κείμενο, φαρδύ κείμενο, πλάτος κειμένου
+settings-also-focus = γραφομηχανή, λειτουργία εστίασης, τρέχουσα γραμμή, προβολέας, θάμπωμα υπόλοιπου κειμένου
+settings-also-images-files = εικόνες, φωτογραφίες, φώτο, συνημμένα, μέγεθος εικόνας, μεγάλα αρχεία
+settings-also-margin-lane = περιθώριο, δείκτες, διάλογος, ευθύς λόγος, πλαϊνά σημάδια
+settings-also-goals = μετρητής λέξεων, αριθμός χαρακτήρων, στόχος, στατιστικά, ημερήσιος στόχος, κινέζικα, γιαπωνέζικα
+settings-also-games = πρόκληση, παιχνιδοποίηση, χωρίς backspace, χωρίς διαγραφή, σπριντ, παιχνίδια συγγραφής
+settings-also-corkboard = καρτέλες, κάρτες ευρετηρίου, πίνακας, φελλός, πίνακας φελλού
+settings-also-distraction-free = πλήρης οθόνη, λειτουργία ζεν, λειτουργία εστίασης, απόκρυψη διεπαφής, χωρίς περισπασμούς
+settings-also-spellcheck = ορθογραφία, ορθογραφικός έλεγχος, λάθη, τυπογραφικά, κόκκινη υπογράμμιση, διόρθωση, spellcheck
+settings-also-dictionaries = γλώσσες ορθογραφίας, λήψη λεξικού, hunspell, ορθογραφικό λεξικό
+settings-also-punctuation = εισαγωγικά, τυπογραφικά εισαγωγικά, απόστροφος, παύλες, αποσιωπητικά, γκιγιεμέ, ελληνικά εισαγωγικά, μη διασπώμενο κενό
+settings-also-autosave = αυτόματη αποθήκευση, autosave, διάστημα αποθήκευσης, κάθε πότε αποθηκεύει
+settings-also-backup = αντίγραφα ασφαλείας, backup, αντίγραφα, στιγμιότυπα, επαναφορά, διατήρηση, εφεδρικό
+settings-also-export = μεταγλώττιση, μορφή χειρογράφου, docx, odt, epub, pdf, στυλ εξαγωγής, εξαγωγή, αποθήκευση ως, Word
+settings-also-paratext = σελίδα τίτλου, αφιέρωση, στοιχεία έκδοσης, ευχαριστίες, εισαγωγικά στοιχεία, καταληκτικά στοιχεία, μότο
+settings-also-keymap = συντομεύσεις, πλήκτρα συντόμευσης, hotkeys, αντιστοίχιση πλήκτρων, πληκτρολόγιο, shortcuts
+settings-also-structure = κεφάλαια, μέρη, αρίθμηση κεφαλαίων, ενότητες, πίνακας περιεχομένων
+settings-also-author = ψευδώνυμο, καλλιτεχνικό όνομα, συγγραφέας του βιβλίου, συγγραφέας
+settings-also-statuses = ετικέτες, πρόχειρο, αναθεωρημένο, μετά τη διόρθωση, πρόοδος, ροή εργασίας, κατάσταση
+settings-also-tags = ετικέτες, λέξεις-κλειδιά, χαρακτήρες, ήρωες, τόποι, βίβλος της ιστορίας, tags
+settings-also-templates = πρότυπο σημείωσης, κάρτα χαρακτήρα, κενή φόρμα, υπόδειγμα
+settings-also-resources = συνημμένα, αρχεία, υλικό, έρευνα, εικόνες, έγγραφα
+settings-also-language = γλώσσα έργου, γλώσσα ορθογραφίας, δίγλωσσο, γλώσσα του βιβλίου
+settings-also-personal-dictionary = δικές μου λέξεις, λέξεις που αγνοούνται, λέξεις που έμαθε, επινοημένα ονόματα, κύρια ονόματα, εξαιρέσεις
+settings-also-text-replacements = αυτόματη διόρθωση, συντομογραφίες, snippets, επέκταση κειμένου, αντικατάσταση, μακροεντολές
+settings-also-field-theme-mode = σκούρα λειτουργία, νυχτερινή λειτουργία, φωτεινή λειτουργία, όπως το σύστημα, dark mode
+settings-also-field-text-scale = ζουμ, κλίμακα διεπαφής, μεγαλύτερο κείμενο, μικρότερο κείμενο, μεγέθυνση, DPI
+settings-also-field-interface-language = locale, μετάφραση, αλλαγή γλώσσας, γλώσσα εφαρμογής
+settings-also-field-typeface = γραμματοσειρά, φοντ, οικογένεια γραμματοσειράς, με πατούρες, τύπος γραμμάτων
+settings-also-field-text-size = μέγεθος γραμματοσειράς, ζουμ, μεγαλύτερο, μικρότερο, μέγεθος γραμμάτων
+settings-also-field-line-height = διάστιχο, διπλό διάστιχο, ύψος γραμμής, απόσταση γραμμών
+settings-also-field-typewriter = γραφομηχανή, γραμμή στο κέντρο, κεντράρισμα γραμμής
+settings-also-field-quote-style = έξυπνα εισαγωγικά, τυπογραφικά εισαγωγικά, ίσια εισαγωγικά, γκιγιεμέ, ελληνικά εισαγωγικά, στυλ εισαγωγικών
 settings-reset = Επαναφορά στις προεπιλογές
 settings-done = Τέλος
 settings-cancel = Ακύρωση
@@ -262,7 +319,6 @@ settings-page-export = Μορφές εξαγωγής
 settings-page-paratext = Δομές παρακειμένων
 settings-page-keymap = Συντομεύσεις πληκτρολογίου
 
-settings-keymap-filter = Φιλτράρισμα συντομεύσεων
 
 settings-desc-sec-appearance-behaviour = Η εμφάνιση της ίδιας της εφαρμογής, τι κάνει κατά την εκκίνηση και πώς χειρίζεται τις καρτέλες.
 settings-desc-sec-editor = Η επιφάνεια γραφής: η εμφάνισή της και τι κάνει καθώς πληκτρολογείτε.

@@ -96,6 +96,10 @@ miejsce.
   przyciski *Anuluj* i *OK*.
 - `Ctrl+,` otwiera *Ustawienia*. Na liście stron po lewej użyj strzałek, a potem naciśnij
   `Enter`, aby przejść do pierwszego ustawienia strony.
+- *Ustawienia* otwierają się z kursorem w polu *Szukaj w ustawieniach*. Wpisz słowo, a czytnik
+  ekranu powie, ile ustawień pasuje. Strzałki w górę i w dół przechodzą od wyniku do wyniku, a
+  czytnik odczytuje każdy wraz z jego miejscem. `Enter` przechodzi do ustawienia i przenosi na nie
+  fokus. `Esc` czyści wyszukiwanie, a drugi `Esc` zamyka *Ustawienia*.
 - W *Ustawieniach* listy na stronach *Znaczniki*, *Statusy*, *Szablony*, *Słownik własny* i
   *Zamiany tekstu* czytają każdy wiersz według tego, co zawiera. `F2` lub `Enter` wchodzi do
   wiersza, `Tab` przechodzi między jego polami, a `Esc` wraca do listy.

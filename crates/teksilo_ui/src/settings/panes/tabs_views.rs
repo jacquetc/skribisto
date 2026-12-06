@@ -8,7 +8,6 @@
 //! Editor Behavior page: the Editor section is the writing surface, how it looks and what
 //! it does as you type, and these two are about how the window manages what is open.
 
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{ComboBox, Segment, SegmentedControl};
 
 use crate::shared::TabLimit;
@@ -82,16 +81,15 @@ fn tab_limit_label(limit: TabLimit) -> LocalizedString {
 
 /// What each limit does, as a per-segment tooltip, the same self-documenting shape as
 /// the caret band's.
-fn tab_limit_tip(limit: TabLimit) -> TooltipContent {
-    let (key, text) = match limit {
+fn tab_limit_tip(limit: TabLimit) -> (&'static str, LocalizedString) {
+    match limit {
         TabLimit::One => ("settings.tab_limit.one", tr!(settings_tab_limit_tip_one())),
         TabLimit::Five => (
             "settings.tab_limit.five",
             tr!(settings_tab_limit_tip_five()),
         ),
         TabLimit::All => ("settings.tab_limit.all", tr!(settings_tab_limit_tip_all())),
-    };
-    TooltipContent::new(key, text)
+    }
 }
 
 /// Bridge the stored tab limit to the `SegmentedControl`'s `usize`, and return the
@@ -125,10 +123,19 @@ pub(in crate::settings) fn tabs_views_pane(
     crumbs: &Crumbs,
     vm: &SettingsViewModel,
 ) -> impl Widget {
+    let page = crumbs.index(Pane::TabsViews);
+    let tabs = page.group(tr!(settings_group_tabs()));
+    let tab_limit = tabs.setting(tr!(settings_tab_limit()));
+    let container_views = page.group(tr!(settings_group_container_views()));
+
     let tab_limit_control = TabLimit::all().into_iter().fold(
         SegmentedControl::indexed(bridge_tab_limit(ctx, vm.tab_limit())),
         |control, l| {
-            control.segment(Segment::new(tab_limit_label(l)).rich_tooltip_content(tab_limit_tip(l)))
+            let (key, text) = tab_limit_tip(l);
+            control.segment(
+                Segment::new(tab_limit.choice(tab_limit_label(l)))
+                    .rich_tooltip_content(tab_limit.tip(key, text)),
+            )
         },
     );
 
@@ -138,17 +145,26 @@ pub(in crate::settings) fn tabs_views_pane(
         .row_spacing(14.0)
         // How many tabs a pane keeps. Applied when a tab opens, never on the change
         // itself, which the hint says, since nothing visible happens on the click.
-        .full_width(group(tr!(settings_group_tabs())))
-        .line(field_label(tr!(settings_tab_limit())), tab_limit_control)
-        .full_width(hint(tr!(settings_hint_tab_limit())))
-        .full_width(group(tr!(settings_group_container_views())))
-        .full_width(hint(tr!(settings_default_view_hint())));
+        .full_width(tabs.header())
+        .line(tab_limit.label(), tab_limit.control(tab_limit_control))
+        .full_width(tab_limit.hint(tr!(settings_hint_tab_limit())))
+        .full_width(container_views.header())
+        .full_width(container_views.hint(tr!(settings_default_view_hint())));
     // One choice per type of container, each offering "Last view used" and then the
     // views that type's bar can show, taken from the list the bars are built from.
     let form = ViewSlot::ALL.into_iter().fold(form, |form, slot| {
+        let setting = container_views.setting(view_slot_label(slot));
+        // A combo box keeps its items to itself until it is opened, so they are
+        // recorded here, off the same list and label function it is given. A view
+        // kept only from a removed extension is not a fixed text and is left out.
+        setting.choices(
+            default_view_choices(slot)
+                .iter()
+                .map(|id| default_view_label(slot, id)),
+        );
         form.line(
-            field_label(view_slot_label(slot)),
-            default_view_combo(slot, vm.default_view(slot)),
+            setting.label(),
+            setting.control(default_view_combo(slot, vm.default_view(slot))),
         )
     });
 

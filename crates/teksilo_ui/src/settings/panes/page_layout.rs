@@ -12,7 +12,6 @@
 //! strip toggles) live on `panes::distraction_free`, so its quick-access popover has one
 //! body to reuse.
 
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{Segment, SegmentedControl};
 
 use crate::shared::SynopsisPlacement;
@@ -149,68 +148,80 @@ pub(in crate::settings) fn page_layout_pane(
     vm: &SettingsViewModel,
 ) -> impl Widget {
     let choice_index = bridge_synopsis_choice(ctx, vm.synopsis_pane(), vm.synopsis_placement());
+    let page = crumbs.index(Pane::PageLayout);
+    let column = page.group(tr!(settings_group_writing_column()));
+    let text_width = column.setting(tr!(settings_text_width()));
+    let preview_width = column.setting(tr!(settings_preview_width()));
+    let indent = column.setting(tr!(settings_stream_indent()));
+    let around = page.group(tr!(settings_group_around_the_text()));
+    let placement = around.setting(tr!(settings_synopsis_placement()));
+    let folded = around.setting(tr!(settings_synopsis_folded()));
+    let epigraphs = around.setting(tr!(settings_show_epigraphs()));
+
     let synopsis_control = SYNOPSIS_CHOICES.into_iter().fold(
         SegmentedControl::indexed(choice_index),
-        |control, choice| control.segment(Segment::new(synopsis_choice_label(choice))),
+        |control, choice| {
+            control.segment(Segment::new(
+                placement.choice(synopsis_choice_label(choice)),
+            ))
+        },
     );
 
     let stream_indent_control = StreamIndent::all().into_iter().fold(
         SegmentedControl::indexed(bridge_stream_indent(ctx, vm.stream_indent())),
-        |control, i| control.segment(Segment::new(stream_indent_label(i))),
+        |control, i| control.segment(Segment::new(indent.choice(stream_indent_label(i)))),
     );
 
     let form = FormLayout::new()
         .label(tr!(settings_page_page_layout()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_writing_column())))
+        .full_width(column.header())
         .line(
-            field_label(tr!(settings_text_width())),
-            slider_field(vm.column_width(), 400.0, 1200.0, 20.0, |v| {
+            text_width.label(),
+            text_width.control(slider_field(vm.column_width(), 400.0, 1200.0, 20.0, |v| {
                 crate::shared::units::pixels(v as f64)
-            }),
+            })),
         )
         .line(
-            field_label(tr!(settings_preview_width())),
-            slider_field(vm.preview_width(), 400.0, 1200.0, 20.0, |v| {
+            preview_width.label(),
+            preview_width.control(slider_field(vm.preview_width(), 400.0, 1200.0, 20.0, |v| {
                 crate::shared::units::pixels(v as f64)
-            }),
+            })),
         )
         // With the column it narrows: a level sets its rows in from the column's
         // leading edge, and the text width is what that inset is measured against.
-        .line(
-            field_label(tr!(settings_stream_indent())),
-            stream_indent_control,
-        )
-        .full_width(hint(tr!(settings_hint_stream_indent())))
-        .full_width(group(tr!(settings_group_around_the_text())))
-        .line(
-            field_label(tr!(settings_synopsis_placement())),
-            synopsis_control,
-        )
+        .line(indent.label(), indent.control(stream_indent_control))
+        .full_width(indent.hint(tr!(settings_hint_stream_indent())))
+        .full_width(around.header())
+        .line(placement.label(), placement.control(synopsis_control))
         // Only the starting state: an item the writer folded or unfolded keeps its own
         // fold. Disabled, not hidden, while there is no synopsis at all, like the
         // typewriter position on the Focus page. It still applies under *Beside*,
         // because a tab too narrow for two columns falls back to the synopsis above
         // the text.
         .line(
-            field_label(tr!(settings_synopsis_folded())),
-            Toggle::new(vm.synopsis_folded())
-                .labelled_externally()
-                .enabled(vm.synopsis_pane())
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.synopsis_folded",
-                    tr!(settings_synopsis_folded_tip()),
-                )),
+            folded.label(),
+            folded.control(
+                Toggle::new(vm.synopsis_folded())
+                    .labelled_externally()
+                    .enabled(vm.synopsis_pane())
+                    .rich_tooltip_content(folded.tip(
+                        "settings.synopsis_folded",
+                        tr!(settings_synopsis_folded_tip()),
+                    )),
+            ),
         )
         .line(
-            field_label(tr!(settings_show_epigraphs())),
-            Toggle::new(vm.show_epigraphs())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.show_epigraphs",
-                    tr!(settings_show_epigraphs_tip()),
-                )),
+            epigraphs.label(),
+            epigraphs.control(
+                Toggle::new(vm.show_epigraphs())
+                    .labelled_externally()
+                    .rich_tooltip_content(epigraphs.tip(
+                        "settings.show_epigraphs",
+                        tr!(settings_show_epigraphs_tip()),
+                    )),
+            ),
         );
 
     pane_frame(crumbs.of(Pane::PageLayout), form)

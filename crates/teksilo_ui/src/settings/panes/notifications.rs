@@ -27,7 +27,6 @@
 
 use std::rc::Rc;
 
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{Expand, NotificationArchiveModel, NotificationLog};
 
 #[allow(unused_imports)]
@@ -55,20 +54,27 @@ pub(in crate::settings) fn notifications_pane(
         ctx.effect(&enabled, move |on| vm_for_effect.forget_if_disabled(*on));
     }
 
+    // Recorded only where the row is shown: on a channel that never checks, a
+    // search hit would lead to a heading that is not there.
     let toggle_row = shows_updates.then(|| {
+        let page = crumbs.index(Pane::Notifications);
+        let updates_group = page.group(tr!(settings_group_updates()));
+        let check = updates_group.setting(tr!(settings_check_for_updates()));
         FormLayout::new()
             .label(tr!(settings_page_notifications()))
             .label_gap(16.0)
             .row_spacing(14.0)
-            .full_width(group(tr!(settings_group_updates())))
+            .full_width(updates_group.header())
             .line(
-                field_label(tr!(settings_check_for_updates())),
-                Toggle::new(vm.check_for_updates())
-                    .labelled_externally()
-                    .rich_tooltip_content(TooltipContent::new(
-                        "settings.check_for_updates",
-                        tr!(settings_check_for_updates_tip()),
-                    )),
+                check.label(),
+                check.control(
+                    Toggle::new(vm.check_for_updates())
+                        .labelled_externally()
+                        .rich_tooltip_content(check.tip(
+                            "settings.check_for_updates",
+                            tr!(settings_check_for_updates_tip()),
+                        )),
+                ),
             )
     });
 

@@ -196,6 +196,63 @@ settings-check-for-updates-tip = A Skribisto legfeljebb naponta egyszer megkérd
 settings-title = Beállítások
 settings-close = Bezárás
 settings-search = Keresés a beállításokban
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Találatok: { $count }
+settings-search-none = Nincs a következőnek megfelelő beállítás: „{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } / { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } / { $total }
+settings-search-results-list = Keresési találatok
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = név, monogram, aláírás, megjegyzés szerzője, ki vagyok én, becenév
+settings-also-appearance = színek, felület nyelve, fordítás, megjelenítés, homályos szöveg, éles szöveg, méretezés
+settings-also-themes = színséma, paletta, kinézet, egyéni színek, sötét mód, éjszakai mód, sötét téma
+settings-also-notifications = értesítések, üzenetek, előzmények, új verzió, frissítés
+settings-also-tabs-views = nyitott fülek, fülek száma, alapértelmezett nézet, melyik nézet nyílik meg
+settings-also-typography = betűtípus, betű, betűméret, sortávolság, sorköz, behúzás, bekezdések közti távolság, igazítás, sorkizárt
+settings-also-page-layout = margók, sorhossz, hasáb, keskeny szöveg, széles szöveg, szövegszélesség
+settings-also-focus = írógép, fókusz mód, aktuális sor, reflektor, a többi szöveg elhalványítása
+settings-also-images-files = képek, fotók, fényképek, mellékletek, képméret, nagy fájlok
+settings-also-margin-lane = margó, jelölők, párbeszéd, közvetlen beszéd, oldaljelek
+settings-also-goals = szószámláló, karakterszám, cél, statisztika, napi cél, kínai, japán
+settings-also-games = kihívás, játékosítás, backspace nélkül, törlés nélkül, sprint, írójátékok
+settings-also-corkboard = cédulák, kártyák, tábla, parafatábla
+settings-also-distraction-free = teljes képernyő, zen mód, fókusz mód, felület elrejtése, zavartalan
+settings-also-spellcheck = helyesírás, elütések, hibák, piros aláhúzás, korrektúra, helyesírás-ellenőrzés, spellcheck
+settings-also-dictionaries = helyesírási nyelvek, szótár letöltése, hunspell, helyesírási szótár
+settings-also-punctuation = idézőjelek, tipográfiai idézőjelek, aposztróf, gondolatjel, három pont, hármaspont, magyar idézőjel, nem törhető szóköz
+settings-also-autosave = automatikus mentés, autosave, mentési időköz, milyen gyakran mentsen
+settings-also-backup = mentés, biztonsági mentés, backup, másolatok, pillanatképek, visszaállítás, megőrzés, tartalék
+settings-also-export = fordítás, kézirat formátum, docx, odt, epub, pdf, exportálási stílus, exportálás, mentés másként, Word
+settings-also-paratext = címlap, ajánlás, impresszum, köszönetnyilvánítás, nyitó anyag, záró anyag, mottó
+settings-also-keymap = gyorsbillentyűk, billentyűkombinációk, hotkeys, billentyűkiosztás, billentyűzet, shortcuts
+settings-also-structure = fejezetek, részek, fejezetszámozás, egységek, tartalomjegyzék
+settings-also-author = írói álnév, művésznév, a könyv szerzője, író
+settings-also-statuses = címkék, vázlat, átdolgozott, korrektúra után, haladás, munkafolyamat, állapot
+settings-also-tags = címkék, kulcsszavak, szereplők, hősök, helyszínek, történet bibliája, tagek
+settings-also-templates = jegyzetsablon, karakterlap, üres űrlap, minta
+settings-also-resources = mellékletek, fájlok, anyagok, kutatás, képek, dokumentumok
+settings-also-language = projekt nyelve, helyesírási nyelv, kétnyelvű, a könyv nyelve
+settings-also-personal-dictionary = saját szavak, figyelmen kívül hagyott szavak, megtanult szavak, kitalált nevek, tulajdonnevek, kivételek
+settings-also-text-replacements = automatikus javítás, rövidítések, snippetek, szövegbővítés, helyettesítés, makrók
+settings-also-field-theme-mode = sötét mód, éjszakai mód, világos mód, rendszer szerint, mint a rendszer
+settings-also-field-text-scale = zoom, felület méretezése, nagyobb szöveg, kisebb szöveg, nagyítás, DPI
+settings-also-field-interface-language = locale, fordítás, nyelv váltása, program nyelve
+settings-also-field-typeface = betűtípus, betű, betűcsalád, talpas, font
+settings-also-field-text-size = betűméret, zoom, nagyobb, kisebb, pontméret
+settings-also-field-line-height = sortávolság, sorköz, dupla sorköz, sormagasság
+settings-also-field-typewriter = írógép, a sor középen tartása, sor középre
+settings-also-field-quote-style = okos idézőjelek, tipográfiai idézőjelek, egyenes idézőjelek, magyar idézőjel, francia idézőjel, idézőjel stílus
 settings-reset = Alapértelmezések visszaállítása
 settings-done = Kész
 settings-cancel = Mégse
@@ -234,7 +291,6 @@ settings-page-autosave = Automatikus mentés
 settings-page-export = Exportformátumok
 settings-page-paratext = Paratextus-szerkezetek
 settings-page-keymap = Billentyűkiosztás
-settings-keymap-filter = Gyorsbillentyűk szűrése
 settings-desc-sec-appearance-behaviour = Hogyan néz ki maga az alkalmazás, mit tesz induláskor, és hogyan kezeli a lapokat.
 settings-desc-sec-editor = Az íráshoz használt felület: hogyan néz ki, és mit tesz gépelés közben.
 settings-desc-sec-spelling = Helyesírás-ellenőrzés és a mögötte álló szótárak.

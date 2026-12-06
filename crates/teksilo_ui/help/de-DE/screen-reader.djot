@@ -103,6 +103,11 @@ ihre Stelle.
   bleibt im Kalender, der auch *Abbrechen* und *OK* hat.
 - `Strg+,` öffnet die *Einstellungen*. Wählen Sie in der Liste der Seiten links mit den
   Pfeilen und drücken Sie `Eingabe`, um zur ersten Einstellung der Seite zu gelangen.
+- Die *Einstellungen* öffnen sich mit dem Cursor in *Einstellungen durchsuchen*. Tippen Sie ein
+  Wort, und Ihr Screenreader sagt, wie viele Einstellungen passen. Mit den Pfeiltasten nach oben
+  und unten gehen Sie von einem Ergebnis zum nächsten; er liest jedes mit seinem Ort vor.
+  `Eingabe` geht zur Einstellung und setzt den Fokus darauf. `Esc` leert die Suche, ein zweites
+  `Esc` schließt die *Einstellungen*.
 - In den *Einstellungen* lesen die Listen der Seiten *Schlagwörter*, *Statusstufen*,
   *Vorlagen*, *Persönliches Wörterbuch* und *Textersetzungen* jede Zeile mit ihrem Inhalt
   vor. `F2` oder `Eingabe` führt in eine Zeile, `Tab` geht von Feld zu Feld, und `Esc` kehrt

@@ -97,6 +97,10 @@ de cada cartão e o seu lugar.
   também tem *Cancelar* e *OK*.
 - `Ctrl+,` abre as *Definições*. Na lista de páginas à esquerda, use as setas e prima
   `Enter` para ir à primeira definição da página.
+- As *Definições* abrem com o cursor em *Pesquisar nas definições*. Escreva uma palavra e o leitor
+  de ecrã diz quantas definições correspondem. As setas para cima e para baixo vão de um resultado
+  ao seguinte, e ele lê cada um com o sítio onde está. `Enter` vai à definição e coloca o foco
+  nela. `Esc` esvazia a pesquisa, e um segundo `Esc` fecha as *Definições*.
 - Nas *Definições*, as listas das páginas *Etiquetas*, *Estados*, *Modelos*, *Dicionário
   pessoal* e *Substituições de texto* leem cada linha pelo que contém. `F2` ou `Enter` entra
   numa linha, `Tab` passa de um campo para outro, e `Esc` volta à lista.

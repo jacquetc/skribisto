@@ -4,7 +4,6 @@
 //! Work: `<name>` ▸ Author — the writer's name for this project.
 
 use teksilo::widgets::TextInput;
-use teksilo::widgets::tooltip::TooltipContent;
 
 #[allow(unused_imports)]
 use super::super::*;
@@ -27,6 +26,8 @@ pub(in crate::settings) fn work_author_pane(
     vm: &WorkSettingsViewModel,
     crumbs: &Crumbs,
 ) -> impl Widget {
+    let page = crumbs.index(Pane::WorkAuthor);
+    let author = page.setting(tr!(settings_field_author_name()));
     let typed = Signal::new(vm.author_name().get());
 
     // Keep the field in step when the Work changes underneath it — loading another
@@ -48,21 +49,22 @@ pub(in crate::settings) fn work_author_pane(
         // name — which is why there is no non-empty guard.
         let commit = move || vm.set_author_name(sig.get());
         let on_commit = commit.clone();
-        TextInput::new(typed.clone())
-            .placeholder(tr!(settings_field_author_placeholder()))
-            .rich_tooltip_content(TooltipContent::new(
-                "settings.author_name",
-                tr!(settings_field_author_hint()),
-            ))
-            .on_submit_fn(move |_c| commit())
-            .on_commit_fn(move |_c| on_commit())
+        author.control(
+            TextInput::new(typed.clone())
+                .placeholder(author.note(tr!(settings_field_author_placeholder())))
+                .rich_tooltip_content(
+                    author.tip("settings.author_name", tr!(settings_field_author_hint())),
+                )
+                .on_submit_fn(move |_c| commit())
+                .on_commit_fn(move |_c| on_commit()),
+        )
     };
 
     let form = FormLayout::new()
         .label(tr!(settings_page_author()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .line(field_label(tr!(settings_field_author_name())), field);
+        .line(author.label(), field);
 
     pane_frame(crumbs.of(Pane::WorkAuthor), form)
 }

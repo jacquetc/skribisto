@@ -214,6 +214,63 @@ settings-check-for-updates-tip = לכל היותר פעם ביום, Skribisto ש
 settings-title = הגדרות
 settings-close = סגירה
 settings-search = חיפוש בהגדרות
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = תוצאות: { $count }
+settings-search-none = אין הגדרה שתואמת את “{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } מתוך { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } מתוך { $total }
+settings-search-results-list = תוצאות החיפוש
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = שם, ראשי תיבות, חתימה, כותב ההערה, מי אני
+settings-also-appearance = נראות, צבעים, שפת ממשק, תרגום, תצוגה, טקסט מטושטש, טקסט חד
+settings-also-themes = ערכת נושא, ערכת צבעים, פלטה, סקין, צבעים מותאמים, מצב כהה, מצב לילה, דארק מוד
+settings-also-notifications = התרעות, הודעות, היסטוריה, גרסה חדשה, שדרוג, עדכון
+settings-also-tabs-views = לשוניות פתוחות, מגבלת לשוניות, מספר לשוניות, תצוגת ברירת מחדל, איזו תצוגה נפתחת, טאבים
+settings-also-typography = גופן, פונט, גודל גופן, גודל פונט, מרווח שורות, הזחה, מרווח פסקאות, יישור, יישור לשני הצדדים
+settings-also-page-layout = שוליים, מרג'ין, אורך שורה, עמודה, טקסט צר, טקסט רחב, עימוד
+settings-also-focus = מצב מכונת כתיבה, מצב ריכוז, שורה נוכחית, זרקור, עמעום שאר הטקסט
+settings-also-images-files = תצלומים, צילומים, קבצים מצורפים, נספחים, גודל תמונה, קבצים גדולים
+settings-also-margin-lane = מרווח צדדי, סמנים, דיאלוג, דיבור, סימנים בצד
+settings-also-goals = ספירת תווים, מספר מילים, יעד, סטטיסטיקה, סיני, יפני, וורד קאונט
+settings-also-games = אתגר, גיימיפיקציה, ללא מחיקה, בלי backspace, ספרינט, ספרינט כתיבה
+settings-also-corkboard = כרטיסיות, כרטיסים, לוח, לוח הודעות, קורקבורד
+settings-also-distraction-free = מסך מלא, מצב זן, מצב ריכוז, הסתרת הממשק, בלי הסחות
+settings-also-spellcheck = איות, בדיקת איות, שגיאות כתיב, קו תחתון אדום, הגהה, תיקון
+settings-also-dictionaries = שפות איות, הורדת מילון, הוספת מילון, hunspell
+settings-also-punctuation = מירכאות מסולסלות, מירכאות חכמות, גרש, מקפים, שלוש נקודות, גרשיים, רווח קשיח
+settings-also-autosave = שמירה אוטומטית, אוטוסייב, מרווח שמירה, שמירה כל כמה זמן
+settings-also-backup = גיבוי, עותקים, תמונות מצב, שחזור, שמירת גרסאות, עותק ביטחון
+settings-also-export = הידור, קומפילציה, פורמט כתב יד, docx, odt, epub, pdf, סגנון ייצוא, הגשה, וורד, Word
+settings-also-paratext = חלקים קדמיים, חלקים אחוריים, עמוד שער, עמוד שם, הקדשה, עמוד זכויות יוצרים, תודות, הקדמה, אחרית דבר
+settings-also-keymap = קיצורי מקשים, קיצורי דרך, הוטקיז, שיוך מקשים, מקלדת
+settings-also-structure = פרקים, חלקים, מספרי פרקים, יחידות, מתאר, סדר
+settings-also-author = שם עט, כינוי, שם הסופר, כותב, סופר
+settings-also-statuses = תוויות, טיוטה, מתוקן, התקדמות, זרימת עבודה, סטטוס
+settings-also-tags = תגיות, תוויות, מילות מפתח, דמויות, מקומות, אנציקלופדיית הסיפור, עולם הסיפור
+settings-also-templates = תבניות פתקים, תבנית, דף דמות, טופס ריק
+settings-also-resources = קבצים מצורפים, קבצים, מחקר, תמונות, מסמכים, מקורות
+settings-also-language = שפת הפרויקט, שפת איות, דו לשוני, רב לשוני
+settings-also-personal-dictionary = מילים מותאמות, מילים שהתעלמו מהן, מילים שנלמדו, שמות בדויים, מילון אישי
+settings-also-text-replacements = תיקון אוטומטי, קיצורים, קטעי טקסט, הרחבת טקסט, החלפה, חיפוש והחלפה
+settings-also-field-theme-mode = מצב כהה, מצב לילה, מצב בהיר, ערכת נושא כהה, ערכת נושא בהירה, לפי המערכת, הגדרות המערכת
+settings-also-field-text-scale = זום, הגדלה, הקטנה, קנה מידה של הממשק, טקסט גדול יותר, טקסט קטן יותר
+settings-also-field-interface-language = שפת ממשק, תרגום, שינוי שפה, שפת תצוגה
+settings-also-field-typeface = גופן, פונט, משפחת גופנים, סריף, כתב
+settings-also-field-text-size = גודל גופן, גודל פונט, גודל כתב, זום, גדול יותר, קטן יותר, נקודות
+settings-also-field-line-height = מרווח שורות, גובה שורה, מרווח כפול, ריווח
+settings-also-field-typewriter = מצב מכונת כתיבה, שמירת השורה במרכז, מרכוז הסמן
+settings-also-field-quote-style = מירכאות חכמות, מירכאות מסולסלות, מירכאות ישרות, גרשיים
 settings-reset = איפוס לברירות המחדל
 settings-done = סיום
 settings-cancel = ביטול
@@ -253,7 +310,6 @@ settings-page-autosave = שמירה אוטומטית
 settings-page-export = פורמטי ייצוא
 settings-page-paratext = מבני טקסט נלווה
 settings-page-keymap = מיפוי מקשים
-settings-keymap-filter = סינון קיצורים
 
 settings-desc-sec-appearance-behaviour = איך היישום עצמו נראה, מה הוא עושה בעת ההפעלה, ואיך הוא מטפל בלשוניות.
 settings-desc-sec-editor = משטח הכתיבה: איך הוא נראה, ומה הוא עושה בזמן ההקלדה.

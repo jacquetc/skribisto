@@ -71,6 +71,10 @@ Para explorar un proyecto de muestra, abra *Ejemplos* en la barra lateral.
   otro o lo ocultan. *Ayuda ▸ Mostrar un consejo* muestra uno en cualquier momento. Para dejar
   de verlos al iniciar, desactive *Mostrar un consejo al iniciar* en *Configuración ▸ Apariencia
   y comportamiento ▸ Apariencia*.
+- Para encontrar un ajuste, escriba una palabra en *Buscar en la configuración*, arriba a la
+  izquierda de la *Configuración*. La búsqueda mira en los nombres de las páginas y en todo lo que
+  hay escrito en ellas: etiquetas, opciones y explicaciones. Elija un resultado para ir al ajuste,
+  que queda resaltado un momento.
 
 Consulte [libros, capítulos y escenas](:help-writing-model) para saber más sobre cómo
 organizar su manuscrito.

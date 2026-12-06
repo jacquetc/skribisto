@@ -34,24 +34,36 @@ use super::super::*;
 /// wrap them in were discarded on the way through, here and at eight sibling
 /// sites. See `fields::slider_field` for the note that records it once.
 pub(in crate::settings) fn user_pane(crumbs: &Crumbs, vm: &SettingsViewModel) -> impl Widget {
+    let page = crumbs.index(Pane::User);
+    let identity = page.group(tr!(settings_group_identity()));
+    let user_name = identity.setting(tr!(settings_field_user_name()));
+    let initials = identity.setting(tr!(settings_field_user_initials()));
+    // The initials placeholder is derived from the name once something is typed,
+    // so only its static form is recorded, here, against the field.
+    let no_initials_yet = initials.note(tr!(settings_field_user_initials_placeholder()));
+
     let name = TextInput::new(vm.user_name())
-        .placeholder(tr!(settings_field_user_name_placeholder()))
-        .rich_tooltip_content(TooltipContent::new(
-            "settings.user_name",
-            tr!(settings_field_user_name_hint()),
-        ));
+        .placeholder(user_name.note(tr!(settings_field_user_name_placeholder())))
+        .rich_tooltip_content(
+            user_name.tip("settings.user_name", tr!(settings_field_user_name_hint())),
+        );
 
     let form = FormLayout::new()
         .label(tr!(settings_page_user()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_identity())))
-        .line(field_label(tr!(settings_field_user_name())), name)
+        .full_width(identity.header())
+        .line(user_name.label(), user_name.control(name))
         .line(
-            field_label(tr!(settings_field_user_initials())),
-            InitialsField::new(vm.user_name(), vm.user_initials()),
+            initials.label(),
+            initials.control(InitialsField::new(
+                vm.user_name(),
+                vm.user_initials(),
+                no_initials_yet,
+                initials.note(tr!(settings_field_user_initials_hint())),
+            )),
         )
-        .full_width(hint(tr!(settings_field_user_hint())));
+        .full_width(identity.hint(tr!(settings_field_user_hint())));
 
     pane_frame(crumbs.of(Pane::User), form)
 }
@@ -81,6 +93,12 @@ pub(in crate::settings) fn user_pane(crumbs: &Crumbs, vm: &SettingsViewModel) ->
 struct InitialsField {
     user_name: Signal<String>,
     user_initials: Signal<String>,
+    /// What the field shows while the name gives no initials, recorded by the
+    /// pane like the tooltip below.
+    fallback: LocalizedString,
+    /// The tooltip sentence, recorded by the pane against the setting; `build`
+    /// only shows it.
+    tip: LocalizedString,
     root_child: Option<WidgetId>,
 }
 
@@ -90,20 +108,27 @@ struct InitialsField {
 /// letters in it, and a blank placeholder would read as a rendering fault rather
 /// than as "nothing to infer yet". The static string stands in that case, saying
 /// where the value *would* come from.
-fn ghost_initials(name: &str) -> LocalizedString {
+fn ghost_initials(name: &str, fallback: &LocalizedString) -> LocalizedString {
     let derived = skribisto_model::initials::initials_from_name(name);
     if derived.is_empty() {
-        tr!(settings_field_user_initials_placeholder())
+        fallback.clone()
     } else {
         lit!(derived)
     }
 }
 
 impl InitialsField {
-    fn new(user_name: Signal<String>, user_initials: Signal<String>) -> Self {
+    fn new(
+        user_name: Signal<String>,
+        user_initials: Signal<String>,
+        fallback: LocalizedString,
+        tip: LocalizedString,
+    ) -> Self {
         Self {
             user_name,
             user_initials,
+            fallback,
+            tip,
             root_child: None,
         }
     }
@@ -122,10 +147,10 @@ impl Widget for InitialsField {
         self.user_name.bind_to(sid, reg, BindingLevel::Rebuild);
 
         let field = TextInput::new(self.user_initials.clone())
-            .placeholder(ghost_initials(&self.user_name.get()))
+            .placeholder(ghost_initials(&self.user_name.get(), &self.fallback))
             .rich_tooltip_content(TooltipContent::new(
                 "settings.user_initials",
-                tr!(settings_field_user_initials_hint()),
+                self.tip.clone(),
             ));
         self.root_child = Some(ctx.add(field));
         self.root_child.into_iter().collect()
@@ -147,20 +172,25 @@ mod tests {
     /// The ghost text is the initials the app would actually store.
     #[test]
     fn the_ghost_text_is_what_would_be_derived() {
-        assert_eq!(ghost_initials("Mary-Jane O'Brien").resolve_now(), "MJO");
-        assert_eq!(ghost_initials("Rae Okafor").resolve_now(), "RO");
-        assert_eq!(ghost_initials("Colette").resolve_now(), "C");
+        let fallback = tr!(settings_field_user_initials_placeholder());
+        assert_eq!(
+            ghost_initials("Mary-Jane O'Brien", &fallback).resolve_now(),
+            "MJO"
+        );
+        assert_eq!(ghost_initials("Rae Okafor", &fallback).resolve_now(), "RO");
+        assert_eq!(ghost_initials("Colette", &fallback).resolve_now(), "C");
     }
 
     /// Nothing to infer yet, so the static line stands rather than a blank field
     /// that reads as broken.
     #[test]
     fn a_nameless_field_keeps_the_static_placeholder() {
-        let fallback = tr!(settings_field_user_initials_placeholder()).resolve_now();
-        assert_eq!(ghost_initials("").resolve_now(), fallback);
-        assert_eq!(ghost_initials("   ").resolve_now(), fallback);
+        let placeholder = tr!(settings_field_user_initials_placeholder());
+        let fallback = placeholder.resolve_now();
+        assert_eq!(ghost_initials("", &placeholder).resolve_now(), fallback);
+        assert_eq!(ghost_initials("   ", &placeholder).resolve_now(), fallback);
         // Digits are not letters: "1984" has no initials to take.
-        assert_eq!(ghost_initials("1984").resolve_now(), fallback);
+        assert_eq!(ghost_initials("1984", &placeholder).resolve_now(), fallback);
     }
 
     /// **The point of the widget.** A placeholder is fixed at construction, so
@@ -173,7 +203,12 @@ mod tests {
         let name = Signal::new(String::new());
         let initials = Signal::new(String::new());
         let mut tree = WidgetTree::new();
-        let id = tree.add_boxed(Box::new(InitialsField::new(name.clone(), initials.clone())));
+        let id = tree.add_boxed(Box::new(InitialsField::new(
+            name.clone(),
+            initials.clone(),
+            tr!(settings_field_user_initials_placeholder()),
+            tr!(settings_field_user_initials_hint()),
+        )));
         tree.layout(SizeProposal::exact(240.0, 40.0));
 
         let before = tree.children(id);
@@ -200,7 +235,12 @@ mod tests {
         let name = Signal::new("Mary-Jane O'Brien".to_string());
         let initials = Signal::new("MO".to_string());
         let mut tree = WidgetTree::new();
-        let id = tree.add_boxed(Box::new(InitialsField::new(name.clone(), initials.clone())));
+        let id = tree.add_boxed(Box::new(InitialsField::new(
+            name.clone(),
+            initials.clone(),
+            tr!(settings_field_user_initials_placeholder()),
+            tr!(settings_field_user_initials_hint()),
+        )));
         tree.layout(SizeProposal::exact(240.0, 40.0));
         let before = tree.children(id);
 

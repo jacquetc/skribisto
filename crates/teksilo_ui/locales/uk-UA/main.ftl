@@ -208,6 +208,63 @@ settings-check-for-updates-tip = Не частіше ніж раз на день
 settings-title = Налаштування
 settings-close = Закрити
 settings-search = Шукати в налаштуваннях
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Знайдено: { $count }
+settings-search-none = Жодне налаштування не відповідає запиту «{ $query }».
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } з { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } з { $total }
+settings-search-results-list = Результати пошуку
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = ім'я, ініціали, підпис, автор коментаря, хто я, нік
+settings-also-appearance = кольори, мова інтерфейсу, переклад, відображення, розмитий текст, чіткий текст, масштаб
+settings-also-themes = кольорова схема, палітра, оформлення, власні кольори, темний режим, нічний режим, темна тема, dark mode
+settings-also-notifications = сповіщення, повідомлення, історія, нова версія, оновлення
+settings-also-tabs-views = відкриті вкладки, ліміт вкладок, вигляд за замовчуванням, який вигляд відкривається
+settings-also-typography = шрифт, гарнітура, розмір шрифту, міжрядковий інтервал, відступ, інтервал між абзацами, вирівнювання, за шириною
+settings-also-page-layout = поля, довжина рядка, колонка, вузький текст, широкий текст, ширина тексту
+settings-also-focus = друкарська машинка, режим фокусу, поточний рядок, прожектор, затемнити решту тексту
+settings-also-images-files = картинки, фото, фотографії, вкладення, розмір зображення, великі файли
+settings-also-margin-lane = поле приміток, маркери, діалог, пряма мова, бічні позначки
+settings-also-goals = лічильник слів, кількість символів, мета, статистика, денна норма, китайська, японська
+settings-also-games = виклик, гейміфікація, без backspace, без видалення, спринт, ігри для письменників
+settings-also-corkboard = картки, стікери, дошка, коркова дошка, корк-борд
+settings-also-distraction-free = повний екран, режим дзен, режим фокусу, сховати інтерфейс, без відволікань
+settings-also-spellcheck = орфографія, помилки, друкарські помилки, червоне підкреслення, коректура, перевірка правопису, spellcheck
+settings-also-dictionaries = мови орфографії, завантажити словник, hunspell, орфографічний словник
+settings-also-punctuation = лапки, типографські лапки, ялинки, апостроф, тире, три крапки, нерозривний пробіл
+settings-also-autosave = автоматичне збереження, автозбереження, інтервал збереження, як часто зберігати
+settings-also-backup = бекап, резервні копії, копії, знімки, відновлення, зберігання, страхова копія
+settings-also-export = компіляція, формат рукопису, docx, odt, epub, pdf, стиль експорту, експортувати, зберегти як, Word, ворд
+settings-also-paratext = титульна сторінка, присвята, вихідні дані, подяки, вступні матеріали, завершальні матеріали, епіграф
+settings-also-keymap = комбінації клавіш, гарячі клавіші, хоткеї, hotkeys, призначення клавіш, клавіатура, shortcuts
+settings-also-structure = розділи, частини, нумерація розділів, одиниці, зміст
+settings-also-author = псевдонім, творче ім'я, автор книги, письменник
+settings-also-statuses = мітки, чернетка, редагування, після коректури, прогрес, робочий процес, стан
+settings-also-tags = мітки, ключові слова, персонажі, герої, місця, біблія історії, теги
+settings-also-templates = шаблон нотатки, картка персонажа, порожня форма, зразок
+settings-also-resources = вкладення, файли, матеріали, дослідження, картинки, документи
+settings-also-language = мова проєкту, мова орфографії, двомовний, мова книги
+settings-also-personal-dictionary = власні слова, ігноровані слова, вивчені слова, вигадані імена, власні назви, винятки
+settings-also-text-replacements = автозаміна, скорочення, сніпети, розгортання тексту, підстановка, макроси
+settings-also-field-theme-mode = темний режим, нічний режим, світлий режим, як у системі, dark mode
+settings-also-field-text-scale = зум, масштаб інтерфейсу, більший текст, менший текст, збільшення, DPI
+settings-also-field-interface-language = локаль, переклад, змінити мову, мова програми
+settings-also-field-typeface = шрифт, гарнітура, родина шрифтів, із засічками, font
+settings-also-field-text-size = розмір шрифту, зум, більше, менше, кегль
+settings-also-field-line-height = міжрядковий інтервал, подвійний інтервал, висота рядка
+settings-also-field-typewriter = друкарська машинка, тримати рядок по центру, центрувати рядок
+settings-also-field-quote-style = розумні лапки, типографські лапки, прямі лапки, ялинки, стиль лапок
 settings-reset = Відновити типові
 settings-done = Готово
 settings-cancel = Скасувати
@@ -246,7 +303,6 @@ settings-page-autosave = Автозбереження
 settings-page-export = Формати експорту
 settings-page-paratext = Структури паратексту
 settings-page-keymap = Розкладка скорочень
-settings-keymap-filter = Фільтрувати скорочення
 settings-desc-sec-appearance-behaviour = Як виглядає сама програма, що вона робить під час запуску і як працює з вкладками.
 settings-desc-sec-editor = Поверхня письма: як вона виглядає і що робить, поки ви друкуєте.
 settings-desc-sec-spelling = Перевірка правопису і словники, на яких вона ґрунтується.

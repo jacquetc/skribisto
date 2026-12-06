@@ -192,6 +192,63 @@ settings-check-for-updates-tip = 一日に最大一回、プロジェクトの�
 settings-title = 設定
 settings-close = 閉じる
 settings-search = 設定を検索
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }：{ $text }
+settings-search-results = 一致：{ $count } 件
+settings-search-none = 「{ $query }」に一致する設定はありません。
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }、{ $place }、{ $position } / { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }、{ $position } / { $total }
+settings-search-results-list = 検索結果
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = 名前、イニシャル、署名、サイン、コメント投稿者、自分
+settings-also-appearance = 見た目、ルック、色、カラー、ロケール、翻訳、ディスプレイ、ぼやける、文字がにじむ
+settings-also-themes = テーマ、配色、カラースキーム、パレット、スキン、ダークモード、夜間モード、ナイトモード
+settings-also-notifications = アラート、お知らせ、メッセージ、履歴、新バージョン、アップデート、更新
+settings-also-tabs-views = 開いているタブ、タブ数、タブの上限、既定のビュー、ビュー、ビューの切り替え
+settings-also-typography = フォント、書体、字体、フォントサイズ、文字サイズ、行間、行送り、インデント、字下げ、段落間隔、両端揃え、均等割付、配置
+settings-also-page-layout = マージン、余白、行の長さ、行幅、カラム、段組み、文字幅、ページ設定
+settings-also-focus = タイプライターモード、フォーカスモード、現在行、スポットライト、他の文字を暗くする、ハイライト
+settings-also-images-files = 写真、ピクチャ、イメージ、添付ファイル、添付、画像サイズ、大きなファイル、サイズ制限
+settings-also-margin-lane = ガター、マーカー、会話、セリフ、台詞、せりふ、横の印、サイドマーク
+settings-also-goals = 文字数、語数、ワードカウント、カウント、目標、ノルマ、統計、中国語、日本語、原稿用紙
+settings-also-games = チャレンジ、ゲーミフィケーション、ゲーム化、バックスペース禁止、削除禁止、スプリント、ライティングスプリント
+settings-also-corkboard = インデックスカード、カード、ボード、ピンボード、コルクボード、付箋
+settings-also-distraction-free = 全画面、フルスクリーン、禅モード、ゼンモード、フォーカスモード、UIを隠す、画面を隠す
+settings-also-spellcheck = スペルチェック、スペル、綴り、誤字、脱字、赤い下線、校正、校閲、チェッカー
+settings-also-dictionaries = スペルチェック言語、辞書をダウンロード、辞書の追加、ユーザー辞書、hunspell
+settings-also-punctuation = カーリークォート、スマートクォート、引用符、かぎ括弧、鉤括弧、約物、句読点、アポストロフィ、ダッシュ、三点リーダー、リーダー、ギュメ、改行しないスペース
+settings-also-autosave = 自動セーブ、オートセーブ、自動で保存、保存間隔、保存の頻度
+settings-also-backup = コピー、スナップショット、復元、リストア、保持期間、世代、保険
+settings-also-export = コンパイル、書き出し、出力、原稿形式、docx、odt、epub、pdf、スタイル、投稿、応募、ワード、Word
+settings-also-paratext = 前付け、後付け、タイトルページ、扉、献辞、献呈、奥付、著作権ページ、謝辞、あとがき、まえがき
+settings-also-keymap = ショートカット、ホットキー、ショートカットキー、キーバインド、キーボード、キー設定
+settings-also-structure = 章、部、パート、章番号、ユニット、見出し、アウトライン
+settings-also-author = ペンネーム、筆名、署名、バイライン、作家、書き手、作者
+settings-also-statuses = ラベル、ステータス、下書き、草稿、改訂、進捗、進行状況、ワークフロー
+settings-also-tags = タグ、ラベル、キーワード、登場人物、キャラクター、場所、設定資料、ストーリーバイブル、世界観
+settings-also-templates = ノートテンプレート、ひな形、雛形、テンプレ、キャラクターシート、キャラシ、空白フォーム
+settings-also-resources = 添付、ファイル、資料、調査、リサーチ、画像、ドキュメント
+settings-also-language = プロジェクトの言語、作品の言語、スペルチェック言語、バイリンガル、二言語、多言語
+settings-also-personal-dictionary = ユーザー辞書、単語登録、登録語、無視する単語、学習した単語、造語、固有名詞
+settings-also-text-replacements = オートコレクト、自動修正、略語、スニペット、定型文、テキスト展開、短縮入力、置換、文字列置換
+settings-also-field-theme-mode = ダークモード、ナイトモード、ライトモード、ダーク、ライト、システムに合わせる、システム設定に従う
+settings-also-field-text-scale = ズーム、拡大、縮小、拡大率、UIスケール、文字を大きく、文字を小さく、倍率
+settings-also-field-interface-language = ロケール、翻訳、言語を変更、表示言語、UI言語
+settings-also-field-typeface = フォント、書体、フォントファミリー、字体、明朝、ゴシック、セリフ
+settings-also-field-text-size = フォントサイズ、文字サイズ、文字の大きさ、ズーム、大きく、小さく、ポイント
+settings-also-field-line-height = 行間、行送り、ダブルスペース、行の高さ、行間隔
+settings-also-field-typewriter = タイプライターモード、行を中央に保つ、中央固定、カーソル中央
+settings-also-field-quote-style = スマートクォート、カーリークォート、ストレートクォート、引用符、かぎ括弧、ギュメ
 settings-reset = 初期設定に戻す
 settings-done = 完了
 settings-cancel = キャンセル
@@ -231,7 +288,6 @@ settings-page-autosave = 自動保存
 settings-page-export = エクスポート形式
 settings-page-paratext = パラテクストの構成
 settings-page-keymap = キー割り当て
-settings-keymap-filter = ショートカットを絞り込む
 
 settings-desc-sec-appearance-behaviour = アプリの外観、起動時の動作、タブの扱いを設定します。
 settings-desc-sec-editor = 執筆画面の外観と入力時の動作を設定します。

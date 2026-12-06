@@ -30,6 +30,8 @@ use teksilo::res;
 use teksilo::widgets::{Expand, Padding, Switcher, VStack};
 
 use super::nav::{Branch, Navigator, PageFocus, Pane, Root, Sec, children_of};
+use super::search::SearchIndex;
+use super::search_vm::SettingsSearchViewModel;
 use super::{Crumbs, empty_pane, pane_frame, panes, section_title, tree};
 use crate::backup::BackupSettingsViewModel;
 use crate::sessions::WorkSession;
@@ -95,6 +97,7 @@ pub(super) fn build(
     ctx: &mut BuildContext,
     session: Option<&WorkSession>,
     selected_pane: Signal<Pane>,
+    query: Signal<String>,
     vm: &SettingsViewModel,
     scale: Signal<f32>,
     games: &WritingGamesViewModel,
@@ -102,7 +105,13 @@ pub(super) fn build(
     work_vm: &Option<WorkSettingsViewModel>,
     work: &Option<SingleWork>,
     work_title: String,
-) -> (VStack, WidgetId, WidgetId, PageFocus) {
+) -> (
+    impl Widget + 'static,
+    WidgetId,
+    WidgetId,
+    PageFocus,
+    SearchIndex,
+) {
     // ── Left rail: search + category tree ───────────────────────────────
     //
     // Built *before* the pages, not after: every page's breadcrumb is derived
@@ -110,7 +119,7 @@ pub(super) fn build(
     // model, so the rail has to exist before the first page can be framed.
     let spec = Rc::new(spec);
     let focus = PageFocus::default();
-    let (tree, reveal, selection, nodes) = tree::build_tree(
+    let (tree, reveal, rail, selection, nodes) = tree::build_tree(
         ctx,
         &selected_pane,
         &spec,
@@ -129,23 +138,40 @@ pub(super) fn build(
         nodes: Rc::new(nodes),
         selected_pane: selected_pane.clone(),
         reveal,
+        rail: Some(rail),
         spec: spec.clone(),
         focus: focus.clone(),
     };
+    // Everything the search can find. It holds the pages' names now; each page
+    // adds its own texts as it is built, below.
+    let index = SearchIndex::new(&spec, &work_title);
+    let search = SettingsSearchViewModel::new(query, index.clone());
     // Added to the tree here rather than built inline, because the panel needs its
     // id: it is what the window focuses on open.
-    let search = tree::search_field(ctx, &spec, &work_title, nav.clone());
+    let search_field = tree::search_field(ctx, &search, nav.clone());
+    let (results, results_handle) = tree::search_results(&search, nav.clone());
+    // The tree while nothing is searched for, the results while something is. The
+    // tree is parked, not rebuilt: it keeps its folds and its place, and a result
+    // gone to moves its highlight meanwhile, so it is right when it comes back.
+    let showing = search
+        .query()
+        .map(|query| usize::from(!query.trim().is_empty()));
     let left = VStack::new()
         .spacing(0.0)
-        .child(Padding::symmetric(10.0, 10.0).child(search))
-        .child(Expand::vertical().child(Padding::symmetric(2.0, 6.0).child(tree)));
+        .child(Padding::symmetric(10.0, 10.0).child(search_field))
+        .child(tree::search_status(&search))
+        .child(Expand::vertical().child(
+            Padding::symmetric(2.0, 6.0).child(Switcher::new(showing).child(tree).child(results)),
+        ))
+        .on_key_preview(tree::rail_escape(&search, search_field))
+        .on_key(tree::rail_keys(&search, results_handle));
 
     // Every breadcrumb in the window, derived from that same spec rather than
     // written out per page. A page names only *itself*; where it sits, and what
     // its ancestors are called, is the tree's answer to give — which is what
     // makes "Editor › Typography › Scene" right without any page knowing it is
     // two levels down.
-    let crumbs = Crumbs::new(spec.clone(), &work_title, Some(nav.clone()));
+    let crumbs = Crumbs::new(spec.clone(), &work_title, Some(nav.clone())).indexed(index.clone());
 
     let structure_pane: Box<dyn Widget> = match &work_vm {
         Some(vm) => Box::new(panes::work_structure::work_structure_pane(ctx, vm, &crumbs)),
@@ -179,7 +205,11 @@ pub(super) fn build(
     {
         Some(vm) => Box::new(pane_frame(
             crumbs.of(Pane::Dictionaries),
-            crate::settings::panes::dictionaries::dictionaries_pane(ctx, &vm),
+            crate::settings::panes::dictionaries::dictionaries_pane(
+                ctx,
+                &vm,
+                &crumbs.index(Pane::Dictionaries),
+            ),
         )),
         None => Box::new(empty_pane(
             &crumbs,
@@ -195,7 +225,7 @@ pub(super) fn build(
     {
         Some(vm) => Box::new(pane_frame(
             crumbs.of(Pane::ExportFormats),
-            crate::settings::panes::export_styles::export_styles_pane(ctx, &vm),
+            crate::settings::panes::export_styles::export_styles_pane(ctx, &crumbs, &vm),
         )),
         None => Box::new(empty_pane(
             &crumbs,
@@ -213,7 +243,7 @@ pub(super) fn build(
     {
         Some(vm) => Box::new(pane_frame(
             crumbs.of(Pane::Paratext),
-            crate::settings::panes::paratext::paratext_pane(ctx, &vm),
+            crate::settings::panes::paratext::paratext_pane(&crumbs.index(Pane::Paratext), &vm),
         )),
         None => Box::new(empty_pane(
             &crumbs,
@@ -228,7 +258,7 @@ pub(super) fn build(
         match ctx.app_state::<crate::themes::ThemesViewModel>().cloned() {
             Some(themes) => Box::new(pane_frame(
                 crumbs.of(Pane::Themes),
-                crate::settings::panes::themes::themes_pane(ctx, &themes, vm),
+                crate::settings::panes::themes::themes_pane(ctx, &crumbs, &themes, vm),
             )),
             None => Box::new(empty_pane(
                 &crumbs,
@@ -245,7 +275,7 @@ pub(super) fn build(
     let backup_pane: Box<dyn Widget> = match &backup_vm {
         Some(vm) => Box::new(pane_frame(
             crumbs.of(Pane::Backup),
-            crate::settings::panes::backup::general_pane(ctx, vm),
+            crate::settings::panes::backup::general_pane(ctx, &crumbs.index(Pane::Backup), vm),
         )),
         None => Box::new(empty_pane(
             &crumbs,
@@ -266,6 +296,7 @@ pub(super) fn build(
                 crumbs.of(Pane::WorkBackup),
                 crate::settings::panes::backup::work_backup_pane(
                     ctx,
+                    &crumbs.index(Pane::WorkBackup),
                     vm,
                     uid,
                     path,
@@ -295,6 +326,7 @@ pub(super) fn build(
                 crumbs.of(Pane::WorkTags),
                 crate::settings::panes::work_tags::work_tags_pane(
                     ctx,
+                    &crumbs.index(Pane::WorkTags),
                     &tvm,
                     &session.note_templates,
                 ),
@@ -308,7 +340,11 @@ pub(super) fn build(
     let statuses_pane: Box<dyn Widget> = match (session.map(|s| s.statuses.clone()), &work) {
         (Some(svm), Some(w)) if w.id().is_some() => Box::new(pane_frame(
             crumbs.of(Pane::WorkStatuses),
-            crate::settings::panes::work_statuses::work_statuses_pane(ctx, &svm),
+            crate::settings::panes::work_statuses::work_statuses_pane(
+                ctx,
+                &crumbs.index(Pane::WorkStatuses),
+                &svm,
+            ),
         )),
         _ => Box::new(empty_pane(&crumbs, Pane::WorkStatuses, book_icon())),
     };
@@ -318,7 +354,11 @@ pub(super) fn build(
     let templates_pane: Box<dyn Widget> = match (session.map(|s| s.note_templates.clone()), &work) {
         (Some(nvm), Some(w)) if w.id().is_some() => Box::new(pane_frame(
             crumbs.of(Pane::WorkTemplates),
-            crate::settings::panes::work_templates::work_templates_pane(ctx, &nvm),
+            crate::settings::panes::work_templates::work_templates_pane(
+                ctx,
+                &crumbs.index(Pane::WorkTemplates),
+                &nvm,
+            ),
         )),
         _ => Box::new(empty_pane(&crumbs, Pane::WorkTemplates, book_icon())),
     };
@@ -328,7 +368,11 @@ pub(super) fn build(
     let resources_pane: Box<dyn Widget> = match (session, &work) {
         (Some(session), Some(w)) if w.id().is_some() => Box::new(pane_frame(
             crumbs.of(Pane::WorkResources),
-            crate::settings::panes::work_resources::work_resources_pane(ctx, session),
+            crate::settings::panes::work_resources::work_resources_pane(
+                ctx,
+                session,
+                &crumbs.index(Pane::WorkResources),
+            ),
         )),
         _ => Box::new(empty_pane(&crumbs, Pane::WorkResources, book_icon())),
     };
@@ -340,7 +384,11 @@ pub(super) fn build(
         match (session.map(|s| s.text_replacements.clone()), &work) {
             (Some(rvm), Some(w)) if w.id().is_some() => Box::new(pane_frame(
                 crumbs.of(Pane::WorkTextReplacements),
-                crate::settings::panes::text_replacements::text_replacements_pane(ctx, &rvm),
+                crate::settings::panes::text_replacements::text_replacements_pane(
+                    ctx,
+                    &crumbs.index(Pane::WorkTextReplacements),
+                    &rvm,
+                ),
             )),
             _ => Box::new(empty_pane(&crumbs, Pane::WorkTextReplacements, book_icon())),
         };
@@ -354,7 +402,11 @@ pub(super) fn build(
     {
         (Some(vm), Some(w)) if w.id().is_some() => Box::new(pane_frame(
             crumbs.of(Pane::WorkDictionary),
-            crate::settings::panes::user_dictionary::user_dictionary_pane(ctx, &vm),
+            crate::settings::panes::user_dictionary::user_dictionary_pane(
+                ctx,
+                &vm,
+                &crumbs.index(Pane::WorkDictionary),
+            ),
         )),
         _ => Box::new(empty_pane(&crumbs, Pane::WorkDictionary, book_icon())),
     };
@@ -525,6 +577,9 @@ pub(super) fn build(
     // page without one is measured unbounded and placed unbounded, so wrap-mode
     // text lays out on a single line and runs off the right-hand edge.
     let mut panes = panes;
+    // An extension page records what it shows as a built-in one does, through
+    // `settings_ext::page_search`, which reaches the index only while this lives.
+    let recording = crate::settings_ext::search_scope(&index);
     for page in crate::settings_ext::registered_pages() {
         let body = crate::settings_ext::build_page(page.id, ctx)
             .unwrap_or_else(|| Box::new(teksilo::widgets::Spacer::new()));
@@ -533,6 +588,7 @@ pub(super) fn build(
             Box::new(extension_pane(&crumbs, page.id, (page.label)(), body)),
         ));
     }
+    drop(recording);
     // Every parent's own page, off the same spec the tree was built from — so
     // a section added there arrives with its page already written, and a page
     // moved between sections is listed by its new parent without a second
@@ -580,10 +636,10 @@ pub(super) fn build(
     // An unknown pane resolves to slot 0, matching `Switcher`'s own out-of-range
     // behaviour: showing the first page beats showing a blank panel.
     let order: Vec<Pane> = panes.iter().map(|(p, _)| *p).collect();
-    let index = selected_pane.map(move |sel| order.iter().position(|p| p == sel).unwrap_or(0));
+    let shown = selected_pane.map(move |sel| order.iter().position(|p| p == sel).unwrap_or(0));
     let content = panes
         .into_iter()
-        .fold(Switcher::new(index), |sw, (pane, body)| {
+        .fold(Switcher::new(shown), |sw, (pane, body)| {
             sw.child(PageRoot {
                 pane,
                 focus: focus.clone(),
@@ -593,7 +649,11 @@ pub(super) fn build(
         });
     let content = ctx.add(content);
 
-    (left, content, search, focus)
+    // Every page has recorded its texts by now: a query that came through a
+    // rebuild of the window is answered from all of them.
+    search.refresh();
+
+    (left, content, search_field, focus, index)
 }
 
 /// One page of the `Switcher`, which says where it is as it is mounted, so a jump can
@@ -622,8 +682,8 @@ impl Widget for PageRoot {
         // A jump that reached this page before it existed: enter it once it is
         // mounted and laid out. Not from here: while it is being built the page is
         // not active yet, so it has no focusable descendant to enter.
-        if self.focus.mounted(self.pane, page) {
-            ctx.run_after_mount(move |c| c.request_focus_into(page));
+        if let Some(arrival) = self.focus.mounted(self.pane, page) {
+            ctx.run_after_mount(move |c| arrival.land(page, c));
         }
         self.child.into_iter().collect()
     }

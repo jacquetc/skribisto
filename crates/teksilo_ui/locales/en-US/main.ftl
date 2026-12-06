@@ -274,6 +274,63 @@ settings-check-for-updates-tip = Once a day at most, Skribisto asks the project'
 settings-title = Settings
 settings-close = Close
 settings-search = Search settings
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Matches: { $count }
+settings-search-none = No setting matches “{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } of { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } of { $total }
+settings-search-results-list = Search results
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = name, initials, signature, comment author, who am I
+settings-also-appearance = look, colors, locale, translation, display, blurry text, sharp text
+settings-also-themes = color scheme, palette, skin, custom colors, dark mode, night mode
+settings-also-notifications = alerts, messages, history, new version, upgrade
+settings-also-tabs-views = open tabs, tab limit, default view, which view opens
+settings-also-typography = font, font size, line spacing, leading, indent, paragraph spacing, justify, alignment
+settings-also-page-layout = margins, line length, column, narrow text, wide text
+settings-also-focus = typewriter mode, focus mode, current line, spotlight, dim other text
+settings-also-images-files = pictures, photos, attachments, image size, large files
+settings-also-margin-lane = gutter, markers, dialogue, speech, side marks
+settings-also-goals = word count, target, statistics, count characters, Chinese, Japanese
+settings-also-games = challenge, gamification, no backspace, no deleting, sprint
+settings-also-corkboard = index cards, cards, board, pinboard
+settings-also-distraction-free = full screen, zen mode, focus mode, hide the interface
+settings-also-spellcheck = spelling, typos, spell check, red underline, proofreading
+settings-also-dictionaries = spelling languages, download a dictionary, hunspell
+settings-also-punctuation = curly quotes, smart quotes, apostrophe, dashes, ellipsis, guillemets, non-breaking space
+settings-also-autosave = save automatically, auto-save, save interval
+settings-also-backup = backups, copies, snapshots, restore, retention, safety copy
+settings-also-export = compile, manuscript format, docx, odt, epub, pdf, export style, submission
+settings-also-paratext = front matter, back matter, title page, dedication, copyright page, acknowledgments
+settings-also-keymap = shortcuts, hotkeys, key bindings, keyboard
+settings-also-structure = chapters, parts, chapter numbers, units
+settings-also-author = pen name, byline, writer
+settings-also-statuses = labels, draft, revised, progress, workflow
+settings-also-tags = labels, keywords, characters, places, story bible
+settings-also-templates = note templates, character sheet, blank form
+settings-also-resources = attachments, files, research, pictures, documents
+settings-also-language = project language, spelling language, bilingual
+settings-also-personal-dictionary = custom words, ignored words, learned words, invented names
+settings-also-text-replacements = autocorrect, abbreviations, snippets, text expansion, shorthand
+settings-also-field-theme-mode = dark mode, night mode, light mode, follow the system
+settings-also-field-text-scale = zoom, UI scale, bigger text, smaller text, magnify
+settings-also-field-interface-language = locale, translation, change language
+settings-also-field-typeface = font, font family, serif
+settings-also-field-text-size = font size, zoom, bigger, smaller
+settings-also-field-line-height = line spacing, leading, double spacing
+settings-also-field-typewriter = typewriter mode, keep the line centered
+settings-also-field-quote-style = smart quotes, curly quotes, straight quotes, guillemets
 settings-reset = Reset to defaults
 settings-done = Done
 settings-cancel = Cancel
@@ -315,7 +372,6 @@ settings-page-export = Export Formats
 settings-page-paratext = Paratext Structures
 settings-page-keymap = Keymap
 # Filter box on the Keymap page (filters the ShortcutSettings list by name / id / category).
-settings-keymap-filter = Filter shortcuts
 
 ## Settings window: what each page is for
 # One line per page, shown under that page's link on its parent's page and,

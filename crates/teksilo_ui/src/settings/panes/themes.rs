@@ -36,8 +36,180 @@ use crate::themes::{
     Appearance, ExportFailure, ImportFailure, ImportSummary, Seed, ThemeSpec, ThemesViewModel,
 };
 
+use super::super::search::{Fallback, Group, PageIndex, RowAction, Setting};
 #[allow(unused_imports)]
 use super::super::*;
+
+/// The page's fixed texts, recorded once by [`themes_pane`] when the window
+/// opens and handed to what shows them: the list's rows, built again whenever
+/// the list changes, and the editor, built again on every selection. Neither
+/// records anything itself.
+struct Texts {
+    builtin_badge: LocalizedString,
+    /// The field that narrows the list: where a hit on what every row offers
+    /// arrives.
+    filter: Setting,
+    use_for: RowAction,
+    use_light: LocalizedString,
+    use_dark: LocalizedString,
+    use_distraction_free: LocalizedString,
+    used_light: LocalizedString,
+    used_dark: LocalizedString,
+    used_distraction_free: LocalizedString,
+    duplicate: RowAction,
+    export: RowAction,
+    delete: RowAction,
+
+    pick: LocalizedString,
+    builtin_hint: LocalizedString,
+    /// Where those two sentences are: where a hit on a field of the editor
+    /// arrives while no theme of the writer's is open in it.
+    no_editor: Fallback,
+    editor: Group,
+    name: Setting,
+    appearance: Setting,
+    light: LocalizedString,
+    dark: LocalizedString,
+    mismatch_light: LocalizedString,
+    mismatch_dark: LocalizedString,
+    colors: Group,
+    colors_hint: LocalizedString,
+    more_colors: Group,
+    /// One setting per colour, both groups.
+    seeds: Vec<(Seed, Setting)>,
+    automatic: LocalizedString,
+    automatic_tip: LocalizedString,
+    fix: LocalizedString,
+    undo: Setting,
+    undo_tip: LocalizedString,
+    preview: Group,
+    preview_interface: LocalizedString,
+    preview_distraction_free: LocalizedString,
+    preview_prose: LocalizedString,
+    preview_prose_caret: LocalizedString,
+}
+
+impl Texts {
+    /// Record every fixed text of the page that is shown by a widget built
+    /// later, in the order the page shows them.
+    fn record(page: &PageIndex) -> Self {
+        let filter = page.setting(tr!(settings_themes_filter()));
+        let use_for = filter.row_action(tr!(settings_themes_use_for()));
+        let use_light = use_for.choice(tr!(settings_themes_use_light()));
+        let use_dark = use_for.choice(tr!(settings_themes_use_dark()));
+        let use_distraction_free = use_for.choice(tr!(settings_themes_use_distraction_free()));
+        // Where a theme is in use, said on its row: about what "Use for…" did.
+        let used_light = use_for.note(tr!(settings_themes_used_light()));
+        let used_dark = use_for.note(tr!(settings_themes_used_dark()));
+        let used_distraction_free = use_for.note(tr!(settings_themes_used_distraction_free()));
+        let builtin_badge = page.note(tr!(settings_themes_builtin_badge()));
+        let duplicate = filter.row_action(tr!(settings_themes_duplicate()));
+        let export = filter.row_action(tr!(settings_themes_export()));
+        let delete = filter.row_action(tr!(settings_themes_delete()));
+
+        let pick = page.note(tr!(settings_themes_editor_pick()));
+        let builtin_hint = page.note(tr!(settings_themes_builtin_hint()));
+        let no_editor = page.fallback();
+        let editor = page.group(tr!(settings_themes_editor_group()));
+        editor.or_at(&no_editor);
+        let name = editor.setting(tr!(settings_themes_field_name()));
+        let appearance = editor.setting(tr!(settings_themes_field_appearance()));
+        let light = appearance.choice(appearance_label(Appearance::Light));
+        let dark = appearance.choice(appearance_label(Appearance::Dark));
+        // The warnings under the editor when the colours contradict the kind.
+        let mismatch_light = appearance.note(tr!(settings_themes_mismatch_light()));
+        let mismatch_dark = appearance.note(tr!(settings_themes_mismatch_dark()));
+
+        let colors = page.group(tr!(settings_themes_colors_group()));
+        colors.or_at(&no_editor);
+        let colors_hint = colors.note(tr!(settings_themes_colors_hint()));
+        let mut seeds: Vec<(Seed, Setting)> = Seed::ALL
+            .iter()
+            .filter(|s| Seed::BASIC.contains(s))
+            .map(|s| (*s, colors.setting(seed_label(*s))))
+            .collect();
+        let more_colors = page.group(tr!(settings_themes_more_colors_group()));
+        more_colors.or_at(&no_editor);
+        seeds.extend(
+            Seed::ALL
+                .iter()
+                .filter(|s| !Seed::BASIC.contains(s))
+                .map(|s| (*s, more_colors.setting(seed_label(*s)))),
+        );
+        // One Automatic button per colour, and a Fix beside each warning: said
+        // once, about the colours, and not once per row.
+        let automatic = colors.note(tr!(settings_themes_automatic()));
+        let automatic_tip = colors.note(tr!(settings_themes_automatic_tip()));
+        let fix = colors.note(tr!(settings_themes_fix()));
+        let undo = editor.action(tr!(settings_themes_undo_changes()));
+        let undo_tip = undo.note(tr!(settings_themes_undo_changes_tip()));
+
+        let preview = page.group(tr!(settings_themes_preview_group()));
+        preview.or_at(&no_editor);
+        let preview_interface = preview.note(tr!(settings_themes_preview_interface()));
+        let preview_distraction_free =
+            preview.note(tr!(settings_themes_preview_distraction_free()));
+        let preview_prose = preview.note(tr!(settings_themes_preview_prose()));
+        let preview_prose_caret = preview.note(tr!(settings_themes_preview_prose_caret()));
+
+        Self {
+            builtin_badge,
+            filter,
+            use_for,
+            use_light,
+            use_dark,
+            use_distraction_free,
+            used_light,
+            used_dark,
+            used_distraction_free,
+            duplicate,
+            export,
+            delete,
+            pick,
+            builtin_hint,
+            no_editor,
+            editor,
+            name,
+            appearance,
+            light,
+            dark,
+            mismatch_light,
+            mismatch_dark,
+            colors,
+            colors_hint,
+            more_colors,
+            seeds,
+            automatic,
+            automatic_tip,
+            fix,
+            undo,
+            undo_tip,
+            preview,
+            preview_interface,
+            preview_distraction_free,
+            preview_prose,
+            preview_prose_caret,
+        }
+    }
+
+    /// The setting of one colour.
+    fn seed(&self, seed: Seed) -> Option<&Setting> {
+        self.seeds.iter().find(|(s, _)| *s == seed).map(|(_, s)| s)
+    }
+
+    /// The name of one colour, as recorded.
+    fn seed_text(&self, seed: Seed) -> LocalizedString {
+        self.seed(seed)
+            .map_or_else(|| seed_label(seed), Setting::text)
+    }
+
+    fn appearance_text(&self, appearance: Appearance) -> LocalizedString {
+        match appearance {
+            Appearance::Light => self.light.clone(),
+            Appearance::Dark => self.dark.clone(),
+        }
+    }
+}
 
 fn import_glyph() -> IconWidget {
     IconWidget::from_svg_icon(res!("assets/icons/settings/import.svg")).icon_size(15.0)
@@ -148,9 +320,12 @@ fn ratio_text(ratio: f32) -> String {
 
 pub fn themes_pane(
     ctx: &mut BuildContext,
+    crumbs: &Crumbs,
     themes: &ThemesViewModel,
     settings: &SettingsViewModel,
 ) -> impl Widget {
+    let page = crumbs.index(Pane::Themes);
+    let texts = Rc::new(Texts::record(&page));
     let selected: Signal<Option<String>> = Signal::new(None);
     let query = Signal::new(String::new());
     let distraction_free = settings.distraction_free_theme();
@@ -188,8 +363,15 @@ pub fn themes_pane(
     let row_selected = selected.clone();
     let pick_model = model.clone();
     let pick = selected.clone();
+    let row_texts = texts.clone();
     let list = ListView::new(model, move |_i, row: &Row, _sel| {
-        Box::new(theme_row(&row_themes, &row_settings, row, &row_selected)) as Box<dyn Widget>
+        Box::new(theme_row(
+            &row_themes,
+            &row_settings,
+            row,
+            &row_selected,
+            &row_texts,
+        )) as Box<dyn Widget>
     })
     .auto_item_height(52.0)
     // A single click opens the theme below. The row's own buttons act on it
@@ -214,8 +396,11 @@ pub fn themes_pane(
 
     VStack::new()
         .spacing(10.0)
-        .child(TextWidget::new(tr!(settings_themes_description())).color(TextRole::Secondary))
-        .child(toolbar_row(themes, query))
+        .child(
+            TextWidget::new(page.note(tr!(settings_themes_description())))
+                .color(TextRole::Secondary),
+        )
+        .child(toolbar_row(themes, query, &page, &texts.filter))
         .child(
             TextWidget::new(lit!(""))
                 .text(damaged)
@@ -225,12 +410,20 @@ pub fn themes_pane(
         .child(Padding::new(8.0, 0.0, 0.0, 0.0).child(ThemeEditor {
             themes: themes.clone(),
             selected,
+            texts,
             child: None,
         }))
 }
 
 /// Filter and live count on the left; Import… and Export… pushed right.
-fn toolbar_row(themes: &ThemesViewModel, query: Signal<String>) -> impl Widget {
+fn toolbar_row(
+    themes: &ThemesViewModel,
+    query: Signal<String>,
+    page: &PageIndex,
+    filter: &Setting,
+) -> impl Widget {
+    let import_action = page.action(tr!(settings_themes_import()));
+    let export_action = page.action(tr!(settings_themes_export_all()));
     let count = {
         let themes = themes.clone();
         themes.changed_signal().map(move |_| {
@@ -239,10 +432,12 @@ fn toolbar_row(themes: &ThemesViewModel, query: Signal<String>) -> impl Widget {
     };
     let import = {
         let themes = themes.clone();
-        Button::new(tr!(settings_themes_import()))
-            .variant(ButtonVariant::Plain)
-            .icon(import_glyph(), IconLocation::Leading)
-            .on_activate_fn(move |ctx| present_import(ctx, themes.clone()))
+        import_action.control(
+            Button::new(import_action.text())
+                .variant(ButtonVariant::Plain)
+                .icon(import_glyph(), IconLocation::Leading)
+                .on_activate_fn(move |ctx| present_import(ctx, themes.clone())),
+        )
     };
     let export = {
         let themes = themes.clone();
@@ -252,13 +447,15 @@ fn toolbar_row(themes: &ThemesViewModel, query: Signal<String>) -> impl Widget {
                 .changed_signal()
                 .map(move |_| !themes.user_themes().is_empty())
         };
-        Button::new(tr!(settings_themes_export_all()))
-            .variant(ButtonVariant::Plain)
-            .icon(export_glyph(), IconLocation::Leading)
-            // Only the writer's own are exported: a shipped theme is in every
-            // copy of the app already.
-            .enabled(any)
-            .on_activate_fn(move |ctx| present_export_all(ctx, themes.clone()))
+        export_action.control(
+            Button::new(export_action.text())
+                .variant(ButtonVariant::Plain)
+                .icon(export_glyph(), IconLocation::Leading)
+                // Only the writer's own are exported: a shipped theme is in every
+                // copy of the app already.
+                .enabled(any)
+                .on_activate_fn(move |ctx| present_export_all(ctx, themes.clone())),
+        )
     };
     // The filter takes what the two buttons leave, and the count sits under
     // the row. With a fixed filter, a count and a spacer beside the buttons,
@@ -271,9 +468,11 @@ fn toolbar_row(themes: &ThemesViewModel, query: Signal<String>) -> impl Widget {
                 .spacing(10.0)
                 .child(
                     Expand::horizontal().child(
-                        SearchField::new(query)
-                            .label(tr!(settings_themes_filter()))
-                            .placeholder(tr!(settings_themes_filter())),
+                        filter.control(
+                            SearchField::new(query)
+                                .label(filter.text())
+                                .placeholder(filter.text()),
+                        ),
                     ),
                 )
                 .child(import)
@@ -301,18 +500,18 @@ fn swatch(color: Color) -> impl Widget {
 }
 
 /// Where a theme is in use, for a row's second line. Empty when nowhere.
-fn uses_line(row: &Row) -> String {
+fn uses_line(row: &Row, texts: &Texts) -> String {
     let mut uses = Vec::new();
     if row.light {
-        uses.push(tr!(settings_themes_used_light()).resolve_now());
+        uses.push(texts.used_light.resolve_now());
     }
     if row.dark {
-        uses.push(tr!(settings_themes_used_dark()).resolve_now());
+        uses.push(texts.used_dark.resolve_now());
     }
     if row.distraction_free {
-        uses.push(tr!(settings_themes_used_distraction_free()).resolve_now());
+        uses.push(texts.used_distraction_free.resolve_now());
     }
-    let kind = appearance_label(row.spec.appearance).resolve_now();
+    let kind = texts.appearance_text(row.spec.appearance).resolve_now();
     if uses.is_empty() {
         kind
     } else {
@@ -325,6 +524,7 @@ fn theme_row(
     settings: &SettingsViewModel,
     row: &Row,
     selected: &Signal<Option<String>>,
+    texts: &Texts,
 ) -> impl Widget {
     let id = row.spec.id.clone();
     let mut strip = HStack::new().spacing(2.0);
@@ -334,14 +534,14 @@ fn theme_row(
 
     let mut buttons = HStack::new().spacing(6.0);
     if row.spec.builtin {
-        buttons = buttons.child(Badge::new(tr!(settings_themes_builtin_badge())));
+        buttons = buttons.child(Badge::new(texts.builtin_badge.clone()));
     }
-    buttons = buttons.child(use_button(themes, settings, &row.spec));
+    buttons = buttons.child(use_button(themes, settings, &row.spec, texts));
     buttons = buttons.child({
         let themes = themes.clone();
         let original = row.spec.clone();
         let selected = selected.clone();
-        Button::new(tr!(settings_themes_duplicate()))
+        Button::new(texts.duplicate.text())
             .variant(ButtonVariant::Plain)
             .on_activate_fn(move |_c| {
                 let suffix = tr!(settings_themes_copy_suffix()).resolve_now();
@@ -358,14 +558,14 @@ fn theme_row(
             let themes = themes.clone();
             let id = id.clone();
             let name = row.spec.name.clone();
-            MenuItem::new(tr!(settings_themes_export()))
+            MenuItem::new(texts.export.text())
                 .on_activate_fn(move |c| present_export(c, themes.clone(), &id, &name))
         };
         let delete = {
             let themes = themes.clone();
             let id = id.clone();
             let name = row.spec.name.clone();
-            MenuItem::new(tr!(settings_themes_delete()))
+            MenuItem::new(texts.delete.text())
                 .text_role(TextRole::Error)
                 .on_activate_fn(move |c| {
                     // Asked first: a theme is twelve colours somebody chose,
@@ -398,7 +598,7 @@ fn theme_row(
         // whole page. See `binder::dock`.
         .label_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
         .subtitle_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
-        .subtitle(lit!(uses_line(row)))
+        .subtitle(lit!(uses_line(row, texts)))
         .leading_slot(strip)
         .selected(selected.map(move |s| s.as_deref() == Some(id_selected.as_str())))
         .trailing_slot(buttons)
@@ -411,6 +611,7 @@ fn use_button(
     themes: &ThemesViewModel,
     settings: &SettingsViewModel,
     spec: &ThemeSpec,
+    texts: &Texts,
 ) -> impl Widget {
     let appearance = spec.appearance;
     let interface = {
@@ -418,8 +619,8 @@ fn use_button(
         let settings = settings.clone();
         let id = spec.id.clone();
         let label = match appearance {
-            Appearance::Light => tr!(settings_themes_use_light()),
-            Appearance::Dark => tr!(settings_themes_use_dark()),
+            Appearance::Light => texts.use_light.clone(),
+            Appearance::Dark => texts.use_dark.clone(),
         };
         MenuItem::new(label).on_activate_fn(move |_c| {
             settings.set_theme_slot(&themes, appearance, &id);
@@ -442,13 +643,13 @@ fn use_button(
     let distraction_free = {
         let current = settings.distraction_free_theme();
         let id = spec.id.clone();
-        MenuItem::new(tr!(settings_themes_use_distraction_free())).on_activate_fn(move |_c| {
+        MenuItem::new(texts.use_distraction_free.clone()).on_activate_fn(move |_c| {
             if current.get() != id {
                 current.set(id.clone());
             }
         })
     };
-    PopoverButton::new(Button::new(tr!(settings_themes_use_for())).variant(ButtonVariant::Plain))
+    PopoverButton::new(Button::new(texts.use_for.text()).variant(ButtonVariant::Plain))
         .bare()
         .content(MenuList::new().item(interface).item(distraction_free))
 }
@@ -675,6 +876,7 @@ fn present_export_all(ctx: &mut EventContext, themes: ThemesViewModel) {
 struct ThemeEditor {
     themes: ThemesViewModel,
     selected: Signal<Option<String>>,
+    texts: Rc<Texts>,
     child: Option<WidgetId>,
 }
 
@@ -694,7 +896,13 @@ struct SeedField {
 }
 
 impl ThemeEditor {
-    fn colour_row(&self, ctx: &mut BuildContext, id: &str, field: &SeedField) -> WidgetId {
+    fn colour_row(
+        &self,
+        ctx: &mut BuildContext,
+        id: &str,
+        field: &SeedField,
+        setting: &Setting,
+    ) -> WidgetId {
         let seed = field.seed;
         let edit = {
             let themes = self.themes.clone();
@@ -706,7 +914,7 @@ impl ThemeEditor {
                 // show through. Everything else is a surface or text.
                 .alpha_enabled(seed.allows_alpha())
                 .swatches(teksilo::widgets::color_picker::DEFAULT_SWATCHES.to_vec())
-                .label(seed_label(seed))
+                .label(setting.text())
                 // On close: one write per choice, not one per drag of the picker.
                 .on_close(move || {
                     let Some(theme) = themes.theme(&id) else {
@@ -727,9 +935,9 @@ impl ThemeEditor {
         let automatic = {
             let themes = self.themes.clone();
             let id = id.to_string();
-            Button::new(tr!(settings_themes_automatic()))
+            Button::new(self.texts.automatic.clone())
                 .variant(ButtonVariant::Plain)
-                .tooltip(tr!(settings_themes_automatic_tip()))
+                .tooltip(self.texts.automatic_tip.clone())
                 // Disabled on a colour already worked out, so the button also
                 // says which colours the theme sets.
                 .enabled(field.is_set.clone())
@@ -737,7 +945,7 @@ impl ThemeEditor {
                     themes.set_seed(&id, seed, None);
                 })
         };
-        ctx.add(HStack::new().spacing(8.0).child(edit).child(automatic))
+        ctx.add(setting.control(HStack::new().spacing(8.0).child(edit).child(automatic)))
     }
 }
 
@@ -749,18 +957,21 @@ impl Widget for ThemeEditor {
 
         let Some(theme) = self.selected.get().and_then(|id| self.themes.theme(&id)) else {
             // Nothing picked: a hint, not an empty hole.
-            let hint =
-                TextWidget::new(tr!(settings_themes_editor_pick())).color(TextRole::Secondary);
+            let hint = self
+                .texts
+                .no_editor
+                .mark(TextWidget::new(self.texts.pick.clone()).color(TextRole::Secondary));
             self.child = Some(ctx.add(Padding::symmetric(6.0, 4.0).child(hint)));
             return self.child.into_iter().collect();
         };
         let id = theme.id.clone();
+        let texts = self.texts.clone();
         let mut column = VStack::new().spacing(12.0);
 
         if theme.builtin {
             column = column
                 .child(group(theme.display_name()))
-                .child(hint(tr!(settings_themes_builtin_hint())));
+                .child(texts.no_editor.mark(hint(texts.builtin_hint.clone())));
         } else {
             let name = Signal::new(theme.name.clone());
             let appearance = Signal::new(usize::from(theme.appearance.is_dark()));
@@ -848,45 +1059,52 @@ impl Widget for ThemeEditor {
                 let themes = self.themes.clone();
                 let opened = theme.clone();
                 let name = name.clone();
-                Button::new(tr!(settings_themes_undo_changes()))
-                    .variant(ButtonVariant::Plain)
-                    .tooltip(tr!(settings_themes_undo_changes_tip()))
-                    .enabled(changed_since_opened)
-                    .on_activate_fn(move |_c| {
-                        // The name first: its effect would otherwise write the
-                        // field's text straight back over the restored one.
-                        name.set(opened.name.clone());
-                        themes.update(&opened);
-                    })
+                texts.undo.control(
+                    Button::new(texts.undo.text())
+                        .variant(ButtonVariant::Plain)
+                        .tooltip(texts.undo_tip.clone())
+                        .enabled(changed_since_opened)
+                        .on_activate_fn(move |_c| {
+                            // The name first: its effect would otherwise write the
+                            // field's text straight back over the restored one.
+                            name.set(opened.name.clone());
+                            themes.update(&opened);
+                        }),
+                )
             };
 
             let mut form = FormLayout::new()
                 // Named, so the form emits the `Role::Form` landmark.
-                .label(tr!(settings_themes_editor_group()))
+                .label(texts.editor.text())
                 .label_gap(16.0)
                 .row_spacing(14.0)
-                .full_width(group(tr!(settings_themes_editor_group())))
+                .full_width(texts.editor.header())
+                .line(texts.name.label(), texts.name.control(TextInput::new(name)))
                 .line(
-                    field_label(tr!(settings_themes_field_name())),
-                    TextInput::new(name),
+                    texts.appearance.label(),
+                    texts.appearance.control(
+                        SegmentedControl::indexed(appearance)
+                            .segment(Segment::new(texts.light.clone()))
+                            .segment(Segment::new(texts.dark.clone())),
+                    ),
                 )
-                .line(
-                    field_label(tr!(settings_themes_field_appearance())),
-                    SegmentedControl::indexed(appearance)
-                        .segment(Segment::new(appearance_label(Appearance::Light)))
-                        .segment(Segment::new(appearance_label(Appearance::Dark))),
-                )
-                .full_width(group(tr!(settings_themes_colors_group())))
-                .full_width(hint(tr!(settings_themes_colors_hint())));
+                .full_width(texts.colors.header())
+                .full_width(hint(texts.colors_hint.clone()));
             for field in fields.iter().filter(|f| Seed::BASIC.contains(&f.seed)) {
-                let label = ctx.add(field_label(seed_label(field.seed)));
-                let row = self.colour_row(ctx, &id, field);
+                let Some(setting) = texts.seed(field.seed) else {
+                    continue;
+                };
+                let label = ctx.add(setting.label());
+                let row = self.colour_row(ctx, &id, field, setting);
                 form = form.line(label, row);
             }
-            form = form.full_width(group(tr!(settings_themes_more_colors_group())));
+            form = form.full_width(texts.more_colors.header());
             for field in fields.iter().filter(|f| !Seed::BASIC.contains(&f.seed)) {
-                let label = ctx.add(field_label(seed_label(field.seed)));
-                let row = self.colour_row(ctx, &id, field);
+                let Some(setting) = texts.seed(field.seed) else {
+                    continue;
+                };
+                let label = ctx.add(setting.label());
+                let row = self.colour_row(ctx, &id, field, setting);
                 form = form.line(label, row);
             }
             form = form.line(TextWidget::new(lit!(String::new())), undo);
@@ -897,10 +1115,11 @@ impl Widget for ThemeEditor {
             .child(ContrastNotes {
                 themes: self.themes.clone(),
                 id: id.clone(),
+                texts: texts.clone(),
                 child: None,
             })
-            .child(group(tr!(settings_themes_preview_group())))
-            .child(ThemePreview::new(self.themes.clone(), id));
+            .child(texts.preview.header())
+            .child(ThemePreview::new(self.themes.clone(), id, texts));
         self.child = Some(ctx.add(column));
         self.child.into_iter().collect()
     }
@@ -932,6 +1151,7 @@ impl Widget for ThemeEditor {
 struct ContrastNotes {
     themes: ThemesViewModel,
     id: String,
+    texts: Rc<Texts>,
     child: Option<WidgetId>,
 }
 
@@ -964,8 +1184,8 @@ impl Widget for ContrastNotes {
                 let mut line = HStack::new().spacing(8.0).child(
                     Expand::horizontal().child(
                         TextWidget::new(match theme.appearance {
-                            Appearance::Light => tr!(settings_themes_mismatch_light()),
-                            Appearance::Dark => tr!(settings_themes_mismatch_dark()),
+                            Appearance::Light => self.texts.mismatch_light.clone(),
+                            Appearance::Dark => self.texts.mismatch_dark.clone(),
                         })
                         .color(TextRole::Warning)
                         .overflow(TextOverflow::Wrap),
@@ -975,7 +1195,7 @@ impl Widget for ContrastNotes {
                     let themes = self.themes.clone();
                     let id = self.id.clone();
                     line = line.child(
-                        Button::new(tr!(settings_themes_fix()))
+                        Button::new(self.texts.fix.clone())
                             .variant(ButtonVariant::Plain)
                             .on_activate_fn(move |_c| {
                                 themes.set_appearance(&id, other);
@@ -1003,7 +1223,7 @@ impl Widget for ContrastNotes {
                     let id = self.id.clone();
                     let seed = check.pair.seed();
                     line = line.child(
-                        Button::new(tr!(settings_themes_fix()))
+                        Button::new(self.texts.fix.clone())
                             .variant(ButtonVariant::Plain)
                             .tooltip(tr!(settings_themes_fix_tip(
                                 color = seed_label(seed).resolve_now()
@@ -1056,16 +1276,18 @@ impl Widget for ContrastNotes {
 struct ThemePreview {
     themes: ThemesViewModel,
     id: String,
+    texts: Rc<Texts>,
     /// 0: the interface. 1: distraction-free mode.
     surface: Signal<usize>,
     child: Option<WidgetId>,
 }
 
 impl ThemePreview {
-    fn new(themes: ThemesViewModel, id: String) -> Self {
+    fn new(themes: ThemesViewModel, id: String, texts: Rc<Texts>) -> Self {
         Self {
             themes,
             id,
+            texts,
             surface: Signal::new(0),
             child: None,
         }
@@ -1085,7 +1307,7 @@ fn sample(text: LocalizedString, color: Color) -> TextWidget {
 }
 
 /// The page with three lines on it, the middle one on the caret highlight.
-fn preview_page(c: &ColorTokens) -> impl Widget + use<> {
+fn preview_page(c: &ColorTokens, texts: &Texts) -> impl Widget + use<> {
     Panel::new()
         .background(c.editor_bg)
         .corner_radius(4.0)
@@ -1093,24 +1315,21 @@ fn preview_page(c: &ColorTokens) -> impl Widget + use<> {
         .child(
             VStack::new()
                 .spacing(4.0)
-                .child(sample(tr!(settings_themes_preview_prose()), c.editor_fg))
+                .child(sample(texts.preview_prose.clone(), c.editor_fg))
                 .child(
                     Panel::new()
                         .background(c.editor_current_line_bg)
                         .corner_radius(2.0)
                         .padding(0.0)
-                        .child(sample(
-                            tr!(settings_themes_preview_prose_caret()),
-                            c.editor_fg,
-                        )),
+                        .child(sample(texts.preview_prose_caret.clone(), c.editor_fg)),
                 )
-                .child(sample(tr!(settings_themes_color_link()), c.text_link)),
+                .child(sample(texts.seed_text(Seed::Link), c.text_link)),
         )
 }
 
 /// A panel beside the page: text, secondary text, a field, a filled button and
 /// an error, each on the surface it is read on in the app.
-fn preview_panel(c: &ColorTokens) -> impl Widget + use<> {
+fn preview_panel(c: &ColorTokens, texts: &Texts) -> impl Widget + use<> {
     Panel::new()
         .background(c.surface_raised)
         .border_color(c.border)
@@ -1120,9 +1339,9 @@ fn preview_panel(c: &ColorTokens) -> impl Widget + use<> {
         .child(
             VStack::new()
                 .spacing(6.0)
-                .child(sample(tr!(settings_themes_color_panels()), c.text_primary))
+                .child(sample(texts.seed_text(Seed::Panels), c.text_primary))
                 .child(sample(
-                    tr!(settings_themes_color_secondary_text()),
+                    texts.seed_text(Seed::SecondaryText),
                     c.text_secondary,
                 ))
                 .child(
@@ -1132,19 +1351,16 @@ fn preview_panel(c: &ColorTokens) -> impl Widget + use<> {
                         .border_width(1.0)
                         .corner_radius(4.0)
                         .padding(6.0)
-                        .child(sample(tr!(settings_themes_color_fields()), c.text_primary)),
+                        .child(sample(texts.seed_text(Seed::Fields), c.text_primary)),
                 )
                 .child(
                     Panel::new()
                         .background(c.accent)
                         .corner_radius(4.0)
                         .padding(6.0)
-                        .child(sample(
-                            tr!(settings_themes_color_accent()),
-                            c.text_on_accent,
-                        )),
+                        .child(sample(texts.seed_text(Seed::Accent), c.text_on_accent)),
                 )
-                .child(sample(tr!(settings_themes_color_error()), c.text_error)),
+                .child(sample(texts.seed_text(Seed::Error), c.text_error)),
         )
 }
 
@@ -1160,10 +1376,8 @@ impl Widget for ThemePreview {
             .bind_to(self_id, ctx.binding_registry(), BindingLevel::Rebuild);
 
         let switch = SegmentedControl::indexed(self.surface.clone())
-            .segment(Segment::new(tr!(settings_themes_preview_interface())))
-            .segment(Segment::new(
-                tr!(settings_themes_preview_distraction_free()),
-            ));
+            .segment(Segment::new(self.texts.preview_interface.clone()))
+            .segment(Segment::new(self.texts.preview_distraction_free.clone()));
         let mut column = VStack::new()
             .spacing(8.0)
             .child(HStack::new().child(switch).child(Spacer::new()));
@@ -1181,11 +1395,11 @@ impl Widget for ThemePreview {
                         .child(
                             VStack::new()
                                 .spacing(8.0)
-                                .child(preview_page(&c))
+                                .child(preview_page(&c, &self.texts))
                                 // The strip under the page: the item's name
                                 // and the readouts, in the secondary text.
                                 .child(sample(
-                                    tr!(settings_themes_color_secondary_text()),
+                                    self.texts.seed_text(Seed::SecondaryText),
                                     c.text_secondary,
                                 )),
                         ),
@@ -1202,12 +1416,15 @@ impl Widget for ThemePreview {
                         .child(
                             VStack::new()
                                 .spacing(8.0)
-                                .child(sample(tr!(settings_themes_color_text()), c.text_primary))
+                                .child(sample(self.texts.seed_text(Seed::Text), c.text_primary))
                                 .child(
                                     HStack::new()
                                         .spacing(10.0)
-                                        .child(preview_panel(c))
-                                        .child(Expand::horizontal().child(preview_page(c))),
+                                        .child(preview_panel(c, &self.texts))
+                                        .child(
+                                            Expand::horizontal()
+                                                .child(preview_page(c, &self.texts)),
+                                        ),
                                 ),
                         ),
                 )
@@ -1252,7 +1469,8 @@ mod tests {
     }
     impl Widget for PaneHost {
         fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
-            let pane = themes_pane(ctx, &self.themes, &self.settings);
+            let crumbs = Crumbs::new(Rc::new(Vec::new()), "", None);
+            let pane = themes_pane(ctx, &crumbs, &self.themes, &self.settings);
             let id = ctx.add(pane);
             self.root = Some(id);
             vec![id]
@@ -1284,6 +1502,7 @@ mod tests {
             let id = ctx.add(ThemeEditor {
                 themes: self.themes.clone(),
                 selected: self.selected.clone(),
+                texts: Rc::new(Texts::record(&PageIndex::detached(Pane::Themes))),
                 child: None,
             });
             self.root = Some(id);

@@ -19,11 +19,13 @@ pub(in crate::settings) fn work_language_pane(
     // `full_width(widget)` **deferred insertion**, which parents it to the FormLayout —
     // parenting it to this build context instead orphans it into an arena root that the
     // layout pass then places at the window origin with the full window size.
+    let page = crumbs.index(Pane::WorkLanguage);
+    let language = page.group(tr!(settings_field_dict_language()));
     let base = FormLayout::new()
         .label(tr!(settings_page_language()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_field_dict_language())));
+        .full_width(language.header());
     // `open_docs` is the OPENING WINDOW's own `WorkSession::open_docs`, threaded in by
     // `SettingsPanel::build` — never `ctx.app_state::<OpenDocsStore>()`, which would
     // silently resolve to whichever Work's session registered it first. `SpellcheckService`
@@ -35,6 +37,9 @@ pub(in crate::settings) fn work_language_pane(
         Some(open_docs),
     ) {
         (Some(spell), Some(open_docs)) => {
+            // The field's "+" button says this in its tooltip, and builds it
+            // each time it rebuilds itself: recorded here, once.
+            language.note(tr!(lang_pill_add()));
             let value = vm.dict_language();
             let set: crate::spellcheck::language_pill_field::SetLanguages = {
                 let vm = vm.clone();
@@ -47,7 +52,7 @@ pub(in crate::settings) fn work_language_pane(
                 ),
             )
         }
-        _ => base.full_width(TextWidget::new(tr!(settings_field_dict_language()))),
+        _ => base.full_width(TextWidget::new(language.text())),
     };
 
     pane_frame(crumbs.of(Pane::WorkLanguage), form)

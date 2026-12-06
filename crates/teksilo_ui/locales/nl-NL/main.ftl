@@ -210,6 +210,63 @@ settings-check-for-updates-tip = Eenmaal per dag vraagt Skribisto aan de website
 settings-title = Instellingen
 settings-close = Sluiten
 settings-search = Instellingen doorzoeken
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Resultaten: { $count }
+settings-search-none = Geen instelling komt overeen met “{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } van { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } van { $total }
+settings-search-results-list = Zoekresultaten
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = naam, initialen, handtekening, auteur van opmerkingen, wie ben ik
+settings-also-appearance = uiterlijk, kleuren, taal, vertaling, weergave, wazige tekst, scherpe tekst
+settings-also-themes = kleurenschema, palet, skin, eigen kleuren, donkere modus, nachtmodus, dark mode
+settings-also-notifications = meldingen, berichten, geschiedenis, nieuwe versie, update
+settings-also-tabs-views = open tabbladen, tabbladlimiet, standaardweergave, welke weergave opent
+settings-also-typography = lettertype, lettergrootte, regelafstand, regelhoogte, inspringen, alinea-afstand, uitvullen, uitlijning
+settings-also-page-layout = marges, regellengte, kolom, smalle tekst, brede tekst, tekstbreedte
+settings-also-focus = typemachinemodus, focusmodus, huidige regel, spotlight, andere tekst dimmen
+settings-also-images-files = foto's, bijlagen, afbeeldingsgrootte, grote bestanden, plaatjes
+settings-also-margin-lane = marge, markeringen, dialoog, gesproken tekst, zijmarkeringen
+settings-also-goals = aantal woorden, doel, statistieken, tekens tellen, Chinees, Japans, woordenteller
+settings-also-games = uitdaging, spelelement, geen backspace, niet wissen, sprint, schrijfsprint
+settings-also-corkboard = indexkaarten, kaarten, prikbord, kaartenbord
+settings-also-distraction-free = volledig scherm, zenmodus, focusmodus, interface verbergen, afleidingsvrij
+settings-also-spellcheck = spelling, typefouten, spellingcontrole, rode golflijn, nakijken, taalcontrole
+settings-also-dictionaries = spellingtalen, woordenboek downloaden, hunspell, taalpakket
+settings-also-punctuation = slimme aanhalingstekens, gekrulde aanhalingstekens, apostrof, streepjes, gedachtestreepje, weglatingstekens, guillemets, harde spatie
+settings-also-autosave = automatisch opslaan, autosave, opslaginterval, tussentijds opslaan
+settings-also-backup = back-ups, kopieën, snapshots, herstellen, bewaartermijn, veiligheidskopie
+settings-also-export = compileren, manuscriptformaat, docx, odt, epub, pdf, exportstijl, inzending, uitvoer
+settings-also-paratext = voorwerk, titelpagina, opdracht, colofon, dankwoord, nawerk, voor- en nawerk
+settings-also-keymap = sneltoetsen, shortcuts, hotkeys, toetsencombinaties, toetsenbord
+settings-also-structure = hoofdstukken, delen, hoofdstuknummers, eenheden, indeling
+settings-also-author = pseudoniem, schrijversnaam, schrijver, auteursnaam
+settings-also-statuses = labels, concept, herzien, voortgang, werkstroom, fasen
+settings-also-tags = labels, trefwoorden, personages, plaatsen, verhaalbijbel, tags
+settings-also-templates = notitiesjablonen, personagekaart, leeg formulier, sjabloon
+settings-also-resources = bijlagen, bestanden, onderzoek, afbeeldingen, documenten
+settings-also-language = projecttaal, spellingtaal, tweetalig, taal van het project
+settings-also-personal-dictionary = eigen woorden, genegeerde woorden, geleerde woorden, verzonnen namen, gebruikerswoordenboek
+settings-also-text-replacements = autocorrectie, afkortingen, tekstfragmenten, tekstuitbreiding, steno, automatische tekst
+settings-also-field-theme-mode = donkere modus, nachtmodus, lichte modus, systeem volgen, dark mode
+settings-also-field-text-scale = zoom, schaal, grotere tekst, kleinere tekst, vergroten, interfaceschaal
+settings-also-field-interface-language = locale, vertaling, taal wijzigen, taal van de interface
+settings-also-field-typeface = lettertype, lettertypefamilie, schreef, lettertype wijzigen
+settings-also-field-text-size = lettergrootte, zoom, groter, kleiner, tekstgrootte
+settings-also-field-line-height = regelafstand, regelhoogte, dubbele regelafstand
+settings-also-field-typewriter = typemachinemodus, regel gecentreerd houden, midden scrollen
+settings-also-field-quote-style = slimme aanhalingstekens, gekrulde aanhalingstekens, rechte aanhalingstekens, guillemets
 settings-reset = Standaardwaarden herstellen
 settings-done = Gereed
 settings-cancel = Annuleren
@@ -249,7 +306,6 @@ settings-page-autosave = Automatisch opslaan
 settings-page-export = Exportformaten
 settings-page-paratext = Paratekststructuren
 settings-page-keymap = Sneltoetsen
-settings-keymap-filter = Sneltoetsen filteren
 
 settings-desc-sec-appearance-behaviour = Hoe de toepassing er zelf uitziet, wat ze doet bij het opstarten en hoe ze met tabbladen omgaat.
 settings-desc-sec-editor = Het schrijfvlak: hoe het eruitziet en wat het doet terwijl u typt.

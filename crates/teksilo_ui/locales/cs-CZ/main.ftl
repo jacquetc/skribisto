@@ -216,6 +216,63 @@ settings-check-for-updates-tip = Nejvýše jednou denně se Skribisto zeptá web
 settings-title = Nastavení
 settings-close = Zavřít
 settings-search = Hledat v nastavení
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Nalezeno: { $count }
+settings-search-none = Hledání „{ $query }“ neodpovídá žádné nastavení.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } z { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } z { $total }
+settings-search-results-list = Výsledky hledání
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = jméno, iniciály, podpis, autor komentáře, kdo jsem, přezdívka
+settings-also-appearance = barvy, jazyk rozhraní, překlad, zobrazení, rozmazaný text, ostrý text, měřítko
+settings-also-themes = barevné schéma, paleta, vzhled, vlastní barvy, tmavý režim, noční režim, tmavé téma
+settings-also-notifications = upozornění, zprávy, historie, nová verze, aktualizace, oznámení
+settings-also-tabs-views = otevřené karty, záložky, limit karet, výchozí zobrazení, jaký pohled se otevře
+settings-also-typography = písmo, font, velikost písma, řádkování, mezery mezi řádky, odsazení, mezery mezi odstavci, zarovnání, do bloku
+settings-also-page-layout = okraje, délka řádku, sloupec, úzký text, široký text, šířka textu
+settings-also-focus = psací stroj, režim soustředění, aktuální řádek, reflektor, ztlumit zbytek textu
+settings-also-images-files = obrázky, fotky, fotografie, přílohy, velikost obrázku, velké soubory
+settings-also-margin-lane = okraj, značky, dialog, přímá řeč, postranní značky
+settings-also-goals = počítadlo slov, počet znaků, cíl, statistiky, denní cíl, čínština, japonština
+settings-also-games = výzva, gamifikace, bez backspace, bez mazání, sprint, spisovatelské hry
+settings-also-corkboard = kartičky, lístky, nástěnka, tabule, korková nástěnka
+settings-also-distraction-free = celá obrazovka, režim zen, režim soustředění, skrýt rozhraní, bez rušení
+settings-also-spellcheck = pravopis, překlepy, chyby, červené podtržení, korektura, kontrola pravopisu, spellcheck
+settings-also-dictionaries = jazyky pravopisu, stáhnout slovník, hunspell, pravopisný slovník
+settings-also-punctuation = uvozovky, typografické uvozovky, apostrof, pomlčky, tři tečky, výpustka, české uvozovky, pevná mezera
+settings-also-autosave = ukládat automaticky, autosave, interval ukládání, jak často ukládat
+settings-also-backup = záloha, zálohy, backup, kopie, snímky, obnovení, uchování, bezpečnostní kopie
+settings-also-export = kompilace, formát rukopisu, docx, odt, epub, pdf, styl exportu, exportovat, uložit jako, Word
+settings-also-paratext = titulní strana, věnování, tiráž, poděkování, úvodní část, závěrečná část, motto
+settings-also-keymap = zkratky, klávesové zkratky, hotkeys, přiřazení kláves, klávesnice, shortcuts
+settings-also-structure = kapitoly, části, číslování kapitol, jednotky, obsah
+settings-also-author = pseudonym, umělecké jméno, autor knihy, spisovatel
+settings-also-statuses = štítky, koncept, přepracováno, po korektuře, pokrok, postup práce, stav
+settings-also-tags = štítky, klíčová slova, postavy, hrdinové, místa, bible příběhu, hesla
+settings-also-templates = šablona poznámky, karta postavy, prázdný formulář, vzor
+settings-also-resources = přílohy, soubory, materiály, rešerše, obrázky, dokumenty
+settings-also-language = jazyk projektu, jazyk pravopisu, dvojjazyčný, jazyk knihy
+settings-also-personal-dictionary = vlastní slova, ignorovaná slova, naučená slova, vymyšlená jména, vlastní jména, výjimky
+settings-also-text-replacements = autokorekce, zkratky, snippety, rozbalování textu, nahrazení, makra
+settings-also-field-theme-mode = tmavý režim, noční režim, světlý režim, podle systému, jako v systému
+settings-also-field-text-scale = zoom, měřítko rozhraní, větší text, menší text, zvětšení, DPI
+settings-also-field-interface-language = locale, překlad, změnit jazyk, jazyk programu
+settings-also-field-typeface = písmo, font, rodina písma, patkové, typ písma
+settings-also-field-text-size = velikost písma, zoom, větší, menší, velikost znaků
+settings-also-field-line-height = řádkování, mezery mezi řádky, dvojité řádkování, výška řádku
+settings-also-field-typewriter = psací stroj, držet řádek uprostřed, vycentrovat řádek
+settings-also-field-quote-style = chytré uvozovky, typografické uvozovky, rovné uvozovky, české uvozovky, francouzské uvozovky, styl uvozovek
 settings-reset = Obnovit výchozí
 settings-done = Hotovo
 settings-cancel = Zrušit
@@ -255,7 +312,6 @@ settings-page-autosave = Automatické ukládání
 settings-page-export = Exportní formáty
 settings-page-paratext = Struktury paratextů
 settings-page-keymap = Klávesové zkratky
-settings-keymap-filter = Filtrovat zkratky
 
 settings-desc-sec-appearance-behaviour = Jak vypadá samotná aplikace, co dělá při spuštění a jak zachází s kartami.
 settings-desc-sec-editor = Psací plocha: jak vypadá a co dělá při psaní.

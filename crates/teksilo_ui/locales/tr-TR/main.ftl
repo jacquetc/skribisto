@@ -209,6 +209,63 @@ settings-check-for-updates-tip = Skribisto günde en fazla bir kez, projenin web
 settings-title = Ayarlar
 settings-close = Kapat
 settings-search = Ayarlarda ara
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Sonuç: { $count }
+settings-search-none = “{ $query }” ile eşleşen ayar yok.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } / { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } / { $total }
+settings-search-results-list = Arama sonuçları
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = ad, isim, baş harfler, imza, yorum yazarı, ben kimim
+settings-also-appearance = görünüm, renkler, yerel ayar, dil, çeviri, ekran, bulanık yazı, net yazı
+settings-also-themes = renk şeması, palet, kaplama, özel renkler, karanlık mod, koyu mod, gece modu
+settings-also-notifications = uyarılar, mesajlar, geçmiş, yeni sürüm, güncelleme, yükseltme
+settings-also-tabs-views = açık sekmeler, sekme sınırı, sekme sayısı, varsayılan görünüm, hangi görünüm açılır
+settings-also-typography = yazı tipi, font, yazı boyutu, punto, satır aralığı, girinti, paragraf aralığı, iki yana yaslama, hizalama
+settings-also-page-layout = kenar boşlukları, marjlar, satır uzunluğu, sütun, dar metin, geniş metin, sayfa yapısı
+settings-also-focus = daktilo modu, odak modu, geçerli satır, spot ışığı, diğer metni soluklaştır
+settings-also-images-files = fotoğraflar, görseller, ekler, dosya ekleri, resim boyutu, büyük dosyalar
+settings-also-margin-lane = oluk, işaretler, diyalog, konuşma, yan işaretler, kenar işaretleri
+settings-also-goals = kelime sayısı, sözcük sayısı, hedef, istatistik, karakter say, Çince, Japonca
+settings-also-games = meydan okuma, oyunlaştırma, geri silme yok, silmeme, sprint, yazma koşusu
+settings-also-corkboard = dizin kartları, fişler, kartlar, pano, not kartları
+settings-also-distraction-free = tam ekran, zen modu, odak modu, arayüzü gizle, dikkat dağıtıcıları gizle
+settings-also-spellcheck = yazım denetimi, yazım, yazım hataları, imla, imla denetimi, kırmızı alt çizgi, düzeltme, redaksiyon
+settings-also-dictionaries = yazım dilleri, sözlük indir, sözlük ekle, hunspell
+settings-also-punctuation = kıvrık tırnak, akıllı tırnak, tırnak işaretleri, kesme işareti, tireler, üç nokta, gomalar, bölünmeyen boşluk
+settings-also-autosave = kendiliğinden kaydet, otomatik kayıt, kayıt aralığı, kaydetme sıklığı
+settings-also-backup = yedek, kopyalar, anlık görüntüler, geri yükle, geri yükleme, saklama süresi, güvenlik kopyası
+settings-also-export = derleme, derle, el yazması biçimi, docx, odt, epub, pdf, dışa aktarma stili, gönderim, Word
+settings-also-paratext = ön sayfalar, arka sayfalar, kapak sayfası, başlık sayfası, ithaf, telif sayfası, teşekkürler, önsöz, sonsöz
+settings-also-keymap = kısayollar, kısayol tuşları, tuş atamaları, klavye, tuş bağlamaları
+settings-also-structure = bölümler, kısımlar, bölüm numaraları, birimler, ana hatlar, bölüm numaralandırma
+settings-also-author = takma ad, mahlas, yazar adı, kimlik, yazan
+settings-also-statuses = etiketler, taslak, gözden geçirilmiş, ilerleme, durum, iş akışı
+settings-also-tags = etiketler, anahtar kelimeler, karakterler, yerler, hikâye kutsalı, hikaye dünyası
+settings-also-templates = not şablonları, şablon, karakter kartı, karakter sayfası, boş form
+settings-also-resources = ekler, dosyalar, araştırma, resimler, belgeler, kaynaklar
+settings-also-language = proje dili, yazım dili, iki dilli, çift dilli, çok dilli
+settings-also-personal-dictionary = özel sözcükler, yok sayılan sözcükler, öğrenilen sözcükler, uydurma isimler, kişisel sözlük
+settings-also-text-replacements = otomatik düzeltme, kısaltmalar, parçacıklar, metin genişletme, kısayol yazımı, değiştir, bul ve değiştir
+settings-also-field-theme-mode = karanlık mod, gece modu, aydınlık mod, açık mod, koyu tema, açık tema, sistemi izle, sisteme uy
+settings-also-field-text-scale = yakınlaştırma, zoom, arayüz ölçeği, büyük yazı, küçük yazı, büyüt, küçült
+settings-also-field-interface-language = yerel ayar, çeviri, dili değiştir, arayüz dili, görüntüleme dili
+settings-also-field-typeface = font, yazı tipi ailesi, yazı karakteri, serif, tırnaklı
+settings-also-field-text-size = yazı boyutu, punto, font boyutu, yakınlaştırma, büyüt, küçült
+settings-also-field-line-height = satır aralığı, satır yüksekliği, çift aralık, interlin
+settings-also-field-typewriter = daktilo modu, satırı ortada tut, imleci ortala
+settings-also-field-quote-style = akıllı tırnak, kıvrık tırnak, düz tırnak, gomalar, tırnak işaretleri
 settings-reset = Varsayılanlara sıfırla
 settings-done = Bitti
 settings-cancel = İptal
@@ -248,7 +305,6 @@ settings-page-autosave = Otomatik kaydetme
 settings-page-export = Dışa aktarma biçimleri
 settings-page-paratext = Yan metin yapıları
 settings-page-keymap = Tuş eşlemesi
-settings-keymap-filter = Kısayolları süz
 
 settings-desc-sec-appearance-behaviour = Uygulamanın kendisinin nasıl göründüğü, açılışta ne yaptığı ve sekmeleri nasıl yönettiği.
 settings-desc-sec-editor = Yazma yüzeyi: nasıl göründüğü ve siz yazarken ne yaptığı.

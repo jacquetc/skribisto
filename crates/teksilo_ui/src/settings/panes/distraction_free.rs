@@ -10,7 +10,7 @@
 //! window — which is why the shared unit is a `FormLayout` you append to and not
 //! a finished widget.
 
-use teksilo::widgets::tooltip::TooltipContent;
+use crate::settings::search::PageIndex;
 
 #[allow(unused_imports)]
 use super::super::*;
@@ -22,54 +22,65 @@ pub(in crate::settings) fn distraction_free_form(
     form: FormLayout,
     vm: &SettingsViewModel,
     typo: &EditorTypography,
+    page: &PageIndex,
 ) -> FormLayout {
-    let form = super::typography::typography_rows(ctx, form, typo);
+    let form = super::typography::typography_rows(ctx, form, typo, page);
+    let column = page.group(tr!(settings_group_writing_column()));
+    let width = column.setting(tr!(settings_field_column_width()));
+    let strip = page.group(tr!(settings_group_distraction_free_strip()));
+    let title = strip.setting(tr!(settings_distraction_free_title()));
+    let word_count = strip.setting(tr!(settings_distraction_free_word_count()));
+    let session = strip.setting(tr!(settings_distraction_free_session()));
+    let go = strip.setting(tr!(settings_distraction_free_go()));
+    let go_to = strip.setting(tr!(settings_distraction_free_go_to()));
     form
         // The mode's own column width — a flat pixel measure like the two on the
         // Page layout page (not a character-count cap: `teksilo-text`'s
         // reachable surface has no horizontal glyph-advance metrics to fake
         // one), and its own setting so widening the normal Scene column can
         // never silently widen (or narrow) this one.
-        .full_width(group(tr!(settings_group_writing_column())))
+        .full_width(column.header())
         .line(
-            field_label(tr!(settings_field_column_width())),
-            slider_field_tipped(
+            width.label(),
+            width.control(slider_field_tipped(
                 vm.distraction_free_width(),
                 400.0,
                 1200.0,
                 20.0,
                 |v| crate::shared::units::pixels(v as f64),
-                tr!(settings_distraction_free_width_hint()),
-            ),
+                width.note(tr!(settings_distraction_free_width_hint())),
+            )),
         )
         // Which items the control strip keeps. On = kept. There is deliberately
         // no Exit toggle — Exit always stays, and that promise is on the first
         // tip here so its absence is not read as an oversight.
-        .full_width(group(tr!(settings_group_distraction_free_strip())))
+        .full_width(strip.header())
         .line(
-            field_label(tr!(settings_distraction_free_title())),
-            Toggle::new(vm.distraction_free_title())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.df_chrome",
-                    tr!(settings_distraction_free_chrome_hint()),
-                )),
+            title.label(),
+            title.control(
+                Toggle::new(vm.distraction_free_title())
+                    .labelled_externally()
+                    .rich_tooltip_content(title.tip(
+                        "settings.df_chrome",
+                        tr!(settings_distraction_free_chrome_hint()),
+                    )),
+            ),
         )
         .line(
-            field_label(tr!(settings_distraction_free_word_count())),
-            Toggle::new(vm.distraction_free_word_count()).labelled_externally(),
+            word_count.label(),
+            word_count.control(Toggle::new(vm.distraction_free_word_count()).labelled_externally()),
         )
         .line(
-            field_label(tr!(settings_distraction_free_session())),
-            Toggle::new(vm.distraction_free_session()).labelled_externally(),
+            session.label(),
+            session.control(Toggle::new(vm.distraction_free_session()).labelled_externally()),
         )
         .line(
-            field_label(tr!(settings_distraction_free_go())),
-            Toggle::new(vm.distraction_free_go()).labelled_externally(),
+            go.label(),
+            go.control(Toggle::new(vm.distraction_free_go()).labelled_externally()),
         )
         .line(
-            field_label(tr!(settings_distraction_free_go_to())),
-            Toggle::new(vm.distraction_free_go_to()).labelled_externally(),
+            go_to.label(),
+            go_to.control(Toggle::new(vm.distraction_free_go_to()).labelled_externally()),
         )
 }
 
@@ -85,6 +96,7 @@ pub(in crate::settings) fn distraction_free_pane(
         .label(page.clone())
         .label_gap(16.0)
         .row_spacing(14.0);
-    let form = distraction_free_form(ctx, form, vm, typo);
+    let index = crumbs.index(Pane::DistractionFree);
+    let form = distraction_free_form(ctx, form, vm, typo, &index);
     pane_frame(crumbs.of(Pane::DistractionFree), form)
 }

@@ -269,6 +269,63 @@ settings-check-for-updates-tip = Cel mult o dată pe zi, Skribisto întreabă si
 settings-title = Setări
 settings-close = Închide
 settings-search = Caută în setări
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Rezultate: { $count }
+settings-search-none = Nicio setare nu corespunde cu „{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } din { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } din { $total }
+settings-search-results-list = Rezultatele căutării
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = nume, inițiale, semnătură, autorul comentariilor, cine sunt
+settings-also-appearance = înfățișare, culori, limba interfeței, traducere, afișare, text neclar, text clar
+settings-also-themes = schemă de culori, paletă, culori personalizate, mod întunecat, mod noapte, temă închisă
+settings-also-notifications = alerte, mesaje, istoric, versiune nouă, actualizare
+settings-also-tabs-views = file deschise, limita de file, vizualizare implicită, ce vizualizare se deschide
+settings-also-typography = font, tip de literă, mărimea literelor, spațiere între rânduri, indentare, spațiere între paragrafe, aliniere, aliniat
+settings-also-page-layout = margini, lungimea rândului, coloană, text îngust, text lat
+settings-also-focus = mod mașină de scris, mod concentrare, rândul curent, reflector, estompează restul
+settings-also-images-files = poze, fotografii, atașamente, dimensiunea imaginilor, fișiere mari
+settings-also-margin-lane = margine, marcaje, dialog, replici, semne laterale
+settings-also-goals = contor de cuvinte, țintă, statistici, numără caracterele, chineză, japoneză
+settings-also-games = provocare, gamificare, fără ștergere, fără backspace, sprint
+settings-also-corkboard = fișe, cartonașe, tablă, panou
+settings-also-distraction-free = ecran complet, mod zen, mod concentrare, ascunde interfața
+settings-also-spellcheck = ortografie, greșeli, erori, corector, subliniere roșie, corectură
+settings-also-dictionaries = limbi pentru ortografie, descarcă un dicționar, hunspell
+settings-also-punctuation = ghilimele tipografice, ghilimele curbe, ghilimele românești, apostrof, linii de dialog, puncte de suspensie, spațiu fix
+settings-also-autosave = salvare automată, autosalvare, interval de salvare
+settings-also-backup = backup, copii, instantanee, restaurare, păstrare, copie de rezervă
+settings-also-export = compilare, format de manuscris, docx, odt, epub, pdf, stil de export, trimitere
+settings-also-paratext = pagini de început, pagini de final, pagină de titlu, dedicație, pagină de copyright, mulțumiri
+settings-also-keymap = scurtături, taste rapide, combinații de taste, tastatură
+settings-also-structure = capitole, părți, numere de capitol, unități
+settings-also-author = pseudonim, nume de peniță, semnătură, scriitor
+settings-also-statuses = etichete, ciornă, revizuit, progres, flux de lucru
+settings-also-tags = etichete, cuvinte cheie, personaje, locuri, biblia poveștii
+settings-also-templates = șabloane de note, fișa personajului, formular gol
+settings-also-resources = atașamente, fișiere, documentare, imagini, documente
+settings-also-language = limba proiectului, limba ortografiei, bilingv
+settings-also-personal-dictionary = cuvinte personalizate, cuvinte ignorate, cuvinte învățate, nume inventate
+settings-also-text-replacements = autocorectare, abrevieri, fragmente, expandare de text, stenografie
+settings-also-field-theme-mode = mod întunecat, mod noapte, mod luminos, urmează sistemul
+settings-also-field-text-scale = zoom, scara interfeței, text mai mare, text mai mic, mărire
+settings-also-field-interface-language = limba interfeței, traducere, schimbă limba
+settings-also-field-typeface = font, tip de literă, familie de fonturi, serif
+settings-also-field-text-size = mărimea literelor, dimensiunea fontului, zoom, mai mare, mai mic
+settings-also-field-line-height = spațiere între rânduri, interlinie, spațiere dublă
+settings-also-field-typewriter = mod mașină de scris, ține rândul centrat
+settings-also-field-quote-style = ghilimele tipografice, ghilimele curbe, ghilimele drepte, ghilimele românești
 settings-reset = Revino la valorile implicite
 settings-done = Gata
 settings-cancel = Renunță
@@ -310,7 +367,6 @@ settings-page-export = Formate de export
 settings-page-paratext = Scheme de paratext
 settings-page-keymap = Comenzi rapide
 # Filter box on the Keymap page (filters the ShortcutSettings list by name / id / category).
-settings-keymap-filter = Filtrează comenzile rapide
 
 ## Settings window: what each page is for
 # One line per page, shown under that page's link on its parent's page and,

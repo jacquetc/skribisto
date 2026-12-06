@@ -27,6 +27,7 @@ use teksilo::widgets::{
 
 use crate::app_ids::HasWorkId;
 use crate::models::DictWordRow;
+use crate::settings::search::{PageIndex, Setting};
 use crate::spellcheck::UserDictionaryViewModel;
 use crate::toast_scope::ToastWorkExt;
 
@@ -51,7 +52,23 @@ fn export_glyph() -> IconWidget {
 /// Import/Export toolbar, and a bordered word list. The list binds the reactive
 /// [`DictWordListModel`](crate::models::DictWordListModel) through a `SortFilterListModel` search
 /// projection, so a word added here or from the editor's "Add to dictionary" appears live either way.
-pub fn user_dictionary_pane(ctx: &mut BuildContext, vm: &UserDictionaryViewModel) -> impl Widget {
+pub fn user_dictionary_pane(
+    ctx: &mut BuildContext,
+    vm: &UserDictionaryViewModel,
+    page: &PageIndex,
+) -> impl Widget {
+    // What the page holds, said before any of it is built. The word rows are made
+    // again as the words change, so what they show is recorded here, once, against
+    // the add-a-word field, and the rows are handed the very texts.
+    let add = page.setting(tr!(settings_user_dict_add_label()));
+    let add_button = page.action(tr!(settings_user_dict_add()));
+    let search = page.setting(tr!(settings_user_dict_search()));
+    let import = page.action(tr!(settings_user_dict_import()));
+    let export = page.action(tr!(settings_user_dict_export()));
+    let word_label = add.note(tr!(settings_user_dict_word_label()));
+    let remove_tip = add.note(tr!(settings_user_dict_remove()));
+    let empty = add.note(tr!(settings_user_dict_empty()));
+
     // Filter box → a filter projection over the reactive words model.
     let filtered = SortFilterListModel::new(vm.list_model()).with_predicate(WORD_COL, |text| {
         let needle = text.trim().to_lowercase();
@@ -68,7 +85,7 @@ pub fn user_dictionary_pane(ctx: &mut BuildContext, vm: &UserDictionaryViewModel
 
     let list_vm = vm.clone();
     let list = ListView::from_source(filtered, move |i, row: &DictWordRow, _selected| {
-        Box::new(word_row(&list_vm, row, i))
+        Box::new(word_row(&list_vm, row, i, &word_label, &remove_tip))
     })
     .auto_item_height(46.0)
     // Each row is a small form: F2 (or Enter) goes into it, Tab moves among its
@@ -96,15 +113,15 @@ pub fn user_dictionary_pane(ctx: &mut BuildContext, vm: &UserDictionaryViewModel
             MinSize::new(0.0, crate::settings::fields::LIST_MIN_HEIGHT).child(
                 Switcher::new(empty_idx)
                     .child(Expand::vertical().child(list))
-                    .child(empty_state()),
+                    .child(empty_state(empty)),
             ),
         );
 
     // Description lives on the add field's tooltip — no body-copy paragraph above the list.
     VStack::new()
         .spacing(16.0)
-        .child(add_row(vm))
-        .child(toolbar_row(vm, query))
+        .child(add_row(vm, &add, &add_button))
+        .child(toolbar_row(vm, query, &search, &import, &export))
         // Fill the content width — a `Panel` sizes to its child, so without this the card would
         // shrink to its widest row rather than span the pane like the rows above it.
         // `list_box`: the leftover height of the pane goes to the list, so one
@@ -120,7 +137,7 @@ pub fn user_dictionary_pane(ctx: &mut BuildContext, vm: &UserDictionaryViewModel
 /// The prominent add-a-word row: a field with a leading `+`, and a filled accent button. Enter in
 /// the field or the button both add (a blank / duplicate is a no-op) and clear the field, toasting
 /// on a real add.
-fn add_row(vm: &UserDictionaryViewModel) -> impl Widget {
+fn add_row(vm: &UserDictionaryViewModel, add: &Setting, add_button: &Setting) -> impl Widget {
     let text = Signal::new(String::new());
 
     // The keyboard goes back to the field after an add, ready for the next one.
@@ -140,15 +157,14 @@ fn add_row(vm: &UserDictionaryViewModel) -> impl Widget {
 
     let field = {
         let commit = commit.clone();
-        TextInput::new(text.clone())
-            .label(tr!(settings_user_dict_add_label()))
-            .leading_slot(add_glyph().color(TextRole::Secondary))
-            .placeholder(tr!(settings_user_dict_add_placeholder()))
-            .rich_tooltip_content(teksilo::widgets::tooltip::TooltipContent::new(
-                "settings.user_dict",
-                tr!(settings_user_dict_desc()),
-            ))
-            .on_submit_fn(move |ctx| commit(ctx))
+        add.control(
+            TextInput::new(text.clone())
+                .label(add.text())
+                .leading_slot(add_glyph().color(TextRole::Secondary))
+                .placeholder(add.note(tr!(settings_user_dict_add_placeholder())))
+                .rich_tooltip_content(add.tip("settings.user_dict", tr!(settings_user_dict_desc())))
+                .on_submit_fn(move |ctx| commit(ctx)),
+        )
     };
 
     // Enabled only for a valid, non-duplicate word — recomputed as the text or the word set changes.
@@ -157,12 +173,12 @@ fn add_row(vm: &UserDictionaryViewModel) -> impl Widget {
         text.zip(&vm.changed_signal())
             .map(move |(t, _)| vm.can_add(t))
     };
-    let add_btn = {
-        Button::new(tr!(settings_user_dict_add()))
+    let add_btn = add_button.control(
+        Button::new(add_button.text())
             .variant(ButtonVariant::Filled)
             .enabled(can_add)
-            .on_activate_fn(move |ctx| commit(ctx))
-    };
+            .on_activate_fn(move |ctx| commit(ctx)),
+    );
 
     HStack::new()
         .spacing(10.0)
@@ -171,11 +187,19 @@ fn add_row(vm: &UserDictionaryViewModel) -> impl Widget {
 }
 
 /// The filter + live count on the left, Import… / Export… (with glyphs) pushed to the right.
-fn toolbar_row(vm: &UserDictionaryViewModel, query: Signal<String>) -> impl Widget {
+fn toolbar_row(
+    vm: &UserDictionaryViewModel,
+    query: Signal<String>,
+    search: &Setting,
+    import: &Setting,
+    export: &Setting,
+) -> impl Widget {
     let search = MaxSize::width(FILTER_FIELD_MAX_WIDTH).child(
-        SearchField::new(query)
-            .label(tr!(settings_user_dict_search()))
-            .placeholder(tr!(settings_user_dict_search())),
+        search.control(
+            SearchField::new(query)
+                .label(search.text())
+                .placeholder(search.text()),
+        ),
     );
 
     let count = {
@@ -191,19 +215,23 @@ fn toolbar_row(vm: &UserDictionaryViewModel, query: Signal<String>) -> impl Widg
 
     let import_btn = {
         let vm = vm.clone();
-        Button::new(tr!(settings_user_dict_import()))
-            .variant(ButtonVariant::Plain)
-            .icon(import_glyph(), IconLocation::Leading)
-            .tooltip(tr!(settings_user_dict_import_tip()))
-            .on_activate_fn(move |ctx| present_import(ctx, vm.clone()))
+        import.control(
+            Button::new(import.text())
+                .variant(ButtonVariant::Plain)
+                .icon(import_glyph(), IconLocation::Leading)
+                .tooltip(import.note(tr!(settings_user_dict_import_tip())))
+                .on_activate_fn(move |ctx| present_import(ctx, vm.clone())),
+        )
     };
     let export_btn = {
         let vm = vm.clone();
-        Button::new(tr!(settings_user_dict_export()))
-            .variant(ButtonVariant::Plain)
-            .icon(export_glyph(), IconLocation::Leading)
-            .tooltip(tr!(settings_user_dict_export_tip()))
-            .on_activate_fn(move |ctx| present_export(ctx, vm.clone()))
+        export.control(
+            Button::new(export.text())
+                .variant(ButtonVariant::Plain)
+                .icon(export_glyph(), IconLocation::Leading)
+                .tooltip(export.note(tr!(settings_user_dict_export_tip())))
+                .on_activate_fn(move |ctx| present_export(ctx, vm.clone())),
+        )
     };
 
     HStack::new()
@@ -217,7 +245,15 @@ fn toolbar_row(vm: &UserDictionaryViewModel, query: Signal<String>) -> impl Widg
 
 /// One word row: the word as an inline field (rename on Enter — click it and type), with an X
 /// remove button. A hairline above every row but the first gives the list its structure.
-fn word_row(vm: &UserDictionaryViewModel, row: &DictWordRow, index: usize) -> impl Widget {
+///
+/// `word_label` and `remove_tip` are the texts the page recorded when it was built.
+fn word_row(
+    vm: &UserDictionaryViewModel,
+    row: &DictWordRow,
+    index: usize,
+    word_label: &LocalizedString,
+    remove_tip: &LocalizedString,
+) -> impl Widget {
     let id = row.id;
     let value = Signal::new(row.word.clone());
 
@@ -227,7 +263,7 @@ fn word_row(vm: &UserDictionaryViewModel, row: &DictWordRow, index: usize) -> im
         // `Bare` = no field chrome, so the word reads as plain text until clicked — a rename in
         // place, without every row looking like a form input.
         TextInput::new(value.clone())
-            .label(tr!(settings_user_dict_word_label()))
+            .label(word_label.clone())
             .variant(TextInputVariant::Bare)
             .on_submit_fn(move |_ctx| {
                 let _ = vm.rename(id, &value.get());
@@ -237,7 +273,7 @@ fn word_row(vm: &UserDictionaryViewModel, row: &DictWordRow, index: usize) -> im
         let vm = vm.clone();
         IconButton::clear()
             .embedded()
-            .tooltip(tr!(settings_user_dict_remove()))
+            .tooltip(remove_tip.clone())
             .on_activate_fn(move |_ctx| vm.remove(id))
     };
 
@@ -259,9 +295,9 @@ fn word_row(vm: &UserDictionaryViewModel, row: &DictWordRow, index: usize) -> im
 }
 
 /// The centered "no words yet" hint shown inside the list card when the dictionary is empty.
-fn empty_state() -> impl Widget {
+fn empty_state(text: LocalizedString) -> impl Widget {
     Center::new().child(
-        TextWidget::new(tr!(settings_user_dict_empty()))
+        TextWidget::new(text)
             .style(TextStyleRole::Small)
             .color(TextRole::Secondary),
     )

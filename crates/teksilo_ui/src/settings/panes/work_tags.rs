@@ -37,6 +37,7 @@ use teksilo::widgets::{
 use crate::app_ids::HasWorkId;
 use crate::models::TagRow;
 use crate::note_templates::NoteTemplatesViewModel;
+use crate::settings::search::{PageIndex, Setting};
 use crate::tags::{Preset, TagsViewModel, contrast};
 use crate::toast_scope::ToastWorkExt;
 use frontend::common::entities::BinderItemRole;
@@ -68,6 +69,7 @@ const PICKERS_INDENT: f32 = 26.0;
 /// the two agree on a width whatever the titles say. The `Shrinkable` stays inside
 /// it as the floor for a pane narrower than this one.
 fn pickers_line(
+    texts: &ListTexts,
     creates_in: impl Widget + 'static,
     template: impl Widget + 'static,
 ) -> impl Widget + 'static {
@@ -78,7 +80,7 @@ fn pickers_line(
     };
     HStack::new()
         .spacing(8.0)
-        .child(label(tr!(settings_tags_creates_in())))
+        .child(label(texts.creates_in.clone()))
         .child(
             Expand::horizontal().child(
                 Shrinkable::new()
@@ -86,7 +88,7 @@ fn pickers_line(
                     .child(creates_in),
             ),
         )
-        .child(label(tr!(settings_tags_template())))
+        .child(label(texts.template.clone()))
         .child(
             Expand::horizontal()
                 .child(Shrinkable::new().min_width(COMBO_MIN_WIDTH).child(template)),
@@ -108,15 +110,85 @@ fn export_glyph() -> IconWidget {
     IconWidget::from_svg_icon(res!("assets/icons/settings/export.svg")).icon_size(15.0)
 }
 
+/// The fixed texts of the list: a tag's row, the values its two dropdowns always
+/// offer, and the empty palette.
+///
+/// Recorded once, by the page function: the list builds its rows and its empty
+/// state again on every change, and a text recorded there would be added again
+/// each time. A row is there only while the palette has tags, so its texts are
+/// said about the page as a whole, which is always there.
+struct ListTexts {
+    name: LocalizedString,
+    details: LocalizedString,
+    discoverable: LocalizedString,
+    write_in_italics: LocalizedString,
+    write_in_italics_needs_find: LocalizedString,
+    creates_in: LocalizedString,
+    creates_in_unset: LocalizedString,
+    creates_in_untitled: LocalizedString,
+    template: LocalizedString,
+    template_unset: LocalizedString,
+    empty: LocalizedString,
+    /// "Apply a preset…", offered again by the empty palette.
+    apply_preset: LocalizedString,
+    /// The preset menu's rows, recorded as the values of `apply_preset`. The add
+    /// row's menu and the empty palette's show the same ones.
+    presets: Vec<(Preset, LocalizedString)>,
+}
+
+impl ListTexts {
+    /// `preset` is the add row's "Apply a preset…": its menu rows are recorded
+    /// against it.
+    fn record(page: &PageIndex, preset: &Setting) -> Self {
+        let name = page.note(tr!(settings_tags_name_label()));
+        let details = page.note(tr!(settings_tags_details_placeholder()));
+        let discoverable = page.note(tr!(settings_tags_discoverable()));
+        page.concept(crate::tooltip_registry::WM_FIND_IN_PROSE);
+        let write_in_italics = page.note(tr!(settings_tags_write_in_italics()));
+        page.concept(crate::tooltip_registry::WM_WRITE_IN_ITALICS);
+        Self {
+            name,
+            details,
+            discoverable,
+            write_in_italics,
+            write_in_italics_needs_find: page
+                .note(tr!(settings_tags_write_in_italics_needs_find())),
+            creates_in: page.note(tr!(settings_tags_creates_in())),
+            creates_in_unset: page.note(tr!(settings_tags_creates_in_unset())),
+            creates_in_untitled: page.note(tr!(settings_tags_creates_in_untitled())),
+            template: page.note(tr!(settings_tags_template())),
+            template_unset: page.note(tr!(settings_tags_template_unset())),
+            empty: page.note(tr!(settings_tags_empty())),
+            apply_preset: preset.text(),
+            presets: Preset::ALL
+                .into_iter()
+                .map(|p| (p, preset.choice(p.label())))
+                .collect(),
+        }
+    }
+}
+
 /// `app_ctx`, `ids` and `templates` are threaded from `WorkSession` rather than read off
 /// `app_state`, the same discipline `settings::content` already applies to `vm` and for
 /// the same reason recorded there: an `app_state` lookup resolves to whichever Work's
 /// session registered first, not this window's.
 pub fn work_tags_pane(
     ctx: &mut BuildContext,
+    page: &PageIndex,
     vm: &TagsViewModel,
     templates: &NoteTemplatesViewModel,
 ) -> impl Widget {
+    // What the page holds, said before any of it is built. The add row and the
+    // toolbar record their own texts; the list's are recorded here once and
+    // handed down, because the list builds itself again (see [`TagList`]).
+    let name = page.setting(tr!(settings_tags_add_placeholder()));
+    let preset = page.action(tr!(settings_tags_apply_preset()));
+    let add = page.action(tr!(settings_tags_add()));
+    let filter = page.setting(tr!(settings_tags_filter()));
+    let import = page.action(tr!(settings_tags_import()));
+    let export = page.action(tr!(settings_tags_export()));
+    let texts = std::rc::Rc::new(ListTexts::record(page, &preset));
+
     let filtered = SortFilterListModel::new(vm.list_model()).with_predicate(NAME_COL, |text| {
         let needle = text.trim().to_lowercase();
         Box::new(move |row: &TagRow| {
@@ -138,14 +210,15 @@ pub fn work_tags_pane(
         vm: vm.clone(),
         templates: templates.clone(),
         filtered,
+        texts: texts.clone(),
         root_child: None,
     };
 
     // Description lives on the add field's tooltip — no body-copy paragraph above the list.
     VStack::new()
         .spacing(16.0)
-        .child(add_row(ctx, vm))
-        .child(toolbar_row(vm, query))
+        .child(add_row(ctx, vm, &name, &preset, &add, &texts))
+        .child(toolbar_row(vm, query, &filter, &import, &export))
         // `list_box`: the leftover height of the pane goes to the list, so one
         // scroll region replaces two. The floor it carries is the shared one — the
         // 300–320 px constants that used to live here were taller than the pane's
@@ -157,7 +230,14 @@ pub fn work_tags_pane(
 }
 
 /// The prominent add row: name field with a leading `+`, and a filled button.
-fn add_row(ctx: &mut BuildContext, vm: &TagsViewModel) -> impl Widget {
+fn add_row(
+    ctx: &mut BuildContext,
+    vm: &TagsViewModel,
+    name: &Setting,
+    preset: &Setting,
+    add: &Setting,
+    texts: &ListTexts,
+) -> impl Widget {
     let text = Signal::new(String::new());
     // Owned rather than derived: `.validation()` treats a bound signal as a shared *write*
     // target, and a `.map()` signal is lazy and read-only — binding one here would be wrong.
@@ -229,19 +309,16 @@ fn add_row(ctx: &mut BuildContext, vm: &TagsViewModel) -> impl Widget {
     let field = {
         let commit = commit.clone();
         TextInput::new(text.clone())
-            .label(tr!(settings_tags_add_placeholder()))
+            .label(name.text())
             .leading_slot(add_glyph().color(TextRole::Secondary))
-            .placeholder(tr!(settings_tags_add_placeholder()))
+            .placeholder(name.text())
             .validation(validation.clone())
-            .rich_tooltip_content(teksilo::widgets::tooltip::TooltipContent::new(
-                "settings.tags",
-                tr!(settings_tags_desc()),
-            ))
+            .rich_tooltip_content(name.tip("settings.tags", tr!(settings_tags_desc())))
             .on_submit_fn(move |ctx| commit(ctx))
     };
 
     let can_add = text.map(|t| !t.trim().is_empty());
-    let add_btn = Button::new(tr!(settings_tags_add()))
+    let add_btn = Button::new(add.text())
         .variant(ButtonVariant::Filled)
         .enabled(can_add)
         .on_activate_fn(move |ctx| commit(ctx));
@@ -257,17 +334,22 @@ fn add_row(ctx: &mut BuildContext, vm: &TagsViewModel) -> impl Widget {
     // buttons need in any locale.
     HStack::new()
         .spacing(10.0)
-        .child(Expand::horizontal().child(crate::settings::FocusTarget::new(field, &back)))
-        .child(preset_button(vm))
-        .child(add_btn)
+        .child(
+            Expand::horizontal()
+                .child(name.control(crate::settings::FocusTarget::new(field, &back))),
+        )
+        .child(preset.control(preset_button(vm, texts, ButtonVariant::Plain)))
+        .child(add.control(add_btn))
 }
 
-/// The preset catalogue, as a popover menu.
-fn preset_button(vm: &TagsViewModel) -> impl Widget {
+/// The preset catalogue, as a popover menu: in the add row, and again in the empty
+/// palette. Its texts were recorded by the page function, so building it again with
+/// the list records nothing.
+fn preset_button(vm: &TagsViewModel, texts: &ListTexts, variant: ButtonVariant) -> impl Widget {
     let mut menu = MenuList::new();
-    for preset in Preset::ALL {
+    for (preset, label) in texts.presets.iter().cloned() {
         let vm = vm.clone();
-        menu = menu.item(MenuItem::new(preset.label()).on_activate_fn(move |c| {
+        menu = menu.item(MenuItem::new(label).on_activate_fn(move |c| {
             let summary = vm.apply_preset(preset);
             // Say what happened rather than just closing: re-applying a preset is a no-op by
             // design (names already present are skipped), and silence would read as failure.
@@ -282,14 +364,20 @@ fn preset_button(vm: &TagsViewModel) -> impl Widget {
         }));
     }
 
-    PopoverButton::new(Button::new(tr!(settings_tags_apply_preset())).variant(ButtonVariant::Plain))
+    PopoverButton::new(Button::new(texts.apply_preset.clone()).variant(variant))
         .bare()
         .content(menu)
 }
 
 /// Filter + live count on the left, Import…/Export… pushed to the right — the same shape as
 /// the personal-dictionary pane's toolbar, and deliberately no wider.
-fn toolbar_row(vm: &TagsViewModel, query: Signal<String>) -> impl Widget {
+fn toolbar_row(
+    vm: &TagsViewModel,
+    query: Signal<String>,
+    filter: &Setting,
+    import: &Setting,
+    export: &Setting,
+) -> impl Widget {
     let count = {
         let vm = vm.clone();
         vm.changed_signal()
@@ -300,9 +388,11 @@ fn toolbar_row(vm: &TagsViewModel, query: Signal<String>) -> impl Widget {
         .spacing(10.0)
         .child(
             MaxSize::width(FILTER_FIELD_MAX_WIDTH).child(
-                SearchField::new(query)
-                    .label(tr!(settings_tags_filter()))
-                    .placeholder(tr!(settings_tags_filter())),
+                filter.control(
+                    SearchField::new(query)
+                        .label(filter.text())
+                        .placeholder(filter.text()),
+                ),
             ),
         )
         .child(
@@ -311,13 +401,14 @@ fn toolbar_row(vm: &TagsViewModel, query: Signal<String>) -> impl Widget {
                 .color(TextRole::Secondary),
         )
         .child(Expand::horizontal().child(Spacer::new()))
-        .child(import_button(vm))
-        .child(export_button(vm))
+        .child(import.control(import_button(vm, import.text())))
+        .child(export.control(export_button(vm, export.text())))
 }
 
-fn import_button(vm: &TagsViewModel) -> impl Widget {
+/// `caption` is the button's text, and the file dialog's title.
+fn import_button(vm: &TagsViewModel, caption: LocalizedString) -> impl Widget {
     let vm = vm.clone();
-    Button::new(tr!(settings_tags_import()))
+    Button::new(caption.clone())
         .variant(ButtonVariant::Plain)
         .icon(import_glyph(), IconLocation::Leading)
         .on_activate_fn(move |ctx| {
@@ -326,7 +417,7 @@ fn import_button(vm: &TagsViewModel) -> impl Widget {
                 ctx,
                 crate::models::FolderPurpose::DataInterchange,
                 FileDialogRequest::pick_file()
-                    .title(tr!(settings_tags_import()))
+                    .title(caption.clone())
                     .add_filter(tr!(settings_tags_csv_filter()).resolve_now(), &["csv"]),
             );
             let _ = ctx.pick_file(req, move |res, c| {
@@ -360,9 +451,10 @@ fn import_button(vm: &TagsViewModel) -> impl Widget {
         })
 }
 
-fn export_button(vm: &TagsViewModel) -> impl Widget {
+/// `caption` is the button's text, and the file dialog's title.
+fn export_button(vm: &TagsViewModel, caption: LocalizedString) -> impl Widget {
     let vm = vm.clone();
-    Button::new(tr!(settings_tags_export()))
+    Button::new(caption.clone())
         .variant(ButtonVariant::Plain)
         .icon(export_glyph(), IconLocation::Leading)
         .on_activate_fn(move |ctx| {
@@ -371,7 +463,7 @@ fn export_button(vm: &TagsViewModel) -> impl Widget {
                 ctx,
                 crate::models::FolderPurpose::DataInterchange,
                 FileDialogRequest::save_file()
-                    .title(tr!(settings_tags_export()))
+                    .title(caption.clone())
                     .default_file_name("tags.csv".to_string())
                     .add_filter(tr!(settings_tags_csv_filter()).resolve_now(), &["csv"]),
             );
@@ -426,6 +518,8 @@ struct TagList {
     vm: TagsViewModel,
     templates: NoteTemplatesViewModel,
     filtered: SortFilterListModel<TagRow>,
+    /// Recorded by the page function, shown here: see [`ListTexts`].
+    texts: std::rc::Rc<ListTexts>,
     root_child: Option<WidgetId>,
 }
 
@@ -445,13 +539,15 @@ impl Widget for TagList {
 
         // Both resolved once per list build, not once per row: a project with forty tags
         // would otherwise walk the whole binder forty times to paint one dropdown each.
-        let folders = folder_options(&self.vm.app_ctx(), &self.vm.ids());
-        let template_rows = template_options(&self.templates);
+        let folders = folder_options(&self.vm.app_ctx(), &self.vm.ids(), &self.texts);
+        let template_rows = template_options(&self.templates, &self.texts);
         let list_vm = self.vm.clone();
+        let texts = self.texts.clone();
         let list =
             ListView::from_source(self.filtered.clone(), move |_i, row: &TagRow, _selected| {
                 Box::new(TagRowView {
                     vm: list_vm.clone(),
+                    texts: texts.clone(),
                     row: row.clone(),
                     folders: folders.clone(),
                     templates: template_rows.clone(),
@@ -481,7 +577,7 @@ impl Widget for TagList {
                 MinSize::new(0.0, crate::settings::fields::LIST_MIN_HEIGHT).child(
                     Switcher::new(empty_idx)
                         .child(Expand::vertical().child(list))
-                        .child(empty_state(&self.vm)),
+                        .child(empty_state(&self.vm, &self.texts)),
                 ),
             );
         let root = ctx.add(card);
@@ -510,6 +606,8 @@ impl Widget for TagList {
 /// `Box<dyn Widget>` gives every row its own `build`, which is exactly the hook needed.
 struct TagRowView {
     vm: TagsViewModel,
+    /// Recorded by the page function, shown here: see [`ListTexts`].
+    texts: std::rc::Rc<ListTexts>,
     row: TagRow,
     /// Both resolved once per pane build and shared by every row: see the note at the
     /// call site.
@@ -581,7 +679,7 @@ impl Widget for TagRowView {
             };
             let on_commit = commit.clone();
             TextInput::new(name.clone())
-                .label(tr!(settings_tags_name_label()))
+                .label(self.texts.name.clone())
                 .variant(TextInputVariant::Bare)
                 .validation(validation)
                 .on_submit_fn(move |_c| commit())
@@ -606,9 +704,9 @@ impl Widget for TagRowView {
             };
             let on_commit = commit.clone();
             TextInput::new(details.clone())
-                .label(tr!(settings_tags_details_placeholder()))
+                .label(self.texts.details.clone())
                 .variant(TextInputVariant::Bare)
-                .placeholder(tr!(settings_tags_details_placeholder()))
+                .placeholder(self.texts.details.clone())
                 .on_submit_fn(move |_c| commit())
                 .on_commit_fn(move |_c| on_commit())
         };
@@ -635,7 +733,7 @@ impl Widget for TagRowView {
         // registry key so it reads identically here and in the pill field's "New tag…"
         // form.
         let toggle = Toggle::new(discoverable.clone())
-            .label(tr!(settings_tags_discoverable()))
+            .label(self.texts.discoverable.clone())
             .rich_tooltip(crate::tooltip_registry::WM_FIND_IN_PROSE);
 
         // Its neighbour, written back the same guarded way. Dimmed while "Find in prose"
@@ -659,10 +757,10 @@ impl Widget for TagRowView {
             });
         }
         let italics_toggle = Toggle::new(write_in_italics)
-            .label(tr!(settings_tags_write_in_italics()))
+            .label(self.texts.write_in_italics.clone())
             .enabled(discoverable)
             .rich_tooltip(crate::tooltip_registry::WM_WRITE_IN_ITALICS)
-            .access_description(tr!(settings_tags_write_in_italics_needs_find()));
+            .access_description(self.texts.write_in_italics_needs_find.clone());
 
         // ── Where its notes go, and what shape they start in ────────────────
         //
@@ -685,12 +783,16 @@ impl Widget for TagRowView {
             // restoring the folder from the trash would not bring the filing back.
             // Naming it says what is true, and any live folder in the list replaces it
             // in one click.
-            let (folders, shown) =
-                row_destinations(&self.vm.app_ctx(), &self.folders, self.row.creates_in);
+            let (folders, shown) = row_destinations(
+                &self.vm.app_ctx(),
+                &self.folders,
+                self.row.creates_in,
+                &self.texts.creates_in_untitled,
+            );
             let selected = Signal::new(shown);
             let vm = self.vm.clone();
             ComboBox::from_items(folders, selected, |o: &PickOption| lit!(o.label.clone()))
-                .label(tr!(settings_tags_creates_in()))
+                .label(self.texts.creates_in.clone())
                 .variant(ComboBoxVariant::Plain)
                 .on_select(move |o: &PickOption, _c| vm.set_creates_in(id, o.id))
         };
@@ -707,7 +809,7 @@ impl Widget for TagRowView {
             ComboBox::from_items(self.templates.clone(), selected, |o: &PickOption| {
                 lit!(o.label.clone())
             })
-            .label(tr!(settings_tags_template()))
+            .label(self.texts.template.clone())
             .variant(ComboBoxVariant::Plain)
             .on_select(move |o: &PickOption, _c| vm.set_note_template(id, o.id))
         };
@@ -746,8 +848,11 @@ impl Widget for TagRowView {
                 )
                 .child(Padding::new(0.0, 0.0, 0.0, 26.0).child(details_field))
                 .child(
-                    Padding::new(0.0, 0.0, 0.0, PICKERS_INDENT)
-                        .child(pickers_line(creates_in, template)),
+                    Padding::new(0.0, 0.0, 0.0, PICKERS_INDENT).child(pickers_line(
+                        &self.texts,
+                        creates_in,
+                        template,
+                    )),
                 ),
         );
         // A list row is named after its first named control unless it names itself, and
@@ -794,10 +899,14 @@ pub(crate) struct PickOption {
 /// *picked*, not about what is already stored, so a tag whose folder has since been
 /// trashed gets its own extra entry from [`trashed_destination`] rather than being
 /// misreported here as unset.
-fn folder_options(app_ctx: &frontend::AppContext, ids: &crate::app_ids::AppIds) -> Vec<PickOption> {
+fn folder_options(
+    app_ctx: &frontend::AppContext,
+    ids: &crate::app_ids::AppIds,
+    texts: &ListTexts,
+) -> Vec<PickOption> {
     let mut out = vec![PickOption {
         id: Option::None,
-        label: tr!(settings_tags_creates_in_unset()).resolve_now(),
+        label: texts.creates_in_unset.resolve_now(),
     }];
     let Some(work_id) = ids.work_id.get() else {
         return out;
@@ -824,7 +933,7 @@ fn folder_options(app_ctx: &frontend::AppContext, ids: &crate::app_ids::AppIds) 
             } else if let Some(name) = generated {
                 name
             } else {
-                tr!(settings_tags_creates_in_untitled()).resolve_now()
+                texts.creates_in_untitled.resolve_now()
             },
         });
     }
@@ -841,13 +950,16 @@ fn folder_options(app_ctx: &frontend::AppContext, ids: &crate::app_ids::AppIds) 
 /// Split out of the widget so the "trashed" case can be asserted against a real store:
 /// the difference is one entry in a `ComboBox`'s item list, which a laid-out tree cannot
 /// be asked about.
+///
+/// `untitled` names a trashed folder that has no title and no name of its own.
 fn row_destinations(
     app_ctx: &frontend::AppContext,
     offered: &[PickOption],
     creates_in: Option<u64>,
+    untitled: &LocalizedString,
 ) -> (Vec<PickOption>, Option<PickOption>) {
     let mut folders = offered.to_vec();
-    if let Some(trashed) = trashed_destination(app_ctx, creates_in, &folders) {
+    if let Some(trashed) = trashed_destination(app_ctx, creates_in, &folders, untitled) {
         folders.push(trashed);
     }
     let shown = folders
@@ -874,6 +986,7 @@ fn trashed_destination(
     app_ctx: &frontend::AppContext,
     creates_in: Option<u64>,
     offered: &[PickOption],
+    untitled: &LocalizedString,
 ) -> Option<PickOption> {
     let destination = creates_in?;
     if offered.iter().any(|o| o.id == Some(destination)) {
@@ -890,7 +1003,7 @@ fn trashed_destination(
     // language when it has one, else the interface's.
     let name = if item.title.trim().is_empty() {
         crate::models::out_of_stream_name(&item.sub_role, &item.title, &item.dict_language)
-            .unwrap_or_else(|| tr!(settings_tags_creates_in_untitled()).resolve_now())
+            .unwrap_or_else(|| untitled.resolve_now())
     } else {
         item.title.clone()
     };
@@ -901,10 +1014,10 @@ fn trashed_destination(
 }
 
 /// Every note template, as starting shapes, plus a blank.
-fn template_options(templates: &NoteTemplatesViewModel) -> Vec<PickOption> {
+fn template_options(templates: &NoteTemplatesViewModel, texts: &ListTexts) -> Vec<PickOption> {
     let mut out = vec![PickOption {
         id: Option::None,
-        label: tr!(settings_tags_template_unset()).resolve_now(),
+        label: texts.template_unset.resolve_now(),
     }];
     out.extend(templates.rows().into_iter().map(|t| PickOption {
         id: Some(t.id),
@@ -939,33 +1052,15 @@ fn swatch(color: teksilo::tokens::Color) -> impl Widget {
 
 /// Shown instead of an empty bordered box, which reads as broken. Offers the preset menu
 /// again, since an empty palette is exactly when a writer wants one.
-fn empty_state(vm: &TagsViewModel) -> impl Widget {
-    let mut menu = MenuList::new();
-    for preset in Preset::ALL {
-        let vm = vm.clone();
-        menu = menu.item(MenuItem::new(preset.label()).on_activate_fn(move |c| {
-            let summary = vm.apply_preset(preset);
-            c.show_toast(
-                Toast::info(tr!(settings_tags_preset_applied(
-                    added = summary.added as i64,
-                    skipped = summary.duplicates as i64
-                )))
-                .scoped_id("tags.preset", vm.work_id())
-                .target_work(vm.work_id()),
-            );
-        }));
-    }
+///
+/// Not wrapped as the preset action's control: that is the add row's button, which is
+/// always there, and a search hit lands on it.
+fn empty_state(vm: &TagsViewModel, texts: &ListTexts) -> impl Widget {
     Center::new().child(
         VStack::new()
             .spacing(10.0)
-            .child(TextWidget::new(tr!(settings_tags_empty())).color(TextRole::Secondary))
-            .child(
-                PopoverButton::new(
-                    Button::new(tr!(settings_tags_apply_preset())).variant(ButtonVariant::Filled),
-                )
-                .bare()
-                .content(menu),
-            ),
+            .child(TextWidget::new(texts.empty.clone()).color(TextRole::Secondary))
+            .child(preset_button(vm, texts, ButtonVariant::Filled)),
     )
 }
 
@@ -991,6 +1086,18 @@ mod tests {
             ids,
         );
         (app_ctx, tags, templates)
+    }
+
+    /// A page recording nowhere, as a test of one page gets.
+    fn detached_page() -> PageIndex {
+        PageIndex::detached(crate::settings::nav::Pane::WorkTags)
+    }
+
+    /// The list's texts, recorded nowhere.
+    fn list_texts() -> ListTexts {
+        let page = detached_page();
+        let preset = page.action(tr!(settings_tags_apply_preset()));
+        ListTexts::record(&page, &preset)
     }
 
     fn option(id: Option<u64>, label: &str) -> PickOption {
@@ -1019,7 +1126,7 @@ mod tests {
     impl Widget for Host {
         fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
             self.builds.set(self.builds.get() + 1);
-            let pane = work_tags_pane(ctx, &self.vm, &self.templates);
+            let pane = work_tags_pane(ctx, &detached_page(), &self.vm, &self.templates);
             let id = ctx.add(pane);
             self.child = Some(id);
             vec![id]
@@ -1166,7 +1273,7 @@ mod tests {
         let ids = crate::app_ids::AppIds::new();
         ids.work_id.set(Some(work.id));
 
-        let labels: Vec<String> = folder_options(&app_ctx, &ids)
+        let labels: Vec<String> = folder_options(&app_ctx, &ids, &list_texts())
             .into_iter()
             .skip(1)
             .map(|o| o.label)
@@ -1247,7 +1354,8 @@ mod tests {
 
         // What `folder_options` would hand this row: live folders only, so not this one.
         let offered = vec![option(None, "Ask me the first time")];
-        let (folders, shown) = row_destinations(&app_ctx, &offered, Some(folder.id));
+        let untitled = list_texts().creates_in_untitled;
+        let (folders, shown) = row_destinations(&app_ctx, &offered, Some(folder.id), &untitled);
 
         let shown = shown.expect("the dropdown must start on something");
         assert_eq!(
@@ -1271,7 +1379,7 @@ mod tests {
         );
 
         // A tag that files nowhere, and a tag pointing at a live folder, are untouched.
-        let (live_only, unset) = row_destinations(&app_ctx, &offered, None);
+        let (live_only, unset) = row_destinations(&app_ctx, &offered, None, &untitled);
         assert_eq!(live_only.len(), 1, "an unset tag adds no entry");
         assert_eq!(unset.map(|o| o.id), Some(None), "and still reads as unset");
     }
@@ -1290,6 +1398,7 @@ mod tests {
     fn crowded_row(vm: TagsViewModel) -> TagRowView {
         TagRowView {
             vm,
+            texts: std::rc::Rc::new(list_texts()),
             row: TagRow {
                 id: 1,
                 name: "personnage".to_string(),

@@ -60,42 +60,51 @@ pub(in crate::settings) fn games_pane(
         ctx.effect(&games.forward_in_synopsis(), move |_| refresh());
     }
 
+    let page = crumbs.index(Pane::Games);
+    let forward = page.group(tr!(settings_group_games_forward()));
+    let forward_toggle = forward.setting(tr!(settings_games_forward_toggle()));
+    let scope = page.group(tr!(settings_group_games_scope()));
+    let in_prose = scope.setting(tr!(settings_games_in_prose()));
+    let in_synopsis = scope.setting(tr!(settings_games_in_synopsis()));
+
     let form = FormLayout::new()
         .label(tr!(settings_page_games()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_games_forward())))
+        .full_width(forward.header())
         .line(
-            field_label(tr!(settings_games_forward_toggle())),
-            Toggle::new(games.always_forward())
-                .labelled_externally()
-                .enabled(playable),
+            forward_toggle.label(),
+            forward_toggle.control(
+                Toggle::new(games.always_forward())
+                    .labelled_externally()
+                    .enabled(playable),
+            ),
         )
-        .full_width(hint(tr!(settings_games_forward_hint())))
+        .full_width(forward_toggle.hint(tr!(settings_games_forward_hint())))
         // The session warning is the whole reason this pane reads differently
         // from every other one: everything else in this window is remembered.
         .full_width(
-            TextWidget::new(tr!(settings_games_session_warning()))
+            TextWidget::new(forward_toggle.note(tr!(settings_games_session_warning())))
                 .style(TextStyleRole::Small)
                 .color(TextRole::Warning),
         )
-        .full_width(group(tr!(settings_group_games_scope())))
+        .full_width(scope.header())
         .line(
-            field_label(tr!(settings_games_in_prose())),
-            Toggle::new(games.forward_in_prose()).labelled_externally(),
+            in_prose.label(),
+            in_prose.control(Toggle::new(games.forward_in_prose()).labelled_externally()),
         )
         .line(
-            field_label(tr!(settings_games_in_synopsis())),
-            Toggle::new(games.forward_in_synopsis()).labelled_externally(),
+            in_synopsis.label(),
+            in_synopsis.control(Toggle::new(games.forward_in_synopsis()).labelled_externally()),
         )
-        .full_width(hint(tr!(settings_games_scope_hint())))
+        .full_width(scope.hint(tr!(settings_games_scope_hint())))
         // Shown only when the writer has switched the game on and then turned
         // every surface off — a real state, and one where nothing at all would
         // happen as they type. Warned about rather than prevented: they may be
         // half-way through choosing.
         .full_width(VisibleWhen::new(
             inert,
-            TextWidget::new(tr!(settings_games_inert_warning()))
+            TextWidget::new(scope.note(tr!(settings_games_inert_warning())))
                 .style(TextStyleRole::Small)
                 .color(TextRole::Warning),
         ));

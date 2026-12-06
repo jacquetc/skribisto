@@ -63,6 +63,8 @@ fn body(
             .label_gap(12.0)
             .row_spacing(10.0),
         &typo.distraction_free,
+        // A popover outside the settings window: nothing here is searched.
+        &crate::settings::search::PageIndex::detached(crate::settings::Pane::DistractionFree),
     );
     let form = form.line(
         crate::settings::field_label(tr!(settings_field_column_width())),

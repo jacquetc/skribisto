@@ -4,7 +4,6 @@
 //! Work: `<name>` ▸ Structure — the open project's chapter encoding.
 
 use frontend::common::entities::GoalUnit;
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{MessageBox, MessageBoxButton, MessageBoxButtons, StandardButton};
 
 #[allow(unused_imports)]
@@ -70,14 +69,29 @@ pub(in crate::settings) fn work_structure_pane(
         });
     }
 
+    // What the page holds, said before any of it is built.
+    let page = crumbs.index(Pane::WorkStructure);
+    let chapters = page.group(tr!(settings_group_chapters()));
+    let flat_chapters = chapters.setting(tr!(settings_chapter_flat()));
+    let numbering = page.group(tr!(settings_group_numbering()));
+    let number_chapters = numbering.setting(tr!(settings_number_chapters()));
+    let goal_unit = page.group(tr!(settings_group_goal_unit()));
+    let unit = goal_unit.setting(tr!(new_work_goal_unit()));
+    let part_resets_chapter = goal_unit.setting(tr!(settings_part_resets_chapter()));
+    // The two segments are made inside the shared picker, which shows these very
+    // words, so they are recorded here by name.
+    unit.choices([tr!(goal_unit_words()), tr!(goal_unit_characters())]);
+
     let form = FormLayout::new()
         .label(tr!(settings_page_structure()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::CONCEPT_CHAPTER_MODE,
-            group(tr!(settings_group_chapters())),
-        ))
+        .full_width(chapters.header_with(|header| {
+            crate::widgets::tip::RichTip::new(
+                chapters.concept(crate::tooltip_registry::CONCEPT_CHAPTER_MODE),
+                header,
+            )
+        }))
         // In the label column with every other field on this page. A `full_width`
         // row starts at the pane's own left edge while a `.line` field starts at
         // `label_col + gap`, so mixing the two gives one page two left edges;
@@ -85,55 +99,71 @@ pub(in crate::settings) fn work_structure_pane(
         // wires `access_labelled_by` itself, so `labelled_externally` only tells
         // the toggle's own assertion so.
         .line(
-            field_label(tr!(settings_chapter_flat())),
-            Toggle::new(flat)
-                .labelled_externally()
-                .rich_tooltip_content(
-                    TooltipContent::new("settings.chapter_flat", tr!(new_work_chapter_scene_tip()))
-                        .with_more(tr!(new_work_chapter_scene_tip_more())),
-                ),
+            flat_chapters.label(),
+            flat_chapters.control(
+                Toggle::new(flat)
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        flat_chapters
+                            .tip("settings.chapter_flat", tr!(new_work_chapter_scene_tip()))
+                            .with_more(flat_chapters.note(tr!(new_work_chapter_scene_tip_more()))),
+                    ),
+            ),
         )
-        .full_width(group(tr!(settings_group_numbering())))
+        .full_width(numbering.header())
         .line(
-            field_label(tr!(settings_number_chapters())),
-            Toggle::new(numbered)
-                .labelled_externally()
-                .rich_tooltip_content(
-                    TooltipContent::new(
-                        "settings.number_chapters",
-                        tr!(settings_number_chapters_tip()),
-                    )
-                    .with_more(tr!(settings_number_chapters_tip_more())),
-                ),
+            number_chapters.label(),
+            number_chapters.control(
+                Toggle::new(numbered)
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        number_chapters
+                            .tip(
+                                "settings.number_chapters",
+                                tr!(settings_number_chapters_tip()),
+                            )
+                            .with_more(
+                                number_chapters.note(tr!(settings_number_chapters_tip_more())),
+                            ),
+                    ),
+            ),
         )
-        .full_width(group(tr!(settings_group_goal_unit())))
+        .full_width(goal_unit.header())
         .full_width(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::GOAL_UNIT,
-            crate::goals::unit_picker::goal_unit_control(unit_index.clone(), {
-                let vm = vm.clone();
-                let index = unit_index.clone();
-                move |chosen, ctx| {
-                    let current = vm.goal_unit().get();
-                    if chosen != current {
-                        confirm_unit_switch(vm.clone(), index.clone(), current, chosen, ctx);
+            unit.concept(crate::tooltip_registry::GOAL_UNIT),
+            unit.control(
+                crate::goals::unit_picker::goal_unit_control(unit_index.clone(), {
+                    let vm = vm.clone();
+                    let index = unit_index.clone();
+                    move |chosen, ctx| {
+                        let current = vm.goal_unit().get();
+                        if chosen != current {
+                            confirm_unit_switch(vm.clone(), index.clone(), current, chosen, ctx);
+                        }
                     }
-                }
-            })
-            // Under a group heading and on no form line, so nothing else names it.
-            // The words New Work's own line uses for the same control.
-            .label(tr!(new_work_goal_unit())),
+                })
+                // Under a group heading and on no form line, so nothing else names it.
+                // The words New Work's own line uses for the same control.
+                .label(unit.text()),
+            ),
         ))
         .line(
-            field_label(tr!(settings_part_resets_chapter())),
-            Toggle::new(part_resets)
-                .labelled_externally()
-                .rich_tooltip_content(
-                    TooltipContent::new(
-                        "settings.part_resets_chapter",
-                        tr!(settings_part_resets_chapter_tip()),
-                    )
-                    .with_more(tr!(settings_part_resets_chapter_tip_more())),
-                ),
+            part_resets_chapter.label(),
+            part_resets_chapter.control(
+                Toggle::new(part_resets)
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        part_resets_chapter
+                            .tip(
+                                "settings.part_resets_chapter",
+                                tr!(settings_part_resets_chapter_tip()),
+                            )
+                            .with_more(
+                                part_resets_chapter
+                                    .note(tr!(settings_part_resets_chapter_tip_more())),
+                            ),
+                    ),
+            ),
         );
 
     pane_frame(crumbs.of(Pane::WorkStructure), form)

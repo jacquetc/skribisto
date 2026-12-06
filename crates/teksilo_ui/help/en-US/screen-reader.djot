@@ -94,6 +94,10 @@ from card to card, and your screen reader says each card's title and place.
   which also has *Cancel* and *OK*.
 - `Ctrl+,` opens *Settings*. In the list of pages on the left, use the arrows, then press
   `Enter` to go to the page's first setting.
+- *Settings* opens with the cursor in *Search settings*. Type a word and your screen reader says how
+  many settings match. The Up and Down arrows go from one result to the next, and it reads each with
+  where it is. `Enter` goes to the setting and puts the focus on it. `Escape` empties the search,
+  and a second `Escape` closes *Settings*.
 - In *Settings*, the lists of the *Tags*, *Statuses*, *Templates*, *Personal dictionary* and
   *Text replacements* pages read each line by what it holds. `F2` or `Enter` goes into a
   line, `Tab` moves between its fields, and `Escape` comes back to the list.

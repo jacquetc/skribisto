@@ -3,8 +3,6 @@
 
 //! Editor ▸ Goals — word/character targets and how they are counted.
 
-use teksilo::widgets::tooltip::TooltipContent;
-
 #[allow(unused_imports)]
 use super::super::*;
 
@@ -39,36 +37,48 @@ pub(in crate::settings) fn goals_pane(
         });
     }
 
+    // The radio buttons are the values of the Counting heading, which is the only
+    // label they have. `RadioGroup` takes bare `RadioButton`s, so it is the group
+    // as a whole that says where it is.
+    let page = crumbs.index(Pane::Goals);
+    let counting = page.group(tr!(settings_group_counting()));
+    let display = page.group(tr!(settings_group_goals_display()));
+    let show_characters = display.setting(tr!(settings_show_characters()));
+
     let form = FormLayout::new()
         .label(tr!(settings_page_goals()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(group(tr!(settings_group_counting())))
+        .full_width(counting.header())
         .full_width(
-            RadioGroup::new()
-                .radio(
-                    RadioButton::new(0, index.clone())
-                        .label(tr!(settings_counting_auto()))
-                        .rich_tooltip_content(TooltipContent::new(
-                            "settings.counting_auto",
-                            tr!(settings_counting_hint()),
-                        )),
-                )
-                .radio(
-                    RadioButton::new(1, index.clone()).label(tr!(settings_counting_whitespace())),
-                )
-                .radio(
-                    RadioButton::new(2, index.clone())
-                        .label(tr!(settings_counting_unicode_words())),
-                )
-                .radio(
-                    RadioButton::new(3, index.clone()).label(tr!(settings_counting_cjk_hybrid())),
-                ),
+            counting.control(
+                RadioGroup::new()
+                    .radio(
+                        RadioButton::new(0, index.clone())
+                            .label(counting.choice(tr!(settings_counting_auto())))
+                            .rich_tooltip_content(
+                                counting
+                                    .tip("settings.counting_auto", tr!(settings_counting_hint())),
+                            ),
+                    )
+                    .radio(
+                        RadioButton::new(1, index.clone())
+                            .label(counting.choice(tr!(settings_counting_whitespace()))),
+                    )
+                    .radio(
+                        RadioButton::new(2, index.clone())
+                            .label(counting.choice(tr!(settings_counting_unicode_words()))),
+                    )
+                    .radio(
+                        RadioButton::new(3, index.clone())
+                            .label(counting.choice(tr!(settings_counting_cjk_hybrid()))),
+                    ),
+            ),
         )
-        .full_width(group(tr!(settings_group_goals_display())))
+        .full_width(display.header())
         .line(
-            field_label(tr!(settings_show_characters())),
-            Toggle::new(vm.show_characters()).labelled_externally(),
+            show_characters.label(),
+            show_characters.control(Toggle::new(vm.show_characters()).labelled_externally()),
         );
 
     pane_frame(crumbs.of(Pane::Goals), form)

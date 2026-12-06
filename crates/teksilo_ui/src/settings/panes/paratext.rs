@@ -32,49 +32,47 @@ use teksilo::core::binding::BindingLevel;
 use teksilo::core::modal::{ModalCloseBehavior, ModalPresentation, ModalRequest};
 use teksilo::core::styles::PanelVariant;
 use teksilo::core::widget::WidgetPlacement;
+use teksilo::i18n::LocalizedString;
 use teksilo::prelude::*;
 use teksilo::text_document::TextDocument;
 use teksilo::tokens::{BorderRole, SurfaceRole};
 use teksilo::widgets::{
-    Button, ButtonVariant, CodeEditor, Divider, FixedSize, GroupHeader, HStack, MaxSize, Padding,
-    Panel, ScrollArea, Spacer, TextWidget, VStack,
+    Button, ButtonVariant, CodeEditor, Divider, FixedSize, HStack, MaxSize, Padding, Panel,
+    ScrollArea, Spacer, TextWidget, VStack,
 };
 
 use crate::export::{ParatextPresetsViewModel, PresetRow};
 use crate::models::{NEW_PRESET_TEMPLATE, ParatextPreset};
+use crate::settings::search::PageIndex;
 
 /// Room for a preset without scrolling: the metadata block plus two lists.
 const EDITOR_W: f32 = 620.0;
 const EDITOR_H: f32 = 420.0;
 
-pub fn paratext_pane(ctx: &mut BuildContext, vm: &ParatextPresetsViewModel) -> impl Widget {
-    // Rebuild the pane on every mutation. The list is a handful of rows read straight out
-    // of a file that is edited whole, so re-deriving it is simpler and cheaper than
-    // keeping a reactive model in step with it.
-    vm.changed_signal()
-        .bind_to(ctx.self_id(), ctx.binding_registry(), BindingLevel::Rebuild);
-
-    let mut list = VStack::new().spacing(0.0);
-    for (i, row) in vm.rows().into_iter().enumerate() {
-        if i > 0 {
-            list = list.child(Divider::new());
-        }
-        list = list.child(preset_row(vm, row));
-    }
+pub(in crate::settings) fn paratext_pane(
+    page: &PageIndex,
+    vm: &ParatextPresetsViewModel,
+) -> impl Widget {
+    // What the page holds, said before any of it is built. The list below rebuilds
+    // itself, so the fixed texts of its rows and of the editor it opens are recorded
+    // here, once, and handed to it.
+    let intro = page.hint(tr!(settings_paratext_intro()));
+    let structures = page.group(tr!(settings_paratext_structures()));
+    let new = structures.action(tr!(settings_paratext_new()));
+    let texts = PresetTexts {
+        broken: structures.note(tr!(settings_paratext_broken())),
+        edit: structures.note(tr!(settings_paratext_edit())),
+        delete: structures.note(tr!(settings_paratext_delete())),
+        duplicate: structures.note(tr!(settings_paratext_duplicate())),
+        editor_hint: new.note(tr!(settings_paratext_editor_hint())),
+    };
 
     let new_vm = vm.clone();
+    let new_hint = texts.editor_hint.clone();
     VStack::new()
         .spacing(12.0)
-        .child(
-            TextWidget::new(tr!(settings_paratext_intro()))
-                .style(TextStyleRole::Small)
-                .color(TextRole::Secondary),
-        )
-        .child(
-            GroupHeader::new(tr!(settings_paratext_structures()))
-                .style(TextStyleRole::SmallBold)
-                .color(TextRole::Secondary),
-        )
+        .child(intro)
+        .child(structures.header())
         .child(
             Panel::new()
                 .background(SurfaceRole::Content)
@@ -82,26 +80,104 @@ pub fn paratext_pane(ctx: &mut BuildContext, vm: &ParatextPresetsViewModel) -> i
                 .border_width(1.0)
                 .corner_radius(8.0)
                 .padding(0.0)
-                .child(list),
+                .child(PresetList {
+                    vm: vm.clone(),
+                    texts,
+                    root: None,
+                }),
         )
         .child(
             HStack::new().child(
-                Button::new(tr!(settings_paratext_new()))
-                    .variant(ButtonVariant::Tinted)
-                    .on_activate_fn(move |c| {
-                        open_editor(c, &new_vm, None, NEW_PRESET_TEMPLATE.to_string())
-                    }),
+                new.control(
+                    Button::new(new.text())
+                        .variant(ButtonVariant::Tinted)
+                        .on_activate_fn(move |c| {
+                            open_editor(
+                                c,
+                                &new_vm,
+                                None,
+                                NEW_PRESET_TEMPLATE.to_string(),
+                                new_hint.clone(),
+                            )
+                        }),
+                ),
             ),
         )
 }
 
+/// The page's fixed texts that the rows and the editor show, recorded once by
+/// [`paratext_pane`] and cloned into every rebuild of [`PresetList`].
+#[derive(Clone)]
+struct PresetTexts {
+    broken: LocalizedString,
+    edit: LocalizedString,
+    delete: LocalizedString,
+    duplicate: LocalizedString,
+    editor_hint: LocalizedString,
+}
+
+/// The rows of the catalogue, as a widget of its own.
+///
+/// **Why a widget and not part of [`paratext_pane`].** The list is rebuilt on every
+/// mutation: it is a handful of rows read straight out of a file that is edited whole,
+/// so re-deriving it is simpler and cheaper than keeping a reactive model in step with
+/// it. A Rebuild needs a widget id, and `BuildContext::self_id()` inside the pane
+/// function is not the pane: it is the `SettingsPanel` whose build calls every page
+/// function. Binding there rebuilt the whole Settings window on every save, losing its
+/// scroll positions, the search results and the focus. Rebuilding *this* id re-derives
+/// the rows and leaves the rest of the window alone, the way `TagList` does on the Tags
+/// page.
+struct PresetList {
+    vm: ParatextPresetsViewModel,
+    texts: PresetTexts,
+    root: Option<WidgetId>,
+}
+
+impl std::fmt::Debug for PresetList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PresetList").finish()
+    }
+}
+
+impl Widget for PresetList {
+    fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
+        self.vm.changed_signal().bind_to(
+            ctx.self_id(),
+            ctx.binding_registry(),
+            BindingLevel::Rebuild,
+        );
+
+        let mut list = VStack::new().spacing(0.0);
+        for (i, row) in self.vm.rows().into_iter().enumerate() {
+            if i > 0 {
+                list = list.child(Divider::new());
+            }
+            list = list.child(preset_row(&self.vm, &self.texts, row));
+        }
+        let root = ctx.add(list);
+        self.root = Some(root);
+        vec![root]
+    }
+
+    fn layout_response(&self, proposal: SizeProposal, ctx: &LayoutContext) -> LayoutResponse {
+        self.root
+            .and_then(|id| ctx.child_size(id, proposal))
+            .map(LayoutResponse::from)
+            .unwrap_or_else(|| proposal.resolve(0.0, 0.0).into())
+    }
+
+    fn children(&self) -> Vec<WidgetId> {
+        self.root.into_iter().collect()
+    }
+}
+
 /// One row: what the preset calls itself, how big it is, and what can be done to it.
-fn preset_row(vm: &ParatextPresetsViewModel, row: PresetRow) -> impl Widget {
+fn preset_row(vm: &ParatextPresetsViewModel, texts: &PresetTexts, row: PresetRow) -> impl Widget {
     let broken = row.error.is_some();
     let name: LocalizedString = if broken {
         // A broken preset has no name to show — saying so beats a blank row the writer
         // cannot identify.
-        tr!(settings_paratext_broken())
+        texts.broken.clone()
     } else {
         lit!(row.name())
     };
@@ -117,16 +193,17 @@ fn preset_row(vm: &ParatextPresetsViewModel, row: PresetRow) -> impl Widget {
             let edit_vm = vm.clone();
             let source = row.source.clone();
             let del_vm = vm.clone();
+            let hint = texts.editor_hint.clone();
             actions = actions
                 .child(
-                    Button::new(tr!(settings_paratext_edit()))
+                    Button::new(texts.edit.clone())
                         .variant(ButtonVariant::Plain)
                         .on_activate_fn(move |c| {
-                            open_editor(c, &edit_vm, Some(index), source.clone())
+                            open_editor(c, &edit_vm, Some(index), source.clone(), hint.clone())
                         }),
                 )
                 .child(
-                    Button::new(tr!(settings_paratext_delete()))
+                    Button::new(texts.delete.clone())
                         .variant(ButtonVariant::Plain)
                         .on_activate_fn(move |c| {
                             if let Err(e) = del_vm.remove(index) {
@@ -144,12 +221,13 @@ fn preset_row(vm: &ParatextPresetsViewModel, row: PresetRow) -> impl Widget {
                 .as_ref()
                 .map(|p| p.id.clone())
                 .unwrap_or_default();
+            let hint = texts.editor_hint.clone();
             actions = actions.child(
-                Button::new(tr!(settings_paratext_duplicate()))
+                Button::new(texts.duplicate.clone())
                     .variant(ButtonVariant::Plain)
                     .on_activate_fn(move |c| {
                         let source = dup_vm.bundled_source(&id).unwrap_or_default();
-                        open_editor(c, &dup_vm, None, source);
+                        open_editor(c, &dup_vm, None, source, hint.clone());
                     }),
             );
         }
@@ -188,6 +266,7 @@ fn open_editor(
     vm: &ParatextPresetsViewModel,
     index: Option<usize>,
     source: String,
+    hint: LocalizedString,
 ) {
     let vm = vm.clone();
     ctx.present_modal(
@@ -196,6 +275,7 @@ fn open_editor(
                 vm: vm.clone(),
                 index,
                 source: source.clone(),
+                hint: hint.clone(),
                 doc: None,
                 error: Signal::new(String::new()),
                 root: None,
@@ -212,6 +292,8 @@ struct PresetEditorModal {
     vm: ParatextPresetsViewModel,
     index: Option<usize>,
     source: String,
+    /// The line above the editor, recorded by [`paratext_pane`] against its New button.
+    hint: LocalizedString,
     /// Created once, on first build — a fresh document per rebuild would throw away
     /// whatever the writer had typed the moment a parse error re-rendered the surface.
     doc: Option<TextDocument>,
@@ -261,7 +343,7 @@ impl Widget for PresetEditorModal {
                         // than the card behind it.
                         .child(
                             MaxSize::width(EDITOR_W).child(
-                                TextWidget::new(tr!(settings_paratext_editor_hint()))
+                                TextWidget::new(self.hint.clone())
                                     .style(TextStyleRole::Small)
                                     .color(TextRole::Secondary),
                             ),

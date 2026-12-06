@@ -112,7 +112,7 @@ mod tests {
         fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
             let selected_pane = Signal::new(Pane::SceneTypography);
             let spec = Rc::new(crate::settings::tree_spec(false, &[]));
-            let (tree, reveal, selection, nodes) = crate::settings::tree::build_tree(
+            let (tree, reveal, rail, selection, nodes) = crate::settings::tree::build_tree(
                 ctx,
                 &selected_pane,
                 &spec,
@@ -120,6 +120,7 @@ mod tests {
                 crate::settings::nav::PageFocus::default(),
             );
             *self.out.borrow_mut() = Some(Navigator {
+                rail: Some(rail),
                 selection,
                 nodes: Rc::new(nodes),
                 selected_pane,

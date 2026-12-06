@@ -97,6 +97,11 @@ scheda e il suo posto.
   ha anche *Annulla* e *OK*.
 - `Ctrl+,` apre le *Impostazioni*. Nell'elenco delle pagine a sinistra usa le frecce, poi
   premi `Invio` per arrivare alla prima impostazione della pagina.
+- Le *Impostazioni* si aprono con il cursore in *Cerca nelle impostazioni*. Scrivi una parola e lo
+  screen reader dice quante impostazioni corrispondono. Le frecce su e giù passano da un risultato
+  all'altro, e lo screen reader legge ciascuno con il punto in cui si trova. `Invio` va
+  all'impostazione e vi porta il focus. `Esc` svuota la ricerca, e un secondo `Esc` chiude le
+  *Impostazioni*.
 - Nelle *Impostazioni*, gli elenchi delle pagine *Etichette*, *Stati*, *Modelli*, *Dizionario
   personale* e *Sostituzioni di testo* leggono ogni riga per ciò che contiene. `F2` o
   `Invio` entra in una riga, `Tab` passa da un suo campo all'altro, ed `Esc` torna

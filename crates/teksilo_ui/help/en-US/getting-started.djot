@@ -75,5 +75,8 @@ To explore a sample project, open *Examples* in the sidebar.
   buttons on its right open what the tip is about, show another tip, or hide it. *Help ▸ Show a
   tip* shows one at any time. To stop the tip at startup, turn off *Show a tip at startup* in
   *Settings ▸ Appearance & Behavior ▸ Appearance*.
+- To find a setting, type a word in *Search settings*, at the top left of *Settings*. It looks in
+  the names of the pages and in everything written on them: labels, choices and explanations. Choose
+  a result to go to the setting, which is highlighted for a moment.
 
 See [books, chapters and scenes](:help-writing-model) for more about organizing your manuscript.

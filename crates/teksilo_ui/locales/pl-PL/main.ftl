@@ -224,6 +224,63 @@ settings-check-for-updates-tip = Najwyżej raz dziennie Skribisto pyta witrynę 
 settings-title = Ustawienia
 settings-close = Zamknij
 settings-search = Szukaj w ustawieniach
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Wyniki: { $count }
+settings-search-none = Żadne ustawienie nie pasuje do „{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } z { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } z { $total }
+settings-search-results-list = Wyniki wyszukiwania
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = imię, inicjały, podpis, autor komentarza, kim jestem, nick
+settings-also-appearance = kolory, język interfejsu, tłumaczenie, wyświetlanie, rozmyty tekst, ostry tekst, skalowanie
+settings-also-themes = schemat kolorów, paleta, skórka, własne kolory, tryb ciemny, tryb nocny, ciemny motyw
+settings-also-notifications = alerty, komunikaty, historia, nowa wersja, aktualizacja, powiadomienie
+settings-also-tabs-views = otwarte karty, zakładki, limit kart, widok domyślny, jaki widok się otwiera
+settings-also-typography = czcionka, krój pisma, rozmiar czcionki, interlinia, odstęp między wierszami, wcięcie, odstęp akapitów, wyjustowanie, wyrównanie
+settings-also-page-layout = marginesy, długość wiersza, kolumna, wąski tekst, szeroki tekst, szerokość tekstu
+settings-also-focus = tryb maszyny do pisania, tryb skupienia, bieżący wiersz, reflektor, przyciemnij resztę tekstu
+settings-also-images-files = zdjęcia, fotografie, grafiki, załączniki, rozmiar obrazu, duże pliki
+settings-also-margin-lane = rynna, znaczniki, dialog, mowa, oznaczenia z boku
+settings-also-goals = licznik słów, liczba znaków, cel, statystyki, dzienny cel, ilość słów, chiński, japoński
+settings-also-games = wyzwanie, grywalizacja, bez backspace, bez kasowania, sprint, wyzwania pisarskie
+settings-also-corkboard = fiszki, karteczki, kartki, tablica, tablica z kartkami
+settings-also-distraction-free = pełny ekran, tryb zen, tryb skupienia, ukryj interfejs, skupienie
+settings-also-spellcheck = ortografia, literówki, błędy, czerwone podkreślenie, korekta, sprawdź pisownię, spellcheck
+settings-also-dictionaries = języki pisowni, pobierz słownik, hunspell, słownik ortograficzny
+settings-also-punctuation = cudzysłowy, cudzysłów drukarski, apostrof, myślnik, pauza, wielokropek, cudzysłów polski, twarda spacja
+settings-also-autosave = zapisuj automatycznie, autosave, interwał zapisu, częstotliwość zapisu
+settings-also-backup = kopia zapasowa, backup, kopie, migawki, przywracanie, retencja, kopia bezpieczeństwa
+settings-also-export = kompilacja, format rękopisu, docx, odt, epub, pdf, styl eksportu, eksportuj, zapisz jako, Word
+settings-also-paratext = strona tytułowa, dedykacja, strona redakcyjna, podziękowania, materiały wstępne, materiały końcowe, motto
+settings-also-keymap = skróty, klawisze skrótu, hotkeys, przypisania klawiszy, klawiatura, shortcuts
+settings-also-structure = rozdziały, części, numeracja rozdziałów, jednostki, spis treści
+settings-also-author = pseudonim, nom de plume, autor książki, pisarz
+settings-also-statuses = etykiety, szkic, wersja robocza, po korekcie, postęp, przepływ pracy, stan
+settings-also-tags = etykiety, słowa kluczowe, postacie, bohaterowie, miejsca, biblia fabuły, hasła
+settings-also-templates = szablon notatki, karta postaci, pusty formularz, wzór
+settings-also-resources = załączniki, pliki, materiały, research, obrazy, dokumenty
+settings-also-language = język projektu, język pisowni, dwujęzyczny, język książki
+settings-also-personal-dictionary = własne słowa, ignorowane słowa, nauczone słowa, wymyślone imiona, nazwy własne, wyjątki
+settings-also-text-replacements = autokorekta, skróty, snippety, rozwijanie tekstu, zamiana, makra
+settings-also-field-theme-mode = tryb ciemny, tryb nocny, tryb jasny, jak w systemie, zgodnie z systemem
+settings-also-field-text-scale = zoom, skala interfejsu, większy tekst, mniejszy tekst, powiększenie, DPI
+settings-also-field-interface-language = locale, tłumaczenie, zmień język, język programu
+settings-also-field-typeface = czcionka, krój, rodzina czcionek, szeryfowa, font
+settings-also-field-text-size = rozmiar czcionki, zoom, większe, mniejsze, wielkość liter
+settings-also-field-line-height = interlinia, odstęp między wierszami, podwójna interlinia, wysokość wiersza
+settings-also-field-typewriter = tryb maszyny do pisania, utrzymuj wiersz na środku, wyśrodkuj wiersz
+settings-also-field-quote-style = inteligentne cudzysłowy, cudzysłowy drukarskie, proste cudzysłowy, cudzysłów polski, francuskie cudzysłowy, styl cudzysłowów
 settings-reset = Przywróć domyślne
 settings-done = Gotowe
 settings-cancel = Anuluj
@@ -263,7 +320,6 @@ settings-page-autosave = Autozapis
 settings-page-export = Formaty eksportu
 settings-page-paratext = Struktury paratekstu
 settings-page-keymap = Skróty klawiszowe
-settings-keymap-filter = Filtruj skróty
 
 settings-desc-sec-appearance-behaviour = Wygląd samej aplikacji, to, co robi po uruchomieniu, i obsługa kart.
 settings-desc-sec-editor = Obszar pisania: jak wygląda i jak reaguje podczas pisania.

@@ -210,6 +210,63 @@ settings-check-for-updates-tip = Skribisto kysyy enintään kerran päivässä p
 settings-title = Asetukset
 settings-close = Sulje
 settings-search = Hae asetuksista
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Tuloksia: { $count }
+settings-search-none = Mikään asetus ei vastaa hakua ”{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position }/{ $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position }/{ $total }
+settings-search-results-list = Hakutulokset
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = nimi, nimikirjaimet, allekirjoitus, kommentoijan nimi, kuka olen
+settings-also-appearance = ulkoasu, värit, kieli, käännös, näyttö, sumea teksti, terävä teksti
+settings-also-themes = väriteema, paletti, skini, omat värit, tumma tila, yötila, dark mode
+settings-also-notifications = ilmoitukset, viestit, historia, uusi versio, päivitys
+settings-also-tabs-views = avoimet välilehdet, välilehtiraja, oletusnäkymä, mikä näkymä aukeaa
+settings-also-typography = fontti, kirjasin, kirjasinkoko, riviväli, rivin korkeus, sisennys, kappaleväli, tasaus, tasattu reuna
+settings-also-page-layout = marginaalit, reunat, rivin pituus, sarake, kapea teksti, leveä teksti, tekstin leveys
+settings-also-focus = kirjoituskonetila, tarkennustila, nykyinen rivi, valokeila, himmennä muu teksti
+settings-also-images-files = kuvat, valokuvat, liitteet, kuvan koko, suuret tiedostot
+settings-also-margin-lane = reuna, merkinnät, dialogi, repliikit, sivumerkinnät
+settings-also-goals = sanamäärä, tavoite, tilastot, merkkien laskenta, kiina, japani, sanalaskuri
+settings-also-games = haaste, pelillistäminen, ei askelpalautinta, ei poistoa, sprintti, kirjoitussprintti
+settings-also-corkboard = muistikortit, kortit, ilmoitustaulu, korkkitaulu
+settings-also-distraction-free = koko näyttö, zen-tila, tarkennustila, piilota käyttöliittymä, häiriötön
+settings-also-spellcheck = oikeinkirjoitus, kirjoitusvirheet, oikolukutarkistus, punainen aaltoviiva, oikoluku, tavutus
+settings-also-dictionaries = oikeinkirjoituskielet, lataa sanakirja, hunspell, kielipaketti
+settings-also-punctuation = typografiset lainausmerkit, kaarevat lainausmerkit, heittomerkki, ajatusviiva, kolme pistettä, guillemets, kovavälilyönti
+settings-also-autosave = tallenna automaattisesti, automaattitallennus, tallennusväli, automaattinen tallennus
+settings-also-backup = varmuuskopiot, kopiot, tilannevedokset, palauta, säilytys, backup
+settings-also-export = käännä, käsikirjoitusmuoto, docx, odt, epub, pdf, vientityyli, lähetys, tuloste
+settings-also-paratext = nimiösivu, esisivut, omistuskirjoitus, copyright-sivu, kiitokset, esipuhe, jälkisanat
+settings-also-keymap = pikanäppäimet, oikotiet, hotkeys, näppäinyhdistelmät, näppäimistö
+settings-also-structure = luvut, osat, lukunumerot, yksiköt, rakenne
+settings-also-author = salanimi, kirjoittajan nimi, kirjailija, tekijä
+settings-also-statuses = tunnisteet, luonnos, tarkistettu, edistyminen, työnkulku, vaiheet
+settings-also-tags = tunnisteet, avainsanat, henkilöhahmot, paikat, tarinabiblia, tagit
+settings-also-templates = muistiinpanopohjat, hahmolomake, tyhjä lomake, pohja
+settings-also-resources = liitteet, tiedostot, taustatyö, kuvat, asiakirjat, aineisto
+settings-also-language = projektin kieli, oikeinkirjoituskieli, kaksikielinen, hankkeen kieli
+settings-also-personal-dictionary = omat sanat, ohitetut sanat, opitut sanat, keksityt nimet, käyttäjän sanakirja
+settings-also-text-replacements = automaattinen korjaus, lyhenteet, tekstinpätkät, tekstin laajennus, pikakirjoitus, automaattinen teksti
+settings-also-field-theme-mode = tumma tila, yötila, vaalea tila, seuraa järjestelmää, dark mode
+settings-also-field-text-scale = zoom, skaalaus, suurempi teksti, pienempi teksti, suurenna, käyttöliittymän koko
+settings-also-field-interface-language = kieliasetus, käännös, vaihda kieli, käyttöliittymän kieli
+settings-also-field-typeface = fontti, kirjasin, serif, vaihda fonttia
+settings-also-field-text-size = kirjasinkoko, zoom, suurempi, pienempi, tekstin koko
+settings-also-field-line-height = riviväli, rivin korkeus, kaksinkertainen riviväli
+settings-also-field-typewriter = kirjoituskonetila, pidä rivi keskellä, vieritä keskelle
+settings-also-field-quote-style = älykkäät lainausmerkit, kaarevat lainausmerkit, suorat lainausmerkit, guillemets
 settings-reset = Palauta oletukset
 settings-done = Valmis
 settings-cancel = Peruuta
@@ -249,7 +306,6 @@ settings-page-autosave = Automaattinen tallennus
 settings-page-export = Vientimuodot
 settings-page-paratext = Paratekstirakenteet
 settings-page-keymap = Näppäinkartta
-settings-keymap-filter = Suodata pikanäppäimiä
 
 settings-desc-sec-appearance-behaviour = Miltä sovellus näyttää, mitä se tekee käynnistyessään ja miten se käsittelee välilehtiä.
 settings-desc-sec-editor = Kirjoituspinta: miltä se näyttää ja mitä se tekee kirjoittaessasi.

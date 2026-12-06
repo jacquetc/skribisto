@@ -195,6 +195,63 @@ settings-check-for-updates-tip = Högst en gång om dagen frågar Skribisto proj
 settings-title = Inställningar
 settings-close = Stäng
 settings-search = Sök i inställningarna
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Träffar: { $count }
+settings-search-none = Ingen inställning matchar ”{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } av { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } av { $total }
+settings-search-results-list = Sökresultat
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = namn, initialer, signatur, kommentarförfattare, vem är jag
+settings-also-appearance = utseende, färger, språk, översättning, visning, suddig text, skarp text
+settings-also-themes = färgschema, palett, skin, egna färger, mörkt läge, nattläge, dark mode
+settings-also-notifications = aviseringar, meddelanden, historik, ny version, uppdatering
+settings-also-tabs-views = öppna flikar, flikgräns, standardvy, vilken vy öppnas
+settings-also-typography = typsnitt, teckensnitt, textstorlek, radavstånd, radhöjd, indrag, styckeavstånd, marginaljustering, justering
+settings-also-page-layout = marginaler, radlängd, kolumn, smal text, bred text, textbredd
+settings-also-focus = skrivmaskinsläge, fokusläge, aktuell rad, spotlight, tona ned övrig text
+settings-also-images-files = bilder, foton, bilagor, bildstorlek, stora filer
+settings-also-margin-lane = marginal, markeringar, dialog, repliker, sidomarkeringar
+settings-also-goals = ordantal, mål, statistik, räkna tecken, kinesiska, japanska, ordräknare
+settings-also-games = utmaning, spelifiering, ingen backsteg, inte radera, sprint, skrivsprint
+settings-also-corkboard = indexkort, kort, anslagstavla, korktavla
+settings-also-distraction-free = helskärm, zenläge, fokusläge, dölj gränssnittet, störningsfritt
+settings-also-spellcheck = stavning, skrivfel, stavningskontroll, röd vågig linje, korrekturläsning, rättstavning
+settings-also-dictionaries = stavningsspråk, ladda ner ordlista, hunspell, språkpaket
+settings-also-punctuation = typografiska citattecken, lockiga citattecken, apostrof, tankstreck, tre punkter, guillemets, hårt mellanslag
+settings-also-autosave = spara automatiskt, autospara, sparintervall, automatisk sparning
+settings-also-backup = säkerhetskopior, kopior, ögonblicksbilder, återställa, lagringstid, backup
+settings-also-export = kompilera, manusformat, docx, odt, epub, pdf, exportstil, inlämning, utdata
+settings-also-paratext = försättsblad, titelsida, dedikation, copyrightsida, tack, förord, efterord
+settings-also-keymap = kortkommandon, genvägar, snabbtangenter, tangentbindningar, tangentbord
+settings-also-structure = kapitel, delar, kapitelnummer, enheter, disposition
+settings-also-author = pseudonym, författarnamn, skribent, upphovsperson
+settings-also-statuses = etiketter, utkast, reviderad, framsteg, arbetsflöde, steg
+settings-also-tags = etiketter, nyckelord, karaktärer, platser, berättelsebibel, taggar
+settings-also-templates = anteckningsmallar, karaktärsblad, tomt formulär, mall
+settings-also-resources = bilagor, filer, research, bilder, dokument, material
+settings-also-language = projektspråk, stavningsspråk, tvåspråkig, projektets språk
+settings-also-personal-dictionary = egna ord, ignorerade ord, inlärda ord, påhittade namn, användarordlista
+settings-also-text-replacements = autokorrigering, förkortningar, textsnuttar, textexpansion, stenografi, autotext
+settings-also-field-theme-mode = mörkt läge, nattläge, ljust läge, följ systemet, dark mode
+settings-also-field-text-scale = zoom, skalning, större text, mindre text, förstora, gränssnittsskala
+settings-also-field-interface-language = språkinställning, översättning, byt språk, gränssnittets språk
+settings-also-field-typeface = typsnitt, teckensnitt, serif, byt typsnitt
+settings-also-field-text-size = textstorlek, zoom, större, mindre, teckenstorlek
+settings-also-field-line-height = radavstånd, radhöjd, dubbelt radavstånd
+settings-also-field-typewriter = skrivmaskinsläge, håll raden centrerad, rulla mitten
+settings-also-field-quote-style = smarta citattecken, lockiga citattecken, raka citattecken, guillemets
 settings-reset = Återställ standardvärden
 settings-done = Klar
 settings-cancel = Avbryt
@@ -233,7 +290,6 @@ settings-page-autosave = Automatisk sparning
 settings-page-export = Exportformat
 settings-page-paratext = Paratextstrukturer
 settings-page-keymap = Kortkommandon
-settings-keymap-filter = Filtrera kortkommandon
 settings-desc-sec-appearance-behaviour = Hur själva programmet ser ut, vad det gör när det startar och hur det hanterar flikar.
 settings-desc-sec-editor = Skrivytan: hur den ser ut och vad den gör medan du skriver.
 settings-desc-sec-spelling = Stavningskontroll och ordlistorna bakom den.

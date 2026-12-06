@@ -263,6 +263,63 @@ settings-check-for-updates-tip = Højst én gang om dagen spørger Skribisto pro
 settings-title = Indstillinger
 settings-close = Luk
 settings-search = Søg i indstillinger
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Resultater: { $count }
+settings-search-none = Ingen indstilling matcher “{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } af { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } af { $total }
+settings-search-results-list = Søgeresultater
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = navn, initialer, signatur, kommentarforfatter, hvem er jeg
+settings-also-appearance = udseende, farver, sprog, oversættelse, visning, sløret tekst, skarp tekst
+settings-also-themes = farveskema, palet, skin, egne farver, mørk tilstand, nattilstand, dark mode
+settings-also-notifications = underretninger, beskeder, historik, ny version, opdatering
+settings-also-tabs-views = åbne faner, fanegrænse, standardvisning, hvilken visning åbner
+settings-also-typography = skrifttype, font, skriftstørrelse, linjeafstand, linjehøjde, indrykning, afsnitsafstand, lige margener, justering
+settings-also-page-layout = margener, linjelængde, kolonne, smal tekst, bred tekst, tekstbredde
+settings-also-focus = skrivemaskinetilstand, fokustilstand, aktuel linje, spotlight, dæmp øvrig tekst
+settings-also-images-files = billeder, fotos, vedhæftede filer, billedstørrelse, store filer
+settings-also-margin-lane = margen, markeringer, dialog, replikker, sidemarkeringer
+settings-also-goals = ordtælling, mål, statistik, tæl tegn, kinesisk, japansk, ordtæller
+settings-also-games = udfordring, gamification, ingen backspace, ikke slette, sprint, skrivesprint
+settings-also-corkboard = indekskort, kort, opslagstavle, korktavle
+settings-also-distraction-free = fuldskærm, zentilstand, fokustilstand, skjul grænsefladen, forstyrrelsesfri
+settings-also-spellcheck = stavning, tastefejl, stavekontrol, rød bølgelinje, korrekturlæsning, retskrivning
+settings-also-dictionaries = stavesprog, hent ordbog, hunspell, sprogpakke
+settings-also-punctuation = typografiske citationstegn, krøllede citationstegn, apostrof, tankestreg, tre prikker, guillemetter, hårdt mellemrum
+settings-also-autosave = gem automatisk, autogem, gemmeinterval, automatisk lagring
+settings-also-backup = sikkerhedskopier, kopier, snapshots, gendan, opbevaring, backup
+settings-also-export = kompiler, manuskriptformat, docx, odt, epub, pdf, eksportstil, indsendelse, output
+settings-also-paratext = titelblad, titelside, dedikation, copyrightside, tak, forord, efterord
+settings-also-keymap = genvejstaster, genveje, hotkeys, tastebindinger, tastatur
+settings-also-structure = kapitler, dele, kapitelnumre, enheder, disposition
+settings-also-author = pseudonym, forfatternavn, skribent, ophavsmand
+settings-also-statuses = etiketter, udkast, revideret, fremskridt, arbejdsgang, trin
+settings-also-tags = etiketter, nøgleord, personer, steder, fortællingsbibel, tags
+settings-also-templates = notatskabeloner, personark, tom formular, skabelon
+settings-also-resources = vedhæftninger, filer, research, billeder, dokumenter, materiale
+settings-also-language = projektsprog, stavesprog, tosproget, projektets sprog
+settings-also-personal-dictionary = egne ord, ignorerede ord, indlærte ord, opfundne navne, brugerordbog
+settings-also-text-replacements = autokorrektur, forkortelser, tekstklip, tekstudvidelse, stenografi, autotekst
+settings-also-field-theme-mode = mørk tilstand, nattilstand, lys tilstand, følg systemet, dark mode
+settings-also-field-text-scale = zoom, skalering, større tekst, mindre tekst, forstør, grænsefladeskala
+settings-also-field-interface-language = sprogindstilling, oversættelse, skift sprog, grænsefladens sprog
+settings-also-field-typeface = skrifttype, font, serif, skift skrifttype
+settings-also-field-text-size = skriftstørrelse, zoom, større, mindre, tekststørrelse
+settings-also-field-line-height = linjeafstand, linjehøjde, dobbelt linjeafstand
+settings-also-field-typewriter = skrivemaskinetilstand, hold linjen centreret, rul midten
+settings-also-field-quote-style = smarte citationstegn, krøllede citationstegn, lige citationstegn, guillemetter
 settings-reset = Nulstil til standard
 settings-done = Færdig
 settings-cancel = Annullér
@@ -304,7 +361,6 @@ settings-page-export = Eksportformater
 settings-page-paratext = Paratekststrukturer
 settings-page-keymap = Genvejstaster
 # Filter box on the Keymap page (filters the ShortcutSettings list by name / id / category).
-settings-keymap-filter = Filtrér genveje
 
 ## Settings window: what each page is for
 # One line per page, shown under that page's link on its parent's page and,

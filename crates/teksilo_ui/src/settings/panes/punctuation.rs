@@ -4,7 +4,6 @@
 //! Editor ▸ Punctuation: the application-level smart-punctuation preference, and the
 //! other switch that acts as the writer types: suggesting story bible names.
 
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{Segment, SegmentedControl};
 
 #[allow(unused_imports)]
@@ -67,14 +66,30 @@ pub(in crate::settings) fn punctuation_pane(
         .zip(&vm.punct_quote_style())
         .map(|(lang, style)| language_sample(std::slice::from_ref(lang), style));
 
+    let page = crumbs.index(Pane::Punctuation);
+    let rules = page.group(tr!(settings_group_punctuation()));
+    let dashes = rules.setting(tr!(settings_punctuation_dashes()));
+    let ellipsis = rules.setting(tr!(settings_punctuation_ellipsis()));
+    let quotes = rules.setting(tr!(settings_punctuation_quotes()));
+    let quote_style = rules.setting(tr!(settings_quote_style()));
+    quote_style.also(tr!(settings_also_field_quote_style()));
+    let sample_row = rules.setting(tr!(settings_punctuation_sample()));
+    let spacing = rules.setting(tr!(settings_punctuation_spacing()));
+    let dialogue = rules.setting(tr!(settings_punctuation_dialogue()));
+    let auto_lists = rules.setting(tr!(settings_punctuation_auto_lists()));
+    let names = page.group(tr!(settings_group_name_suggestions()));
+    let suggest = names.setting(tr!(settings_suggest_names()));
+
     let form = FormLayout::new()
         .label(tr!(settings_page_punctuation()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .full_width(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::CONCEPT_SMART_PUNCTUATION,
-            group(tr!(settings_group_punctuation())),
-        ))
+        .full_width(rules.header_with(|h| {
+            crate::widgets::tip::RichTip::new(
+                rules.concept(crate::tooltip_registry::CONCEPT_SMART_PUNCTUATION),
+                h,
+            )
+        }))
         // In the label column with every other field on this page. A `full_width`
         // row starts at the pane's own left edge while a `.line` field starts at
         // `label_col + gap`, so mixing the two gives one page two left edges;
@@ -82,75 +97,86 @@ pub(in crate::settings) fn punctuation_pane(
         // wires `access_labelled_by` itself, so `labelled_externally` only tells
         // the toggle's own assertion so.
         .line(
-            field_label(tr!(settings_punctuation_dashes())),
-            Toggle::new(vm.punct_dashes())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_app",
-                    tr!(settings_punctuation_app_hint()),
-                )),
+            dashes.label(),
+            dashes.control(
+                Toggle::new(vm.punct_dashes())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        dashes.tip("settings.punct_app", tr!(settings_punctuation_app_hint())),
+                    ),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_ellipsis())),
-            Toggle::new(vm.punct_ellipsis()).labelled_externally(),
+            ellipsis.label(),
+            ellipsis.control(Toggle::new(vm.punct_ellipsis()).labelled_externally()),
         )
         .line(
-            field_label(tr!(settings_punctuation_quotes())),
-            Toggle::new(vm.punct_quotes()).labelled_externally(),
+            quotes.label(),
+            quotes.control(Toggle::new(vm.punct_quotes()).labelled_externally()),
         )
         .line(
-            field_label(tr!(settings_quote_style())),
-            QUOTE_STYLES
-                .iter()
-                .fold(SegmentedControl::indexed(style_index), |c, s| {
-                    c.segment(Segment::new(quote_style_label(s)))
-                })
-                .enabled(vm.punct_quotes()),
+            quote_style.label(),
+            quote_style.control(
+                QUOTE_STYLES
+                    .iter()
+                    .fold(SegmentedControl::indexed(style_index), |c, s| {
+                        c.segment(Segment::new(quote_style.choice(quote_style_label(s))))
+                    })
+                    .enabled(vm.punct_quotes()),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_sample())),
-            TextWidget::new(lit!(language_sample(
-                &ui_lang,
-                &vm.punct_quote_style().get()
-            )))
-            .text(sample),
+            sample_row.label(),
+            sample_row.control(
+                TextWidget::new(lit!(language_sample(
+                    &ui_lang,
+                    &vm.punct_quote_style().get()
+                )))
+                .text(sample),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_spacing())),
-            Toggle::new(vm.punct_spacing())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_spacing",
-                    tr!(settings_punctuation_spacing_hint()),
-                )),
+            spacing.label(),
+            spacing.control(
+                Toggle::new(vm.punct_spacing())
+                    .labelled_externally()
+                    .rich_tooltip_content(spacing.tip(
+                        "settings.punct_spacing",
+                        tr!(settings_punctuation_spacing_hint()),
+                    )),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_dialogue())),
-            Toggle::new(vm.punct_dialogue())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_dialogue",
-                    tr!(settings_punctuation_dialogue_hint()),
-                )),
+            dialogue.label(),
+            dialogue.control(
+                Toggle::new(vm.punct_dialogue())
+                    .labelled_externally()
+                    .rich_tooltip_content(dialogue.tip(
+                        "settings.punct_dialogue",
+                        tr!(settings_punctuation_dialogue_hint()),
+                    )),
+            ),
         )
         .line(
-            field_label(tr!(settings_punctuation_auto_lists())),
-            Toggle::new(vm.punct_auto_lists())
-                .labelled_externally()
-                .rich_tooltip_content(TooltipContent::new(
-                    "settings.punct_auto_lists",
-                    tr!(settings_punctuation_auto_lists_hint()),
-                )),
+            auto_lists.label(),
+            auto_lists.control(
+                Toggle::new(vm.punct_auto_lists())
+                    .labelled_externally()
+                    .rich_tooltip_content(auto_lists.tip(
+                        "settings.punct_auto_lists",
+                        tr!(settings_punctuation_auto_lists_hint()),
+                    )),
+            ),
         )
         // The other aid that acts while the writer types, beside the punctuation rules
         // rather than on a page of its own. It is the writer's preference, not the
         // project's, so it has no Work tier.
-        .full_width(group(tr!(settings_group_name_suggestions())))
+        .full_width(names.header())
         .line(
-            field_label(tr!(settings_suggest_names())),
-            Toggle::new(vm.suggest_names()).labelled_externally(),
+            suggest.label(),
+            suggest.control(Toggle::new(vm.suggest_names()).labelled_externally()),
         )
-        .full_width(hint(tr!(settings_suggest_names_hint())));
+        .full_width(suggest.hint(tr!(settings_suggest_names_hint())));
 
     pane_frame(crumbs.of(Pane::Punctuation), form)
 }

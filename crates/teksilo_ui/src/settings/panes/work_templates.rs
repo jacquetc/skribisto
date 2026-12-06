@@ -37,6 +37,8 @@ use teksilo::widgets::{
 use crate::app_ids::HasWorkId;
 use crate::models::TemplateRow;
 use crate::note_templates::{NoteTemplatesViewModel, Preset};
+use crate::settings::search::{PageIndex, Setting};
+
 use crate::toast_scope::ToastWorkExt;
 
 const NAME_COL: &str = "name";
@@ -63,7 +65,24 @@ fn move_down_glyph() -> IconWidget {
     IconWidget::from_svg_icon(res!("assets/icons/templates/move-down.svg")).icon_size(15.0)
 }
 
-pub fn work_templates_pane(ctx: &mut BuildContext, vm: &NoteTemplatesViewModel) -> impl Widget {
+pub fn work_templates_pane(
+    ctx: &mut BuildContext,
+    page: &PageIndex,
+    vm: &NoteTemplatesViewModel,
+) -> impl Widget {
+    // What the page holds, said before any of it is built. The rows are built by
+    // the list, again as it scrolls and as the templates change, so their texts
+    // are recorded here once and handed down.
+    let description = page.note(tr!(settings_templates_description()));
+    let concept = page.concept(crate::tooltip_registry::CONCEPT_NOTE_TEMPLATE);
+    let preset = page.action(tr!(settings_templates_presets()));
+    let filter = page.setting(tr!(settings_templates_filter()));
+    let import = page.action(tr!(settings_templates_import()));
+    let export = page.action(tr!(settings_templates_export()));
+    let texts = std::rc::Rc::new(RowTexts::record(page));
+    let empty = page.note(tr!(settings_templates_empty()));
+    let empty_hint = page.note(tr!(settings_templates_empty_hint()));
+
     let filtered = SortFilterListModel::new(vm.list_model()).with_predicate(NAME_COL, |text| {
         let needle = text.trim().to_lowercase();
         Box::new(move |row: &TemplateRow| {
@@ -83,6 +102,7 @@ pub fn work_templates_pane(ctx: &mut BuildContext, vm: &NoteTemplatesViewModel) 
     let list = ListView::from_source(filtered, move |_i, row: &TemplateRow, _selected| {
         Box::new(TemplateRowView {
             vm: list_vm.clone(),
+            texts: texts.clone(),
             row: row.clone(),
             root_child: None,
         })
@@ -110,21 +130,25 @@ pub fn work_templates_pane(ctx: &mut BuildContext, vm: &NoteTemplatesViewModel) 
             MinSize::new(0.0, crate::settings::fields::LIST_MIN_HEIGHT).child(
                 Switcher::new(empty_idx)
                     .child(Expand::vertical().child(list))
-                    .child(empty_state()),
+                    .child(empty_state(empty, empty_hint)),
             ),
         );
 
     VStack::new()
         .spacing(16.0)
         .child(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::CONCEPT_NOTE_TEMPLATE,
-            TextWidget::new(tr!(settings_templates_description())).color(TextRole::Secondary),
+            concept,
+            TextWidget::new(description).color(TextRole::Secondary),
         ))
         // On a row of its own, like the tag page's preset beside "Add tag": it creates
         // templates, and in the toolbar it made the page wider than the Settings window
         // at about 1,000 px, which then scrolled sideways.
-        .child(HStack::new().child(preset_button(vm)).child(Spacer::new()))
-        .child(toolbar_row(vm, query))
+        .child(
+            HStack::new()
+                .child(preset_button(vm, &preset))
+                .child(Spacer::new()),
+        )
+        .child(toolbar_row(vm, query, &filter, &import, &export))
         // `list_box`: the leftover height of the pane goes to the list, so one
         // scroll region replaces two. The floor it carries is the shared one — the
         // 300–320 px constants that used to live here were taller than the pane's
@@ -136,7 +160,13 @@ pub fn work_templates_pane(ctx: &mut BuildContext, vm: &NoteTemplatesViewModel) 
 }
 
 /// Filter + live count on the left; Import… and Export… pushed right.
-fn toolbar_row(vm: &NoteTemplatesViewModel, query: Signal<String>) -> impl Widget {
+fn toolbar_row(
+    vm: &NoteTemplatesViewModel,
+    query: Signal<String>,
+    filter: &Setting,
+    import: &Setting,
+    export: &Setting,
+) -> impl Widget {
     let count = {
         let vm = vm.clone();
         vm.changed_signal()
@@ -147,9 +177,11 @@ fn toolbar_row(vm: &NoteTemplatesViewModel, query: Signal<String>) -> impl Widge
         .spacing(10.0)
         .child(
             MaxSize::width(FILTER_FIELD_MAX_WIDTH).child(
-                SearchField::new(query)
-                    .label(tr!(settings_templates_filter()))
-                    .placeholder(tr!(settings_templates_filter())),
+                filter.control(
+                    SearchField::new(query)
+                        .label(filter.text())
+                        .placeholder(filter.text()),
+                ),
             ),
         )
         .child(
@@ -158,16 +190,17 @@ fn toolbar_row(vm: &NoteTemplatesViewModel, query: Signal<String>) -> impl Widge
                 .color(TextRole::Secondary),
         )
         .child(Expand::horizontal().child(Spacer::new()))
-        .child(import_button(vm))
-        .child(export_button(vm))
+        .child(import.control(import_button(vm, import.text())))
+        .child(export.control(export_button(vm, export.text())))
 }
 
 /// The built-in catalogue, as a popover menu.
-fn preset_button(vm: &NoteTemplatesViewModel) -> impl Widget {
+fn preset_button(vm: &NoteTemplatesViewModel, action: &Setting) -> impl Widget {
     let mut menu = MenuList::new();
     for preset in Preset::ALL {
         let vm = vm.clone();
-        menu = menu.item(MenuItem::new(preset.label()).on_activate_fn(move |c| {
+        let label = action.choice(preset.label());
+        menu = menu.item(MenuItem::new(label).on_activate_fn(move |c| {
             let name = preset.label().resolve_now();
             let summary = vm.apply_preset(preset);
             // Say what happened rather than just closing. Re-applying is safe (a colliding
@@ -187,15 +220,19 @@ fn preset_button(vm: &NoteTemplatesViewModel) -> impl Widget {
         }));
     }
 
-    PopoverButton::new(Button::new(tr!(settings_templates_presets())).variant(ButtonVariant::Plain))
-        .bare()
-        .content(menu)
+    action.control(
+        PopoverButton::new(Button::new(action.text()).variant(ButtonVariant::Plain))
+            .bare()
+            .content(menu),
+    )
 }
 
 /// Import one **or more** `.md`/`.djot` files — this app's first caller of `pick_files`.
-fn import_button(vm: &NoteTemplatesViewModel) -> impl Widget {
+///
+/// `caption` is the button's text, and the file dialog's title.
+fn import_button(vm: &NoteTemplatesViewModel, caption: LocalizedString) -> impl Widget {
     let vm = vm.clone();
-    Button::new(tr!(settings_templates_import()))
+    Button::new(caption.clone())
         .variant(ButtonVariant::Plain)
         .icon(import_glyph(), IconLocation::Leading)
         .on_activate_fn(move |ctx| {
@@ -204,7 +241,7 @@ fn import_button(vm: &NoteTemplatesViewModel) -> impl Widget {
                 ctx,
                 crate::models::FolderPurpose::DataInterchange,
                 FileDialogRequest::pick_files()
-                    .title(tr!(settings_templates_import()))
+                    .title(caption.clone())
                     .add_filter(
                         tr!(templates_import_filter()).resolve_now(),
                         &["md", "markdown", "djot"],
@@ -264,9 +301,11 @@ fn import_button(vm: &NoteTemplatesViewModel) -> impl Widget {
 
 /// Export one `.djot` per template into a chosen folder — the exact shape import reads
 /// back, so export → edit → import round-trips.
-fn export_button(vm: &NoteTemplatesViewModel) -> impl Widget {
+///
+/// `caption` is the button's text, and the file dialog's title.
+fn export_button(vm: &NoteTemplatesViewModel, caption: LocalizedString) -> impl Widget {
     let vm = vm.clone();
-    Button::new(tr!(settings_templates_export()))
+    Button::new(caption.clone())
         .variant(ButtonVariant::Plain)
         .icon(export_glyph(), IconLocation::Leading)
         .on_activate_fn(move |ctx| {
@@ -274,7 +313,7 @@ fn export_button(vm: &NoteTemplatesViewModel) -> impl Widget {
             let req = crate::models::dialog_start_in(
                 ctx,
                 crate::models::FolderPurpose::DataInterchange,
-                FileDialogRequest::pick_folder().title(tr!(settings_templates_export())),
+                FileDialogRequest::pick_folder().title(caption.clone()),
             );
             let _ = ctx.pick_folder(req, move |res, c| {
                 let FileDialogResult::Folder(Some(dir)) = res else {
@@ -303,18 +342,43 @@ fn export_button(vm: &NoteTemplatesViewModel) -> impl Widget {
 
 /// Shown instead of the list when the project has none. It names all three ways to get
 /// one, because none of them is in this pane.
-fn empty_state() -> impl Widget {
+fn empty_state(empty: LocalizedString, hint: LocalizedString) -> impl Widget {
     Center::new().child(
         Padding::symmetric(24.0, 24.0).child(
             VStack::new()
                 .spacing(6.0)
-                .child(TextWidget::new(tr!(settings_templates_empty())))
-                .child(
-                    TextWidget::new(tr!(settings_templates_empty_hint()))
-                        .color(TextRole::Secondary),
-                ),
+                .child(TextWidget::new(empty))
+                .child(TextWidget::new(hint).color(TextRole::Secondary)),
         ),
     )
+}
+
+/// The fixed texts of a template's row.
+///
+/// Recorded once, by the page function: the list builds its rows again as it
+/// scrolls and as the templates change, and a text recorded there would be added
+/// again each time. A row is there only while the project has templates, so its
+/// texts are said about the page as a whole, which is always there.
+struct RowTexts {
+    star: LocalizedString,
+    unstar: LocalizedString,
+    name: LocalizedString,
+    move_up: LocalizedString,
+    move_down: LocalizedString,
+    delete: LocalizedString,
+}
+
+impl RowTexts {
+    fn record(page: &PageIndex) -> Self {
+        Self {
+            star: page.note(tr!(settings_templates_star())),
+            unstar: page.note(tr!(settings_templates_unstar())),
+            name: page.note(tr!(settings_templates_name_placeholder())),
+            move_up: page.note(tr!(settings_templates_move_up())),
+            move_down: page.note(tr!(settings_templates_move_down())),
+            delete: page.note(tr!(settings_templates_delete())),
+        }
+    }
 }
 
 /// One template row: star, inline name, a word count, reorder, delete.
@@ -324,6 +388,8 @@ fn empty_state() -> impl Widget {
 /// is the only place effects can be installed.
 struct TemplateRowView {
     vm: NoteTemplatesViewModel,
+    /// Recorded by the page function, shown here: see [`RowTexts`].
+    texts: std::rc::Rc<RowTexts>,
     row: TemplateRow,
     root_child: Option<WidgetId>,
 }
@@ -360,9 +426,9 @@ impl Widget for TemplateRowView {
             IconButton::new(star_glyph(on))
                 .embedded()
                 .tooltip(if on {
-                    tr!(settings_templates_unstar())
+                    self.texts.unstar.clone()
                 } else {
-                    tr!(settings_templates_star())
+                    self.texts.star.clone()
                 })
                 .on_activate_fn(move |_c| vm.set_starred(id, !on))
         };
@@ -403,9 +469,9 @@ impl Widget for TemplateRowView {
             };
             let on_commit = commit.clone();
             TextInput::new(name.clone())
-                .label(tr!(settings_templates_name_placeholder()))
+                .label(self.texts.name.clone())
                 .variant(TextInputVariant::Bare)
-                .placeholder(tr!(settings_templates_name_placeholder()))
+                .placeholder(self.texts.name.clone())
                 .validation(validation)
                 .on_submit_fn(move |_c| commit())
                 .on_commit_fn(move |_c| on_commit())
@@ -420,7 +486,7 @@ impl Widget for TemplateRowView {
             let vm = self.vm.clone();
             IconButton::new(move_up_glyph())
                 .embedded()
-                .tooltip(tr!(settings_templates_move_up()))
+                .tooltip(self.texts.move_up.clone())
                 .enabled(self.vm.can_move(id, -1))
                 .on_activate_fn(move |_c| vm.move_by(id, -1))
         };
@@ -428,7 +494,7 @@ impl Widget for TemplateRowView {
             let vm = self.vm.clone();
             IconButton::new(move_down_glyph())
                 .embedded()
-                .tooltip(tr!(settings_templates_move_down()))
+                .tooltip(self.texts.move_down.clone())
                 .enabled(self.vm.can_move(id, 1))
                 .on_activate_fn(move |_c| vm.move_by(id, 1))
         };
@@ -438,7 +504,7 @@ impl Widget for TemplateRowView {
             let name = self.row.name.clone();
             IconButton::clear()
                 .embedded()
-                .tooltip(tr!(settings_templates_delete()))
+                .tooltip(self.texts.delete.clone())
                 .on_activate_fn(move |c| {
                     // Confirm, unlike the tag pane's timed-undo toast. A tag is a label; a
                     // template is a document, and once the row is gone nothing on screen

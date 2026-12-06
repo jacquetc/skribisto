@@ -44,6 +44,7 @@ use teksilo::widgets::{
 };
 
 use crate::models::LadderRow;
+use crate::settings::search::{PageIndex, Setting};
 use crate::statuses::{Preset, StatusesViewModel};
 use crate::toast_scope::ToastWorkExt;
 
@@ -86,10 +87,27 @@ pub(crate) fn category_label(c: StatusCategory) -> LocalizedString {
 /// `app_state`, the same discipline every other Work-scoped pane here follows and for the
 /// reason `settings::content` records: an `app_state` lookup resolves to whichever Work's
 /// session registered first, not this window's.
-pub fn work_statuses_pane(ctx: &mut BuildContext, vm: &StatusesViewModel) -> impl Widget {
+pub fn work_statuses_pane(
+    ctx: &mut BuildContext,
+    page: &PageIndex,
+    vm: &StatusesViewModel,
+) -> impl Widget {
+    // What the page holds, said before any of it is built. The add row's controls
+    // record their own texts; the rungs' rows and the empty state are built by the
+    // list, again on each change of the ladder, so theirs are recorded here once
+    // and handed down.
+    let name = page.setting(tr!(settings_statuses_add_placeholder()));
+    let category = page.setting(tr!(settings_statuses_category_label()));
+    // A combo box keeps its items to itself until it is opened, so they are
+    // recorded here, off the same list and the same label function it is given.
+    category.choices(CATEGORIES.iter().map(|c| category_label(c.clone())));
+    let preset = page.action(tr!(settings_statuses_apply_preset()));
+    let add = page.action(tr!(settings_statuses_add()));
+    let texts = Rc::new(LadderTexts::record(page, &category));
+
     VStack::new()
         .spacing(16.0)
-        .child(add_row(ctx, vm))
+        .child(add_row(ctx, vm, &name, &category, &preset, &add))
         // `list_box`: the leftover height of the pane goes to the list, so one
         // scroll region replaces two. The floor it carries is the shared one — the
         // 300–320 px constants that used to live here were taller than the pane's
@@ -98,9 +116,42 @@ pub fn work_statuses_pane(ctx: &mut BuildContext, vm: &StatusesViewModel) -> imp
         .child(crate::settings::fields::list_box(
             Expand::horizontal().child(LadderList {
                 vm: vm.clone(),
+                texts,
                 root_child: None,
             }),
         ))
+}
+
+/// The fixed texts of a rung's row and of the empty ladder.
+///
+/// Recorded once, by the page function: the list builds its rows and its empty
+/// state again on every change of the ladder, and a text recorded there would be
+/// added again each time. A row is there only while the ladder has rungs, so its
+/// texts are said about the page as a whole, which is always there.
+struct LadderTexts {
+    name: LocalizedString,
+    category: LocalizedString,
+    move_up: LocalizedString,
+    move_down: LocalizedString,
+    details: LocalizedString,
+    empty_title: LocalizedString,
+    empty_body: LocalizedString,
+}
+
+impl LadderTexts {
+    /// `category` is the add row's picker: a rung's own picker has the same name
+    /// and the same values, recorded there already.
+    fn record(page: &PageIndex, category: &Setting) -> Self {
+        Self {
+            name: page.note(tr!(settings_statuses_name_label())),
+            category: category.text(),
+            move_up: page.note(tr!(settings_statuses_move_up())),
+            move_down: page.note(tr!(settings_statuses_move_down())),
+            details: page.note(tr!(settings_statuses_details_placeholder())),
+            empty_title: page.note(tr!(settings_statuses_empty_title())),
+            empty_body: page.note(tr!(settings_statuses_empty_body())),
+        }
+    }
 }
 
 /// Name field + category + "Apply a preset…" + Add.
@@ -108,7 +159,14 @@ pub fn work_statuses_pane(ctx: &mut BuildContext, vm: &StatusesViewModel) -> imp
 /// The category picker sits in the add row rather than defaulting silently, because the
 /// category is what gives a new rung its glyph: a rung added without one would arrive
 /// wearing the first bucket's mark and look like a mistake the writer has to go and undo.
-fn add_row(ctx: &mut BuildContext, vm: &StatusesViewModel) -> impl Widget {
+fn add_row(
+    ctx: &mut BuildContext,
+    vm: &StatusesViewModel,
+    name: &Setting,
+    category_setting: &Setting,
+    preset: &Setting,
+    add: &Setting,
+) -> impl Widget {
     let text = Signal::new(String::new());
     // Owned, not derived: `.validation()` treats a bound signal as a shared *write* target,
     // and a mapped signal is lazy and read-only.
@@ -170,14 +228,11 @@ fn add_row(ctx: &mut BuildContext, vm: &StatusesViewModel) -> impl Widget {
     let field = {
         let commit = commit.clone();
         TextInput::new(text.clone())
-            .label(tr!(settings_statuses_add_placeholder()))
+            .label(name.text())
             .leading_slot(add_glyph().color(TextRole::Secondary))
-            .placeholder(tr!(settings_statuses_add_placeholder()))
+            .placeholder(name.text())
             .validation(validation.clone())
-            .rich_tooltip_content(teksilo::widgets::tooltip::TooltipContent::new(
-                "settings.statuses",
-                tr!(settings_statuses_desc()),
-            ))
+            .rich_tooltip_content(name.tip("settings.statuses", tr!(settings_statuses_desc())))
             .on_submit_fn(move |ctx| commit(ctx))
     };
 
@@ -187,27 +242,30 @@ fn add_row(ctx: &mut BuildContext, vm: &StatusesViewModel) -> impl Widget {
         ComboBox::from_items(CATEGORIES.to_vec(), selected, |c: &StatusCategory| {
             category_label(c.clone())
         })
-        .label(tr!(settings_statuses_category_label()))
+        .label(category_setting.text())
         .variant(ComboBoxVariant::Plain)
         .on_select(move |c: &StatusCategory, _| category.set(c.clone()))
     };
 
     let can_add = text.map(|t| !t.trim().is_empty());
-    let add_btn = Button::new(tr!(settings_statuses_add()))
+    let add_btn = Button::new(add.text())
         .variant(ButtonVariant::Filled)
         .enabled(can_add)
         .on_activate_fn(move |ctx| commit(ctx));
 
     HStack::new()
         .spacing(10.0)
-        .child(Expand::horizontal().child(crate::settings::FocusTarget::new(field, &back)))
+        .child(
+            Expand::horizontal()
+                .child(name.control(crate::settings::FocusTarget::new(field, &back))),
+        )
         .child(
             Shrinkable::new()
                 .min_width(CATEGORY_MIN_WIDTH)
-                .child(category_pick),
+                .child(category_setting.control(category_pick)),
         )
-        .child(preset_button(vm))
-        .child(add_btn)
+        .child(preset_button(vm, preset))
+        .child(add.control(add_btn))
 }
 
 /// The preset catalogue.
@@ -216,12 +274,13 @@ fn add_row(ctx: &mut BuildContext, vm: &StatusesViewModel) -> impl Widget {
 /// rungs rather than merging into it. A preset is an *order*, and merging two orders has no
 /// right answer: the tag version can skip names it already has because a tag is identified
 /// by its name and carries no position, while every rung's meaning is partly its place.
-fn preset_button(vm: &StatusesViewModel) -> impl Widget {
+fn preset_button(vm: &StatusesViewModel, action: &Setting) -> impl Widget {
     let mut menu = teksilo::widgets::MenuList::new();
     for preset in Preset::ALL {
         let vm = vm.clone();
+        let label = action.choice(preset.label());
         menu = menu.item(
-            teksilo::widgets::MenuItem::new(preset.label()).on_activate_fn(move |c| {
+            teksilo::widgets::MenuItem::new(label).on_activate_fn(move |c| {
                 let added = vm.seed(preset);
                 // Say what happened either way: a silent refusal over a non-empty ladder
                 // reads as a broken menu item.
@@ -239,11 +298,11 @@ fn preset_button(vm: &StatusesViewModel) -> impl Widget {
         );
     }
 
-    PopoverButton::new(
-        Button::new(tr!(settings_statuses_apply_preset())).variant(ButtonVariant::Plain),
+    action.control(
+        PopoverButton::new(Button::new(action.text()).variant(ButtonVariant::Plain))
+            .bare()
+            .content(menu),
     )
-    .bare()
-    .content(menu)
 }
 
 /// The bordered ladder, as a widget of its own.
@@ -259,6 +318,8 @@ fn preset_button(vm: &StatusesViewModel) -> impl Widget {
 /// built here and re-seeded on each rebuild — which is exactly what a rebuild is for.
 struct LadderList {
     vm: StatusesViewModel,
+    /// Recorded by the page function, shown here: see [`LadderTexts`].
+    texts: Rc<LadderTexts>,
     root_child: Option<WidgetId>,
 }
 
@@ -292,9 +353,11 @@ impl Widget for LadderList {
         });
 
         let list_vm = self.vm.clone();
+        let texts = self.texts.clone();
         let list = ListView::from_source(model.clone(), move |i, row: &LadderRow, _selected| {
             Box::new(RungRowView {
                 vm: list_vm.clone(),
+                texts: texts.clone(),
                 row: row.clone(),
                 position: i,
                 is_last: i + 1 >= model.len(),
@@ -321,7 +384,7 @@ impl Widget for LadderList {
                 MinSize::new(0.0, crate::settings::fields::LIST_MIN_HEIGHT).child(
                     Switcher::new(empty_idx)
                         .child(Expand::vertical().child(list))
-                        .child(empty_state()),
+                        .child(empty_state(&self.texts)),
                 ),
             );
         let root = ctx.add(card);
@@ -348,6 +411,7 @@ impl Widget for LadderList {
 /// from an effect, and `ctx` is the only place effects can be installed.
 struct RungRowView {
     vm: StatusesViewModel,
+    texts: Rc<LadderTexts>,
     row: LadderRow,
     position: usize,
     is_last: bool,
@@ -419,7 +483,7 @@ impl Widget for RungRowView {
             };
             let on_commit = commit.clone();
             TextInput::new(name.clone())
-                .label(tr!(settings_statuses_name_label()))
+                .label(self.texts.name.clone())
                 .variant(TextInputVariant::Bare)
                 .validation(validation)
                 .on_submit_fn(move |_c| commit())
@@ -432,7 +496,7 @@ impl Widget for RungRowView {
             ComboBox::from_items(CATEGORIES.to_vec(), selected, |c: &StatusCategory| {
                 category_label(c.clone())
             })
-            .label(tr!(settings_statuses_category_label()))
+            .label(self.texts.category.clone())
             .variant(ComboBoxVariant::Plain)
             .on_select(move |c: &StatusCategory, _| vm.set_category(id, c.clone()))
         };
@@ -445,7 +509,7 @@ impl Widget for RungRowView {
             )
             .embedded()
             .enabled(self.position > 0)
-            .tooltip(tr!(settings_statuses_move_up()))
+            .tooltip(self.texts.move_up.clone())
             .on_activate_fn(move |_| vm.nudge(id, -1))
         };
         let down = {
@@ -456,7 +520,7 @@ impl Widget for RungRowView {
             )
             .embedded()
             .enabled(!self.is_last)
-            .tooltip(tr!(settings_statuses_move_down()))
+            .tooltip(self.texts.move_down.clone())
             .on_activate_fn(move |_| vm.nudge(id, 1))
         };
 
@@ -508,9 +572,9 @@ impl Widget for RungRowView {
             };
             let on_commit = commit.clone();
             TextInput::new(details.clone())
-                .label(tr!(settings_statuses_details_placeholder()))
+                .label(self.texts.details.clone())
                 .variant(TextInputVariant::Bare)
-                .placeholder(tr!(settings_statuses_details_placeholder()))
+                .placeholder(self.texts.details.clone())
                 .on_submit_fn(move |_c| commit())
                 .on_commit_fn(move |_c| on_commit())
         };
@@ -557,16 +621,13 @@ impl Widget for RungRowView {
 
 /// A project whose ladder is empty. Says what a ladder is *for* rather than only that
 /// there isn't one — this is the one screen where the concept is introduced.
-fn empty_state() -> impl Widget {
+fn empty_state(texts: &LadderTexts) -> impl Widget {
     Padding::symmetric(24.0, 24.0).child(
         VStack::new()
             .spacing(6.0)
+            .child(TextWidget::new(texts.empty_title.clone()).style(TextStyleRole::BodyBold))
             .child(
-                TextWidget::new(tr!(settings_statuses_empty_title()))
-                    .style(TextStyleRole::BodyBold),
-            )
-            .child(
-                TextWidget::new(tr!(settings_statuses_empty_body()))
+                TextWidget::new(texts.empty_body.clone())
                     .style(TextStyleRole::Small)
                     .color(TextRole::Secondary),
             )
@@ -595,7 +656,8 @@ mod tests {
 
     impl Widget for Host {
         fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
-            let pane = work_statuses_pane(ctx, &self.vm);
+            let page = PageIndex::detached(crate::settings::nav::Pane::WorkStatuses);
+            let pane = work_statuses_pane(ctx, &page, &self.vm);
             let id = ctx.add(pane);
             self.child = Some(id);
             vec![id]

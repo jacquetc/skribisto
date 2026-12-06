@@ -284,6 +284,65 @@ pub(crate) fn build_page(id: &str, ctx: &mut BuildContext) -> Option<Box<dyn Wid
     Some(build(ctx))
 }
 
+// ── Search ───────────────────────────────────────────────────────────────────
+
+pub use crate::settings::anchor::{Control, Marked};
+pub use crate::settings::search::{Fallback, Group, PageIndex, RowAction, Setting};
+
+thread_local! {
+    /// What the Settings window being built can find, while its extension pages
+    /// are built. See [`page_search`].
+    static SEARCH: RefCell<Option<crate::settings::search::SearchIndex>> = const { RefCell::new(None) };
+}
+
+/// Lets the pages built while it lives record into `index`. Dropped, they
+/// record nowhere again.
+pub(crate) struct SearchScope(());
+
+/// Open the Settings window's search to the extension pages about to be built.
+pub(crate) fn search_scope(index: &crate::settings::search::SearchIndex) -> SearchScope {
+    SEARCH.with(|slot| slot.replace(Some(index.clone())));
+    SearchScope(())
+}
+
+impl Drop for SearchScope {
+    fn drop(&mut self) {
+        // `try_with`: a scope released during thread teardown must not panic.
+        let _ = SEARCH.try_with(|slot| slot.replace(None));
+    }
+}
+
+/// The way for an extension's settings page to be found by the "Search settings"
+/// field: call it **in the page's build function** with the page's own id, and
+/// say each text through what it returns as the page puts it on screen.
+///
+/// ```ignore
+/// let page = settings_ext::page_search("pro.record");
+/// let recording = page.group(tr!(record_group()));
+/// let enabled = recording.setting(tr!(record_enabled()));
+/// column
+///     .child(recording.header())
+///     .child(enabled.label())
+///     .child(enabled.control(Toggle::new(on)))
+///     .child(enabled.hint(tr!(record_enabled_hint())));
+/// ```
+///
+/// A built-in page does exactly this, which is why there is no list of search
+/// terms to register beside the page: a list is what drifts from the page it
+/// describes. A hit leads to the page, puts the keyboard in the control and
+/// scrolls to its label.
+///
+/// The page's name is found without any of this. Called anywhere but in a
+/// Settings window being built (a test mounting the page alone, say), what it
+/// returns records nowhere and the widgets it makes are the same.
+pub fn page_search(page_id: &'static str) -> PageIndex {
+    let pane = crate::settings::Pane::Extension(page_id);
+    SEARCH.with(|slot| match slot.borrow().as_ref() {
+        Some(index) => index.page(pane),
+        None => PageIndex::detached(pane),
+    })
+}
+
 /// Serialises every test that touches the process-wide settings registry.
 ///
 /// `settings_keys::dump` renders `all_specs` — the app's own table *plus*
@@ -501,6 +560,74 @@ mod tests {
         ))));
         tree.layout(SizeProposal::exact(400.0, 300.0));
         assert!(tree.bounds(built).width >= 0.0);
+    }
+
+    /// **What an extension's page shows is found by the settings search.** The
+    /// page records through [`page_search`] as it is built, and the window being
+    /// built is the only time that reaches an index: the field is found on the
+    /// extension's page, under its heading, and nothing leaks into the next
+    /// window or into a page built on its own.
+    #[test]
+    fn an_extension_page_records_what_it_shows() {
+        use teksilo::prelude::{SizeProposal, lit};
+        let _guard = super::lock_registry();
+        let _h = register_page(
+            "test.page.search",
+            SettingsPage {
+                id: "t10.search",
+                label: Rc::new(|| lit!("Quillkeeping".to_string())),
+                build: Rc::new(|_ctx| {
+                    let page = page_search("t10.search");
+                    let group = page.group(lit!("Ledger".to_string()));
+                    let field = group.setting(lit!("Countersign weekly".to_string()));
+                    Box::new(
+                        teksilo::widgets::VStack::new()
+                            .child(group.header())
+                            .child(field.label())
+                            .child(field.control(teksilo::widgets::Spacer::new()))
+                            .child(
+                                field.hint(lit!("Asks the quillmaster once a week.".to_string())),
+                            ),
+                    )
+                }),
+            },
+        )
+        .expect("register");
+
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let panel = crate::settings::SettingsPanel::without_project();
+        let found = panel.found.clone();
+        let shown = panel.selected_pane.clone();
+        let mut tree = crate::test_support::tree_with_settings(&app_ctx);
+        tree.add(panel);
+        tree.layout(SizeProposal::exact(920.0, 620.0));
+        let index = found.borrow().clone().expect("the panel built its index");
+
+        let pane = crate::settings::Pane::Extension("t10.search");
+        let hits = index.search("countersign");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].pane, pane);
+        assert_eq!(hits[0].title, "Countersign weekly");
+        assert!(hits[0].path.contains("Quillkeeping") && hits[0].path.contains("Ledger"));
+        // Recorded is not yet placed: the field is somewhere to go only once
+        // the page that wraps it in `control` has been shown.
+        let anchor = hits[0].anchor.clone().expect("a field has a place");
+        assert!(!anchor.is_mounted(), "the page has not been shown yet");
+        shown.set(pane);
+        tree.layout(SizeProposal::exact(920.0, 620.0));
+        assert!(
+            anchor.is_mounted(),
+            "the page showed the field without saying where it is"
+        );
+        // The sentence under it leads to the same field.
+        let by_hint = index.search("quillmaster");
+        assert_eq!(by_hint.len(), 1);
+        assert_eq!(by_hint[0].title, "Countersign weekly");
+
+        // Outside a window being built there is nothing to record into.
+        SEARCH.with(|slot| assert!(slot.borrow().is_none(), "the scope outlived the build"));
+        page_search("t10.search").setting(lit!("Zebra crossing".to_string()));
+        assert!(index.search("zebra").is_empty());
     }
 
     #[test]

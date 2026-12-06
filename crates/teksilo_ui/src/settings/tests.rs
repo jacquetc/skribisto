@@ -12,11 +12,12 @@ use skribisto_model::counting::CountingMethodSetting;
 // NOTE: `build()` reads `ctx.settings()`, which a bare `WidgetTree` cannot
 // provide — but `test_support::tree_with_settings` can, by registering a real
 // `SettingsStore` over a throwaway file as `app_state`. So the panel IS built
-// headlessly here (see `the_panel_builds_and_lays_out_with_no_project_open`);
-// what stays out of reach is everything behind the app-level singletons the
-// real process registers (`DictionariesViewModel`, `ExportStylesViewModel`, …),
-// which resolve to `None` in a test and render their empty placeholder. Those
-// pages are verified live via `scripts/automation_settings.py`.
+// headlessly here (see `the_panel_builds_and_lays_out_with_no_project_open`).
+// The pages behind the app-level singletons the real process registers
+// (`DictionariesViewModel`, `ExportStylesViewModel`, …) render their empty
+// placeholder in a tree that lacks them; the search guard at the end of this
+// file registers them all (`AppLevel`), and `scripts/automation_settings.py`
+// checks those pages live.
 
 /// Every pane's id is unique.
 ///
@@ -438,14 +439,7 @@ fn the_editor_behavior_split_puts_each_page_and_field_where_it_belongs() {
         ],
     );
 
-    let index = super::tree::search_index(&spec, "");
-    let page_of = |field: &LocalizedString| {
-        let want = field.resolve_now();
-        index
-            .iter()
-            .find(|(label, _)| label.resolve_now() == want)
-            .map(|(_, pane)| *pane)
-    };
+    let index = built_index();
     for (field, pane) in [
         (tr!(settings_text_width()), Pane::PageLayout),
         (tr!(settings_preview_width()), Pane::PageLayout),
@@ -463,26 +457,59 @@ fn the_editor_behavior_split_puts_each_page_and_field_where_it_belongs() {
         (tr!(settings_field_image_size_policy()), Pane::ImagesFiles),
         (tr!(settings_resources_large_file()), Pane::ImagesFiles),
         (tr!(settings_tab_limit()), Pane::TabsViews),
-        (tr!(settings_default_view_last()), Pane::TabsViews),
-        (
-            localized(|| {
-                format!(
-                    "{} — {}",
-                    tr!(settings_group_container_views()).resolve_now(),
-                    tr!(create_chapter()).resolve_now()
-                )
-            }),
-            Pane::TabsViews,
-        ),
     ] {
-        assert_eq!(
-            page_of(&field),
-            Some(pane),
-            "searching for '{}' must land on '{}'",
-            field.resolve_now(),
+        let field = field.resolve_now();
+        assert!(
+            finds(&index, &field, pane, &field),
+            "searching for '{field}' must land on '{}'",
             pane.id()
         );
     }
+    // A value a setting offers is found too, under the setting that offers it.
+    let value = tr!(settings_default_view_last()).resolve_now();
+    assert!(
+        index
+            .search(&value)
+            .iter()
+            .any(|hit| hit.pane == Pane::TabsViews
+                && hit
+                    .snippet
+                    .as_deref()
+                    .is_some_and(|said| said.contains(&value))),
+        "searching for '{value}' must land on Tabs & views"
+    );
+    // A field that repeats under a heading is told apart by typing the heading too.
+    let heading = tr!(settings_group_container_views()).resolve_now();
+    let field = tr!(create_chapter()).resolve_now();
+    assert!(
+        finds(
+            &index,
+            &format!("{heading} {field}"),
+            Pane::TabsViews,
+            &field
+        ),
+        "'{field}' under '{heading}' must land on Tabs & views"
+    );
+}
+
+/// What the settings window can find once every page is built, with no project open.
+/// The pages record their own texts as they are built, so the window has to be built
+/// for the index to hold more than the page names.
+fn built_index() -> super::search::SearchIndex {
+    let store = crate::test_support::temp_settings_store();
+    let panel = SettingsPanel::without_project();
+    let found = panel.found.clone();
+    let (_, _tree) = open_settings(&store, panel);
+    let index = found.borrow().clone();
+    index.expect("the panel was built, so it has an index")
+}
+
+/// Whether `query` brings up the row named `title` that leads to `pane`.
+fn finds(index: &super::search::SearchIndex, query: &str, pane: Pane, title: &str) -> bool {
+    index
+        .search(query)
+        .iter()
+        .any(|hit| hit.pane == pane && hit.title == title)
 }
 
 /// Every page the tree places is found again by its id, and a page this tree does
@@ -691,6 +718,7 @@ fn following_a_link_reveals_the_row_and_moves_the_highlight_and_the_pane() {
     // temporary.
     let slice = TreeSlice::new(model.clone());
     let nav = Navigator {
+        rail: None,
         nodes: Rc::new(HashMap::from([
             (Pane::Section(Sec::Editor), editor),
             (Pane::Group(GroupKind::Typography), typography),
@@ -738,6 +766,7 @@ fn a_parents_page_builds_and_lays_out() {
 
     let spec = std::rc::Rc::new(full_spec());
     let nav = Navigator {
+        rail: None,
         nodes: Rc::new(HashMap::new()),
         selection: KeyedSelectionModel::<NodeId>::new(SelectionMode::Single),
         selected_pane: Signal::new(Pane::Section(Sec::Editor)),
@@ -1041,27 +1070,25 @@ fn a_contributed_page_is_searchable() {
     .expect("register");
 
     let spec = tree_spec(true, &["t.search.page"]);
-    let index = super::tree::search_index(&spec, "Starforgers");
+    let index = super::search::SearchIndex::new(&spec, "Starforgers");
 
-    let found = index
-        .iter()
-        .find(|(_, pane)| *pane == Pane::Extension("t.search.page"));
-    let (label, _) = found.expect(
-        "a contributed page is missing from the search index, so the only way to it is finding \
-         its row in a tree that does not scroll to it",
-    );
-    assert_eq!(
-        label.resolve_now(),
-        "Record & check-in",
-        "the index must carry the page's registered label, not its id"
-    );
-
-    // The section above it is findable too — a writer who types the section name
-    // lands on its overview page, which links to every page under it.
     assert!(
-        index
-            .iter()
-            .any(|(_, pane)| *pane == Pane::Section(Sec::Extensions)),
+        finds(
+            &index,
+            "Record & check-in",
+            Pane::Extension("t.search.page"),
+            "Record & check-in"
+        ),
+        "a contributed page is not found by its registered label, so the only way to it is \
+         finding its row in a tree that does not scroll to it"
+    );
+
+    // The section above it is findable too: a writer who types the section name
+    // lands on its overview page, which links to every page under it.
+    let section = Pane::Section(Sec::Extensions);
+    let name = section.label().resolve_now();
+    assert!(
+        finds(&index, &name, section, &name),
         "the Extensions section itself is not searchable either"
     );
 }
@@ -1958,7 +1985,12 @@ fn every_editable_list_row_is_named_after_what_it_holds() {
         let (vm, t) = (tags.clone(), templates.clone());
         assert_eq!(
             row_names_on_page(&app_ctx, move |ctx| Box::new(
-                super::panes::work_tags::work_tags_pane(ctx, &vm, &t)
+                super::panes::work_tags::work_tags_pane(
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkTags),
+                    &vm,
+                    &t
+                )
             )),
             expected,
             "Tags"
@@ -1969,7 +2001,11 @@ fn every_editable_list_row_is_named_after_what_it_holds() {
         assert!(!expected.is_empty(), "the mocks fabricate a ladder");
         assert_eq!(
             row_names_on_page(&app_ctx, move |ctx| Box::new(
-                super::panes::work_statuses::work_statuses_pane(ctx, &statuses)
+                super::panes::work_statuses::work_statuses_pane(
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkStatuses),
+                    &statuses
+                )
             )),
             expected,
             "Statuses"
@@ -1979,7 +2015,11 @@ fn every_editable_list_row_is_named_after_what_it_holds() {
         assert!(!expected.is_empty(), "the mocks fabricate templates");
         assert_eq!(
             row_names_on_page(&app_ctx, move |ctx| Box::new(
-                super::panes::work_templates::work_templates_pane(ctx, &templates)
+                super::panes::work_templates::work_templates_pane(
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkTemplates),
+                    &templates
+                )
             )),
             expected,
             "Note templates"
@@ -1994,7 +2034,11 @@ fn every_editable_list_row_is_named_after_what_it_holds() {
         assert!(!expected.is_empty(), "the mocks fabricate words");
         assert_eq!(
             row_names_on_page(&app_ctx, move |ctx| Box::new(
-                super::panes::user_dictionary::user_dictionary_pane(ctx, &dictionary)
+                super::panes::user_dictionary::user_dictionary_pane(
+                    ctx,
+                    &dictionary,
+                    &super::search::PageIndex::detached(Pane::WorkDictionary)
+                )
             )),
             expected,
             "User dictionary"
@@ -2017,7 +2061,11 @@ fn every_editable_list_row_is_named_after_what_it_holds() {
         assert!(!expected.is_empty(), "the mocks fabricate rules");
         assert_eq!(
             row_names_on_page(&app_ctx, move |ctx| Box::new(
-                super::panes::text_replacements::text_replacements_pane(ctx, &rules)
+                super::panes::text_replacements::text_replacements_pane(
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkTextReplacements),
+                    &rules
+                )
             )),
             expected,
             "Text replacements"
@@ -2084,14 +2132,21 @@ fn editable_list_pages(app_ctx: &Rc<frontend::AppContext>) -> Vec<(&'static str,
         (
             "Tags",
             Box::new(move |ctx: &mut BuildContext| {
-                Box::new(super::panes::work_tags::work_tags_pane(ctx, &tags, &t)) as Box<dyn Widget>
+                Box::new(super::panes::work_tags::work_tags_pane(
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkTags),
+                    &tags,
+                    &t,
+                )) as Box<dyn Widget>
             }),
         ),
         (
             "Statuses",
             Box::new(move |ctx: &mut BuildContext| {
                 Box::new(super::panes::work_statuses::work_statuses_pane(
-                    ctx, &statuses,
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkStatuses),
+                    &statuses,
                 )) as Box<dyn Widget>
             }),
         ),
@@ -2099,7 +2154,9 @@ fn editable_list_pages(app_ctx: &Rc<frontend::AppContext>) -> Vec<(&'static str,
             "Note templates",
             Box::new(move |ctx: &mut BuildContext| {
                 Box::new(super::panes::work_templates::work_templates_pane(
-                    ctx, &templates,
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkTemplates),
+                    &templates,
                 )) as Box<dyn Widget>
             }),
         ),
@@ -2109,6 +2166,7 @@ fn editable_list_pages(app_ctx: &Rc<frontend::AppContext>) -> Vec<(&'static str,
                 Box::new(super::panes::user_dictionary::user_dictionary_pane(
                     ctx,
                     &dictionary,
+                    &super::search::PageIndex::detached(Pane::WorkDictionary),
                 )) as Box<dyn Widget>
             }),
         ),
@@ -2116,7 +2174,9 @@ fn editable_list_pages(app_ctx: &Rc<frontend::AppContext>) -> Vec<(&'static str,
             "Text replacements",
             Box::new(move |ctx: &mut BuildContext| {
                 Box::new(super::panes::text_replacements::text_replacements_pane(
-                    ctx, &rules,
+                    ctx,
+                    &super::search::PageIndex::detached(Pane::WorkTextReplacements),
+                    &rules,
                 )) as Box<dyn Widget>
             }),
         ),
@@ -2252,18 +2312,11 @@ fn the_scratchpad_page_is_in_the_typography_group_searchable_and_reopened_on() {
         "the scratchpad page is not under Editor > Typography"
     );
 
-    let index = super::tree::search_index(&spec, "");
-    let found_as = |label: String| {
-        index
-            .iter()
-            .find(|(l, _)| l.resolve_now() == label)
-            .map(|(_, pane)| *pane)
-    };
+    let index = built_index();
     let page = tr!(settings_page_scratchpad()).resolve_now();
     assert_eq!(page, "Scratchpad");
-    assert_eq!(
-        found_as(page.clone()),
-        Some(Pane::ScratchpadTypography),
+    assert!(
+        finds(&index, &page, Pane::ScratchpadTypography, &page),
         "searching for the page's own name must land on it"
     );
     for field in [
@@ -2271,9 +2324,13 @@ fn the_scratchpad_page_is_in_the_typography_group_searchable_and_reopened_on() {
         tr!(settings_field_typeface()).resolve_now(),
         tr!(settings_justify_new_text()).resolve_now(),
     ] {
-        assert_eq!(
-            found_as(format!("{page} — {field}")),
-            Some(Pane::ScratchpadTypography),
+        assert!(
+            finds(
+                &index,
+                &format!("{page} {field}"),
+                Pane::ScratchpadTypography,
+                &field
+            ),
             "'{field}' on the scratchpad page is not searchable"
         );
     }
@@ -2359,21 +2416,1158 @@ fn the_synopsis_page_sets_the_synopsis_text_color() {
     });
 }
 
-/// "Synopsis — Text color" finds the Synopsis page.
+/// "Synopsis text color" finds the field on the Synopsis page.
 #[test]
 fn the_synopsis_text_color_is_searchable() {
-    let spec = tree_spec(false, &[]);
-    let index = super::tree::search_index(&spec, "");
-    let want = format!(
-        "{} — {}",
-        tr!(settings_page_synopsis()).resolve_now(),
-        tr!(settings_synopsis_ink()).resolve_now()
+    let index = built_index();
+    let page = tr!(settings_page_synopsis()).resolve_now();
+    let field = tr!(settings_synopsis_ink()).resolve_now();
+    assert!(
+        finds(
+            &index,
+            &format!("{page} {field}"),
+            Pane::SynopsisTypography,
+            &field
+        ),
+        "'{field}' on the synopsis page is not searchable"
     );
-    assert_eq!(
-        index
+}
+
+// ── The search guard: every text a page shows is recorded, every hit lands ──────
+//
+// The settings search has no list of its own: each page records what it shows
+// as it builds it (`search::PageIndex`). These tests mount the real window,
+// show every page in turn, and read back what accessibility exposes, which is
+// what a reader sees and what a screen reader says. A text shown and not
+// recorded is a word the search field cannot find; a recorded text whose
+// anchor is nowhere on its page is a hit that leads to the top of the page.
+
+/// The app-level view-models the real process registers and a test tree does
+/// not. Without them five pages are an empty placeholder and prove nothing.
+struct AppLevel {
+    dictionaries: crate::spellcheck::DictionariesViewModel,
+    styles: crate::export::ExportStylesViewModel,
+    paratext: crate::export::ParatextPresetsViewModel,
+    themes: crate::themes::ThemesViewModel,
+    backup: crate::backup::BackupSettingsViewModel,
+    /// A theme of the writer's, by name: only such a theme opens the editor.
+    theme_copy: String,
+}
+
+impl AppLevel {
+    /// The libraries as a fresh install has them, plus one theme and one
+    /// export style of the writer's: the shipped ones are read-only, and only
+    /// the writer's own open the editors whose texts the guard must read.
+    fn new() -> Self {
+        let dictionary_settings = crate::models::DictionarySettingsService::in_memory_default();
+        let themes = crate::themes::ThemesViewModel::detached();
+        let theme_copy = themes
+            .theme(crate::themes::builtins::DARK_ID)
+            .and_then(|dark| themes.duplicate(&dark, "copy"))
+            .expect("a copy of a shipped theme")
+            .name;
+        let styles = crate::export::ExportStylesViewModel::new(
+            crate::models::ExportStylesService::in_memory_default(),
+        );
+        if styles.user_presets().is_empty() {
+            let base = styles
+                .builtin_presets()
+                .into_iter()
+                .next()
+                .expect("a built-in style");
+            styles
+                .duplicate(&base, "copy")
+                .expect("a copy of a built-in style");
+        }
+        Self {
+            dictionaries: crate::spellcheck::DictionariesViewModel::new(
+                dictionary_settings.clone(),
+                crate::models::InstalledDictionariesModel::new(dictionary_settings),
+            ),
+            styles,
+            paratext: crate::export::ParatextPresetsViewModel::new(
+                crate::models::ParatextPresetsService::in_memory_default(),
+            ),
+            themes,
+            backup: crate::backup::BackupSettingsViewModel::new(
+                crate::models::BackupSettingsService::in_memory_default(),
+            ),
+            theme_copy,
+        }
+    }
+
+    /// Open, on `pane`, the part shown only for a chosen item: the theme
+    /// editor (a click on the writer's theme) and the export style editor (its
+    /// Edit button). The other pages show everything they have at once.
+    fn open_an_item(&self, tree: &mut teksilo::core::widget_tree::WidgetTree, pane: Pane) {
+        match pane {
+            Pane::Themes => click_row_named(tree, &self.theme_copy),
+            Pane::ExportFormats => {
+                if let Some(edit) = tree.find_by_label(&tr!(settings_styles_edit()).resolve_now()) {
+                    crate::test_support::click(tree, edit);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A tree's app state holding all of them, the settings store and an empty
+    /// notification archive (without which the Notifications page is a
+    /// placeholder too).
+    fn tree(
+        &self,
+        app_ctx: &Rc<frontend::AppContext>,
+        store: &teksilo::settings::SettingsStore,
+    ) -> teksilo::core::widget_tree::WidgetTree {
+        use std::any::{Any, TypeId};
+        fn put<T: 'static>(state: &mut HashMap<TypeId, Box<dyn Any>>, value: T) {
+            state.insert(TypeId::of::<T>(), Box::new(value));
+        }
+        let mut state: HashMap<TypeId, Box<dyn Any>> = HashMap::new();
+        put(&mut state, store.clone());
+        put(&mut state, self.dictionaries.clone());
+        put(&mut state, self.styles.clone());
+        put(&mut state, self.paratext.clone());
+        put(&mut state, self.themes.clone());
+        put(&mut state, self.backup.clone());
+        put(
+            &mut state,
+            Rc::new(teksilo::widgets::NotificationArchiveModel::in_memory()),
+        );
+        crate::test_support::tree_with_app_state(app_ctx, state)
+    }
+
+    /// What these libraries hold, by the names their pages show: the themes,
+    /// the export styles and their typefaces, the paratext presets, the
+    /// dictionaries found on this machine and their language codes.
+    fn data(&self) -> Vec<String> {
+        let mut data: Vec<String> = Vec::new();
+        for theme in self.themes.all_themes() {
+            data.push(theme.display_name().resolve_now());
+        }
+        for style in self.styles.all_presets() {
+            data.push(style.name);
+            data.push(style.font_family);
+        }
+        for row in self.paratext.rows() {
+            data.extend(row.preset.map(|preset| preset.name));
+        }
+        let installed = self.dictionaries.installed_model().list_model();
+        for i in 0..installed.len() {
+            installed.with_item(i, |row| {
+                data.push(row.display_name.clone());
+                data.push(row.id.clone());
+            });
+        }
+        data
+    }
+}
+
+/// What a project holds, by the names its pages show: its tags and their
+/// colours, its statuses, templates, words, text replacements and resources.
+fn project_data(session: &crate::sessions::WorkSession) -> Vec<String> {
+    let mut data: Vec<String> = Vec::new();
+    for tag in session.tags.rows() {
+        data.push(tag.name);
+        data.push(tag.color);
+    }
+    data.extend(session.statuses.ladder().into_iter().map(|rung| rung.name));
+    data.extend(session.note_templates.rows().into_iter().map(|t| t.name));
+    data.extend(session.user_dictionary.words().into_iter().map(|w| w.word));
+    for rule in session.text_replacements.rows() {
+        data.push(rule.trigger);
+        data.push(rule.replacement);
+    }
+    for resource in session.resources.model().all() {
+        data.push(resource.title.clone());
+        data.push(resource.display_name().to_string());
+        data.push(resource.location.clone());
+        if let Some(extension) = std::path::Path::new(&resource.file_name).extension() {
+            data.push(extension.to_string_lossy().into_owned());
+        }
+    }
+    data.retain(|d| !d.trim().is_empty());
+    data
+}
+
+/// Click the list row named `name`, as a screen reader's click does.
+fn click_row_named(tree: &mut teksilo::core::widget_tree::WidgetTree, name: &str) {
+    use teksilo::core::accessibility::node_id_to_widget_id_maybe;
+    use teksilo::core::accesskit::Role;
+    let row = tree
+        .sync_accessibility()
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == Role::ListBoxOption && node.label() == Some(name))
+        .and_then(|(id, _)| node_id_to_widget_id_maybe(*id));
+    let Some(target) = row else {
+        return;
+    };
+    tree.dispatch_event(teksilo::core::event::WidgetEvent::AccessAction {
+        action: teksilo::core::accesskit::Action::Click,
+        target: Some(target),
+        target_node: teksilo::core::accessibility::widget_id_to_node_id(target),
+        data: None,
+    });
+}
+
+/// One text a page shows, and what shows it.
+struct Shown {
+    text: String,
+    role: teksilo::core::accesskit::Role,
+    /// The type names of the widget that exposes it and of every widget
+    /// above it, innermost first. Empty for a node a widget emits for a part
+    /// of itself.
+    chain: Vec<&'static str>,
+}
+
+impl Shown {
+    /// Whether a widget named `leaf` (its type name without path or generics)
+    /// shows this text or holds what does.
+    fn inside(&self, leaf: &str) -> bool {
+        self.chain.iter().any(|name| type_leaf(name) == leaf)
+    }
+}
+
+/// `teksilo_widgets::list::ListView<T>` → `ListView`.
+fn type_leaf(name: &str) -> &str {
+    let bare = name.split('<').next().unwrap_or(name);
+    bare.rsplit("::").next().unwrap_or(bare)
+}
+
+/// Every text accessibility exposes in `tree`: each node's name, description,
+/// placeholder and tooltip, and the value of the roles whose value is text the
+/// page shows (a label, a heading, the item a combo box or a radio group shows).
+///
+/// The value of an editable field is left out: it is what the reader typed. A
+/// `TextRun` is left out too: it repeats the label it is a run of.
+///
+/// The accessibility walk does not clip to a scroll area's viewport, so a page
+/// taller than the window is read whole. What it cannot read is a row a
+/// virtualised list has not built; [`unbuilt_rows`] makes sure there is none.
+fn shown_texts(tree: &mut teksilo::core::widget_tree::WidgetTree) -> Vec<Shown> {
+    use teksilo::core::accessibility::node_id_to_widget_id_maybe;
+    use teksilo::core::accesskit::Role;
+    let update = tree.sync_accessibility();
+    let mut out = Vec::new();
+    for (node_id, node) in &update.nodes {
+        let value = matches!(
+            node.role(),
+            Role::Label | Role::Paragraph | Role::Heading | Role::ComboBox | Role::RadioGroup
+        )
+        .then(|| node.value())
+        .flatten();
+        let chain = node_id_to_widget_id_maybe(*node_id)
+            .map(|id| ancestor_type_names(tree, id))
+            .unwrap_or_default();
+        for text in [
+            node.label(),
+            node.description(),
+            node.placeholder(),
+            node.tooltip(),
+            value,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let text = text.trim();
+            if !text.is_empty() {
+                out.push(Shown {
+                    text: text.to_string(),
+                    role: node.role(),
+                    chain: chain.clone(),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The lists in `tree` that have not built every row, as "built of total".
+///
+/// A `ListView` builds only the rows its viewport shows, and says how many it
+/// holds on its own node (`size_of_set`). The settings window's pages scroll as
+/// a whole, and a list on them is measured at its full height, so every row is
+/// built even in a card the window's size: this is what proves it, page by
+/// page, rather than a taller layout taken on trust.
+fn unbuilt_rows(tree: &mut teksilo::core::widget_tree::WidgetTree) -> Vec<String> {
+    use teksilo::core::accesskit::{NodeId, Role};
+    let update = tree.sync_accessibility();
+    let nodes: HashMap<NodeId, &teksilo::core::accesskit::Node> =
+        update.nodes.iter().map(|(id, node)| (*id, node)).collect();
+    let mut out = Vec::new();
+    for node in nodes.values().filter(|n| n.role() == Role::ListBox) {
+        let Some(total) = node.size_of_set() else {
+            continue;
+        };
+        let mut built = 0;
+        let mut stack: Vec<NodeId> = node.children().to_vec();
+        while let Some(id) = stack.pop() {
+            if let Some(child) = nodes.get(&id) {
+                if child.role() == Role::ListBoxOption {
+                    built += 1;
+                } else {
+                    stack.extend(child.children());
+                }
+            }
+        }
+        if built < total {
+            out.push(format!(
+                "{:?} built {built} of its {total} rows",
+                node.label().unwrap_or_default()
+            ));
+        }
+    }
+    out
+}
+
+/// Why a text shown need not be recorded, said by what shows it.
+fn shown_by_the_framework(shown: &Shown) -> Option<&'static str> {
+    use teksilo::core::accesskit::Role;
+    // Teksilo widgets that draw texts of their own, from teksilo's catalogue
+    // or from the data they are handed: the Keymap page's shortcut table, the
+    // notification archive, the language and font pickers, the text scale
+    // control, the colour editor (whose button is named after the colour).
+    // The page records the setting they serve, not what they draw.
+    const DRAWS_ITS_OWN: &[&str] = &[
+        "ShortcutSettings",
+        "NotificationLog",
+        "LanguageSwitcher",
+        "FontPicker",
+        "TextScaleControl",
+        "ColorEdit",
+    ];
+    if let Some(widget) = DRAWS_ITS_OWN.iter().find(|w| shown.inside(w)) {
+        return Some(widget);
+    }
+    // An icon button of teksilo's own (`IconButton::more()`, `::clear()`), named
+    // from teksilo's catalogue ("More actions").
+    if shown.role == Role::Button
+        && shown
+            .chain
+            .first()
+            .is_some_and(|n| type_leaf(n) == "IconButton")
+        && teksilo_icon_button_names().contains(&shown.text)
+    {
+        return Some("IconButton preset");
+    }
+    // A segmented control too narrow for its segments folds the rest behind a
+    // button of its own, named in teksilo's catalogue ("More options").
+    if shown.role == Role::Button && shown.inside("SegmentedControl") {
+        return Some("SegmentedControl overflow");
+    }
+    // A list row's own node: its name is copied up from its content, whose own
+    // nodes are read too, and its description is the list's keyboard hint
+    // ("Press Enter to edit the row"), from teksilo's catalogue.
+    if shown.role == Role::ListBoxOption
+        && shown
+            .chain
+            .first()
+            .is_some_and(|n| type_leaf(n) == "ListItemWrapper")
+    {
+        return Some("list row");
+    }
+    None
+}
+
+/// The names teksilo gives the icon buttons it presets, read off a tree that
+/// holds one of each.
+fn teksilo_icon_button_names() -> Vec<String> {
+    use teksilo::widgets::IconButton;
+    let mut tree = teksilo::core::widget_tree::WidgetTree::new();
+    [IconButton::more(), IconButton::clear()]
+        .into_iter()
+        .filter_map(|button| {
+            let id = tree.add(button);
+            tree.accessibility_node(id).name().map(str::to_string)
+        })
+        .collect()
+}
+
+/// Whether `token` is a number as a page prints one: "24", "3.7", "1,024".
+fn is_number(token: &str) -> bool {
+    token.chars().next().is_some_and(|c| c.is_ascii_digit())
+        && token
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == ',')
+}
+
+/// Why a text shown need not be recorded, said by the text itself.
+fn not_the_pages_own(text: &str, data: &[String]) -> Option<&'static str> {
+    // The window's own chrome, around every page: its title, the ✕ and its
+    // tooltip, the rail's search field and its results list, the footer's two
+    // buttons. None of it is a setting of the page shown.
+    let chrome = [
+        tr!(settings_title()),
+        tr!(settings_close()),
+        tr!(settings_search()),
+        tr!(settings_search_results_list()),
+        tr!(settings_reset()),
+        tr!(settings_done()),
+    ];
+    if chrome.iter().any(|c| c.resolve_now() == text) {
+        return Some("the window's chrome");
+    }
+    // Nothing a word could find: a number, a percentage.
+    if !text.chars().any(char::is_alphabetic) {
+        return Some("no letter");
+    }
+    // The rest is rule 4 of the brief: what changes at run time is not the
+    // application's own text.
+    //
+    // A measure or a count: "24 px", "3.7 MB", "10 themes", "0 words". A
+    // number and one word, the word being the unit or the thing counted.
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    if let [number, unit] = tokens.as_slice()
+        && is_number(number)
+        && unit.chars().all(char::is_alphabetic)
+    {
+        return Some("a measure or a count");
+    }
+    // A sentence carrying a file size or a date: "Files stored in this
+    // project: 21.3 MB", "oldest 2026-08-30".
+    let size = tokens
+        .windows(2)
+        .any(|pair| is_number(pair[0]) && ["B", "KB", "MB", "GB", "TB"].contains(&pair[1]));
+    let date = tokens.iter().any(|token| {
+        let parts: Vec<&str> = token.split('-').collect();
+        parts.len() == 3
+            && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit()))
+            && parts.first().is_some_and(|p| p.len() == 4)
+    });
+    if size || date {
+        return Some("a size or a date");
+    }
+    // The one count that says zero in words, the Templates page's ("No
+    // templates"): a count all the same.
+    if text == tr!(settings_templates_count(n = 0)).resolve_now() {
+        return Some("a measure or a count");
+    }
+    // Where something is on disk or on the web.
+    if std::path::Path::new(text).is_absolute() || text.contains("://") {
+        return Some("a path or a link");
+    }
+    // The reader's items and the machine's, by name, or a sentence naming one
+    // ("Delete \"Draft\"", "Delete the rule for teh"). A name of fewer than
+    // four letters is taken only as a whole word of the sentence, so that "en"
+    // does not excuse every sentence holding the two letters.
+    let words: Vec<&str> = tokens
+        .iter()
+        .map(|t| t.trim_matches(|c: char| matches!(c, '"' | '“' | '”' | '«' | '»' | ',' | ':')))
+        .collect();
+    //
+    // A longer name is taken where a sentence puts a name: in quotation marks,
+    // or at its end. Anywhere else it is a word of the sentence that happens to
+    // be a name too: "Light theme" is a label of the Appearance page, not the
+    // theme called "Light", and has to be recorded like any label.
+    let closing = |c: char| matches!(c, '"' | '”' | '»' | '.' | '…' | ')' | ' ');
+    let quoted = |d: &str| {
+        [('"', '"'), ('“', '”'), ('«', '»')]
             .iter()
-            .find(|(l, _)| l.resolve_now() == want)
-            .map(|(_, pane)| *pane),
-        Some(Pane::SynopsisTypography)
+            .any(|(open, close)| text.contains(&format!("{open}{d}{close}")))
+    };
+    if data.iter().any(|d| {
+        text == d
+            || (d.chars().count() >= 4
+                && (quoted(d) || text.trim_end_matches(closing).ends_with(d.as_str())))
+            || (d.chars().count() < 4 && words.contains(&d.as_str()))
+    }) {
+        return Some("the reader's or the machine's data");
+    }
+    None
+}
+
+/// The texts shown on `pane` that are neither recorded for it nor exempt, as
+/// lines that say what shows them.
+///
+/// A page's name counts wherever it is shown: the rail and the breadcrumbs show
+/// the names of pages other than the one open, and each is recorded on its own.
+/// A parent's page shows its children's descriptions under their links, which
+/// are recorded on the children, where a hit on them leads.
+///
+/// A row's second line joins its parts with " · " ("Light · used as the light
+/// theme"): such a text is covered when each part is.
+fn unrecorded_on(
+    pane: Pane,
+    shown: &[Shown],
+    recorded: &[(Pane, super::search::Kind, String)],
+    spec: &[Root],
+    data: &[String],
+) -> Vec<String> {
+    use super::search::Kind;
+    let children = children_of(spec, pane);
+    let is_recorded = |text: &str| {
+        recorded.iter().any(|(p, kind, t)| {
+            t.trim() == text
+                && (*p == pane
+                    || *kind == Kind::Page
+                    || (children.contains(p)
+                        && p.description().is_some_and(|d| d.resolve_now() == *t)))
+        })
+    };
+    let covered = |text: &str| {
+        let whole = |t: &str| is_recorded(t) || not_the_pages_own(t, data).is_some();
+        whole(text) || (text.contains(" · ") && text.split(" · ").all(whole))
+    };
+    let mut out: Vec<String> = Vec::new();
+    for shown in shown {
+        if covered(&shown.text) || shown_by_the_framework(shown).is_some() {
+            continue;
+        }
+        let chain: Vec<&str> = shown.chain.iter().map(|n| type_leaf(n)).take(6).collect();
+        let line = format!(
+            "{:?} ({:?} in {})",
+            shown.text,
+            shown.role,
+            chain.join(" < ")
+        );
+        if !out.contains(&line) {
+            out.push(line);
+        }
+    }
+    out
+}
+
+/// Recorded texts that are rightly not on screen when their page is: the hit
+/// still leads to the page, at its top. Each with its reason.
+///
+/// Empty: every anchor lands in one of the states `check_pages` reads. A text
+/// added here must say why no state of its page shows it.
+const NOT_ON_SCREEN: &[(Pane, &str, &str)] = &[];
+
+/// What shows a part of a page that is not simply there.
+type Shower = Rc<dyn Fn()>;
+
+/// The recorded texts of `pane` whose anchor nothing on the shown page holds,
+/// as (kind, text) lines, each with what shows its part of the page if it said.
+fn unanchored_on(
+    tree: &teksilo::core::widget_tree::WidgetTree,
+    pane: Pane,
+    index: &super::search::SearchIndex,
+) -> Vec<(String, Option<Shower>)> {
+    let alive = |id: Option<WidgetId>| id.is_some_and(|id| tree.widget_type_name(id).is_some());
+    let mut out: Vec<(String, Option<Shower>)> = Vec::new();
+    for (p, kind, text, anchor) in index.recorded_anchors() {
+        let landed = anchor.is_mounted() && (alive(anchor.control_id()) || alive(anchor.mark_id()));
+        let excused = NOT_ON_SCREEN.iter().any(|(q, t, _)| *q == p && *t == text);
+        let line = format!("{kind:?} {text:?} leads nowhere on its page");
+        if p == pane && !landed && !excused && !out.iter().any(|(l, _)| *l == line) {
+            out.push((line, anchor.shower()));
+        }
+    }
+    out
+}
+
+/// What is wrong with the page shown now: lists that did not build every
+/// row, then texts shown and not recorded. Adds each line once to `problems`.
+fn read_page(
+    tree: &mut teksilo::core::widget_tree::WidgetTree,
+    pane: Pane,
+    index: &super::search::SearchIndex,
+    spec: &[Root],
+    data: &[String],
+    problems: &mut Vec<String>,
+) {
+    let shown = shown_texts(tree);
+    for line in unbuilt_rows(tree).into_iter().chain(unrecorded_on(
+        pane,
+        &shown,
+        &index.recorded(),
+        spec,
+        data,
+    )) {
+        if !problems.contains(&line) {
+            problems.push(line);
+        }
+    }
+}
+
+/// Mount `panel`, show each page of `spec` in turn, and say every text shown and
+/// not recorded, every recorded text that leads nowhere, and every list that
+/// did not build all its rows, as "page: what" lines.
+///
+/// A page is read as it opens, then once `open` has chosen an item on it (an
+/// editor shown only for a chosen item), then once per part a recorded text
+/// says it is shown by (`Group::shown_by`: the second tab of that editor),
+/// each part shown the way a hit shows it. A text is checked in every state;
+/// a recorded text leads somewhere if it does in any.
+fn check_pages(
+    tree: &mut teksilo::core::widget_tree::WidgetTree,
+    panel: SettingsPanel,
+    spec: &[Root],
+    data: &[String],
+    open: &dyn Fn(&mut teksilo::core::widget_tree::WidgetTree, Pane),
+) -> Vec<String> {
+    let selected = panel.selected_pane.clone();
+    let found = panel.found.clone();
+    tree.add(panel);
+    let proposal = SizeProposal::exact(CARD_W, CARD_H);
+    settle(tree, proposal);
+    let Some(index) = found.borrow().clone() else {
+        return vec!["the panel was not built".to_string()];
+    };
+    // Everything is recorded as the window is built. A text recorded later (in
+    // a widget's `build`, an effect, a row) is not found until its page has
+    // been shown, and is recorded again each time it is rebuilt.
+    let at_first = index.recorded();
+    let mut failures = Vec::new();
+    for pane in all_panes(spec) {
+        selected.set(pane);
+        settle(tree, proposal);
+        let mut problems = Vec::new();
+        read_page(tree, pane, &index, spec, data, &mut problems);
+        let mut pending = unanchored_on(tree, pane, &index);
+
+        open(tree, pane);
+        settle(tree, proposal);
+        read_page(tree, pane, &index, spec, data, &mut problems);
+        let now = unanchored_on(tree, pane, &index);
+        pending.retain(|(line, _)| now.iter().any(|(l, _)| l == line));
+
+        let mut showers: Vec<Shower> = Vec::new();
+        for show in pending.iter().filter_map(|(_, show)| show.clone()) {
+            if !showers.iter().any(|s| Rc::ptr_eq(s, &show)) {
+                showers.push(show);
+            }
+        }
+        for show in showers {
+            show();
+            settle(tree, proposal);
+            read_page(tree, pane, &index, spec, data, &mut problems);
+            let now = unanchored_on(tree, pane, &index);
+            pending.retain(|(line, _)| now.iter().any(|(l, _)| l == line));
+        }
+        problems.extend(pending.into_iter().map(|(line, _)| line));
+        failures.extend(
+            problems
+                .into_iter()
+                .map(|line| format!("{}: {line}", pane.id())),
+        );
+    }
+    failures.extend(
+        index
+            .recorded()
+            .into_iter()
+            .skip(at_first.len())
+            .map(|(pane, kind, text)| {
+                format!(
+                    "{}: {kind:?} {text:?} was recorded after the window was built",
+                    pane.id()
+                )
+            }),
     );
+    failures
+}
+
+/// **Every text a page shows is recorded for the search, and every recorded
+/// text leads to something on its page**, with no project open.
+///
+/// The window the Launcher opens, over every app-level page, with the
+/// app-level libraries a running app registers.
+#[test]
+fn every_page_records_what_it_shows_with_no_project_open() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let app = AppLevel::new();
+        let mut tree = app.tree(&app_ctx, &store);
+        let failures = check_pages(
+            &mut tree,
+            SettingsPanel::without_project(),
+            &tree_spec(false, &[]),
+            &app.data(),
+            &|tree, pane| app.open_an_item(tree, pane),
+        );
+        assert!(
+            failures.is_empty(),
+            "{} problems on the pages of a window with no project open:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    });
+}
+
+/// A session over a project with something in each of its lists, as a project
+/// window holds one, the backend it lives in, and whatever keeps that alive.
+///
+/// The mocks fabricate the project and its rows. Their Work does not use its
+/// own text replacements, which leaves that page's list hidden; it is switched
+/// on here.
+#[cfg(feature = "mocks")]
+fn project_session() -> (
+    crate::sessions::WorkSession,
+    Rc<frontend::AppContext>,
+    Box<dyn std::any::Any>,
+) {
+    let session = crate::sessions::WorkSession::for_test();
+    session
+        .single_work
+        .set_custom_replacement_rules_enabled(true);
+    (session, Rc::new(frontend::AppContext::new()), Box::new(()))
+}
+
+/// A session over a project with something in each of its lists, as a project
+/// window holds one, the backend it lives in, and whatever keeps that alive.
+///
+/// A real empty novel, opened as a window opens a project, with one tag, one
+/// template, one word and one text replacement added so that each list shows a
+/// row. Its resources stay empty: adding one needs a file and an event loop.
+#[cfg(not(feature = "mocks"))]
+fn project_session() -> (
+    crate::sessions::WorkSession,
+    Rc<frontend::AppContext>,
+    Box<dyn std::any::Any>,
+) {
+    real_project_session(true)
+}
+
+/// A session over a real empty novel, opened as a window opens a project, its
+/// lists `filled` with a row each or left as a new project has them.
+#[cfg(not(feature = "mocks"))]
+fn real_project_session(
+    filled: bool,
+) -> (
+    crate::sessions::WorkSession,
+    Rc<frontend::AppContext>,
+    Box<dyn std::any::Any>,
+) {
+    let project = crate::test_support::RealProject::empty_novel();
+    if filled {
+        let writer = project.session();
+        writer.tags.create(
+            "Lighthouse",
+            "#2980B9",
+            "",
+            crate::models::TagFlags::default(),
+        );
+        writer
+            .note_templates
+            .save_as_template("Character sheet", "Name:")
+            .expect("the template is saved");
+        writer.user_dictionary.add_word("Kerguelen");
+        writer.text_replacements.create("lthse", "lighthouse", true);
+    }
+    // A session made afterwards reads its lists as they now are: they follow the
+    // store through events a window's loop delivers, and there is none here.
+    let session = project.session();
+    // What opening a project does to a window's session
+    // (`ProjectLifecycleViewModel::seed`): without it the Work section is not in
+    // the tree and its pages are placeholders.
+    session.single_work.set_id(session.ids.work_id.get());
+    session
+        .single_work_info
+        .set_id(session.ids.work_info_id.get());
+    session
+        .single_work
+        .set_custom_replacement_rules_enabled(true);
+    assert!(
+        !filled
+            || !session.tags.rows().is_empty()
+                && !session.note_templates.rows().is_empty()
+                && !session.user_dictionary.words().is_empty()
+                && !session.text_replacements.rows().is_empty(),
+        "a list of the project is empty, and its rows would go unread"
+    );
+    (session, project.app_ctx.clone(), Box::new(project))
+}
+
+/// **Every text a page shows is recorded for the search, and every recorded
+/// text leads to something on its page**, with a project open: the Work
+/// section's pages, each list holding rows, and every app-level page again.
+#[test]
+fn every_page_records_what_it_shows_with_a_project_open() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let (session, app_ctx, _project) = project_session();
+        let app = AppLevel::new();
+        let mut data = app.data();
+        data.extend(project_data(&session));
+        let mut tree = app.tree(&app_ctx, &store);
+        let failures = check_pages(
+            &mut tree,
+            SettingsPanel::opening_at(DEFAULT_PANE, Some(session), None),
+            &tree_spec(true, &[]),
+            &data,
+            &|tree, pane| app.open_an_item(tree, pane),
+        );
+        assert!(
+            failures.is_empty(),
+            "{} problems on the pages of a window with a project open:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    });
+}
+
+/// **What a project's pages say while their lists are empty is recorded too**:
+/// the sentences that stand where the rows will be. Real backend only, since the
+/// mocks' lists always hold rows.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn every_page_records_what_it_shows_with_an_empty_project_open() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let (session, app_ctx, _project) = real_project_session(false);
+        let app = AppLevel::new();
+        let mut data = app.data();
+        data.extend(project_data(&session));
+        let mut tree = app.tree(&app_ctx, &store);
+        let failures = check_pages(
+            &mut tree,
+            SettingsPanel::opening_at(DEFAULT_PANE, Some(session), None),
+            &tree_spec(true, &[]),
+            &data,
+            &|tree, pane| app.open_an_item(tree, pane),
+        );
+        assert!(
+            failures.is_empty(),
+            "{} problems on the pages of a window with an empty project open:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    });
+}
+
+/// **A search hit, taken, puts the reader in the setting it names**: Enter in
+/// the search field goes to the best result through the window's own path
+/// (`tree::go_to`, `Navigator::enter_at`), which switches the page, reveals its
+/// row and puts the keyboard in the field, on a page never shown before.
+#[test]
+fn enter_in_the_search_field_puts_the_reader_in_the_setting_found() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let panel = SettingsPanel::without_project();
+        let selected = panel.selected_pane.clone();
+        let query = panel.query.clone();
+        let found = panel.found.clone();
+        let (_, mut tree) = open_settings(&store, panel);
+        let proposal = SizeProposal::exact(CARD_W, CARD_H);
+        settle(&mut tree, proposal);
+        assert_ne!(
+            selected.get(),
+            Pane::Focus,
+            "the page must not be shown yet"
+        );
+
+        let field = tr!(settings_typewriter()).resolve_now();
+        let index = found.borrow().clone().expect("the panel was built");
+        let hit = index
+            .search(&field)
+            .into_iter()
+            .next()
+            .expect("the field is found by its name");
+        assert_eq!(
+            (hit.pane, hit.title.as_str()),
+            (Pane::Focus, field.as_str())
+        );
+        let anchor = hit.anchor.expect("a field leads to itself");
+
+        let search = tree
+            .find_by_label(&tr!(settings_search()).resolve_now())
+            .expect("the rail's search field");
+        tree.focus(search);
+        let typing = tree.focused().expect("the search field takes the keyboard");
+        query.set(field.clone());
+        settle(&mut tree, proposal);
+        tree.focus(typing);
+        tree.press_key(Key::Enter, Modifiers::NONE);
+        settle(&mut tree, proposal);
+
+        assert_eq!(
+            selected.get(),
+            Pane::Focus,
+            "the hit did not switch the page"
+        );
+        let control = anchor.control_id().expect("the field was built on arrival");
+        let focused = tree.focused().expect("the keyboard is somewhere");
+        assert!(
+            focused == control || tree.is_descendant_of(focused, control),
+            "the keyboard is not in the field found: {:?}",
+            ancestor_type_names(&tree, focused)
+        );
+    });
+}
+
+/// Type `text` in the rail's search field and press Enter there.
+fn search_and_enter(
+    tree: &mut teksilo::core::widget_tree::WidgetTree,
+    query: &Signal<String>,
+    text: &str,
+    proposal: SizeProposal,
+) {
+    let search = tree
+        .find_by_label(&tr!(settings_search()).resolve_now())
+        .expect("the rail's search field");
+    tree.focus(search);
+    let typing = tree.focused().expect("the search field takes the keyboard");
+    query.set(text.to_string());
+    settle(tree, proposal);
+    tree.focus(typing);
+    tree.press_key(Key::Enter, Modifiers::NONE);
+    // The page is switched to, then the part of it, then the field is built
+    // and takes the keyboard as it is mounted.
+    settle(tree, proposal);
+    settle(tree, proposal);
+}
+
+/// The one result named `title` on `pane` for the query `title`.
+fn hit_named(index: &super::search::SearchIndex, pane: Pane, title: &str) -> super::search::Hit {
+    index
+        .search(title)
+        .into_iter()
+        .find(|hit| hit.pane == pane && hit.title == title)
+        .unwrap_or_else(|| panic!("'{title}' is not found on '{}'", pane.id()))
+}
+
+/// **A hit on a field of a part that is not showing shows the part, and puts
+/// the keyboard in the field.** The export style editor shows one of three
+/// parts and builds the others when they are first shown: "Cover" is in the
+/// third. The arrival runs what shows the part, waits for the field to be
+/// built, and lands in it.
+#[test]
+fn a_hit_in_a_part_not_shown_shows_the_part_first() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let app = AppLevel::new();
+        let mut tree = app.tree(&app_ctx, &store);
+        let panel = SettingsPanel::without_project();
+        let (selected, query, found) = (
+            panel.selected_pane.clone(),
+            panel.query.clone(),
+            panel.found.clone(),
+        );
+        tree.add(panel);
+        let proposal = SizeProposal::exact(CARD_W, CARD_H);
+        settle(&mut tree, proposal);
+        selected.set(Pane::ExportFormats);
+        settle(&mut tree, proposal);
+        app.open_an_item(&mut tree, Pane::ExportFormats);
+        settle(&mut tree, proposal);
+
+        let index = found.borrow().clone().expect("the panel was built");
+        let cover = tr!(settings_styles_field_cover()).resolve_now();
+        let anchor = hit_named(&index, Pane::ExportFormats, &cover)
+            .anchor
+            .expect("a field leads to itself");
+        assert!(
+            !anchor.is_mounted(),
+            "the third part must not be built yet, or this proves nothing"
+        );
+
+        search_and_enter(&mut tree, &query, &cover, proposal);
+
+        let control = anchor
+            .control_id()
+            .expect("the arrival showed the part, so the field was built");
+        let focused = tree.focused().expect("the keyboard is somewhere");
+        assert!(
+            focused == control || tree.is_descendant_of(focused, control),
+            "the keyboard is not in the field found: {:?}",
+            ancestor_type_names(&tree, focused)
+        );
+    });
+}
+
+/// **A hit on a field of an editor that edits nothing arrives at the sentence
+/// shown in the editor's place.** With no style chosen the editor is one line,
+/// "Select a custom style to edit it…": the field is found all the same, and
+/// the reader is taken to that line, in the right page, with the keyboard in
+/// the page.
+#[test]
+fn a_hit_in_an_editor_that_edits_nothing_arrives_at_the_sentence_in_its_stead() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let app = AppLevel::new();
+        let mut tree = app.tree(&app_ctx, &store);
+        let panel = SettingsPanel::without_project();
+        let (selected, query, found) = (
+            panel.selected_pane.clone(),
+            panel.query.clone(),
+            panel.found.clone(),
+        );
+        tree.add(panel);
+        let proposal = SizeProposal::exact(CARD_W, CARD_H);
+        settle(&mut tree, proposal);
+
+        let index = found.borrow().clone().expect("the panel was built");
+        for (pane, field) in [
+            (Pane::ExportFormats, tr!(settings_styles_field_cover())),
+            (Pane::Themes, tr!(settings_themes_field_name())),
+        ] {
+            let field = field.resolve_now();
+            let anchor = hit_named(&index, pane, &field)
+                .anchor
+                .expect("a field leads to itself");
+            search_and_enter(&mut tree, &query, &field, proposal);
+
+            assert_eq!(selected.get(), pane, "the hit did not switch the page");
+            assert!(!anchor.is_mounted(), "nothing is being edited on {pane:?}");
+            let instead = anchor
+                .instead()
+                .unwrap_or_else(|| panic!("'{field}' names no sentence to arrive at"));
+            let sentence = instead
+                .mark_id()
+                .unwrap_or_else(|| panic!("the sentence is not on {pane:?}"));
+            assert!(tree.widget_type_name(sentence).is_some());
+            assert!(
+                tree.focused().is_some(),
+                "the keyboard was left nowhere on {pane:?}"
+            );
+            query.set(String::new());
+            settle(&mut tree, proposal);
+        }
+    });
+}
+
+/// **A field that is taken down is no longer a place to arrive at.** An editor
+/// rebuilt for another item builds new fields; an anchor that kept the old
+/// one's id would send the keyboard to a widget that is gone, and would not
+/// wait for the new one.
+#[test]
+fn a_field_taken_down_is_no_longer_a_place() {
+    let store = crate::test_support::temp_settings_store();
+    let app_ctx = Rc::new(frontend::AppContext::new());
+    let mut tree = crate::test_support::tree_with_settings_store(&app_ctx, &store);
+    let page = super::search::PageIndex::detached(Pane::Autosave);
+    let setting = page.setting(lit!("Quill".to_string()));
+    let anchor = setting.anchor().clone();
+    let label = tree.add(setting.label());
+    let field = tree.add(setting.control(TextWidget::new(lit!("ink".to_string()))));
+    let proposal = SizeProposal::exact(CARD_W, CARD_H);
+    tree.layout(proposal);
+    assert!(anchor.control_id().is_some() && anchor.mark_id().is_some());
+
+    tree.destroy_subtree_for_testing(field);
+    assert!(
+        anchor.control_id().is_none(),
+        "the field's place outlived it"
+    );
+    assert!(anchor.is_mounted(), "the label is still there");
+    tree.destroy_subtree_for_testing(label);
+    assert!(!anchor.is_mounted(), "the label's place outlived it");
+}
+
+/// **Every word list written for the search is searched.** Each
+/// `settings-also-*` message is recorded by the page or the field it speaks
+/// of. One that nothing records is found by nobody, and nothing shows it, so
+/// the guard on what the pages show cannot see it missing either.
+#[test]
+fn every_alias_word_list_is_recorded() {
+    crate::test_support::with_real_messages(|| {
+        let recorded: Vec<String> = built_index()
+            .recorded()
+            .into_iter()
+            .filter(|(_, kind, _)| *kind == super::search::Kind::Alias)
+            .map(|(_, _, text)| text)
+            .collect();
+        // The pages of an open project are not in this window: their words are
+        // taken from the pages themselves.
+        let here = all_panes(&tree_spec(false, &[]));
+        let elsewhere: Vec<String> = all_panes(&full_spec())
+            .into_iter()
+            .filter(|pane| !here.contains(pane))
+            .filter_map(|pane| pane.search_words())
+            .map(|words| words.resolve_now())
+            .collect();
+
+        let source = crate::startup::app_locales()
+            .iter()
+            .find(|(locale, _)| *locale == "en-US")
+            .map(|(_, sources)| sources.concat())
+            .expect("the app ships English");
+        let mut seen = 0;
+        for line in source.lines() {
+            let Some((key, value)) = line.split_once(" = ") else {
+                continue;
+            };
+            if !key.starts_with("settings-also-") {
+                continue;
+            }
+            seen += 1;
+            let value = value.trim().to_string();
+            assert!(
+                recorded.contains(&value) || elsewhere.contains(&value),
+                "`{key}` is recorded by no page and no field"
+            );
+        }
+        assert!(
+            seen >= 39,
+            "only {seen} word lists were read: the file moved?"
+        );
+    });
+}
+
+/// **Every command of the Keymap page is found by its name.** The page's list
+/// is drawn by the framework, which the guard on what the pages show does not
+/// read: the names are recorded from the window's shortcut registry instead,
+/// and this is what says they are.
+#[test]
+fn the_keymap_commands_are_found_by_name() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let panel = SettingsPanel::without_project();
+        let found = panel.found.clone();
+        let (_, tree) = open_settings(&store, panel);
+        let index = found.borrow().clone().expect("the panel was built");
+
+        let mut names: Vec<String> = Vec::new();
+        for command in tree.shortcut_registry().iter_effective() {
+            let name = command.shortcut.name.get();
+            if !name.trim().is_empty() && !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        assert!(
+            !names.is_empty(),
+            "the window registers no shortcut, so this proves nothing"
+        );
+        for name in names {
+            let hit = hit_named(&index, Pane::Keymap, &name);
+            assert!(hit.bring.is_some(), "'{name}' brings nothing up");
+        }
+    });
+}
+
+/// **A hit on what the second tab of the Dictionaries page holds opens that
+/// tab.** Both tabs are built, and only one is shown: without the tab being
+/// chosen, the keyboard would be sent into a field nobody can see.
+#[test]
+fn a_hit_in_the_other_tab_of_dictionaries_opens_it() {
+    crate::test_support::with_real_messages(|| {
+        let store = crate::test_support::temp_settings_store();
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let app = AppLevel::new();
+        let mut tree = app.tree(&app_ctx, &store);
+        let panel = SettingsPanel::without_project();
+        let (selected, query, found) = (
+            panel.selected_pane.clone(),
+            panel.query.clone(),
+            panel.found.clone(),
+        );
+        tree.add(panel);
+        let proposal = SizeProposal::exact(CARD_W, CARD_H);
+        settle(&mut tree, proposal);
+
+        let index = found.borrow().clone().expect("the panel was built");
+        let field = tr!(dict_get_more_search()).resolve_now();
+        let anchor = hit_named(&index, Pane::Dictionaries, &field)
+            .anchor
+            .expect("a field leads to itself");
+        search_and_enter(&mut tree, &query, &field, proposal);
+
+        assert_eq!(selected.get(), Pane::Dictionaries);
+        let control = anchor.control_id().expect("the field is built");
+        assert!(
+            tree.is_active(control),
+            "the tab that holds the field is not the one shown"
+        );
+        let focused = tree.focused().expect("the keyboard is somewhere");
+        assert!(
+            focused == control || tree.is_descendant_of(focused, control),
+            "the keyboard is not in the field found: {:?}",
+            ancestor_type_names(&tree, focused)
+        );
+    });
 }

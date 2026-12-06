@@ -141,19 +141,28 @@ pub(in crate::settings) fn images_files_pane(
     // accessor is lazy on purpose (it seeds the key only where it is about to be
     // written), so reading it here — inside a pane the writer opened — is the
     // moment it is meant to be read.
+    let page = crumbs.index(Pane::ImagesFiles);
+    let images = page.group(tr!(settings_group_images()));
+    let policy = images.setting(tr!(settings_field_image_size_policy()));
+    let resources = page.group(tr!(resources_title()));
+    let large_file = resources.setting(tr!(settings_resources_large_file()));
+
     let policy_index = bridge_image_policy(ctx, vm.image_size_policy());
     let image_policy_control = IMAGE_SIZE_POLICIES
         .iter()
         .fold(SegmentedControl::indexed(policy_index), |control, value| {
-            control.segment(Segment::new(image_policy_label(value)))
+            control.segment(Segment::new(policy.choice(image_policy_label(value))))
         });
 
+    // A combo box keeps its items to itself until it is opened, so they are
+    // recorded here, off the same list and the same label function it is given.
+    large_file.choices(LARGE_FILE_CHOICES.iter().map(|v| large_file_label(v)));
     let large_file_control = ComboBox::from_items(
         LARGE_FILE_CHOICES,
         bridge_large_file(ctx, vm.resources_large_file()),
         |value: &&str| large_file_label(value),
     )
-    .label(tr!(settings_resources_large_file()));
+    .label(large_file.text());
 
     let form = FormLayout::new()
         .label(tr!(settings_page_images_files()))
@@ -163,20 +172,14 @@ pub(in crate::settings) fn images_files_pane(
         // `keep` or `downscale` into `editor.image_size_policy` for good — after which
         // every later insert is silently handled that way and *no page in the window
         // said so*, which left hand-editing `general.toml` as the only undo.
-        .full_width(group(tr!(settings_group_images())))
-        .line(
-            field_label(tr!(settings_field_image_size_policy())),
-            image_policy_control,
-        )
-        .full_width(hint(tr!(settings_hint_image_size_policy())))
+        .full_width(images.header())
+        .line(policy.label(), policy.control(image_policy_control))
+        .full_width(policy.hint(tr!(settings_hint_image_size_policy())))
         // The same one-way door on the Resources side: the large-file question's
         // "Don't ask again" writes here, and this is the way back.
-        .full_width(group(tr!(resources_title())))
-        .line(
-            field_label(tr!(settings_resources_large_file())),
-            large_file_control,
-        )
-        .full_width(hint(tr!(settings_hint_resources_large_file())));
+        .full_width(resources.header())
+        .line(large_file.label(), large_file.control(large_file_control))
+        .full_width(large_file.hint(tr!(settings_hint_resources_large_file())));
 
     pane_frame(crumbs.of(Pane::ImagesFiles), form)
 }

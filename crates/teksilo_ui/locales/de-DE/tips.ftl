@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Cyril Jacquet
+
 # Tips: one short sentence shown in the status bar when a project opens, and
 # on request from Help > Show a tip.
 #

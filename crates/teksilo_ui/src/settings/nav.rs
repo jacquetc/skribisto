@@ -14,7 +14,7 @@
 //! the rest of that file is its view: this half is a pure function of `has_work`
 //! and the registered extension pages, testable without building a widget.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -23,7 +23,9 @@ use teksilo::data::{KeyedSelectionModel, NodeId, TreeSliceHandle};
 use teksilo::i18n::LocalizedString;
 use teksilo::prelude::*;
 use teksilo::res;
-use teksilo::widgets::IconWidget;
+use teksilo::widgets::{IconWidget, TreeViewHandle};
+
+use super::anchor::Anchor;
 
 // ── Category tree model ──────────────────────────────────────────────────────
 
@@ -319,6 +321,52 @@ impl Pane {
             Pane::DistractionFree => tr!(settings_desc_distraction_free()),
             Pane::Themes => tr!(settings_desc_themes()),
             Pane::Extension(_) => return None,
+        })
+    }
+
+    /// Words that lead to this page in the settings search though the page
+    /// shows none of them: what a writer calls the thing ("hotkeys" for the
+    /// Keymap, "dark mode" for the themes). Never displayed. Each locale gives
+    /// its own, in one message, separated by commas.
+    pub(crate) fn search_words(self) -> Option<LocalizedString> {
+        Some(match self {
+            Pane::User => tr!(settings_also_user()),
+            Pane::Appearance => tr!(settings_also_appearance()),
+            Pane::Themes => tr!(settings_also_themes()),
+            Pane::Notifications => tr!(settings_also_notifications()),
+            Pane::TabsViews => tr!(settings_also_tabs_views()),
+            Pane::SceneTypography => tr!(settings_also_typography()),
+            Pane::PageLayout => tr!(settings_also_page_layout()),
+            Pane::Focus => tr!(settings_also_focus()),
+            Pane::ImagesFiles => tr!(settings_also_images_files()),
+            Pane::MarginLane => tr!(settings_also_margin_lane()),
+            Pane::Goals => tr!(settings_also_goals()),
+            Pane::Games => tr!(settings_also_games()),
+            Pane::Corkboard => tr!(settings_also_corkboard()),
+            Pane::DistractionFree => tr!(settings_also_distraction_free()),
+            Pane::Spellcheck => tr!(settings_also_spellcheck()),
+            Pane::Dictionaries => tr!(settings_also_dictionaries()),
+            Pane::Punctuation => tr!(settings_also_punctuation()),
+            Pane::Autosave => tr!(settings_also_autosave()),
+            Pane::Backup => tr!(settings_also_backup()),
+            Pane::ExportFormats => tr!(settings_also_export()),
+            Pane::Paratext => tr!(settings_also_paratext()),
+            Pane::Keymap => tr!(settings_also_keymap()),
+            Pane::WorkStructure => tr!(settings_also_structure()),
+            Pane::WorkAuthor => tr!(settings_also_author()),
+            Pane::WorkStatuses => tr!(settings_also_statuses()),
+            Pane::WorkTags => tr!(settings_also_tags()),
+            Pane::WorkTemplates => tr!(settings_also_templates()),
+            Pane::WorkResources => tr!(settings_also_resources()),
+            Pane::WorkLanguage => tr!(settings_also_language()),
+            Pane::WorkDictionary => tr!(settings_also_personal_dictionary()),
+            Pane::WorkTextReplacements => tr!(settings_also_text_replacements()),
+            Pane::SynopsisTypography => tr!(settings_also_typography()),
+            Pane::NotesTypography => tr!(settings_also_typography()),
+            Pane::ScratchpadTypography => tr!(settings_also_typography()),
+            Pane::WorkPunctuation => tr!(settings_also_punctuation()),
+            Pane::WorkBackup => tr!(settings_also_backup()),
+            Pane::Section(_) | Pane::Group(_) | Pane::Extension(_) => return None,
         })
     }
 
@@ -727,6 +775,9 @@ pub(crate) struct Navigator {
     /// — the rail is not built that way, and a `None` here costs the reveal
     /// rather than correctness.
     pub(crate) reveal: Option<TreeSliceHandle<Pane>>,
+    /// The rail itself, to scroll it to the row gone to. `None` in a headless
+    /// test that builds no rail.
+    pub(crate) rail: Option<TreeViewHandle>,
     /// The shape the ancestors are read out of — the same `Rc` the rail, the
     /// breadcrumbs and the search index share.
     pub(crate) spec: Rc<Vec<Root>>,
@@ -748,14 +799,47 @@ pub(crate) struct Navigator {
 #[derive(Clone, Default)]
 pub(crate) struct PageFocus {
     pages: Rc<RefCell<HashMap<Pane, WidgetId>>>,
-    pending: Rc<Cell<Option<Pane>>>,
+    pending: Rc<RefCell<Option<(Pane, Arrival)>>>,
+}
+
+/// Where in a page a jump is going.
+#[derive(Clone, Debug)]
+pub(crate) enum Arrival {
+    /// The page's first Tab stop, which is its first setting (see `pane_frame`).
+    Top,
+    /// One setting of the page: a search hit.
+    At(Anchor),
+}
+
+impl Arrival {
+    /// Carry the jump out, on a page that is mounted.
+    ///
+    /// A hit whose setting has built no widget sits in a part of the page that
+    /// is not there right now. The reader is put in the page first: the page
+    /// is the right one. The arrival is still made, because the setting may
+    /// say what shows its part (the other segment of an editor), or which
+    /// sentence stands in its place (see [`Anchor::arrive`]).
+    pub(crate) fn land(&self, page: WidgetId, ctx: &mut EventContext) {
+        match self {
+            Arrival::At(anchor) => {
+                if !anchor.is_mounted() {
+                    ctx.request_focus_into(page);
+                }
+                anchor.arrive(ctx);
+            }
+            Arrival::Top => ctx.request_focus_into(page),
+        }
+    }
 }
 
 impl std::fmt::Debug for PageFocus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PageFocus")
             .field("mounted", &self.pages.borrow().len())
-            .field("pending", &self.pending.get())
+            .field(
+                "pending",
+                &self.pending.borrow().as_ref().map(|(pane, _)| *pane),
+            )
             .finish()
     }
 }
@@ -764,25 +848,34 @@ impl PageFocus {
     /// Put the focus on `pane`'s page: its first Tab stop, which is its first setting
     /// (see `pane_frame`).
     pub(crate) fn enter(&self, pane: Pane, ctx: &mut EventContext) {
+        self.arrive(pane, Arrival::Top, ctx);
+    }
+
+    /// Take the reader into `pane`'s page, at `arrival`: now if the page is mounted,
+    /// when it is otherwise.
+    pub(crate) fn arrive(&self, pane: Pane, arrival: Arrival, ctx: &mut EventContext) {
         let mounted = self.pages.borrow().get(&pane).copied();
         match mounted {
             Some(page) => {
-                self.pending.set(None);
-                ctx.request_focus_into(page);
+                *self.pending.borrow_mut() = None;
+                arrival.land(page, ctx);
             }
-            None => self.pending.set(Some(pane)),
+            None => *self.pending.borrow_mut() = Some((pane, arrival)),
         }
     }
 
-    /// Record a page as it is mounted. `true` when a jump is waiting for this page,
-    /// which then takes the focus itself.
-    pub(crate) fn mounted(&self, pane: Pane, page: WidgetId) -> bool {
+    /// Record a page as it is mounted. `Some` when a jump is waiting for this page,
+    /// which then carries it out itself.
+    pub(crate) fn mounted(&self, pane: Pane, page: WidgetId) -> Option<Arrival> {
         self.pages.borrow_mut().insert(pane, page);
-        if self.pending.get() == Some(pane) {
-            self.pending.set(None);
-            return true;
+        let mut pending = self.pending.borrow_mut();
+        match pending.take() {
+            Some((waiting, arrival)) if waiting == pane => Some(arrival),
+            other => {
+                *pending = other;
+                None
+            }
         }
-        false
     }
 }
 
@@ -794,6 +887,14 @@ impl Navigator {
     pub(crate) fn enter(&self, pane: Pane, ctx: &mut EventContext) {
         self.go(pane);
         self.focus.enter(pane, ctx);
+    }
+
+    /// [`Self::go`], then to one setting of the page: where a search hit leads.
+    /// With no anchor it is [`Self::enter`].
+    pub(crate) fn enter_at(&self, pane: Pane, anchor: Option<Anchor>, ctx: &mut EventContext) {
+        self.go(pane);
+        let arrival = anchor.map_or(Arrival::Top, Arrival::At);
+        self.focus.arrive(pane, arrival, ctx);
     }
 
     /// Reveal, highlight, switch — in that order.
@@ -822,7 +923,27 @@ impl Navigator {
         }
         if let Some(id) = self.nodes.get(&pane) {
             self.selection.select(*id);
+            self.scroll_rail_to(*id);
         }
         self.selected_pane.set(pane);
+    }
+
+    /// Bring the row of `node` into the rail's view, moving the rail no further
+    /// than that takes.
+    ///
+    /// The tree scrolls to its selection only when it holds the focus, and a
+    /// jump is made from somewhere else: a link on a page, a crumb, a search
+    /// result chosen while the results stand where the tree was. Work ▸ Text
+    /// replacements is the last of some thirty rows in a rail that shows about
+    /// eighteen, so its page opened with the highlight below the fold. Asked
+    /// after the ancestors are unfolded, so the row has a place to scroll to.
+    fn scroll_rail_to(&self, node: NodeId) {
+        let (Some(rail), Some(rows)) = (&self.rail, &self.reveal) else {
+            return;
+        };
+        let row = (0..rows.visible_count()).find(|at| rows.visible_node_id(*at) == Some(node));
+        if let Some(row) = row {
+            rail.ensure_index_visible(row);
+        }
     }
 }

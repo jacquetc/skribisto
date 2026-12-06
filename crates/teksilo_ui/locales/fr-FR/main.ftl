@@ -256,6 +256,63 @@ settings-check-for-updates-tip = Une fois par jour au maximum, Skribisto demande
 settings-title = Paramètres
 settings-close = Fermer
 settings-search = Rechercher un paramètre
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place } : { $text }
+settings-search-results = Résultats : { $count }
+settings-search-none = Aucun paramètre ne correspond à « { $query } ».
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } sur { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } sur { $total }
+settings-search-results-list = Résultats de la recherche
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = nom, initiales, signature, auteur des commentaires, qui suis-je
+settings-also-appearance = aspect, couleurs, langue de l’interface, traduction, affichage, texte flou, texte net
+settings-also-themes = palette, schéma de couleurs, habillage, couleurs personnalisées, mode sombre, mode nuit
+settings-also-notifications = alertes, messages, historique, nouvelle version, mise à jour
+settings-also-tabs-views = onglets ouverts, nombre d’onglets, vue par défaut, quelle vue s’ouvre
+settings-also-typography = police, taille de police, interligne, retrait, espacement des paragraphes, justifier, alignement
+settings-also-page-layout = marges, longueur de ligne, colonne, texte étroit, texte large
+settings-also-focus = machine à écrire, mode concentration, ligne active, projecteur, assombrir le reste
+settings-also-images-files = photos, pièces jointes, taille des images, gros fichiers
+settings-also-margin-lane = gouttière, marqueurs, dialogue, répliques, marques latérales
+settings-also-goals = nombre de mots, cible, statistiques, compter les caractères, chinois, japonais
+settings-also-games = défi, ludification, sans retour arrière, sans effacer, sprint
+settings-also-corkboard = fiches, cartes, tableau d’affichage, panneau
+settings-also-distraction-free = plein écran, mode zen, mode concentration, masquer l’interface
+settings-also-spellcheck = orthographe, fautes, correcteur, soulignement rouge, relecture
+settings-also-dictionaries = langues du correcteur, télécharger un dictionnaire, hunspell
+settings-also-punctuation = guillemets français, guillemets typographiques, apostrophe, tirets, points de suspension, espace insécable
+settings-also-autosave = enregistrer automatiquement, sauvegarde automatique, intervalle de sauvegarde
+settings-also-backup = sauvegardes, copies, instantanés, restaurer, conservation, copie de sécurité
+settings-also-export = compiler, format de manuscrit, docx, odt, epub, pdf, style d’export, soumission
+settings-also-paratext = pages liminaires, pages finales, page de titre, dédicace, page de copyright, remerciements
+settings-also-keymap = raccourcis, touches, combinaisons de touches, clavier
+settings-also-structure = chapitres, parties, numéros de chapitre, unités
+settings-also-author = pseudonyme, nom de plume, signature de l’auteur, écrivain
+settings-also-statuses = étiquettes, brouillon, révisé, avancement, flux de travail
+settings-also-tags = étiquettes, mots-clés, personnages, lieux, bible de l’histoire
+settings-also-templates = modèles de notes, fiche de personnage, formulaire vierge
+settings-also-resources = pièces jointes, fichiers, recherches, images, documents
+settings-also-language = langue du projet, langue du correcteur, bilingue
+settings-also-personal-dictionary = mots personnalisés, mots ignorés, mots appris, noms inventés
+settings-also-text-replacements = correction automatique, abréviations, extraits, expansion de texte, sténographie
+settings-also-field-theme-mode = mode sombre, mode nuit, mode clair, suivre le système
+settings-also-field-text-scale = zoom, échelle de l’interface, agrandir le texte, réduire le texte, loupe
+settings-also-field-interface-language = langue de l’interface, traduction, changer de langue
+settings-also-field-typeface = police, famille de police, empattement
+settings-also-field-text-size = taille de police, zoom, agrandir, réduire
+settings-also-field-line-height = interligne, double interligne, espacement des lignes
+settings-also-field-typewriter = machine à écrire, garder la ligne centrée
+settings-also-field-quote-style = guillemets typographiques, guillemets français, guillemets droits, chevrons
 settings-reset = Réinitialiser
 settings-done = Terminé
 settings-cancel = Annuler
@@ -297,7 +354,6 @@ settings-page-export = Formats d’export
 settings-page-paratext = Structures de paratexte
 settings-page-keymap = Raccourcis clavier
 # Champ de filtre de la page Raccourcis (filtre la liste ShortcutSettings par nom / id / catégorie).
-settings-keymap-filter = Filtrer les raccourcis
 
 ## Fenêtre des paramètres: à quoi sert chaque page
 # Une ligne par page, affichée sous son lien dans la page de son parent et,

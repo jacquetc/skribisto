@@ -69,11 +69,14 @@ use teksilo::widgets::{
     VStack,
 };
 
+pub(crate) mod anchor;
 mod content;
 mod defaults;
 mod fields;
 mod nav;
 pub(crate) mod panes;
+pub(crate) mod search;
+mod search_vm;
 mod settings_vm;
 mod text_replacement_rules_vm;
 mod tree;
@@ -218,7 +221,15 @@ pub struct SettingsPanel {
     /// The active page — a panel field so it survives rebuilds (and seeds the
     /// tree selection + the content `Switcher`). Starts on the page the window was
     /// opened at, or, opened in general, on the one the writer went to last.
-    selected_pane: Signal<Pane>,
+    pub(crate) selected_pane: Signal<Pane>,
+    /// What is typed in the rail's search field. A panel field for the reason
+    /// `selected_pane` is one: a change of language and Reset to defaults both
+    /// rebuild the window, and a search in progress has to come through.
+    query: Signal<String>,
+    /// Where a test reads what the built window can find: the index is filled as
+    /// the pages are built, and by then the panel belongs to the widget tree.
+    #[cfg(test)]
+    pub(crate) found: Rc<std::cell::RefCell<Option<search::SearchIndex>>>,
     /// The rail's search field, captured for [`Widget::initial_focus_hint`] —
     /// see that method for why the header ✕ must not have it.
     search_field: Option<WidgetId>,
@@ -398,6 +409,9 @@ impl SettingsPanel {
     ) -> Self {
         Self {
             selected_pane: Signal::new(pane),
+            query: Signal::new(String::new()),
+            #[cfg(test)]
+            found: Rc::default(),
             search_field: None,
             // Every door but the two general ones names a page; those two say so
             // with `at_no_page_in_particular`.
@@ -587,10 +601,14 @@ impl Widget for SettingsPanel {
                 s.ids.stack_id.clone(),
             )
         });
-        let (left, content, search_field, pages) = content::build(
+        // Before the pages are built: the Keymap page records every command of
+        // the window's registry for the search, and this one is a command too.
+        self.register_close_shortcut(ctx);
+        let (left, content, search_field, pages, _index) = content::build(
             ctx,
             self.session.as_ref(),
             self.selected_pane.clone(),
+            self.query.clone(),
             &vm,
             scale.clone(),
             &games,
@@ -599,6 +617,8 @@ impl Widget for SettingsPanel {
             &work,
             work_title,
         );
+        #[cfg(test)]
+        self.found.replace(Some(_index));
         // The rail's search field, for `initial_focus_hint`.
         self.search_field = Some(search_field);
         // Opened *at* a page (Help ▸ Keyboard shortcuts, a message's "Open settings"):
@@ -654,8 +674,6 @@ impl Widget for SettingsPanel {
         // The body columns claim the height the header leaves rather than a
         // `BODY_H` constant derived from `CARD_H` — that constant is what
         // clipped the footer, since it stayed 575 however short the card got.
-        self.register_close_shortcut(ctx);
-
         let root = teksu!(ctx => Panel {
                 variant: PanelVariant::Raised
                 corner_radius: 10.0

@@ -41,5 +41,9 @@ Na janela inicial, *Criar a partir de…* inicia um projeto a partir de [documen
   ocultam-na. *Ajuda ▸ Mostrar uma dica* mostra uma em qualquer altura. Para deixar de as ver ao
   iniciar, desative *Mostrar uma dica ao iniciar* em *Definições ▸ Aparência e comportamento ▸
   Aparência*.
+- Para encontrar uma definição, escreva uma palavra em *Pesquisar nas definições*, no canto
+  superior esquerdo das *Definições*. A pesquisa procura nos nomes das páginas e em tudo o que
+  nelas está escrito: etiquetas, opções e explicações. Escolha um resultado para ir à definição,
+  que fica realçada por um momento.
 
 Consulte [livros, capítulos e cenas](:help-writing-model) para saber como organizar o manuscrito.

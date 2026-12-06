@@ -28,7 +28,8 @@ use teksilo::widgets::{
 
 use crate::app_ids::HasWorkId;
 use crate::models::TextReplacementRuleRow;
-use crate::settings::{TextReplacementRulesViewModel, field_label};
+use crate::settings::TextReplacementRulesViewModel;
+use crate::settings::search::PageIndex;
 use crate::toast_scope::ToastWorkExt;
 
 const TRIGGER_COL: &str = "trigger";
@@ -45,11 +46,43 @@ fn export_glyph() -> IconWidget {
     IconWidget::from_svg_icon(res!("assets/icons/settings/export.svg")).icon_size(15.0)
 }
 
+/// The fixed texts of everything below the master switch, recorded once by
+/// [`text_replacements_pane`] and handed to the widgets that show them, some of
+/// which build again (the rows) and must not record anything themselves.
+#[derive(Clone)]
+struct RuleTexts {
+    trigger: LocalizedString,
+    replacement: LocalizedString,
+    add: LocalizedString,
+    filter: LocalizedString,
+    import: LocalizedString,
+    export: LocalizedString,
+    row_enabled: LocalizedString,
+    empty: LocalizedString,
+}
+
 /// The whole pane body. The caller wraps it in `pane_frame`.
-pub fn text_replacements_pane(
+pub(in crate::settings) fn text_replacements_pane(
     ctx: &mut BuildContext,
+    page: &PageIndex,
     vm: &TextReplacementRulesViewModel,
 ) -> impl Widget {
+    // What the page holds, said before any of it is built. Everything under the
+    // master switch is shown only while it is on, so its texts are recorded against
+    // the switch, which is always there: a hit then lands on something that exists.
+    // The writer's own rules are not recorded: they are the project's data.
+    let enable = page.setting(tr!(settings_text_repl_enable()));
+    let texts = RuleTexts {
+        trigger: enable.note(tr!(settings_text_repl_trigger_placeholder())),
+        replacement: enable.note(tr!(settings_text_repl_replacement_placeholder())),
+        add: enable.note(tr!(settings_text_repl_add())),
+        filter: enable.note(tr!(settings_text_repl_filter())),
+        import: enable.note(tr!(settings_text_repl_import())),
+        export: enable.note(tr!(settings_text_repl_export())),
+        row_enabled: enable.note(tr!(settings_text_repl_row_enabled())),
+        empty: enable.note(tr!(settings_text_repl_empty())),
+    };
+
     // The master switch is bridged to `Work.custom_replacement_rules_enabled` with the same
     // two-effect shape `work_structure_pane` uses for `chapter_mode`: one mirrors external
     // changes (an undo, a project switch) into the local toggle signal, the other pushes a
@@ -74,7 +107,7 @@ pub fn text_replacements_pane(
     // everywhere else, and so it cascades to `concept-smart-punctuation`.
     let toggle = Toggle::new(on.clone())
         .labelled_externally()
-        .rich_tooltip(crate::tooltip_registry::CONCEPT_TEXT_REPLACEMENT);
+        .rich_tooltip(enable.concept(crate::tooltip_registry::CONCEPT_TEXT_REPLACEMENT));
 
     // Only the active body needs the `BuildContext` for its own effects, but `Switcher`
     // builds both children regardless of which is shown (the same shape every empty-state
@@ -82,7 +115,7 @@ pub fn text_replacements_pane(
     // toggle's tooltip already says what turning it on does.
     let content = Switcher::new(on.map(|v| usize::from(*v)))
         .child(Spacer::new())
-        .child(active_body(ctx, vm));
+        .child(active_body(ctx, vm, &texts));
 
     // Same FormLayout shell as the other Work override panes: master switch,
     // then the list body. The list itself stays a free-form VStack — FormLayout
@@ -91,13 +124,17 @@ pub fn text_replacements_pane(
         .label(tr!(settings_page_text_replacements()))
         .label_gap(16.0)
         .row_spacing(14.0)
-        .line(field_label(tr!(settings_text_repl_enable())), toggle)
+        .line(enable.label(), enable.control(toggle))
         .full_width(content)
 }
 
 /// The add row, toolbar and bordered list — everything that only makes sense
 /// once the lexicon is active.
-fn active_body(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> impl Widget {
+fn active_body(
+    ctx: &mut BuildContext,
+    vm: &TextReplacementRulesViewModel,
+    texts: &RuleTexts,
+) -> impl Widget {
     let filtered = SortFilterListModel::new(vm.list_model()).with_predicate(TRIGGER_COL, |text| {
         let needle = text.trim().to_lowercase();
         Box::new(move |row: &TextReplacementRuleRow| {
@@ -114,12 +151,14 @@ fn active_body(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> im
     }
 
     let list_vm = vm.clone();
+    let row_enabled = texts.row_enabled.clone();
     let list = ListView::from_source(
         filtered,
         move |_i, row: &TextReplacementRuleRow, _selected| {
             Box::new(RuleRowView {
                 vm: list_vm.clone(),
                 row: row.clone(),
+                enabled_label: row_enabled.clone(),
                 root_child: None,
             })
         },
@@ -147,14 +186,14 @@ fn active_body(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> im
             MinSize::new(0.0, crate::settings::fields::LIST_MIN_HEIGHT).child(
                 Switcher::new(empty_idx)
                     .child(Expand::vertical().child(list))
-                    .child(empty_state()),
+                    .child(empty_state(texts.empty.clone())),
             ),
         );
 
     VStack::new()
         .spacing(16.0)
-        .child(add_row(ctx, vm))
-        .child(toolbar_row(vm, query))
+        .child(add_row(ctx, vm, texts))
+        .child(toolbar_row(vm, query, texts))
         // `list_box`: the leftover height of the pane goes to the list, so one
         // scroll region replaces two. The floor it carries is the shared one — the
         // 300–320 px constants that used to live here were taller than the pane's
@@ -166,7 +205,11 @@ fn active_body(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> im
 }
 
 /// The prominent add row: trigger field, an arrow, the replacement field, and a filled button.
-fn add_row(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> impl Widget {
+fn add_row(
+    ctx: &mut BuildContext,
+    vm: &TextReplacementRulesViewModel,
+    texts: &RuleTexts,
+) -> impl Widget {
     let trigger = Signal::new(String::new());
     let replacement = Signal::new(String::new());
     // Owned rather than derived: `.validation()` treats a bound signal as a shared *write*
@@ -224,17 +267,17 @@ fn add_row(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> impl W
     let trigger_field = {
         let commit = commit.clone();
         TextInput::new(trigger.clone())
-            .label(tr!(settings_text_repl_trigger_placeholder()))
+            .label(texts.trigger.clone())
             .leading_slot(add_glyph().color(TextRole::Secondary))
-            .placeholder(tr!(settings_text_repl_trigger_placeholder()))
+            .placeholder(texts.trigger.clone())
             .validation(validation.clone())
             .on_submit_fn(move |ctx| commit(ctx))
     };
     let replacement_field = {
         let commit = commit.clone();
         TextInput::new(replacement.clone())
-            .label(tr!(settings_text_repl_replacement_placeholder()))
-            .placeholder(tr!(settings_text_repl_replacement_placeholder()))
+            .label(texts.replacement.clone())
+            .placeholder(texts.replacement.clone())
             .on_submit_fn(move |ctx| commit(ctx))
     };
 
@@ -244,7 +287,7 @@ fn add_row(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> impl W
             .zip(&vm.changed_signal())
             .map(move |(t, _)| vm.can_add(t))
     };
-    let add_btn = Button::new(tr!(settings_text_repl_add()))
+    let add_btn = Button::new(texts.add.clone())
         .variant(ButtonVariant::Filled)
         .enabled(can_add)
         .on_activate_fn(move |ctx| commit(ctx));
@@ -262,7 +305,11 @@ fn add_row(ctx: &mut BuildContext, vm: &TextReplacementRulesViewModel) -> impl W
 }
 
 /// Filter + live count on the left, Import…/Export… pushed to the right.
-fn toolbar_row(vm: &TextReplacementRulesViewModel, query: Signal<String>) -> impl Widget {
+fn toolbar_row(
+    vm: &TextReplacementRulesViewModel,
+    query: Signal<String>,
+    texts: &RuleTexts,
+) -> impl Widget {
     let count = {
         let vm = vm.clone();
         vm.changed_signal()
@@ -274,8 +321,8 @@ fn toolbar_row(vm: &TextReplacementRulesViewModel, query: Signal<String>) -> imp
         .child(
             MaxSize::width(FILTER_FIELD_MAX_WIDTH).child(
                 SearchField::new(query)
-                    .label(tr!(settings_text_repl_filter()))
-                    .placeholder(tr!(settings_text_repl_filter())),
+                    .label(texts.filter.clone())
+                    .placeholder(texts.filter.clone()),
             ),
         )
         .child(
@@ -284,13 +331,15 @@ fn toolbar_row(vm: &TextReplacementRulesViewModel, query: Signal<String>) -> imp
                 .color(TextRole::Secondary),
         )
         .child(Expand::horizontal().child(Spacer::new()))
-        .child(import_button(vm))
-        .child(export_button(vm))
+        .child(import_button(vm, texts.import.clone()))
+        .child(export_button(vm, texts.export.clone()))
 }
 
-fn import_button(vm: &TextReplacementRulesViewModel) -> impl Widget {
+/// `caption` is the button's text, also the file dialog's title.
+fn import_button(vm: &TextReplacementRulesViewModel, caption: LocalizedString) -> impl Widget {
     let vm = vm.clone();
-    Button::new(tr!(settings_text_repl_import()))
+    let title = caption.clone();
+    Button::new(caption)
         .variant(ButtonVariant::Plain)
         .icon(import_glyph(), IconLocation::Leading)
         .on_activate_fn(move |ctx| {
@@ -299,7 +348,7 @@ fn import_button(vm: &TextReplacementRulesViewModel) -> impl Widget {
                 ctx,
                 crate::models::FolderPurpose::DataInterchange,
                 FileDialogRequest::pick_file()
-                    .title(tr!(settings_text_repl_import()))
+                    .title(title.clone())
                     .add_filter(tr!(settings_text_repl_csv_filter()).resolve_now(), &["csv"]),
             );
             let _ = ctx.pick_file(req, move |res, c| {
@@ -333,9 +382,11 @@ fn import_button(vm: &TextReplacementRulesViewModel) -> impl Widget {
         })
 }
 
-fn export_button(vm: &TextReplacementRulesViewModel) -> impl Widget {
+/// `caption` is the button's text, also the file dialog's title.
+fn export_button(vm: &TextReplacementRulesViewModel, caption: LocalizedString) -> impl Widget {
     let vm = vm.clone();
-    Button::new(tr!(settings_text_repl_export()))
+    let title = caption.clone();
+    Button::new(caption)
         .variant(ButtonVariant::Plain)
         .icon(export_glyph(), IconLocation::Leading)
         .on_activate_fn(move |ctx| {
@@ -344,7 +395,7 @@ fn export_button(vm: &TextReplacementRulesViewModel) -> impl Widget {
                 ctx,
                 crate::models::FolderPurpose::DataInterchange,
                 FileDialogRequest::save_file()
-                    .title(tr!(settings_text_repl_export()))
+                    .title(title.clone())
                     .default_file_name("text-replacements.csv".to_string())
                     .add_filter(tr!(settings_text_repl_csv_filter()).resolve_now(), &["csv"]),
             );
@@ -388,6 +439,8 @@ fn export_button(vm: &TextReplacementRulesViewModel) -> impl Widget {
 struct RuleRowView {
     vm: TextReplacementRulesViewModel,
     row: TextReplacementRuleRow,
+    /// The caption beside the row's switch, recorded by [`text_replacements_pane`].
+    enabled_label: LocalizedString,
     root_child: Option<WidgetId>,
 }
 
@@ -501,7 +554,7 @@ impl Widget for RuleRowView {
         // `Toggle` asserts on a nameless switch — a screen reader would otherwise
         // announce bare "switch" for every row. It crashed the pane outright the
         // first time a rule existed to render.
-        let toggle = Toggle::new(enabled).label(tr!(settings_text_repl_row_enabled()));
+        let toggle = Toggle::new(enabled).label(self.enabled_label.clone());
 
         let delete = {
             let vm = self.vm.clone();
@@ -562,10 +615,10 @@ impl Widget for RuleRowView {
 }
 
 /// Shown instead of an empty bordered box, which reads as broken.
-fn empty_state() -> impl Widget {
+fn empty_state(text: LocalizedString) -> impl Widget {
     Center::new().child(
         VStack::new().spacing(4.0).child(
-            TextWidget::new(tr!(settings_text_repl_empty()))
+            TextWidget::new(text)
                 .style(TextStyleRole::Small)
                 .color(TextRole::Secondary),
         ),
@@ -618,6 +671,7 @@ mod tests {
         tree.add(RuleRowView {
             vm: vm.clone(),
             row,
+            enabled_label: tr!(settings_text_repl_row_enabled()),
             root_child: None,
         });
         tree.layout(SizeProposal::exact(crate::settings::fields::PANE_W, 46.0));
@@ -636,6 +690,7 @@ mod tests {
             tree.add(RuleRowView {
                 vm: vm.clone(),
                 row: row.clone(),
+                enabled_label: tr!(settings_text_repl_row_enabled()),
                 root_child: None,
             });
             tree.layout(SizeProposal::exact(crate::settings::fields::PANE_W, 46.0));
@@ -659,7 +714,8 @@ mod tests {
     impl Widget for PaneHost {
         fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
             let vm = self.vm.take().expect("built once");
-            let body = text_replacements_pane(ctx, &vm);
+            let page = PageIndex::detached(crate::settings::Pane::WorkTextReplacements);
+            let body = text_replacements_pane(ctx, &page, &vm);
             let root = ctx.add(body);
             self.root_child = Some(root);
             vec![root]

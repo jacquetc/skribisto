@@ -30,7 +30,6 @@
 //! Nothing is lost to a screen reader by that: a tooltip's text is harvested as
 //! the control's accessible description whether or not it is showing.
 
-use teksilo::widgets::tooltip::TooltipContent;
 use teksilo::widgets::{Center, FixedSize, HStack, RectWidget, VStack};
 
 use crate::margin_lane::{self, LaneSurface};
@@ -88,26 +87,36 @@ pub(in crate::settings) fn margin_lane_pane(
         crate::MARGIN_LANE_TEXTURE_DEFAULT,
     );
 
+    let page = crumbs.index(Pane::MarginLane);
+    let lane_enabled = page.setting(tr!(settings_margin_lane_enabled()));
+    let marks = page.group(tr!(settings_group_margin_lane_marks()));
+    let texture_group = page.group(tr!(settings_group_margin_lane_texture()));
+    let texture_setting = texture_group.setting(tr!(settings_margin_lane_texture()));
+    let surfaces = page.group(tr!(settings_group_margin_lane_surfaces()));
+
     let mut form = FormLayout::new()
         .label(tr!(settings_page_margin_lane()))
         .label_gap(16.0)
         .row_spacing(14.0)
         .line(
-            field_label(tr!(settings_margin_lane_enabled())),
-            Toggle::new(enabled.clone())
-                .labelled_externally()
-                .rich_tooltip_content(
-                    TooltipContent::new(
-                        "settings.margin_lane_enabled",
-                        tr!(settings_margin_lane_enabled_hint()),
-                    )
-                    // The promise, behind the disclosure: it is the reason the
-                    // lane is shaped the way it is, and it is not what someone
-                    // hovering the switch came to find out.
-                    .with_more(tr!(settings_margin_lane_enabled_more())),
-                ),
+            lane_enabled.label(),
+            lane_enabled.control(
+                Toggle::new(enabled.clone())
+                    .labelled_externally()
+                    .rich_tooltip_content(
+                        lane_enabled
+                            .tip(
+                                "settings.margin_lane_enabled",
+                                tr!(settings_margin_lane_enabled_hint()),
+                            )
+                            // The promise, behind the disclosure: it is the reason the
+                            // lane is shaped the way it is, and it is not what someone
+                            // hovering the switch came to find out.
+                            .with_more(lane_enabled.note(tr!(settings_margin_lane_enabled_more()))),
+                    ),
+            ),
         )
-        .full_width(group(tr!(settings_group_margin_lane_marks())));
+        .full_width(marks.header());
 
     // ── one row per registered provider ──────────────────────────────────────
     //
@@ -116,10 +125,11 @@ pub(in crate::settings) fn margin_lane_pane(
     // so a page built afterwards sees the whole set.
     let providers = margin_lane::registered();
     if providers.is_empty() {
-        form = form.full_width(hint(tr!(settings_margin_lane_no_providers())));
+        form = form.full_width(marks.hint(tr!(settings_margin_lane_no_providers())));
     } else {
         for spec in providers {
             let signal = store.signal(&spec.settings_key(), spec.default_on);
+            let provider = marks.setting((spec.label)());
             // A provider's hint is one line by construction (it names what the
             // marks are), so a plain tooltip carries it whole. On the toggle
             // rather than the row: the label is what a pointer aims at.
@@ -128,43 +138,47 @@ pub(in crate::settings) fn margin_lane_pane(
                     .spacing(8.0)
                     .child(swatch(&theme, spec.palette_slot))
                     .child(
-                        Toggle::new(signal)
-                            .label((spec.label)())
-                            .tooltip((spec.hint)()),
+                        provider.control(
+                            Toggle::new(signal)
+                                .label(provider.text())
+                                .tooltip(provider.note((spec.hint)())),
+                        ),
                     ),
             );
         }
     }
 
     // ── the texture column ───────────────────────────────────────────────────
-    form = form
-        .full_width(group(tr!(settings_group_margin_lane_texture())))
-        .line(
-            field_label(tr!(settings_margin_lane_texture())),
+    form = form.full_width(texture_group.header()).line(
+        texture_setting.label(),
+        texture_setting.control(
             Toggle::new(texture)
                 .labelled_externally()
                 .rich_tooltip_content(
-                    TooltipContent::new(
-                        "settings.margin_lane_texture",
-                        tr!(settings_margin_lane_texture_hint()),
-                    )
-                    // The caveat, behind the disclosure: it applies to some
-                    // languages and not others, and it is not the answer to
-                    // "what is this".
-                    .with_more(tr!(settings_margin_lane_texture_more())),
+                    texture_setting
+                        .tip(
+                            "settings.margin_lane_texture",
+                            tr!(settings_margin_lane_texture_hint()),
+                        )
+                        // The caveat, behind the disclosure: it applies to some
+                        // languages and not others, and it is not the answer to
+                        // "what is this".
+                        .with_more(texture_setting.note(tr!(settings_margin_lane_texture_more()))),
                 ),
-        );
+        ),
+    );
 
     // ── where it appears ─────────────────────────────────────────────────────
-    form = form.full_width(group(tr!(settings_group_margin_lane_surfaces())));
+    form = form.full_width(surfaces.header());
     for surface in LaneSurface::all() {
         let signal = store.signal(
             &crate::margin_lane_surface_key(surface),
             crate::margin_lane_surface_default(surface),
         );
+        let row = surfaces.setting(surface_label(surface));
         form = form.line(
-            field_label(surface_label(surface)),
-            Toggle::new(signal).labelled_externally(),
+            row.label(),
+            row.control(Toggle::new(signal).labelled_externally()),
         );
     }
 

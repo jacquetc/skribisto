@@ -36,8 +36,266 @@ use skribisto_compiler::{
 };
 use skribisto_model::scene_break::SceneBreakTier;
 
+use std::rc::Rc;
+
 use crate::export::ExportStylesViewModel;
-use crate::settings::{field_label, group, hint};
+use crate::settings::search::{Fallback, Group, PageIndex, RowAction, Setting};
+use crate::settings::{Crumbs, Pane, hint};
+
+/// The page's fixed texts, recorded once by [`export_styles_pane`] when the
+/// window opens and handed to what shows them: the list's rows (and the sheet
+/// each row carries as its tooltip), built again whenever the list changes,
+/// and the editor, built again on every selection. Neither records anything
+/// itself.
+struct Texts {
+    /// Which of the editor's three parts is showing: the editor's own signal,
+    /// made with the headings so that a search hit can turn to the right part.
+    segment: Signal<usize>,
+    builtin_badge: LocalizedString,
+    duplicate: RowAction,
+    edit: RowAction,
+    export: RowAction,
+    delete: RowAction,
+    /// The labels only a row's sheet has; the others are the editor's own.
+    sheet_font: LocalizedString,
+    sheet_indent: LocalizedString,
+    sheet_para_spacing: LocalizedString,
+    sheet_page: LocalizedString,
+    sheet_margins: LocalizedString,
+    sheet_heading_language: LocalizedString,
+    sheet_digits: LocalizedString,
+    sheet_direction: LocalizedString,
+    sheet_formats: LocalizedString,
+
+    editor_none: LocalizedString,
+    editor_missing: LocalizedString,
+    /// Where those two sentences are: where a hit on a field of the editor
+    /// arrives while the editor edits nothing.
+    no_editor: Fallback,
+    layout: Group,
+    name: Setting,
+    typeface: Setting,
+    chapters: Setting,
+    parts: Setting,
+    scene_break: Setting,
+    major_scene_break: Setting,
+    spacing: Setting,
+    spacing_single: LocalizedString,
+    spacing_onehalf: LocalizedString,
+    spacing_double: LocalizedString,
+    justify: Setting,
+    notes: Setting,
+    synopses: Setting,
+    scene_titles: Setting,
+    epigraphs: Setting,
+    epigraph_placement: Setting,
+    epigraph_after: LocalizedString,
+    epigraph_before: LocalizedString,
+    footnotes: Setting,
+    footnote_numbering: Setting,
+    paratexts: Setting,
+    images: Setting,
+    images_beside: LocalizedString,
+    images_embed: LocalizedString,
+    images_omit: LocalizedString,
+    round_trip: Group,
+    comments: Setting,
+    round_trip_marks: Setting,
+    round_trip_hint: LocalizedString,
+    pages: Group,
+    cover: Setting,
+    title_page: Setting,
+    word_count: Setting,
+    page_books: Setting,
+    page_parts: Setting,
+    page_chapters: Setting,
+    page_paratexts: Setting,
+}
+
+impl Texts {
+    /// Record every fixed text of the page that is shown by a widget built
+    /// later: the rows go under the styles' heading, the editor's messages
+    /// under its own.
+    fn record(page: &PageIndex, styles: &Group, editor: &Group) -> Self {
+        // Which of the editor's three parts is showing. Made here, with the
+        // headings of those parts, so a search hit on a field can show its part.
+        let segment: Signal<usize> = Signal::new(0);
+        let part = |index: usize| {
+            let segment = segment.clone();
+            move || segment.set(index)
+        };
+
+        let builtin_badge = styles.note(tr!(settings_styles_builtin_badge()));
+        let duplicate = styles.row_action(tr!(settings_styles_duplicate()));
+        let edit = styles.row_action(tr!(settings_styles_edit()));
+        let export = styles.row_action(tr!(settings_styles_export()));
+        let delete = styles.row_action(tr!(settings_styles_delete()));
+        let sheet_font = styles.note(tr!(settings_styles_sheet_font()));
+        let sheet_indent = styles.note(tr!(settings_styles_sheet_indent()));
+        let sheet_para_spacing = styles.note(tr!(settings_styles_sheet_para_spacing()));
+        let sheet_page = styles.note(tr!(settings_styles_sheet_page()));
+        let sheet_margins = styles.note(tr!(settings_styles_sheet_margins()));
+        let sheet_heading_language = styles.note(tr!(settings_styles_sheet_heading_language()));
+        let sheet_digits = styles.note(tr!(settings_styles_sheet_digits()));
+        let sheet_direction = styles.note(tr!(settings_styles_sheet_direction()));
+        let sheet_formats = styles.note(tr!(settings_styles_sheet_formats()));
+
+        let editor_none = editor.note(tr!(settings_styles_editor_none()));
+        let editor_missing = editor.note(tr!(settings_styles_editor_missing()));
+        let no_editor = page.fallback();
+
+        let schemes = || {
+            [
+                HeadingScheme::None,
+                HeadingScheme::Numbered,
+                HeadingScheme::TitleOnly,
+                HeadingScheme::NumberAndTitle,
+            ]
+        };
+        // The glyphs a break combo offers are the marks themselves, not words:
+        // only the two named entries are recorded.
+        let named_breaks = || {
+            [SceneBreak::BlankLine, SceneBreak::None]
+                .iter()
+                .map(scene_break_label)
+                .collect::<Vec<_>>()
+        };
+
+        let layout = page.group(tr!(settings_styles_editor_title()));
+        layout.shown_by(part(0));
+        layout.or_at(&no_editor);
+        let name = layout.setting(tr!(settings_styles_field_name()));
+        let typeface = layout.setting(tr!(settings_field_typeface()));
+        let chapters = layout.setting(tr!(settings_styles_field_chapters()));
+        chapters.choices(schemes().iter().map(heading_label));
+        let parts = layout.setting(tr!(settings_styles_field_parts()));
+        parts.choices(schemes().iter().map(heading_label));
+        let scene_break = layout.setting(tr!(settings_styles_field_scene_break()));
+        scene_break.choices(named_breaks());
+        // Shown by key where the editor is built, which is too late to record it.
+        scene_break.concept(crate::tooltip_registry::SCENE_BREAK_MINOR);
+        let major_scene_break = layout.setting(tr!(settings_styles_field_major_scene_break()));
+        major_scene_break.choices(named_breaks());
+        major_scene_break.concept(crate::tooltip_registry::SCENE_BREAK_MAJOR);
+        let spacing = layout.setting(tr!(settings_styles_field_spacing()));
+        let spacing_single = spacing.choice(tr!(settings_styles_spacing_single()));
+        let spacing_onehalf = spacing.choice(tr!(settings_styles_spacing_onehalf()));
+        let spacing_double = spacing.choice(tr!(settings_styles_spacing_double()));
+        let justify = layout.setting(tr!(settings_styles_field_justify()));
+        let notes = layout.setting(tr!(settings_styles_field_notes()));
+        let synopses = layout.setting(tr!(settings_styles_field_synopses()));
+        let scene_titles = layout.setting(tr!(settings_styles_field_scene_titles()));
+        let epigraphs = layout.setting(tr!(settings_styles_field_epigraphs()));
+        let epigraph_placement = layout.setting(tr!(settings_styles_field_epigraph_placement()));
+        let epigraph_after = epigraph_placement.choice(tr!(settings_styles_epigraph_after()));
+        let epigraph_before = epigraph_placement.choice(tr!(settings_styles_epigraph_before()));
+        let footnotes = layout.setting(tr!(settings_styles_field_footnotes()));
+        let footnote_numbering = layout.setting(tr!(settings_styles_field_footnote_numbering()));
+        footnote_numbering.choices(
+            [
+                FootnoteNumbering::Continuous,
+                FootnoteNumbering::PerChapter,
+                FootnoteNumbering::PerBook,
+            ]
+            .iter()
+            .map(footnote_numbering_label),
+        );
+        let paratexts = layout.setting(tr!(settings_styles_field_paratexts()));
+        let images = layout.setting(tr!(settings_styles_field_images()));
+        let images_beside = images.choice(tr!(settings_styles_images_beside()));
+        let images_embed = images.choice(tr!(settings_styles_images_embed()));
+        let images_omit = images.choice(tr!(settings_styles_images_omit()));
+
+        let round_trip = page.group(tr!(settings_styles_group_round_trip()));
+        round_trip.shown_by(part(1));
+        round_trip.or_at(&no_editor);
+        let comments = round_trip.setting(tr!(settings_styles_field_comments()));
+        let round_trip_marks = round_trip.setting(tr!(settings_styles_field_round_trip_marks()));
+        // Shown by key where the editor is built, which is too late to record it.
+        round_trip_marks.concept(crate::tooltip_registry::CONCEPT_ROUND_TRIP_MARKS);
+        let round_trip_hint = round_trip.note(tr!(settings_styles_round_trip_hint()));
+
+        let pages = page.group(tr!(settings_styles_group_pages()));
+        pages.shown_by(part(2));
+        pages.or_at(&no_editor);
+        let cover = pages.setting(tr!(settings_styles_field_cover()));
+        let title_page = pages.setting(tr!(settings_styles_sheet_title_page()));
+        let word_count = pages.setting(tr!(settings_styles_field_word_count()));
+        let page_books = pages.setting(tr!(settings_styles_field_page_books()));
+        let page_parts = pages.setting(tr!(settings_styles_field_page_parts()));
+        let page_chapters = pages.setting(tr!(settings_styles_field_page_chapters()));
+        let page_paratexts = pages.setting(tr!(settings_styles_field_page_paratexts()));
+
+        Self {
+            segment,
+            builtin_badge,
+            duplicate,
+            edit,
+            export,
+            delete,
+            sheet_font,
+            sheet_indent,
+            sheet_para_spacing,
+            sheet_page,
+            sheet_margins,
+            sheet_heading_language,
+            sheet_digits,
+            sheet_direction,
+            sheet_formats,
+            editor_none,
+            editor_missing,
+            no_editor,
+            layout,
+            name,
+            typeface,
+            chapters,
+            parts,
+            scene_break,
+            major_scene_break,
+            spacing,
+            spacing_single,
+            spacing_onehalf,
+            spacing_double,
+            justify,
+            notes,
+            synopses,
+            scene_titles,
+            epigraphs,
+            epigraph_placement,
+            epigraph_after,
+            epigraph_before,
+            footnotes,
+            footnote_numbering,
+            paratexts,
+            images,
+            images_beside,
+            images_embed,
+            images_omit,
+            round_trip,
+            comments,
+            round_trip_marks,
+            round_trip_hint,
+            pages,
+            cover,
+            title_page,
+            word_count,
+            page_books,
+            page_parts,
+            page_chapters,
+            page_paratexts,
+        }
+    }
+
+    /// The texts of a page that records nowhere, for a test that builds the
+    /// editor alone.
+    #[cfg(test)]
+    fn detached() -> Self {
+        let page = PageIndex::detached(Pane::ExportFormats);
+        let styles = page.group(tr!(settings_page_export()));
+        let editor = page.group(tr!(settings_styles_editor_group()));
+        Self::record(&page, &styles, &editor)
+    }
+}
 
 /// One list row (built-in or user), derived from a [`Preset`].
 #[derive(Clone)]
@@ -70,7 +328,17 @@ fn builtin_row_of(p: &Preset) -> StyleRow {
 }
 
 /// The whole Export-Formats pane body. The caller wraps it in `pane_frame`.
-pub fn export_styles_pane(ctx: &mut BuildContext, vm: &ExportStylesViewModel) -> impl Widget {
+pub fn export_styles_pane(
+    ctx: &mut BuildContext,
+    crumbs: &Crumbs,
+    vm: &ExportStylesViewModel,
+) -> impl Widget {
+    let page = crumbs.index(Pane::ExportFormats);
+    let styles = page.group(tr!(settings_page_export()));
+    let import = styles.action(tr!(settings_styles_import()));
+    let editor = page.group(tr!(settings_styles_editor_group()));
+    let texts = Rc::new(Texts::record(&page, &styles, &editor));
+
     // The user style currently loaded in the editor (by id).
     let selected: Signal<Option<String>> = Signal::new(None);
 
@@ -114,17 +382,18 @@ pub fn export_styles_pane(ctx: &mut BuildContext, vm: &ExportStylesViewModel) ->
     }
     let lvm = vm.clone();
     let lsel = selected.clone();
+    let ltexts = texts.clone();
     let list = ListView::new(model, move |_i, row: &StyleRow, _sel| {
         if row.builtin {
             let sheet = builtin_sheets.iter().find(|p| p.id == row.id).cloned();
-            Box::new(builtin_row(&lvm, row, sheet)) as Box<dyn Widget>
+            Box::new(builtin_row(&lvm, row, sheet, &ltexts)) as Box<dyn Widget>
         } else {
             // `user_preset(id)` looks one style up; `user_presets()` cloned the whole
             // vector per row, which is O(N²) `Preset` clones for an N-row list. Still
             // a live read, not a captured copy — a user style is editable, so a
             // snapshot would show stale values in the sheet after every edit.
             let sheet = lvm.user_preset(&row.id);
-            Box::new(user_row(&lvm, row, lsel.clone(), sheet)) as Box<dyn Widget>
+            Box::new(user_row(&lvm, row, lsel.clone(), sheet, &ltexts)) as Box<dyn Widget>
         }
     })
     .auto_item_height(52.0);
@@ -133,19 +402,23 @@ pub fn export_styles_pane(ctx: &mut BuildContext, vm: &ExportStylesViewModel) ->
     let import_vm = vm.clone();
     let import_sel = selected.clone();
     let toolbar = HStack::new().spacing(8.0).child(Spacer::new()).child(
-        Button::new(tr!(settings_styles_import()))
-            .variant(ButtonVariant::Tinted)
-            .on_activate_fn(move |c| present_import(c, import_vm.clone(), import_sel.clone())),
+        import.control(
+            Button::new(import.text())
+                .variant(ButtonVariant::Tinted)
+                .on_activate_fn(move |c| present_import(c, import_vm.clone(), import_sel.clone())),
+        ),
     );
 
     VStack::new()
         .spacing(6.0)
         // Shared `group()` so section headers match every other settings pane
         // (SmallBold + Secondary), not a bare unstyled `GroupHeader::new`.
-        .child(crate::widgets::tip::RichTip::new(
-            crate::tooltip_registry::CONCEPT_EXPORT_STYLE,
-            group(tr!(settings_page_export())),
-        ))
+        .child(styles.header_with(|header| {
+            crate::widgets::tip::RichTip::new(
+                styles.concept(crate::tooltip_registry::CONCEPT_EXPORT_STYLE),
+                header,
+            )
+        }))
         .child(Padding::symmetric(6.0, 4.0).child(toolbar))
         // `list_box`, not a hand-tuned `MaxSize::height`: the caps this replaces
         // (200 and 150) were chosen against no measurement at all, and the sum of
@@ -153,14 +426,19 @@ pub fn export_styles_pane(ctx: &mut BuildContext, vm: &ExportStylesViewModel) ->
         // pane has left, so the page scrolls only when there is genuinely more
         // than a pane's worth here.
         .child(Padding::symmetric(4.0, 0.0).child(crate::settings::fields::list_box(list)))
-        .child(Padding::new(14.0, 0.0, 0.0, 0.0).child(group(tr!(settings_styles_editor_group()))))
-        .child(StyleEditor::new(vm.clone(), selected))
+        .child(Padding::new(14.0, 0.0, 0.0, 0.0).child(editor.header()))
+        .child(StyleEditor::new(vm.clone(), selected, texts))
 }
 
-fn builtin_row(vm: &ExportStylesViewModel, row: &StyleRow, sheet: Option<Preset>) -> impl Widget {
+fn builtin_row(
+    vm: &ExportStylesViewModel,
+    row: &StyleRow,
+    sheet: Option<Preset>,
+    texts: &Texts,
+) -> impl Widget {
     let vm = vm.clone();
     let base_id = row.id.clone();
-    let duplicate = Button::new(tr!(settings_styles_duplicate()))
+    let duplicate = Button::new(texts.duplicate.text())
         .variant(ButtonVariant::Plain)
         .on_activate_fn(move |_c| {
             if let Some(base) = vm.builtin_presets().into_iter().find(|p| p.id == base_id) {
@@ -170,7 +448,7 @@ fn builtin_row(vm: &ExportStylesViewModel, row: &StyleRow, sheet: Option<Preset>
         });
     let trailing = HStack::new()
         .spacing(8.0)
-        .child(Badge::new(tr!(settings_styles_builtin_badge())))
+        .child(Badge::new(texts.builtin_badge.clone()))
         .child(duplicate);
     let item = StandardListItem::new(lit!(row.name.clone()))
         // See the note in `themes::theme_row`.
@@ -179,7 +457,7 @@ fn builtin_row(vm: &ExportStylesViewModel, row: &StyleRow, sheet: Option<Preset>
         .subtitle(lit!(row.subtitle.clone()))
         .trailing_slot(trailing);
     match sheet {
-        Some(p) => item.composite_tooltip(preset_sheet(&p)),
+        Some(p) => item.composite_tooltip(preset_sheet(&p, texts)),
         None => item,
     }
 }
@@ -189,13 +467,14 @@ fn user_row(
     row: &StyleRow,
     selected: Signal<Option<String>>,
     sheet: Option<Preset>,
+    texts: &Texts,
 ) -> impl Widget {
     let id = row.id.clone();
 
     let edit = {
         let selected = selected.clone();
         let id = id.clone();
-        Button::new(tr!(settings_styles_edit()))
+        Button::new(texts.edit.text())
             .variant(ButtonVariant::Plain)
             .on_activate_fn(move |_c| selected.set(Some(id.clone())))
     };
@@ -203,14 +482,14 @@ fn user_row(
         let vm = vm.clone();
         let id = id.clone();
         let name = row.name.clone();
-        Button::new(tr!(settings_styles_export()))
+        Button::new(texts.export.text())
             .variant(ButtonVariant::Plain)
             .on_activate_fn(move |c| present_export(c, vm.clone(), &id, &name))
     };
     let delete = {
         let vm = vm.clone();
         let id = id.clone();
-        Button::new(tr!(settings_styles_delete()))
+        Button::new(texts.delete.text())
             .variant(ButtonVariant::Plain)
             .on_activate_fn(move |_c| vm.remove(&id))
     };
@@ -230,7 +509,7 @@ fn user_row(
         .selected(selected.map(move |s| s.as_deref() == Some(id_hl.as_str())))
         .trailing_slot(trailing);
     match sheet {
-        Some(p) => item.composite_tooltip(preset_sheet(&p)),
+        Some(p) => item.composite_tooltip(preset_sheet(&p, texts)),
         None => item,
     }
 }
@@ -343,15 +622,17 @@ struct StyleEditor {
     /// than minted inside `build`, so switching styles does not throw the reader
     /// back to the first page — `build` re-runs on every `selected` change.
     segment: Signal<usize>,
+    texts: Rc<Texts>,
     child_id: Option<WidgetId>,
 }
 
 impl StyleEditor {
-    fn new(vm: ExportStylesViewModel, selected: Signal<Option<String>>) -> Self {
+    fn new(vm: ExportStylesViewModel, selected: Signal<Option<String>>, texts: Rc<Texts>) -> Self {
         Self {
             vm,
             selected,
-            segment: Signal::new(0),
+            segment: texts.segment.clone(),
+            texts,
             child_id: None,
         }
     }
@@ -387,7 +668,11 @@ fn bind_field<T: Clone + PartialEq + 'static>(
 
 /// A `FontPicker` bound to a typeface `Signal<String>` (bridged to the picker's `Option<String>`
 /// selection), self-populating from the shared typesetter's real font database.
-fn font_picker(ctx: &mut BuildContext, persisted: Signal<String>) -> impl Widget {
+fn font_picker(
+    ctx: &mut BuildContext,
+    persisted: Signal<String>,
+    placeholder: LocalizedString,
+) -> impl Widget {
     let selection: Signal<Option<String>> = Signal::new(Some(persisted.get()));
     {
         let selection = selection.clone();
@@ -401,7 +686,7 @@ fn font_picker(ctx: &mut BuildContext, persisted: Signal<String>) -> impl Widget
     // No `FixedSize::width`: this is a `FormLayout` field, and that layout places
     // its field slot at `field_col_width` regardless — see `fields::slider_field`.
     FontPicker::new(selection)
-        .placeholder(tr!(settings_field_typeface()))
+        .placeholder(placeholder)
         .on_select(move |f: &str, _ctx| write_back.set(f.to_string()))
 }
 
@@ -465,7 +750,7 @@ fn break_combo(
 /// line made a tooltip taller than the list it described. Colours come from the
 /// tooltip roles, not the surface roles — the body paints on the tooltip's own
 /// dark chrome, where `Primary`/`Secondary` are the wrong contrast pair.
-fn preset_sheet(p: &Preset) -> impl Widget + 'static {
+fn preset_sheet(p: &Preset, t: &Texts) -> impl Widget + 'static {
     // Rust has no `%g`: render 12.0 as "12" and 0.5 as "0.5".
     fn num(v: f32) -> String {
         let t = format!("{v:.2}");
@@ -481,28 +766,22 @@ fn preset_sheet(p: &Preset) -> impl Widget + 'static {
 
     let pairs: Vec<(LocalizedString, LocalizedString)> = vec![
         (
-            tr!(settings_styles_sheet_font()),
+            t.sheet_font.clone(),
             lit!(format!("{} {} pt", p.font_family, num(p.font_size_pt))),
         ),
+        (t.spacing.text(), spacing_label(p.line_spacing)),
         (
-            tr!(settings_styles_field_spacing()),
-            spacing_label(p.line_spacing),
-        ),
-        (
-            tr!(settings_styles_sheet_indent()),
+            t.sheet_indent.clone(),
             lit!(format!("{}\u{2033}", num(p.first_line_indent_in))),
         ),
         (
-            tr!(settings_styles_sheet_para_spacing()),
+            t.sheet_para_spacing.clone(),
             lit!(format!("{} pt", num(p.paragraph_spacing_pt))),
         ),
-        (tr!(settings_styles_field_justify()), yes_no(p.justify)),
+        (t.justify.text(), yes_no(p.justify)),
+        (t.sheet_page.clone(), page_size_label(p.page_size)),
         (
-            tr!(settings_styles_sheet_page()),
-            page_size_label(p.page_size),
-        ),
-        (
-            tr!(settings_styles_sheet_margins()),
+            t.sheet_margins.clone(),
             lit!(format!(
                 "{} / {} / {} / {}\u{2033}",
                 num(p.margin.top_in),
@@ -511,105 +790,51 @@ fn preset_sheet(p: &Preset) -> impl Widget + 'static {
                 num(p.margin.left_in)
             )),
         ),
+        (t.title_page.text(), yes_no(p.book_title_page)),
+        (t.chapters.text(), heading_label(&p.chapter_heading)),
+        (t.parts.text(), heading_label(&p.part_heading)),
+        (t.scene_break.text(), scene_break_label(&p.scene_break)),
         (
-            tr!(settings_styles_sheet_title_page()),
-            yes_no(p.book_title_page),
-        ),
-        (
-            tr!(settings_styles_field_chapters()),
-            heading_label(&p.chapter_heading),
-        ),
-        (
-            tr!(settings_styles_field_parts()),
-            heading_label(&p.part_heading),
-        ),
-        (
-            tr!(settings_styles_field_scene_break()),
-            scene_break_label(&p.scene_break),
-        ),
-        (
-            tr!(settings_styles_field_major_scene_break()),
+            t.major_scene_break.text(),
             scene_break_label(&p.major_scene_break),
         ),
-        (tr!(settings_styles_field_notes()), yes_no(p.include_notes)),
+        (t.notes.text(), yes_no(p.include_notes)),
+        (t.synopses.text(), yes_no(p.include_synopses)),
+        (t.scene_titles.text(), yes_no(p.include_scene_titles)),
+        (t.epigraphs.text(), yes_no(p.include_epigraphs)),
         (
-            tr!(settings_styles_field_synopses()),
-            yes_no(p.include_synopses),
-        ),
-        (
-            tr!(settings_styles_field_scene_titles()),
-            yes_no(p.include_scene_titles),
-        ),
-        (
-            tr!(settings_styles_field_epigraphs()),
-            yes_no(p.include_epigraphs),
-        ),
-        (
-            tr!(settings_styles_field_epigraph_placement()),
+            t.epigraph_placement.text(),
             epigraph_placement_label(p.epigraph_placement),
         ),
+        (t.footnotes.text(), yes_no(p.include_footnotes)),
         (
-            tr!(settings_styles_field_footnotes()),
-            yes_no(p.include_footnotes),
-        ),
-        (
-            tr!(settings_styles_field_footnote_numbering()),
+            t.footnote_numbering.text(),
             footnote_numbering_label(&p.footnote_numbering),
         ),
+        (t.paratexts.text(), yes_no(p.include_paratexts)),
+        (t.comments.text(), yes_no(p.include_comments)),
         (
-            tr!(settings_styles_field_paratexts()),
-            yes_no(p.include_paratexts),
-        ),
-        (
-            tr!(settings_styles_field_comments()),
-            yes_no(p.include_comments),
-        ),
-        (
-            tr!(settings_styles_field_round_trip_marks()),
+            t.round_trip_marks.text(),
             yes_no(p.include_round_trip_marks),
         ),
+        (t.images.text(), image_handling_label(p.image_handling)),
+        (t.cover.text(), yes_no(p.book_cover)),
+        (t.word_count.text(), yes_no(p.title_page_word_count)),
+        (t.page_books.text(), yes_no(p.book_starts_page)),
+        (t.page_parts.text(), yes_no(p.part_starts_page)),
+        (t.page_chapters.text(), yes_no(p.chapter_starts_page)),
+        (t.page_paratexts.text(), yes_no(p.paratext_starts_page)),
         (
-            tr!(settings_styles_field_images()),
-            image_handling_label(p.image_handling),
-        ),
-        (tr!(settings_styles_field_cover()), yes_no(p.book_cover)),
-        (
-            tr!(settings_styles_field_word_count()),
-            yes_no(p.title_page_word_count),
-        ),
-        (
-            tr!(settings_styles_field_page_books()),
-            yes_no(p.book_starts_page),
-        ),
-        (
-            tr!(settings_styles_field_page_parts()),
-            yes_no(p.part_starts_page),
-        ),
-        (
-            tr!(settings_styles_field_page_chapters()),
-            yes_no(p.chapter_starts_page),
-        ),
-        (
-            tr!(settings_styles_field_page_paratexts()),
-            yes_no(p.paratext_starts_page),
-        ),
-        (
-            tr!(settings_styles_sheet_heading_language()),
+            t.sheet_heading_language.clone(),
             match &p.heading_language {
                 HeadingLanguage::Auto => tr!(settings_styles_sheet_auto()),
                 HeadingLanguage::Fixed(l) => lit!(l.clone()),
             },
         ),
+        (t.sheet_digits.clone(), digit_style_label(p.digit_style)),
+        (t.sheet_direction.clone(), direction_label(p.direction)),
         (
-            tr!(settings_styles_sheet_digits()),
-            digit_style_label(p.digit_style),
-        ),
-        (
-            tr!(settings_styles_sheet_direction()),
-            direction_label(p.direction),
-        ),
-        (
-            tr!(settings_styles_sheet_formats()),
+            t.sheet_formats.clone(),
             if p.formats.is_empty() {
                 tr!(settings_styles_sheet_all_formats())
             } else {
@@ -747,9 +972,11 @@ impl Widget for StyleEditor {
 
         let Some(id) = self.selected.get() else {
             let hint = Padding::symmetric(20.0, 4.0).child(
-                TextWidget::new(tr!(settings_styles_editor_none()))
-                    .style(TextStyleRole::Small)
-                    .color(TextRole::Secondary),
+                self.texts.no_editor.mark(
+                    TextWidget::new(self.texts.editor_none.clone())
+                        .style(TextStyleRole::Small)
+                        .color(TextRole::Secondary),
+                ),
             );
             let child = ctx.add(hint);
             self.child_id = Some(child);
@@ -762,14 +989,18 @@ impl Widget for StyleEditor {
             // open — say what happened instead.
             let child = ctx.add(
                 Padding::symmetric(20.0, 4.0).child(
-                    TextWidget::new(tr!(settings_styles_editor_missing()))
-                        .style(TextStyleRole::Small)
-                        .color(TextRole::Secondary),
+                    self.texts.no_editor.mark(
+                        TextWidget::new(self.texts.editor_missing.clone())
+                            .style(TextStyleRole::Small)
+                            .color(TextRole::Secondary),
+                    ),
                 ),
             );
             self.child_id = Some(child);
             return vec![child];
         };
+
+        let t = self.texts.clone();
 
         // Name.
         let name = Signal::new(preset.name.clone());
@@ -838,9 +1069,9 @@ impl Widget for StyleEditor {
             };
         });
         let spacing = SegmentedControl::indexed(spacing_idx)
-            .segment(Segment::new(tr!(settings_styles_spacing_single())))
-            .segment(Segment::new(tr!(settings_styles_spacing_onehalf())))
-            .segment(Segment::new(tr!(settings_styles_spacing_double())));
+            .segment(Segment::new(t.spacing_single.clone()))
+            .segment(Segment::new(t.spacing_onehalf.clone()))
+            .segment(Segment::new(t.spacing_double.clone()));
 
         // Boolean inclusions.
         let justify = Signal::new(preset.justify);
@@ -870,8 +1101,8 @@ impl Widget for StyleEditor {
             };
         });
         let placement = SegmentedControl::indexed(placement_idx)
-            .segment(Segment::new(tr!(settings_styles_epigraph_after())))
-            .segment(Segment::new(tr!(settings_styles_epigraph_before())));
+            .segment(Segment::new(t.epigraph_after.clone()))
+            .segment(Segment::new(t.epigraph_before.clone()));
 
         // Footnotes. `footnote_placement` (page-bottom / chapter-end / book-end) gets no
         // control here on purpose: nothing in the compiler reads it yet — `rg
@@ -942,9 +1173,9 @@ impl Widget for StyleEditor {
             };
         });
         let images = SegmentedControl::indexed(images_idx)
-            .segment(Segment::new(tr!(settings_styles_images_beside())))
-            .segment(Segment::new(tr!(settings_styles_images_embed())))
-            .segment(Segment::new(tr!(settings_styles_images_omit())));
+            .segment(Segment::new(t.images_beside.clone()))
+            .segment(Segment::new(t.images_embed.clone()))
+            .segment(Segment::new(t.images_omit.clone()));
 
         let cover = Signal::new(preset.book_cover);
         bind_field(ctx, &self.vm, &id, &cover, |p, v| p.book_cover = v);
@@ -991,133 +1222,145 @@ impl Widget for StyleEditor {
         // segments are the groups this form already had rather than a new grouping
         // invented for the bar.
         let layout_form = FormLayout::new()
-            .label(tr!(settings_styles_editor_title()))
+            .label(t.layout.text())
             .label_gap(16.0)
             .row_spacing(14.0)
             .line(
-                field_label(tr!(settings_styles_field_name())),
-                TextInput::new(name).placeholder(tr!(settings_styles_field_name())),
+                t.name.label(),
+                t.name
+                    .control(TextInput::new(name).placeholder(t.name.text())),
             )
             .line(
-                field_label(tr!(settings_field_typeface())),
-                font_picker(ctx, font),
+                t.typeface.label(),
+                t.typeface
+                    .control(font_picker(ctx, font, t.typeface.text())),
             )
+            .line(t.chapters.label(), t.chapters.control(chapter_box))
+            .line(t.parts.label(), t.parts.control(part_box))
+            .line(t.scene_break.label(), t.scene_break.control(break_box))
             .line(
-                field_label(tr!(settings_styles_field_chapters())),
-                chapter_box,
+                t.major_scene_break.label(),
+                t.major_scene_break.control(major_break_box),
             )
-            .line(field_label(tr!(settings_styles_field_parts())), part_box)
-            .line(
-                field_label(tr!(settings_styles_field_scene_break())),
-                break_box,
-            )
-            .line(
-                field_label(tr!(settings_styles_field_major_scene_break())),
-                major_break_box,
-            )
-            .line(field_label(tr!(settings_styles_field_spacing())), spacing)
+            .line(t.spacing.label(), t.spacing.control(spacing))
             // Back in the label column with every other field. `FormLayout::line`
             // already wires `access_labelled_by`, so these were never actually
             // nameless — `labelled_externally` just tells the toggle's assertion
             // so, since the relation is pushed after `accessibility()` runs.
             .line(
-                field_label(tr!(settings_styles_field_justify())),
-                Toggle::new(justify).labelled_externally(),
+                t.justify.label(),
+                t.justify
+                    .control(Toggle::new(justify).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_notes())),
-                Toggle::new(notes).labelled_externally(),
+                t.notes.label(),
+                t.notes.control(Toggle::new(notes).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_synopses())),
-                Toggle::new(synopses).labelled_externally(),
+                t.synopses.label(),
+                t.synopses
+                    .control(Toggle::new(synopses).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_scene_titles())),
-                Toggle::new(scene_titles).labelled_externally(),
+                t.scene_titles.label(),
+                t.scene_titles
+                    .control(Toggle::new(scene_titles).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_epigraphs())),
-                Toggle::new(epigraphs).labelled_externally(),
+                t.epigraphs.label(),
+                t.epigraphs
+                    .control(Toggle::new(epigraphs).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_epigraph_placement())),
-                placement,
+                t.epigraph_placement.label(),
+                t.epigraph_placement.control(placement),
             )
             .line(
-                field_label(tr!(settings_styles_field_footnotes())),
-                Toggle::new(footnotes).labelled_externally(),
+                t.footnotes.label(),
+                t.footnotes
+                    .control(Toggle::new(footnotes).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_footnote_numbering())),
-                footnote_numbering_box,
+                t.footnote_numbering.label(),
+                t.footnote_numbering.control(footnote_numbering_box),
             )
             .line(
-                field_label(tr!(settings_styles_field_paratexts())),
-                Toggle::new(paratexts).labelled_externally(),
+                t.paratexts.label(),
+                t.paratexts
+                    .control(Toggle::new(paratexts).labelled_externally()),
             )
-            .line(field_label(tr!(settings_styles_field_images())), images);
+            .line(t.images.label(), t.images.control(images));
 
         let round_trip_form = FormLayout::new()
-            .label(tr!(settings_styles_group_round_trip()))
+            .label(t.round_trip.text())
             .label_gap(16.0)
             .row_spacing(14.0)
             .line(
-                field_label(tr!(settings_styles_field_comments())),
-                Toggle::new(comments).labelled_externally(),
+                t.comments.label(),
+                t.comments
+                    .control(Toggle::new(comments).labelled_externally()),
             )
             .line(
                 crate::widgets::tip::RichTip::new(
                     crate::tooltip_registry::CONCEPT_ROUND_TRIP_MARKS,
-                    field_label(tr!(settings_styles_field_round_trip_marks())),
+                    t.round_trip_marks.label(),
                 ),
-                Toggle::new(round_trip_marks).labelled_externally(),
+                t.round_trip_marks
+                    .control(Toggle::new(round_trip_marks).labelled_externally()),
             )
-            .full_width(hint(tr!(settings_styles_round_trip_hint())));
+            .full_width(hint(t.round_trip_hint.clone()));
 
         let pages_form = FormLayout::new()
-            .label(tr!(settings_styles_group_pages()))
+            .label(t.pages.text())
             .label_gap(16.0)
             .row_spacing(14.0)
             .line(
-                field_label(tr!(settings_styles_field_cover())),
-                Toggle::new(cover).labelled_externally(),
+                t.cover.label(),
+                t.cover.control(Toggle::new(cover).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_sheet_title_page())),
-                Toggle::new(title_page).labelled_externally(),
+                t.title_page.label(),
+                t.title_page
+                    .control(Toggle::new(title_page).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_word_count())),
-                Toggle::new(word_count)
-                    .enabled(word_count_on)
-                    .labelled_externally(),
+                t.word_count.label(),
+                t.word_count.control(
+                    Toggle::new(word_count)
+                        .enabled(word_count_on)
+                        .labelled_externally(),
+                ),
             )
             .line(
-                field_label(tr!(settings_styles_field_page_books())),
-                Toggle::new(page_books)
-                    .enabled(books_break_on)
-                    .labelled_externally(),
+                t.page_books.label(),
+                t.page_books.control(
+                    Toggle::new(page_books)
+                        .enabled(books_break_on)
+                        .labelled_externally(),
+                ),
             )
             .line(
-                field_label(tr!(settings_styles_field_page_parts())),
-                Toggle::new(page_parts).labelled_externally(),
+                t.page_parts.label(),
+                t.page_parts
+                    .control(Toggle::new(page_parts).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_page_chapters())),
-                Toggle::new(page_chapters).labelled_externally(),
+                t.page_chapters.label(),
+                t.page_chapters
+                    .control(Toggle::new(page_chapters).labelled_externally()),
             )
             .line(
-                field_label(tr!(settings_styles_field_page_paratexts())),
-                Toggle::new(page_paratexts).labelled_externally(),
+                t.page_paratexts.label(),
+                t.page_paratexts
+                    .control(Toggle::new(page_paratexts).labelled_externally()),
             );
 
         // One ordered list feeds the bar and the `Switcher` both, so the two
         // cannot disagree about which page a segment shows.
         let bar = SegmentedControl::indexed(self.segment.clone())
-            .segment(Segment::new(tr!(settings_styles_editor_title())))
-            .segment(Segment::new(tr!(settings_styles_group_round_trip())))
-            .segment(Segment::new(tr!(settings_styles_group_pages())));
+            .segment(Segment::new(t.layout.text()))
+            .segment(Segment::new(t.round_trip.text()))
+            .segment(Segment::new(t.pages.text()));
         let pages = Switcher::new(self.segment.clone())
             .child(layout_form)
             .child(round_trip_form)
@@ -1190,7 +1433,8 @@ mod tests {
     impl Widget for PaneHost {
         fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
             let vm = self.vm.take().expect("built once");
-            let body = export_styles_pane(ctx, &vm);
+            let crumbs = crate::settings::Crumbs::new(Rc::new(Vec::new()), "", None);
+            let body = export_styles_pane(ctx, &crumbs, &vm);
             let id = ctx.add(body);
             self.root = Some(id);
             vec![id]
@@ -1258,7 +1502,7 @@ mod tests {
     #[test]
     fn the_editor_shows_one_group_at_a_time() {
         let (vm, id, dir) = vm_with_a_user_style();
-        let editor = StyleEditor::new(vm, Signal::new(Some(id)));
+        let editor = StyleEditor::new(vm, Signal::new(Some(id)), Rc::new(Texts::detached()));
         let segment = editor.segment.clone();
         let mut tree = WidgetTree::new();
         tree.add_boxed(Box::new(editor));
@@ -1292,7 +1536,11 @@ mod tests {
     fn the_style_editor_builds_and_lays_out() {
         let (vm, id, dir) = vm_with_a_user_style();
         let mut tree = WidgetTree::new();
-        let w = tree.add_boxed(Box::new(StyleEditor::new(vm, Signal::new(Some(id)))));
+        let w = tree.add_boxed(Box::new(StyleEditor::new(
+            vm,
+            Signal::new(Some(id)),
+            Rc::new(Texts::detached()),
+        )));
         tree.layout(SizeProposal::exact(600.0, 900.0));
         assert!(tree.bounds(w).height > 0.0, "the editor must lay out");
         let _ = std::fs::remove_dir_all(&dir);

@@ -192,6 +192,63 @@ settings-check-for-updates-tip = 하루에 최대 한 번 프로젝트 웹사이
 settings-title = 설정
 settings-close = 닫기
 settings-search = 설정 검색
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = 일치 항목: { $count }
+settings-search-none = “{ $query }”와 일치하는 설정이 없습니다.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } / { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } / { $total }
+settings-search-results-list = 검색 결과
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = 이름, 이니셜, 서명, 사인, 댓글 작성자, 나
+settings-also-appearance = 룩, 색상, 컬러, 로캘, 번역, 디스플레이, 화면, 흐릿한 글자, 선명한 글자
+settings-also-themes = 테마, 색 구성표, 컬러 스킴, 팔레트, 스킨, 사용자 지정 색, 다크 모드, 야간 모드, 어두운 모드
+settings-also-notifications = 알림 메시지, 경고, 메시지, 기록, 히스토리, 새 버전, 업그레이드, 업데이트
+settings-also-tabs-views = 열린 탭, 탭 수, 탭 제한, 기본 보기, 뷰, 어떤 보기가 열리는지
+settings-also-typography = 폰트, 글꼴, 서체, 글자 크기, 폰트 크기, 줄 간격, 행간, 들여쓰기, 문단 간격, 양쪽 맞춤, 정렬
+settings-also-page-layout = 여백, 마진, 줄 길이, 줄 너비, 단, 칼럼, 좁은 글, 넓은 글, 레이아웃
+settings-also-focus = 타자기 모드, 포커스 모드, 현재 줄, 스포트라이트, 다른 글 흐리게, 하이라이트
+settings-also-images-files = 사진, 포토, 그림, 첨부 파일, 첨부, 이미지 크기, 큰 파일, 용량
+settings-also-margin-lane = 거터, 마커, 대화, 대사, 대화문, 옆 표시, 사이드 마크
+settings-also-goals = 글자 수, 단어 수, 워드 카운트, 카운트, 목표, 통계, 중국어, 일본어, 분량, 원고지
+settings-also-games = 챌린지, 도전, 게임화, 백스페이스 금지, 지우기 금지, 스프린트, 글쓰기 스프린트
+settings-also-corkboard = 인덱스 카드, 카드, 보드, 핀보드, 포스트잇, 메모 카드
+settings-also-distraction-free = 전체 화면, 풀스크린, 젠 모드, 포커스 모드, 방해 금지, 인터페이스 숨기기, UI 숨기기
+settings-also-spellcheck = 맞춤법, 철자, 맞춤법 검사, 스펠 체크, 오타, 빨간 밑줄, 교정, 교열, 퇴고
+settings-also-dictionaries = 맞춤법 언어, 사전 다운로드, 사전 추가, 사용자 사전, hunspell
+settings-also-punctuation = 곡선 따옴표, 스마트 따옴표, 따옴표, 아포스트로피, 대시, 줄임표, 말줄임표, 겹화살괄호, 줄바꿈 없는 공백
+settings-also-autosave = 자동 저장, 오토 세이브, 저장 주기, 저장 간격, 자동으로 저장
+settings-also-backup = 백업, 복사본, 스냅샷, 복원, 복구, 보존 기간, 보관, 안전 사본
+settings-also-export = 컴파일, 원고 형식, 출력, docx, odt, epub, pdf, 스타일, 투고, 공모, 워드, Word, 한글, hwp
+settings-also-paratext = 앞부분, 뒷부분, 표지, 제목 페이지, 헌사, 판권 페이지, 저작권 페이지, 감사의 글, 서문, 후기, 머리말
+settings-also-keymap = 단축키, 핫키, 키 바인딩, 키보드, 키 설정, 키맵, 바로 가기
+settings-also-structure = 챕터, 장, 부, 파트, 장 번호, 챕터 번호, 단위, 목차, 아웃라인
+settings-also-author = 필명, 펜네임, 작가명, 바이라인, 작가, 글쓴이
+settings-also-statuses = 라벨, 레이블, 상태, 초고, 퇴고, 수정본, 진행 상황, 진행도, 워크플로
+settings-also-tags = 태그, 라벨, 키워드, 등장인물, 캐릭터, 장소, 설정집, 스토리 바이블, 세계관
+settings-also-templates = 노트 템플릿, 템플릿, 서식, 양식, 캐릭터 시트, 캐릭터 설정, 빈 양식
+settings-also-resources = 첨부, 파일, 자료, 조사, 리서치, 사진, 문서
+settings-also-language = 프로젝트 언어, 작품 언어, 맞춤법 언어, 이중 언어, 다국어, 바이링구얼
+settings-also-personal-dictionary = 사용자 단어, 사용자 사전, 무시한 단어, 학습한 단어, 지어낸 이름, 고유명사, 신조어
+settings-also-text-replacements = 자동 고침, 자동 수정, 오토코렉트, 약어, 스니펫, 텍스트 확장, 단축 입력, 치환, 바꾸기
+settings-also-field-theme-mode = 다크 모드, 야간 모드, 라이트 모드, 어두운 테마, 밝은 테마, 시스템 설정 따르기, 시스템 따라가기
+settings-also-field-text-scale = 줌, 확대, 축소, UI 배율, 화면 배율, 글자 크게, 글자 작게, 배율
+settings-also-field-interface-language = 로캘, 번역, 언어 바꾸기, 언어 변경, 표시 언어, UI 언어
+settings-also-field-typeface = 폰트, 글꼴, 폰트 패밀리, 서체, 명조, 고딕, 세리프
+settings-also-field-text-size = 글자 크기, 폰트 크기, 글꼴 크기, 줌, 크게, 작게, 포인트, 호수
+settings-also-field-line-height = 줄 간격, 행간, 줄간격, 더블 스페이스, 줄 높이
+settings-also-field-typewriter = 타자기 모드, 줄을 가운데 유지, 가운데 고정, 커서 가운데
+settings-also-field-quote-style = 스마트 따옴표, 곡선 따옴표, 직선 따옴표, 따옴표, 겹화살괄호
 settings-reset = 기본값으로 재설정
 settings-done = 완료
 settings-cancel = 취소
@@ -231,7 +288,6 @@ settings-page-autosave = 자동 저장
 settings-page-export = 내보내기 형식
 settings-page-paratext = 본문 외 글 구성
 settings-page-keymap = 단축키 설정
-settings-keymap-filter = 단축키 필터
 
 settings-desc-sec-appearance-behaviour = 앱의 모양, 시작 동작, 탭 처리 방식을 설정합니다.
 settings-desc-sec-editor = 집필 화면의 모양과 입력 동작을 설정합니다.

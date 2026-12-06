@@ -196,6 +196,63 @@ settings-check-for-updates-tip = Maksimume unufoje tage, Skribisto demandas al l
 settings-title = Agordoj
 settings-close = Fermi
 settings-search = Serĉi agordojn
+# A result of the settings search says where it is: "Editor › Focus".
+settings-search-path = { $parent } › { $page }
+# …and under which heading of that page: "Editor › Focus · Scrolling".
+settings-search-path-group = { $page } · { $group }
+# A result found by a sentence that explains the setting: where it is, then the sentence.
+settings-search-quote = { $place }: { $text }
+settings-search-results = Trovoj: { $count }
+settings-search-none = Neniu agordo kongruas kun “{ $query }”.
+# Read aloud as the arrow keys move through the results.
+settings-search-row = { $name }, { $place }, { $position } el { $total }
+# The same for a result with nothing to place it by: a top-level section.
+settings-search-row-bare = { $name }, { $position } el { $total }
+settings-search-results-list = Serĉrezultoj
+# Words a writer may type in the settings search that are written nowhere on the page
+# they lead to. Never shown. A list separated by commas: give the words a writer of your
+# language would try (synonyms, the name other applications use), not a translation word
+# for word, and leave out any word the page already shows. One message per page, then a
+# few for single settings.
+settings-also-user = nomo, inicialoj, subskribo, aŭtoro de komentoj, kiu mi estas
+settings-also-appearance = vizaĵo, koloroj, interfaca lingvo, traduko, ekrano, malklara teksto, klara teksto
+settings-also-themes = kolorskemo, paletro, haŭto, propraj koloroj, malhela reĝimo, nokta reĝimo
+settings-also-notifications = atentigoj, mesaĝoj, historio, nova versio, ĝisdatigo
+settings-also-tabs-views = malfermitaj langetoj, langetlimo, defaŭlta vido, kiu vido malfermiĝas
+settings-also-typography = tiparo, tipara grandeco, linio-interspaco, krommarĝeno, alinea interspaco, ĝisrandigo, vicigo
+settings-also-page-layout = marĝenoj, linilongo, kolumno, mallarĝa teksto, larĝa teksto
+settings-also-focus = tajpmaŝina reĝimo, koncentriĝa reĝimo, nuna linio, reflektoro, malheligi la reston
+settings-also-images-files = fotoj, bildoj, kunsendaĵoj, bildgrandeco, grandaj dosieroj
+settings-also-margin-lane = dialogo, parolado, flankaj markoj, signoj
+settings-also-goals = vortokalkulilo, celo, statistiko, kalkuli signojn, ĉina, japana
+settings-also-games = defio, ludigo, sen reen-klavo, sen forigi, sprinto
+settings-also-corkboard = kartoj, kartaroj, tabulo, korktabulo
+settings-also-distraction-free = plena ekrano, zen-reĝimo, koncentriĝa reĝimo, kaŝi la interfacon
+settings-also-spellcheck = literumo, eraroj, preseraroj, literumilo, ruĝa substreko, kontrolo
+settings-also-dictionaries = literumaj lingvoj, elŝuti vortaron, hunspell
+settings-also-punctuation = tipografiaj citiloj, kurbaj citiloj, apostrofo, streketoj, tripunkto, gilemetoj, nerompebla spaco
+settings-also-autosave = konservi aŭtomate, aŭtokonservo, konservintervalo
+settings-also-backup = sekurkopioj, kopioj, momentfotoj, restaŭri, konservado
+settings-also-export = kompili, manuskripta formato, docx, odt, epub, pdf, eksportstilo, sendo
+settings-also-paratext = antaŭaj paĝoj, finaj paĝoj, titolpaĝo, dediĉo, kopirajta paĝo, dankoj
+settings-also-keymap = fulmklavoj, fulmkombinoj, klavaj ligoj, klavaro
+settings-also-structure = ĉapitroj, partoj, ĉapitronumeroj, unuoj
+settings-also-author = pseŭdonimo, verkistnomo, subskribo, verkisto
+settings-also-statuses = etikedoj, malneto, reviziita, progreso, laborfluo
+settings-also-tags = etikedoj, ŝlosilvortoj, personoj, lokoj, rakonta biblio
+settings-also-templates = notŝablonoj, personfiŝo, malplena formularo
+settings-also-resources = kunsendaĵoj, dosieroj, esploro, bildoj, dokumentoj
+settings-also-language = projekta lingvo, literuma lingvo, dulingva
+settings-also-personal-dictionary = propraj vortoj, ignoritaj vortoj, lernitaj vortoj, elpensitaj nomoj
+settings-also-text-replacements = aŭtokorekto, mallongigoj, tekstaj pecoj, tekstovastigo, stenografio
+settings-also-field-theme-mode = malhela reĝimo, nokta reĝimo, hela reĝimo, sekvi la sistemon
+settings-also-field-text-scale = zomo, interfaca skalo, pli granda teksto, pli malgranda teksto, pligrandigi
+settings-also-field-interface-language = interfaca lingvo, traduko, ŝanĝi la lingvon
+settings-also-field-typeface = tiparo, tiparfamilio, tipara familio, serifa
+settings-also-field-text-size = tipara grandeco, zomo, pli granda, pli malgranda
+settings-also-field-line-height = linio-interspaco, linia interspaco, duobla interspaco
+settings-also-field-typewriter = tajpmaŝina reĝimo, teni la linion centrita
+settings-also-field-quote-style = tipografiaj citiloj, kurbaj citiloj, rektaj citiloj, gilemetoj
 settings-reset = Restarigi defaŭltojn
 settings-reset-confirm-title = Ĉu restarigi ĉiujn defaŭltajn agordojn?
 settings-reset-confirm-body = Restarigas la aspekton, redaktilon kaj verkagordojn de ĉi tiu aplikaĵo. La propraj agordoj de via projekto, klavkombinoj kaj konservitaj stiloj restas senŝanĝaj. Tio ne estas malfarebla.
@@ -230,7 +287,6 @@ settings-page-autosave = Aŭtomata konservado
 settings-page-export = Eksportformatoj
 settings-page-paratext = Paratekstaj strukturoj
 settings-page-keymap = Klavkombinoj
-settings-keymap-filter = Filtri klavkombinojn
 settings-desc-sec-appearance-behaviour = La aspekto de la aplikaĵo, ĝia konduto ĉe starto, kaj kiel ĝi traktas langetojn.
 settings-desc-sec-editor = La aspekto de la verkareo kaj ĝia konduto dum tajpado.
 settings-desc-sec-spelling = Literumkontrolo kaj ĝiaj vortaroj.
