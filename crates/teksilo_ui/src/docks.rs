@@ -303,23 +303,20 @@ pub struct LiveProse {
     pub version: teksilo::prelude::Signal<u64>,
 }
 
-/// An editor's text in the view whose character offsets are the document's own.
+/// A row's text in the view whose character offsets are the document's own.
 ///
-/// ⚠ Not `EditorHandle::to_plain_text`. That returns the human-readable **export**, which
-/// omits the anchor of every table, so an offset taken from it is two characters short per
-/// table above it. A dock that located a word in that string and asked the editor to select
-/// it had its request checked against the document, found wrong and dropped: the row
-/// opened and nothing was selected, in exactly the scenes that hold a table.
+/// ⚠ Not `EditorHandle::to_plain_text`. In the teksilo this is built against, that returns
+/// the human-readable **export**, which omits the anchor of every table, so an offset taken
+/// from it is two characters short per table above it. A dock that located a word in that
+/// string and asked the editor to select it had its request checked against the document,
+/// found wrong and dropped: the row opened and nothing was selected.
 ///
-/// The handle exposes no addressable view of its own, so this goes through the Djot it does
-/// expose: `djot_to_plain_text` is pinned to produce, for the same content, the very string
-/// `TextDocument::to_addressable_text` does. Measured at 0.05 to 0.2 ms on scenes of one to
-/// two thousand words, which is what lets it run on every keystroke a dock listens to.
-pub(crate) fn addressable_text(handle: &teksilo::widgets::rich_text::EditorHandle) -> String {
-    teksilo::text_document::djot_to_plain_text(
-        &handle.to_djot(),
-        &teksilo::text_document::DjotImportOptions::default(),
-    )
+/// ⚠ And not the editor's Djot read back as plain text, which this was for a day. Djot has
+/// no empty paragraph and no place for a footnote's body in the running text, so that
+/// string lost one character per blank paragraph above a word, and the note bodies the
+/// document holds at its end. Read off the document itself there is nothing to rebuild.
+pub(crate) fn addressable_text(document: &teksilo::text_document::TextDocument) -> String {
+    document.to_addressable_text().unwrap_or_default()
 }
 
 /// An extension's dock: where it sits, what it is called, and what it draws.
@@ -720,30 +717,41 @@ mod extension_roster_tests {
 
     /// **A position in a dock's text is a position in the document**, tables included.
     ///
-    /// The export view drops each table's anchor, so every word after a table sits two
-    /// characters earlier in it than in the document. What a dock is handed has to be the
-    /// view the editor's own offsets speak.
+    /// What a dock is handed has to be the text the editor's own offsets speak. Each of
+    /// these is a scene where a rebuilt string was short: a table's anchor, a blank
+    /// paragraph, a footnote's body.
     #[test]
-    fn a_docks_text_addresses_the_document_even_after_a_table() {
+    fn a_docks_text_addresses_the_document() {
         use teksilo::text_document::TextDocument;
-        use teksilo::widgets::rich_text::RichTextEditor;
 
-        let doc = TextDocument::new();
-        doc.set_djot_sync("Before.\n\n| a | b |\n|---|---|\n| c | d |\n\nAfter the table.")
+        let table = TextDocument::new();
+        table
+            .set_djot_sync("Before.\n\n| a | b |\n|---|---|\n| c | d |\n\nAfter the table.")
             .expect("import");
-        let editor = RichTextEditor::editor(doc.clone());
-        let text = super::addressable_text(&editor.handle());
+        let blank = TextDocument::new();
+        blank
+            .set_plain_text("Before.\n\n\nAfter the blank.")
+            .expect("plain text");
+        let note = TextDocument::new();
+        note.set_djot_sync("Before[^a].\n\nAfter the note.\n\n[^a]: Body of it.")
+            .expect("import");
 
-        assert_eq!(text, doc.to_addressable_text().expect("addressable"));
-        let at = text
-            .find("After")
-            .map(|b| text[..b].chars().count())
-            .unwrap();
-        assert_eq!(doc.text_at(at, 5).expect("in range"), "After");
-        assert_ne!(
-            text,
-            editor.handle().to_plain_text(),
-            "the export view is the one that drifts, and is not what a dock gets"
-        );
+        for (doc, word) in [
+            (&table, "After"),
+            (&blank, "After"),
+            (&note, "After"),
+            (&note, "Body"),
+        ] {
+            let text = super::addressable_text(doc);
+            let at = text
+                .find(word)
+                .map(|b| text[..b].chars().count())
+                .unwrap_or_else(|| panic!("{word:?} is in {text:?}"));
+            assert_eq!(
+                doc.text_at(at, word.chars().count()).expect("in range"),
+                word,
+                "in {text:?}"
+            );
+        }
     }
 }

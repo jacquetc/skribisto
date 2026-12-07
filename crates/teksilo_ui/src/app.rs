@@ -2142,13 +2142,21 @@ impl Widget for App {
             // fresh one.
             live_prose: {
                 let format = self.format.clone();
+                // Weak: the seam outlives nothing, but it is handed to extensions, and a
+                // strong store in a closure they may keep is how a closed Work stays
+                // resident.
+                let open_docs = session.open_docs.downgrade();
                 Rc::new(move |item| {
                     // `document_view`, not `handle_for_item`: this reads the row's text
                     // and its version, both of which every view of that row shares, and a
                     // dock has no surface to name a scope with.
                     let handle = format.document_view(item, crate::format::EditorKind::Prose)?;
+                    // The text comes off the document the editor is a view of, never
+                    // off the handle. See `docks::addressable_text`.
+                    let open = open_docs.upgrade()?.peek(item)?;
+                    let prose = open.main.as_ref()?;
                     Some(crate::docks::LiveProse {
-                        text: crate::docks::addressable_text(&handle),
+                        text: crate::docks::addressable_text(&prose.doc),
                         version: handle.document_version(),
                     })
                 })

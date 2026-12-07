@@ -976,7 +976,8 @@ mod tests {
         use teksilo::core::widget_tree::WidgetTree;
         use teksilo::prelude::{Signal, SizeProposal};
 
-        let with = |mean: Option<f64>, spread: Option<f64>| {
+        // `figures(i)` is scene `i`'s mean and spread, so one scene can differ from the rest.
+        let with_each = |figures: &dyn Fn(usize) -> (Option<f64>, Option<f64>)| {
             let rows = (1..=3)
                 .map(|i| match scene(i, "Chapter", "") {
                     SceneAnalysis::Measured {
@@ -993,8 +994,8 @@ mod tests {
                         title,
                         chapter_title,
                         words,
-                        sentence_mean: mean.map(|m| m + i as f64),
-                        sentence_stddev: spread.map(|s| s + i as f64),
+                        sentence_mean: figures(i as usize).0,
+                        sentence_stddev: figures(i as usize).1,
                         paragraph_mean,
                         punctuation_per_1k,
                         dialogue,
@@ -1016,11 +1017,28 @@ mod tests {
             });
             tree.bounds(id).height
         };
+        let with = |mean: Option<f64>, spread: Option<f64>| {
+            with_each(&|i| (mean.map(|m| m + i as f64), spread.map(|s| s + i as f64)))
+        };
         let none = with(None, None);
         let length_only = with(Some(12.0), None);
         let both = with(Some(12.0), Some(6.0));
         assert!(length_only > none, "sentence length draws a strip");
         assert!(both > length_only, "and so does its variation");
+
+        // One scene with figures is one bar, and one bar is no chart: no heading either.
+        let one = with_each(&|i| {
+            if i == 2 {
+                (Some(12.0), Some(6.0))
+            } else {
+                (None, None)
+            }
+        });
+        assert_eq!(one, none, "a single figure draws nothing");
+
+        // Every scene has a length and one has a spread: the length strip, and no other.
+        let mixed = with_each(&|i| (Some(12.0 + i as f64), (i == 2).then_some(6.0)));
+        assert_eq!(mixed, length_only, "a single spread draws no second strip");
     }
 
     // ── the chart's axis labels ──────────────────────────────────────────────
