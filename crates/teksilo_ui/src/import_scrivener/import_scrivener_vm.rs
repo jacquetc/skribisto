@@ -565,6 +565,11 @@ struct Inner {
     language: Signal<Option<String>>,
     /// The tags the language field offers.
     languages: ListModel<String>,
+    /// The languages a writer can choose, named: the catalogue's until [`wire`] reads the
+    /// app's dictionaries, then those added by hand and found on disk as well.
+    ///
+    /// [`wire`]: ImportScrivenerViewModel::wire
+    language_choices: RefCell<Vec<crate::spellcheck::LanguageChoice>>,
     save_hints: ListModel<LocalizedString>,
     /// The writer edited the name, the folder, the title, the author or the language: a
     /// later reading no longer replaces it.
@@ -601,6 +606,7 @@ impl ImportScrivenerViewModel {
                 inside_state(&location.get(), &source.get())
             })
         };
+        let language_choices = crate::spellcheck::language_choices(&[], &[]);
         let inner = Rc::new(Inner {
             job,
             inspection: ScrivenerInspection::new(app_ctx),
@@ -638,7 +644,11 @@ impl ImportScrivenerViewModel {
             title: Signal::new(String::new()),
             author: Signal::new(String::new()),
             language: Signal::new(None),
-            languages: ListModel::from_vec(language_tags(None)),
+            languages: ListModel::from_vec(crate::spellcheck::language_tags_with(
+                &language_choices,
+                None,
+            )),
+            language_choices: RefCell::new(language_choices),
             save_hints: ListModel::new(),
             name_touched: Cell::new(false),
             location_touched: Cell::new(false),
@@ -777,6 +787,22 @@ impl ImportScrivenerViewModel {
     /// every build of the widget that owns the view-model.
     pub fn wire(&self, ctx: &mut BuildContext) {
         self.inner.inspection.wire(ctx);
+        // The dictionaries live in app state, which only a build can reach. Read again on
+        // every build, so a dictionary added since is offered too.
+        if let Some(dictionaries) = ctx.app_state::<crate::spellcheck::DictionariesViewModel>() {
+            self.set_language_choices(dictionaries.language_choices());
+        }
+    }
+
+    /// Replace the languages on offer, keeping the one the field holds in the list.
+    fn set_language_choices(&self, choices: Vec<crate::spellcheck::LanguageChoice>) {
+        let inner = &self.inner;
+        if *inner.language_choices.borrow() == choices {
+            return;
+        }
+        let tags = crate::spellcheck::language_tags_with(&choices, inner.language.get().as_deref());
+        *inner.language_choices.borrow_mut() = choices;
+        inner.languages.replace_all(tags);
     }
 
     // ── Project ──────────────────────────────────────────────────────────────────────────
@@ -1540,21 +1566,18 @@ impl ImportScrivenerViewModel {
         self.inner.language.clone()
     }
 
-    /// The languages the Save page offers, by tag: the dictionaries Skribisto knows, and
-    /// the one the project proposes when it is not among them. A model, so the field
-    /// follows a project read after it was built.
+    /// The languages the Save page offers, by tag: the dictionaries Skribisto knows or
+    /// finds on this machine, and the one the project proposes when it is not among them.
+    /// A model, so the field follows a project read after it was built.
     pub fn languages(&self) -> ListModel<String> {
         self.inner.languages.clone()
     }
 
     /// How the Save page names a language: the dictionary's own name and its tag, or the
-    /// tag alone for one Skribisto has no dictionary for. Names are data, never translated.
-    pub fn language_label(tag: &str) -> String {
-        crate::spellcheck::dictionary_registry::entries()
-            .iter()
-            .find(|e| e.id == tag)
-            .map(|e| format!("{} ({})", e.display_name, e.id))
-            .unwrap_or_else(|| tag.to_string())
+    /// language's own name and the tag for one no dictionary covers. Names are data, never
+    /// translated.
+    pub fn language_label(&self, tag: &str) -> String {
+        crate::spellcheck::language_choice_label(&self.inner.language_choices.borrow(), tag)
     }
 
     /// The hints about what the project states, under the title, author and language.
@@ -1599,7 +1622,10 @@ impl ImportScrivenerViewModel {
         // The list first, so the field finds the value it is given among its items.
         inner
             .languages
-            .replace_all(language_tags(language.as_deref()));
+            .replace_all(crate::spellcheck::language_tags_with(
+                &inner.language_choices.borrow(),
+                language.as_deref(),
+            ));
         if !inner.language_touched.get() {
             inner.language.set(language);
         }
@@ -1707,7 +1733,7 @@ impl ImportScrivenerViewModel {
             language: if language.is_empty() {
                 String::new()
             } else {
-                Self::language_label(&language)
+                self.language_label(&language)
             },
             title,
             author,
@@ -2210,21 +2236,6 @@ pub(crate) fn project_folder(source: &Path) -> PathBuf {
         Some(parent) if is_manifest => parent.to_path_buf(),
         _ => source.to_path_buf(),
     }
-}
-
-/// The tags the language field offers: every dictionary's, and `proposed` first when no
-/// dictionary has it.
-fn language_tags(proposed: Option<&str>) -> Vec<String> {
-    let mut tags: Vec<String> = crate::spellcheck::dictionary_registry::entries()
-        .iter()
-        .map(|e| e.id.clone())
-        .collect();
-    if let Some(proposed) = proposed
-        && !tags.iter().any(|t| t == proposed)
-    {
-        tags.insert(0, proposed.to_string());
-    }
-    tags
 }
 
 /// The interface's language, the manuscript's when the project states none.

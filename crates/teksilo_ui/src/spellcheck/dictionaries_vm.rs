@@ -162,6 +162,16 @@ impl DictionariesViewModel {
         self.inner.installed.discovered()
     }
 
+    /// Every language a writer can choose for a work or a text, named: the catalogue's, the
+    /// hand-added dictionaries and the ones found on disk. See
+    /// [`crate::spellcheck::language_choices`].
+    pub fn language_choices(&self) -> Vec<crate::spellcheck::LanguageChoice> {
+        crate::spellcheck::language_choices(
+            &self.user_dictionaries(),
+            &self.discovered_dictionaries(),
+        )
+    }
+
     // ── licence acceptance (the download gate) ──
 
     /// The BLAKE3 of the currently-bundled licence text for `id`'s dictionary, or `None` if

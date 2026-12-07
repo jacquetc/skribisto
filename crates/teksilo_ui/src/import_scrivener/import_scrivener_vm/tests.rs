@@ -1446,6 +1446,29 @@ fn an_acceptance_does_not_carry_over_to_another_project() {
     );
 }
 
+/// A dictionary found on this machine is offered on the Save page, and the language the
+/// field holds stays in the list when the dictionaries change.
+#[test]
+fn the_save_page_offers_the_dictionaries_found_on_this_machine() {
+    let vm = wizard();
+    let catalogue = vm.languages().len();
+    vm.language().set(Some("en-ZA".into()));
+    let mut choices = crate::spellcheck::language_choices(&[], &[]);
+    choices.push(crate::spellcheck::LanguageChoice {
+        tag: "eo".into(),
+        label: "Esperanto (eo)".into(),
+    });
+    vm.set_language_choices(choices);
+    assert_eq!(vm.languages().len(), catalogue + 2);
+    assert_eq!(
+        vm.languages().with_item(0, |t| t.clone()).as_deref(),
+        Some("en-ZA"),
+        "the held language is listed first"
+    );
+    assert_eq!(vm.language_label("eo"), "Esperanto (eo)");
+    assert_eq!(vm.language_label("en-ZA"), "English (en-ZA)");
+}
+
 /// The title, author and language the writer edited survive the project being read
 /// again, as the name and the folder do.
 #[test]

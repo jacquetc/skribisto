@@ -179,6 +179,67 @@ pub(crate) fn tag_label(tag: &str) -> Option<String> {
     endonym(tag).map(|name| format!("{name} ({tag})"))
 }
 
+/// One language a picker offers for a work or a text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguageChoice {
+    /// The value stored as `dict_language`.
+    pub tag: String,
+    /// How the picker names it: the dictionary's name and the tag, `Esperanto (eo)`.
+    pub label: String,
+}
+
+/// Every language a writer can choose: the catalogue's, then the dictionaries they added by
+/// hand (`user`), then the ones found on disk that nothing else names (`discovered`, a system
+/// `eo.aff`). One language is offered once, the earlier source winning.
+///
+/// The one list behind every "language of the whole work" picker, so a dictionary the text
+/// picker offers is never missing from the New Work wizard or an import.
+pub(crate) fn language_choices(
+    user: &[crate::models::UserDictionary],
+    discovered: &[crate::models::DiscoveredDictionary],
+) -> Vec<LanguageChoice> {
+    let mut user: Vec<&crate::models::UserDictionary> = user.iter().collect();
+    user.sort_by_key(|u| u.name.to_lowercase());
+    let catalogue = dictionary_registry::entries()
+        .iter()
+        .map(|e| (e.id.clone(), format!("{} ({})", e.display_name, e.id)));
+    let user = user
+        .into_iter()
+        .map(|u| (u.code.clone(), format!("{} ({})", u.name, u.code)));
+    let discovered = discovered.iter().map(|d| (d.code.clone(), d.name.clone()));
+    let mut seen = std::collections::HashSet::new();
+    catalogue
+        .chain(user)
+        .chain(discovered)
+        .filter(|(tag, _)| seen.insert(language_key(tag).to_lowercase()))
+        .map(|(tag, label)| LanguageChoice { tag, label })
+        .collect()
+}
+
+/// How a picker names `tag`: its label among `choices`, else its endonym and the tag, else
+/// the tag alone. Names are data, never translated.
+pub(crate) fn language_choice_label(choices: &[LanguageChoice], tag: &str) -> String {
+    choices
+        .iter()
+        .find(|c| c.tag == tag)
+        .map(|c| c.label.clone())
+        .or_else(|| tag_label(tag))
+        .unwrap_or_else(|| tag.to_string())
+}
+
+/// `choices`, with `current` first when it is a language none of them names: a picker must
+/// show the value it holds, or the work would get a language the writer never saw.
+pub(crate) fn language_tags_with(choices: &[LanguageChoice], current: Option<&str>) -> Vec<String> {
+    let mut tags: Vec<String> = choices.iter().map(|c| c.tag.clone()).collect();
+    if let Some(current) = current
+        && !current.trim().is_empty()
+        && !tags.iter().any(|t| t == current)
+    {
+        tags.insert(0, current.to_string());
+    }
+    tags
+}
+
 /// The capitalised endonym of a language tag (`eo` → `Esperanto`, `la` → `Latina`), or `None`
 /// when ICU has no name for it. Names a dictionary the catalogue does not know, so the writer
 /// sees a language rather than a bare file stem.

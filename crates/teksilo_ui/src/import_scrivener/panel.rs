@@ -819,8 +819,9 @@ fn save_step(vm: &ImportScrivenerViewModel) -> impl Widget + use<> {
 /// The form: a builder, because `FormLayout` rows are a two-argument accumulator whose
 /// fields carry method chains.
 fn destination_form(vm: &ImportScrivenerViewModel) -> impl Widget + use<> {
-    let language = ComboBox::from_model(vm.languages(), vm.language(), |tag: &String| {
-        lit!(ImportScrivenerViewModel::language_label(tag))
+    let labels = vm.clone();
+    let language = ComboBox::from_model(vm.languages(), vm.language(), move |tag: &String| {
+        lit!(labels.language_label(tag))
     })
     .placeholder(tr!(import_scrivener_language()));
 

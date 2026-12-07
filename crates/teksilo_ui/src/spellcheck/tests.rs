@@ -940,3 +940,68 @@ fn endonym_names_a_language_the_catalogue_lacks() {
     assert_eq!(endonym("eo").as_deref(), Some("Esperanto"));
     assert_eq!(endonym("not a tag"), None);
 }
+
+fn discovered(code: &str) -> crate::models::DiscoveredDictionary {
+    crate::models::DiscoveredDictionary {
+        code: code.into(),
+        name: tag_label(code).unwrap_or_else(|| code.into()),
+    }
+}
+
+/// The bug report: an Esperanto dictionary on the system was offered for a text and not for
+/// the work. The work's list holds the catalogue, then the hand-added, then the found ones.
+#[test]
+fn language_choices_offer_hand_added_and_found_dictionaries() {
+    let user = [crate::models::UserDictionary {
+        code: "x-klingon".into(),
+        name: "Klingon".into(),
+    }];
+    let found = [discovered("eo")];
+    let choices = language_choices(&user, &found);
+    let catalogue = dictionary_registry::entries().len();
+    assert_eq!(choices.len(), catalogue + 2);
+    assert_eq!(choices[0].tag, dictionary_registry::entries()[0].id);
+    assert_eq!(choices[catalogue].label, "Klingon (x-klingon)");
+    assert_eq!(
+        choices[catalogue + 1],
+        LanguageChoice {
+            tag: "eo".into(),
+            label: "Esperanto (eo)".into()
+        }
+    );
+}
+
+/// A found dictionary the catalogue or a hand-added one already names is offered once.
+#[test]
+fn language_choices_offer_one_language_once() {
+    let user = [crate::models::UserDictionary {
+        code: "eo".into(),
+        name: "Mia vortaro".into(),
+    }];
+    let found = [discovered("eo"), discovered("en_US")];
+    let choices = language_choices(&user, &found);
+    assert_eq!(choices.len(), dictionary_registry::entries().len() + 1);
+    assert_eq!(
+        language_choice_label(&choices, "eo"),
+        "Mia vortaro (eo)",
+        "the hand-added name wins"
+    );
+}
+
+/// A picker lists the value it holds, named, even when no dictionary covers it.
+#[test]
+fn a_language_no_dictionary_names_is_still_listed_and_named() {
+    let choices = language_choices(&[], &[]);
+    let tags = language_tags_with(&choices, Some("eo"));
+    assert_eq!(tags[0], "eo");
+    assert_eq!(tags.len(), choices.len() + 1);
+    assert_eq!(language_choice_label(&choices, "eo"), "Esperanto (eo)");
+    assert_eq!(language_choice_label(&choices, "not a tag"), "not a tag");
+    // One already offered is not listed twice; an empty one is not listed at all.
+    assert_eq!(
+        language_tags_with(&choices, Some("fr-FR")).len(),
+        choices.len()
+    );
+    assert_eq!(language_tags_with(&choices, Some("")).len(), choices.len());
+    assert_eq!(language_tags_with(&choices, None).len(), choices.len());
+}

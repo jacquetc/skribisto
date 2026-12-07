@@ -87,6 +87,7 @@ use frontend::AppContext;
 
 use crate::new_work::{NewWorkPurpose, NewWorkViewModel};
 use crate::shared::form_checks::{RETRY_REFUSED_AFTER, retry_refusals};
+use crate::spellcheck::LanguageChoice;
 
 /// The card size. Wider and slightly shorter than the old single-column form:
 /// the indicator strip and footer take the height the scrolling form used to,
@@ -315,23 +316,36 @@ fn combo_with_none<T: Clone + PartialEq + 'static>(
     .on_select(move |item: &Option<T>, _ctx| chosen.set(item.clone()))
 }
 
-/// The project language dropdown, populated from the **dictionary registry** (the languages
-/// a writer can spell-check in) — NOT the app's UI-translation locales, which are a
-/// different, unrelated list (a French-UI user may well write an English novel). Bound to
-/// the VM's language tag; a plain `ComboBox`, not `LanguageSwitcher` (which would change the
-/// app's own UI locale). Display names are data → `localized(..)`, never `tr!`.
-fn language_combo(vm: &NewWorkViewModel) -> ComboBox<String> {
-    let entries = crate::spellcheck::dictionary_registry::entries();
-    let tags: Vec<String> = entries.iter().map(|e| e.id.clone()).collect();
-    let labels: HashMap<String, String> = entries
+/// The project language dropdown, populated from the languages a writer can spell-check in
+/// (`languages`: the dictionary catalogue, the dictionaries added by hand and the ones found
+/// on disk, the same set a text's own language picker offers) — NOT the app's UI-translation
+/// locales, which are a different, unrelated list (a French-UI user may well write an English
+/// novel). The language the field starts on is listed even when no dictionary names it.
+/// Bound to the VM's language tag; a plain `ComboBox`, not `LanguageSwitcher` (which would
+/// change the app's own UI locale). Display names are data → `localized(..)`, never `tr!`.
+fn language_combo(vm: &NewWorkViewModel, languages: &[LanguageChoice]) -> ComboBox<String> {
+    let tags = crate::spellcheck::language_tags_with(languages, vm.language().get().as_deref());
+    let labels: HashMap<String, String> = tags
         .iter()
-        .map(|e| (e.id.clone(), format!("{} ({})", e.display_name, e.id)))
+        .map(|tag| {
+            let label = crate::spellcheck::language_choice_label(languages, tag);
+            (tag.clone(), label)
+        })
         .collect();
     ComboBox::from_items(tags, vm.language(), move |tag: &String| {
         let display = labels.get(tag).cloned().unwrap_or_else(|| tag.clone());
         localized(move || display.clone())
     })
     .placeholder(tr!(new_work_language()))
+}
+
+/// The languages the wizard offers, from the app's dictionaries; the catalogue alone where
+/// no dictionary view-model is registered (a headless test).
+fn offered_languages(ctx: &BuildContext) -> Vec<LanguageChoice> {
+    match ctx.app_state::<crate::spellcheck::DictionariesViewModel>() {
+        Some(dictionaries) => dictionaries.language_choices(),
+        None => crate::spellcheck::language_choices(&[], &[]),
+    }
 }
 
 /// The paratext-structure picker. Each preset names itself in its own language —
@@ -611,7 +625,7 @@ fn details_step(vm: &NewWorkViewModel, start_dir: Option<PathBuf>) -> impl Widge
 /// is pinned to None: paratexts are only ever built around a Book row, so the
 /// picker there could not do anything at all — and a permanently greyed control
 /// is worse than no control.
-fn language_step(vm: &NewWorkViewModel) -> impl Widget + use<> {
+fn language_step(vm: &NewWorkViewModel, languages: &[LanguageChoice]) -> impl Widget + use<> {
     let form = FormLayout::new()
         .label(tr!(new_work_step_language()))
         .label_gap(16.0)
@@ -621,7 +635,11 @@ fn language_step(vm: &NewWorkViewModel) -> impl Widget + use<> {
             field_label(tr!(new_work_language())),
             VStack::new()
                 .spacing(6.0)
-                .child(FixedSize::new().width(240.0).child(language_combo(vm)))
+                .child(
+                    FixedSize::new()
+                        .width(240.0)
+                        .child(language_combo(vm, languages)),
+                )
                 .child(hint(tr!(new_work_language_hint()))),
         )
         // ── Counting unit ────────────────────────────────────────────────
@@ -796,6 +814,9 @@ impl Widget for NewWorkPanel {
         // up, and creating it outside the app reopens Next.
         retry_refusals(ctx, self.vm.clone(), RETRY_REFUSED_AFTER);
 
+        // Same reason: the languages on offer come from app state.
+        let languages = offered_languages(ctx);
+
         let details_vm = self.vm.clone();
         let language_vm = self.vm.clone();
         let template_vm = self.vm.clone();
@@ -837,7 +858,7 @@ impl Widget for NewWorkPanel {
             )
             .step(
                 Step::new(tr!(new_work_step_language()))
-                    .content(move || language_step(&language_vm)),
+                    .content(move || language_step(&language_vm, &languages)),
             )
             .step(
                 Step::new(tr!(new_work_step_template()))
@@ -974,17 +995,21 @@ mod tests {
             crate::app::PendingStarters::default(),
         )
         .for_documents();
+        let languages = crate::spellcheck::language_choices(&[], &[]);
         for (name, page) in [
             (
                 "details",
                 Box::new(details_step(&vm, None)) as Box<dyn Widget>,
             ),
-            ("language", Box::new(language_step(&vm))),
+            ("language", Box::new(language_step(&vm, &languages))),
             ("template", Box::new(template_step(&vm))),
             ("starters", Box::new(starters_step(&vm))),
             // The from-documents variants: a language step with no paratext row,
             // and the "what happens next" page in place of the templates.
-            ("language/documents", Box::new(language_step(&documents))),
+            (
+                "language/documents",
+                Box::new(language_step(&documents, &languages)),
+            ),
             ("import-next", Box::new(import_next_step(&documents))),
         ] {
             let mut tree = WidgetTree::new();
