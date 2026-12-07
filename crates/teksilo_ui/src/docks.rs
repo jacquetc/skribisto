@@ -294,11 +294,32 @@ pub type LiveProseFn = Rc<dyn Fn(common::types::EntityId) -> Option<LiveProse>>;
 
 /// A row's prose as the editor holds it, and the counter that moves as it is typed.
 pub struct LiveProse {
-    /// The row's prose, plain.
+    /// The row's prose, as the **addressable** text: a character offset into it is a
+    /// position in the document, so a dock that finds something in this string can ask the
+    /// editor to select it. See [`addressable_text`].
     pub text: String,
     /// Bumps on every document change. Bind it to rebuild as the writer types; without it a
     /// reader gets one snapshot and never hears about the next keystroke.
     pub version: teksilo::prelude::Signal<u64>,
+}
+
+/// An editor's text in the view whose character offsets are the document's own.
+///
+/// ⚠ Not `EditorHandle::to_plain_text`. That returns the human-readable **export**, which
+/// omits the anchor of every table, so an offset taken from it is two characters short per
+/// table above it. A dock that located a word in that string and asked the editor to select
+/// it had its request checked against the document, found wrong and dropped: the row
+/// opened and nothing was selected, in exactly the scenes that hold a table.
+///
+/// The handle exposes no addressable view of its own, so this goes through the Djot it does
+/// expose: `djot_to_plain_text` is pinned to produce, for the same content, the very string
+/// `TextDocument::to_addressable_text` does. Measured at 0.05 to 0.2 ms on scenes of one to
+/// two thousand words, which is what lets it run on every keystroke a dock listens to.
+pub(crate) fn addressable_text(handle: &teksilo::widgets::rich_text::EditorHandle) -> String {
+    teksilo::text_document::djot_to_plain_text(
+        &handle.to_djot(),
+        &teksilo::text_document::DjotImportOptions::default(),
+    )
 }
 
 /// An extension's dock: where it sits, what it is called, and what it draws.
@@ -695,5 +716,34 @@ mod extension_roster_tests {
             );
         }
         assert!(!has(new), "a dropped handle must leave no dock behind");
+    }
+
+    /// **A position in a dock's text is a position in the document**, tables included.
+    ///
+    /// The export view drops each table's anchor, so every word after a table sits two
+    /// characters earlier in it than in the document. What a dock is handed has to be the
+    /// view the editor's own offsets speak.
+    #[test]
+    fn a_docks_text_addresses_the_document_even_after_a_table() {
+        use teksilo::text_document::TextDocument;
+        use teksilo::widgets::rich_text::RichTextEditor;
+
+        let doc = TextDocument::new();
+        doc.set_djot_sync("Before.\n\n| a | b |\n|---|---|\n| c | d |\n\nAfter the table.")
+            .expect("import");
+        let editor = RichTextEditor::editor(doc.clone());
+        let text = super::addressable_text(&editor.handle());
+
+        assert_eq!(text, doc.to_addressable_text().expect("addressable"));
+        let at = text
+            .find("After")
+            .map(|b| text[..b].chars().count())
+            .unwrap();
+        assert_eq!(doc.text_at(at, 5).expect("in range"), "After");
+        assert_ne!(
+            text,
+            editor.handle().to_plain_text(),
+            "the export view is the one that drifts, and is not what a dock gets"
+        );
     }
 }

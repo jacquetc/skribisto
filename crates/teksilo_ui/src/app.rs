@@ -2148,7 +2148,7 @@ impl Widget for App {
                     // dock has no surface to name a scope with.
                     let handle = format.document_view(item, crate::format::EditorKind::Prose)?;
                     Some(crate::docks::LiveProse {
-                        text: handle.to_plain_text(),
+                        text: crate::docks::addressable_text(&handle),
                         version: handle.document_version(),
                     })
                 })
