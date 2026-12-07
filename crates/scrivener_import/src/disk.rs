@@ -93,20 +93,6 @@ pub(crate) trait Disk {
 /// The filesystem, through the standard library.
 pub(crate) struct RealDisk;
 
-/// `SF_DATALESS`: the file or folder's data lives in the cloud (macOS 14 and
-/// later).
-#[cfg(target_os = "macos")]
-const SF_DATALESS: u32 = 0x4000_0000;
-/// `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`: not fully present locally.
-#[cfg(windows)]
-const RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
-/// `FILE_ATTRIBUTE_RECALL_ON_OPEN`: a folder whose listing is not local.
-#[cfg(windows)]
-const RECALL_ON_OPEN: u32 = 0x0004_0000;
-/// `FILE_ATTRIBUTE_OFFLINE`.
-#[cfg(windows)]
-const OFFLINE: u32 = 0x0000_1000;
-
 fn meta_of(md: &std::fs::Metadata) -> Meta {
     let ft = md.file_type();
     let kind = if ft.is_symlink() {
@@ -127,27 +113,9 @@ fn meta_of(md: &std::fs::Metadata) -> Meta {
         kind,
         len: md.len(),
         modified_ns,
-        placeholder: is_placeholder(md),
+        // The flags are read in one place for every reader of a synced folder.
+        placeholder: skrib_format::disk_state::is_placeholder(md),
     }
-}
-
-#[cfg(target_os = "macos")]
-fn is_placeholder(md: &std::fs::Metadata) -> bool {
-    use std::os::macos::fs::MetadataExt;
-    md.st_flags() & SF_DATALESS != 0
-}
-
-#[cfg(windows)]
-fn is_placeholder(md: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    md.file_attributes() & (RECALL_ON_DATA_ACCESS | RECALL_ON_OPEN | OFFLINE) != 0
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-fn is_placeholder(_md: &std::fs::Metadata) -> bool {
-    // Linux has no placeholder flag: Nextcloud and ownCloud virtual files are
-    // recognised by name, and FUSE mounts (rclone, onedriver) are transparent.
-    false
 }
 
 impl Disk for RealDisk {

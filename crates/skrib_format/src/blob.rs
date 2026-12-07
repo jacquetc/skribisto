@@ -115,15 +115,13 @@ impl Blob {
         }
         let parent = parent_of(dest)?;
         fs::create_dir_all(parent)?;
-        let mut tmp = tempfile::Builder::new()
-            .prefix(".blob")
-            .tempfile_in(parent)?;
+        let mut tmp = crate::writer::temp_file_in(parent)?;
         io::copy(&mut self.open()?, tmp.as_file_mut())?;
         tmp.as_file_mut().flush()?;
         crate::writer::sync_file(tmp.as_file())?;
         let (file, path) = tmp.into_parts();
         drop(file);
-        path.persist(dest).map_err(|e| e.error)?;
+        crate::writer::persist_retrying(path, dest).map_err(|e| e.error)?;
         sync_parent(parent)?;
         Ok(true)
     }
@@ -142,13 +140,10 @@ impl Blob {
             // A hard link needs a free name: take one from `tempfile`, give it back,
             // and link onto it. `TempPath` removes it again on any way out but the
             // final rename.
-            let slot = tempfile::Builder::new()
-                .prefix(".blob")
-                .tempfile_in(parent)?
-                .into_temp_path();
+            let slot = crate::writer::temp_file_in(parent)?.into_temp_path();
             fs::remove_file(&slot)?;
             if fs::hard_link(src, &slot).is_ok() {
-                slot.persist(dest).map_err(|e| e.error)?;
+                crate::writer::persist_retrying(slot, dest).map_err(|e| e.error)?;
                 return Ok(true);
             }
         }

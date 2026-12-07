@@ -42,8 +42,6 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use tempfile::NamedTempFile;
-
 use crate::bundle::WorkBundle;
 
 /// Where a caller's pattern puts the name it is about: `"\u{E000} (notes)"`. A
@@ -199,7 +197,7 @@ impl StagedOutput {
             .unwrap_or(Path::new("."))
             .to_path_buf();
         let mut zipped =
-            NamedTempFile::new_in(&beside).map_err(|e| self.refused(&beside, &e.into()))?;
+            crate::writer::temp_file_in(&beside).map_err(|e| self.refused(&beside, &e.into()))?;
         if let Err(e) = crate::zip_io::zip_dir(staging.path(), zipped.as_file_mut()) {
             crate::writer::discard(zipped);
             return Err(self.refused(&beside, &e));

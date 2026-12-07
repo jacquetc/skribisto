@@ -3585,7 +3585,7 @@ fn a_v17_bundle_migrates_to_v18_without_a_scratchpad() {
     bundle.manifest.format_version = 17;
     let before = bundle.binders.clone();
     crate::migration::migrate_bundle(&mut bundle).expect("migrate");
-    assert_eq!(bundle.manifest.format_version, 18);
+    assert_eq!(bundle.manifest.format_version, crate::FORMAT_VERSION);
     assert_eq!(bundle.binders, before, "the step changes nothing");
 }
 
@@ -4523,10 +4523,15 @@ fn a_folder_save_removes_old_temporary_leftovers_and_nothing_else() {
         text.join(".tmpAb12Cd"),
         templates.join(".blobXy34Zw"),
         root.join(".tmp9Zz9Zz"),
+        text.join(".~skrib-Ab12Cd.tmp"),
+        root.join(".storingAb12Cd"),
+        root.join(".replacingAb12Cd"),
     ];
     let kept = [
         // Too new: a write in progress, perhaps.
         (text.join(".tmpFresh1"), false),
+        (text.join(".~skrib-Fresh1.tmp"), false),
+        (root.join(".~skrib-toolong1.tmp"), true),
         // Not a name this crate gives a temporary file.
         (text.join(".tmpnotours"), true),
         (root.join(".blob_x"), true),
@@ -4546,5 +4551,41 @@ fn a_folder_save_removes_old_temporary_leftovers_and_nothing_else() {
     }
     for (path, _) in &kept {
         assert!(path.exists(), "{} was removed", path.display());
+    }
+}
+
+/// Two folders hold a list for the same binder: the one a sync service brought back
+/// under the name the binder had on the other computer, and the binder's own. The
+/// project opens from the binder's own, whatever order the disk lists them in.
+#[test]
+fn a_second_folder_holding_the_same_binder_does_not_win_by_its_place_on_disk() {
+    let bundle = build_bundle(ShapeTag::Folder);
+    let own = crate::slug::binder_dir_name(0, &bundle.binders[0].binder.name);
+    // One stray sorting before the binder's folder, one after: whichever order a file
+    // system lists them in, one of the two runs is the order that used to lose.
+    for stray in ["00-earlier", "zz-later"] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Novel");
+        write_bundle(root.to_str().unwrap(), SkribShape::ExplodedFolder, &bundle).unwrap();
+        let binders = root.join("binders");
+        let stray_dir = binders.join(stray);
+        fs::create_dir_all(&stray_dir).unwrap();
+        // The same binder id, with a list that names none of the items.
+        let list = fs::read_to_string(binders.join(&own).join("items.ron")).unwrap();
+        let mut emptied: crate::bundle::ItemsFile = ron::from_str(&list).unwrap();
+        emptied.items.clear();
+        emptied.binder.item_order.clear();
+        fs::write(
+            stray_dir.join("items.ron"),
+            ron::ser::to_string_pretty(&emptied, Default::default()).unwrap(),
+        )
+        .unwrap();
+
+        let read = read_bundle(root.to_str().unwrap()).expect("the project opens");
+        assert_eq!(
+            read.binders[0].items.len(),
+            bundle.binders[0].items.len(),
+            "with a stray folder named {stray}"
+        );
     }
 }

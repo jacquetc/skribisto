@@ -5943,6 +5943,7 @@ dependencies = [
  "proptest",
  "ron",
  "roxmltree 0.21.1",
+ "same-file",
  "serde",
  "serde_json",
  "skribisto-common",

@@ -220,6 +220,56 @@ fn a_corrupt_index_degrades_to_no_history_and_still_opens_the_project() {
     assert!(history::load(&path).is_empty());
 }
 
+/// What a save asks: a history that is there and cannot be read is said, so the
+/// save does not write the project back without its past.
+#[test]
+fn a_save_is_told_when_the_history_is_there_and_unreadable() {
+    let mut b = bundle();
+    history::record(&mut b, now());
+    let dir = tempfile::tempdir().expect("tmp");
+
+    // A folder whose index no longer parses.
+    let root = dir.path().join("Novel");
+    let folder = root.to_string_lossy().into_owned();
+    write_bundle(&folder, SkribShape::ExplodedFolder, &b).expect("write");
+    assert!(!history::try_load(&folder).expect("whole").is_empty());
+    std::fs::write(root.join(history::HISTORY_INDEX), b"{ this is not ron").expect("corrupt");
+    assert!(history::try_load(&folder).is_err());
+
+    // A single file that is no longer an archive.
+    let zip = dir.path().join("Novel.skrib");
+    let single = zip.to_string_lossy().into_owned();
+    write_bundle(&single, SkribShape::ZipFile, &b).expect("write");
+    assert!(!history::try_load(&single).expect("whole").is_empty());
+    let whole = std::fs::read(&zip).expect("read");
+    std::fs::write(&zip, &whole[..whole.len() / 2]).expect("truncate");
+    assert!(history::try_load(&single).is_err());
+}
+
+/// The states that are not a failure: nothing there, and a project with no history.
+#[test]
+fn a_save_is_not_stopped_by_a_history_that_does_not_exist() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let missing = dir.path().join("Novel.skrib");
+    assert!(
+        history::try_load(&missing.to_string_lossy())
+            .expect("nothing there")
+            .is_empty()
+    );
+    for shape in [SkribShape::ExplodedFolder, SkribShape::ZipFile] {
+        let (_dir, path, _back) = round_trip(&bundle(), shape);
+        assert!(history::try_load(&path).expect("no history yet").is_empty());
+    }
+    // A file of another kind at the path holds no history of ours.
+    let other = dir.path().join("notes.txt");
+    std::fs::write(&other, b"plain text").expect("write");
+    assert!(
+        history::try_load(&other.to_string_lossy())
+            .expect("not a project")
+            .is_empty()
+    );
+}
+
 #[test]
 fn an_emptied_log_removes_its_index_rather_than_leaving_a_stale_one() {
     let mut b = bundle();

@@ -41,6 +41,9 @@ pub mod convert;
 /// safe, which the read joins into one line instead wherever that changes nothing the
 /// editor reads. `pub` because the boundary it guards is the format's, and a caller
 /// reading prose from anywhere else wants the same check.
+/// What a single-file project is on disk right now: the check a save makes
+/// before it writes over a project a sync service may have changed.
+pub mod disk_state;
 pub mod djot_depth;
 /// The work the Djot parser's inline pass does and the lines it holds open, counted
 /// as it would do them, which [`djot_depth`] refuses past their ceilings.
@@ -51,7 +54,10 @@ mod djot_inline;
 mod djot_nesting;
 mod errors;
 mod fingerprint;
+#[cfg(test)]
+mod folder_door_tests;
 mod folder_io;
+pub mod folder_state;
 /// The in-project history log: what each writing row said at each past save.
 /// `pub` because the save use cases carry it across a write and the UI reads it.
 pub mod history;
@@ -87,29 +93,34 @@ pub mod media;
 mod migration;
 #[cfg(test)]
 mod normalisation_tests;
-#[cfg(test)]
-mod property_tests;
-mod reader;
 /// Opening a file in a folder someone else made without following a link or
 /// blocking on a FIFO. `pub` because every importer that reads a project folder
 /// (Manuskript, Plume Creator, Scrivener) reads its files through it.
+/// Presence files: how a computer tells the others a project is open on it.
+pub mod presence;
+#[cfg(test)]
+mod property_tests;
+mod reader;
 pub mod regular_file;
 #[cfg(test)]
 mod resource_tests;
 pub mod retention;
-/// Turning a path that came out of a bundle into a path on this machine, safely.
-/// `pub` because every reader and writer of bundle-supplied paths has to go
-/// through it, including the zip extractor and the carry-through set.
 pub mod safe_path;
 /// Where a zip read extracts and a zip write stages. `pub` so the app can point it
 /// at a folder on disk rather than a RAM-backed temporary folder.
 pub mod scratch;
+/// Turning a path that came out of a bundle into a path on this machine, safely.
+/// `pub` because every reader and writer of bundle-supplied paths has to go
+/// through it, including the zip extractor and the carry-through set.
+pub mod seal;
 mod shape;
 /// Filesystem-safe name shaping. `pub` because the UI's template export needs the same
 /// `slugify` the bundle writer uses — a name the writer typed must land on one safe path
 /// segment on both paths, and two spellings of that rule would be two behaviours.
 pub mod slug;
 mod sniff;
+/// The names sync services give conflict copies, placeholders and litter.
+pub mod sync_names;
 #[cfg(test)]
 mod tests;
 /// One ordered, relationship-hydrated read of the open Work tree, shared by every use
@@ -164,6 +175,7 @@ pub use djot_depth::{DjotRefusal, MAX_DEPTH as MAX_DJOT_DEPTH, TooDeep};
 pub use djot_nesting::closing_fences;
 pub use errors::SkribFormatError;
 pub use fingerprint::content_fingerprint;
+pub use folder_io::{FolderChanged, FolderTerms, plan_removals, write_folder_checked};
 pub use loaded::{
     LoadedBinder, LoadedHoliday, LoadedItem, LoadedMilestone, LoadedPace, LoadedProgressSnapshot,
     LoadedTrash, LoadedWork,
@@ -182,7 +194,10 @@ pub use slug::{
 };
 pub use sniff::{BackupSniff, sniff_backup, sniff_backup_filename};
 pub use tree_read::{Gathered, TreeReader, gather};
-pub use writer::{mark_existing_as_backup, verify_backup_at, write_bundle};
+pub use writer::{
+    Written, mark_existing_as_backup, temp_file_in, verify_backup_at, write_bundle,
+    write_bundle_checked, write_bundle_guarded,
+};
 pub use xml_depth::{FoldersTooDeep, MAX_DEPTH as MAX_XML_DEPTH, XmlDeclaresEntities, XmlTooDeep};
 pub use zip_guard::{MAX_RATIO, RATIO_FLOOR_BYTES, ZipGuard, ZipLimits, ZipRefused};
 pub use zip_io::FITS_TAG as ZIP_TOO_LARGE_TAG;

@@ -82,6 +82,7 @@ pub fn migrate_bundle(bundle: &mut WorkBundle) -> Result<()> {
             15 => step_v15_to_v16(bundle),
             16 => step_v16_to_v17(bundle),
             17 => step_v17_to_v18(bundle),
+            18 => step_v18_to_v19(bundle),
             other => anyhow::bail!("no migration step from .skrib format_version {other}"),
         }
         bundle.manifest.format_version += 1;
@@ -342,6 +343,12 @@ fn step_v16_to_v17(_bundle: &mut WorkBundle) {}
 /// empty, which is what it meant. The version floor keeps an older build, which cannot
 /// deserialize the variant, from opening a project that has one. See `FORMAT_VERSION`.
 fn step_v17_to_v18(_bundle: &mut WorkBundle) {}
+
+/// v18 → v19 added the seal of a folder project (`seal.ron`), which is beside the
+/// bundle and not in it. Nothing to heal, and no floor: the step exists so that the
+/// stamp says a build that seals wrote the folder last. See `FORMAT_VERSION` and
+/// [`crate::seal::SEALED_FROM`].
+fn step_v18_to_v19(_bundle: &mut WorkBundle) {}
 
 /// v7 → v8 added binary assets. Nothing to heal: a v7 bundle has no `assets.ron`
 /// and no `assets/` tree, and `#[serde(default)]` already reads that as an empty

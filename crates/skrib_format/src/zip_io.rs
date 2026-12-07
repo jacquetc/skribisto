@@ -10,15 +10,18 @@
 use anyhow::{Context, Result};
 use std::fs::File;
 use std::path::Path;
-use tempfile::NamedTempFile;
 use walkdir::WalkDir;
 use zip::write::SimpleFileOptions;
 
 use super::bundle::WorkBundle;
 use super::folder_io::{read_folder_kept, write_folder_staged};
-use super::writer::{discard, persist_durably};
+use super::writer::discard;
 
-pub fn write_zip(target: &Path, bundle: &WorkBundle) -> Result<()> {
+pub fn write_zip(
+    target: &Path,
+    bundle: &WorkBundle,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+) -> Result<String> {
     // Under the scratch root, which the app keeps on the same disk as the media
     // directory: the pictures and files are hard-linked into the staging rather
     // than copied, and none of them lands in a RAM-backed temporary folder.
@@ -33,11 +36,10 @@ pub fn write_zip(target: &Path, bundle: &WorkBundle) -> Result<()> {
     if let Some(p) = parent {
         std::fs::create_dir_all(p).with_context(|| format!("creating {}", p.display()))?;
     }
-    let mut tmp = match parent {
-        Some(p) => NamedTempFile::new_in(p),
-        None => NamedTempFile::new(),
-    }
-    .context("temp file for zip")?;
+    // Beside the target, also for a bare file name: the rename cannot cross a file
+    // system, and the system's temporary folder is often another one.
+    let beside = parent.unwrap_or(Path::new("."));
+    let mut tmp = super::writer::temp_file_in(beside).context("temp file for zip")?;
 
     // Write through the `NamedTempFile`'s own fd (not a second, independent
     // `File::create` on the same path) so the bytes we fsync in
@@ -46,7 +48,44 @@ pub fn write_zip(target: &Path, bundle: &WorkBundle) -> Result<()> {
         discard(tmp);
         return Err(e);
     }
-    persist_durably(tmp, target)
+    // The digest of what is about to become the project, read back from the
+    // file itself: it is what the next save compares the disk with.
+    let digest = match digest_of(tmp.as_file_mut()) {
+        Ok(d) => d,
+        Err(e) => {
+            discard(tmp);
+            return Err(e);
+        }
+    };
+    // Synced **before** the last look at the target, not after it: flushing a large
+    // project takes seconds on a slow disk, and a sync client can put the other
+    // computer's version in place during them. After the check below, what is left
+    // is the rename.
+    if let Err(e) = super::writer::sync_file(tmp.as_file()) {
+        discard(tmp);
+        anyhow::bail!("fsyncing temp file for {}: {e}", target.display());
+    }
+    // The last moment the write can be called off with the target untouched.
+    if let Err(e) = before_replace() {
+        discard(tmp);
+        return Err(e);
+    }
+    // A rename that has to be tried again (Windows, a sync client holding the
+    // target) is preceded by the same look each time: what is there after the wait
+    // may be another file than the one just checked.
+    super::writer::persist_synced_rechecked(tmp, target, before_replace)?;
+    super::writer::sweep_beside_single_file(beside);
+    Ok(digest)
+}
+
+/// The blake3 of the whole of `file`, read from its start.
+fn digest_of(file: &mut std::fs::File) -> Result<String> {
+    use std::io::{Seek, SeekFrom};
+    file.seek(SeekFrom::Start(0))
+        .context("rewinding the new project file")?;
+    let (digest, _) =
+        crate::disk_state::digest_reader(&mut *file).context("reading the new project file")?;
+    Ok(digest)
 }
 
 /// Refuse a staged project larger than a zip read accepts (see [`MAX_TOTAL_BYTES`]).
@@ -348,7 +387,7 @@ mod tests {
         bundle
             .asset_blobs
             .insert("h".into(), vec![0x89, b'P', b'N', b'G'].into());
-        write_zip(&path, &bundle).unwrap();
+        write_zip(&path, &bundle, &mut || Ok(())).unwrap();
 
         let back = read_zip(&path).unwrap();
         let blob = back.asset_blobs.get("h").unwrap();

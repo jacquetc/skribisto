@@ -272,6 +272,20 @@ pub fn prune_resources_dir(resources_dir: &Path, keep: &[(uuid::Uuid, String)]) 
     prune_resources_except(resources_dir, keep, &std::collections::BTreeSet::new());
 }
 
+/// The renames of [`prune_resources_dir`] without its removals, for a project in the
+/// folder shape: there the folder is the project itself, perhaps half arrived from
+/// another computer, and what no row names yet may be an attachment whose row is on
+/// its way. Nothing is removed when such a project opens; a later save removes what an
+/// earlier session's writer removed (see [`crate::seal::Seal::removed`]).
+pub fn rename_resources_to_current_names(resources_dir: &Path, keep: &[(uuid::Uuid, String)]) {
+    if std::fs::symlink_metadata(resources_dir).is_ok_and(|m| m.file_type().is_symlink()) {
+        return;
+    }
+    for (uid, name) in keep {
+        rename_to_current_name(resources_dir, *uid, name);
+    }
+}
+
 /// Preserve directories the bundle reader identified as legacy extension data.
 pub fn prune_resources_except(
     resources_dir: &Path,

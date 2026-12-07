@@ -228,7 +228,22 @@ use std::collections::BTreeMap;
 /// well as the live rows. Claimed only by a project that has a scratchpad with something
 /// in it, or a recorded state of one: a blank scratchpad row is never written.
 /// `step_v17_to_v18` has nothing to do.
-pub const FORMAT_VERSION: u32 = 18;
+///
+/// # v18 → v19: the seal of a folder project
+///
+/// A save into a project in the folder shape writes `seal.ron` at its root: the
+/// content of the folder as the save left it, which an open compares the folder
+/// with before it trusts it for writing (see [`crate::seal`]). Nothing in a bundle
+/// changes, and a single-file project holds no seal.
+///
+/// **No floor is claimed**: an older build opens a v19 project as it always did. The
+/// stamp itself is what the bump is for. An older build does not know the seal: it
+/// carries the file along unchanged while it changes the files beside it, and stamps
+/// the manifest with its own, lower, version. So a seal beside a manifest stamped
+/// below 19 is void ([`crate::seal::SEALED_FROM`]), and `format_version`, until now
+/// informational, says which build wrote the folder last. `step_v18_to_v19` has
+/// nothing to do.
+pub const FORMAT_VERSION: u32 = 19;
 
 /// Read `dict_language` as a list, accepting the pre-v4 space-separated string.
 ///

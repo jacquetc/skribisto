@@ -56,6 +56,8 @@ const ROOT_MANIFESTS: &[&str] = &[
     "assets.ron",
     "statuses.ron",
     "resources.ron",
+    // Written by a folder save beside the lists, about them: see `crate::seal`.
+    crate::seal::SEAL_NAME,
 ];
 
 /// Does `rel` — a bundle-root-relative, `/`-separated path — name a file this

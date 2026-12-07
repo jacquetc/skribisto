@@ -24,6 +24,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::model::ConflictScheme;
 use crate::outcome::UnsafeName;
+pub(crate) use skrib_format::sync_names::split_ext;
+use skrib_format::sync_names::{contains_iso_date, is_digits, is_stamp};
 
 /// The NFC form of a name.
 pub(crate) fn nfc(name: &str) -> String {
@@ -71,144 +73,47 @@ pub(crate) fn is_archive_litter(path: &str) -> bool {
 
 /// Files an operating system leaves in any folder.
 pub(crate) fn is_os_litter(base: &str) -> bool {
-    matches!(base, ".DS_Store" | "Icon\r")
-        || base.eq_ignore_ascii_case("thumbs.db")
-        || base.eq_ignore_ascii_case("desktop.ini")
+    skrib_format::sync_names::is_os_litter(base)
 }
 
 /// Litter of any kind: the operating system's, AppleDouble halves, office lock
 /// files, version control files.
 pub(crate) fn is_litter(base: &str) -> bool {
-    is_os_litter(base)
-        || base.starts_with("._")
-        || (base.starts_with(".~lock.") && base.ends_with('#'))
-        || base.starts_with(".git")
-        || base == ".svn"
-        || base.starts_with(".hg")
+    skrib_format::sync_names::is_litter(base)
 }
 
 /// A name-based cloud placeholder, and the name of the file it stands for:
 /// `.name.icloud` (iCloud before macOS 14), `name.nextcloud`, `name.owncloud`.
 pub(crate) fn placeholder_target(base: &str) -> Option<String> {
-    if let Some(inner) = base
-        .strip_prefix('.')
-        .and_then(|rest| rest.strip_suffix(".icloud"))
-        && !inner.is_empty()
-    {
-        return Some(inner.to_string());
-    }
-    for suffix in [".nextcloud", ".owncloud"] {
-        if let Some(inner) = base.strip_suffix(suffix)
-            && !inner.is_empty()
-        {
-            return Some(inner.to_string());
-        }
-    }
-    None
+    skrib_format::sync_names::placeholder_target(base)
 }
 
 /// A decorated file name and the name it decorates, when `base` has the shape
 /// of a sync copy. Whether the original exists is the caller's question.
+///
+/// The recogniser is `skrib_format::sync_names`, shared with the application.
+/// The schemes it learned after this importer was measured against real
+/// projects (ownCloud, rclone, pCloud, Synology) are not sorted here: inside a
+/// Scrivener project they were never observed, and a file they would claim
+/// stays what it was, an unreferenced file the report names.
 pub(crate) fn conflict_original(base: &str) -> Option<(ConflictScheme, String)> {
-    let (stem, ext) = split_ext(base);
-    // Dropbox: "stem (… conflicted copy 2016-03-22).ext", localised: the
-    // parenthesis holds a date whatever the language.
-    if let Some(open) = stem.rfind(" (")
-        && stem.ends_with(')')
-    {
-        let inner = &stem[open + 2..stem.len() - 1];
-        if contains_iso_date(inner) {
-            return Some((ConflictScheme::Dropbox, format!("{}{ext}", &stem[..open])));
+    use skrib_format::sync_names::SyncScheme;
+    let (scheme, original) = skrib_format::sync_names::conflict_original(base)?;
+    let scheme = match scheme {
+        SyncScheme::Dropbox => ConflictScheme::Dropbox,
+        SyncScheme::IsoConflicted => ConflictScheme::IsoConflicted,
+        SyncScheme::BracketConflict => ConflictScheme::BracketConflict,
+        SyncScheme::Syncthing => ConflictScheme::Syncthing,
+        SyncScheme::Resilio => ConflictScheme::Resilio,
+        SyncScheme::GitMerge => ConflictScheme::GitMerge,
+        SyncScheme::Numbered => ConflictScheme::Numbered,
+        SyncScheme::Underscore => ConflictScheme::Underscore,
+        SyncScheme::SpaceNumber => ConflictScheme::SpaceNumber,
+        SyncScheme::OwnCloud | SyncScheme::Rclone | SyncScheme::PCloud | SyncScheme::Synology => {
+            return None;
         }
-    }
-    // "stem-conflicted-2018-02-14T09-31-27-0500.ext"
-    if let Some(at) = stem.find("-conflicted-") {
-        let rest = &stem[at + "-conflicted-".len()..];
-        if starts_with_iso_date(rest) && rest.as_bytes().get(10) == Some(&b'T') && at > 0 {
-            return Some((
-                ConflictScheme::IsoConflicted,
-                format!("{}{ext}", &stem[..at]),
-            ));
-        }
-    }
-    // "stem[Conflict].ext", "stem[Conflict 1].ext"
-    if let Some(open) = stem.rfind("[Conflict")
-        && stem.ends_with(']')
-        && open > 0
-    {
-        let inner = &stem[open + "[Conflict".len()..stem.len() - 1];
-        if inner.is_empty() || (inner.starts_with(' ') && is_digits(&inner[1..])) {
-            return Some((
-                ConflictScheme::BracketConflict,
-                format!("{}{ext}", &stem[..open]),
-            ));
-        }
-    }
-    // Syncthing: "stem.sync-conflict-20240101-101010-ABCDEF7.ext"
-    if let Some(at) = stem.find(".sync-conflict-")
-        && at > 0
-    {
-        let rest = &stem[at + ".sync-conflict-".len()..];
-        let parts: Vec<&str> = rest.splitn(3, '-').collect();
-        if parts.len() == 3
-            && parts[0].len() == 8
-            && is_digits(parts[0])
-            && parts[1].len() == 6
-            && is_digits(parts[1])
-            && !parts[2].is_empty()
-            && parts[2]
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-        {
-            return Some((ConflictScheme::Syncthing, format!("{}{ext}", &stem[..at])));
-        }
-    }
-    // Resilio: "stem.Conflict.ext"
-    if let Some(inner) = stem.strip_suffix(".Conflict")
-        && !inner.is_empty()
-    {
-        return Some((ConflictScheme::Resilio, format!("{inner}{ext}")));
-    }
-    // git: "name.ext~HEAD", "name.ext~0a9cefd9…"
-    if let Some(tilde) = base.rfind('~') {
-        let tail = &base[tilde + 1..];
-        let hex =
-            tail.len() >= 7 && tail.len() <= 40 && tail.chars().all(|c| c.is_ascii_hexdigit());
-        if (tail == "HEAD" || hex) && tilde > 0 {
-            return Some((ConflictScheme::GitMerge, base[..tilde].to_string()));
-        }
-    }
-    // "stem (1).ext"
-    if let Some(open) = stem.rfind(" (")
-        && stem.ends_with(')')
-        && open > 0
-        && is_digits(&stem[open + 2..stem.len() - 1])
-    {
-        return Some((ConflictScheme::Numbered, format!("{}{ext}", &stem[..open])));
-    }
-    // "stem_2.ext" and "stem 2.ext": only with an extension, as the prototype
-    // measured them; a bare "Chapter_2" is a name, not a copy.
-    if !ext.is_empty() {
-        if let Some(under) = stem.rfind('_')
-            && under > 0
-            && is_digits(&stem[under + 1..])
-        {
-            return Some((
-                ConflictScheme::Underscore,
-                format!("{}{ext}", &stem[..under]),
-            ));
-        }
-        if let Some(space) = stem.rfind(' ')
-            && space > 0
-            && is_digits(&stem[space + 1..])
-        {
-            return Some((
-                ConflictScheme::SpaceNumber,
-                format!("{}{ext}", &stem[..space]),
-            ));
-        }
-    }
-    None
+    };
+    Some((scheme, original))
 }
 
 /// A project folder's or archive's name as a title: without its extensions (`.scriv`,
@@ -366,16 +271,6 @@ fn drive_download_stem(name: &str) -> Option<&str> {
         .then_some(stem)
 }
 
-/// Whether `s` is groups of digits of the lengths given, joined by `-`, and nothing else.
-fn is_stamp(s: &str, lengths: &[usize]) -> bool {
-    let parts: Vec<&str> = s.split('-').collect();
-    parts.len() == lengths.len()
-        && parts
-            .iter()
-            .zip(lengths)
-            .all(|(part, len)| part.len() == *len && is_digits(part))
-}
-
 /// Where the parenthesised group closing `name` opens, counting the groups inside it, or
 /// `None` when `name` does not end with a whole group.
 fn last_group_open(name: &str) -> Option<usize> {
@@ -410,36 +305,6 @@ fn windows_computer_stem(name: &str) -> Option<&str> {
             .bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
     (generated && !stem.trim().is_empty()).then_some(stem)
-}
-
-/// `name` split before its last `.`, the dot kept with the extension. A leading
-/// dot is part of the stem.
-pub(crate) fn split_ext(name: &str) -> (&str, &str) {
-    match name.rfind('.') {
-        Some(0) | None => (name, ""),
-        Some(dot) => (&name[..dot], &name[dot..]),
-    }
-}
-
-fn is_digits(s: &str) -> bool {
-    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
-}
-
-/// `YYYY-MM-DD` at the start of `s`.
-fn starts_with_iso_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    b.len() >= 10
-        && b[..4].iter().all(u8::is_ascii_digit)
-        && b[4] == b'-'
-        && b[5..7].iter().all(u8::is_ascii_digit)
-        && b[7] == b'-'
-        && b[8..10].iter().all(u8::is_ascii_digit)
-}
-
-/// `YYYY-MM-DD` anywhere in `s`.
-fn contains_iso_date(s: &str) -> bool {
-    s.char_indices()
-        .any(|(i, _)| s.is_char_boundary(i) && starts_with_iso_date(&s[i..]))
 }
 
 /// A UUID written the way Scrivener writes one: 8-4-4-4-12 hexadecimal digits.

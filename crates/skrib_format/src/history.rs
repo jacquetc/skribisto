@@ -384,8 +384,9 @@ pub fn thin(log: &mut HistoryLog, policy: &RetentionPolicy, min_keep: u32, now: 
 /// the entries the crashed save would have added, never the whole history.
 ///
 /// A missing, unreadable, or legacy bundle yields an empty log rather than an
-/// error: there is nothing to carry, which is a normal state (a brand-new project,
-/// a first save after upgrading), not a failure.
+/// error: for a reader (the Versions dock) there is then nothing to show. A caller
+/// that writes the log back must tell "none" from "unreadable" and uses
+/// [`try_load`].
 ///
 /// Every blob is admitted as `read_bundle` admits the live prose
 /// ([`crate::djot_depth::admit`]): one whose paragraphs hold too many lines is kept
@@ -396,33 +397,94 @@ pub fn thin(log: &mut HistoryLog, policy: &RetentionPolicy, min_keep: u32, now: 
 /// bundle reader would have refused, reached this way, aborted the process from
 /// there.
 pub fn load(path: &str) -> HistoryLog {
+    try_load(path).unwrap_or_default()
+}
+
+/// A project's history is there and could not be read.
+///
+/// Not the same as a project with no history: a save that took this for an empty log
+/// would write the project back without its past, and nobody would be told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryUnreadable {
+    /// What failed, for a log line. Never shown as is.
+    pub reason: String,
+}
+
+impl std::fmt::Display for HistoryUnreadable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the project's version history cannot be read: {}",
+            self.reason
+        )
+    }
+}
+
+impl std::error::Error for HistoryUnreadable {}
+
+fn unreadable(reason: impl std::fmt::Display) -> HistoryUnreadable {
+    HistoryUnreadable {
+        reason: reason.to_string(),
+    }
+}
+
+/// [`load`] for a caller about to write the log back: a history that is there and
+/// cannot be read is an error, never an empty log.
+///
+/// Empty, and no error: nothing at `path`, a project that has no history yet, a legacy
+/// project, an index that is a link (not the project's own). An error: the project
+/// file cannot be opened or is not an archive this build reads, the index cannot be
+/// read, or it does not parse.
+///
+/// A single version whose text is missing or cannot be admitted is still dropped
+/// without an error, as [`load`] documents: the rest of the log is whole, and
+/// refusing every save for one lost version would hold the manuscript hostage to it.
+pub fn try_load(path: &str) -> Result<HistoryLog, HistoryUnreadable> {
     use super::shape::{SkribShape, detect_shape, folder_root};
+    let p = std::path::Path::new(path);
+    match p.symlink_metadata() {
+        // Nothing is there, and nothing can be: no file, or a path that runs
+        // through something that is no folder.
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(HistoryLog::default());
+        }
+        Err(e) => return Err(unreadable(e)),
+        Ok(_) => {}
+    }
     match detect_shape(path) {
         Ok(SkribShape::ExplodedFolder) => load_folder(&folder_root(path)),
-        Ok(SkribShape::ZipFile) => load_zip(std::path::Path::new(path)),
-        _ => HistoryLog::default(),
+        Ok(SkribShape::ZipFile) => load_zip(p),
+        Ok(SkribShape::LegacySqlite) => Ok(HistoryLog::default()),
+        // Something is there and it is no project this build reads: a folder with no
+        // manifest, a file of another kind. It has no history of ours to lose.
+        Err(_) => Ok(HistoryLog::default()),
     }
 }
 
 /// The log of the folder project at `root`. An index or a blob reached through a
 /// symbolic link is left out, as `folder_io::read_folder_kept` leaves it out: its text
 /// is not the project's, and the next save would copy it into the project.
-fn load_folder(root: &std::path::Path) -> HistoryLog {
+fn load_folder(root: &std::path::Path) -> Result<HistoryLog, HistoryUnreadable> {
     let index = root.join(HISTORY_INDEX);
     if crate::media::passes_through_link(root, &index) {
         eprintln!(
             "skrib: ignoring history index {}: it is a link, not a file of the project",
             index.display()
         );
-        return HistoryLog::default();
+        return Ok(HistoryLog::default());
     }
-    let Ok(text) = std::fs::read_to_string(&index) else {
-        return HistoryLog::default();
+    let text = match std::fs::read_to_string(&index) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(HistoryLog::default()),
+        Err(e) => return Err(unreadable(format!("{}: {e}", index.display()))),
     };
-    let entries: Vec<HistoryEntry> = match ron::from_str(&text) {
-        Ok(e) => e,
-        Err(_) => return HistoryLog::default(),
-    };
+    let entries: Vec<HistoryEntry> =
+        ron::from_str(&text).map_err(|e| unreadable(format!("{}: {e}", index.display())))?;
     let mut blobs = BTreeMap::new();
     for hash in entries.iter().map(|e| e.hash.clone()) {
         if blobs.contains_key(&hash) {
@@ -442,29 +504,25 @@ fn load_folder(root: &std::path::Path) -> HistoryLog {
             blobs.insert(hash, t);
         }
     }
-    prune_unbacked(entries, blobs)
+    Ok(prune_unbacked(entries, blobs))
 }
 
-fn load_zip(path: &std::path::Path) -> HistoryLog {
-    let Ok(file) = std::fs::File::open(path) else {
-        return HistoryLog::default();
-    };
+fn load_zip(path: &std::path::Path) -> Result<HistoryLog, HistoryUnreadable> {
+    let file =
+        std::fs::File::open(path).map_err(|e| unreadable(format!("{}: {e}", path.display())))?;
     // The blobs are Djot from an untrusted bundle, read the same as the live prose,
     // so they are bounded by the same guard `read_zip` uses on the rest of the file.
-    let Ok((mut archive, mut guard)) =
-        crate::zip_guard::ZipGuard::open(crate::zip_io::LIMITS, file)
-    else {
-        return HistoryLog::default();
-    };
+    let (mut archive, mut guard) = crate::zip_guard::ZipGuard::open(crate::zip_io::LIMITS, file)
+        .map_err(|e| unreadable(format!("{}: {e:#}", path.display())))?;
     let text = match guard.read_named(&mut archive, HISTORY_INDEX) {
         Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
-        // No history in this bundle yet, or the index is past the budget.
-        Ok(None) | Err(_) => return HistoryLog::default(),
+        // No history in this bundle yet.
+        Ok(None) => return Ok(HistoryLog::default()),
+        // The index is there and past the budget, or damaged.
+        Err(e) => return Err(unreadable(format!("{HISTORY_INDEX}: {e:#}"))),
     };
-    let entries: Vec<HistoryEntry> = match ron::from_str(&text) {
-        Ok(e) => e,
-        Err(_) => return HistoryLog::default(),
-    };
+    let entries: Vec<HistoryEntry> =
+        ron::from_str(&text).map_err(|e| unreadable(format!("{HISTORY_INDEX}: {e}")))?;
     let mut blobs = BTreeMap::new();
     for hash in entries.iter().map(|e| e.hash.clone()) {
         if blobs.contains_key(&hash) {
@@ -477,7 +535,7 @@ fn load_zip(path: &std::path::Path) -> HistoryLog {
             }
         }
     }
-    prune_unbacked(entries, blobs)
+    Ok(prune_unbacked(entries, blobs))
 }
 
 /// Drop entries whose blob is missing, so an in-memory log never claims prose it
