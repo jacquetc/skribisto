@@ -3477,6 +3477,10 @@ analysis-median-line = Mediaani: { $count ->
    }
 analysis-dialogue = Vuoropuhelu
 analysis-dialogue-unsupported = Vuoropuhelua ei vielä mitata tällä kielellä.
+analysis-sentence-length = Virkkeiden pituus
+analysis-sentence-length-note = Keskimääräinen sanamäärä virkettä kohti kussakin kohtauksessa, verrattuna tämän kirjan omaan mediaaniin. Tavoiteltavaa pituutta ei ole.
+analysis-sentence-variation = Virkkeiden vaihtelu
+analysis-sentence-variation-note = Kuinka paljon kunkin kohtauksen virkkeet poikkeavat sen omasta keskiarvosta, sanoina. Suurempi luku tarkoittaa pitkien ja lyhyiden virkkeiden vuorottelua, pienempi samanpituisia virkkeitä. Kumpikaan ei ole parempi. Vain muutaman virkkeen kohtaukset jätetään pois.
 
 analysis-footnote-words = Sanat alaviitteissä
 analysis-footnote-words-count = { $count ->

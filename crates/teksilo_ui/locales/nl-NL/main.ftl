@@ -3415,6 +3415,10 @@ analysis-median-line = Mediaan: { $count ->
 }
 analysis-dialogue = Dialoog
 analysis-dialogue-unsupported = Dialoog wordt voor deze taal nog niet gemeten.
+analysis-sentence-length = Zinslengte
+analysis-sentence-length-note = Gemiddeld aantal woorden per zin in elke scène, tegenover de mediaan van dit boek. Er is geen lengte om naar te streven.
+analysis-sentence-variation = Zinsvariatie
+analysis-sentence-variation-note = Hoe ver de zinnen van elke scène van het eigen gemiddelde afwijken, in woorden. Hoger betekent lange en korte zinnen door elkaar; lager betekent zinnen van vergelijkbare lengte. Geen van beide is beter. Scènes met maar een paar zinnen blijven buiten beschouwing.
 
 analysis-footnote-words = Woorden in voetnoten
 analysis-footnote-words-count = { $count ->

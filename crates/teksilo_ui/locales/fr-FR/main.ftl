@@ -3798,6 +3798,10 @@ analysis-median-line = Médiane : { $count ->
 }
 analysis-dialogue = Dialogue
 analysis-dialogue-unsupported = Le dialogue n’est pas encore mesuré pour cette langue.
+analysis-sentence-length = Longueur des phrases
+analysis-sentence-length-note = Nombre moyen de mots par phrase dans chaque scène, face à la médiane de ce livre. Il n’y a pas de longueur à viser.
+analysis-sentence-variation = Variation des phrases
+analysis-sentence-variation-note = L’écart, en mots, entre les phrases de chaque scène et sa propre moyenne. Plus haut : des phrases longues et courtes mêlées ; plus bas : des phrases de longueur voisine. Aucun n’est meilleur. Les scènes de quelques phrases seulement sont écartées.
 
 analysis-footnote-words = Mots en notes de bas de page
 analysis-footnote-words-count = { $count ->

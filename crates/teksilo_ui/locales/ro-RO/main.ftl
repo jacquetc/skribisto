@@ -4046,6 +4046,10 @@ analysis-median-line = Mediană: { $count ->
 analysis-dialogue = Dialog
 # Said instead of showing 0%, which would read as "there is no dialogue here".
 analysis-dialogue-unsupported = Dialogul nu este încă măsurat pentru această limbă.
+analysis-sentence-length = Lungimea frazelor
+analysis-sentence-length-note = Numărul mediu de cuvinte pe frază în fiecare scenă, față de mediana acestei cărți. Nu există o lungime de atins.
+analysis-sentence-variation = Variația frazelor
+analysis-sentence-variation-note = Cât de mult se abat frazele fiecărei scene de la propria medie, în cuvinte. Mai mare înseamnă fraze lungi și scurte amestecate; mai mic înseamnă fraze de lungime apropiată. Niciuna nu este mai bună. Scenele cu doar câteva fraze sunt lăsate deoparte.
 
 analysis-footnote-words = Cuvinte în notele de subsol
 # Kept apart from the manuscript total on purpose. See the module doc on

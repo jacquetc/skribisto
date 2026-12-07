@@ -3724,6 +3724,10 @@ analysis-median-line = Median: { $count ->
 analysis-dialogue = Dialog
 # Said instead of showing 0%, which would read as "there is no dialogue here".
 analysis-dialogue-unsupported = Dialog måles endnu ikke for dette sprog.
+analysis-sentence-length = Sætningslængde
+analysis-sentence-length-note = Gennemsnitligt antal ord pr. sætning i hver scene, sammenlignet med denne bogs egen median. Der er ingen længde at sigte efter.
+analysis-sentence-variation = Sætningsvariation
+analysis-sentence-variation-note = Hvor langt sætningerne i hver scene afviger fra scenens eget gennemsnit, i ord. Højere betyder lange og korte sætninger blandet; lavere betyder sætninger af ensartet længde. Ingen af delene er bedre. Scener med kun få sætninger er udeladt.
 
 analysis-footnote-words = Ord i fodnoter
 # Kept apart from the manuscript total on purpose. See the module doc on

@@ -3857,6 +3857,12 @@ analysis-median-line = Median: { $count ->
 analysis-dialogue = Dialogue
 # Said instead of showing 0%, which would read as "there is no dialogue here".
 analysis-dialogue-unsupported = Dialogue is not measured for this language yet.
+# Two strips under Dialogue: average words per sentence in each scene, and how far a
+# scene's sentences stray from that average. Described, never judged.
+analysis-sentence-length = Sentence length
+analysis-sentence-length-note = Average words per sentence in each scene, against this book's own median. There is no length to aim for.
+analysis-sentence-variation = Sentence variation
+analysis-sentence-variation-note = How far each scene's sentences stray from its own average, in words. Higher means long and short sentences mixed; lower means sentences of similar length. Neither is better. Scenes of only a few sentences are left out.
 
 analysis-footnote-words = Footnote words
 # Kept apart from the manuscript total on purpose. See the module doc on

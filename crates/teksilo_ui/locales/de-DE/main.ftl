@@ -3501,6 +3501,10 @@ analysis-median-line = Median: { $count ->
 }
 analysis-dialogue = Dialog
 analysis-dialogue-unsupported = Für diese Sprache wird der Dialoganteil noch nicht gemessen.
+analysis-sentence-length = Satzlänge
+analysis-sentence-length-note = Durchschnittliche Wörter pro Satz in jeder Szene, verglichen mit dem Median dieses Buches. Es gibt keine Länge, die anzustreben wäre.
+analysis-sentence-variation = Satzvariation
+analysis-sentence-variation-note = Wie weit die Sätze jeder Szene von ihrem eigenen Durchschnitt abweichen, in Wörtern. Höher bedeutet: lange und kurze Sätze gemischt; niedriger: Sätze ähnlicher Länge. Keines ist besser. Szenen mit nur wenigen Sätzen werden ausgelassen.
 analysis-footnote-words = Wörter in Fußnoten
 analysis-footnote-words-count = { $count ->
     [one] { $count } Wort steht in den Fußnoten dieses Buchs, getrennt von der Gesamtwortzahl des Manuskripts.

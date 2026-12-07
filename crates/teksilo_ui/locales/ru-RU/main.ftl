@@ -4221,6 +4221,10 @@ analysis-median-line = Медиана: { $count ->
 }
 analysis-dialogue = Диалог
 analysis-dialogue-unsupported = Диалог для этого языка пока не измеряется.
+analysis-sentence-length = Длина предложений
+analysis-sentence-length-note = Среднее число слов в предложении в каждой сцене на фоне медианы этой книги. Длины, к которой нужно стремиться, нет.
+analysis-sentence-variation = Разнообразие предложений
+analysis-sentence-variation-note = Насколько предложения каждой сцены отклоняются от её собственного среднего, в словах. Выше означает чередование длинных и коротких предложений, ниже означает предложения схожей длины. Ни то ни другое не лучше. Сцены всего из нескольких предложений не учитываются.
 
 analysis-footnote-words = Слова в сносках
 analysis-footnote-words-count = { $count ->

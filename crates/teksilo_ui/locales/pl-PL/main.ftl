@@ -4090,6 +4090,10 @@ analysis-median-line = Mediana: { $count ->
     }
 analysis-dialogue = Dialog
 analysis-dialogue-unsupported = Dialog nie jest jeszcze mierzony dla tego języka.
+analysis-sentence-length = Długość zdań
+analysis-sentence-length-note = Średnia liczba słów w zdaniu w każdej scenie, na tle mediany tej książki. Nie ma długości, do której należałoby dążyć.
+analysis-sentence-variation = Zmienność zdań
+analysis-sentence-variation-note = Jak bardzo zdania każdej sceny odbiegają od jej własnej średniej, w słowach. Wyższa wartość oznacza przeplatanie zdań długich i krótkich, niższa zdania podobnej długości. Żadna nie jest lepsza. Sceny złożone z zaledwie kilku zdań są pomijane.
 
 analysis-footnote-words = Słowa w przypisach
 analysis-footnote-words-count = { $count ->

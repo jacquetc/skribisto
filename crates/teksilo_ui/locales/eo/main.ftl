@@ -3312,6 +3312,10 @@ analysis-median-line = Mediano: { $count ->
 }
 analysis-dialogue = Dialogo
 analysis-dialogue-unsupported = Dialogo ankoraŭ ne estas mezurata por ĉi tiu lingvo.
+analysis-sentence-length = Longo de frazoj
+analysis-sentence-length-note = Meza nombro da vortoj en frazo en ĉiu sceno, kompare kun la propra mediano de ĉi tiu libro. Ne estas longo celenda.
+analysis-sentence-variation = Variado de frazoj
+analysis-sentence-variation-note = Kiom la frazoj de ĉiu sceno devias de ĝia propra mezumo, en vortoj. Pli alta signifas longajn kaj mallongajn frazojn miksitajn; pli malalta signifas frazojn de simila longo. Neniu estas pli bona. Scenoj kun nur kelkaj frazoj estas preterlasitaj.
 analysis-footnote-words = Vortoj en piednotoj
 analysis-footnote-words-count = { $count ->
     [one] { $count } vorto troviĝas en la piednotoj de ĉi tiu libro, aparte de la manuskripta sumo.

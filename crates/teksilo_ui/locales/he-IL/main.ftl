@@ -3763,6 +3763,10 @@ analysis-median-line = חציון: { $count ->
 }
 analysis-dialogue = דיאלוג
 analysis-dialogue-unsupported = הדיאלוג עדיין לא נמדד בשפה הזו.
+analysis-sentence-length = אורך המשפטים
+analysis-sentence-length-note = מספר המילים הממוצע למשפט בכל סצנה, מול החציון של הספר הזה עצמו. אין אורך שיש לשאוף אליו.
+analysis-sentence-variation = גיוון המשפטים
+analysis-sentence-variation-note = עד כמה המשפטים בכל סצנה סוטים מהממוצע שלה עצמה, במילים. ערך גבוה פירושו משפטים ארוכים וקצרים מעורבים; ערך נמוך פירושו משפטים באורך דומה. אף אחד מהם אינו טוב יותר. סצנות שיש בהן רק משפטים ספורים אינן נכללות.
 
 analysis-footnote-words = מילים בהערות שוליים
 analysis-footnote-words-count = { $count ->

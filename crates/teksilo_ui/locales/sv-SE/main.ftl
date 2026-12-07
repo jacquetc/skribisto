@@ -3311,6 +3311,10 @@ analysis-median-line = Median: { $count ->
    }
 analysis-dialogue = Dialog
 analysis-dialogue-unsupported = Dialog mäts inte för det här språket ännu.
+analysis-sentence-length = Meningslängd
+analysis-sentence-length-note = Genomsnittligt antal ord per mening i varje scen, jämfört med den här bokens egen median. Det finns ingen längd att sikta på.
+analysis-sentence-variation = Meningsvariation
+analysis-sentence-variation-note = Hur långt meningarna i varje scen avviker från scenens eget genomsnitt, i ord. Högre betyder långa och korta meningar blandade; lägre betyder meningar av liknande längd. Inget av dem är bättre. Scener med bara några få meningar utelämnas.
 analysis-footnote-words = Ord i fotnoter
 analysis-footnote-words-count = { $count ->
        [one] { $count } ord finns i bokens fotnoter och hålls utanför manusets totalsumma.

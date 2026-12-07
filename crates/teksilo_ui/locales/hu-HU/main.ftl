@@ -3398,6 +3398,10 @@ analysis-median-line = Medián: { $count ->
 }
 analysis-dialogue = Párbeszéd
 analysis-dialogue-unsupported = Ezen a nyelven a párbeszéd aránya még nem mérhető.
+analysis-sentence-length = Mondathossz
+analysis-sentence-length-note = A mondatonkénti átlagos szószám az egyes jelenetekben, a könyv saját mediánjához viszonyítva. Nincs elérendő hossz.
+analysis-sentence-variation = Mondatok változatossága
+analysis-sentence-variation-note = Mennyire térnek el az egyes jelenetek mondatai a jelenet saját átlagától, szavakban mérve. A magasabb érték hosszú és rövid mondatok keveredését jelenti, az alacsonyabb hasonló hosszúságú mondatokat. Egyik sem jobb a másiknál. A csak néhány mondatból álló jelenetek kimaradnak.
 analysis-footnote-words = Lábjegyzetszavak
 analysis-footnote-words-count = { $count ->
     [one] { $count } szó van a könyv lábjegyzeteiben, a kézirat összesítésétől külön számolva.

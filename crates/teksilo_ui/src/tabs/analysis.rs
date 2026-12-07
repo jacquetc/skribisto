@@ -581,12 +581,18 @@ fn shape_view(
 
     let mut points: Vec<ChartDatum<String>> = Vec::new();
     let mut dialogue_points: Vec<ChartDatum<String>> = Vec::new();
+    // Sentence length and how much it varies: measured on every run since this pane
+    // shipped and never drawn. A scene with nothing to state gets no bar, never a zero.
+    let mut sentence_points: Vec<ChartDatum<String>> = Vec::new();
+    let mut variation_points: Vec<ChartDatum<String>> = Vec::new();
     for s in &scenes {
         let SceneAnalysis::Measured {
             item_id,
             title,
             words,
             dialogue,
+            sentence_mean,
+            sentence_stddev,
             ..
         } = s
         else {
@@ -606,7 +612,26 @@ fn shape_view(
                 ChartDatum::new(title.clone(), (*d * 100.0) as f32).with_color(SurfaceRole::Accent),
             );
         }
+        if let Some(mean) = sentence_mean {
+            sentence_points
+                .push(ChartDatum::new(title.clone(), *mean as f32).with_color(SurfaceRole::Accent));
+        }
+        if let Some(spread) = sentence_stddev {
+            variation_points.push(
+                ChartDatum::new(title.clone(), *spread as f32).with_color(SurfaceRole::Accent),
+            );
+        }
     }
+    let sentence_section = sentence_strip(
+        tr!(analysis_sentence_length()),
+        tr!(analysis_sentence_length_note()),
+        sentence_points,
+    );
+    let variation_section = sentence_strip(
+        tr!(analysis_sentence_variation()),
+        tr!(analysis_sentence_variation_note()),
+        variation_points,
+    );
 
     let no_dialogue = dialogue_points.is_empty();
     teksu!(
@@ -655,9 +680,52 @@ fn shape_view(
                     .access_label(tr!(analysis_dialogue())),
                 )
             }
+            child: sentence_section
+            child: variation_section
             child: footnote_section
         }
     )
+}
+
+/// One of the two sentence strips: a heading, a bar per scene against the book's **own
+/// median**, and one plain sentence under it.
+///
+/// The same idiom as the two charts above and bound by the same rule: the only reference
+/// drawn is this manuscript's own middle, and the note says there is nothing to aim for.
+/// Nothing at all when fewer than two scenes have a figure: one bar is not a shape, and a
+/// heading over an empty space reads as a chart that failed to load.
+fn sentence_strip(
+    title: LocalizedString,
+    caption: LocalizedString,
+    points: Vec<ChartDatum<String>>,
+) -> Box<dyn Widget> {
+    if points.len() < 2 {
+        return Box::new(VStack::new());
+    }
+    let values: Vec<f64> = points.iter().map(|p| f64::from(p.value)).collect();
+    let median = skribisto_model::analysis::stats::median(&values).unwrap_or(0.0);
+    let n = points.len();
+    Box::new(teksu!(
+        VStack {
+            spacing: 10.0
+            heading(title.clone())
+            wide_chart(
+                n,
+                STRIP_HEIGHT,
+                BarChart::new(ChartModel::from_series_vec(vec![
+                    ChartSeries::new(title.clone().resolve_now()).data(points),
+                ]))
+                .grid(true)
+                .legend(false)
+                .reference_line(ReferenceLine::new(
+                    median as f32,
+                    tr!(analysis_median_line(count = median.round() as i64)),
+                ))
+                .access_label(title),
+            )
+            note(caption)
+        }
+    ))
 }
 
 /// The book's footnote-word figure, kept visually apart from the words-per-scene chart
@@ -898,6 +966,61 @@ mod tests {
         )));
         tree.layout(SizeProposal::exact(700.0, 900.0));
         assert!(tree.bounds(id).height > 0.0, "the pane laid out to nothing");
+    }
+
+    /// The two sentence strips take room when scenes have figures to draw, and none when
+    /// they do not: a scene with nothing to state gets no bar, and under two bars there is
+    /// no chart and no heading over an empty space.
+    #[test]
+    fn the_sentence_strips_appear_only_when_there_is_something_to_draw() {
+        use teksilo::core::widget_tree::WidgetTree;
+        use teksilo::prelude::{Signal, SizeProposal};
+
+        let with = |mean: Option<f64>, spread: Option<f64>| {
+            let rows = (1..=3)
+                .map(|i| match scene(i, "Chapter", "") {
+                    SceneAnalysis::Measured {
+                        item_id,
+                        title,
+                        chapter_title,
+                        words,
+                        paragraph_mean,
+                        punctuation_per_1k,
+                        dialogue,
+                        ..
+                    } => SceneAnalysis::Measured {
+                        item_id,
+                        title,
+                        chapter_title,
+                        words,
+                        sentence_mean: mean.map(|m| m + i as f64),
+                        sentence_stddev: spread.map(|s| s + i as f64),
+                        paragraph_mean,
+                        punctuation_per_1k,
+                        dialogue,
+                    },
+                    SceneAnalysis::Empty => SceneAnalysis::Empty,
+                })
+                .collect();
+            let mut tree = WidgetTree::new();
+            let id = tree.add_boxed(Box::new(super::shape_view(
+                &dto(rows),
+                Signal::new(true),
+                Signal::new(Some(420)),
+                None,
+            )));
+            // Width only: at an exact height the column fills it whatever it holds.
+            tree.layout(SizeProposal {
+                width: Some(700.0),
+                height: None,
+            });
+            tree.bounds(id).height
+        };
+        let none = with(None, None);
+        let length_only = with(Some(12.0), None);
+        let both = with(Some(12.0), Some(6.0));
+        assert!(length_only > none, "sentence length draws a strip");
+        assert!(both > length_only, "and so does its variation");
     }
 
     // ── the chart's axis labels ──────────────────────────────────────────────

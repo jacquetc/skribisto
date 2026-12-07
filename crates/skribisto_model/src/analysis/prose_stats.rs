@@ -137,6 +137,12 @@ pub struct ProseStats {
     pub dialogue: Option<f64>,
 }
 
+/// Fewer sentences than this and a scene's sentence-length deviation is not stated.
+///
+/// Ten is a floor against arithmetic, not a tuned threshold: it only has to keep a title
+/// page, an epigraph or a three-line interlude from being charted as a rhythm.
+pub const MIN_SENTENCES_FOR_VARIATION: usize = 10;
+
 impl ProseStats {
     pub fn mean_sentence_words(&self) -> Option<f64> {
         stats::mean(&as_f64(&self.sentence_words))
@@ -146,6 +152,18 @@ impl ProseStats {
     /// whose sentences are all the same length reads flat, and this is what shows it.
     pub fn sentence_words_stddev(&self) -> Option<f64> {
         stats::population_stddev(&as_f64(&self.sentence_words))
+    }
+
+    /// [`sentence_words_stddev`](Self::sentence_words_stddev), or `None` when the scene has
+    /// too few sentences for the figure to describe its rhythm.
+    ///
+    /// A deviation over three sentences is three numbers, not a rhythm, and a chart would
+    /// draw it as one all the same. Under [`MIN_SENTENCES_FOR_VARIATION`] the honest answer is "not
+    /// measurable", the same rule every other figure in this module follows.
+    pub fn sentence_variation(&self) -> Option<f64> {
+        (self.sentence_words.len() >= MIN_SENTENCES_FOR_VARIATION)
+            .then(|| self.sentence_words_stddev())
+            .flatten()
     }
 
     pub fn mean_paragraph_words(&self) -> Option<f64> {
@@ -960,5 +978,21 @@ mod tests {
         };
         let s = measure("\"Come here,\" she said.", Some("en"), straight);
         assert_eq!(s.dialogue, Some(0.5));
+    }
+
+    /// A scene of a few sentences has no rhythm to state.
+    #[test]
+    fn sentence_variation_is_withheld_under_the_floor() {
+        // Two sentences have a deviation, and it says nothing about a scene's rhythm.
+        let two = measure("One two three. Four five six seven eight.", Some("en"), EN);
+        assert!(two.sentence_words_stddev().is_some());
+        assert_eq!(two.sentence_variation(), None);
+
+        let many = "One. Two words. Now three words. And then four words. Five words are in here. \
+                    One. Two words. Now three words. And then four words. Five words are in here.";
+        let s = measure(many, Some("en"), EN);
+        assert_eq!(s.sentence_words.len(), 10);
+        assert_eq!(s.sentence_variation(), s.sentence_words_stddev());
+        assert!(s.sentence_variation().unwrap() > 1.0);
     }
 }

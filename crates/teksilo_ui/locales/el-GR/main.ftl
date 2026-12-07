@@ -3476,6 +3476,10 @@ analysis-median-line = Διάμεσος: { $count ->
 analysis-dialogue = Διάλογος
 
 analysis-dialogue-unsupported = Ο διάλογος δεν μετριέται ακόμα γι' αυτή τη γλώσσα.
+analysis-sentence-length = Μήκος προτάσεων
+analysis-sentence-length-note = Μέσος αριθμός λέξεων ανά πρόταση σε κάθε σκηνή, σε σύγκριση με τη διάμεσο αυτού του βιβλίου. Δεν υπάρχει μήκος-στόχος.
+analysis-sentence-variation = Ποικιλία προτάσεων
+analysis-sentence-variation-note = Πόσο απέχουν οι προτάσεις κάθε σκηνής από τον δικό της μέσο όρο, σε λέξεις. Υψηλότερη τιμή σημαίνει μακριές και σύντομες προτάσεις ανάμεικτες· χαμηλότερη σημαίνει προτάσεις παρόμοιου μήκους. Καμία δεν είναι καλύτερη. Οι σκηνές με λίγες μόνο προτάσεις παραλείπονται.
 analysis-footnote-words = Λέξεις υποσημειώσεων
 
 analysis-footnote-words-count = { $count ->

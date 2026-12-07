@@ -4652,6 +4652,10 @@ analysis-median-line = الوسيط: { $count ->
 }
 analysis-dialogue = الحوار
 analysis-dialogue-unsupported = لا يُقاس الحوار لهذه اللغة بعد.
+analysis-sentence-length = طول الجمل
+analysis-sentence-length-note = متوسط عدد الكلمات في الجملة في كل مشهد، مقارنةً بوسيط هذا الكتاب نفسه. لا يوجد طول يُستهدف.
+analysis-sentence-variation = تنوّع الجمل
+analysis-sentence-variation-note = مدى ابتعاد جمل كل مشهد عن متوسطه الخاص، بالكلمات. القيمة الأعلى تعني جملاً طويلة وقصيرة متداخلة، والأدنى تعني جملاً متقاربة الطول. لا أفضلية لأيٍّ منهما. تُستثنى المشاهد التي لا تضم سوى جمل قليلة.
 analysis-footnote-words = كلمات الحواشي السفلية
 analysis-footnote-words-count = { $count ->
     [zero] لا كلمات في الحواشي السفلية لهذا الكتاب.

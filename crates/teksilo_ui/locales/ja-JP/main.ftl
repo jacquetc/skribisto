@@ -2652,6 +2652,10 @@ analysis-median-words = この本のシーンの語数の中央値は{ $count }�
 analysis-median-line = 中央値：{ $count }語
 analysis-dialogue = 会話
 analysis-dialogue-unsupported = この言語の会話量はまだ測定しません。
+analysis-sentence-length = 文の長さ
+analysis-sentence-length-note = 各場面の一文あたりの平均語数を、この本自身の中央値と比べて示します。目指すべき長さはありません。
+analysis-sentence-variation = 文の長さのばらつき
+analysis-sentence-variation-note = 各場面の文が、その場面の平均からどれだけ離れているかを語数で示します。大きいほど長い文と短い文が混ざり、小さいほど似た長さの文が続きます。どちらが良いということはありません。文が数個しかない場面は除きます。
 
 analysis-footnote-words = 脚注の語数
 analysis-footnote-words-count = この本の脚注は{ $count }語で、原稿の合計には含みません。

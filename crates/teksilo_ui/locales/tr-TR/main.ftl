@@ -3369,6 +3369,10 @@ analysis-median-line = Ortanca: { $count ->
 }
 analysis-dialogue = Diyalog
 analysis-dialogue-unsupported = Bu dil için diyalog henüz ölçülmüyor.
+analysis-sentence-length = Cümle uzunluğu
+analysis-sentence-length-note = Her sahnede cümle başına ortalama sözcük sayısı, bu kitabın kendi medyanına göre. Hedeflenecek bir uzunluk yoktur.
+analysis-sentence-variation = Cümle çeşitliliği
+analysis-sentence-variation-note = Her sahnedeki cümlelerin o sahnenin kendi ortalamasından sözcük olarak ne kadar uzaklaştığı. Yüksek değer uzun ve kısa cümlelerin karıştığını, düşük değer benzer uzunlukta cümleleri gösterir. Hiçbiri daha iyi değildir. Yalnızca birkaç cümleden oluşan sahneler dışarıda bırakılır.
 
 analysis-footnote-words = Dipnot sözcükleri
 analysis-footnote-words-count = { $count ->

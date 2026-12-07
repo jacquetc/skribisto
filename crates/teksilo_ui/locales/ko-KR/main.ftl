@@ -2579,6 +2579,10 @@ analysis-median-words = 이 책의 장면 분량 중앙값은 { $count }단어�
 analysis-median-line = 중앙값: { $count }단어
 analysis-dialogue = 대화
 analysis-dialogue-unsupported = 아직 이 언어의 대화 분량은 측정하지 않습니다.
+analysis-sentence-length = 문장 길이
+analysis-sentence-length-note = 각 장면의 문장당 평균 단어 수를 이 책 자체의 중앙값과 비교해 보여 줍니다. 목표로 삼을 길이는 없습니다.
+analysis-sentence-variation = 문장 길이의 변화
+analysis-sentence-variation-note = 각 장면의 문장이 그 장면의 평균에서 얼마나 벗어나는지를 단어 수로 보여 줍니다. 값이 클수록 긴 문장과 짧은 문장이 섞여 있고, 작을수록 비슷한 길이의 문장이 이어집니다. 어느 쪽이 더 낫지는 않습니다. 문장이 몇 개뿐인 장면은 제외합니다.
 
 analysis-footnote-words = 각주 단어 수
 analysis-footnote-words-count = 이 책의 각주는 { $count }단어이며 원고 합계에 포함하지 않습니다.

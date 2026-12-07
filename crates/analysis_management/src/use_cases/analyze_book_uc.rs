@@ -356,7 +356,8 @@ fn run_analysis(
             chapter_title: s.chapter_title.clone(),
             words: stats.words as i64,
             sentence_mean: stats.mean_sentence_words(),
-            sentence_stddev: stats.sentence_words_stddev(),
+            // Withheld for a scene of a few sentences: see `sentence_variation`.
+            sentence_stddev: stats.sentence_variation(),
             paragraph_mean: stats.mean_paragraph_words(),
             punctuation_per_1k: stats.punctuation_per_1k,
             dialogue: stats.dialogue,

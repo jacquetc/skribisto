@@ -3743,6 +3743,10 @@ analysis-median-line = Medián: { $count ->
 }
 analysis-dialogue = Dialogy
 analysis-dialogue-unsupported = Pro tento jazyk se dialogy zatím neměří.
+analysis-sentence-length = Délka vět
+analysis-sentence-length-note = Průměrný počet slov na větu v každé scéně, v porovnání s mediánem této knihy. Žádná délka není cílem.
+analysis-sentence-variation = Proměnlivost vět
+analysis-sentence-variation-note = Jak moc se věty každé scény odchylují od jejího vlastního průměru, ve slovech. Vyšší hodnota znamená střídání dlouhých a krátkých vět, nižší věty podobné délky. Ani jedno není lepší. Scény o pouhých několika větách jsou vynechány.
 
 analysis-footnote-words = Slova v poznámkách pod čarou
 analysis-footnote-words-count = { $count ->

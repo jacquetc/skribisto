@@ -3417,6 +3417,10 @@ analysis-median-line = Mediana: { $count ->
 }
 analysis-dialogue = Diálogo
 analysis-dialogue-unsupported = O diálogo ainda não é medido para este idioma.
+analysis-sentence-length = Comprimento das frases
+analysis-sentence-length-note = Média de palavras por frase em cada cena, face à mediana deste livro. Não há um comprimento a atingir.
+analysis-sentence-variation = Variação das frases
+analysis-sentence-variation-note = Quanto as frases de cada cena se afastam da sua própria média, em palavras. Mais alto: frases longas e curtas misturadas; mais baixo: frases de comprimento semelhante. Nenhuma é melhor. As cenas com poucas frases ficam de fora.
 
 analysis-footnote-words = Palavras das notas de rodapé
 analysis-footnote-words-count = { $count ->
