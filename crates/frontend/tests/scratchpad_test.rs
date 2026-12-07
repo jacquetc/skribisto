@@ -285,7 +285,8 @@ fn save(p: &Project) {
         &SaveWorkDto {
             work_id: p.work,
             file_name: p.dir.to_string_lossy().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
             media_root: String::new(),
         },
     )

@@ -89,13 +89,40 @@ impl std::fmt::Debug for BackupChoicePanel {
     }
 }
 
+/// The panel's heading and the line under it, for what the copy is.
+pub(crate) fn wording(
+    context: &BackupContext,
+) -> (
+    teksilo::i18n::LocalizedString,
+    teksilo::i18n::LocalizedString,
+) {
+    use crate::backup::CopyOrigin;
+    let date = context.taken_label();
+    match (context.origin, date) {
+        (CopyOrigin::Backup, Some(date)) => (
+            tr!(backup_choice_heading()),
+            tr!(backup_choice_subtitle_dated(date = date)),
+        ),
+        (CopyOrigin::Backup, None) => (tr!(backup_choice_heading()), tr!(backup_choice_subtitle())),
+        (CopyOrigin::SetAside, date) => (
+            tr!(backup_choice_heading_set_aside()),
+            tr!(backup_choice_subtitle_set_aside(
+                date = date.unwrap_or_default()
+            )),
+        ),
+        (CopyOrigin::Rescue, date) => (
+            tr!(backup_choice_heading_rescue()),
+            tr!(backup_choice_subtitle_rescue(
+                date = date.unwrap_or_default()
+            )),
+        ),
+    }
+}
+
 impl Widget for BackupChoicePanel {
     fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
         // A subtitle line naming the backup (date, if the manifest carried one).
-        let subtitle = match self.context.taken_label() {
-            Some(date) => tr!(backup_choice_subtitle_dated(date = date)),
-            None => tr!(backup_choice_subtitle()),
-        };
+        let (heading, subtitle) = wording(&self.context);
         let restore = self.restore.clone();
         // T2-5: only a non-authoritative filename guess gets the escape hatch —
         // an authoritative manifest marker keeps today's two-choice behaviour.
@@ -137,7 +164,7 @@ impl Widget for BackupChoicePanel {
                             Padding::symmetric(24.0, 22.0) {
                                 VStack {
                                     spacing: 12.0
-                                    TextWidget::new(tr!(backup_choice_heading())) {
+                                    TextWidget::new(heading) {
                                         style: TextStyleRole::BodyBold
                                     }
                                     TextWidget::new(subtitle) {
@@ -222,6 +249,7 @@ mod tests {
             backup_of: Some("/b/novel.skrib".into()),
             backup_created_at: Some("2026-01-01T12:00:00Z".into()),
             authoritative: true,
+            origin: Default::default(),
         };
         let mut tree = WidgetTree::new();
         let id = tree.add_boxed(Box::new(BackupChoicePanel::new(
@@ -250,6 +278,7 @@ mod tests {
             backup_of: Some("/b/novel.skrib".into()),
             backup_created_at: None,
             authoritative: false,
+            origin: Default::default(),
         };
         let mut tree = WidgetTree::new();
         let id = tree.add_boxed(Box::new(BackupChoicePanel::new(
@@ -275,6 +304,7 @@ mod tests {
             backup_of: Some("/b/novel.skrib".into()),
             backup_created_at: None,
             authoritative: false,
+            origin: Default::default(),
         }));
         clear_backup_mode(&backup_mode, &backup_context);
         assert!(!backup_mode.get());
@@ -333,6 +363,7 @@ mod rendered_tests {
                 backup_of: Some("/b/novel.skrib".into()),
                 backup_created_at: Some("2026-03-03T23:30:41.482913+00:00".into()),
                 authoritative: true,
+                origin: Default::default(),
             });
             let expected = tr!(backup_choice_subtitle_dated(
                 date = "2026-03-04 08:30".to_string()

@@ -103,6 +103,11 @@ pub struct WorkSession {
     /// own module doc for why a per-window copy is a bug the moment a second
     /// window on the same Work exists.
     pub save_state: SaveStateViewModel,
+    /// What the project learns by looking at the disk between two saves: a
+    /// change made by another computer, the other computers it is open on, the
+    /// versions a sync service kept beside it. One per Work: the look and the
+    /// presence file are the project's, whatever the number of its windows.
+    pub sync_watch: crate::sync::SyncWatchViewModel,
     pub tags: TagsViewModel,
     /// This Work's workflow ladder — the rungs, and what sits on them. Work-scoped for the
     /// same reason `tags` is: two projects open at once must never share a vocabulary.
@@ -305,6 +310,15 @@ impl WorkSession {
             item_view_states.clone(),
         );
 
+        let sync_watch = crate::sync::SyncWatchViewModel::new(
+            app_ctx.clone(),
+            ids.clone(),
+            single_work.clone(),
+            single_work_info.clone(),
+            save_state.clone(),
+            backup_mode.clone(),
+        );
+
         let backup_scheduler = BackupSchedulerViewModel::new(
             app_ctx,
             ids.clone(),
@@ -322,6 +336,7 @@ impl WorkSession {
             single_work,
             single_work_info,
             save_state,
+            sync_watch,
             tags,
             statuses,
             note_templates,
@@ -398,6 +413,7 @@ mod tests {
             backup_of: Some("/tmp/original.skrib".to_string()),
             backup_created_at: None,
             authoritative: true,
+            origin: Default::default(),
         };
         a.backup_context.set(Some(bc.clone()));
 

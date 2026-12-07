@@ -4051,6 +4051,7 @@ help-topic-import-documents = Belgeleri içe aktarma
 help-topic-import-projects = Bütün bir projeyi aktarmak
 help-topic-import-scrivener = Scrivener'dan geçiş
 help-topic-backups-and-versions = Yedekler ve sürümler
+help-topic-two-computers = İki bilgisayarda çalışma
 help-topic-report-translation-errors = Çeviri hatası bildirme
 
 command-palette-placeholder = Bir komut yazın
@@ -4560,3 +4561,113 @@ translation-report-text-copied = Bildirim kopyalandı
 translation-report-link-copied = Bağlantı kopyalandı
 translation-report-copy-failed = Pano bunu kabul etmedi.
 translation-report-dev-catalogue = Bu derleme { $locale } dosyalarındaki değişiklikleri izliyor, ancak arama, derlendiği kataloğu gösteriyor.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Bu eser, burada açtığınızdan beri diskte değişti
+disk-changed-description = Diğer sürümün üzerine yazılmaması için kaydetme duraklatıldı. Bir eşitleme hizmeti aracılığıyla başka bir bilgisayardan gelmiş olabilir. Bu sırada değişiklikleriniz bir kurtarma kopyasında saklanıyor.
+disk-changed-keep-mine = Benim sürümümü koru
+disk-changed-save-copy = Benimkini kopya olarak kaydet…
+disk-changed-set-aside = Diskteki sürüm şurada saklanıyor: { $path }
+disk-changed-set-aside-failed = Diskteki sürüm bir kenara alınamadı, bu yüzden hiçbir şeyin üzerine yazılmadı: { $error }
+disk-missing-title = Bu eserin dosyası artık eski yerinde değil
+disk-missing-description = Burada veya başka bir bilgisayarda taşınmış ya da yeniden adlandırılmış olabilir. Sürümünüzün nereye gideceğini söyleyene kadar kaydetme duraklatıldı.
+disk-missing-save-here = Yeniden buraya kaydet
+disk-not-downloaded-title = Bu eserin dosyası bulutta, bu bilgisayarda değil
+disk-not-downloaded-description = Eşitleme hizmetinizde çevrimdışı kullanılabilir yapın, sonra yeniden deneyin. Bu sırada kaydetme duraklatıldı.
+disk-unreadable-title = Bu eserin dosyası okunamıyor
+disk-unreadable-description = Kimsenin denetleyemediği bir dosyanın üzerine yazılmaması için kaydetme duraklatıldı. Yeniden deneyin veya sürümünüzü başka bir yerde saklayın.
+disk-try-again = Yeniden dene
+save-rescue-failed = Değişiklikleriniz { $folder } klasöründe güvenceye alınamadı. Başka bir yerde saklamak için “Farklı Kaydet”i kullanın.
+disk-history-title = Bu eserin sürüm geçmişi okunamıyor
+disk-history-description = Şimdi kaydetmek eseri önceki sürümleri olmadan yeniden yazacağı için kaydetme duraklatıldı. Yeniden deneyin ya da onlar olmadan kaydedin: okunamayan kısım önce yedeklerinizin yanında saklanır.
+disk-history-save-without = Geçmişi olmadan kaydet
+disk-history-set-aside = Okunamayan geçmiş { $path } konumunda saklanıyor
+save-as-target-changed = Hiçbir şey kaydedilmedi: { $path } konumundaki dosya siz seçtikten sonra değişti. “Farklı Kaydet”i yeniden kullanın.
+save-as-folder-holds-files = Hiçbir şey kaydedilmedi: { $path } klasörü zaten dosya içeriyor. Klasörde tutulan bir eser, yeni veya boş bir klasöre kaydedilir.
+backups-row-set-aside = Kenara alınan sürüm · { $detail }
+backups-row-rescue = Kaydedilmemiş değişikliklerin kurtarma kopyası · { $detail }
+backup-choice-heading-set-aside = Kenara alınmış bir sürümü açtınız
+backup-choice-subtitle-set-aside = { $date } tarihinde kendi sürümünüzü koruduğunuzda, eserinizin yerine diskte bu vardı.
+backup-choice-heading-rescue = Bir kurtarma kopyası açtınız
+backup-choice-subtitle-rescue = { $date } tarihindeki haliyle değişikliklerinizi içerir; o sırada bunlar esere kaydedilememişti.
+backup-banner-title-set-aside = Kenara alınan sürüm: değişiklikler buraya kaydedilemez
+backup-banner-title-rescue = Kurtarma kopyası: değişiklikler buraya kaydedilemez
+backup-banner-description-kept = Ayrı bir dosya olarak saklamak için Farklı kaydet'i, eseri bu kopyayla değiştirmek için Geri yükle'yi kullanın.
+backup-restore-target-changed = Hiçbir şey geri yüklenmedi: geri yükleme hazırlanırken eser diskte değişti. Şu an içinde ne olduğunu görmek için yeniden açın.
+disk-changed-use-disk = Diskteki sürümü kullan
+disk-changed-compare = Diğer sürümü aç
+disk-rescue-failed-description = Değişiklikleriniz { $folder } klasöründe güvenceye alınamadı, bu yüzden yalnızca bu pencerede duruyor. Şimdi bir kopya olarak kaydedin.
+disk-reopen-other-windows = Bu eser başka pencerelerde de açık. Onları kapatın, sonra yeniden seçin.
+disk-reopen-flush-failed = Metninizin bir kısmı teslim edilemedi, bu yüzden hiçbir şey kapatılmadı. Sürümünüz burada açık kalıyor.
+disk-reopen-unopenable = Diskteki sürüm açılamıyor, bu yüzden sizinki burada açık kalıyor: { $error }
+rescue-notice-title = { $date } tarihinde burada yapılan değişiklikler bu esere kaydedilmedi
+rescue-notice-body = Eser diskte değişmişti, bu yüzden değişiklikler onun yerine geçmek yerine bir kurtarma kopyasında saklandı. Yedekler listesi de onu gösterir.
+rescue-notice-open = Kurtarma kopyasını aç
+statusbar-save-paused = Kaydetme duraklatıldı: bu eser diskte değişti. Yanıtlar pencerenin üstündeki bildirimde
+disk-reopen-save-running = Bu eserin bir kaydı hâlâ sürüyor. Bittiğinde yeniden seçin.
+
+# Klasör olarak tutulan bir eser (bir eşitleme hizmetinin tek tek taşıdığı çok sayıda dosya).
+# { $differ } ve { $total } dosya sayılarıdır; { $names } birkaç dosya yolunu sıralar.
+disk-folder-changed-title = Bu eserin dosyaları, burada açtığınızdan beri diskte değişti
+disk-folder-changed-description = Bu oturumun okuduğu ya da yazdığı dosyalar olmayanlar: { $differ } / { $total } ({ $names }).
+disk-folder-partly-written = Son kaydetme yarıda kaldı, bu yüzden klasörde şimdi iki sürümün karışımı var.
+disk-folder-sync-marks = Bir eşitleme hizmeti klasörde kendi kopyalarını bıraktı, yani iki bilgisayar klasöre yazmış.
+disk-folder-changed-closing = Hiçbir şeyin üzerine yazılmaması için kaydetme duraklatıldı. Bu sırada değişiklikleriniz bir kurtarma kopyasında saklanıyor. Hepsini korumak için sürümünüzü tek bir dosya olarak kaydedin.
+disk-folder-save-single = Benimkini tek dosya olarak kaydet…
+disk-folder-not-downloaded-description = Bu eserin bulutta olup bu bilgisayarda olmayan dosyaları: { $count }. Klasörü eşitleme hizmetinizde çevrimdışı kullanılabilir yapın, sonra yeniden deneyin. Bu sırada kaydetme duraklatıldı.
+
+# Açıldığında tam olmayan, klasör olarak tutulan bir eser: okumaya açıktır.
+# Her "folder-reading-…" nedeni tam bir cümledir; birkaçı art arda gelebilir.
+folder-reading-title = Bu eser okumaya açık: klasörü tam değildi
+folder-reading-title-whole = Bu eserin klasörü yeniden tam
+folder-reading-not-downloaded = Bulutta olup bu bilgisayarda olmayan dosyalar: { $count }.
+folder-reading-saving-elsewhere = “{ $name }” bu eseri kaydediyordu ve kaydı tam olarak ulaşmadı.
+folder-reading-saving-elsewhere-unnamed = Başka bir bilgisayar bu eseri kaydediyordu ve kaydı tam olarak ulaşmadı.
+folder-reading-differs = Son kaydın yazdığı dosyalar olmayanlar: { $differ } / { $total } ({ $names }).
+folder-reading-unnamed = Klasörde olup eserin adını anmadığı dosyalar: { $count } ({ $names }).
+folder-reading-sync-marks = Bir eşitleme hizmetinin, iki bilgisayarın yazdığı dosyalardan oluşturduğu kopyalar: { $count } ({ $names }).
+folder-reading-interrupted-here = Bu bilgisayardan yapılan son kaydetme bitmedi.
+folder-reading-unreadable = Dosyalarından bazıları okunamadı.
+folder-reading-closing = Bu sırada klasöre hiçbir şey kaydedilmez, yazdıklarınız bir kurtarma kopyasında saklanır. Eşitleme hizmeti hâlâ çalışıyorsa bitirmesini bekleyin: klasör tam olduğunda bu bildirim değişir.
+folder-reading-closing-whole = Yazmak için yeniden açın.
+folder-reading-open-for-writing = Yazmaya aç
+folder-reading-open-as-it-is = Olduğu gibi yazmaya aç
+folder-reading-trust = Bu klasörü asla denetleme
+folder-reading-trust-hint = Dosyalarını bilerek değiştiren, sürüm denetimi altında tuttuğunuz bir eser için. Bu klasör bundan sonra her zaman yazmaya açılır. Ayarlar’daki Eşitleme sayfası bunu geri alır.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = “{ $name }” bilgisayarında da { $time } tarihinden beri açık
+sync-open-elsewhere-title-undated = “{ $name }” bilgisayarında da açık
+sync-open-elsewhere-description = İki bilgisayarda da kaydederseniz bu eserin iki sürümü oluşur. Yazmaya devam etmeden önce eseri bunlardan birinde kapatın.
+sync-left-open-title = “{ $name }” bilgisayarında açık kalmış (son görülme { $time })
+sync-left-open-title-undated = “{ $name }” bilgisayarında açık kalmış
+sync-left-open-description = O bilgisayar kapalıysa ya da eser orada kapatılmışsa bunu yok sayabilirsiniz.
+# { $name } is a file name.
+sync-sibling-title = Bir eşitleme hizmeti bu eserin başka bir sürümünü sakladı: “{ $name }”
+sync-sibling-description = İki bilgisayar bu eseri kaydetti ve iki sürüm de saklandı. Diğerini bununla yan yana okumak için açın ya da yedeklerinize taşıyın.
+sync-sibling-description-own = İki bilgisayar bu eseri kaydetti ve iki sürüm de saklandı. Bu sürüm, bu bilgisayarda kaydedilenleri içerir. Eserle yan yana okumak için açın ya da yedeklerinize taşıyın.
+sync-sibling-open = Aç
+sync-sibling-move = Yedeklerime taşı
+sync-sibling-leave = Olduğu gibi bırak
+sync-sibling-moved = Diğer sürüm artık yedeklerinizde: { $path }
+sync-sibling-failed = Diğer sürüm kopyalanamadı, bu yüzden olduğu yerde bırakıldı: { $error }
+sync-renamed-title = Bu eserin adı “{ $name }” olarak değiştirilmiş olabilir
+sync-renamed-description = Aynı eseri içeren bir dosya aynı klasörde duruyor.
+sync-renamed-open = Onu aç
+sync-caught-up = Bu eser diskte değişti ve yeniden yüklendi.
+settings-page-sync = Eşitleme
+settings-desc-sync = Bir eser, bilgisayarlarınız arasında paylaşılan bir klasörde tutulduğunda neler olacağı.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, bulut, cloud, iki bilgisayar, çakışma, çakışan kopya, başka yerde açık, eşitleme, senkronizasyon, paylaşım
+settings-group-sync = İki bilgisayarda çalışma
+settings-sync-announce = Diğer bilgisayarlarıma bir eserin burada açık olduğunu bildir
+settings-sync-announce-hint = Bir eser açıkken, yanındaki küçük bir dosya bunu belirtir. Aynı eseri bir eşitleme hizmeti üzerinden açan başka bir bilgisayar bir bildirim gösterir. Eseri kapattığınızda dosya silinir.
+settings-sync-device-label = Bu bilgisayarın adı
+settings-sync-device-label-hint = Diğer bilgisayarlarınızın o bildirimde gösterdiği ad. Bilgisayarın kendi adını kullanmak için boş bırakın.
+settings-sync-catch-up = Diskte değişen bir eseri yeniden yükle
+settings-sync-catch-up-hint = Açık eser diskte değiştiğinde ve burada kaydedilmemiş bir şey olmadığında, sormadan yeniden açılır. Kaydedilmemiş değişiklikleriniz varsa size her zaman sorulur.
+settings-sync-hint = Burada ne seçerseniz seçin, bir kayıt diskte değişen bir eserin yerine asla geçmez: kaydetme duraklatılır ve size sorulur.
+settings-sync-trusted = Hiç denetlenmeyen klasörler
+settings-sync-trusted-hint = Durumu ne olursa olsun yazmaya açmayı seçtiğiniz, klasör olarak tutulan eserler.
+settings-sync-trusted-clear = Yeniden denetle

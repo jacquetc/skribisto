@@ -3947,6 +3947,7 @@ help-topic-import-documents = Importi dokumentojn
 help-topic-import-projects = Importi tutan projekton
 help-topic-import-scrivener = Transiri de Scrivener
 help-topic-backups-and-versions = Sekurkopioj kaj versioj
+help-topic-two-computers = Labori sur du komputiloj
 help-topic-report-translation-errors = Raporti tradukan eraron
 command-palette-placeholder = Tajpu komandon
 shortcut-name-binder-duplicate = Duplikati
@@ -4446,3 +4447,113 @@ translation-report-text-copied = Raporto kopiita
 translation-report-link-copied = Ligilo kopiita
 translation-report-copy-failed = La tondujo ne akceptis ĝin.
 translation-report-dev-catalogue = Ĉi tiu versio observas ŝanĝojn en { $locale }, sed la serĉo montras la katalogon, kun kiu ĝi estis kompilita.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Ĉi tiu verko ŝanĝiĝis sur la disko de kiam vi malfermis ĝin ĉi tie
+disk-changed-description = La konservado estas paŭzigita, por ke la alia versio ne estu anstataŭigita. Ĝi eble venas de alia komputilo per sinkroniga servo. Dume viaj ŝanĝoj estas gardataj en sava kopio.
+disk-changed-keep-mine = Konservi mian version
+disk-changed-save-copy = Konservi la mian kiel kopion…
+disk-changed-set-aside = La versio, kiu estis sur la disko, estas gardata en { $path }
+disk-changed-set-aside-failed = La versio sur la disko ne povis esti flankenmetita, do nenio estis anstataŭigita: { $error }
+disk-missing-title = La dosiero de ĉi tiu verko ne plu estas kie ĝi estis
+disk-missing-description = Eble ĝi estis movita aŭ alinomita, ĉi tie aŭ en alia komputilo. La konservado estas paŭzigita ĝis vi diros, kien iru via versio.
+disk-missing-save-here = Konservi ĝin ĉi tie denove
+disk-not-downloaded-title = La dosiero de ĉi tiu verko estas en la nubo, ne en ĉi tiu komputilo
+disk-not-downloaded-description = Igu ĝin disponebla senrete en via sinkroniga servo, poste reprovu. Dume la konservado estas paŭzigita.
+disk-unreadable-title = La dosiero de ĉi tiu verko ne legeblas
+disk-unreadable-description = La konservado estas paŭzigita, por ke dosiero, kiun neniu povis kontroli, ne estu anstataŭigita. Reprovu, aŭ gardu vian version aliloke.
+disk-try-again = Reprovi
+save-rescue-failed = Viaj ŝanĝoj ne povis esti sekurigitaj en { $folder }. Uzu «Konservi kiel» por gardi ilin aliloke.
+disk-history-title = La versia historio de ĉi tiu verko ne legeblas
+disk-history-description = La konservado estas paŭzigita, ĉar konservi nun reskribus la verkon sen ĝiaj antaŭaj versioj. Reprovu, aŭ konservu sen ili: kio ne legeblas unue estas gardata apud viaj sekurkopioj.
+disk-history-save-without = Konservi sen la historio
+disk-history-set-aside = La nelegebla historio estas gardata en { $path }
+save-as-target-changed = Nenio estis konservita: la dosiero ĉe { $path } ŝanĝiĝis post kiam vi elektis ĝin. Uzu «Konservi kiel» denove.
+save-as-folder-holds-files = Nenio estis konservita: la dosierujo { $path } jam enhavas dosierojn. Verko en dosierujo estas konservata en nova aŭ malplena dosierujo.
+backups-row-set-aside = Flankenmetita versio · { $detail }
+backups-row-rescue = Savkopio de nekonservitaj ŝanĝoj · { $detail }
+backup-choice-heading-set-aside = Vi malfermis flankenmetitan version
+backup-choice-subtitle-set-aside = Ĝi troviĝis sur la disko anstataŭ via verko je { $date }, kiam vi konservis vian propran version.
+backup-choice-heading-rescue = Vi malfermis savkopion
+backup-choice-subtitle-rescue = Ĝi enhavas viajn ŝanĝojn tiaj, kiaj ili estis je { $date }, kiam ili ne povis konserviĝi en la verko.
+backup-banner-title-set-aside = Flankenmetita versio: ŝanĝoj ne povas konserviĝi ĉi tie
+backup-banner-title-rescue = Savkopio: ŝanĝoj ne povas konserviĝi ĉi tie
+backup-banner-description-kept = Uzu Konservi kiel por gardi ĝin kiel apartan dosieron, aŭ Restarigi por anstataŭigi la verkon per ĉi tiu kopio.
+backup-restore-target-changed = Nenio estis restarigita: la verko ŝanĝiĝis sur la disko dum la restarigo estis preparata. Malfermu ĝin denove por vidi, kio troviĝas tie nun.
+disk-changed-use-disk = Uzi la version sur la disko
+disk-changed-compare = Malfermi la alian version
+disk-rescue-failed-description = Viaj ŝanĝoj ne povis esti sekurigitaj en { $folder }, do ili troviĝas nur en ĉi tiu fenestro. Konservu ilin nun kiel kopion.
+disk-reopen-other-windows = Ĉi tiu verko estas malfermita en aliaj fenestroj. Fermu ilin, poste elektu denove.
+disk-reopen-flush-failed = Parto de via teksto ne povis esti transdonita, do nenio estis fermita. Via versio restas malfermita ĉi tie.
+disk-reopen-unopenable = La versio sur la disko ne povas esti malfermita, do la via restas malfermita ĉi tie: { $error }
+rescue-notice-title = Ŝanĝoj faritaj ĉi tie je { $date } ne konserviĝis en ĉi tiu verko
+rescue-notice-body = La verko ŝanĝiĝis sur la disko, do la ŝanĝoj estis gardataj en savkopio anstataŭ anstataŭigi ĝin. La listo de sekurkopioj montras ĝin ankaŭ.
+rescue-notice-open = Malfermi la savkopion
+statusbar-save-paused = La konservado estas paŭzigita: ĉi tiu verko ŝanĝiĝis sur la disko. La avizo supre en la fenestro havas la respondojn
+disk-reopen-save-running = Konservado de ĉi tiu verko ankoraŭ funkcias. Elektu denove, kiam ĝi finiĝos.
+
+# Verko konservita kiel dosierujo (multaj dosieroj, kiujn sinkroniga servo portas unu post la alia).
+# { $differ } kaj { $total } estas nombroj de dosieroj; { $names } listigas kelkajn dosiervojojn.
+disk-folder-changed-title = Dosieroj de ĉi tiu verko ŝanĝiĝis sur la disko de kiam vi malfermis ĝin ĉi tie
+disk-folder-changed-description = Dosieroj, kiuj ne plu estas tiuj, kiujn ĉi tiu seanco legis aŭ skribis: { $differ } el { $total } ({ $names }).
+disk-folder-partly-written = La lasta konservado haltis duonvoje, do la dosierujo nun enhavas miksaĵon de ambaŭ versioj.
+disk-folder-sync-marks = Sinkroniga servo lasis en la dosierujo proprajn kopiojn, kio signifas, ke du komputiloj skribis en ĝi.
+disk-folder-changed-closing = La konservado estas paŭzigita, por ke nenio estu anstataŭigita. Dume viaj ŝanĝoj estas gardataj en sava kopio. Konservu vian version kiel unu dosieron por teni ĉion.
+disk-folder-save-single = Konservi la mian kiel unu dosieron…
+disk-folder-not-downloaded-description = Dosieroj de ĉi tiu verko, kiuj estas en la nubo, ne en ĉi tiu komputilo: { $count }. Igu la dosierujon disponebla senrete en via sinkroniga servo, poste reprovu. Dume la konservado estas paŭzigita.
+
+# Verko konservita kiel dosierujo, kiu ne estis kompleta kiam ĝi estis malfermita: ĝi estas malfermita nur por legado.
+# Ĉiu kialo «folder-reading-…» estas plena frazo; pluraj povas sekvi unu la alian.
+folder-reading-title = Ĉi tiu verko estas malfermita nur por legado: ĝia dosierujo ne estis kompleta
+folder-reading-title-whole = La dosierujo de ĉi tiu verko denove estas kompleta
+folder-reading-not-downloaded = Dosieroj, kiuj estas en la nubo, ne en ĉi tiu komputilo: { $count }.
+folder-reading-saving-elsewhere = “{ $name }” konservis ĉi tiun verkon, kaj ĝia konservado ne alvenis tuta.
+folder-reading-saving-elsewhere-unnamed = Alia komputilo konservis ĉi tiun verkon, kaj ĝia konservado ne alvenis tuta.
+folder-reading-differs = Dosieroj, kiuj ne estas tiuj skribitaj de la lasta konservado: { $differ } el { $total } ({ $names }).
+folder-reading-unnamed = Dosieroj en la dosierujo, kiujn la verko ne nomas: { $count } ({ $names }).
+folder-reading-sync-marks = Kopioj faritaj de sinkroniga servo de dosieroj, kiujn du komputiloj skribis: { $count } ({ $names }).
+folder-reading-interrupted-here = La lasta konservado farita de ĉi tiu komputilo ne finiĝis.
+folder-reading-unreadable = Kelkaj el ĝiaj dosieroj ne povis esti legitaj.
+folder-reading-closing = Dume nenio estas konservata en la dosierujo, kaj tio, kion vi tajpas, estas gardata en sava kopio. Se sinkroniga servo ankoraŭ laboras, lasu ĝin fini: ĉi tiu avizo ŝanĝiĝas, kiam la dosierujo estas kompleta.
+folder-reading-closing-whole = Malfermu ĝin denove por skribi en ĝi.
+folder-reading-open-for-writing = Malfermi por skribado
+folder-reading-open-as-it-is = Malfermi por skribado tia, kia ĝi estas
+folder-reading-trust = Neniam kontroli ĉi tiun dosierujon
+folder-reading-trust-hint = Por verko, kiun vi tenas sub versikontrolo, kiu ŝanĝas siajn dosierojn intence. Ĉi tiu dosierujo tiam ĉiam malfermiĝas por skribado. Agordoj, sub Sinkronigo, nuligas tion.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Ankaŭ malfermita sur “{ $name }” ekde { $time }
+sync-open-elsewhere-title-undated = Ankaŭ malfermita sur “{ $name }”
+sync-open-elsewhere-description = Konservi sur ambaŭ komputiloj kreas du versiojn de ĉi tiu verko. Fermu ĝin sur unu el ili, antaŭ ol vi daŭrigas skribi.
+sync-left-open-title = Restis malfermita sur “{ $name }” (laste vidita { $time })
+sync-left-open-title-undated = Restis malfermita sur “{ $name }”
+sync-left-open-description = Se tiu komputilo estas malŝaltita aŭ la verko estas fermita tie, vi povas ignori tion.
+# { $name } is a file name.
+sync-sibling-title = Sinkroniga servo konservis alian version de ĉi tiu verko: “{ $name }”
+sync-sibling-description = Du komputiloj konservis ĉi tiun verkon, kaj ambaŭ versioj restis. Malfermu la alian por legi ĝin apud ĉi tiu, aŭ movu ĝin al viaj sekurkopioj.
+sync-sibling-description-own = Du komputiloj konservis ĉi tiun verkon, kaj ambaŭ versioj restis. Ĉi tiu enhavas tion, kio estis konservita sur ĉi tiu komputilo. Malfermu ĝin por legi ĝin apud la verko, aŭ movu ĝin al viaj sekurkopioj.
+sync-sibling-open = Malfermi ĝin
+sync-sibling-move = Movi ĝin al miaj sekurkopioj
+sync-sibling-leave = Lasi ĝin
+sync-sibling-moved = La alia versio nun estas en viaj sekurkopioj: { $path }
+sync-sibling-failed = La alia versio ne povis esti kopiita, do ĝi restis kie ĝi estas: { $error }
+sync-renamed-title = Ĉi tiu verko eble estis renomita al “{ $name }”
+sync-renamed-description = Dosiero kun la sama verko troviĝas en la sama dosierujo.
+sync-renamed-open = Malfermi tiun
+sync-caught-up = Ĉi tiu verko ŝanĝiĝis sur la disko kaj estis reŝargita.
+settings-page-sync = Sinkronigo
+settings-desc-sync = Kio okazas, kiam verko estas gardata en dosierujo komuna inter viaj komputiloj.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, nubo, cloud, du komputiloj, konflikto, konflikta kopio, malfermita aliloke, sinkronigo, kunhavigo
+settings-group-sync = Labori sur du komputiloj
+settings-sync-announce = Diri al miaj aliaj komputiloj, ke verko estas malfermita ĉi tie
+settings-sync-announce-hint = Dum verko estas malfermita, eta dosiero apud ĝi tion diras. Alia komputilo, kiu malfermas la saman verkon per sinkroniga servo, montras avizon. La dosiero estas forigita, kiam vi fermas la verkon.
+settings-sync-device-label = Nomo de ĉi tiu komputilo
+settings-sync-device-label-hint = La nomo, kiun viaj aliaj komputiloj montras en tiu avizo. Lasu malplena por uzi la propran nomon de la komputilo.
+settings-sync-catch-up = Reŝargi verkon, kiu ŝanĝiĝis sur la disko
+settings-sync-catch-up-hint = Kiam la malfermita verko ŝanĝiĝis sur la disko kaj nenio ĉi tie estas nekonservita, ĝi estas remalfermita sen demando. Se vi havas nekonservitajn ŝanĝojn, oni ĉiam demandas vin.
+settings-sync-hint = Kion ajn vi elektas ĉi tie, konservado neniam anstataŭigas verkon, kiu ŝanĝiĝis sur la disko: la konservado paŭziĝas kaj oni demandas vin.
+settings-sync-trusted = Dosierujoj neniam kontrolataj
+settings-sync-trusted-hint = Verkoj konservitaj kiel dosierujo, kiujn vi elektis malfermi por skribado, kia ajn estas ilia stato.
+settings-sync-trusted-clear = Kontroli ilin denove

@@ -256,6 +256,16 @@ pub const DISTRACTION_FREE_GO_TO_KEY: &str = "editor.distraction_free.go_to";
 pub const DISTRACTION_FREE_GO_TO_DEFAULT: bool = true;
 /// When on, autosave to disk (and hide the manual Save / Ctrl+S affordances).
 pub const AUTOSAVE_KEY: &str = "editor.autosave";
+/// Whether a project that changed on disk while nothing was unsaved is reopened
+/// without asking. See its `SettingSpec`.
+pub const SYNC_CATCH_UP_KEY: &str = "sync.catch_up_when_clean";
+pub const SYNC_CATCH_UP_DEFAULT: bool = false;
+/// Whether an open project says so in a small file beside itself. See its
+/// `SettingSpec`.
+pub const SYNC_ANNOUNCE_KEY: &str = "sync.announce_presence";
+pub const SYNC_ANNOUNCE_DEFAULT: bool = true;
+/// The name this computer is shown under on the others. See its `SettingSpec`.
+pub const SYNC_DEVICE_LABEL_KEY: &str = "sync.device_label";
 /// The master spell-check switch (default **on**) — the title-bar toggle, View ▸ Check
 /// spelling, F7, and Settings ▸ Spelling all drive this one key.
 ///
@@ -1030,6 +1040,33 @@ pub static SETTINGS: &[SettingSpec] = &[
         default: || val(false),
         check: check::<bool>,
         doc: "Autosave to disk, hiding the manual Save / Ctrl+S affordances.",
+    },
+    SettingSpec {
+        key: crate::SYNC_ANNOUNCE_KEY,
+        ty: "bool",
+        default: || val(crate::SYNC_ANNOUNCE_DEFAULT),
+        check: check::<bool>,
+        doc: "While a project is open, keep a small file beside it \
+              (`Name.skrib.<device>.presence`) saying so, for another computer that \
+              opens the same project through a sync service. Off: none is written, \
+              and the ones of other computers are still read.",
+    },
+    SettingSpec {
+        key: crate::SYNC_DEVICE_LABEL_KEY,
+        ty: "string",
+        default: || val(""),
+        check: check::<String>,
+        doc: "The name this computer is shown under on the others (\"Also open on \
+              «Atelier»\"). Empty uses the computer's network name.",
+    },
+    SettingSpec {
+        key: crate::SYNC_CATCH_UP_KEY,
+        ty: "bool",
+        default: || val(crate::SYNC_CATCH_UP_DEFAULT),
+        check: check::<bool>,
+        doc: "When the open project changed on disk and nothing here is unsaved, \
+              reopen it from disk without asking. With unsaved changes the writer is \
+              always asked.",
     },
     SettingSpec {
         key: crate::SPELLCHECK_ENABLED_KEY,

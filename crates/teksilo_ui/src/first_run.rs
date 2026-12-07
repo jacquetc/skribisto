@@ -58,7 +58,12 @@ pub const MARKER: &str = "first_run";
 /// them and nothing good would come of the round trip. (On Linux they live in
 /// `XDG_RUNTIME_DIR` and are not under the data dir at all; on macOS and Windows
 /// they are, which is exactly why this list is not empty.)
-const DATA_DIR_SKIP: &[&str] = &["run"];
+///
+/// `sync/` holds this installation's device id (`sync::device`) and what it
+/// remembers of sync copies. Two installations on one computer are two devices,
+/// each announcing its own open projects: a copied id would make each take the
+/// other's presence file for its own, and remove it.
+const DATA_DIR_SKIP: &[&str] = &["run", "sync"];
 
 /// What an import moved, for the message shown afterwards.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

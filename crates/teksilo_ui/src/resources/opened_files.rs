@@ -572,9 +572,7 @@ fn staged_copy(source: &Path, target: &Path) -> std::io::Result<tempfile::NamedT
         .parent()
         .ok_or_else(|| std::io::Error::other("no folder for the file"))?;
     std::fs::create_dir_all(folder)?;
-    let tmp = tempfile::Builder::new()
-        .prefix(".replacing")
-        .tempfile_in(folder)?;
+    let tmp = skrib_format::temp_file_in(folder)?;
     std::fs::copy(source, tmp.path())?;
     Ok(tmp)
 }

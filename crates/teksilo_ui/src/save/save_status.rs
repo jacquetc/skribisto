@@ -11,8 +11,13 @@
 //! and a toast that often is noise. Failures *are* toasts (a save that didn't
 //! happen is not a quiet fact), so the indicator has no failure state.
 //!
+//! It does have a **paused** one: saving stopped because the work changed on
+//! disk, until the writer answers the banner. That is a lasting state, not an
+//! event, and a glyph still showing "unsaved, click to save" through it would
+//! offer a click that cannot save.
+//!
 //! Pure, like its siblings `can_save` and `unsaved_decision`: the whole decision
-//! table is a function of four booleans, unit-tested below.
+//! table is a function of five booleans, unit-tested below.
 
 use std::time::{Duration, Instant};
 
@@ -29,6 +34,9 @@ pub enum SaveStatus {
     Saving,
     /// Everything is on disk.
     Saved,
+    /// Saving is stopped until the writer answers: the work changed on disk
+    /// (`SaveStateViewModel::held`).
+    Paused,
 }
 
 /// The indicator's state.
@@ -36,12 +44,24 @@ pub enum SaveStatus {
 /// `unsaved` is `App`'s derived flag (`dirty_seq > saved_seq`, so it stays true
 /// while a save that predates the latest edits is in flight — see `save_queue`).
 /// `saving` is [`SpinnerGate::visible`], not the raw "an op is running".
-pub fn save_status(has_work: bool, backup_mode: bool, saving: bool, unsaved: bool) -> SaveStatus {
+///
+/// `held` is whether saving is stopped until the writer answers. A write in
+/// flight still outranks it: that is the save carrying the writer's answer.
+pub fn save_status(
+    has_work: bool,
+    backup_mode: bool,
+    saving: bool,
+    unsaved: bool,
+    held: bool,
+) -> SaveStatus {
     if !has_work || backup_mode {
         return SaveStatus::Hidden;
     }
     if saving {
         return SaveStatus::Saving;
+    }
+    if held {
+        return SaveStatus::Paused;
     }
     if unsaved {
         return SaveStatus::Unsaved;
@@ -151,9 +171,18 @@ mod tests {
     fn no_project_and_backup_mode_show_nothing() {
         // A backup file is read-only: `save_to_disk` is inert there, so an
         // indicator offering to save it would be a lie. The banner owns that story.
-        assert_eq!(save_status(false, false, false, true), SaveStatus::Hidden);
-        assert_eq!(save_status(true, true, false, true), SaveStatus::Hidden);
-        assert_eq!(save_status(true, true, true, false), SaveStatus::Hidden);
+        assert_eq!(
+            save_status(false, false, false, true, false),
+            SaveStatus::Hidden
+        );
+        assert_eq!(
+            save_status(true, true, false, true, false),
+            SaveStatus::Hidden
+        );
+        assert_eq!(
+            save_status(true, true, true, false, true),
+            SaveStatus::Hidden
+        );
     }
 
     #[test]
@@ -161,13 +190,39 @@ mod tests {
         // `unsaved` stays true while a save is in flight (it only clears when the
         // write that covers those edits lands), so "saving" must win or the
         // indicator would never show progress at all.
-        assert_eq!(save_status(true, false, true, true), SaveStatus::Saving);
+        assert_eq!(
+            save_status(true, false, true, true, false),
+            SaveStatus::Saving
+        );
     }
 
     #[test]
     fn dirty_and_clean() {
-        assert_eq!(save_status(true, false, false, true), SaveStatus::Unsaved);
-        assert_eq!(save_status(true, false, false, false), SaveStatus::Saved);
+        assert_eq!(
+            save_status(true, false, false, true, false),
+            SaveStatus::Unsaved
+        );
+        assert_eq!(
+            save_status(true, false, false, false, false),
+            SaveStatus::Saved
+        );
+    }
+
+    #[test]
+    fn a_stopped_save_is_its_own_face_and_offers_no_click() {
+        // Unsaved or not: the glyph says saving is stopped, and the answers are
+        // on the banner, not behind a click that could not save.
+        for unsaved in [true, false] {
+            let status = save_status(true, false, false, unsaved, true);
+            assert_eq!(status, SaveStatus::Paused);
+            assert!(!save_clickable(status, false));
+            assert!(!save_clickable(status, true));
+        }
+        // The save carrying the writer's answer shows as a save.
+        assert_eq!(
+            save_status(true, false, true, true, true),
+            SaveStatus::Saving
+        );
     }
 
     #[test]

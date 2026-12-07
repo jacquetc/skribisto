@@ -53,7 +53,8 @@ fn a_loaded_project_keeps_the_dates_of_its_file_and_an_empty_date_stays_empty() 
             &SaveWorkDto {
                 work_id: work,
                 file_name: dir.to_string_lossy().to_string(),
-                overwrite: true,
+                replace: String::new(),
+                without_history: false,
                 media_root: String::new(),
             },
         )

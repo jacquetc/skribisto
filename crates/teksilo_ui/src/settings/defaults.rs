@@ -243,6 +243,16 @@ pub(crate) fn reset_targets(vm: &SettingsViewModel) -> Vec<ResetTarget> {
         ),
         flag(crate::AUTOSAVE_KEY, vm.autosave(), false),
         flag(
+            crate::SYNC_ANNOUNCE_KEY,
+            vm.sync_announce_presence(),
+            crate::SYNC_ANNOUNCE_DEFAULT,
+        ),
+        flag(
+            crate::SYNC_CATCH_UP_KEY,
+            vm.sync_catch_up_when_clean(),
+            crate::SYNC_CATCH_UP_DEFAULT,
+        ),
+        flag(
             crate::SPELLCHECK_ENABLED_KEY,
             vm.spellcheck_enabled(),
             crate::SPELLCHECK_ENABLED_DEFAULT,

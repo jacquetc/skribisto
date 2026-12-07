@@ -4538,6 +4538,7 @@ help-topic-import-documents = Importer des documents
 help-topic-import-projects = Importer un projet entier
 help-topic-import-scrivener = Venir de Scrivener
 help-topic-backups-and-versions = Copies de secours et versions
+help-topic-two-computers = Travailler sur deux ordinateurs
 help-topic-report-translation-errors = Signaler une erreur de traduction
 
 command-palette-placeholder = Saisissez une commande
@@ -5102,3 +5103,113 @@ translation-report-text-copied = Signalement copié
 translation-report-link-copied = Lien copié
 translation-report-copy-failed = Le presse-papiers ne l’a pas accepté.
 translation-report-dev-catalogue = Cette version surveille les modifications de { $locale }, mais la recherche montre le catalogue avec lequel elle a été compilée.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Cette œuvre a changé sur le disque depuis que vous l’avez ouverte ici
+disk-changed-description = L’enregistrement est suspendu pour ne pas remplacer l’autre version. Elle vient peut-être d’un autre ordinateur, par un service de synchronisation. En attendant, vos modifications sont conservées dans une copie de sauvetage.
+disk-changed-keep-mine = Garder ma version
+disk-changed-save-copy = Enregistrer la mienne comme copie…
+disk-changed-set-aside = La version qui était sur le disque est conservée dans { $path }
+disk-changed-set-aside-failed = La version sur le disque n’a pas pu être mise de côté, rien n’a donc été remplacé : { $error }
+disk-missing-title = Le fichier de cette œuvre n’est plus là où il était
+disk-missing-description = Il a peut-être été déplacé ou renommé, ici ou sur un autre ordinateur. L’enregistrement est suspendu jusqu’à ce que vous disiez où va votre version.
+disk-missing-save-here = L’enregistrer ici de nouveau
+disk-not-downloaded-title = Le fichier de cette œuvre est dans le nuage, pas sur cet ordinateur
+disk-not-downloaded-description = Rendez-le disponible hors ligne dans votre service de synchronisation, puis réessayez. L’enregistrement est suspendu en attendant.
+disk-unreadable-title = Le fichier de cette œuvre est illisible
+disk-unreadable-description = L’enregistrement est suspendu pour ne pas remplacer un fichier que personne n’a pu vérifier. Réessayez, ou conservez votre version ailleurs.
+disk-try-again = Réessayer
+save-rescue-failed = Vos modifications n’ont pas pu être mises en sécurité dans { $folder }. Utilisez « Enregistrer sous » pour les conserver ailleurs.
+disk-history-title = L’historique des versions de cette œuvre est illisible
+disk-history-description = L’enregistrement est en pause, car enregistrer maintenant réécrirait l’œuvre sans ses versions antérieures. Réessayez, ou enregistrez sans elles : ce qui est illisible est d’abord conservé à côté de vos sauvegardes.
+disk-history-save-without = Enregistrer sans l’historique
+disk-history-set-aside = L’historique illisible est conservé dans { $path }
+save-as-target-changed = Rien n’a été enregistré : le fichier { $path } a changé après que vous l’avez choisi. Utilisez de nouveau Enregistrer sous.
+save-as-folder-holds-files = Rien n’a été enregistré : le dossier { $path } contient déjà des fichiers. Une œuvre en dossier s’enregistre dans un dossier nouveau ou vide.
+backups-row-set-aside = Version mise de côté · { $detail }
+backups-row-rescue = Copie de secours de modifications non enregistrées · { $detail }
+backup-choice-heading-set-aside = Vous avez ouvert une version mise de côté
+backup-choice-subtitle-set-aside = Elle se trouvait sur le disque à la place de votre œuvre le { $date }, quand vous avez gardé votre propre version.
+backup-choice-heading-rescue = Vous avez ouvert une copie de secours
+backup-choice-subtitle-rescue = Elle contient vos modifications telles qu’elles étaient le { $date }, quand elles n’ont pas pu être enregistrées dans l’œuvre.
+backup-banner-title-set-aside = Version mise de côté : les modifications ne peuvent pas être enregistrées ici
+backup-banner-title-rescue = Copie de secours : les modifications ne peuvent pas être enregistrées ici
+backup-banner-description-kept = Utilisez Enregistrer sous pour la garder dans un fichier à part, ou Restaurer pour remplacer l’œuvre par cette copie.
+backup-restore-target-changed = Rien n’a été restauré : l’œuvre a changé sur le disque pendant la préparation de la restauration. Rouvrez-la pour voir ce qui s’y trouve maintenant.
+disk-changed-use-disk = Utiliser la version sur le disque
+disk-changed-compare = Ouvrir l’autre version
+disk-rescue-failed-description = Vos modifications n’ont pas pu être mises à l’abri dans { $folder } : elles ne sont que dans cette fenêtre. Enregistrez-les comme copie maintenant.
+disk-reopen-other-windows = Cette œuvre est ouverte dans d’autres fenêtres. Fermez-les, puis choisissez à nouveau.
+disk-reopen-flush-failed = Une partie de votre texte n’a pas pu être transmise, donc rien n’a été fermé. Votre version est toujours ouverte ici.
+disk-reopen-unopenable = La version sur le disque ne peut pas être ouverte, la vôtre reste donc ouverte ici : { $error }
+rescue-notice-title = Des modifications faites ici le { $date } n’ont pas été enregistrées dans cette œuvre
+rescue-notice-body = L’œuvre avait changé sur le disque : elles ont été gardées dans une copie de secours au lieu de la remplacer. La liste des sauvegardes la montre aussi.
+rescue-notice-open = Ouvrir la copie de secours
+statusbar-save-paused = L’enregistrement est en pause : cette œuvre a changé sur le disque. L’avis en haut de la fenêtre propose les réponses
+disk-reopen-save-running = Un enregistrement de cette œuvre est encore en cours. Choisissez à nouveau quand il sera terminé.
+
+# Une œuvre conservée en dossier (de nombreux fichiers, qu’un service de synchronisation transporte un par un).
+# { $differ } et { $total } sont des nombres de fichiers ; { $names } liste quelques chemins de fichiers.
+disk-folder-changed-title = Des fichiers de cette œuvre ont changé sur le disque depuis que vous l’avez ouverte ici
+disk-folder-changed-description = Fichiers qui ne sont plus ceux que cette session a lus ou écrits : { $differ } sur { $total } ({ $names }).
+disk-folder-partly-written = Le dernier enregistrement s’est arrêté en cours de route, si bien que le dossier contient maintenant un mélange des deux versions.
+disk-folder-sync-marks = Un service de synchronisation a laissé dans le dossier des copies à lui, ce qui signifie que deux ordinateurs y ont écrit.
+disk-folder-changed-closing = L’enregistrement est suspendu pour que rien ne soit remplacé. En attendant, vos modifications sont conservées dans une copie de secours. Enregistrez votre version comme fichier unique pour tout garder.
+disk-folder-save-single = Enregistrer la mienne comme fichier unique…
+disk-folder-not-downloaded-description = Fichiers de cette œuvre qui sont dans le nuage, pas sur cet ordinateur : { $count }. Rendez le dossier disponible hors ligne dans votre service de synchronisation, puis réessayez. L’enregistrement est suspendu en attendant.
+
+# Une œuvre conservée en dossier qui n’était pas complet à l’ouverture : elle est ouverte en lecture.
+# Chaque raison « folder-reading-… » est une phrase complète ; plusieurs peuvent se suivre.
+folder-reading-title = Cette œuvre est ouverte en lecture : son dossier n’était pas complet
+folder-reading-title-whole = Le dossier de cette œuvre est de nouveau complet
+folder-reading-not-downloaded = Fichiers qui sont dans le nuage, pas sur cet ordinateur : { $count }.
+folder-reading-saving-elsewhere = « { $name } » enregistrait cette œuvre, et son enregistrement n’est pas arrivé en entier.
+folder-reading-saving-elsewhere-unnamed = Un autre ordinateur enregistrait cette œuvre, et son enregistrement n’est pas arrivé en entier.
+folder-reading-differs = Fichiers qui ne sont pas ceux qu’a écrits le dernier enregistrement : { $differ } sur { $total } ({ $names }).
+folder-reading-unnamed = Fichiers du dossier que l’œuvre ne nomme pas : { $count } ({ $names }).
+folder-reading-sync-marks = Copies faites par un service de synchronisation de fichiers que deux ordinateurs ont écrits : { $count } ({ $names }).
+folder-reading-interrupted-here = Le dernier enregistrement fait depuis cet ordinateur ne s’est pas terminé.
+folder-reading-unreadable = Certains de ses fichiers n’ont pas pu être lus.
+folder-reading-closing = Rien n’est enregistré dans le dossier en attendant, et ce que vous tapez est conservé dans une copie de secours. Si un service de synchronisation travaille encore, laissez-le finir : cet avis change quand le dossier est complet.
+folder-reading-closing-whole = Rouvrez-la pour y écrire.
+folder-reading-open-for-writing = Ouvrir en écriture
+folder-reading-open-as-it-is = Ouvrir en écriture tel quel
+folder-reading-trust = Ne jamais vérifier ce dossier
+folder-reading-trust-hint = Pour une œuvre que vous gardez sous gestion de versions, qui modifie ses fichiers exprès. Ce dossier s’ouvre alors toujours en écriture. Vous pouvez revenir sur ce choix dans Paramètres, sous Synchronisation.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Également ouverte sur « { $name } » depuis { $time }
+sync-open-elsewhere-title-undated = Également ouverte sur « { $name } »
+sync-open-elsewhere-description = Enregistrer sur les deux ordinateurs crée deux versions de cette œuvre. Fermez-la sur l’un des deux avant de continuer à écrire.
+sync-left-open-title = Restée ouverte sur « { $name } » (vue pour la dernière fois { $time })
+sync-left-open-title-undated = Restée ouverte sur « { $name } »
+sync-left-open-description = Si cet ordinateur est éteint ou si l’œuvre y est fermée, vous pouvez ignorer cet avis.
+# { $name } is a file name.
+sync-sibling-title = Un service de synchronisation a gardé une autre version de cette œuvre : « { $name } »
+sync-sibling-description = Deux ordinateurs ont enregistré cette œuvre, et les deux versions ont été gardées. Ouvrez l’autre pour la lire à côté de celle-ci, ou déplacez-la dans vos sauvegardes.
+sync-sibling-description-own = Deux ordinateurs ont enregistré cette œuvre, et les deux versions ont été gardées. Celle-ci contient ce qui a été enregistré sur cet ordinateur. Ouvrez-la pour la lire à côté de l’œuvre, ou déplacez-la dans vos sauvegardes.
+sync-sibling-open = L’ouvrir
+sync-sibling-move = La déplacer dans mes sauvegardes
+sync-sibling-leave = La laisser
+sync-sibling-moved = L’autre version est maintenant dans vos sauvegardes : { $path }
+sync-sibling-failed = L’autre version n’a pas pu être copiée, elle est donc restée où elle est : { $error }
+sync-renamed-title = Cette œuvre a peut-être été renommée en « { $name } »
+sync-renamed-description = Un fichier contenant la même œuvre se trouve dans le même dossier.
+sync-renamed-open = Ouvrir celui-là
+sync-caught-up = Cette œuvre a changé sur le disque et a été rechargée.
+settings-page-sync = Synchronisation
+settings-desc-sync = Ce qui se passe quand une œuvre est gardée dans un dossier partagé entre vos ordinateurs.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, nuage, cloud, deux ordinateurs, conflit, copie en conflit, ouverte ailleurs
+settings-group-sync = Travailler sur deux ordinateurs
+settings-sync-announce = Dire à mes autres ordinateurs qu’une œuvre est ouverte ici
+settings-sync-announce-hint = Tant qu’une œuvre est ouverte, un petit fichier à côté d’elle le dit. Un autre ordinateur qui ouvre la même œuvre par un service de synchronisation affiche un avis. Le fichier est supprimé quand vous fermez l’œuvre.
+settings-sync-device-label = Nom de cet ordinateur
+settings-sync-device-label-hint = Le nom que vos autres ordinateurs affichent dans cet avis. Laissez vide pour utiliser le nom de l’ordinateur.
+settings-sync-catch-up = Recharger une œuvre qui a changé sur le disque
+settings-sync-catch-up-hint = Quand l’œuvre ouverte a changé sur le disque et que rien ici n’est à enregistrer, la rouvrir sans demander. Si vous avez des modifications non enregistrées, la question vous est toujours posée.
+settings-sync-hint = Quel que soit votre choix ici, un enregistrement ne remplace jamais une œuvre qui a changé sur le disque : l’enregistrement se met en pause et la question vous est posée.
+settings-sync-trusted = Dossiers jamais vérifiés
+settings-sync-trusted-hint = Œuvres conservées en dossier que vous avez choisi d’ouvrir en écriture, quel que soit leur état.
+settings-sync-trusted-clear = Les vérifier de nouveau

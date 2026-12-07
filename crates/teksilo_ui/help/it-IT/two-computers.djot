@@ -1,0 +1,114 @@
+Puoi tenere un progetto in una cartella che un servizio di sincronizzazione, come Nextcloud,
+Dropbox o Syncthing, copia tra due computer. Skribisto non copia nulla tra i computer da solo.
+Si assicura però che una versione che non conosce non venga sostituita, e ti avvisa quando
+esistono due versioni.
+
+## L'abitudine che evita i guai
+
+- Chiudi il progetto su un computer prima di aprirlo sull'altro.
+- Lascia che il servizio di sincronizzazione finisca prima di aprire il progetto e prima di
+  spegnere il computer.
+
+Tutto il resto vale per i giorni in cui questo non è successo.
+
+## Un file è più sicuro di una cartella
+
+Un progetto viene salvato come un unico file oppure come una cartella con molti file. Per una
+cartella sincronizzata, il file singolo è la scelta migliore: un servizio di sincronizzazione lo
+trasporta intero, quindi l'altro computer ha o la versione vecchia o quella nuova.
+
+Un progetto tenuto come cartella arriva file dopo file e può essere trovato a metà strada.
+Skribisto gestisce anche questo caso (vedi *Un progetto tenuto come cartella* più sotto), ma c'è
+più che può andare storto.
+
+Per trasformare un progetto in un file singolo, scegli *Progetto ▸ Salva come singolo file…*.
+
+## Quando il progetto è aperto sull'altro computer
+
+Finché un progetto è aperto, un piccolo file accanto ad esso lo segnala. Se apri lo stesso
+progetto su un secondo computer, in alto nella finestra compare un avviso: *Aperta anche su*
+seguito dal nome dell'altro computer.
+
+Se salvi su entrambi i computer, si creano due versioni. Chiudi il progetto su uno dei due prima di
+continuare a scrivere.
+
+Se l'avviso comincia con *È rimasta aperta su*, l'altro computer è andato in sospensione o è
+stato spento senza chiudere il progetto. Puoi ignorare l'avviso.
+
+Il nome che i tuoi computer si mostrano a vicenda, e se dicono qualcosa o no, si impostano in
+*Impostazioni ▸ Backup e sincronizzazione ▸ Sincronizzazione*.
+
+## Quando il progetto è cambiato sul disco
+
+Prima di ogni salvataggio, Skribisto controlla che il progetto sul disco sia ancora quello che ha
+aperto o salvato per ultimo. Se non lo è, è arrivata la versione di un altro computer. Non viene
+scritto nulla, il salvataggio è sospeso e in alto nella finestra resta un avviso finché non
+rispondi. Per un progetto salvato come un solo file, le risposte sono:
+
+- *Tieni la mia versione* salva ciò che hai qui. La versione che era sul disco viene prima copiata
+  nei tuoi backup, quindi non si perde nulla.
+- *Usa la versione sul disco* riapre il progetto com'è sul disco. Ciò che avevi scritto qui viene
+  prima messo in una copia di soccorso.
+- *Apri l'altra versione* apre la versione sul disco in una finestra a parte, così puoi leggerle
+  una accanto all'altra prima di decidere.
+- *Salva la mia come copia…* salva ciò che hai qui con un altro nome e lascia il progetto sul disco
+  così com'è.
+
+Finché il salvataggio è sospeso, ciò che scrivi viene conservato in una *copia di soccorso* ogni
+pochi minuti. Le copie di soccorso e le versioni messe da parte si trovano in
+*Progetto ▸ Backup…*, ognuna indicata per ciò che è.
+
+Skribisto controlla il progetto anche tra un salvataggio e l'altro, quindi l'avviso di solito
+compare prima che tu abbia scritto qualcosa. Per far riaprire il progetto da solo quando è cambiato
+sul disco e non hai nulla di non salvato, attiva *Ricarica un'opera cambiata sul disco* in
+*Impostazioni ▸ Backup e sincronizzazione ▸ Sincronizzazione*.
+
+## Quando il servizio di sincronizzazione ha tenuto due versioni
+
+Quando due computer hanno salvato lo stesso progetto, la maggior parte dei servizi di
+sincronizzazione tiene entrambe le versioni e dà a una di esse un nome più lungo, come
+*Novel (conflicted copy 2026-12-07).skrib*. Skribisto trova un file così accanto al tuo progetto e
+te lo dice con un avviso:
+
+- *Aprila* apre quella versione in una finestra a parte, da leggere accanto alla tua.
+- *Spostala nei miei backup* la toglie dalla cartella sincronizzata e la conserva con i tuoi
+  backup.
+- *Lasciala* chiude l'avviso. Il file resta dov'è.
+
+Skribisto non unisce mai due versioni. Per portare del testo da una all'altra, apri entrambe e
+copia ciò che ti serve.
+
+## Quando il file è nel cloud, non su questo computer
+
+Alcuni servizi di sincronizzazione tengono un file online e sul tuo computer ne mostrano solo il
+nome finché non lo apri. Skribisto non può controllare un file così, quindi il salvataggio è
+sospeso. Chiedi al tuo servizio di sincronizzazione di rendere disponibile offline la cartella del
+progetto, poi scegli *Riprova*.
+
+## Un progetto tenuto come cartella
+
+Quando un progetto è una cartella con molti file, ogni salvataggio finisce scrivendo un elenco di
+ciò che la cartella deve contenere. Una cartella che non corrisponde al proprio elenco non è
+completa: il salvataggio di un altro computer sta ancora arrivando, alcuni file sono ancora nel
+cloud, oppure il servizio di sincronizzazione ha fatto copie di file scritti da due computer.
+
+Una cartella non completa si apre *in sola lettura*. L'avviso in alto nella finestra ne spiega il
+motivo e indica i file. Nulla di ciò che scrivi viene salvato nella cartella; viene conservato in
+una copia di soccorso.
+
+- Se un servizio di sincronizzazione sta ancora lavorando, aspetta. L'avviso cambia quando la
+  cartella è completa, e *Apri in scrittura* apre allora il progetto normalmente.
+- *Salva la mia come file singolo…* salva ciò che è aperto qui come un solo file, in un altro
+  posto.
+- *Apri in scrittura così com'è* apre la cartella come la trovi. Usalo quando sai che non
+  arriveranno altri file, per esempio dopo che l'altro computer si è bloccato nel mezzo di un
+  salvataggio.
+- *Non controllare mai questa cartella* serve per una cartella che tieni sotto controllo di
+  versione, che modifica i suoi file di proposito. Per far controllare di nuovo queste cartelle,
+  usa *Controllale di nuovo* in *Impostazioni ▸ Backup e sincronizzazione ▸ Sincronizzazione*.
+
+Se dei file cambiano nella cartella mentre il progetto è aperto in scrittura, il salvataggio viene
+sospeso come per un file singolo. Una cartella non ha un'unica versione da sostituire, quindi le
+risposte sono *Salva la mia come file singolo…* e *Usa la versione sul disco*.
+
+Vedi anche [Backup e versioni](:help-backups-and-versions).

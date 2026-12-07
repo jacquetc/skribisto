@@ -48,6 +48,21 @@ Depuis cette fenêtre :
 votre projet actuel de côté comme copie de secours, pour vous permettre de le récupérer si
 nécessaire.
 
+### Copies de sauvetage et versions mises de côté
+
+La liste des copies de secours peut contenir deux autres sortes de copies. Toutes deux viennent
+d’un projet qui a changé sur le disque pendant qu’il était ouvert, le plus souvent parce qu’un
+service de synchronisation a apporté la version d’un autre ordinateur (voir
+[Travailler sur deux ordinateurs](:help-two-computers)).
+
+- Une *copie de secours de modifications non enregistrées* contient ce que vous aviez tapé quand
+  l’enregistrement a été suspendu.
+- Une *version mise de côté* est la version qui était sur le disque quand vous avez choisi de
+  garder la vôtre.
+
+Elles s’ouvrent comme n’importe quelle copie de secours, et vous pouvez enregistrer l’une ou
+l’autre comme projet à part.
+
 ## Historique des versions
 
 L’historique des versions suit une scène, une note ou un synopsis à la fois. Il vient de deux

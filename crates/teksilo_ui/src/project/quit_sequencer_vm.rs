@@ -108,13 +108,14 @@ use frontend::commands::work_management_commands;
 use frontend::work_management::CloseWorkDto;
 use frontend::{AppContext, Event};
 use teksilo::prelude::*;
-use teksilo::widgets::{MessageBox, MessageBoxButton, MessageBoxButtons, StandardButton};
+use teksilo::widgets::{MessageBox, MessageBoxButton, MessageBoxButtons, StandardButton, Toast};
 
 use crate::app::PendingExit;
 use crate::project::save_failed_question::{Leaving, SaveFailedAnswer, ask_after_failed_save};
 use crate::project::{UnsavedDecision, unsaved_decision};
 use crate::sessions::{WorkRegistry, WorkSession};
 use crate::shared::project_import::ProjectImportJob;
+use crate::toast_scope::ToastWorkExt;
 
 /// What the sequencer does with one Work — the pure half, so the ordering and
 /// cancellation rules are unit-testable without a widget tree.
@@ -271,7 +272,30 @@ impl QuitSequencer {
                 // A buffer that cannot be flushed is reported by the flush
                 // itself; what the store holds is still written.
                 session.backup_scheduler.flush_all_windows();
-                if !session.save_state.save_before_exit(EXIT_SAVE_BUDGET) {
+                let started = std::time::Instant::now();
+                // Already stopped: a save would be refused the same way, and the
+                // budget is the rescue copy's.
+                let saved = !session.save_state.is_held()
+                    && session.save_state.save_before_exit(EXIT_SAVE_BUDGET);
+                if !saved {
+                    // Stopped because the project changed on disk: nobody is
+                    // here to ask, so nothing is written over it. The session's
+                    // version goes beside the backups instead, in what is left
+                    // of the budget, and the next open of the project finds the
+                    // other version intact.
+                    if session.save_state.is_held()
+                        && let Some(dir) = crate::backup_paths::rescue_dir()
+                    {
+                        let left = EXIT_SAVE_BUDGET.saturating_sub(started.elapsed());
+                        if session.save_state.rescue_before_exit(&dir, left) {
+                            eprintln!(
+                                "{}: changed on disk; this session's version was kept in {}",
+                                session.single_work.title().get(),
+                                dir.display()
+                            );
+                            return CloseResponse::Close;
+                        }
+                    }
                     eprintln!(
                         "{}: quitting without a chance to ask, and the project could not be saved",
                         session.single_work.title().get()
@@ -520,10 +544,28 @@ impl QuitSequencer {
             return self.advance(ctx);
         };
         let flush_session = session.clone();
-        session.save_state.on_save_completed(event, move || {
+        let landed = session.save_state.on_save_completed(event, move || {
             flush_session.backup_scheduler.flush_all_windows();
             true
         });
+        if let Some(reason) = landed.and_then(|l| l.stopped) {
+            // Nothing was written: the project changed on disk. The quit is not
+            // left waiting on a write that is not coming, and the project is not
+            // closed over it either: the session's version goes into a rescue
+            // copy, and the writer is asked as after a failed save.
+            if session.save_state.rescue_due()
+                && let Some(dir) = crate::backup_paths::rescue_dir()
+            {
+                session.backup_scheduler.flush_all_windows();
+                // A buffer that could not be flushed has said so itself; the
+                // copy is not counted as keeping it (`false`).
+                session.save_state.start_rescue(&dir, false);
+            }
+            session.save_state.note_specific_failure_report(event);
+            let why = crate::save::disk_changed_banner::title_for(&session.save_state, reason)
+                .resolve_now();
+            return self.ask_after_failed_save(ctx, &session, Some(why));
+        }
         if session.save_state.saved_seq().get() >= covers {
             // Text typed while that save was writing is not in it: one more
             // write, unless the flush itself failed (it would again) or this
@@ -586,13 +628,32 @@ impl QuitSequencer {
         self.inner.waiting.borrow_mut().take();
         self.inner.resaves.set(0);
         let me = self.clone();
+        let leaving = session.clone();
         ask_after_failed_save(
             ctx,
             Leaving::Quit,
             Some(session.single_work.title().get()),
             error.as_deref(),
             move |answer, c| match answer {
-                SaveFailedAnswer::LeaveWithoutSaving => me.discard_and_continue(c),
+                SaveFailedAnswer::LeaveWithoutSaving => {
+                    // The copy that keeps this session's text may still be
+                    // writing: leaving now would cut it short. And if it cannot
+                    // be written, the text is in this window only, so the quit
+                    // stops there and says so.
+                    if leaving.save_state.finish_rescue(EXIT_SAVE_BUDGET) == Some(false) {
+                        let folder = leaving.save_state.rescue_failed().get().unwrap_or_default();
+                        let work = leaving.ids.work_id.get();
+                        c.show_toast(
+                            Toast::error(tr!(save_rescue_failed(
+                                folder = folder.display().to_string()
+                            )))
+                            .target_work(work),
+                        );
+                        me.abort();
+                    } else {
+                        me.discard_and_continue(c);
+                    }
+                }
                 SaveFailedAnswer::Stay => me.abort(),
             },
         );

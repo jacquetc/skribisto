@@ -52,7 +52,7 @@ impl Widget for BackupBanner {
         self.backup_context
             .bind_to(ctx.self_id(), ctx.binding_registry(), BindingLevel::Rebuild);
 
-        let Some(_bc) = self.backup_context.get() else {
+        let Some(bc) = self.backup_context.get() else {
             // Not a backup window: no banner, no height.
             self.root_child = None;
             return vec![];
@@ -76,8 +76,21 @@ impl Widget for BackupBanner {
             );
 
         // No `.on_dismiss` ⇒ no close button ⇒ a permanent reminder.
-        let banner = Banner::warning(tr!(backup_banner_title()))
-            .description(tr!(backup_banner_description()))
+        let (title, description) = match bc.origin {
+            crate::backup::CopyOrigin::Backup => {
+                (tr!(backup_banner_title()), tr!(backup_banner_description()))
+            }
+            crate::backup::CopyOrigin::SetAside => (
+                tr!(backup_banner_title_set_aside()),
+                tr!(backup_banner_description_kept()),
+            ),
+            crate::backup::CopyOrigin::Rescue => (
+                tr!(backup_banner_title_rescue()),
+                tr!(backup_banner_description_kept()),
+            ),
+        };
+        let banner = Banner::warning(title)
+            .description(description)
             .action(actions);
 
         let id = ctx.add(banner);
@@ -97,7 +110,7 @@ impl Widget for BackupBanner {
 /// "Save As" from the banner: pick a `.skrib` target and save the current store
 /// (the backup's content + any edits) there, mirroring the File ▸ Save-as-file
 /// menu — the escape hatch for keeping edits made in backup mode.
-fn save_as_from_banner(
+pub(crate) fn save_as_from_banner(
     ctx: &mut EventContext,
     save_as: &SaveAsViewModel,
     single_work: &SingleWork,

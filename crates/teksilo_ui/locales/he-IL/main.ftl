@@ -4451,6 +4451,7 @@ help-topic-import-documents = ייבוא מסמכים
 help-topic-import-projects = העברת פרויקט שלם
 help-topic-import-scrivener = מעבר מ־Scrivener
 help-topic-backups-and-versions = גיבויים וגרסאות
+help-topic-two-computers = עבודה בשני מחשבים
 help-topic-report-translation-errors = דיווח על שגיאות תרגום
 
 command-palette-placeholder = הקלידו פקודה
@@ -5008,3 +5009,113 @@ translation-report-text-copied = הדיווח הועתק
 translation-report-link-copied = הקישור הועתק
 translation-report-copy-failed = לוח העריכה לא קיבל אותו.
 translation-report-dev-catalogue = הגרסה הזו עוקבת אחרי שינויים ב־{ $locale }, אבל החיפוש מציג את הקטלוג שאיתו היא נבנתה.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = היצירה הזאת השתנתה בדיסק מאז שפתחת אותה כאן
+disk-changed-description = השמירה מושהית כדי שהגרסה האחרת לא תוחלף. ייתכן שהגיעה ממחשב אחר דרך שירות סנכרון. בינתיים השינויים שלך נשמרים בעותק הצלה.
+disk-changed-keep-mine = להשאיר את הגרסה שלי
+disk-changed-save-copy = לשמור את שלי כעותק…
+disk-changed-set-aside = הגרסה שהייתה בדיסק נשמרת ב־{ $path }
+disk-changed-set-aside-failed = לא ניתן היה להניח בצד את הגרסה שבדיסק, ולכן דבר לא הוחלף: { $error }
+disk-missing-title = הקובץ של היצירה הזאת כבר לא נמצא במקומו
+disk-missing-description = ייתכן שהועבר או ששמו שונה, כאן או במחשב אחר. השמירה מושהית עד שיצוין לאן הגרסה שלך הולכת.
+disk-missing-save-here = לשמור אותו כאן שוב
+disk-not-downloaded-title = הקובץ של היצירה הזאת נמצא בענן ולא במחשב הזה
+disk-not-downloaded-description = יש להפוך אותו לזמין במצב לא מקוון בשירות הסנכרון ואז לנסות שוב. בינתיים השמירה מושהית.
+disk-unreadable-title = לא ניתן לקרוא את הקובץ של היצירה הזאת
+disk-unreadable-description = השמירה מושהית כדי שלא יוחלף קובץ שאיש לא הצליח לבדוק. אפשר לנסות שוב או לשמור את הגרסה שלך במקום אחר.
+disk-try-again = לנסות שוב
+save-rescue-failed = לא ניתן היה לשמור את השינויים שלך במקום בטוח ב־{ $folder }. אפשר להשתמש ב״שמירה בשם״ כדי לשמור אותם במקום אחר.
+disk-history-title = לא ניתן לקרוא את היסטוריית הגרסאות של היצירה הזאת
+disk-history-description = השמירה מושהית, כי שמירה עכשיו הייתה כותבת מחדש את היצירה בלי הגרסאות הקודמות שלה. אפשר לנסות שוב, או לשמור בלעדיהן: מה שלא ניתן לקרוא נשמר קודם לצד הגיבויים שלך.
+disk-history-save-without = לשמור בלי ההיסטוריה
+disk-history-set-aside = ההיסטוריה שלא ניתן לקרוא נשמרת ב־{ $path }
+save-as-target-changed = לא נשמר דבר: הקובץ ב־{ $path } השתנה אחרי שבחרת בו. אפשר להשתמש שוב ב״שמירה בשם״.
+save-as-folder-holds-files = לא נשמר דבר: התיקייה { $path } כבר מכילה קבצים. יצירה בתיקייה נשמרת בתיקייה חדשה או ריקה.
+backups-row-set-aside = גרסה שהונחה בצד · { $detail }
+backups-row-rescue = עותק הצלה של שינויים שלא נשמרו · { $detail }
+backup-choice-heading-set-aside = פתחתם גרסה שהונחה בצד
+backup-choice-subtitle-set-aside = היא הייתה בדיסק במקום היצירה שלכם ב־{ $date }, כשהשארתם את הגרסה שלכם.
+backup-choice-heading-rescue = פתחתם עותק הצלה
+backup-choice-subtitle-rescue = הוא מכיל את השינויים שלכם כפי שהיו ב־{ $date }, כשלא ניתן היה לשמור אותם ביצירה.
+backup-banner-title-set-aside = גרסה שהונחה בצד: לא ניתן לשמור כאן שינויים
+backup-banner-title-rescue = עותק הצלה: לא ניתן לשמור כאן שינויים
+backup-banner-description-kept = יש להשתמש ב״שמירה בשם״ כדי לשמור אותו כקובץ נפרד, או ב״שחזור״ כדי להחליף את היצירה בעותק הזה.
+backup-restore-target-changed = לא שוחזר דבר: היצירה השתנתה בדיסק בזמן שהשחזור הוכן. כדי לראות מה יש בה עכשיו, יש לפתוח אותה מחדש.
+disk-changed-use-disk = להשתמש בגרסה שבדיסק
+disk-changed-compare = לפתוח את הגרסה האחרת
+disk-rescue-failed-description = לא ניתן היה לשמור את השינויים שלכם במקום בטוח ב־{ $folder }, ולכן הם נמצאים רק בחלון הזה. כדאי לשמור אותם עכשיו כעותק.
+disk-reopen-other-windows = היצירה הזאת פתוחה בחלונות אחרים. יש לסגור אותם ואז לבחור שוב.
+disk-reopen-flush-failed = לא ניתן היה למסור חלק מהטקסט, ולכן דבר לא נסגר. הגרסה שלכם עדיין פתוחה כאן.
+disk-reopen-unopenable = לא ניתן לפתוח את הגרסה שבדיסק, ולכן הגרסה שלכם נשארת פתוחה כאן: { $error }
+rescue-notice-title = שינויים שנעשו כאן ב־{ $date } לא נשמרו ביצירה הזאת
+rescue-notice-body = היצירה השתנתה בדיסק, ולכן השינויים נשמרו בעותק הצלה במקום להחליף אותה. רשימת הגיבויים מציגה אותו גם כן.
+rescue-notice-open = לפתוח את עותק ההצלה
+statusbar-save-paused = השמירה מושהית: היצירה הזאת השתנתה בדיסק. התשובות נמצאות בהודעה בראש החלון
+disk-reopen-save-running = שמירה של היצירה הזאת עדיין מתבצעת. יש לבחור שוב כשתסתיים.
+
+# יצירה השמורה בתיקייה (קבצים רבים, ששירות סנכרון מעביר בזה אחר זה).
+# { $differ } ו־{ $total } הם מספרי קבצים; { $names } מונה כמה נתיבי קבצים.
+disk-folder-changed-title = קבצים של היצירה הזאת השתנו בדיסק מאז שפתחת אותה כאן
+disk-folder-changed-description = קבצים שאינם אלה שהמפגש הזה קרא או כתב: { $differ } מתוך { $total } ({ $names }).
+disk-folder-partly-written = השמירה האחרונה נעצרה באמצע, ולכן התיקייה מכילה עכשיו תערובת של שתי הגרסאות.
+disk-folder-sync-marks = שירות סנכרון השאיר בתיקייה עותקים משלו, כלומר שני מחשבים כתבו אליה.
+disk-folder-changed-closing = השמירה מושהית כדי שדבר לא יוחלף. בינתיים השינויים שלך נשמרים בעותק הצלה. כדי לשמור את הכול, יש לשמור את הגרסה שלך כקובץ יחיד.
+disk-folder-save-single = לשמור את שלי כקובץ יחיד…
+disk-folder-not-downloaded-description = קבצים של היצירה הזאת שנמצאים בענן ולא במחשב הזה: { $count }. יש להפוך את התיקייה לזמינה במצב לא מקוון בשירות הסנכרון ואז לנסות שוב. בינתיים השמירה מושהית.
+
+# יצירה השמורה בתיקייה שלא הייתה שלמה כשנפתחה: היא פתוחה לקריאה.
+# כל סיבה של "folder-reading-…" היא משפט שלם; כמה סיבות יכולות להופיע זו אחר זו.
+folder-reading-title = היצירה הזאת פתוחה לקריאה: התיקייה שלה לא הייתה שלמה
+folder-reading-title-whole = התיקייה של היצירה הזאת שלמה שוב
+folder-reading-not-downloaded = קבצים שנמצאים בענן ולא במחשב הזה: { $count }.
+folder-reading-saving-elsewhere = ״{ $name }״ שמר את היצירה הזאת, והשמירה שלו לא הגיעה שלמה.
+folder-reading-saving-elsewhere-unnamed = מחשב אחר שמר את היצירה הזאת, והשמירה שלו לא הגיעה שלמה.
+folder-reading-differs = קבצים שאינם אלה שהשמירה האחרונה כתבה: { $differ } מתוך { $total } ({ $names }).
+folder-reading-unnamed = קבצים בתיקייה שהיצירה אינה מזכירה: { $count } ({ $names }).
+folder-reading-sync-marks = עותקים ששירות סנכרון יצר מקבצים ששני מחשבים כתבו: { $count } ({ $names }).
+folder-reading-interrupted-here = השמירה האחרונה מהמחשב הזה לא הסתיימה.
+folder-reading-unreadable = לא ניתן היה לקרוא חלק מהקבצים שלה.
+folder-reading-closing = בינתיים דבר לא נשמר בתיקייה, והטקסט שאת או אתה מקלידים נשמר בעותק הצלה. אם שירות הסנכרון עדיין עובד, יש לתת לו לסיים: ההודעה הזאת תשתנה כשהתיקייה תהיה שלמה.
+folder-reading-closing-whole = יש לפתוח אותה שוב כדי לכתוב בה.
+folder-reading-open-for-writing = לפתוח לכתיבה
+folder-reading-open-as-it-is = לפתוח לכתיבה כמות שהיא
+folder-reading-trust = לעולם לא לבדוק את התיקייה הזאת
+folder-reading-trust-hint = ליצירה שנשמרת בבקרת גרסאות, ושמשנה את הקבצים שלה בכוונה. התיקייה הזאת תיפתח אז תמיד לכתיבה. ״הגדרות״, תחת ״סנכרון״, מבטלות זאת.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = היצירה פתוחה גם ב“{ $name }” מאז { $time }
+sync-open-elsewhere-title-undated = היצירה פתוחה גם ב“{ $name }”
+sync-open-elsewhere-description = שמירה בשני המחשבים יוצרת שתי גרסאות של היצירה הזאת. יש לסגור אותה באחד מהם לפני שממשיכים לכתוב.
+sync-left-open-title = היצירה נשארה פתוחה ב“{ $name }” (נראתה לאחרונה { $time })
+sync-left-open-title-undated = היצירה נשארה פתוחה ב“{ $name }”
+sync-left-open-description = אם המחשב ההוא כבוי או שהיצירה סגורה שם, אפשר להתעלם מכך.
+# { $name } is a file name.
+sync-sibling-title = שירות סנכרון שמר גרסה נוספת של היצירה הזאת: “{ $name }”
+sync-sibling-description = שני מחשבים שמרו את היצירה הזאת, ושתי הגרסאות נשמרו. יש לפתוח את האחרת כדי לקרוא אותה לצד זו, או להעביר אותה לגיבויים שלך.
+sync-sibling-description-own = שני מחשבים שמרו את היצירה הזאת, ושתי הגרסאות נשמרו. זו מכילה את מה שנשמר במחשב הזה. יש לפתוח אותה כדי לקרוא אותה לצד היצירה, או להעביר אותה לגיבויים שלך.
+sync-sibling-open = לפתוח אותה
+sync-sibling-move = להעביר אותה לגיבויים שלי
+sync-sibling-leave = להשאיר אותה
+sync-sibling-moved = הגרסה האחרת נמצאת עכשיו בגיבויים שלך: { $path }
+sync-sibling-failed = לא ניתן היה להעתיק את הגרסה האחרת, ולכן היא נשארה במקומה: { $error }
+sync-renamed-title = ייתכן שהיצירה הזאת קיבלה שם חדש: “{ $name }”
+sync-renamed-description = קובץ שמכיל את אותה יצירה נמצא באותה תיקייה.
+sync-renamed-open = לפתוח את הקובץ ההוא
+sync-caught-up = היצירה הזאת השתנתה בדיסק ונטענה מחדש.
+settings-page-sync = סנכרון
+settings-desc-sync = מה קורה כשיצירה נשמרת בתיקייה משותפת בין המחשבים שלך.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, ענן, קלאוד, שני מחשבים, התנגשות, עותק מתנגש, פתוח במקום אחר, סנכרון, שיתוף
+settings-group-sync = עבודה בשני מחשבים
+settings-sync-announce = להודיע למחשבים האחרים שלי שיצירה פתוחה כאן
+settings-sync-announce-hint = כל עוד יצירה פתוחה, קובץ קטן לצידה מציין זאת. מחשב אחר שפותח את אותה יצירה דרך שירות סנכרון מציג הודעה. הקובץ נמחק כשסוגרים את היצירה.
+settings-sync-device-label = שם המחשב הזה
+settings-sync-device-label-hint = השם שהמחשבים האחרים שלך מציגים באותה הודעה. אפשר להשאיר ריק כדי להשתמש בשם של המחשב עצמו.
+settings-sync-catch-up = לטעון מחדש יצירה שהשתנתה בדיסק
+settings-sync-catch-up-hint = כשהיצירה הפתוחה השתנתה בדיסק ואין כאן דבר שלא נשמר, היא נפתחת מחדש בלי לשאול. אם יש שינויים שלא נשמרו, תמיד נשאלים.
+settings-sync-hint = לא משנה מה תבחר כאן, שמירה אף פעם לא מחליפה יצירה שהשתנתה בדיסק: השמירה מושהית ונשאלים.
+settings-sync-trusted = תיקיות שלא נבדקות לעולם
+settings-sync-trusted-hint = יצירות השמורות בתיקיות שבחרת לפתוח לכתיבה בכל מצב שהן.
+settings-sync-trusted-clear = לבדוק אותן שוב

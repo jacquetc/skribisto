@@ -1,0 +1,114 @@
+Puede guardar un proyecto en una carpeta que un servicio de sincronización copia entre dos
+ordenadores, como Nextcloud, Dropbox o Syncthing. Skribisto no copia nada entre ordenadores por
+sí mismo. Lo que hace es asegurarse de que no se reemplace una versión que nunca ha visto, y
+avisarle cuando existen dos versiones.
+
+## El hábito que evita problemas
+
+- Cierre el proyecto en un ordenador antes de abrirlo en el otro.
+- Deje que el servicio de sincronización termine antes de abrir el proyecto, y antes de apagar.
+
+Todo lo que sigue es para los días en que eso no ocurrió.
+
+## Un archivo es más seguro que una carpeta
+
+Un proyecto se guarda como un solo archivo o como una carpeta de muchos archivos. Para una
+carpeta sincronizada, un solo archivo es la mejor opción: un servicio de sincronización lo
+transporta entero, de modo que el otro ordenador tiene o la versión antigua o la nueva.
+
+Un proyecto guardado como carpeta llega archivo por archivo, y puede encontrarse a medio llegar.
+Skribisto también sabe manejarlo (véase *Un proyecto guardado como carpeta* más abajo), pero hay
+más cosas que pueden fallar.
+
+Para convertir un proyecto en un solo archivo, elija *Proyecto ▸ Guardar como archivo único…*.
+
+## Cuando el proyecto está abierto en el otro ordenador
+
+Mientras un proyecto está abierto, un pequeño archivo junto a él lo indica. Si abre el mismo
+proyecto en un segundo ordenador, aparece un aviso en la parte superior de la ventana:
+*También abierta en* seguido del nombre del otro ordenador.
+
+Guardar en ambos ordenadores crea dos versiones. Cierre el proyecto en uno de ellos antes de
+seguir escribiendo.
+
+Si el aviso dice *Se quedó abierta en* y el nombre del otro ordenador, ese ordenador se suspendió
+o se apagó sin cerrar el proyecto. Puede ignorar el aviso.
+
+El nombre que sus ordenadores se muestran entre sí, y si dicen algo o no, están en
+*Configuración ▸ Copias de seguridad y sincronización ▸ Sincronización*.
+
+## Cuando el proyecto cambió en el disco
+
+Antes de cada guardado, Skribisto comprueba que el proyecto del disco sigue siendo el que abrió o
+guardó por última vez. Si no lo es, ha llegado la versión de otro ordenador. No se escribe nada,
+el guardado se pone en pausa, y un aviso permanece en la parte superior de la ventana hasta que
+usted responda. Para un proyecto guardado como un solo archivo, las respuestas son:
+
+- *Conservar mi versión* guarda lo que tiene aquí. La versión que estaba en el disco se copia
+  antes a sus copias de seguridad, de modo que no se pierde nada.
+- *Usar la versión del disco* vuelve a abrir el proyecto tal como está en el disco. Lo que había
+  escrito aquí se guarda antes en una copia de rescate.
+- *Abrir la otra versión* abre la versión del disco en una ventana propia, para que pueda leer
+  las dos una junto a otra antes de decidir.
+- *Guardar la mía como copia…* guarda lo que tiene aquí con otro nombre, y deja el proyecto del
+  disco como está.
+
+Mientras el guardado está en pausa, lo que escribe se conserva en una *copia de rescate* cada
+pocos minutos. Las copias de rescate y las versiones apartadas están en
+*Proyecto ▸ Copias de seguridad…*, cada una marcada como lo que es.
+
+Skribisto también mira el proyecto entre guardados, de modo que el aviso suele aparecer antes de
+que haya escrito nada. Para que el proyecto se vuelva a abrir solo cuando cambió en el disco y
+usted no tiene nada sin guardar, active *Volver a cargar una obra que cambió en el disco* en
+*Configuración ▸ Copias de seguridad y sincronización ▸ Sincronización*.
+
+## Cuando el servicio de sincronización guardó dos versiones
+
+Cuando dos ordenadores guardaron el mismo proyecto, la mayoría de los servicios de sincronización
+conservan ambos y dan a uno de ellos un nombre más largo, como *Novel (conflicted copy
+2026-12-07).skrib*. Skribisto encuentra un archivo así junto a su proyecto y se lo indica en un
+aviso:
+
+- *Abrirla* abre esa versión en una ventana propia, para leerla junto a la suya.
+- *Moverla a mis copias de seguridad* la saca de la carpeta sincronizada y la guarda con sus
+  copias de seguridad.
+- *Dejarla* cierra el aviso. El archivo se queda donde está.
+
+Skribisto nunca fusiona dos versiones. Para llevar texto de una a la otra, abra ambas y copie lo
+que necesite.
+
+## Cuando el archivo está en la nube, no en este ordenador
+
+Algunos servicios de sincronización guardan un archivo en línea y solo muestran su nombre en su
+ordenador hasta que lo abre. Skribisto no puede comprobar un archivo así, por lo que el guardado
+se pone en pausa. Pida a su servicio de sincronización que mantenga disponible sin conexión la
+carpeta del proyecto, y después elija *Reintentar*.
+
+## Un proyecto guardado como carpeta
+
+Cuando un proyecto es una carpeta de muchos archivos, cada guardado termina escribiendo una lista
+de lo que la carpeta debe contener. Una carpeta que no coincide con su lista no está completa:
+todavía está llegando el guardado de otro ordenador, algunos archivos siguen en la nube, o el
+servicio de sincronización hizo copias de archivos que escribieron dos ordenadores.
+
+Una carpeta que no está completa se abre *para lectura*. El aviso de la parte superior de la
+ventana dice por qué y nombra los archivos. Nada de lo que escribe se guarda en la carpeta, y lo
+que escribe se conserva en una copia de rescate.
+
+- Si un servicio de sincronización sigue trabajando, espere. El aviso cambia cuando la carpeta
+  está completa, y entonces *Abrir para escribir* abre el proyecto con normalidad.
+- *Guardar la mía como un solo archivo…* guarda lo que está abierto aquí como un solo archivo,
+  en otro lugar.
+- *Abrir para escribir tal como está* abre la carpeta como la encuentra. Úselo cuando sepa que ya
+  no llegarán más archivos, por ejemplo después de que el otro ordenador fallara en mitad de un
+  guardado.
+- *No comprobar nunca esta carpeta* es para una carpeta que mantiene bajo control de versiones,
+  que cambia sus archivos a propósito. Para que esas carpetas se vuelvan a comprobar, use
+  *Volver a comprobarlas* en *Configuración ▸ Copias de seguridad y sincronización ▸
+  Sincronización*.
+
+Si los archivos cambian en la carpeta mientras el proyecto está abierto para escribir, el guardado
+se pone en pausa como con un solo archivo. Una carpeta no tiene una única versión que reemplazar,
+así que las respuestas son *Guardar la mía como un solo archivo…* y *Usar la versión del disco*.
+
+Véase también [Copias de seguridad y versiones](:help-backups-and-versions).

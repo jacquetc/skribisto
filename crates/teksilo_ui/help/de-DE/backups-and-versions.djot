@@ -43,6 +43,20 @@ In diesem Fenster können Sie:
 Nur *Wiederherstellen* verändert hier Ihr eigentliches Projekt. Zuvor wird der aktuelle Stand
 als eigene Sicherung abgelegt, sodass Sie ihn bei Bedarf zurückholen können.
 
+### Rettungskopien und beiseitegelegte Versionen
+
+Die Liste der Sicherungen kann zwei weitere Arten von Kopien enthalten. Beide stammen von einem
+Projekt, das sich auf dem Datenträger geändert hat, während es geöffnet war, meist weil ein
+Synchronisierungsdienst die Version eines anderen Computers gebracht hat (siehe
+[Arbeiten auf zwei Computern](:help-two-computers)).
+
+- Eine *Rettungskopie ungespeicherter Änderungen* enthält, was Sie getippt hatten, als das
+  Speichern angehalten wurde.
+- Eine *beiseitegelegte Version* ist die Version, die auf dem Datenträger lag, als Sie sich
+  entschieden haben, Ihre eigene zu behalten.
+
+Sie öffnen sich wie jede Sicherung, und Sie können beide als eigenes Projekt speichern.
+
 ## Versionsverlauf
 
 Der Versionsverlauf verfolgt jeweils eine Szene, Notiz oder Zusammenfassung. Er nutzt zwei

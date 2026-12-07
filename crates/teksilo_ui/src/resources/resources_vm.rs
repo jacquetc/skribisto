@@ -1804,6 +1804,10 @@ pub fn move_stored_folders(from: &Path, to: &Path, uids: &[String]) -> Vec<Strin
             });
         if moved.is_err() {
             failed.push(uid.clone());
+        } else {
+            // Where the project now is, a folder it did not have: this
+            // session's own, for its next save.
+            skrib_format::folder_state::note_own_write(&target);
         }
     }
     failed

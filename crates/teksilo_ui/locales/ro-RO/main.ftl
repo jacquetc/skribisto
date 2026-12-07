@@ -4870,6 +4870,7 @@ help-topic-import-documents = Importul de documente
 help-topic-import-projects = Preluarea unui proiect întreg
 help-topic-import-scrivener = Trecerea de la Scrivener
 help-topic-backups-and-versions = Copii de siguranță și versiuni
+help-topic-two-computers = Lucrul pe două calculatoare
 help-topic-report-translation-errors = Raportarea unei erori de traducere
 
 command-palette-placeholder = Tastați o comandă
@@ -5459,3 +5460,113 @@ translation-report-text-copied = Raport copiat
 translation-report-link-copied = Legătură copiată
 translation-report-copy-failed = Clipboardul nu a acceptat conținutul.
 translation-report-dev-catalogue = Această versiune urmărește modificările din { $locale }, dar căutarea afișează catalogul cu care a fost compilată.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Această operă s-a schimbat pe disc de când ați deschis-o aici
+disk-changed-description = Salvarea este suspendată pentru a nu înlocui cealaltă versiune. Poate proveni de pe alt calculator, printr-un serviciu de sincronizare. Între timp, modificările dvs. sunt păstrate într-o copie de salvare.
+disk-changed-keep-mine = Păstrează versiunea mea
+disk-changed-save-copy = Salvează-o pe a mea ca o copie…
+disk-changed-set-aside = Versiunea care era pe disc este păstrată în { $path }
+disk-changed-set-aside-failed = Versiunea de pe disc nu a putut fi pusă deoparte, așa că nu s-a înlocuit nimic: { $error }
+disk-missing-title = Fișierul acestei opere nu mai este unde era
+disk-missing-description = Poate a fost mutat sau redenumit, aici sau pe alt calculator. Salvarea este suspendată până când spuneți unde merge versiunea dvs.
+disk-missing-save-here = Salvează-l din nou aici
+disk-not-downloaded-title = Fișierul acestei opere este în cloud, nu pe acest calculator
+disk-not-downloaded-description = Faceți-l disponibil offline în serviciul dvs. de sincronizare, apoi încercați din nou. Între timp, salvarea este suspendată.
+disk-unreadable-title = Fișierul acestei opere nu poate fi citit
+disk-unreadable-description = Salvarea este suspendată pentru a nu înlocui un fișier pe care nimeni nu l-a putut verifica. Încercați din nou sau păstrați versiunea dvs. în altă parte.
+disk-try-again = Încearcă din nou
+save-rescue-failed = Modificările dvs. nu au putut fi puse în siguranță în { $folder }. Folosiți „Salvare ca” pentru a le păstra în altă parte.
+disk-history-title = Istoricul versiunilor acestei opere nu poate fi citit
+disk-history-description = Salvarea este suspendată, deoarece o salvare acum ar rescrie opera fără versiunile ei anterioare. Încercați din nou sau salvați fără ele: ce nu poate fi citit este păstrat mai întâi lângă copiile dvs. de siguranță.
+disk-history-save-without = Salvează fără istoric
+disk-history-set-aside = Istoricul ilizibil este păstrat în { $path }
+save-as-target-changed = Nu s-a salvat nimic: fișierul { $path } s-a schimbat după ce l-ați ales. Folosiți din nou „Salvare ca”.
+save-as-folder-holds-files = Nu s-a salvat nimic: dosarul { $path } conține deja fișiere. O operă păstrată într-un dosar se salvează într-un dosar nou sau gol.
+backups-row-set-aside = Versiune pusă deoparte · { $detail }
+backups-row-rescue = Copie de salvare a modificărilor nesalvate · { $detail }
+backup-choice-heading-set-aside = Ați deschis o versiune pusă deoparte
+backup-choice-subtitle-set-aside = Era pe disc în locul operei dvs. la { $date }, când ați păstrat propria versiune.
+backup-choice-heading-rescue = Ați deschis o copie de salvare
+backup-choice-subtitle-rescue = Conține modificările dvs. așa cum erau la { $date }, când nu au putut fi salvate în operă.
+backup-banner-title-set-aside = Versiune pusă deoparte: modificările nu pot fi salvate aici
+backup-banner-title-rescue = Copie de salvare: modificările nu pot fi salvate aici
+backup-banner-description-kept = Folosiți „Salvare ca” pentru a o păstra ca fișier separat sau „Restaurează” pentru a înlocui opera cu această copie.
+backup-restore-target-changed = Nu s-a restaurat nimic: opera s-a schimbat pe disc în timp ce restaurarea era pregătită. Deschideți-o din nou pentru a vedea ce conține acum.
+disk-changed-use-disk = Folosește versiunea de pe disc
+disk-changed-compare = Deschide cealaltă versiune
+disk-rescue-failed-description = Modificările dvs. nu au putut fi puse în siguranță în { $folder }, așa că se află doar în această fereastră. Salvați-le acum ca o copie.
+disk-reopen-other-windows = Această operă este deschisă în alte ferestre. Închideți-le, apoi alegeți din nou.
+disk-reopen-flush-failed = O parte din textul dvs. nu a putut fi predată, așa că nu s-a închis nimic. Versiunea dvs. rămâne deschisă aici.
+disk-reopen-unopenable = Versiunea de pe disc nu poate fi deschisă, așa că a dvs. rămâne deschisă aici: { $error }
+rescue-notice-title = Modificările făcute aici la { $date } nu au fost salvate în această operă
+rescue-notice-body = Opera se schimbase pe disc, așa că modificările au fost păstrate într-o copie de salvare, în loc să o înlocuiască. Lista copiilor de siguranță o arată și ea.
+rescue-notice-open = Deschide copia de salvare
+statusbar-save-paused = Salvarea este suspendată: această operă s-a schimbat pe disc. Notificarea din partea de sus a ferestrei are răspunsurile
+disk-reopen-save-running = O salvare a acestei opere este încă în desfășurare. Alegeți din nou când se termină.
+
+# O operă păstrată ca dosar (multe fișiere, pe care un serviciu de sincronizare le duce unul câte unul).
+# { $differ } și { $total } sunt numere de fișiere; { $names } enumeră câteva căi de fișiere.
+disk-folder-changed-title = Fișiere ale acestei opere s-au schimbat pe disc de când ați deschis-o aici
+disk-folder-changed-description = Fișiere care nu mai sunt cele pe care această sesiune le-a citit sau le-a scris: { $differ } din { $total } ({ $names }).
+disk-folder-partly-written = Ultima salvare s-a oprit la jumătate, așa că dosarul conține acum un amestec al celor două versiuni.
+disk-folder-sync-marks = Un serviciu de sincronizare a lăsat în dosar copii proprii, ceea ce înseamnă că două calculatoare au scris în el.
+disk-folder-changed-closing = Salvarea este suspendată pentru ca nimic să nu fie înlocuit. Între timp, modificările dvs. sunt păstrate într-o copie de salvare. Salvați versiunea dvs. ca fișier unic pentru a păstra totul.
+disk-folder-save-single = Salvează-o pe a mea ca fișier unic…
+disk-folder-not-downloaded-description = Fișiere ale acestei opere care sunt în cloud, nu pe acest calculator: { $count }. Faceți dosarul disponibil offline în serviciul dvs. de sincronizare, apoi încercați din nou. Între timp, salvarea este suspendată.
+
+# O operă păstrată ca dosar care nu era completă când a fost deschisă: este deschisă pentru citire.
+# Fiecare motiv „folder-reading-…” este o propoziție completă; mai multe pot urma una după alta.
+folder-reading-title = Această operă este deschisă pentru citire: dosarul ei nu era complet
+folder-reading-title-whole = Dosarul acestei opere este din nou complet
+folder-reading-not-downloaded = Fișiere care sunt în cloud, nu pe acest calculator: { $count }.
+folder-reading-saving-elsewhere = „{ $name }” salva această operă, iar salvarea lui nu a ajuns întreagă.
+folder-reading-saving-elsewhere-unnamed = Un alt calculator salva această operă, iar salvarea lui nu a ajuns întreagă.
+folder-reading-differs = Fișiere care nu sunt cele scrise de ultima salvare: { $differ } din { $total } ({ $names }).
+folder-reading-unnamed = Fișiere din dosar pe care opera nu le numește: { $count } ({ $names }).
+folder-reading-sync-marks = Copii făcute de un serviciu de sincronizare după fișiere scrise de două calculatoare: { $count } ({ $names }).
+folder-reading-interrupted-here = Ultima salvare făcută de pe acest calculator nu s-a terminat.
+folder-reading-unreadable = Unele dintre fișierele ei nu au putut fi citite.
+folder-reading-closing = Între timp nu se salvează nimic în dosar, iar ce scrieți este păstrat într-o copie de salvare. Dacă un serviciu de sincronizare încă lucrează, lăsați-l să termine: această notificare se schimbă când dosarul este complet.
+folder-reading-closing-whole = Deschideți-o din nou ca să scrieți în ea.
+folder-reading-open-for-writing = Deschide pentru scriere
+folder-reading-open-as-it-is = Deschide pentru scriere așa cum este
+folder-reading-trust = Nu verifica niciodată acest dosar
+folder-reading-trust-hint = Pentru o operă pe care o țineți sub controlul versiunilor, care își modifică fișierele intenționat. Acest dosar se deschide atunci întotdeauna pentru scriere. Setări, la Sincronizare, anulează această alegere.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Deschisă și pe „{ $name }” din { $time }
+sync-open-elsewhere-title-undated = Deschisă și pe „{ $name }”
+sync-open-elsewhere-description = Salvarea pe ambele calculatoare creează două versiuni ale acestei opere. Închideți-o pe unul dintre ele înainte de a continua să scrieți.
+sync-left-open-title = A rămas deschisă pe „{ $name }” (văzută ultima dată { $time })
+sync-left-open-title-undated = A rămas deschisă pe „{ $name }”
+sync-left-open-description = Dacă acel calculator este oprit sau opera este închisă acolo, puteți ignora acest aviz.
+# { $name } is a file name.
+sync-sibling-title = Un serviciu de sincronizare a păstrat o altă versiune a acestei opere: „{ $name }”
+sync-sibling-description = Două calculatoare au salvat această operă, iar ambele versiuni au fost păstrate. Deschideți-o pe cealaltă ca s-o citiți lângă aceasta sau mutați-o în copiile dvs. de siguranță.
+sync-sibling-description-own = Două calculatoare au salvat această operă, iar ambele versiuni au fost păstrate. Aceasta conține ce a fost salvat pe acest calculator. Deschideți-o ca s-o citiți lângă operă sau mutați-o în copiile dvs. de siguranță.
+sync-sibling-open = Deschide-o
+sync-sibling-move = Mut-o în copiile mele de siguranță
+sync-sibling-leave = Las-o
+sync-sibling-moved = Cealaltă versiune se află acum în copiile dvs. de siguranță: { $path }
+sync-sibling-failed = Cealaltă versiune nu a putut fi copiată, așa că a rămas unde este: { $error }
+sync-renamed-title = Această operă a fost poate redenumită în „{ $name }”
+sync-renamed-description = Un fișier care conține aceeași operă se află în același dosar.
+sync-renamed-open = Deschide-l pe acela
+sync-caught-up = Această operă s-a schimbat pe disc și a fost reîncărcată.
+settings-page-sync = Sincronizare
+settings-desc-sync = Ce se întâmplă când o operă este păstrată într-un dosar partajat între calculatoarele dvs.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, nor, cloud, două calculatoare, conflict, copie în conflict, deschisă în altă parte, sincronizare, partajare
+settings-group-sync = Lucrul pe două calculatoare
+settings-sync-announce = Anunță celelalte calculatoare ale mele că o operă este deschisă aici
+settings-sync-announce-hint = Cât timp o operă este deschisă, un fișier mic alăturat o arată. Un alt calculator care deschide aceeași operă printr-un serviciu de sincronizare afișează o notificare. Fișierul este șters când închideți opera.
+settings-sync-device-label = Numele acestui calculator
+settings-sync-device-label-hint = Numele pe care celelalte calculatoare ale dvs. îl afișează în acea notificare. Lăsați gol pentru a folosi numele propriu al calculatorului.
+settings-sync-catch-up = Reîncarcă o operă care s-a schimbat pe disc
+settings-sync-catch-up-hint = Când opera deschisă s-a schimbat pe disc și nimic de aici nu este nesalvat, se redeschide fără a întreba. Dacă aveți modificări nesalvate, vi se cere întotdeauna confirmarea.
+settings-sync-hint = Orice alegeți aici, o salvare nu înlocuiește niciodată o operă care s-a schimbat pe disc: salvarea este suspendată și vi se cere confirmarea.
+settings-sync-trusted = Dosare niciodată verificate
+settings-sync-trusted-hint = Opere păstrate ca dosar pe care ați ales să le deschideți pentru scriere, oricare ar fi starea lor.
+settings-sync-trusted-clear = Verifică-le din nou

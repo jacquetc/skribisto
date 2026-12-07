@@ -45,6 +45,21 @@ pub struct BackupContext {
     pub backup_created_at: Option<String>,
     /// `true` when the manifest's marker decided it; `false` for a filename guess.
     pub authoritative: bool,
+    /// What kind of copy this is: a backup, or one of the copies kept when the
+    /// project changed on disk (`save::kept_copies`).
+    pub origin: CopyOrigin,
+}
+
+/// What the copy shown in a backup window is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum CopyOrigin {
+    /// A backup.
+    #[default]
+    Backup,
+    /// The version that was on disk when the writer kept their own.
+    SetAside,
+    /// The writer's own version, kept while saving was stopped.
+    Rescue,
 }
 
 impl BackupContext {
@@ -64,11 +79,16 @@ impl BackupContext {
 /// Is `path` a backup file? (Authoritative manifest marker, or the filename
 /// fallback for pre-marker backups — see `skrib_format::sniff_backup`.)
 pub fn is_backup_path(path: &str) -> bool {
-    sniff_backup(path).is_backup
+    crate::save::kept_copies::kind_of(Path::new(path)).is_some() || sniff_backup(path).is_backup
 }
 
 /// The [`BackupContext`] for `path` if it is a backup, else `None`.
 pub fn backup_context_for(path: &str) -> Option<BackupContext> {
+    // A kept copy first: it is an ordinary project file, or a file nothing here
+    // reads, and only its place says what it is.
+    if let Some(kind) = crate::save::kept_copies::kind_of(Path::new(path)) {
+        return Some(kept_copy_context(path, kind));
+    }
     let s = sniff_backup(path);
     if !s.is_backup {
         return None;
@@ -78,7 +98,30 @@ pub fn backup_context_for(path: &str) -> Option<BackupContext> {
         backup_of: s.backup_of,
         backup_created_at: s.backup_created_at,
         authoritative: s.authoritative,
+        origin: CopyOrigin::Backup,
     })
+}
+
+/// The [`BackupContext`] of the kept copy at `path`: the project it is a copy of
+/// from its note, and the moment it was taken from the file's own time.
+fn kept_copy_context(path: &str, kind: crate::save::kept_copies::KeptKind) -> BackupContext {
+    use crate::save::kept_copies::{KeptKind, origin_of};
+    let taken = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+    BackupContext {
+        path: path.to_string(),
+        backup_of: origin_of(Path::new(path)),
+        backup_created_at: taken,
+        // Its place decided it: there is no "open it normally" for a copy lying in
+        // the app's own folders.
+        authoritative: true,
+        origin: match kind {
+            KeptKind::SetAside => CopyOrigin::SetAside,
+            KeptKind::Rescue => CopyOrigin::Rescue,
+        },
+    }
 }
 
 /// Is `dir` a usable backup destination *right now* — an existing, writable
@@ -139,6 +182,7 @@ mod tests {
             backup_of: Some("/b/novel.skrib".into()),
             backup_created_at: stamp.map(str::to_string),
             authoritative: true,
+            origin: Default::default(),
         }
     }
 

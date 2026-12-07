@@ -28,6 +28,19 @@ Abrir uma cópia não altera o projeto atual. Abre uma janela independente que n
 
 Só *Restaurar* altera o projeto real. Antes disso, o Skribisto cria uma cópia do estado atual, para que o possa recuperar.
 
+### Cópias de salvamento e versões postas de parte
+
+A lista de cópias de segurança pode conter outros dois tipos de cópia. Ambos vêm de um projeto que
+mudou no disco enquanto estava aberto, normalmente porque um serviço de sincronização trouxe a
+versão de outro computador (veja [Trabalhar em dois computadores](:help-two-computers)).
+
+- Uma *cópia de salvamento das alterações por guardar* contém o que tinha escrito quando a gravação
+  ficou em pausa.
+- Uma *versão posta de parte* é a versão que estava no disco quando escolheu manter a sua.
+
+Abrem-se como qualquer cópia de segurança, e pode guardar qualquer uma delas como um projeto
+próprio.
+
 ## Histórico de versões
 
 O histórico acompanha uma cena, nota ou sinopse de cada vez. Cada entrada indica a sua origem:

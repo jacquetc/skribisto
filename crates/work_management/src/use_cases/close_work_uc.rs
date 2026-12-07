@@ -92,6 +92,7 @@ impl CloseWorkUseCase {
                 // hand and eviction rides on it. The key is the closing Work's
                 // own, so another copy of the project open under the same
                 // `unique_id` keeps its state.
+                crate::disk_baseline::forget(uow.open_work(work_id));
                 crate::lifecycle::notify(crate::lifecycle::LifecycleEvent::Closed {
                     work: uow.open_work(work_id),
                     unique_id,

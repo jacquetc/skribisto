@@ -177,7 +177,17 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &AutosaveDeps) {
                 save_state_tick.poll_external();
                 let (save, resleep) = countdown.tick(Instant::now(), autosave.get());
                 if save {
-                    editors.save_to_disk();
+                    if save_state_tick.is_held() {
+                        // Saving is stopped until the writer answers the banner:
+                        // a save now would only be stopped the same way. What is
+                        // typed meanwhile goes into a rescue copy instead. A copy
+                        // that cannot be started is said by the banner's own
+                        // window, which has an `EventContext` (see
+                        // `save_and_exit`); here it is tried again next time.
+                        let _ = editors.rescue_if_due();
+                    } else {
+                        editors.save_to_disk();
+                    }
                 }
                 if let Some(at) = resleep {
                     crate::shared::wake::request(&wake, at);

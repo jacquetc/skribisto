@@ -211,17 +211,39 @@ pub(in crate::app) fn install_backup_sniff(ctx: &mut BuildContext, deps: BackupS
                         // A normal project — never in backup mode.
                         backup_mode.set(false);
                         backup_context.set(None);
+                        // A project kept as a folder that was not whole when it
+                        // was read (a save from another computer still arriving,
+                        // a file left in the cloud) is open for reading: saving
+                        // is stopped from this moment, and the banner says why.
+                        let reading = path
+                            .as_deref()
+                            .is_some_and(|p| session_for_nudge.sync_watch.note_opened(p));
                         // Take an on-open backup now (T2-4) — `backup_mode` is
                         // known false at this point, so a freshly-opened
                         // *backup* file (the `Some(bc)` arm above) can never be
                         // pumped into the real project's retention pool before
                         // anyone knew it was a backup.
-                        backup_scheduler.on_open();
+                        // Not of a folder open for reading: what was read is a
+                        // mix of two saves, and no version of the work to keep
+                        // among the others.
+                        if !reading {
+                            backup_scheduler.on_open();
+                        }
                         // The launch's one tip, if this is the first project of
                         // it. Here and not at window mount, because only here is
                         // the file known not to be a backup: `backup_mode` is
                         // set by this very event, after the window is up.
                         crate::tips::view_model().start_if_due(std::time::Instant::now());
+                        // Changes an earlier session could not save into this
+                        // project, because it had changed on disk, are in a
+                        // rescue copy: say so once, and offer to open it.
+                        if let Some(p) = path.as_deref() {
+                            crate::save::rescue_notice::show(
+                                c,
+                                std::path::Path::new(p),
+                                ids.work_id.get(),
+                            );
+                        }
                         // One-time "no backups configured" nudge (only when the
                         // effective policy has every trigger off — a project on
                         // defaults still backs up on close, so it never nags).

@@ -38,6 +38,11 @@ pub fn save_saved() -> IconWidget {
     IconWidget::from_svg_icon(res!("assets/icons/editor/save-saved.svg")).icon_size(ICON_SIZE)
 }
 
+/// Save glyph with a pause badge: saving is stopped until the writer answers.
+pub fn save_paused() -> IconWidget {
+    IconWidget::from_svg_icon(res!("assets/icons/editor/save-paused.svg")).icon_size(ICON_SIZE)
+}
+
 /// Spell-check **on** — the title-bar toggle's glyph when checking is enabled.
 pub fn spellcheck_on() -> IconWidget {
     IconWidget::from_svg_icon(res!("assets/icons/editor/spellcheck.svg")).icon_size(ICON_SIZE)
@@ -151,6 +156,10 @@ mod tests {
                 include_str!("../../assets/icons/editor/save-saved.svg"),
             ),
             (
+                "save_paused",
+                include_str!("../../assets/icons/editor/save-paused.svg"),
+            ),
+            (
                 "spellcheck_on",
                 include_str!("../../assets/icons/editor/spellcheck.svg"),
             ),
@@ -186,6 +195,7 @@ mod tests {
             ("forward_only", super::forward_only()),
             ("save_unsaved", super::save_unsaved()),
             ("save_saved", super::save_saved()),
+            ("save_paused", super::save_paused()),
             ("spellcheck_on", super::spellcheck_on()),
             ("spellcheck_off", super::spellcheck_off()),
             ("synopsis_side", super::synopsis_side()),

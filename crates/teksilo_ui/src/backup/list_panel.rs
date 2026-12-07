@@ -127,7 +127,7 @@ impl Widget for BackupsListPanel {
                     // A formatted date never needs it, but the rule is blanket on
                     // purpose: an exception here is one more thing to re-derive.
                     .label_overflow(TextOverflow::Ellipsis(EllipsisMode::Trailing))
-                    .subtitle(lit!(format!("{} · {}", row.size, row.path)))
+                    .subtitle(row_subtitle(row))
                     // A backup path is long and a destination can sit anywhere,
                     // so the subtitle must truncate rather than claim its full
                     // intrinsic width — a wrapping subtitle over-constrains the
@@ -255,8 +255,18 @@ impl Widget for BackupsListPanel {
     }
 }
 
-/// The file's basename, shown as the `{ $name }` placeholder in the delete
-/// confirmation (e.g. `novel-20260101-120000.skrib`).
+/// A row's second line: what the copy is when it is not a backup, then its size
+/// and where it lies.
+fn row_subtitle(row: &BackupRow) -> teksilo::i18n::LocalizedString {
+    use crate::save::kept_copies::KeptKind;
+    let detail = format!("{} · {}", row.size, row.path);
+    match row.kept {
+        None => lit!(detail),
+        Some(KeptKind::SetAside) => tr!(backups_row_set_aside(detail = detail)),
+        Some(KeptKind::Rescue) => tr!(backups_row_rescue(detail = detail)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

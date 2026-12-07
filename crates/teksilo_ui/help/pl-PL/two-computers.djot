@@ -1,0 +1,111 @@
+Projekt możesz trzymać w folderze, który usługa synchronizacji kopiuje między dwoma komputerami,
+na przykład Nextcloud, Dropbox lub Syncthing. Skribisto niczego sam nie kopiuje między komputerami.
+Dba natomiast o to, by wersja, której nigdy nie widział, nie została zastąpiona, i mówi Ci, gdy
+istnieją dwie wersje.
+
+## Nawyk, który oszczędza kłopotów
+
+- Zamknij projekt na jednym komputerze, zanim otworzysz go na drugim.
+- Poczekaj, aż usługa synchronizacji skończy, zanim otworzysz projekt i zanim wyłączysz komputer.
+
+Wszystko poniżej jest na dni, gdy tak się nie stało.
+
+## Jeden plik jest bezpieczniejszy niż folder
+
+Projekt jest zapisany albo w jednym pliku, albo w folderze z wieloma plikami. W folderze
+synchronizowanym lepszy jest jeden plik: usługa synchronizacji przenosi go w całości, więc drugi
+komputer ma albo starą wersję, albo nową.
+
+Projekt trzymany w folderze dociera plik po pliku i można go zastać w połowie drogi. Skribisto
+radzi sobie i z tym (zobacz *Projekt trzymany w folderze* poniżej), ale więcej rzeczy może się
+tu nie udać.
+
+Aby zmienić projekt na jeden plik, wybierz *Projekt ▸ Zapisz jako pojedynczy plik…*.
+
+## Gdy projekt jest otwarty na drugim komputerze
+
+Dopóki projekt jest otwarty, mały plik obok niego o tym informuje. Jeśli otworzysz ten sam projekt
+na drugim komputerze, u góry okna pojawi się powiadomienie: *Otwarte także na komputerze*, a po
+nim nazwa drugiego komputera.
+
+Zapisywanie na obu komputerach tworzy dwie wersje. Zamknij projekt na jednym z nich, zanim będziesz
+pisać dalej.
+
+Jeśli powiadomienie zaczyna się od *Zostało otwarte na komputerze*, tamten komputer przeszedł
+w stan uśpienia albo został wyłączony bez zamykania projektu. Możesz zignorować to powiadomienie.
+
+Nazwa, którą Twoje komputery pokazują sobie nawzajem, oraz to, czy w ogóle coś mówią, znajdują się
+w *Ustawienia ▸ Kopie zapasowe i synchronizacja ▸ Synchronizacja*.
+
+## Gdy projekt zmienił się na dysku
+
+Przed każdym zapisem Skribisto sprawdza, czy projekt na dysku nadal jest tym, który otworzyłeś lub
+zapisałeś ostatnio. Jeśli nie jest, dotarła wersja z innego komputera. Nic nie zostaje zapisane,
+zapisywanie jest wstrzymane, a powiadomienie u góry okna pozostaje, dopóki nie odpowiesz.
+Dla projektu zapisanego jako jeden plik odpowiedzi są następujące:
+
+- *Zachowaj moją wersję* zapisuje to, co masz tutaj. Wersja, która była na dysku, zostaje najpierw
+  skopiowana do kopii zapasowych, więc nic nie ginie.
+- *Użyj wersji z dysku* otwiera projekt ponownie w takim stanie, w jakim jest na dysku. To, co
+  tutaj napisałeś, trafia najpierw do kopii ratunkowej.
+- *Otwórz drugą wersję* otwiera wersję z dysku we własnym oknie, abyś mógł przeczytać obie obok
+  siebie, zanim zdecydujesz.
+- *Zapisz moją jako kopię…* zapisuje to, co masz tutaj, pod inną nazwą, a projekt na dysku
+  zostawia bez zmian.
+
+Gdy zapisywanie jest wstrzymane, to, co piszesz, jest co kilka minut przechowywane w *kopii
+ratunkowej*. Kopie ratunkowe i odłożone wersje znajdziesz w *Projekt ▸ Kopie zapasowe…*, każdą
+oznaczoną tym, czym jest.
+
+Skribisto sprawdza projekt także między zapisami, więc powiadomienie zwykle pojawia się, zanim
+cokolwiek napiszesz. Aby projekt otwierał się sam ponownie, gdy zmienił się na dysku, a Ty nie masz
+nic niezapisanego, włącz *Wczytaj ponownie dzieło, które zmieniło się na dysku* w
+*Ustawienia ▸ Kopie zapasowe i synchronizacja ▸ Synchronizacja*.
+
+## Gdy usługa synchronizacji zachowała dwie wersje
+
+Gdy dwa komputery zapisały ten sam projekt, większość usług synchronizacji zachowuje obie wersje
+i jednej z nich nadaje dłuższą nazwę, na przykład *Novel (conflicted copy 2026-12-07).skrib*.
+Skribisto znajduje taki plik obok Twojego projektu i informuje o tym w powiadomieniu:
+
+- *Otwórz ją* otwiera tę wersję we własnym oknie, abyś mógł ją czytać obok swojej.
+- *Przenieś ją do moich kopii zapasowych* zabiera ją z synchronizowanego folderu i trzyma razem
+  z Twoimi kopiami zapasowymi.
+- *Zostaw ją* zamyka powiadomienie. Plik zostaje tam, gdzie jest.
+
+Skribisto nigdy nie łączy dwóch wersji. Aby przenieść tekst z jednej do drugiej, otwórz obie
+i skopiuj to, czego potrzebujesz.
+
+## Gdy plik jest w chmurze, a nie na tym komputerze
+
+Niektóre usługi synchronizacji trzymają plik w internecie i pokazują na komputerze tylko jego
+nazwę, dopóki go nie otworzysz. Skribisto nie może sprawdzić takiego pliku, więc zapisywanie jest
+wstrzymane. Poproś usługę synchronizacji, aby folder projektu był dostępny offline, a potem wybierz
+*Spróbuj ponownie*.
+
+## Projekt trzymany w folderze
+
+Gdy projekt jest folderem z wieloma plikami, każdy zapis kończy się zapisaniem listy tego, co
+folder musi zawierać. Folder niezgodny ze swoją listą nie jest kompletny: zapis z innego komputera
+jeszcze dociera, część plików wciąż jest w chmurze albo usługa synchronizacji zrobiła kopie plików,
+które zapisały dwa komputery.
+
+Folder, który nie jest kompletny, otwiera się *tylko do odczytu*. Powiadomienie u góry okna mówi,
+dlaczego, i wymienia pliki. Nic z tego, co piszesz, nie jest zapisywane w folderze, a to, co
+piszesz, trafia do kopii ratunkowej.
+
+- Jeśli usługa synchronizacji jeszcze pracuje, poczekaj. Powiadomienie zmieni się, gdy folder
+  będzie kompletny, a *Otwórz do zapisu* otworzy wtedy projekt normalnie.
+- *Zapisz moją jako pojedynczy plik…* zapisuje to, co jest tu otwarte, jako jeden plik, w innym
+  miejscu.
+- *Otwórz do zapisu w obecnym stanie* otwiera folder tak, jak go zastajesz. Użyj tego, gdy wiesz,
+  że nie dotrą już żadne pliki, na przykład gdy drugi komputer zepsuł się w trakcie zapisu.
+- *Nigdy nie sprawdzaj tego folderu* jest dla folderu, który trzymasz pod kontrolą wersji
+  i którego pliki system kontroli wersji zmienia celowo. Aby takie foldery znów były sprawdzane,
+  użyj *Sprawdzaj je znowu* w *Ustawienia ▸ Kopie zapasowe i synchronizacja ▸ Synchronizacja*.
+
+Jeśli pliki w folderze zmienią się, gdy projekt jest otwarty do zapisu, zapisywanie zostaje
+wstrzymane tak jak w przypadku jednego pliku. Folder nie ma jednej wersji do zastąpienia, więc
+odpowiedzi to *Zapisz moją jako pojedynczy plik…* i *Użyj wersji z dysku*.
+
+Zobacz też [Kopie zapasowe i wersje](:help-backups-and-versions).

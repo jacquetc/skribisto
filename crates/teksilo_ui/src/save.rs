@@ -15,14 +15,22 @@
 //! dropped. [`timers`] is the pure countdown policy behind the debounced
 //! autosave.
 
+/// The banner shown while saving is stopped because the project changed on disk.
+pub mod disk_changed_banner;
+pub mod kept_copies;
+pub mod rescue_notice;
 mod save_as_vm;
 mod save_queue;
 mod save_state_vm;
 mod save_status;
 mod timers;
 
+pub use disk_changed_banner::{DiskChangedBanner, FolderAnswer};
 pub use save_as_vm::SaveAsViewModel;
 pub(crate) use save_queue::{DeferredResume, resume_deferred};
-pub use save_state_vm::{SaveLanded, SaveStateViewModel, WorkHandle};
+pub use save_state_vm::{
+    FolderDetail, Held, RescueOutcome, SaveAsked, SaveLanded, SaveStateViewModel, StopReason,
+    WorkHandle,
+};
 pub use save_status::{SaveStatus, SpinnerGate, save_clickable, save_status};
 pub(crate) use timers::{AutosaveCountdown, IntervalCountdown, IntervalTick};

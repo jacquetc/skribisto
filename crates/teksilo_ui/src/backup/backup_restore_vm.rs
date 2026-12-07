@@ -85,6 +85,9 @@ struct BackupRestorePending {
     as_folder: bool,
     work_info_id: Option<u64>,
     safety_backup_path: Option<String>,
+    /// What was at `target` when its safety copy was taken: the swap goes ahead
+    /// only if that is still what is there.
+    expected: frontend::work_management::disk_baseline::Expect,
 }
 
 #[derive(Clone)]
@@ -246,8 +249,8 @@ impl BackupRestoreViewModel {
         }
 
         // 1) Copy the current on-disk original aside (completes before any write).
-        let safety_backup_path = match safety_copy(&target) {
-            Ok(p) => p,
+        let (safety_backup_path, expected) = match put_in_safety(&target) {
+            Ok(done) => done,
             Err(e) => {
                 ctx.show_toast(
                     Toast::error(tr!(backup_restore_error(error = e.to_string())))
@@ -260,7 +263,13 @@ impl BackupRestoreViewModel {
         // `kind: Regular` — retention would never prune it and the backups
         // list would never show it, a permanent invisible orphan on every
         // restore. Mark it as a real backup of `target` in place.
-        if let Some(path) = &safety_backup_path {
+        //
+        // Only for a copy made beside the project. One kept in the app's own
+        // set-aside folder is left exactly as copied: its place says what it is,
+        // and rewriting it is what a copy of a file in doubt must not undergo.
+        if let Some(path) = &safety_backup_path
+            && crate::save::kept_copies::kind_of(Path::new(path)).is_none()
+        {
             let when = chrono::Utc::now();
             if let Err(e) = mark_existing_as_backup(path, &target, when) {
                 eprintln!("restore: could not mark the safety copy '{path}' as a backup: {e:#}");
@@ -283,6 +292,7 @@ impl BackupRestoreViewModel {
                 work_id: self.ids.work_id.get().unwrap_or_default(),
                 file_name: temp_target.to_string_lossy().into_owned(),
                 as_folder,
+                replace: String::new(),
             },
         ) {
             Ok(op_id) => {
@@ -295,6 +305,7 @@ impl BackupRestoreViewModel {
                     as_folder,
                     work_info_id: self.ids.work_info_id.get(),
                     safety_backup_path,
+                    expected,
                 });
             }
             Err(e) => {
@@ -330,11 +341,39 @@ impl BackupRestoreViewModel {
         // rename-aside/rename-in/remove-old dance), so a crash here can never
         // leave a torn tree: either the swap didn't happen (original intact,
         // temp still holds the full write) or it did.
-        if let Err(e) = atomic_replace(
-            Path::new(&pending.temp_target),
+        //
+        // And only over the project that was put in safety: the write took a
+        // while, and a version a sync service brought meanwhile was copied
+        // nowhere.
+        let swapped = frontend::work_management::disk_baseline::replace_checked(
             Path::new(&pending.target),
-            pending.as_folder,
-        ) {
+            &pending.expected,
+            || {
+                atomic_replace(
+                    Path::new(&pending.temp_target),
+                    Path::new(&pending.target),
+                    pending.as_folder,
+                )
+            },
+        );
+        if let Err(e) = swapped {
+            if e.downcast_ref::<frontend::work_management::disk_baseline::Refused>()
+                .is_some()
+            {
+                // Nothing was replaced. The restored content is not needed: the
+                // backup it came from is still open in this window.
+                let temp = Path::new(&pending.temp_target);
+                let _ = if pending.as_folder {
+                    std::fs::remove_dir_all(temp)
+                } else {
+                    std::fs::remove_file(temp)
+                };
+                ctx.show_toast(
+                    Toast::error(tr!(backup_restore_target_changed()))
+                        .target_work(pending.tracked.work_id()),
+                );
+                return;
+            }
             // The restored content is safe on disk at `temp_target` — only the
             // swap failed, so nothing has been lost. Leave it in place (don't
             // delete it) so the user can retry or recover it manually, and
@@ -379,6 +418,14 @@ impl BackupRestoreViewModel {
         // *process* holds would silently un-claim that sibling's untouched,
         // still-open project too — see `project_lifecycle::claim`'s doc for
         // the identical fix.
+        // From here on this window saves into the restored project: what it
+        // expects there is the file the swap just put in place.
+        if let Some(work) = self.ids.open_work(&self.app_ctx) {
+            frontend::work_management::disk_baseline::set_from_disk(
+                work,
+                Path::new(&pending.target),
+            );
+        }
         self.backup_mode.set(false);
         self.backup_context.set(None);
         if let Some(prev) = previous_path.as_deref() {
@@ -431,6 +478,49 @@ impl BackupRestoreViewModel {
         let work_id: Option<u64> = pending.as_ref().and_then(|p| p.tracked.work_id().into());
         ctx.show_toast(Toast::error(tr!(backup_restore_error(error = error))).target_work(work_id));
         // State unchanged — still viewing the backup in backup mode.
+    }
+}
+
+/// Put the project at `target` in safety before a restore replaces it, and say
+/// what the restore may then replace.
+///
+/// A single file is copied raw into the app's set-aside folder, verified against
+/// the digest taken first, and the restore may replace exactly that file. Not
+/// beside the project: there a sync service carries the copy to the other
+/// computer. With no data directory, and for a folder project, the copy is made
+/// beside the project as before ([`safety_copy`]).
+fn put_in_safety(
+    target: &str,
+) -> std::io::Result<(
+    Option<String>,
+    frontend::work_management::disk_baseline::Expect,
+)> {
+    use frontend::work_management::disk_baseline::{Expect, set_aside};
+    use skrib_format::disk_state::{DiskState, probe};
+    let path = Path::new(target);
+    match probe(path)? {
+        DiskState::Missing => Ok((None, Expect::Nothing)),
+        DiskState::NotDownloaded => Err(std::io::Error::other(
+            "the project is in the cloud, not on this computer",
+        )),
+        DiskState::Folder => {
+            // What the folder holds, taken before the copy is made: the swap
+            // goes ahead only into the folder that was copied.
+            let expect = Expect::from_state(path, &DiskState::Folder);
+            Ok((safety_copy(target)?, expect))
+        }
+        DiskState::File { digest, .. } => {
+            let kept = match crate::backup_paths::set_aside_dir() {
+                Some(dir) => {
+                    let kept = set_aside(path, &dir, &digest)
+                        .map_err(|e| std::io::Error::other(format!("{e:#}")))?;
+                    crate::save::kept_copies::prune_set_aside(path, &dir);
+                    Some(kept.to_string_lossy().into_owned())
+                }
+                None => safety_copy(target)?,
+            };
+            Ok((kept, Expect::File(digest)))
+        }
     }
 }
 
@@ -571,6 +661,7 @@ mod tests {
             backup_of: Some(original.clone()),
             backup_created_at: None,
             authoritative: true,
+            origin: Default::default(),
         }));
         let mut tree = crate::test_support::tree_with_events(&restore.app_ctx);
         let refused = vec![tr!(target_importing_title()).resolve_now()];
@@ -614,6 +705,7 @@ mod tests {
             backup_of: Some("/tmp/a-original.skrib".to_string()),
             backup_created_at: None,
             authoritative: true,
+            origin: Default::default(),
         }));
 
         assert!(
@@ -675,6 +767,7 @@ mod tests {
             as_folder: false,
             work_info_id: restore.ids.work_info_id.get(),
             safety_backup_path: None,
+            expected: frontend::work_management::disk_baseline::Expect::Nothing,
         });
         let captured = restore.pending.borrow().as_ref().unwrap().tracked.work_id();
         assert_eq!(captured, Some(1));
@@ -857,6 +950,14 @@ mod tests {
             as_folder: false,
             work_info_id,
             safety_backup_path: None,
+            expected: skrib_format::disk_state::probe(Path::new(&target))
+                .map(|state| {
+                    frontend::work_management::disk_baseline::Expect::from_state(
+                        Path::new(&target),
+                        &state,
+                    )
+                })
+                .expect("the target is read"),
         });
         let mut tree = crate::test_support::tree_with_events(&project.app_ctx);
         let completed = Event {

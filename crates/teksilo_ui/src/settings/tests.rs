@@ -77,6 +77,7 @@ fn every_built_in_pane() -> Vec<Pane> {
         Pane::Corkboard,
         Pane::Dictionaries,
         Pane::Autosave,
+        Pane::Sync,
         Pane::ExportFormats,
         Pane::Paratext,
         Pane::Keymap,

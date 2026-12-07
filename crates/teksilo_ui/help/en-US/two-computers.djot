@@ -1,0 +1,106 @@
+You can keep a project in a folder that a sync service copies between two computers, such as
+Nextcloud, Dropbox or Syncthing. Skribisto does not copy anything between computers itself. What
+it does is make sure that a version it has never seen is not replaced, and tell you when two
+versions exist.
+
+## The habit that avoids trouble
+
+- Close the project on one computer before you open it on the other.
+- Let the sync service finish before you open the project, and before you switch off.
+
+Everything below is for the days when that did not happen.
+
+## One file is safer than a folder
+
+A project is saved either as one file or as a folder of many files. For a synced folder, one
+file is the better choice: a sync service carries it whole, so the other computer has either
+the old version or the new one.
+
+A project kept as a folder arrives file by file, and can be found half arrived. Skribisto
+handles that too (see *A project kept as a folder* below), but there is more to go wrong.
+
+To change a project to one file, choose *Work ▸ Save as single file…*.
+
+## When the project is open on the other computer
+
+While a project is open, a small file beside it says so. If you open the same project on a
+second computer, a notice appears at the top of the window: *Also open on* followed by the name
+of the other computer.
+
+Saving on both computers creates two versions. Close the project on one of them before you go
+on writing.
+
+If the notice says the project *was left open*, the other computer went to sleep or was
+switched off without closing it. You can ignore the notice.
+
+The name your computers show each other, and whether they say anything at all, are in
+*Settings ▸ Backup & Sync ▸ Sync*.
+
+## When the project changed on disk
+
+Before every save, Skribisto checks that the project on disk is still the one it opened or last
+saved. If it is not, another computer's version has arrived. Nothing is written, saving is
+paused, and a notice stays at the top of the window until you answer it. For a project
+saved as one file, the answers are:
+
+- *Keep my version* saves what you have here. The version that was on disk is first copied to
+  your backups, so nothing is lost.
+- *Use the version on disk* reopens the project as it is on disk. What you had typed here is
+  first put in a rescue copy.
+- *Open the other version* opens the version on disk in a window of its own, so you can read the
+  two side by side before you decide.
+- *Save mine as a copy…* saves what you have here under another name, and leaves the project on
+  disk as it is.
+
+While saving is paused, what you type is kept in a *rescue copy* every few minutes. Rescue
+copies and versions that were set aside are in *Work ▸ Backups…*, each marked as what it is.
+
+Skribisto also looks at the project between saves, so the notice usually appears before you
+have typed anything. To have the project reopened by itself when it changed on disk and you have
+nothing unsaved, turn on *Reload a work that changed on disk* in
+*Settings ▸ Backup & Sync ▸ Sync*.
+
+## When the sync service kept two versions
+
+When two computers saved the same project, most sync services keep both and give one of them a
+longer name, such as *Novel (conflicted copy 2026-12-07).skrib*. Skribisto finds such a file
+beside your project and says so in a notice:
+
+- *Open it* opens that version in a window of its own, to read beside yours.
+- *Move it to my backups* takes it out of the synced folder and keeps it with your backups.
+- *Leave it* closes the notice. The file stays where it is.
+
+Skribisto never merges two versions. To bring text from one into the other, open both and copy
+what you need.
+
+## When the file is in the cloud, not on this computer
+
+Some sync services keep a file online and show only its name on your computer until you open
+it. Skribisto cannot check such a file, so saving is paused. Ask your sync service to keep the
+project's folder available offline, then choose *Try again*.
+
+## A project kept as a folder
+
+When a project is a folder of many files, each save ends by writing a list of what the folder
+must hold. A folder that does not match its list is not whole: another computer's save is still
+arriving, some files are still in the cloud, or the sync service made copies of files that two
+computers wrote.
+
+A folder that is not whole opens *for reading*. The notice at the top of the window says why and
+names the files. Nothing you type is saved into the folder, and what you type is kept in a
+rescue copy.
+
+- If a sync service is still working, wait. The notice changes when the folder is whole, and
+  *Open for writing* then opens the project normally.
+- *Save mine as a single file…* saves what is open here as one file, somewhere else.
+- *Open for writing as it is* opens the folder as you find it. Use it when you know no more
+  files will arrive, for example after the other computer broke down in the middle of a save.
+- *Never check this folder* is for a folder you keep under version control, which changes its
+  files on purpose. To have such folders checked again, use *Check them again* in
+  *Settings ▸ Backup & Sync ▸ Sync*.
+
+If files change in the folder while the project is open for writing, saving is paused as for a
+single file. A folder has no single version to replace, so the answers are *Save mine as a
+single file…* and *Use the version on disk*.
+
+See also [Backups and versions](:help-backups-and-versions).

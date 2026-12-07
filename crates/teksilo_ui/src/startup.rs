@@ -755,6 +755,10 @@ pub(crate) fn shutdown(
     // unlink this instance's IPC socket so a later `scan()` never has to reap
     // it as stale.
     crate::shell::open_registry::release_all();
+    // And stop telling other computers that projects are open here: the
+    // presence files this process wrote beside them, whatever state its windows
+    // were left in.
+    crate::sync::leave_all();
     // Unlink both sockets this instance bound — its own per-pid one, and (only
     // if it was the primary) the well-known election socket. Leaving the latter
     // behind would make the *next* launch pay one failed connect before it could

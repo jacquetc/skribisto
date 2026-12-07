@@ -42,6 +42,17 @@ From that window you can:
 *Restore* is the only thing here that changes your real project. Before it does, it sets your
 current project aside as a backup of its own, so you can recover it if needed.
 
+### Rescue copies and versions set aside
+
+The list of backups can hold two other kinds of copy. Both come from a project that changed on
+disk while it was open, usually because a sync service brought another computer's version (see
+[Working on two computers](:help-two-computers)).
+
+- A *rescue copy of unsaved changes* holds what you had typed when saving was paused.
+- A *version set aside* is the version that was on disk when you chose to keep your own.
+
+They open like any backup, and you can save either as a project of its own.
+
 ## Version history
 
 Version history follows one scene, note or synopsis at a time. It comes from two places, and

@@ -151,7 +151,8 @@ mod tests {
             &SaveWorkDto {
                 work_id: work.id,
                 file_name: project.to_string_lossy().into_owned(),
-                overwrite: true,
+                replace: String::new(),
+                without_history: false,
                 media_root: root.to_string_lossy().into_owned(),
             },
         )

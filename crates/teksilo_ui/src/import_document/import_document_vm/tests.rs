@@ -1340,7 +1340,8 @@ fn a_docx_import_saved_as_a_project() {
             media_root: crate::media_paths::media_root_string(),
             work_id,
             file_name: out.clone(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .expect("start save");

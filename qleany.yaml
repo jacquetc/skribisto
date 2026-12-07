@@ -1347,7 +1347,14 @@ features:
         type: uinteger
       - name: file_name
         type: string
-      - name: overwrite
+      # The writer's decision about a project that changed on disk: the blake3
+      # (hex) of the one file this save may write over, "-" to write where the
+      # project has gone missing, or empty. See work_management::disk_baseline.
+      - name: replace
+        type: string
+      # The writer's decision about a version history that cannot be read: save
+      # without it.
+      - name: without_history
         type: boolean
       # The app's media *root*, not this project's directory inside it.
       #
@@ -1362,6 +1369,13 @@ features:
       name: SaveResultDto
       fields:
       - name: output_path
+        type: string
+      # "saved", or why nothing was written (work_management::disk_baseline's
+      # OUTCOME_* codes). A save stopped by the check completes with one.
+      - name: outcome
+        type: string
+      # JSON for the outcome, e.g. {"disk_digest": "<hex>"}.
+      - name: detail
         type: string
   - name: save_as
     entities:
@@ -1390,6 +1404,10 @@ features:
         type: string
       - name: as_folder
         type: boolean
+      # The blake3 (hex) of the single file at file_name the writer agreed to
+      # replace, taken when they picked the place; empty when nothing was there.
+      - name: replace
+        type: string
       # The app's media *root*, not this project's directory inside it.
       #
       # Assets are metadata-only rows (see the `Asset` entity); their bytes are

@@ -4161,6 +4161,7 @@ help-topic-import-documents = Dokumente importieren
 help-topic-import-projects = Ein ganzes Projekt übernehmen
 help-topic-import-scrivener = Von Scrivener wechseln
 help-topic-backups-and-versions = Sicherungen und Versionen
+help-topic-two-computers = Arbeiten auf zwei Computern
 help-topic-report-translation-errors = Einen Übersetzungsfehler melden
 command-palette-placeholder = Befehl eingeben
 shortcut-name-binder-duplicate = Duplizieren
@@ -4694,3 +4695,112 @@ translation-report-text-copied = Meldung kopiert
 translation-report-link-copied = Link kopiert
 translation-report-copy-failed = Die Zwischenablage hat es nicht angenommen.
 translation-report-dev-catalogue = Diese Programmversion überwacht { $locale } auf Änderungen, aber die Suche zeigt den Katalog, mit dem sie erstellt wurde.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Dieses Werk wurde auf dem Datenträger geändert, seit Sie es hier geöffnet haben
+disk-changed-description = Das Speichern ist angehalten, damit die andere Version nicht ersetzt wird. Sie stammt vielleicht von einem anderen Computer und kam über einen Synchronisierungsdienst. Ihre Änderungen werden solange in einer Rettungskopie aufbewahrt.
+disk-changed-keep-mine = Meine Version behalten
+disk-changed-save-copy = Meine als Kopie speichern …
+disk-changed-set-aside = Die Version, die auf dem Datenträger lag, wird in { $path } aufbewahrt
+disk-changed-set-aside-failed = Die Version auf dem Datenträger konnte nicht beiseitegelegt werden, es wurde daher nichts ersetzt: { $error }
+disk-missing-title = Die Datei dieses Werks ist nicht mehr an ihrem Ort
+disk-missing-description = Sie wurde vielleicht verschoben oder umbenannt, hier oder auf einem anderen Computer. Das Speichern ist angehalten, bis Sie sagen, wohin Ihre Version soll.
+disk-missing-save-here = Wieder hier speichern
+disk-not-downloaded-title = Die Datei dieses Werks liegt in der Cloud, nicht auf diesem Computer
+disk-not-downloaded-description = Machen Sie sie in Ihrem Synchronisierungsdienst offline verfügbar und versuchen Sie es dann erneut. Das Speichern ist solange angehalten.
+disk-unreadable-title = Die Datei dieses Werks kann nicht gelesen werden
+disk-unreadable-description = Das Speichern ist angehalten, damit keine Datei ersetzt wird, die niemand prüfen konnte. Versuchen Sie es erneut oder bewahren Sie Ihre Version woanders auf.
+disk-try-again = Erneut versuchen
+save-rescue-failed = Ihre Änderungen konnten nicht in { $folder } gesichert werden. Bewahren Sie sie mit „Speichern unter“ woanders auf.
+disk-history-title = Der Versionsverlauf dieses Werks kann nicht gelesen werden
+disk-history-description = Das Speichern ist angehalten, weil das Werk jetzt ohne seine früheren Versionen zurückgeschrieben würde. Versuchen Sie es erneut oder speichern Sie ohne sie: Was nicht gelesen werden kann, wird zuvor neben Ihren Sicherungen aufbewahrt.
+disk-history-save-without = Ohne den Verlauf speichern
+disk-history-set-aside = Der unlesbare Verlauf wird in { $path } aufbewahrt
+save-as-target-changed = Es wurde nichts gespeichert: Die Datei { $path } hat sich geändert, nachdem Sie sie ausgewählt hatten. Verwenden Sie „Speichern unter“ erneut.
+save-as-folder-holds-files = Es wurde nichts gespeichert: Der Ordner { $path } enthält bereits Dateien. Ein Werk in einem Ordner wird in einen neuen oder leeren Ordner gespeichert.
+backups-row-set-aside = Beiseitegelegte Version · { $detail }
+backups-row-rescue = Rettungskopie ungespeicherter Änderungen · { $detail }
+backup-choice-heading-set-aside = Sie haben eine beiseitegelegte Version geöffnet
+backup-choice-subtitle-set-aside = Sie lag am { $date } anstelle Ihres Werks auf dem Datenträger, als Sie Ihre eigene Version behalten haben.
+backup-choice-heading-rescue = Sie haben eine Rettungskopie geöffnet
+backup-choice-subtitle-rescue = Sie enthält Ihre Änderungen, wie sie am { $date } waren, als sie nicht im Werk gespeichert werden konnten.
+backup-banner-title-set-aside = Beiseitegelegte Version: Änderungen können hier nicht gespeichert werden
+backup-banner-title-rescue = Rettungskopie: Änderungen können hier nicht gespeichert werden
+backup-banner-description-kept = Verwenden Sie „Speichern unter“, um sie als eigene Datei zu behalten, oder „Wiederherstellen“, um das Werk durch diese Kopie zu ersetzen.
+backup-restore-target-changed = Es wurde nichts wiederhergestellt: Das Werk hat sich auf dem Datenträger geändert, während die Wiederherstellung vorbereitet wurde. Öffnen Sie es erneut, um zu sehen, was jetzt dort liegt.
+disk-changed-use-disk = Version auf dem Datenträger verwenden
+disk-changed-compare = Andere Version öffnen
+disk-rescue-failed-description = Ihre Änderungen konnten nicht in { $folder } gesichert werden, daher gibt es sie nur in diesem Fenster. Speichern Sie sie jetzt als Kopie.
+disk-reopen-other-windows = Dieses Werk ist in anderen Fenstern geöffnet. Schließen Sie diese und wählen Sie dann erneut.
+disk-reopen-flush-failed = Ein Teil Ihres Textes konnte nicht übergeben werden, daher wurde nichts geschlossen. Ihre Version bleibt hier geöffnet.
+disk-reopen-unopenable = Die Version auf dem Datenträger lässt sich nicht öffnen, daher bleibt Ihre hier geöffnet: { $error }
+rescue-notice-title = Änderungen, die hier am { $date } gemacht wurden, wurden nicht in diesem Werk gespeichert
+rescue-notice-body = Das Werk hatte sich auf dem Datenträger geändert, daher wurden sie in einer Rettungskopie aufbewahrt, statt es zu ersetzen. Die Liste der Sicherungen zeigt sie ebenfalls.
+rescue-notice-open = Rettungskopie öffnen
+statusbar-save-paused = Das Speichern ist angehalten: Dieses Werk wurde auf dem Datenträger geändert. Der Hinweis oben im Fenster erklärt die Möglichkeiten
+disk-reopen-save-running = Das Speichern dieses Werks läuft noch. Wählen Sie erneut, wenn es abgeschlossen ist.
+
+# Ein Werk, das als Ordner geführt wird (viele Dateien, die ein Synchronisierungsdienst einzeln überträgt).
+# { $differ } und { $total } sind Anzahlen von Dateien; { $names } nennt einige Dateipfade.
+disk-folder-changed-title = Dateien dieses Werks wurden auf dem Datenträger geändert, seit Sie es hier geöffnet haben
+disk-folder-changed-description = Dateien, die nicht mehr die sind, die diese Sitzung gelesen oder geschrieben hat: { $differ } von { $total } ({ $names }).
+disk-folder-partly-written = Das letzte Speichern wurde mittendrin abgebrochen, daher enthält der Ordner jetzt eine Mischung aus beiden Versionen.
+disk-folder-sync-marks = Ein Synchronisierungsdienst hat eigene Kopien im Ordner hinterlassen, was bedeutet, dass zwei Computer hineingeschrieben haben.
+disk-folder-changed-closing = Das Speichern ist angehalten, damit nichts ersetzt wird. Ihre Änderungen werden solange in einer Rettungskopie aufbewahrt. Speichern Sie Ihre Version als einzelne Datei, um alles zu behalten.
+disk-folder-save-single = Meine als einzelne Datei speichern …
+disk-folder-not-downloaded-description = Dateien dieses Werks, die in der Cloud liegen, nicht auf diesem Computer: { $count }. Machen Sie den Ordner in Ihrem Synchronisierungsdienst offline verfügbar und versuchen Sie es dann erneut. Das Speichern ist solange angehalten.
+# Ein Werk, das als Ordner geführt wird und beim Öffnen nicht vollständig war: Es ist zum Lesen geöffnet.
+# Jeder Grund „folder-reading-…“ ist ein ganzer Satz; mehrere können aufeinander folgen.
+folder-reading-title = Dieses Werk ist zum Lesen geöffnet: Sein Ordner war nicht vollständig
+folder-reading-title-whole = Der Ordner dieses Werks ist wieder vollständig
+folder-reading-not-downloaded = Dateien, die in der Cloud liegen, nicht auf diesem Computer: { $count }.
+folder-reading-saving-elsewhere = „{ $name }“ hat dieses Werk gespeichert, und dieses Speichern ist nicht vollständig angekommen.
+folder-reading-saving-elsewhere-unnamed = Ein anderer Computer hat dieses Werk gespeichert, und dieses Speichern ist nicht vollständig angekommen.
+folder-reading-differs = Dateien, die nicht die des letzten Speicherns sind: { $differ } von { $total } ({ $names }).
+folder-reading-unnamed = Dateien im Ordner, die das Werk nicht nennt: { $count } ({ $names }).
+folder-reading-sync-marks = Kopien, die ein Synchronisierungsdienst von Dateien angelegt hat, die zwei Computer geschrieben haben: { $count } ({ $names }).
+folder-reading-interrupted-here = Das letzte Speichern von diesem Computer wurde nicht abgeschlossen.
+folder-reading-unreadable = Einige seiner Dateien konnten nicht gelesen werden.
+folder-reading-closing = Solange wird nichts im Ordner gespeichert, und was Sie tippen, wird in einer Rettungskopie aufbewahrt. Arbeitet ein Synchronisierungsdienst noch, lassen Sie ihn fertig werden: Dieser Hinweis ändert sich, sobald der Ordner vollständig ist.
+folder-reading-closing-whole = Öffnen Sie es erneut, um hineinzuschreiben.
+folder-reading-open-for-writing = Zum Schreiben öffnen
+folder-reading-open-as-it-is = So wie er ist zum Schreiben öffnen
+folder-reading-trust = Diesen Ordner nie prüfen
+folder-reading-trust-hint = Für ein Werk unter Versionskontrolle, das seine Dateien absichtlich ändert. Dieser Ordner wird dann immer zum Schreiben geöffnet. Unter Einstellungen, Synchronisierung, können Sie das zurücknehmen.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Auch geöffnet auf „{ $name }“ seit { $time }
+sync-open-elsewhere-title-undated = Auch geöffnet auf „{ $name }“
+sync-open-elsewhere-description = Wenn Sie auf beiden Computern speichern, entstehen zwei Versionen dieses Werks. Schließen Sie es auf einem von beiden, bevor Sie weiterschreiben.
+sync-left-open-title = Blieb geöffnet auf „{ $name }“ (zuletzt gesehen { $time })
+sync-left-open-title-undated = Blieb geöffnet auf „{ $name }“
+sync-left-open-description = Wenn dieser Computer ausgeschaltet oder das Werk dort geschlossen ist, können Sie das ignorieren.
+# { $name } is a file name.
+sync-sibling-title = Ein Synchronisierungsdienst hat eine weitere Version dieses Werks behalten: „{ $name }“
+sync-sibling-description = Zwei Computer haben dieses Werk gespeichert, und beide Versionen wurden behalten. Öffnen Sie die andere, um sie neben dieser zu lesen, oder verschieben Sie sie in Ihre Sicherungen.
+sync-sibling-description-own = Zwei Computer haben dieses Werk gespeichert, und beide Versionen wurden behalten. Diese enthält, was auf diesem Computer gespeichert wurde. Öffnen Sie sie, um sie neben dem Werk zu lesen, oder verschieben Sie sie in Ihre Sicherungen.
+sync-sibling-open = Öffnen
+sync-sibling-move = In meine Sicherungen verschieben
+sync-sibling-leave = Belassen
+sync-sibling-moved = Die andere Version liegt jetzt in Ihren Sicherungen: { $path }
+sync-sibling-failed = Die andere Version konnte nicht kopiert werden und blieb daher, wo sie ist: { $error }
+sync-renamed-title = Dieses Werk wurde möglicherweise in „{ $name }“ umbenannt
+sync-renamed-description = Eine Datei mit demselben Werk liegt im selben Ordner.
+sync-renamed-open = Diese Datei öffnen
+sync-caught-up = Dieses Werk wurde auf dem Datenträger geändert und neu geladen.
+settings-page-sync = Synchronisierung
+settings-desc-sync = Was geschieht, wenn ein Werk in einem Ordner liegt, der zwischen Ihren Computern geteilt wird.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, Cloud, Wolke, zwei Computer, Konflikt, Konfliktkopie, anderswo geöffnet, Synchronisation, Abgleich, teilen
+settings-group-sync = Arbeiten auf zwei Computern
+settings-sync-announce = Meinen anderen Computern mitteilen, dass ein Werk hier geöffnet ist
+settings-sync-announce-hint = Solange ein Werk geöffnet ist, sagt das eine kleine Datei daneben. Ein anderer Computer, der dasselbe Werk über einen Synchronisierungsdienst öffnet, zeigt einen Hinweis an. Die Datei wird entfernt, wenn Sie das Werk schließen.
+settings-sync-device-label = Name dieses Computers
+settings-sync-device-label-hint = Der Name, den Ihre anderen Computer in diesem Hinweis anzeigen. Lassen Sie das Feld leer, um den eigenen Namen des Computers zu verwenden.
+settings-sync-catch-up = Ein auf dem Datenträger geändertes Werk neu laden
+settings-sync-catch-up-hint = Wenn das geöffnete Werk auf dem Datenträger geändert wurde und hier nichts ungespeichert ist, wird es ohne Nachfrage neu geöffnet. Bei ungespeicherten Änderungen werden Sie immer gefragt.
+settings-sync-hint = Was Sie hier auch wählen: Ein Speichervorgang ersetzt nie ein Werk, das auf dem Datenträger geändert wurde. Das Speichern wird angehalten und Sie werden gefragt.
+settings-sync-trusted = Nie geprüfte Ordner
+settings-sync-trusted-hint = Als Ordner geführte Werke, die Sie in jedem Zustand zum Schreiben öffnen wollten.
+settings-sync-trusted-clear = Wieder prüfen

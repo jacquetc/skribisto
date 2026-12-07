@@ -4635,6 +4635,7 @@ help-topic-import-documents = Importing documents
 help-topic-import-projects = Bringing a whole project across
 help-topic-import-scrivener = Coming from Scrivener
 help-topic-backups-and-versions = Backups and versions
+help-topic-two-computers = Working on two computers
 help-topic-report-translation-errors = Reporting a translation error
 
 command-palette-placeholder = Type a command
@@ -5209,3 +5210,113 @@ translation-report-text-copied = Report copied
 translation-report-link-copied = Link copied
 translation-report-copy-failed = The clipboard did not accept it.
 translation-report-dev-catalogue = This build is watching { $locale } for changes, but the search shows the catalogue it was built with.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = This work changed on disk since you opened it here
+disk-changed-description = Saving is paused so that the other version is not replaced. It may come from another computer through a sync service. Your changes are kept in a rescue copy meanwhile.
+disk-changed-keep-mine = Keep my version
+disk-changed-save-copy = Save mine as a copy…
+disk-changed-set-aside = The version that was on disk is kept in { $path }
+disk-changed-set-aside-failed = The version on disk could not be set aside, so nothing was replaced: { $error }
+disk-missing-title = This work’s file is no longer where it was
+disk-missing-description = It may have been moved or renamed, here or on another computer. Saving is paused until you say where your version goes.
+disk-missing-save-here = Save it here again
+disk-not-downloaded-title = This work’s file is in the cloud, not on this computer
+disk-not-downloaded-description = Make it available offline in your sync service, then try again. Saving is paused meanwhile.
+disk-unreadable-title = This work’s file cannot be read
+disk-unreadable-description = Saving is paused so that a file nobody could check is not replaced. Try again, or keep your version elsewhere.
+disk-try-again = Try again
+save-rescue-failed = Your changes could not be put in safety in { $folder }. Use Save As to keep them somewhere else.
+disk-history-title = This work’s version history cannot be read
+disk-history-description = Saving is paused, because a save now would write the work back without its earlier versions. Try again, or save without them: what cannot be read is kept beside your backups first.
+disk-history-save-without = Save without the history
+disk-history-set-aside = The unreadable history is kept in { $path }
+save-as-target-changed = Nothing was saved: the file at { $path } changed after you chose it. Use Save As again.
+save-as-folder-holds-files = Nothing was saved: the folder { $path } already holds files. A work kept as a folder is saved into a new or an empty folder.
+backups-row-set-aside = Version set aside · { $detail }
+backups-row-rescue = Rescue copy of unsaved changes · { $detail }
+backup-choice-heading-set-aside = You've opened a version that was set aside
+backup-choice-subtitle-set-aside = It was on disk in place of your work on { $date }, when you kept your own version.
+backup-choice-heading-rescue = You've opened a rescue copy
+backup-choice-subtitle-rescue = It holds your changes as they were on { $date }, when they could not be saved into the work.
+backup-banner-title-set-aside = Version set aside: changes can't be saved here
+backup-banner-title-rescue = Rescue copy: changes can't be saved here
+backup-banner-description-kept = Use Save As to keep it as a file of its own, or Restore to replace the work with this copy.
+backup-restore-target-changed = Nothing was restored: the work changed on disk while the restore was being prepared. Reopen it to see what is there now.
+disk-changed-use-disk = Use the version on disk
+disk-changed-compare = Open the other version
+disk-rescue-failed-description = Your changes could not be put in safety in { $folder }, so they are in this window only. Save them as a copy now.
+disk-reopen-other-windows = This work is open in other windows. Close them, then choose again.
+disk-reopen-flush-failed = Some of your text could not be handed over, so nothing was closed. Your version is still open here.
+disk-reopen-unopenable = The version on disk cannot be opened, so yours stays open here: { $error }
+rescue-notice-title = Changes made here on { $date } were not saved into this work
+rescue-notice-body = The work had changed on disk, so they were kept in a rescue copy instead of replacing it. The Backups list shows it too.
+rescue-notice-open = Open the rescue copy
+statusbar-save-paused = Saving is paused: this work changed on disk. The notice at the top of the window has the answers
+disk-reopen-save-running = A save of this work is still running. Choose again when it has finished.
+
+# A work kept as a folder (many files, which a sync service carries one by one).
+# { $differ } and { $total } are numbers of files; { $names } lists a few file paths.
+disk-folder-changed-title = Files of this work changed on disk since you opened it here
+disk-folder-changed-description = Files that are no longer the ones this session read or wrote: { $differ } of { $total } ({ $names }).
+disk-folder-partly-written = The last save stopped part way, so the folder now holds a mix of both versions.
+disk-folder-sync-marks = A sync service left copies of its own in the folder, which means two computers wrote into it.
+disk-folder-changed-closing = Saving is paused so that nothing is replaced. Your changes are kept in a rescue copy meanwhile. Save your version as a single file to keep all of it.
+disk-folder-save-single = Save mine as a single file…
+disk-folder-not-downloaded-description = Files of this work that are in the cloud, not on this computer: { $count }. Make the folder available offline in your sync service, then try again. Saving is paused meanwhile.
+
+# A work kept as a folder that was not whole when it was opened: it is open for reading.
+# Each "folder-reading-…" reason is one full sentence; several can follow one another.
+folder-reading-title = This work is open for reading: its folder was not whole
+folder-reading-title-whole = The folder of this work is whole again
+folder-reading-not-downloaded = Files that are in the cloud, not on this computer: { $count }.
+folder-reading-saving-elsewhere = «{ $name }» was saving this work, and its save has not arrived whole.
+folder-reading-saving-elsewhere-unnamed = Another computer was saving this work, and its save has not arrived whole.
+folder-reading-differs = Files that are not the ones the last save wrote: { $differ } of { $total } ({ $names }).
+folder-reading-unnamed = Files in the folder that the work does not name: { $count } ({ $names }).
+folder-reading-sync-marks = Copies a sync service made of files that two computers wrote: { $count } ({ $names }).
+folder-reading-interrupted-here = The last save from this computer did not finish.
+folder-reading-unreadable = Some of its files could not be read.
+folder-reading-closing = Nothing is saved into the folder meanwhile, and what you type is kept in a rescue copy. If a sync service is still working, let it finish: this notice changes when the folder is whole.
+folder-reading-closing-whole = Open it again to write into it.
+folder-reading-open-for-writing = Open for writing
+folder-reading-open-as-it-is = Open for writing as it is
+folder-reading-trust = Never check this folder
+folder-reading-trust-hint = For a work you keep under version control, which changes its files on purpose. This folder then always opens for writing. You can take this back in Settings, under Sync.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Also open on «{ $name }» since { $time }
+sync-open-elsewhere-title-undated = Also open on «{ $name }»
+sync-open-elsewhere-description = Saving on both computers creates two versions of this work. Close it on one of them before you go on writing.
+sync-left-open-title = Was left open on «{ $name }» (last seen { $time })
+sync-left-open-title-undated = Was left open on «{ $name }»
+sync-left-open-description = If that computer is off or the work is closed there, you can ignore this.
+# { $name } is a file name.
+sync-sibling-title = A sync service kept another version of this work: «{ $name }»
+sync-sibling-description = Two computers saved this work, and both versions were kept. Open the other one to read it beside this one, or move it to your backups.
+sync-sibling-description-own = Two computers saved this work, and both versions were kept. This one holds what was saved on this computer. Open it to read it beside the work, or move it to your backups.
+sync-sibling-open = Open it
+sync-sibling-move = Move it to my backups
+sync-sibling-leave = Leave it
+sync-sibling-moved = The other version is now in your backups: { $path }
+sync-sibling-failed = The other version could not be copied, so it was left where it is: { $error }
+sync-renamed-title = This work may have been renamed to «{ $name }»
+sync-renamed-description = A file holding the same work is in the same folder.
+sync-renamed-open = Open that one
+sync-caught-up = This work changed on disk and was reloaded.
+settings-page-sync = Sync
+settings-desc-sync = What happens when a work is kept in a folder shared between your computers.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, cloud, two computers, conflict, conflicted copy, open elsewhere
+settings-group-sync = Working on two computers
+settings-sync-announce = Tell my other computers a work is open here
+settings-sync-announce-hint = While a work is open, a small file beside it says so. Another computer that opens the same work through a sync service shows a notice. The file is removed when you close the work.
+settings-sync-device-label = Name of this computer
+settings-sync-device-label-hint = The name your other computers show in that notice. Leave it empty to use the computer’s own name.
+settings-sync-catch-up = Reload a work that changed on disk
+settings-sync-catch-up-hint = When the open work changed on disk and nothing here is unsaved, reopen it without asking. When you have unsaved changes, you are always asked.
+settings-sync-hint = Whatever you choose here, a save never replaces a work that changed on disk: saving pauses and you are asked.
+settings-sync-trusted = Folders never checked
+settings-sync-trusted-hint = Works kept as folders that you chose to open for writing whatever state they are in.
+settings-sync-trusted-clear = Check them again

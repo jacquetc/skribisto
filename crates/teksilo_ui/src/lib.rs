@@ -206,6 +206,7 @@ pub mod statuses;
 pub mod story_bible;
 pub mod stream;
 pub mod style;
+pub mod sync;
 pub mod tabs;
 pub mod tags;
 pub mod text_overflow;
@@ -437,6 +438,12 @@ pub fn run() {
     }
 
     let app_ctx = Rc::new(AppContext::new());
+
+    // Who this computer is, for the seal of a project kept as a folder: known
+    // before the first project is opened, since opening one asks whether an
+    // unfinished save found there is this computer's own. The name the writer
+    // gave it follows once the settings are read (`app::wiring::sync_watch`).
+    crate::sync::device::announce_identity("");
 
     // Background event-dispatch thread.
     let client = EventHubClient::new(&app_ctx.event_hub);

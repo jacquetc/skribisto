@@ -90,6 +90,11 @@ struct Pending {
     /// The `WorkInfo` id of the project being saved, captured at `start()`. `None`
     /// if no project was open (shouldn't happen — Save As requires one).
     work_info_id: Option<u64>,
+    /// Whether the editors handed everything over to this Save As when it
+    /// started: a copy written without part of the text does not make the
+    /// session's rescue copies redundant. Kept per operation, since two can be
+    /// in flight and each flushed on its own.
+    flushed: bool,
 }
 
 #[derive(Clone)]
@@ -111,8 +116,20 @@ pub struct SaveAsViewModel {
     /// A no-op until then — and in headless tests, which is why it is a hook
     /// rather than a hard `EditorsViewModel` dependency. Shared (`Rc<RefCell<_>>`)
     /// so installing it is visible on every clone already handed out.
-    flush_hook: Rc<RefCell<Rc<dyn Fn()>>>,
+    flush_hook: Rc<RefCell<FlushHook>>,
+    /// What the last flush answered, for the operation started right after it.
+    flushed_ok: Rc<std::cell::Cell<bool>>,
+    /// Run once a Save As has landed and the window points at the new file:
+    /// whatever was said about the old one (saving stopped because it changed on
+    /// disk) is no longer about this window's project.
+    moved_hook: Rc<RefCell<MovedHook>>,
 }
+
+/// Hand every editor's text to the store; whether all of it went.
+type FlushHook = Rc<dyn Fn() -> bool>;
+/// The window now points at the file a Save As wrote; whether that copy holds
+/// everything the editors had.
+type MovedHook = Rc<dyn Fn(bool)>;
 
 impl SaveAsViewModel {
     pub fn new(
@@ -129,20 +146,34 @@ impl SaveAsViewModel {
             single_work,
             backup_mode,
             backup_context,
-            flush_hook: Rc::new(RefCell::new(Rc::new(|| {}) as Rc<dyn Fn()>)),
+            flush_hook: Rc::new(RefCell::new(Rc::new(|| true) as Rc<dyn Fn() -> bool>)),
+            flushed_ok: Rc::new(std::cell::Cell::new(true)),
+            moved_hook: Rc::new(RefCell::new(Rc::new(|_| {}) as Rc<dyn Fn(bool)>)),
         }
+    }
+
+    /// Install what runs when a Save As has moved the window to its new file,
+    /// told whether that Save As held everything the editors had.
+    /// Visible on every existing clone.
+    pub fn set_moved_hook(&self, hook: Rc<dyn Fn(bool)>) {
+        *self.moved_hook.borrow_mut() = hook;
     }
 
     /// Install the real flush hook (`editors.flush_all()`). Called once from
     /// `App::build`; visible on every existing clone.
-    pub fn set_flush_hook(&self, hook: Rc<dyn Fn()>) {
+    /// Whether a Save As of this window is being written now.
+    pub fn is_running(&self) -> bool {
+        !self.pending.borrow().is_empty()
+    }
+
+    pub fn set_flush_hook(&self, hook: Rc<dyn Fn() -> bool>) {
         *self.flush_hook.borrow_mut() = hook;
     }
 
     /// Copy the live editor buffers into the store. Cheap when nothing is dirty.
     fn flush(&self) {
         let hook = self.flush_hook.borrow().clone();
-        hook();
+        self.flushed_ok.set(hook());
     }
 
     /// Start a Save As to `target` — **the only door to the backend `save_as`**.
@@ -215,6 +246,7 @@ impl SaveAsViewModel {
         as_folder: bool,
     ) -> anyhow::Result<(CapturedWork, String)> {
         self.flush();
+        let replace = agreed_to_replace(&target, as_folder);
         let op_id = work_management_commands::save_as(
             &self.app_ctx,
             &SaveAsDto {
@@ -222,6 +254,7 @@ impl SaveAsViewModel {
                 work_id: self.ids.work_id.get().unwrap_or_default(),
                 file_name: target,
                 as_folder,
+                replace,
             },
         )?;
         Ok((self.start(op_id.clone(), as_folder), op_id))
@@ -244,6 +277,7 @@ impl SaveAsViewModel {
                 tracked,
                 as_folder,
                 work_info_id,
+                flushed: self.flushed_ok.get(),
             },
         );
         work_id
@@ -295,6 +329,8 @@ impl SaveAsViewModel {
                     self.backup_mode.set(false);
                     self.backup_context.set(None);
                 }
+                let moved = self.moved_hook.borrow().clone();
+                moved(pending.flushed);
                 // This window now points at the freshly-written output path with no
                 // `LoadWork`/`CloseWork` in between, so release whatever claim it held
                 // before (`cur.file_name`, read above before this update overwrote it) and
@@ -349,18 +385,89 @@ impl SaveAsViewModel {
             .unwrap_or_default();
         // Routes AND scopes on the Work THIS Save As started for — see
         // `Pending::tracked`'s doc — never a live `self.ids.work_id.get()`.
+        let message = match (target_changed(&error), folder_holds_files(&error)) {
+            (Some(path), _) => tr!(save_as_target_changed(path = path)),
+            (None, Some(path)) => tr!(save_as_folder_holds_files(path = path)),
+            (None, None) => tr!(save_error(error = error)),
+        };
         ctx.show_toast(
-            Toast::error(tr!(save_error(error = error)))
+            Toast::error(message)
                 .scoped_op_id(SAVE_AS_TOAST_ID, pending.tracked.work_id(), &op_id)
                 .target_work(pending.tracked.work_id()),
         );
     }
 }
 
+/// The digest of the single file at `target`, as it is now that the writer has
+/// picked that place and agreed to replace what is there: the one file the Save As
+/// may write over. Empty when nothing is there, and for a folder.
+///
+/// The write starts later, on another thread, and a sync service can put another
+/// file at `target` in between. The backend then finds a file that is not this one
+/// and writes nothing (`save_as_uc::SAVE_AS_REFUSED_TAG`).
+fn agreed_to_replace(target: &str, as_folder: bool) -> String {
+    if as_folder {
+        return String::new();
+    }
+    match skrib_format::disk_state::probe(std::path::Path::new(target)) {
+        Ok(skrib_format::disk_state::DiskState::File { digest, .. }) => digest,
+        _ => String::new(),
+    }
+}
+
+/// The path a Save As refused to write over, when `error` is that refusal.
+fn target_changed(error: &str) -> Option<String> {
+    let tag = frontend::work_management::SAVE_AS_REFUSED_TAG;
+    error
+        .find(tag)
+        .map(|at| error[at + tag.len()..].trim().to_string())
+}
+
+/// The folder a Save As refused to write into because it holds files, when
+/// `error` is that refusal.
+fn folder_holds_files(error: &str) -> Option<String> {
+    let tag = frontend::work_management::SAVE_AS_FOLDER_HOLDS_TAG;
+    error
+        .find(tag)
+        .map(|at| error[at + tag.len()..].trim().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn a_save_as_into_a_folder_holding_files_names_the_folder() {
+        let tag = frontend::work_management::SAVE_AS_FOLDER_HOLDS_TAG;
+        assert_eq!(
+            folder_holds_files(&format!("save_as failed: {tag}/home/tav/Old copy")).as_deref(),
+            Some("/home/tav/Old copy")
+        );
+        assert_eq!(target_changed(&format!("{tag}/home/tav/Old copy")), None);
+        assert_eq!(folder_holds_files("disk full"), None);
+    }
+
+    #[test]
+    fn a_refused_save_as_names_the_file_it_did_not_replace() {
+        let tag = frontend::work_management::SAVE_AS_REFUSED_TAG;
+        assert_eq!(
+            target_changed(&format!("{tag}/home/tav/Other.skrib")).as_deref(),
+            Some("/home/tav/Other.skrib")
+        );
+        assert_eq!(target_changed("disk full"), None);
+    }
+
+    #[test]
+    fn the_file_agreed_to_is_named_by_its_content() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("Other.skrib");
+        assert_eq!(agreed_to_replace(target.to_str().unwrap(), false), "");
+        std::fs::write(&target, b"a file").unwrap();
+        let named = agreed_to_replace(target.to_str().unwrap(), false);
+        assert_eq!(named, blake3::hash(b"a file").to_hex().to_string());
+        assert_eq!(agreed_to_replace(target.to_str().unwrap(), true), "");
+    }
 
     /// No project is open in these tests, so `start_flushed`'s backend call is a
     /// no-op-ish long op that finds nothing to write — what is under test is the
@@ -393,7 +500,10 @@ mod tests {
         let flushed = Rc::new(Cell::new(0u32));
         {
             let flushed = flushed.clone();
-            vm.set_flush_hook(Rc::new(move || flushed.set(flushed.get() + 1)));
+            vm.set_flush_hook(Rc::new(move || {
+                flushed.set(flushed.get() + 1);
+                true
+            }));
         }
         let _ = vm.start_flushed(target(), false);
         assert_eq!(
@@ -417,7 +527,10 @@ mod tests {
         let flushed = Rc::new(Cell::new(0u32));
         {
             let flushed = flushed.clone();
-            vm.set_flush_hook(Rc::new(move || flushed.set(flushed.get() + 1)));
+            vm.set_flush_hook(Rc::new(move || {
+                flushed.set(flushed.get() + 1);
+                true
+            }));
         }
         let mut tree = crate::test_support::tree_with_events(&vm.app_ctx);
         let claim = crate::shell::open_registry::claim_import(&target);
@@ -460,7 +573,10 @@ mod tests {
         let flushed = Rc::new(Cell::new(0u32));
         {
             let flushed = flushed.clone();
-            vm.set_flush_hook(Rc::new(move || flushed.set(flushed.get() + 1)));
+            vm.set_flush_hook(Rc::new(move || {
+                flushed.set(flushed.get() + 1);
+                true
+            }));
         }
         let _ = earlier_clone.start_flushed(target(), false);
         assert_eq!(flushed.get(), 1, "the earlier clone must see the new hook");
@@ -491,6 +607,7 @@ mod tests {
                 tracked: TrackedOp::start(&vm.ids, "fake-save-as-op".to_string()),
                 as_folder: false,
                 work_info_id: None,
+                flushed: true,
             },
         );
         let captured = vm
@@ -586,6 +703,7 @@ mod tests {
                 tracked: TrackedOp::start(&vm_a.ids, "fake-op-a".to_string()), // captures Work 1
                 as_folder: false,
                 work_info_id: None,
+                flushed: true,
             },
         );
         // …then window A switches in place to Work 2 — the SAME Work window B
@@ -601,6 +719,7 @@ mod tests {
                 tracked: TrackedOp::start(&vm_b.ids, "fake-op-b".to_string()), // captures Work 2
                 as_folder: false,
                 work_info_id: None,
+                flushed: true,
             },
         );
 

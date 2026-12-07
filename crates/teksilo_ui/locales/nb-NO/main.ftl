@@ -4070,6 +4070,7 @@ help-topic-import-documents = Importere dokumenter
 help-topic-import-projects = Hente inn et helt prosjekt
 help-topic-import-scrivener = Fra Scrivener
 help-topic-backups-and-versions = Sikkerhetskopier og versjoner
+help-topic-two-computers = Arbeid på to datamaskiner
 help-topic-report-translation-errors = Rapportere en oversettelsesfeil
 
 command-palette-placeholder = Skriv inn en kommando
@@ -4619,3 +4620,112 @@ translation-report-text-copied = Rapport kopiert
 translation-report-link-copied = Lenke kopiert
 translation-report-copy-failed = Utklippstavlen tok ikke imot den.
 translation-report-dev-catalogue = Denne versjonen følger med på endringer i { $locale }, men søket viser katalogen den ble bygget med.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Dette verket er endret på disken siden du åpnet det her
+disk-changed-description = Lagringen er satt på pause slik at den andre versjonen ikke blir erstattet. Den kan komme fra en annen datamaskin gjennom en synkroniseringstjeneste. I mellomtiden tas endringene dine vare på i en redningskopi.
+disk-changed-keep-mine = Behold min versjon
+disk-changed-save-copy = Lagre min som en kopi…
+disk-changed-set-aside = Versjonen som lå på disken, er tatt vare på i { $path }
+disk-changed-set-aside-failed = Versjonen på disken kunne ikke legges til side, så ingenting ble erstattet: { $error }
+disk-missing-title = Filen til dette verket er ikke lenger der den lå
+disk-missing-description = Den kan ha blitt flyttet eller fått nytt navn, her eller på en annen datamaskin. Lagringen er satt på pause til du sier hvor din versjon skal.
+disk-missing-save-here = Lagre den her igjen
+disk-not-downloaded-title = Filen til dette verket ligger i skyen, ikke på denne datamaskinen
+disk-not-downloaded-description = Gjør den tilgjengelig frakoblet i synkroniseringstjenesten din, og prøv igjen. Lagringen er satt på pause i mellomtiden.
+disk-unreadable-title = Filen til dette verket kan ikke leses
+disk-unreadable-description = Lagringen er satt på pause slik at en fil ingen har kunnet kontrollere, ikke blir erstattet. Prøv igjen, eller ta vare på din versjon et annet sted.
+disk-try-again = Prøv igjen
+save-rescue-failed = Endringene dine kunne ikke sikres i { $folder }. Bruk «Lagre som» for å ta vare på dem et annet sted.
+disk-history-title = Versjonshistorikken til dette verket kan ikke leses
+disk-history-description = Lagringen er satt på pause, fordi en lagring nå ville skrive verket tilbake uten de tidligere versjonene. Prøv igjen, eller lagre uten dem: det som ikke kan leses, tas først vare på ved siden av sikkerhetskopiene dine.
+disk-history-save-without = Lagre uten historikken
+disk-history-set-aside = Den uleselige historikken er tatt vare på i { $path }
+save-as-target-changed = Ingenting ble lagret: filen { $path } er endret etter at du valgte den. Bruk «Lagre som» igjen.
+save-as-folder-holds-files = Ingenting ble lagret: mappen { $path } inneholder allerede filer. Et verk i en mappe lagres i en ny eller tom mappe.
+backups-row-set-aside = Versjon lagt til side · { $detail }
+backups-row-rescue = Redningskopi av ulagrede endringer · { $detail }
+backup-choice-heading-set-aside = Du har åpnet en versjon som ble lagt til side
+backup-choice-subtitle-set-aside = Den lå på disken i stedet for verket ditt { $date }, da du beholdt din egen versjon.
+backup-choice-heading-rescue = Du har åpnet en redningskopi
+backup-choice-subtitle-rescue = Den inneholder endringene dine slik de var { $date }, da de ikke kunne lagres i verket.
+backup-banner-title-set-aside = Versjon lagt til side: endringer kan ikke lagres her
+backup-banner-title-rescue = Redningskopi: endringer kan ikke lagres her
+backup-banner-description-kept = Bruk Lagre som for å beholde den som en egen fil, eller Gjenopprett for å erstatte verket med denne kopien.
+backup-restore-target-changed = Ingenting ble gjenopprettet: verket endret seg på disken mens gjenopprettingen ble forberedt. Åpne det på nytt for å se hva som er der nå.
+disk-changed-use-disk = Bruk versjonen på disken
+disk-changed-compare = Åpne den andre versjonen
+disk-rescue-failed-description = Endringene dine kunne ikke sikres i { $folder }, så de finnes bare i dette vinduet. Lagre dem som en kopi nå.
+disk-reopen-other-windows = Dette verket er åpent i andre vinduer. Lukk dem, og velg så på nytt.
+disk-reopen-flush-failed = Deler av teksten din kunne ikke leveres videre, så ingenting ble lukket. Versjonen din er fortsatt åpen her.
+disk-reopen-unopenable = Versjonen på disken kan ikke åpnes, så din forblir åpen her: { $error }
+rescue-notice-title = Endringer gjort her { $date } ble ikke lagret i dette verket
+rescue-notice-body = Verket var endret på disken, så endringene ble tatt vare på i en redningskopi i stedet for å erstatte det. Listen over sikkerhetskopier viser den også.
+rescue-notice-open = Åpne redningskopien
+statusbar-save-paused = Lagringen er satt på pause: dette verket er endret på disken. Varselet øverst i vinduet har svarene
+disk-reopen-save-running = En lagring av dette verket pågår fortsatt. Velg på nytt når den er ferdig.
+
+# Et verk som oppbevares som en mappe (mange filer, som en synkroniseringstjeneste overfører én etter én).
+# { $differ } og { $total } er antall filer; { $names } nevner noen filstier.
+disk-folder-changed-title = Filer i dette verket er endret på disken siden du åpnet det her
+disk-folder-changed-description = Filer som ikke lenger er de samme som denne økten leste eller skrev: { $differ } av { $total } ({ $names }).
+disk-folder-partly-written = Den siste lagringen stoppet halvveis, så mappen inneholder nå en blanding av begge versjonene.
+disk-folder-sync-marks = En synkroniseringstjeneste har latt egne kopier ligge i mappen, noe som betyr at to datamaskiner har skrevet i den.
+disk-folder-changed-closing = Lagringen er satt på pause slik at ingenting blir erstattet. Endringene dine tas vare på i en redningskopi i mellomtiden. Lagre versjonen din som én enkelt fil for å beholde alt.
+disk-folder-save-single = Lagre min som én enkelt fil…
+disk-folder-not-downloaded-description = Filer i dette verket som ligger i skyen og ikke på denne datamaskinen: { $count }. Gjør mappen tilgjengelig frakoblet i synkroniseringstjenesten din, og prøv igjen. Lagringen er satt på pause i mellomtiden.
+# Et verk som oppbevares som en mappe og ikke var hel da det ble åpnet: det er åpent for lesing.
+# Hver årsak «folder-reading-…» er én hel setning; flere kan følge etter hverandre.
+folder-reading-title = Dette verket er åpent for lesing: mappen var ikke hel
+folder-reading-title-whole = Mappen til dette verket er hel igjen
+folder-reading-not-downloaded = Filer som ligger i skyen og ikke på denne datamaskinen: { $count }.
+folder-reading-saving-elsewhere = «{ $name }» lagret dette verket, og lagringen er ikke kommet helt frem.
+folder-reading-saving-elsewhere-unnamed = En annen datamaskin lagret dette verket, og lagringen er ikke kommet helt frem.
+folder-reading-differs = Filer som ikke er de siste lagringen skrev: { $differ } av { $total } ({ $names }).
+folder-reading-unnamed = Filer i mappen som verket ikke nevner: { $count } ({ $names }).
+folder-reading-sync-marks = Kopier som en synkroniseringstjeneste har laget av filer som to datamaskiner skrev: { $count } ({ $names }).
+folder-reading-interrupted-here = Den siste lagringen fra denne datamaskinen ble ikke ferdig.
+folder-reading-unreadable = Noen av filene kunne ikke leses.
+folder-reading-closing = I mellomtiden lagres ingenting i mappen, og det du skriver, tas vare på i en redningskopi. Hvis en synkroniseringstjeneste fortsatt jobber, la den bli ferdig: denne meldingen endres når mappen er hel.
+folder-reading-closing-whole = Åpne det på nytt for å skrive i det.
+folder-reading-open-for-writing = Åpne for skriving
+folder-reading-open-as-it-is = Åpne for skriving som det er
+folder-reading-trust = Aldri sjekk denne mappen
+folder-reading-trust-hint = For et verk du har under versjonskontroll, som endrer filene sine med vilje. Denne mappen åpnes da alltid for skriving. Innstillinger, under Synkronisering, tar det tilbake.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Også åpent på «{ $name }» siden { $time }
+sync-open-elsewhere-title-undated = Også åpent på «{ $name }»
+sync-open-elsewhere-description = Hvis du lagrer på begge datamaskinene, oppstår det to versjoner av dette verket. Lukk det på den ene før du skriver videre.
+sync-left-open-title = Ble stående åpent på «{ $name }» (sist sett { $time })
+sync-left-open-title-undated = Ble stående åpent på «{ $name }»
+sync-left-open-description = Hvis den datamaskinen er slått av, eller verket er lukket der, kan du ignorere dette.
+# { $name } is a file name.
+sync-sibling-title = En synkroniseringstjeneste har tatt vare på en annen versjon av dette verket: «{ $name }»
+sync-sibling-description = To datamaskiner har lagret dette verket, og begge versjonene ble tatt vare på. Åpne den andre for å lese den ved siden av denne, eller flytt den til sikkerhetskopiene dine.
+sync-sibling-description-own = To datamaskiner har lagret dette verket, og begge versjonene ble tatt vare på. Denne inneholder det som ble lagret på denne datamaskinen. Åpne den for å lese den ved siden av verket, eller flytt den til sikkerhetskopiene dine.
+sync-sibling-open = Åpne den
+sync-sibling-move = Flytt den til sikkerhetskopiene mine
+sync-sibling-leave = La den ligge
+sync-sibling-moved = Den andre versjonen ligger nå i sikkerhetskopiene dine: { $path }
+sync-sibling-failed = Den andre versjonen kunne ikke kopieres, så den ble liggende der den er: { $error }
+sync-renamed-title = Dette verket kan ha blitt omdøpt til «{ $name }»
+sync-renamed-description = En fil med det samme verket ligger i samme mappe.
+sync-renamed-open = Åpne den filen
+sync-caught-up = Dette verket ble endret på disken og lastet inn på nytt.
+settings-page-sync = Synkronisering
+settings-desc-sync = Hva som skjer når et verk ligger i en mappe som deles mellom datamaskinene dine.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, sky, cloud, to datamaskiner, konflikt, konfliktkopi, åpent et annet sted, synkronisering, deling
+settings-group-sync = Arbeid på to datamaskiner
+settings-sync-announce = Si fra til mine andre datamaskiner at et verk er åpent her
+settings-sync-announce-hint = Så lenge et verk er åpent, sier en liten fil ved siden av det fra om det. En annen datamaskin som åpner det samme verket gjennom en synkroniseringstjeneste, viser et varsel. Filen fjernes når du lukker verket.
+settings-sync-device-label = Navnet på denne datamaskinen
+settings-sync-device-label-hint = Navnet de andre datamaskinene dine viser i det varselet. La feltet stå tomt for å bruke datamaskinens eget navn.
+settings-sync-catch-up = Last inn på nytt et verk som er endret på disken
+settings-sync-catch-up-hint = Når det åpne verket er endret på disken og ingenting her er ulagret, åpnes det på nytt uten å spørre. Hvis du har ulagrede endringer, blir du alltid spurt.
+settings-sync-hint = Uansett hva du velger her, erstatter en lagring aldri et verk som er endret på disken: lagringen settes på pause, og du blir spurt.
+settings-sync-trusted = Mapper som aldri sjekkes
+settings-sync-trusted-hint = Verk i en mappe som du har valgt å åpne for skriving, uansett tilstand.
+settings-sync-trusted-clear = Sjekk dem igjen

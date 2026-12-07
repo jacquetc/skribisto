@@ -734,6 +734,7 @@ impl App {
             // A work is open iff its `WorkInfo` shape is known (same test the File
             // menu uses to collapse its project-only items).
             single_work_info.shape().map(|s| s.is_some()),
+            session.save_state.held().map(|held| held.is_some()),
             self.save_spinner.clone(),
             self.save_spinner_visible.clone(),
         );
@@ -847,6 +848,43 @@ impl App {
             save_as_vm.clone(),
             single_work.clone(),
         );
+        // And, under it, the one shown while saving is stopped because the project
+        // changed on disk (zero height otherwise). Every window on the Work shows
+        // it: the state is the Work's.
+        let disk_changed_banner = crate::save::DiskChangedBanner::new(
+            session.save_state.clone(),
+            Rc::new({
+                let editors = editors.clone();
+                move || {
+                    let _ = editors.request_save();
+                }
+            }),
+            Rc::new({
+                let reopen = super::reopen_from_disk::ReopenFromDisk {
+                    editors: editors.clone(),
+                    save_state: session.save_state.clone(),
+                    switch: self.project_switch.clone(),
+                    registry: self.registry.clone(),
+                    ids: ids.clone(),
+                    role: self.role,
+                    parked: self.reopen_parked.clone(),
+                    save_as: save_as_vm.clone(),
+                    answer: self.reopen_answer.clone(),
+                };
+                move |c: &mut EventContext, answer: crate::save::FolderAnswer| {
+                    reopen.ask_with(c, answer)
+                }
+            }),
+            save_as_vm.clone(),
+            single_work.clone(),
+            ids.work_id.clone(),
+            session.sync_watch.folder_now(),
+        );
+
+        // And what was found beside the project: open on another computer,
+        // another version kept by a sync service (zero height otherwise).
+        let sync_notices =
+            crate::sync::SyncNoticesBanner::new(session.sync_watch.clone(), ids.work_id.clone());
 
         // Distraction-free mode collapses **nothing** here any more. The whole
         // shell — this tree and the title bar above it — is parked dormant by a
@@ -902,6 +940,8 @@ impl App {
             VStack::new()
                 .spacing(0.0)
                 .child(backup_banner)
+                .child(disk_changed_banner)
+                .child(sync_notices)
                 .child(Divider::new())
                 .child(Expand::new().child(layout))
                 .child(crate::workspace_layout::SideFocusKeeper::new(

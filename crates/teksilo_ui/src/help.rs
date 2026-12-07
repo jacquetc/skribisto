@@ -623,6 +623,12 @@ pub fn builtin_topics() -> Vec<HelpTopicSpec> {
             body: djot_topic!("backups-and-versions"),
         },
         HelpTopicSpec {
+            key: "help-two-computers",
+            section: HelpSection::Keeping,
+            title: Rc::new(|| tr!(help_topic_two_computers())),
+            body: djot_topic!("two-computers"),
+        },
+        HelpTopicSpec {
             key: "help-report-translation-errors",
             section: HelpSection::Reference,
             title: Rc::new(|| tr!(help_topic_report_translation_errors())),

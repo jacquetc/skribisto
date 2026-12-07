@@ -920,7 +920,8 @@ fn the_project_loads_into_the_store_and_saves_back_whole() {
         &SaveWorkDto {
             work_id,
             file_name: resaved.to_string_lossy().into_owned(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
             media_root: media.to_string_lossy().into_owned(),
         },
     ) {

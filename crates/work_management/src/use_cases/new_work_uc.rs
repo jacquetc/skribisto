@@ -380,6 +380,13 @@ impl NewWorkUseCase {
 
         uow.commit()?;
 
+        // What is at the path now is what the writer has just agreed to in the
+        // dialog: nothing, or a file to replace. The first save, however much
+        // later it comes, writes only over that.
+        crate::disk_baseline::set_from_disk(
+            uow.open_work(work.id),
+            Path::new(&skrib_format::canonical_project_path(&dto.file_name)),
+        );
         uow.publish_new_work_event(vec![work.id], None);
         // The backend seam's "a project is open" hook — see `load_work_uc` for
         // the same call and why it sits after the commit. A brand-new project's

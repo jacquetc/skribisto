@@ -56,6 +56,9 @@ pub struct SaveIndicator {
     backup_mode: Signal<bool>,
     /// A project is open at all.
     has_work: Signal<bool>,
+    /// Saving is stopped until the writer answers the banner: the work changed
+    /// on disk.
+    held: Signal<bool>,
     /// Hysteresis for the "saving…" spinner. **Owned by `App`**, not by this widget:
     /// `App::build` constructs a fresh `SaveIndicator` every time it runs, so a gate
     /// living here would have its delay/min-display timers reset by an unrelated App
@@ -69,12 +72,16 @@ pub struct SaveIndicator {
 }
 
 impl SaveIndicator {
+    // One signal per thing the glyph shows; a struct of them would only move the
+    // list to the one call site.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         editors: EditorsViewModel,
         unsaved: Signal<bool>,
         autosave: Signal<bool>,
         backup_mode: Signal<bool>,
         has_work: Signal<bool>,
+        held: Signal<bool>,
         gate: Rc<RefCell<SpinnerGate>>,
         spinner_visible: Signal<bool>,
     ) -> Self {
@@ -84,6 +91,7 @@ impl SaveIndicator {
             autosave,
             backup_mode,
             has_work,
+            held,
             gate,
             spinner_visible,
             root_child: None,
@@ -113,6 +121,20 @@ impl SaveIndicator {
                     FixedSize::new()
                         .width(SLOT)
                         .child(Spinner::new(SPINNER_SIZE).label(tr!(statusbar_saving()))),
+                ),
+            ),
+            // Stopped until the banner is answered. Disabled: a click here could
+            // not save, and the answers are on the banner. The shape says it (a
+            // pause badge), the colour only repeats it.
+            SaveStatus::Paused => Some(
+                ctx.add(
+                    FixedSize::new().width(SLOT).child(
+                        IconButton::new(crate::icons::editor::save_paused())
+                            .size(IconButtonSize::Compact)
+                            .icon_role(ColorProp::undimmed(TextRole::Warning))
+                            .enabled(false)
+                            .tooltip(tr!(statusbar_save_paused())),
+                    ),
                 ),
             ),
             SaveStatus::Unsaved | SaveStatus::Saved => {
@@ -185,6 +207,7 @@ impl Widget for SaveIndicator {
             &self.autosave,
             &self.backup_mode,
             &self.has_work,
+            &self.held,
             &self.spinner_visible,
         ] {
             sig.bind_to(sid, reg, BindingLevel::Rebuild);
@@ -221,6 +244,7 @@ impl Widget for SaveIndicator {
             self.backup_mode.get(),
             self.spinner_visible.get(),
             self.unsaved.get(),
+            self.held.get(),
         );
         self.root_child = self.render(ctx, status);
         self.root_child.into_iter().collect()

@@ -3125,6 +3125,7 @@ help-topic-import-documents = 문서 가져오기
 help-topic-import-projects = 프로젝트 전체 가져오기
 help-topic-import-scrivener = Scrivener에서 옮겨 오기
 help-topic-backups-and-versions = 백업 및 버전
+help-topic-two-computers = 두 컴퓨터에서 작업하기
 help-topic-report-translation-errors = 번역 오류 신고하기
 
 command-palette-placeholder = 명령 입력
@@ -3608,3 +3609,113 @@ translation-report-text-copied = 신고 내용을 복사했습니다
 translation-report-link-copied = 링크를 복사했습니다
 translation-report-copy-failed = 클립보드에 복사할 수 없습니다.
 translation-report-dev-catalogue = 이 빌드는 { $locale }의 변경 사항을 지켜보고 있지만, 검색에는 빌드할 때의 카탈로그가 사용됩니다.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = 이 작품은 여기에서 연 뒤 디스크에서 변경되었습니다
+disk-changed-description = 다른 버전을 덮어쓰지 않도록 저장을 일시 중지했습니다. 동기화 서비스를 통해 다른 컴퓨터에서 온 것일 수 있습니다. 그동안 변경 내용은 구조용 사본에 보관됩니다.
+disk-changed-keep-mine = 내 버전 유지
+disk-changed-save-copy = 내 버전을 사본으로 저장…
+disk-changed-set-aside = 디스크에 있던 버전은 { $path }에 보관됩니다
+disk-changed-set-aside-failed = 디스크의 버전을 따로 보관하지 못해 아무것도 바꾸지 않았습니다: { $error }
+disk-missing-title = 이 작품의 파일이 원래 위치에 없습니다
+disk-missing-description = 이 컴퓨터나 다른 컴퓨터에서 이동되었거나 이름이 바뀌었을 수 있습니다. 내 버전을 어디에 둘지 정할 때까지 저장을 일시 중지합니다.
+disk-missing-save-here = 여기에 다시 저장
+disk-not-downloaded-title = 이 작품의 파일은 이 컴퓨터가 아니라 클라우드에 있습니다
+disk-not-downloaded-description = 동기화 서비스에서 오프라인으로 사용할 수 있게 한 다음 다시 시도하세요. 그동안 저장은 일시 중지됩니다.
+disk-unreadable-title = 이 작품의 파일을 읽을 수 없습니다
+disk-unreadable-description = 아무도 확인하지 못한 파일을 덮어쓰지 않도록 저장을 일시 중지했습니다. 다시 시도하거나 내 버전을 다른 곳에 보관하세요.
+disk-try-again = 다시 시도
+save-rescue-failed = 변경 내용을 { $folder }에 안전하게 보관하지 못했습니다. ‘다른 이름으로 저장’으로 다른 곳에 보관하세요.
+disk-history-title = 이 작품의 버전 기록을 읽을 수 없습니다
+disk-history-description = 지금 저장하면 이전 버전 없이 작품을 다시 쓰게 되므로 저장을 일시 중지했습니다. 다시 시도하거나 기록 없이 저장하세요. 읽을 수 없는 내용은 먼저 백업 옆에 보관됩니다.
+disk-history-save-without = 기록 없이 저장
+disk-history-set-aside = 읽을 수 없는 기록은 { $path }에 보관되었습니다
+save-as-target-changed = 아무것도 저장되지 않았습니다. { $path }의 파일이 선택한 뒤에 변경되었습니다. ‘다른 이름으로 저장’을 다시 사용하세요.
+save-as-folder-holds-files = 아무것도 저장되지 않았습니다. { $path } 폴더에 이미 파일이 있습니다. 폴더로 관리하는 작품은 새 폴더나 빈 폴더에 저장합니다.
+backups-row-set-aside = 따로 보관한 버전 · { $detail }
+backups-row-rescue = 저장하지 않은 변경 내용의 구조용 사본 · { $detail }
+backup-choice-heading-set-aside = 따로 보관한 버전을 열었습니다
+backup-choice-subtitle-set-aside = { $date }에 내 버전을 유지했을 때, 작품 대신 디스크에 있던 버전입니다.
+backup-choice-heading-rescue = 구조용 사본을 열었습니다
+backup-choice-subtitle-rescue = { $date } 시점의 변경 내용이 들어 있습니다. 작품에는 저장할 수 없었던 내용입니다.
+backup-banner-title-set-aside = 따로 보관한 버전: 여기에 변경 사항을 저장할 수 없습니다
+backup-banner-title-rescue = 구조용 사본: 여기에 변경 사항을 저장할 수 없습니다
+backup-banner-description-kept = 다른 이름으로 저장하면 별도의 파일로 보관합니다. 복원을 선택하면 작품을 이 사본으로 바꿉니다.
+backup-restore-target-changed = 아무것도 복원하지 않았습니다. 복원을 준비하는 동안 작품이 디스크에서 변경되었습니다. 다시 열어 현재 내용을 확인하세요.
+disk-changed-use-disk = 디스크의 버전 사용
+disk-changed-compare = 다른 버전 열기
+disk-rescue-failed-description = 변경 내용을 { $folder }에 안전하게 보관하지 못해 이 창에만 남아 있습니다. 지금 사본으로 저장하세요.
+disk-reopen-other-windows = 이 작품은 다른 창에서도 열려 있습니다. 그 창을 닫고 다시 선택하세요.
+disk-reopen-flush-failed = 텍스트 일부를 넘기지 못해 아무것도 닫지 않았습니다. 내 버전은 여기에 그대로 열려 있습니다.
+disk-reopen-unopenable = 디스크의 버전을 열 수 없어 내 버전이 여기에 그대로 열려 있습니다: { $error }
+rescue-notice-title = { $date }에 여기서 한 변경 내용이 이 작품에 저장되지 않았습니다
+rescue-notice-body = 작품이 디스크에서 변경되어 있었기 때문에, 덮어쓰지 않고 구조용 사본에 보관했습니다. 백업 목록에도 표시됩니다.
+rescue-notice-open = 구조용 사본 열기
+statusbar-save-paused = 저장이 일시 중지되었습니다. 이 작품이 디스크에서 변경되었습니다. 창 위쪽의 알림에 해결 방법이 있습니다
+disk-reopen-save-running = 이 작품의 저장이 아직 진행 중입니다. 끝난 뒤에 다시 선택하세요.
+
+# 폴더로 관리하는 작품(동기화 서비스가 많은 파일을 하나씩 옮깁니다).
+# { $differ }와 { $total }은 파일 수이고, { $names }는 몇 개의 파일 경로입니다.
+disk-folder-changed-title = 이 작품의 파일이 여기에서 연 뒤 디스크에서 변경되었습니다
+disk-folder-changed-description = 이 세션이 읽거나 쓴 것과 다른 파일: { $differ }/{ $total }개 ({ $names }).
+disk-folder-partly-written = 마지막 저장이 도중에 멈춰서 폴더에 두 버전이 섞여 있습니다.
+disk-folder-sync-marks = 동기화 서비스가 폴더에 자체 사본을 남겼습니다. 두 컴퓨터가 폴더에 기록했다는 뜻입니다.
+disk-folder-changed-closing = 아무것도 덮어쓰지 않도록 저장을 일시 중지했습니다. 그동안 변경 내용은 구조용 사본에 보관됩니다. 모두 보존하려면 내 버전을 파일 하나로 저장하세요.
+disk-folder-save-single = 내 버전을 파일 하나로 저장…
+disk-folder-not-downloaded-description = 이 작품의 파일 중 클라우드에 있고 이 컴퓨터에는 없는 것: { $count }개. 동기화 서비스에서 폴더를 오프라인으로 사용할 수 있게 한 다음 다시 시도하세요. 그동안 저장은 일시 중지됩니다.
+
+# 열 때 온전하지 않았던, 폴더로 관리하는 작품: 읽기 전용으로 열려 있습니다.
+# "folder-reading-…" 이유는 각각 완전한 한 문장이며, 여러 개가 이어서 표시될 수 있습니다.
+folder-reading-title = 이 작품은 읽기 전용으로 열려 있습니다: 폴더가 온전하지 않았습니다
+folder-reading-title-whole = 이 작품의 폴더가 다시 온전해졌습니다
+folder-reading-not-downloaded = 클라우드에 있고 이 컴퓨터에는 없는 파일: { $count }개.
+folder-reading-saving-elsewhere = “{ $name }”에서 이 작품을 저장하고 있었으나, 그 저장이 온전하게 도착하지 않았습니다.
+folder-reading-saving-elsewhere-unnamed = 다른 컴퓨터에서 이 작품을 저장하고 있었으나, 그 저장이 온전하게 도착하지 않았습니다.
+folder-reading-differs = 마지막 저장이 기록한 것과 다른 파일: { $differ }/{ $total }개 ({ $names }).
+folder-reading-unnamed = 폴더에 있지만 작품이 이름을 밝히지 않은 파일: { $count }개 ({ $names }).
+folder-reading-sync-marks = 두 컴퓨터가 기록한 파일에 대해 동기화 서비스가 만든 사본: { $count }개 ({ $names }).
+folder-reading-interrupted-here = 이 컴퓨터에서 한 마지막 저장이 끝나지 않았습니다.
+folder-reading-unreadable = 일부 파일을 읽을 수 없었습니다.
+folder-reading-closing = 그동안 폴더에는 아무것도 저장되지 않으며, 입력한 내용은 구조용 사본에 보관됩니다. 동기화 서비스가 아직 작업 중이면 끝날 때까지 기다리세요. 폴더가 온전해지면 이 알림이 바뀝니다.
+folder-reading-closing-whole = 쓰려면 다시 여세요.
+folder-reading-open-for-writing = 쓰기용으로 열기
+folder-reading-open-as-it-is = 그대로 쓰기용으로 열기
+folder-reading-trust = 이 폴더는 확인하지 않기
+folder-reading-trust-hint = 버전 관리 아래 두고 파일을 의도적으로 바꾸는 작품을 위한 것입니다. 이 폴더는 이후 항상 쓰기용으로 열립니다. ‘설정’의 ‘동기화’에서 되돌릴 수 있습니다.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = “{ $name }”에서도 { $time }부터 열려 있습니다
+sync-open-elsewhere-title-undated = “{ $name }”에서도 열려 있습니다
+sync-open-elsewhere-description = 두 컴퓨터 모두에서 저장하면 이 작품의 버전이 두 개 생깁니다. 계속 쓰기 전에 둘 중 한쪽에서 닫으세요.
+sync-left-open-title = “{ $name }”에서 열린 채로 남아 있었습니다(마지막 확인 { $time })
+sync-left-open-title-undated = “{ $name }”에서 열린 채로 남아 있었습니다
+sync-left-open-description = 그 컴퓨터가 꺼져 있거나 그곳에서 작품이 닫혀 있다면 무시해도 됩니다.
+# { $name } is a file name.
+sync-sibling-title = 동기화 서비스가 이 작품의 다른 버전을 보관했습니다: “{ $name }”
+sync-sibling-description = 두 컴퓨터가 이 작품을 저장했고, 두 버전이 모두 보관되었습니다. 다른 버전을 열어 이 버전과 나란히 읽거나, 백업으로 옮기세요.
+sync-sibling-description-own = 두 컴퓨터가 이 작품을 저장했고, 두 버전이 모두 보관되었습니다. 이 버전에는 이 컴퓨터에서 저장된 내용이 들어 있습니다. 열어서 작품과 나란히 읽거나, 백업으로 옮기세요.
+sync-sibling-open = 열기
+sync-sibling-move = 내 백업으로 옮기기
+sync-sibling-leave = 그대로 두기
+sync-sibling-moved = 다른 버전이 이제 백업에 있습니다: { $path }
+sync-sibling-failed = 다른 버전을 복사하지 못해서 원래 위치에 그대로 두었습니다: { $error }
+sync-renamed-title = 이 작품의 이름이 “{ $name }”(으)로 바뀌었을 수 있습니다
+sync-renamed-description = 같은 작품이 들어 있는 파일이 같은 폴더에 있습니다.
+sync-renamed-open = 그 파일 열기
+sync-caught-up = 이 작품이 디스크에서 변경되어 다시 불러왔습니다.
+settings-page-sync = 동기화
+settings-desc-sync = 작품을 컴퓨터 간에 공유하는 폴더에 보관할 때의 동작입니다.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, 클라우드, 두 컴퓨터, 충돌, 충돌 사본, 다른 곳에서 열림, 동기화, 공유
+settings-group-sync = 두 컴퓨터에서 작업하기
+settings-sync-announce = 작품이 여기에서 열려 있음을 내 다른 컴퓨터에 알리기
+settings-sync-announce-hint = 작품이 열려 있는 동안 그 옆의 작은 파일이 이를 알립니다. 동기화 서비스를 통해 같은 작품을 여는 다른 컴퓨터에는 알림이 표시됩니다. 작품을 닫으면 이 파일은 삭제됩니다.
+settings-sync-device-label = 이 컴퓨터의 이름
+settings-sync-device-label-hint = 다른 컴퓨터가 그 알림에 표시하는 이름입니다. 비워 두면 컴퓨터 자체의 이름을 사용합니다.
+settings-sync-catch-up = 디스크에서 변경된 작품 다시 불러오기
+settings-sync-catch-up-hint = 열려 있는 작품이 디스크에서 변경되었고 여기에 저장하지 않은 내용이 없으면, 묻지 않고 다시 엽니다. 저장하지 않은 변경 내용이 있으면 항상 묻습니다.
+settings-sync-hint = 여기에서 무엇을 선택하든, 저장이 디스크에서 변경된 작품을 덮어쓰는 일은 없습니다. 저장이 일시 중지되고 어떻게 할지 묻습니다.
+settings-sync-trusted = 확인하지 않는 폴더
+settings-sync-trusted-hint = 상태와 관계없이 쓰기용으로 열기로 선택한, 폴더로 관리하는 작품입니다.
+settings-sync-trusted-clear = 다시 확인하기

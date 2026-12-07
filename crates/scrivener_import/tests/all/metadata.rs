@@ -781,7 +781,8 @@ fn tags_the_ladder_and_dates_survive_the_store() {
         &SaveWorkDto {
             work_id,
             file_name: resaved.to_string_lossy().into_owned(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
             media_root: media.to_string_lossy().into_owned(),
         },
     ) {

@@ -32,7 +32,7 @@ use crate::backup::BackupSchedulerViewModel;
 use crate::editors::EditorsViewModel;
 use crate::project::save_failed_question::{Leaving, SaveFailedAnswer, ask_after_failed_save};
 use crate::project::{ProjectSwitchViewModel, QuitSequencer};
-use crate::save::{DeferredResume, SaveStateViewModel};
+use crate::save::{DeferredResume, SaveAsked, SaveStateViewModel};
 use crate::toast_scope::ToastWorkExt;
 use crate::workspace_layout::WorkspaceLayoutViewModel;
 
@@ -64,6 +64,8 @@ pub(in crate::app) struct SaveAndExitDeps {
     /// This window's Work's title, for the question asked when a parked save
     /// fails.
     pub work_title: Signal<String>,
+    /// "Use the version on disk", which waits on a rescue copy landing here.
+    pub reopen: crate::app::reopen_from_disk::ReopenFromDisk,
 }
 
 /// What a parked close or switch needs once its save will never land: what was
@@ -115,10 +117,17 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &SaveAndExitDeps) {
             }
             resaves.set(0);
             match editors.request_save() {
-                Some(covers) => exit_seq.set(Some(covers)),
+                SaveAsked::Issued(covers) => exit_seq.set(Some(covers)),
+                // A window that never saves has nothing to wait for. Its close does
+                // not come this way (nothing is unsaved in it); should it ever, it
+                // is disarmed without a word, since nothing went wrong.
+                SaveAsked::Inert => {
+                    exit_seq.set(None);
+                    pending.set(PendingExit::None);
+                }
                 // The command could not be issued, so no operation exists — no
                 // completion and no failure event will ever arrive. Disarm instead.
-                None => {
+                SaveAsked::NotStarted => {
                     exit_seq.set(None);
                     pending.set(PendingExit::None);
                     eprintln!("skribisto: could not start the save for a deferred close");
@@ -141,13 +150,32 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &SaveAndExitDeps) {
         let ids = deps.ids.clone();
         let quit_for_completed = deps.quit.clone();
         let parked = deps.parked();
+        let reopen = deps.reopen.clone();
         ctx.subscribe_event_with_ctx(
             Origin::LongOperation(LongOperationEvent::Completed),
             move |e: &Event, c| {
                 quit_for_completed.on_long_op_completed(e, c);
+                match parked.save_state.on_rescue_completed(e) {
+                    Some(crate::save::RescueOutcome::Written(_)) => {
+                        // The writer may have chosen the version on disk and be
+                        // waiting on exactly this copy.
+                        reopen.on_rescue_written(c);
+                        return;
+                    }
+                    Some(crate::save::RescueOutcome::NotWritten(folder)) => {
+                        reopen.on_rescue_failed();
+                        report_rescue_failed(c, &folder, parked.ids.work_id.get());
+                        return;
+                    }
+                    None => {}
+                }
                 let Some(landed) = editors.on_save_completed(e) else {
                     return;
                 };
+                if let Some(reason) = landed.stopped {
+                    stopped_on_disk(c, &parked, &editors, reason, e);
+                    return;
+                }
                 report_flush_failures(c, &editors, ids.work_id.get());
                 if let Some(layout) = &workspace_layout {
                     layout.capture();
@@ -172,7 +200,7 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &SaveAndExitDeps) {
                             && resaves.get() < MAX_DEFERRED_RESAVES
                         {
                             resaves.set(resaves.get() + 1);
-                            match editors.request_save() {
+                            match editors.request_save().covers() {
                                 Some(covers) => exit_seq.set(Some(covers)),
                                 None => abandon_deferred(c, &parked, None, e),
                             }
@@ -195,11 +223,17 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &SaveAndExitDeps) {
     {
         let editors = deps.editors.clone();
         let quit_for_failed = deps.quit.clone();
+        let reopen_for_failed = deps.reopen.clone();
         let parked = deps.parked();
         ctx.subscribe_event_with_ctx(
             Origin::LongOperation(LongOperationEvent::Failed),
             move |e: &Event, c| {
                 quit_for_failed.on_long_op_failed(e, c);
+                if let Some(folder) = parked.save_state.on_rescue_failed(e) {
+                    reopen_for_failed.on_rescue_failed();
+                    report_rescue_failed(c, &folder, parked.ids.work_id.get());
+                    return;
+                }
                 let Some(error) = editors.on_save_failed(e) else {
                     return;
                 };
@@ -271,6 +305,49 @@ pub(in crate::app) fn abandon_deferred(
                 .target_work(work_id),
         );
     }
+}
+
+/// Dedup id (Work-scoped) of the "your changes could not be put in safety" toast.
+const RESCUE_FAILED_TOAST_ID: &str = "save.rescue_failed";
+
+/// The save completed without writing: the project on disk is not the one this
+/// session knows, and it was not replaced.
+///
+/// The banner every window on the Work shows says so and carries the answers
+/// ([`crate::save::DiskChangedBanner`]); this is the part only a completion
+/// handler can do. The session's version goes into a rescue copy at once, since
+/// from here on it exists only in memory. And a close or a switch that was
+/// parked on this save is not left waiting for a write that is not coming: the
+/// writer is asked the same question as after a failed save, with the reason in
+/// place of an error.
+fn stopped_on_disk(
+    c: &mut EventContext,
+    parked: &ParkedOnSave,
+    editors: &EditorsViewModel,
+    reason: crate::save::StopReason,
+    event: &Event,
+) {
+    if let Err(folder) = editors.rescue_if_due() {
+        report_rescue_failed(c, &folder, parked.ids.work_id.get());
+    }
+    let why = crate::save::disk_changed_banner::title_for(&parked.save_state, reason).resolve_now();
+    if parked.pending.get() != PendingExit::None {
+        abandon_deferred(c, parked, Some(&why), event);
+    } else if parked.switch.on_save_failed(c, Some(&why)) {
+        parked.save_state.note_specific_failure_report(event);
+    }
+}
+
+/// A rescue copy could not be written: say so, and where it was meant to go. The
+/// writer's changes are then in memory only, and Save As is the way to keep them.
+fn report_rescue_failed(c: &mut EventContext, folder: &std::path::Path, work_id: Option<u64>) {
+    c.show_toast(
+        Toast::error(tr!(save_rescue_failed(
+            folder = folder.display().to_string()
+        )))
+        .scoped_id(RESCUE_FAILED_TOAST_ID, work_id)
+        .target_work(work_id),
+    );
 }
 
 /// Say which documents the save that just landed could not include.

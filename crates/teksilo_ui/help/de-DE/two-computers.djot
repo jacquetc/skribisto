@@ -1,0 +1,119 @@
+Sie können ein Projekt in einem Ordner aufbewahren, den ein Synchronisierungsdienst wie Nextcloud,
+Dropbox oder Syncthing zwischen zwei Computern abgleicht. Skribisto kopiert selbst nichts zwischen
+Computern. Es sorgt aber dafür, dass eine Version, die es nicht kennt, nicht ersetzt wird, und
+meldet Ihnen, wenn zwei Versionen existieren.
+
+## Die Gewohnheit, die Ärger vermeidet
+
+- Schließen Sie das Projekt auf einem Computer, bevor Sie es auf dem anderen öffnen.
+- Lassen Sie den Synchronisierungsdienst fertig werden, bevor Sie das Projekt öffnen und bevor Sie
+  den Computer ausschalten.
+
+Alles Weitere gilt für die Tage, an denen das nicht geklappt hat.
+
+## Eine Datei ist sicherer als ein Ordner
+
+Ein Projekt wird entweder als einzelne Datei oder als Ordner mit vielen Dateien gespeichert. Für
+einen synchronisierten Ordner ist die einzelne Datei die bessere Wahl: Ein Synchronisierungsdienst
+überträgt sie als Ganzes, sodass der andere Computer entweder die alte oder die neue Version hat.
+
+Ein Projekt als Ordner kommt Datei für Datei an und kann halb angekommen vorgefunden werden.
+Skribisto kommt auch damit zurecht (siehe *Ein Projekt als Ordner* weiter unten), aber es kann
+mehr schiefgehen.
+
+Um ein Projekt in eine einzelne Datei umzuwandeln, wählen Sie *Projekt ▸ Als einzelne Datei
+speichern…*.
+
+## Wenn das Projekt auf dem anderen Computer geöffnet ist
+
+Solange ein Projekt geöffnet ist, zeigt eine kleine Datei daneben das an. Öffnen Sie dasselbe
+Projekt auf einem zweiten Computer, erscheint oben im Fenster ein Hinweis: *Auch geöffnet auf*,
+gefolgt vom Namen des anderen Computers.
+
+Wenn Sie auf beiden Computern speichern, entstehen zwei Versionen. Schließen Sie das Projekt auf
+einem von beiden, bevor Sie weiterschreiben.
+
+Beginnt der Hinweis mit *Blieb geöffnet auf*, wurde der andere Computer in den Ruhezustand
+versetzt oder ausgeschaltet, ohne das Projekt zu schließen. Sie können den Hinweis ignorieren.
+
+Den Namen, den Ihre Computer einander zeigen, und ob sie überhaupt etwas melden, stellen Sie unter
+*Einstellungen ▸ Sicherung und Synchronisierung ▸ Synchronisierung* ein.
+
+## Wenn sich das Projekt auf dem Datenträger geändert hat
+
+Vor jedem Speichern prüft Skribisto, ob das Projekt auf dem Datenträger noch dasjenige ist, das es
+geöffnet oder zuletzt gespeichert hat. Wenn nicht, ist die Version eines anderen Computers
+angekommen. Es wird nichts geschrieben, das Speichern ist angehalten, und oben im Fenster bleibt
+ein Hinweis stehen, bis Sie antworten. Für ein Projekt, das als eine Datei gespeichert ist,
+lauten die Antworten:
+
+- *Meine Version behalten* speichert, was Sie hier haben. Die Version, die auf dem Datenträger lag,
+  wird zuvor in Ihre Sicherungen kopiert, sodass nichts verloren geht.
+- *Version auf dem Datenträger verwenden* öffnet das Projekt neu, so wie es auf dem Datenträger
+  liegt. Was Sie hier getippt hatten, wird zuvor in einer Rettungskopie abgelegt.
+- *Andere Version öffnen* öffnet die Version auf dem Datenträger in einem eigenen Fenster, damit
+  Sie beide nebeneinander lesen können, bevor Sie sich entscheiden.
+- *Meine als Kopie speichern …* speichert, was Sie hier haben, unter einem anderen Namen und lässt
+  das Projekt auf dem Datenträger unverändert.
+
+Solange das Speichern angehalten ist, wird das, was Sie tippen, alle paar Minuten in einer
+*Rettungskopie* aufbewahrt. Rettungskopien und beiseitegelegte Versionen finden Sie unter
+*Projekt ▸ Sicherungen…*, jeweils als das gekennzeichnet, was sie sind.
+
+Skribisto sieht auch zwischen zwei Speichervorgängen nach dem Projekt, sodass der Hinweis meist
+schon erscheint, bevor Sie etwas getippt haben. Damit das Projekt von selbst neu geöffnet wird,
+wenn es sich auf dem Datenträger geändert hat und bei Ihnen nichts ungespeichert ist, schalten Sie
+*Ein auf dem Datenträger geändertes Werk neu laden* unter
+*Einstellungen ▸ Sicherung und Synchronisierung ▸ Synchronisierung* ein.
+
+## Wenn der Synchronisierungsdienst zwei Versionen behalten hat
+
+Haben zwei Computer dasselbe Projekt gespeichert, behalten die meisten Synchronisierungsdienste
+beide und geben einer von ihnen einen längeren Namen, etwa
+*Novel (conflicted copy 2026-12-07).skrib*. Skribisto findet eine solche Datei neben Ihrem Projekt
+und meldet es in einem Hinweis:
+
+- *Öffnen* öffnet diese Version in einem eigenen Fenster, zum Lesen neben Ihrer.
+- *In meine Sicherungen verschieben* nimmt sie aus dem synchronisierten Ordner heraus und legt sie
+  bei Ihren Sicherungen ab.
+- *Belassen* schließt den Hinweis. Die Datei bleibt, wo sie ist.
+
+Skribisto führt zwei Versionen nie zusammen. Um Text aus einer in die andere zu übernehmen, öffnen
+Sie beide und kopieren Sie, was Sie brauchen.
+
+## Wenn die Datei in der Cloud liegt, nicht auf diesem Computer
+
+Manche Synchronisierungsdienste halten eine Datei online und zeigen auf Ihrem Computer nur ihren
+Namen, bis Sie sie öffnen. Skribisto kann eine solche Datei nicht prüfen, daher ist das Speichern
+angehalten. Bitten Sie Ihren Synchronisierungsdienst, den Ordner des Projekts offline verfügbar zu
+halten, und wählen Sie dann *Erneut versuchen*.
+
+## Ein Projekt als Ordner
+
+Ist ein Projekt ein Ordner mit vielen Dateien, endet jedes Speichern damit, dass eine Liste
+geschrieben wird, was der Ordner enthalten muss. Ein Ordner, der nicht zu seiner Liste passt, ist
+nicht vollständig: Das Speichern eines anderen Computers ist noch unterwegs, einige Dateien liegen
+noch in der Cloud, oder der Synchronisierungsdienst hat Kopien von Dateien angelegt, die zwei
+Computer geschrieben haben.
+
+Ein Ordner, der nicht vollständig ist, wird *zum Lesen* geöffnet. Der Hinweis oben im Fenster sagt,
+warum, und nennt die Dateien. Nichts, was Sie tippen, wird in den Ordner gespeichert; es wird in
+einer Rettungskopie aufbewahrt.
+
+- Arbeitet ein Synchronisierungsdienst noch, warten Sie. Der Hinweis ändert sich, sobald der Ordner
+  vollständig ist, und *Zum Schreiben öffnen* öffnet das Projekt dann ganz normal.
+- *Meine als einzelne Datei speichern …* speichert, was hier geöffnet ist, als eine Datei an einem
+  anderen Ort.
+- *So wie er ist zum Schreiben öffnen* öffnet den Ordner so, wie Sie ihn vorfinden. Nutzen Sie das,
+  wenn Sie wissen, dass keine Dateien mehr ankommen, etwa weil der andere Computer mitten im
+  Speichern ausgefallen ist.
+- *Diesen Ordner nie prüfen* ist für einen Ordner unter Versionskontrolle, der seine Dateien
+  absichtlich ändert. Damit solche Ordner wieder geprüft werden, wählen Sie *Wieder prüfen* unter
+  *Einstellungen ▸ Sicherung und Synchronisierung ▸ Synchronisierung*.
+
+Ändern sich Dateien im Ordner, während das Projekt zum Schreiben geöffnet ist, wird das Speichern
+angehalten wie bei einer einzelnen Datei. Ein Ordner hat keine einzelne Version, die ersetzt werden
+könnte; die Antworten lauten daher *Meine als einzelne Datei speichern …* und *Version auf dem
+Datenträger verwenden*.
+
+Siehe auch [Sicherungen und Versionen](:help-backups-and-versions).

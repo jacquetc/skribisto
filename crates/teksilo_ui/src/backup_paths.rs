@@ -57,6 +57,25 @@ pub fn backup_root() -> PathBuf {
         .unwrap_or_default()
 }
 
+/// Where the version found on disk goes when a writer keeps their own over it:
+/// `<backup root>/set-aside`. `None` when the platform offers no data directory.
+///
+/// Under the app's own data, never beside the project: beside it, a sync service
+/// would carry the copy to the other computer, whose own retention knows nothing
+/// of it.
+pub fn set_aside_dir() -> Option<PathBuf> {
+    let root = backup_root();
+    (!root.as_os_str().is_empty()).then(|| root.join("set-aside"))
+}
+
+/// Where a writer's own version goes while its project cannot be saved because
+/// it changed on disk: `<backup root>/rescue`. `None` when the platform offers no
+/// data directory. Same reasoning as [`set_aside_dir`].
+pub fn rescue_dir() -> Option<PathBuf> {
+    let root = backup_root();
+    (!root.as_os_str().is_empty()).then(|| root.join("rescue"))
+}
+
 /// [`backup_root`] as the `String` the DTOs and settings carry.
 pub fn backup_root_string() -> String {
     backup_root().to_string_lossy().into_owned()

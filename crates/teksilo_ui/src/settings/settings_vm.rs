@@ -554,6 +554,12 @@ pub struct SettingsViewModel {
     column_width: Signal<f32>,
     preview_width: Signal<f32>,
     autosave: Signal<bool>,
+    /// See [`crate::SYNC_ANNOUNCE_KEY`].
+    sync_announce_presence: Signal<bool>,
+    /// See [`crate::SYNC_DEVICE_LABEL_KEY`].
+    sync_device_label: Signal<String>,
+    /// See [`crate::SYNC_CATCH_UP_KEY`].
+    sync_catch_up_when_clean: Signal<bool>,
     spellcheck_enabled: Signal<bool>,
     comments_visible: Signal<bool>,
     show_welcome: Signal<bool>,
@@ -643,6 +649,11 @@ impl SettingsViewModel {
             column_width: store.signal(EDITOR_WIDTH_KEY, EDITOR_WIDTH_DEFAULT),
             preview_width: store.signal(PREVIEW_WIDTH_KEY, PREVIEW_WIDTH_DEFAULT),
             autosave: store.signal(AUTOSAVE_KEY, false),
+            sync_announce_presence: store
+                .signal(crate::SYNC_ANNOUNCE_KEY, crate::SYNC_ANNOUNCE_DEFAULT),
+            sync_device_label: store.signal(crate::SYNC_DEVICE_LABEL_KEY, String::new()),
+            sync_catch_up_when_clean: store
+                .signal(crate::SYNC_CATCH_UP_KEY, crate::SYNC_CATCH_UP_DEFAULT),
             spellcheck_enabled: store.signal(SPELLCHECK_ENABLED_KEY, SPELLCHECK_ENABLED_DEFAULT),
             comments_visible: store.signal(COMMENTS_VISIBLE_KEY, COMMENTS_VISIBLE_DEFAULT),
             show_welcome: store.signal(SHOW_WELCOME_KEY, true),
@@ -891,6 +902,24 @@ impl SettingsViewModel {
             corkboard_modal_size: store
                 .signal(CORKBOARD_MODAL_SIZE_KEY, CORKBOARD_MODAL_SIZE_DEFAULT),
         }
+    }
+
+    /// Whether an open project says so in a small file beside itself, for the
+    /// other computers a sync service carries it to.
+    pub fn sync_announce_presence(&self) -> Signal<bool> {
+        self.sync_announce_presence.clone()
+    }
+
+    /// The name this computer is shown under on the others. Empty: its network
+    /// name.
+    pub fn sync_device_label(&self) -> Signal<String> {
+        self.sync_device_label.clone()
+    }
+
+    /// Whether a project that changed on disk while nothing here was unsaved is
+    /// reopened without asking.
+    pub fn sync_catch_up_when_clean(&self) -> Signal<bool> {
+        self.sync_catch_up_when_clean.clone()
     }
 
     /// Whether to autosave to disk (hides the manual Save affordances when on).

@@ -29,6 +29,8 @@ use teksilo::widgets::Toast;
 
 use skrib_format::retention;
 
+use crate::save::kept_copies::{self, KeptKind};
+
 use crate::shell::process;
 use crate::toast_scope::ToastWorkExt;
 
@@ -46,6 +48,9 @@ pub struct BackupRow {
     pub path: String,
     pub date: String,
     pub size: String,
+    /// `None` for a backup; otherwise which of the copies kept when the project
+    /// changed on disk this is (`save::kept_copies`).
+    pub kept: Option<KeptKind>,
 }
 
 /// Cloneable handle — every field is a cheap `Signal`/`ListModel`/`String` clone, so the row
@@ -238,17 +243,28 @@ impl BackupsListViewModel {
     }
 }
 
+/// Remove a row's file. A kept copy's note goes with it; a backup has none, and
+/// asking for it to go is then nothing.
 fn remove(target: &Path) -> std::io::Result<()> {
-    if target.is_dir() {
-        std::fs::remove_dir_all(target)
-    } else {
-        std::fs::remove_file(target)
-    }
+    kept_copies::remove(target)
 }
 
 /// Scan `dirs` (resolving the empty "project folder" destination) for this project's
 /// backups, newest first, de-duplicated by path.
 fn scan(uid: &str, project_path: &str, dirs: &[String]) -> Vec<BackupRow> {
+    scan_with_kept(uid, project_path, dirs, &kept_copies::folders())
+}
+
+/// [`scan`], told where kept copies lie. The copies kept when the project changed
+/// on disk are listed among the backups, by their date: to the writer looking for
+/// "what I had on Tuesday" they are the same kind of thing, and each row says
+/// which it is.
+fn scan_with_kept(
+    uid: &str,
+    project_path: &str,
+    dirs: &[String],
+    kept_in: &[(PathBuf, KeptKind)],
+) -> Vec<BackupRow> {
     let mut candidates = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
     for d in dirs {
@@ -269,15 +285,27 @@ fn scan(uid: &str, project_path: &str, dirs: &[String]) -> Vec<BackupRow> {
             }
         }
     }
-    candidates.sort_by_key(|c| std::cmp::Reverse(c.timestamp));
+    let mut found: Vec<(chrono::DateTime<chrono::Utc>, PathBuf, Option<KeptKind>)> = candidates
+        .into_iter()
+        .map(|c| (c.timestamp, c.path, None))
+        .collect();
+    if !project_path.is_empty() {
+        for copy in kept_copies::list(Path::new(project_path), kept_in) {
+            if seen.insert(copy.path.clone()) {
+                found.push((copy.taken.into(), copy.path, Some(copy.kind)));
+            }
+        }
+    }
+    found.sort_by_key(|(at, _, _)| std::cmp::Reverse(*at));
     // Stored in UTC, like every backup's stamp; shown on the writer's clock.
     let zone = crate::shared::stamps::Zone::writer();
-    candidates
+    found
         .into_iter()
-        .map(|c| BackupRow {
-            date: zone.iso_stamp(c.timestamp),
-            size: human_size(&c.path),
-            path: c.path.to_string_lossy().into_owned(),
+        .map(|(at, path, kept)| BackupRow {
+            date: zone.iso_stamp(at),
+            size: human_size(&path),
+            path: path.to_string_lossy().into_owned(),
+            kept,
         })
         .collect()
 }
@@ -320,6 +348,58 @@ mod tests {
 
         let none_vm = BackupsListViewModel::new(String::new(), String::new(), Vec::new(), None);
         assert_eq!(none_vm.work_id, None);
+    }
+
+    /// The copies kept when the project changed on disk are listed with its
+    /// backups, each saying what it is; another project's are not.
+    #[test]
+    fn the_scan_lists_the_project_s_kept_copies() {
+        use frontend::work_management::disk_baseline::write_origin;
+        let d = tempfile::tempdir().unwrap();
+        let project = d.path().join("Novel.skrib");
+        let aside = d.path().join("set-aside");
+        let rescue = d.path().join("rescue");
+        std::fs::create_dir_all(&aside).unwrap();
+        std::fs::create_dir_all(&rescue).unwrap();
+        let theirs = aside.join("Novel (set aside 2026-12-07 140200).skrib");
+        std::fs::write(&theirs, b"not even a project").unwrap();
+        write_origin(&theirs, &project).unwrap();
+        let mine = rescue.join("Novel (rescued 2026-12-07 140500) abc123.skrib");
+        std::fs::write(&mine, b"x").unwrap();
+        write_origin(&mine, &project).unwrap();
+        let foreign = aside.join("Other (set aside 2026-12-07 140200).skrib");
+        std::fs::write(&foreign, b"x").unwrap();
+        write_origin(&foreign, &d.path().join("Other.skrib")).unwrap();
+
+        let rows = scan_with_kept(
+            "uid",
+            &project.to_string_lossy(),
+            &[],
+            &[(aside, KeptKind::SetAside), (rescue, KeptKind::Rescue)],
+        );
+        let mut kinds: Vec<(String, Option<KeptKind>)> = rows
+            .iter()
+            .map(|r| (BackupsListViewModel::display_name(&r.path), r.kept))
+            .collect();
+        kinds.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(
+            kinds,
+            vec![
+                (
+                    "Novel (rescued 2026-12-07 140500) abc123.skrib".to_string(),
+                    Some(KeptKind::Rescue)
+                ),
+                (
+                    "Novel (set aside 2026-12-07 140200).skrib".to_string(),
+                    Some(KeptKind::SetAside)
+                ),
+            ]
+        );
+
+        // Deleting a row's file takes its note with it.
+        remove(&theirs).unwrap();
+        assert!(!theirs.exists());
+        assert!(!frontend::work_management::disk_baseline::origin_sidecar(&theirs).exists());
     }
 
     #[test]

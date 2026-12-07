@@ -48,6 +48,20 @@ Desde esa ventana puede:
 *Restaurar* es lo único de aquí que cambia su proyecto real. Antes de hacerlo, aparta su
 proyecto actual como una copia de seguridad propia, para que pueda recuperarlo si hace falta.
 
+### Copias de rescate y versiones apartadas
+
+La lista de copias de seguridad puede contener otras dos clases de copia. Ambas proceden de un
+proyecto que cambió en el disco mientras estaba abierto, normalmente porque un servicio de
+sincronización trajo la versión de otro ordenador (véase
+[Trabajar en dos ordenadores](:help-two-computers)).
+
+- Una *copia de rescate de cambios sin guardar* contiene lo que había escrito cuando se puso en
+  pausa el guardado.
+- Una *versión apartada* es la versión que estaba en el disco cuando eligió conservar la suya.
+
+Se abren como cualquier copia de seguridad, y puede guardar cualquiera de las dos como un
+proyecto aparte.
+
 ## Historial de versiones
 
 El historial de versiones sigue una escena, una nota o una sinopsis cada vez. Procede de dos

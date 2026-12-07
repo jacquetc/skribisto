@@ -45,6 +45,7 @@ pub(super) mod page_layout;
 pub(super) mod paratext;
 pub(super) mod punctuation;
 pub(super) mod spellcheck;
+pub(super) mod sync;
 pub(super) mod tabs_views;
 pub(super) mod text_replacements;
 pub(super) mod themes;

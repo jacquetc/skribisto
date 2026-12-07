@@ -1,0 +1,118 @@
+Vous pouvez garder un projet dans un dossier qu’un service de synchronisation copie entre deux
+ordinateurs, comme Nextcloud, Dropbox ou Syncthing. Skribisto ne copie rien lui-même d’un
+ordinateur à l’autre. Ce qu’il fait, c’est s’assurer qu’une version qu’il n’a jamais vue n’est
+pas remplacée, et vous prévenir quand deux versions existent.
+
+## L’habitude qui évite les ennuis
+
+- Fermez le projet sur un ordinateur avant de l’ouvrir sur l’autre.
+- Laissez le service de synchronisation terminer avant d’ouvrir le projet, et avant d’éteindre.
+
+Tout ce qui suit concerne les jours où cela n’a pas été fait.
+
+## Un seul fichier est plus sûr qu’un dossier
+
+Un projet est enregistré soit dans un fichier unique, soit dans un dossier de nombreux fichiers.
+Pour un dossier synchronisé, le fichier unique est le meilleur choix : un service de
+synchronisation le transporte en entier, si bien que l’autre ordinateur a soit l’ancienne
+version, soit la nouvelle.
+
+Un projet gardé en dossier arrive fichier par fichier, et on peut le trouver à moitié arrivé.
+Skribisto sait aussi gérer ce cas (voir *Un projet gardé en dossier* plus bas), mais il y a
+davantage de risques.
+
+Pour transformer un projet en fichier unique, choisissez *Œuvre ▸ Enregistrer comme fichier
+unique…*.
+
+## Quand le projet est ouvert sur l’autre ordinateur
+
+Tant qu’un projet est ouvert, un petit fichier placé à côté le signale. Si vous ouvrez le même
+projet sur un deuxième ordinateur, un avis apparaît en haut de la fenêtre : *Également ouverte
+sur* suivi du nom de l’autre ordinateur.
+
+Enregistrer sur les deux ordinateurs crée deux versions. Fermez le projet sur l’un des deux avant
+de continuer à écrire.
+
+Si l’avis dit *Restée ouverte sur* le nom de l’autre ordinateur, celui-ci s’est mis en veille ou a
+été éteint sans fermer le projet. Vous pouvez ignorer l’avis.
+
+Le nom que vos ordinateurs s’affichent l’un à l’autre, et le fait qu’ils disent quelque chose ou
+non, se règlent dans *Paramètres ▸ Copies de secours et synchro ▸ Synchronisation*.
+
+## Quand le projet a changé sur le disque
+
+Avant chaque enregistrement, Skribisto vérifie que le projet sur le disque est toujours celui
+qu’il a ouvert ou enregistré en dernier. Si ce n’est pas le cas, la version d’un autre ordinateur
+est arrivée. Rien n’est écrit, l’enregistrement est suspendu, et un avis reste en haut de la
+fenêtre jusqu’à ce que vous répondiez. Pour un projet enregistré en un seul fichier, les
+réponses sont :
+
+- *Garder ma version* enregistre ce que vous avez ici. La version qui était sur le disque est
+  d’abord copiée dans vos copies de secours, de sorte que rien n’est perdu.
+- *Utiliser la version sur le disque* rouvre le projet tel qu’il est sur le disque. Ce que vous
+  aviez tapé ici est d’abord placé dans une copie de sauvetage.
+- *Ouvrir l’autre version* ouvre la version du disque dans une fenêtre séparée, pour que vous
+  puissiez lire les deux côte à côte avant de décider.
+- *Enregistrer la mienne comme copie…* enregistre ce que vous avez ici sous un autre nom, et
+  laisse le projet du disque tel qu’il est.
+
+Tant que l’enregistrement est suspendu, ce que vous tapez est gardé dans une *copie de sauvetage*
+toutes les quelques minutes. Les copies de sauvetage et les versions mises de côté se trouvent
+dans *Œuvre ▸ Liste des copies de secours…*, chacune indiquée pour ce qu’elle est.
+
+Skribisto regarde aussi le projet entre deux enregistrements, si bien que l’avis apparaît
+souvent avant que vous ayez rien tapé. Pour que le projet soit rouvert tout seul quand il a
+changé sur le disque et que vous n’avez rien à enregistrer, activez *Recharger une œuvre
+qui a changé sur le disque* dans *Paramètres ▸ Copies de secours et synchro ▸ Synchronisation*.
+
+## Quand le service de synchronisation a gardé deux versions
+
+Quand deux ordinateurs ont enregistré le même projet, la plupart des services de synchronisation
+gardent les deux et donnent à l’une un nom plus long, par exemple *Novel (conflicted copy
+2026-12-07).skrib*. Skribisto trouve un tel fichier à côté de votre projet et vous le signale
+dans un avis :
+
+- *L’ouvrir* ouvre cette version dans une fenêtre séparée, à lire à côté de la vôtre.
+- *La déplacer dans mes sauvegardes* la sort du dossier synchronisé et la garde avec vos copies
+  de secours.
+- *La laisser* ferme l’avis. Le fichier reste où il est.
+
+Skribisto ne fusionne jamais deux versions. Pour reprendre du texte de l’une dans l’autre,
+ouvrez les deux et copiez ce dont vous avez besoin.
+
+## Quand le fichier est dans le nuage, pas sur cet ordinateur
+
+Certains services de synchronisation gardent un fichier en ligne et n’en montrent que le nom sur
+votre ordinateur tant que vous ne l’ouvrez pas. Skribisto ne peut pas vérifier un tel fichier,
+alors l’enregistrement est suspendu. Demandez à votre service de synchronisation de garder le
+dossier du projet disponible hors ligne, puis choisissez *Réessayer*.
+
+## Un projet gardé en dossier
+
+Quand un projet est un dossier de nombreux fichiers, chaque enregistrement se termine par
+l’écriture d’une liste de ce que le dossier doit contenir. Un dossier qui ne correspond pas à sa
+liste n’est pas complet : l’enregistrement d’un autre ordinateur est encore en train d’arriver,
+certains fichiers sont encore dans le nuage, ou le service de synchronisation a fait des copies
+de fichiers que deux ordinateurs ont écrits.
+
+Un dossier qui n’est pas complet s’ouvre *en lecture seule*. L’avis en haut de la fenêtre en dit
+la raison et nomme les fichiers. Rien de ce que vous tapez n’est enregistré dans le dossier, et
+ce que vous tapez est gardé dans une copie de sauvetage.
+
+- Si un service de synchronisation travaille encore, attendez. L’avis change quand le dossier est
+  complet, et *Ouvrir en écriture* ouvre alors le projet normalement.
+- *Enregistrer la mienne comme fichier unique…* enregistre ce qui est ouvert ici dans un fichier
+  unique, ailleurs.
+- *Ouvrir en écriture tel quel* ouvre le dossier comme vous le trouvez. Servez-vous-en quand vous
+  savez qu’aucun autre fichier n’arrivera, par exemple après la panne de l’autre ordinateur au
+  milieu d’un enregistrement.
+- *Ne jamais vérifier ce dossier* convient à un dossier que vous gardez sous gestion de versions,
+  qui modifie ses fichiers exprès. Pour que de tels dossiers soient de nouveau vérifiés, utilisez
+  *Les vérifier de nouveau* dans *Paramètres ▸ Copies de secours et synchro ▸ Synchronisation*.
+
+Si des fichiers changent dans le dossier pendant que le projet est ouvert en écriture,
+l’enregistrement est suspendu comme pour un fichier unique. Un dossier n’a pas de version unique à
+remplacer, donc les réponses sont *Enregistrer la mienne comme fichier unique…* et *Utiliser la
+version sur le disque*.
+
+Voir aussi [Copies de secours et versions](:help-backups-and-versions).

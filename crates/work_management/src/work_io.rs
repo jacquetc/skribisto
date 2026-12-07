@@ -194,9 +194,12 @@ fn own_file(dir: &std::path::Path, path: &std::path::Path) -> bool {
 ///
 /// Rows that shared one file each get a file of their own, never two names for one
 /// file (a hard link), so an application editing one does not change the other.
+///
+/// `at_open` says what happens to what no row names: see [`StoredAtOpen`].
 pub fn write_resource_blobs(
     bundle: &skrib::WorkBundle,
     resources_dir: &std::path::Path,
+    at_open: StoredAtOpen,
 ) -> Result<()> {
     // The files already placed from, in this pass.
     let mut placed_from: std::collections::BTreeSet<std::path::PathBuf> = Default::default();
@@ -241,12 +244,30 @@ pub fn write_resource_blobs(
         .filter(|r| r.kind == common::entities::ResourceKind::StoredFile)
         .map(|r| (r.uid, r.file_name.clone()))
         .collect();
-    skrib::media::prune_resources_except(
-        resources_dir,
-        &keep,
-        &bundle.manifest.legacy_resource_dirs,
-    );
+    match at_open {
+        StoredAtOpen::Prune => skrib::media::prune_resources_except(
+            resources_dir,
+            &keep,
+            &bundle.manifest.legacy_resource_dirs,
+        ),
+        StoredAtOpen::RenameOnly => {
+            skrib::media::rename_resources_to_current_names(resources_dir, &keep)
+        }
+    }
     Ok(())
+}
+
+/// What an open does with the stored files no row of the project names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoredAtOpen {
+    /// Remove them: the folder is this installation's working copy of a
+    /// single-file project, and what is left there was kept for an Undo that
+    /// can no longer come.
+    Prune,
+    /// Remove nothing: the folder is the project itself (the folder shape),
+    /// and may be half arrived from another computer. A later save removes
+    /// what an earlier session's writer removed (`skrib::seal::Seal::removed`).
+    RenameOnly,
 }
 
 /// Copy the open project's pictures and stored resources from `from` to `to`, for a
@@ -365,7 +386,18 @@ pub enum HistoryAction {
         source: String,
         policy: skrib::retention::RetentionPolicy,
         min_keep: u32,
+        /// What to do when the log at `source` is there and cannot be read.
+        unreadable: UnreadablePast,
     },
+}
+
+/// What a recording save does about a history it cannot read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnreadablePast {
+    /// Write nothing and say so ([`crate::disk_baseline::Refusal::HistoryUnreadable`]).
+    Stop,
+    /// The writer has decided: save without it, starting a new log.
+    LeaveBehind,
 }
 
 impl HistoryAction {
@@ -435,9 +467,10 @@ fn holds_another_project(source: &str, unique_id: &str) -> bool {
     }
 }
 
-// Eight, one over clippy's line: `work` and `kind` both answer the seam's "which
+// Nine, two over clippy's line: `work` and `kind` both answer the seam's "which
 // write is this, for which open project", and are passed straight through to
-// `bundle_contributors::collect` and `LifecycleEvent::Saved`.
+// `bundle_contributors::collect` and `LifecycleEvent::Saved`; `before_replace` is
+// the caller's last look at the disk, asked when the write can still be called off.
 #[allow(clippy::too_many_arguments)]
 pub fn serialize_and_write(
     g: &Gathered,
@@ -448,7 +481,9 @@ pub fn serialize_and_write(
     dirs: &ProjectDirs,
     history: HistoryAction,
     kind: crate::lifecycle::SaveKind,
-) -> Result<String> {
+    before_replace: &mut dyn FnMut() -> Result<()>,
+    folder: Option<&mut skrib::FolderTerms>,
+) -> Result<(String, skrib::Written)> {
     let mut bundle = skrib::from_entities(
         &g.work,
         &g.tags,
@@ -512,30 +547,56 @@ pub fn serialize_and_write(
         bundle.carried.insert(path, skrib::CarriedFile::new(bytes));
     }
 
-    let past = |source: &str| {
-        if foreign {
-            skrib::history::HistoryLog::default()
-        } else {
-            skrib::history::load(source)
-        }
+    // A history that is there and cannot be read stops the write, as a state the
+    // writer answers (try again, or save without it): carrying an empty log in its
+    // place would erase the project's past without a word.
+    //
+    // A copy (Save As, a rescue copy) is different: the project it derives from is
+    // left as it is, unreadable history included, so nothing is erased by carrying
+    // what can be read, and refusing would close the writer's way out.
+    let strict = |source: &str| -> Result<skrib::history::HistoryLog> {
+        skrib::history::try_load(source).map_err(|e| {
+            eprintln!("skrib: {e}");
+            anyhow::Error::new(crate::disk_baseline::Refused::bare(
+                crate::disk_baseline::Refusal::HistoryUnreadable,
+            ))
+        })
     };
     match history {
         HistoryAction::Carry { source } => {
-            bundle.history = past(&source);
+            bundle.history = if foreign {
+                Default::default()
+            } else {
+                skrib::history::load(&source)
+            };
         }
         HistoryAction::Record {
             source,
             policy,
             min_keep,
+            unreadable,
         } => {
             let now = chrono::Utc::now();
-            bundle.history = past(&source);
+            bundle.history = if foreign || unreadable == UnreadablePast::LeaveBehind {
+                Default::default()
+            } else {
+                strict(&source)?
+            };
             skrib::history::record(&mut bundle, now);
             skrib::history::thin(&mut bundle.history, &policy, min_keep, now);
         }
     }
-    skrib::write_bundle(&target, shape, &bundle)
-        .map_err(|e| anyhow!("writing '{target}': {e:#}"))?;
+    let written = skrib::write_bundle_guarded(&target, shape, &bundle, before_replace, folder)
+        .map_err(|e| {
+            // Neither is a failure to word: the caller turns it into an outcome.
+            if let Some(refused) = e.downcast_ref::<crate::disk_baseline::Refused>() {
+                return anyhow::Error::new(refused.clone());
+            }
+            if let Some(changed) = e.downcast_ref::<skrib::FolderChanged>() {
+                return anyhow::Error::new(crate::disk_baseline::Refused::from_changed(changed));
+            }
+            anyhow!("writing '{target}': {e:#}")
+        })?;
     // The backend seam's "a write landed" hook, beside the contributor call it
     // mirrors: same function, same `unique_id`, same once-per-write cardinality
     // that both get here for free.
@@ -548,7 +609,7 @@ pub fn serialize_and_write(
             live_binder_item_uids: live_binder_item_uids(g),
         });
     }
-    Ok(target)
+    Ok((target, written))
 }
 
 #[cfg(test)]
@@ -624,7 +685,8 @@ mod tests {
         let r = &bundle.resources[0];
         assert!(!r.uid.is_nil());
 
-        write_resource_blobs(&bundle, &resources_dir).expect("the open places the file");
+        write_resource_blobs(&bundle, &resources_dir, StoredAtOpen::Prune)
+            .expect("the open places the file");
 
         let new = skrib::media::resource_file(&resources_dir, r.uid, &r.file_name);
         assert_eq!(std::fs::read(&new).ok().as_deref(), Some(&b"%PDF-1.7"[..]));
@@ -648,7 +710,8 @@ mod tests {
             .find(|r| r.uid != shared)
             .expect("the second row got a uid of its own");
 
-        write_resource_blobs(&bundle, &resources_dir).expect("the open places the file");
+        write_resource_blobs(&bundle, &resources_dir, StoredAtOpen::Prune)
+            .expect("the open places the file");
 
         let copy = skrib::media::resource_file(&resources_dir, other.uid, &other.file_name);
         assert_eq!(std::fs::read(&copy).ok().as_deref(), Some(&b"%PDF-1.7"[..]));
@@ -689,7 +752,8 @@ mod tests {
             let mut loaded = skrib::read_bundle(&path).expect("open");
             assert_eq!(loaded.resources[0].uid, nil, "nothing saved the healed uid");
             loaded.heal_resource_uids();
-            write_resource_blobs(&loaded, &resources_dir).expect("the open places the file");
+            write_resource_blobs(&loaded, &resources_dir, StoredAtOpen::Prune)
+                .expect("the open places the file");
             let r = &loaded.resources[0];
             let file = skrib::media::resource_file(&resources_dir, r.uid, &r.file_name);
             assert_eq!(
@@ -723,7 +787,8 @@ mod tests {
         bundle.heal_resource_uids();
         let resources_dir = dir.path().join("media").join("resources");
 
-        write_resource_blobs(&bundle, &resources_dir).expect("the open places the files");
+        write_resource_blobs(&bundle, &resources_dir, StoredAtOpen::Prune)
+            .expect("the open places the files");
 
         let files: Vec<std::path::PathBuf> = bundle
             .resources

@@ -14,18 +14,36 @@ pub struct LoadWorkDto {
 pub struct SaveWorkDto {
     pub work_id: u64,
     pub file_name: String,
-    pub overwrite: bool,
+    /// The writer's decision about a project that changed on disk: the blake3
+    /// (hex) of the one file this save may write over, `"-"` to write where the
+    /// project has gone missing, or empty for an ordinary save. See
+    /// `disk_baseline::check`.
+    pub replace: String,
+    /// The writer's decision about a version history that cannot be read: save
+    /// without it. See `disk_baseline::Refusal::HistoryUnreadable`.
+    pub without_history: bool,
     pub media_root: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SaveResultDto {
     pub output_path: String,
+    /// `"saved"`, or why nothing was written: one of the
+    /// `disk_baseline::OUTCOME_*` codes. A save stopped by the check completes
+    /// with one of these; it is not a failed operation.
+    pub outcome: String,
+    /// JSON for the outcome. For `changed_on_disk`: `{"disk_digest": "<hex>"}`,
+    /// the file found, to be named in a later save's `replace`.
+    pub detail: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SaveAsDto {
     pub work_id: u64,
     pub file_name: String,
     pub as_folder: bool,
+    /// The blake3 (hex) of the single file at `file_name` that the writer agreed to
+    /// replace, taken when they picked the place; empty when nothing was there. A
+    /// Save As onto the project's own path ignores it.
+    pub replace: String,
     pub media_root: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

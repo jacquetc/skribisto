@@ -146,7 +146,8 @@ fn a_stored_tag_without_an_identity_is_healed_on_load() {
             &SaveWorkDto {
                 work_id: work,
                 file_name: dir.to_string_lossy().to_string(),
-                overwrite: true,
+                replace: String::new(),
+                without_history: false,
                 media_root: String::new(),
             },
         )

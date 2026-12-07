@@ -4164,6 +4164,7 @@ help-topic-import-documents = Asiakirjojen tuonti
 help-topic-import-projects = Koko projektin tuominen
 help-topic-import-scrivener = Siirtyminen Scriveneristä
 help-topic-backups-and-versions = Varmuuskopiot ja versiot
+help-topic-two-computers = Työskentely kahdella tietokoneella
 help-topic-report-translation-errors = Käännösvirheestä ilmoittaminen
 
 command-palette-placeholder = Kirjoita komento
@@ -4674,3 +4675,112 @@ translation-report-text-copied = Ilmoitus kopioitu
 translation-report-link-copied = Linkki kopioitu
 translation-report-copy-failed = Leikepöytä ei hyväksynyt sitä.
 translation-report-dev-catalogue = Tämä versio seuraa kielen { $locale } muutoksia, mutta haku näyttää luettelon, jolla versio rakennettiin.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Tämä teos on muuttunut levyllä sen jälkeen, kun avasit sen täällä
+disk-changed-description = Tallennus on keskeytetty, jotta toista versiota ei korvata. Se voi olla peräisin toiselta tietokoneelta synkronointipalvelun kautta. Muutoksesi säilytetään sillä välin pelastuskopiossa.
+disk-changed-keep-mine = Pidä minun versioni
+disk-changed-save-copy = Tallenna omani kopiona…
+disk-changed-set-aside = Levyllä ollut versio säilytetään kohteessa { $path }
+disk-changed-set-aside-failed = Levyllä olevaa versiota ei voitu siirtää sivuun, joten mitään ei korvattu: { $error }
+disk-missing-title = Teoksen tiedosto ei ole enää siellä, missä se oli
+disk-missing-description = Se on ehkä siirretty tai nimetty uudelleen täällä tai toisella tietokoneella. Tallennus on keskeytetty, kunnes kerrot, minne versiosi tallennetaan.
+disk-missing-save-here = Tallenna se tänne uudelleen
+disk-not-downloaded-title = Teoksen tiedosto on pilvessä, ei tällä tietokoneella
+disk-not-downloaded-description = Aseta se synkronointipalvelussasi käytettäväksi offline-tilassa ja yritä sitten uudelleen. Tallennus on sillä välin keskeytetty.
+disk-unreadable-title = Teoksen tiedostoa ei voi lukea
+disk-unreadable-description = Tallennus on keskeytetty, jotta tiedostoa, jota kukaan ei ole voinut tarkistaa, ei korvata. Yritä uudelleen tai säilytä versiosi muualla.
+disk-try-again = Yritä uudelleen
+save-rescue-failed = Muutoksiasi ei voitu turvata kansioon { $folder }. Säilytä ne muualla valitsemalla ”Tallenna nimellä”.
+disk-history-title = Tämän teoksen versiohistoriaa ei voi lukea
+disk-history-description = Tallennus on keskeytetty, koska tallennus nyt kirjoittaisi teoksen takaisin ilman sen aiempia versioita. Yritä uudelleen tai tallenna ilman niitä: se, mitä ei voi lukea, säilytetään ensin varmuuskopioidesi vieressä.
+disk-history-save-without = Tallenna ilman historiaa
+disk-history-set-aside = Lukukelvoton historia säilytetään kansiossa { $path }
+save-as-target-changed = Mitään ei tallennettu: tiedosto { $path } muuttui valintasi jälkeen. Valitse ”Tallenna nimellä” uudelleen.
+save-as-folder-holds-files = Mitään ei tallennettu: kansio { $path } sisältää jo tiedostoja. Kansiona säilytettävä teos tallennetaan uuteen tai tyhjään kansioon.
+backups-row-set-aside = Sivuun siirretty versio · { $detail }
+backups-row-rescue = Tallentamattomien muutosten pelastuskopio · { $detail }
+backup-choice-heading-set-aside = Olet avannut sivuun siirretyn version
+backup-choice-subtitle-set-aside = Se oli levyllä teoksesi tilalla { $date }, kun säilytit oman versiosi.
+backup-choice-heading-rescue = Olet avannut pelastuskopion
+backup-choice-subtitle-rescue = Siinä ovat muutoksesi sellaisina kuin ne olivat { $date }, kun niitä ei voitu tallentaa teokseen.
+backup-banner-title-set-aside = Sivuun siirretty versio: muutoksia ei voi tallentaa tähän
+backup-banner-title-rescue = Pelastuskopio: muutoksia ei voi tallentaa tähän
+backup-banner-description-kept = Säilytä se omana tiedostonaan toiminnolla Tallenna nimellä, tai korvaa teos tällä kopiolla toiminnolla Palauta.
+backup-restore-target-changed = Mitään ei palautettu: teos muuttui levyllä palautusta valmisteltaessa. Avaa se uudelleen nähdäksesi, mitä siinä on nyt.
+disk-changed-use-disk = Käytä levyllä olevaa versiota
+disk-changed-compare = Avaa toinen versio
+disk-rescue-failed-description = Muutoksiasi ei voitu turvata kansioon { $folder }, joten ne ovat vain tässä ikkunassa. Tallenna ne nyt kopiona.
+disk-reopen-other-windows = Tämä teos on auki muissa ikkunoissa. Sulje ne ja valitse sitten uudelleen.
+disk-reopen-flush-failed = Osaa tekstistäsi ei voitu luovuttaa, joten mitään ei suljettu. Versiosi on yhä auki tässä.
+disk-reopen-unopenable = Levyllä olevaa versiota ei voi avata, joten sinun versiosi pysyy auki tässä: { $error }
+rescue-notice-title = Tässä { $date } tehtyjä muutoksia ei tallennettu tähän teokseen
+rescue-notice-body = Teos oli muuttunut levyllä, joten muutokset säilytettiin pelastuskopiossa sen korvaamisen sijaan. Varmuuskopioiden luettelo näyttää sen myös.
+rescue-notice-open = Avaa pelastuskopio
+statusbar-save-paused = Tallennus on keskeytetty: tämä teos on muuttunut levyllä. Ikkunan yläreunan ilmoituksessa on vastaukset
+disk-reopen-save-running = Tämän teoksen tallennus on vielä käynnissä. Valitse uudelleen, kun se on valmis.
+
+# Kansiona säilytettävä teos (monta tiedostoa, jotka synkronointipalvelu siirtää yksi kerrallaan).
+# { $differ } ja { $total } ovat tiedostojen määriä; { $names } luettelee muutaman tiedostopolun.
+disk-folder-changed-title = Tämän teoksen tiedostoja on muuttunut levyllä sen jälkeen, kun avasit sen täällä
+disk-folder-changed-description = Tiedostot, jotka eivät enää ole samoja kuin tämän istunnon lukemat tai kirjoittamat: { $differ } / { $total } ({ $names }).
+disk-folder-partly-written = Viimeisin tallennus pysähtyi kesken, joten kansiossa on nyt sekoitus molempia versioita.
+disk-folder-sync-marks = Synkronointipalvelu jätti kansioon omia kopioitaan, mikä tarkoittaa, että kaksi tietokonetta on kirjoittanut siihen.
+disk-folder-changed-closing = Tallennus on keskeytetty, jotta mitään ei korvata. Muutoksesi säilytetään sillä välin pelastuskopiossa. Tallenna versiosi yksittäisenä tiedostona säilyttääksesi kaiken.
+disk-folder-save-single = Tallenna omani yksittäisenä tiedostona…
+disk-folder-not-downloaded-description = Tämän teoksen tiedostot, jotka ovat pilvessä eivätkä tällä tietokoneella: { $count }. Aseta kansio synkronointipalvelussasi käytettäväksi offline-tilassa ja yritä sitten uudelleen. Tallennus on sillä välin keskeytetty.
+# Kansiona säilytettävä teos, joka ei ollut kokonainen avattaessa: se on avattu lukemista varten.
+# Jokainen ”folder-reading-…”-syy on yksi kokonainen lause; useampi voi seurata toisiaan.
+folder-reading-title = Tämä teos on avattu lukemista varten: sen kansio ei ollut kokonainen
+folder-reading-title-whole = Tämän teoksen kansio on taas kokonainen
+folder-reading-not-downloaded = Tiedostot, jotka ovat pilvessä eivätkä tällä tietokoneella: { $count }.
+folder-reading-saving-elsewhere = ”{ $name }” tallensi tätä teosta, eikä sen tallennus ole saapunut kokonaisena.
+folder-reading-saving-elsewhere-unnamed = Toinen tietokone tallensi tätä teosta, eikä sen tallennus ole saapunut kokonaisena.
+folder-reading-differs = Tiedostot, jotka eivät ole viimeisimmän tallennuksen kirjoittamia: { $differ } / { $total } ({ $names }).
+folder-reading-unnamed = Kansion tiedostot, joita teos ei mainitse: { $count } ({ $names }).
+folder-reading-sync-marks = Synkronointipalvelun tekemät kopiot tiedostoista, joita kaksi tietokonetta kirjoitti: { $count } ({ $names }).
+folder-reading-interrupted-here = Tämän tietokoneen viimeisin tallennus ei valmistunut.
+folder-reading-unreadable = Joitakin sen tiedostoja ei voitu lukea.
+folder-reading-closing = Sillä välin kansioon ei tallenneta mitään, ja kirjoittamasi säilytetään pelastuskopiossa. Jos synkronointipalvelu on vielä työn touhussa, anna sen valmistua: tämä ilmoitus muuttuu, kun kansio on kokonainen.
+folder-reading-closing-whole = Avaa se uudelleen kirjoittaaksesi siihen.
+folder-reading-open-for-writing = Avaa kirjoittamista varten
+folder-reading-open-as-it-is = Avaa kirjoittamista varten sellaisenaan
+folder-reading-trust = Älä koskaan tarkista tätä kansiota
+folder-reading-trust-hint = Teokselle, jota pidät versionhallinnassa ja joka muuttaa tiedostojaan tarkoituksella. Tämä kansio avataan silloin aina kirjoittamista varten. Asetukset, kohdassa Synkronointi, peruu tämän.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Auki myös koneella ”{ $name }” alkaen { $time }
+sync-open-elsewhere-title-undated = Auki myös koneella ”{ $name }”
+sync-open-elsewhere-description = Jos tallennat molemmilla tietokoneilla, tästä teoksesta syntyy kaksi versiota. Sulje se toisella, ennen kuin jatkat kirjoittamista.
+sync-left-open-title = Jäi auki koneelle ”{ $name }” (nähty viimeksi { $time })
+sync-left-open-title-undated = Jäi auki koneelle ”{ $name }”
+sync-left-open-description = Jos se tietokone on sammutettu tai teos on siellä suljettu, voit ohittaa tämän.
+# { $name } is a file name.
+sync-sibling-title = Synkronointipalvelu säilytti tästä teoksesta toisen version: ”{ $name }”
+sync-sibling-description = Kaksi tietokonetta tallensi tämän teoksen, ja molemmat versiot säilytettiin. Avaa toinen lukeaksesi sen tämän rinnalla tai siirrä se varmuuskopioihisi.
+sync-sibling-description-own = Kaksi tietokonetta tallensi tämän teoksen, ja molemmat versiot säilytettiin. Tämä sisältää sen, mikä tallennettiin tälle tietokoneelle. Avaa se lukeaksesi sen teoksen rinnalla tai siirrä se varmuuskopioihisi.
+sync-sibling-open = Avaa se
+sync-sibling-move = Siirrä se varmuuskopioihini
+sync-sibling-leave = Jätä se
+sync-sibling-moved = Toinen versio on nyt varmuuskopioissasi: { $path }
+sync-sibling-failed = Toista versiota ei voitu kopioida, joten se jätettiin paikalleen: { $error }
+sync-renamed-title = Tämä teos on ehkä nimetty uudelleen nimelle ”{ $name }”
+sync-renamed-description = Samassa kansiossa on tiedosto, joka sisältää saman teoksen.
+sync-renamed-open = Avaa tuo tiedosto
+sync-caught-up = Tämä teos muuttui levyllä ja ladattiin uudelleen.
+settings-page-sync = Synkronointi
+settings-desc-sync = Mitä tapahtuu, kun teosta säilytetään tietokoneidesi välillä jaetussa kansiossa.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, pilvi, cloud, kaksi tietokonetta, ristiriita, ristiriitakopio, auki muualla, synkronointi, synkronointipalvelu, jakaminen
+settings-group-sync = Työskentely kahdella tietokoneella
+settings-sync-announce = Kerro muille tietokoneilleni, että teos on auki täällä
+settings-sync-announce-hint = Kun teos on auki, pieni tiedosto sen vieressä kertoo siitä. Toinen tietokone, joka avaa saman teoksen synkronointipalvelun kautta, näyttää ilmoituksen. Tiedosto poistetaan, kun suljet teoksen.
+settings-sync-device-label = Tämän tietokoneen nimi
+settings-sync-device-label-hint = Nimi, jonka muut tietokoneesi näyttävät tuossa ilmoituksessa. Jätä tyhjäksi, jos haluat käyttää tietokoneen omaa nimeä.
+settings-sync-catch-up = Lataa uudelleen teos, joka on muuttunut levyllä
+settings-sync-catch-up-hint = Kun avoin teos on muuttunut levyllä eikä täällä ole tallentamatonta, se avataan uudelleen kysymättä. Jos sinulla on tallentamattomia muutoksia, sinulta kysytään aina.
+settings-sync-hint = Mitä tahansa valitset tässä, tallennus ei koskaan korvaa teosta, joka on muuttunut levyllä: tallennus keskeytyy ja sinulta kysytään.
+settings-sync-trusted = Kansiot, joita ei koskaan tarkisteta
+settings-sync-trusted-hint = Kansiona säilytettävät teokset, jotka olet valinnut avattavaksi kirjoittamista varten tilasta riippumatta.
+settings-sync-trusted-clear = Tarkista ne uudelleen

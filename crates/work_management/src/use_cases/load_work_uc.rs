@@ -116,9 +116,29 @@ impl LoadWorkUseCase {
         // `skrib_format::canonical_project_path`.
         let file_name = skrib::canonical_project_path(&dto.file_name);
 
+        // What the file is **before** it is read. Taken first on purpose: should it
+        // change while it is being read, the baseline is the older file, the next
+        // save is stopped, and the writer is asked. Taken after, a change during
+        // the read would be saved over without a word.
+        let before = skrib::disk_state::probe(std::path::Path::new(&file_name));
+        // A file whose data was still in the cloud has no digest yet, and reading
+        // it below is what brings it down. It is looked at again once read, or the
+        // first save would take the file just loaded for a foreign change.
+        let fetched_by_reading = matches!(
+            before,
+            Ok(skrib::disk_state::DiskState::NotDownloaded) | Err(_)
+        );
+        let on_disk = before
+            .map(|state| {
+                crate::disk_baseline::Expect::from_state(std::path::Path::new(&file_name), &state)
+            })
+            // Unreadable now: no save may take it for the file this session knows.
+            .unwrap_or_else(|_| crate::disk_baseline::Expect::File(String::new()));
+
         // Stage 1: read + map the file into a neutral graph (no store access yet).
         let shape =
             skrib::detect_shape(&file_name).with_context(|| format!("inspecting '{file_name}'"))?;
+        let mut folder_known = None;
         let loaded = match shape {
             SkribShape::LegacySqlite => {
                 let project = legacy::read_project(&file_name)
@@ -126,8 +146,49 @@ impl LoadWorkUseCase {
                 legacy_to_loaded(project, now)
             }
             SkribShape::ZipFile | SkribShape::ExplodedFolder => {
+                // The stamp of the manifest as written, before the read walks
+                // it forward: it says whether the seal beside it is believed.
+                let stamped = (shape == SkribShape::ExplodedFolder)
+                    .then(|| skrib::peek_manifest(&file_name).ok())
+                    .flatten()
+                    .map(|m| m.format_version);
+                // Files still in the cloud are not listed by their content. A
+                // sync service that keeps files online hands a whole project
+                // over as placeholders, and every such folder would open for
+                // reading. So the folder is listed again, fetching them,
+                // **before** it is read: the baseline must never be newer than
+                // the text this open loads. Listed after the read, a file the
+                // sync client replaced in between would be in the baseline
+                // with its new content and in the editor with its old one, and
+                // the next save would write the old over the new unasked. This
+                // way round, the same race stops the save and asks.
+                let fetched_listing = match &on_disk {
+                    crate::disk_baseline::Expect::Folder(known)
+                        if !known.listing.not_downloaded().is_empty() =>
+                    {
+                        skrib::folder_state::Listing::scan_fetching(
+                            &crate::disk_baseline::folder_root(std::path::Path::new(&file_name)),
+                        )
+                        .ok()
+                    }
+                    _ => None,
+                };
                 let mut bundle = skrib::read_bundle(&file_name)
                     .with_context(|| format!("reading project '{file_name}'"))?;
+                // A folder is judged before anything is trusted or touched:
+                // is it whole, and what would a save remove from it.
+                if let (Some(stamped), crate::disk_baseline::Expect::Folder(known)) =
+                    (stamped, &on_disk)
+                {
+                    let path = std::path::Path::new(&file_name);
+                    let orphans =
+                        skrib::plan_removals(&crate::disk_baseline::folder_root(path), &bundle)
+                            .with_context(|| format!("inspecting the folder of '{file_name}'"))?;
+                    let listing = fetched_listing.unwrap_or_else(|| known.listing.clone());
+                    folder_known = Some(crate::disk_baseline::open_folder(
+                        path, listing, stamped, orphans,
+                    ));
+                }
                 // Before anything is placed by uid: see `heal_resource_uids`.
                 bundle.heal_resource_uids();
                 // Put the images where the editor and the exporters will look
@@ -147,8 +208,16 @@ impl LoadWorkUseCase {
                 // The stored resources the same way, and what a resource removed in
                 // an earlier session left behind goes (it was kept for Undo, see
                 // `media::prune_resources_dir`).
-                crate::work_io::write_resource_blobs(&bundle, &dirs.resources)
-                    .with_context(|| format!("writing resources for '{file_name}'"))?;
+                crate::work_io::write_resource_blobs(
+                    &bundle,
+                    &dirs.resources,
+                    if shape == SkribShape::ExplodedFolder {
+                        crate::work_io::StoredAtOpen::RenameOnly
+                    } else {
+                        crate::work_io::StoredAtOpen::Prune
+                    },
+                )
+                .with_context(|| format!("writing resources for '{file_name}'"))?;
                 let mut loaded = skrib::bundle_to_loaded(bundle, &file_name)?;
                 // A linked file's path was stored relative to the folder holding the
                 // project; the store holds it as a path on this machine.
@@ -184,6 +253,27 @@ impl LoadWorkUseCase {
         create_trunk(&*uow, &loaded, &mat, &file_name, shape, now)?;
 
         uow.commit()?;
+        let on_disk = if fetched_by_reading {
+            skrib::disk_state::probe(std::path::Path::new(&file_name))
+                .map(|state| {
+                    crate::disk_baseline::Expect::from_state(
+                        std::path::Path::new(&file_name),
+                        &state,
+                    )
+                })
+                .unwrap_or(on_disk)
+        } else {
+            on_disk
+        };
+        let on_disk = match folder_known {
+            Some(known) => crate::disk_baseline::Expect::Folder(std::sync::Arc::new(known)),
+            None => on_disk,
+        };
+        crate::disk_baseline::set(
+            uow.open_work(mat.work_id),
+            std::path::Path::new(&file_name),
+            on_disk,
+        );
         uow.publish_load_work_event(vec![mat.work_id], None);
         // The backend seam's "a project is open" hook, after the commit so a
         // listener that reads the store sees the whole subtree. Built from

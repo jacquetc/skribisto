@@ -384,11 +384,63 @@ impl RealProject {
     /// An empty novel (a Book, one chapter folder holding one empty Scene), not yet
     /// on disk, with its ids seeded and an undo stack open.
     pub(crate) fn empty_novel() -> Self {
+        Self::new_novel(false)
+    }
+
+    /// [`Self::empty_novel`], kept as a folder of files rather than one file.
+    pub(crate) fn folder_novel() -> Self {
+        Self::new_novel(true)
+    }
+
+    /// The project at `path` in `dir`, opened in a backend of its own the way
+    /// Open Work opens one: what another session, or another computer, finds
+    /// there.
+    pub(crate) fn opened(path: std::path::PathBuf, dir: tempfile::TempDir) -> Self {
+        use frontend::commands::{handling_app_lifecycle_commands, work_management_commands};
+
+        let app_ctx = Rc::new(AppContext::new());
+        handling_app_lifecycle_commands::initialize_app(&app_ctx).expect("initialize the app");
+        work_management_commands::load_work(
+            &app_ctx,
+            &frontend::work_management::LoadWorkDto {
+                media_root: String::new(),
+                file_name: path.to_string_lossy().into_owned(),
+            },
+        )
+        .expect("load_work opens the project");
+        let work_id = frontend::commands::work_commands::get_all_work(&app_ctx)
+            .expect("get_all_work")
+            .pop()
+            .expect("load_work made a Work")
+            .id;
+        let ids = crate::app_ids::AppIds::new();
+        ids.seed(&app_ctx, work_id);
+        ids.open_stack(&app_ctx);
+        Self {
+            app_ctx,
+            ids,
+            work_id,
+            path,
+            _dir: dir,
+        }
+    }
+
+    /// Give the project's place on disk away, to be opened again with
+    /// [`Self::opened`]: this session is over.
+    pub(crate) fn into_place(self) -> (std::path::PathBuf, tempfile::TempDir) {
+        (self.path, self._dir)
+    }
+
+    fn new_novel(is_folder: bool) -> Self {
         use frontend::commands::{handling_app_lifecycle_commands, work_management_commands};
         use frontend::work_management::{NewWorkDto, NewWorkTemplate};
 
         let dir = tempfile::tempdir().expect("a directory for the project");
-        let path = dir.path().join("Novel.skrib");
+        let path = if is_folder {
+            dir.path().join("Novel")
+        } else {
+            dir.path().join("Novel.skrib")
+        };
         let app_ctx = Rc::new(AppContext::new());
         handling_app_lifecycle_commands::initialize_app(&app_ctx).expect("initialize the app");
         work_management_commands::new_work(
@@ -397,7 +449,7 @@ impl RealProject {
                 goal_unit: Default::default(),
                 file_name: path.to_string_lossy().into_owned(),
                 title: String::new(),
-                is_folder: false,
+                is_folder,
                 template_kind: NewWorkTemplate::EmptyNovel,
                 labels: vec![],
                 language: vec!["en-US".to_string()],
@@ -504,7 +556,8 @@ impl RealProject {
                 media_root: crate::media_paths::media_root_string(),
                 work_id: self.work_id,
                 file_name: self.path.to_string_lossy().into_owned(),
-                overwrite: true,
+                replace: String::new(),
+                without_history: false,
             },
         )
         .expect("the save starts");
@@ -533,8 +586,17 @@ impl RealProject {
     /// Make every later save of this project fail, as a network drive that
     /// dropped or a USB key taken out does: the project's file is now said to
     /// live under a plain file, so nothing can be written there, even by root.
+    ///
+    /// The save's look at the file before writing is taken away first. With it,
+    /// a path nothing can be read at is a save that stops and asks, which is
+    /// another outcome with tests of its own; these tests want the write itself
+    /// to fail, as a full disk makes it.
     pub(crate) fn make_unwritable(&self) {
         use frontend::commands::work_info_commands;
+
+        if let Some(work) = self.ids.open_work(&self.app_ctx) {
+            frontend::work_management::disk_baseline::forget(work);
+        }
 
         let blocker = self.path.with_file_name("not-a-folder");
         std::fs::write(&blocker, b"").expect("the blocking file");
@@ -543,6 +605,20 @@ impl RealProject {
             .expect("get_work_info")
             .expect("the WorkInfo exists");
         info.file_name = Some(blocker.join("Novel.skrib").to_string_lossy().into_owned());
+        work_info_commands::update_work_info(&self.app_ctx, &info.into())
+            .expect("the WorkInfo is updated");
+    }
+
+    /// Say the project now lives at `path`, as a Save As does once its copy is
+    /// written: the window follows the copy.
+    pub(crate) fn follow(&self, path: &std::path::Path) {
+        use frontend::commands::work_info_commands;
+
+        let work_info_id = self.ids.work_info_id.get().expect("a WorkInfo");
+        let mut info = work_info_commands::get_work_info(&self.app_ctx, &work_info_id)
+            .expect("get_work_info")
+            .expect("the WorkInfo exists");
+        info.file_name = Some(path.to_string_lossy().into_owned());
         work_info_commands::update_work_info(&self.app_ctx, &info.into())
             .expect("the WorkInfo is updated");
     }

@@ -4100,6 +4100,7 @@ help-topic-import-documents = Importar documentos
 help-topic-import-projects = Trazer um projeto inteiro
 help-topic-import-scrivener = Vindo do Scrivener
 help-topic-backups-and-versions = Cópias de segurança e versões
+help-topic-two-computers = Trabalhar em dois computadores
 help-topic-report-translation-errors = Comunicar um erro de tradução
 
 command-palette-placeholder = Escreva um comando
@@ -4601,3 +4602,113 @@ translation-report-text-copied = Comunicação copiada
 translation-report-link-copied = Ligação copiada
 translation-report-copy-failed = A área de transferência não o aceitou.
 translation-report-dev-catalogue = Esta compilação está a vigiar as alterações de { $locale }, mas a pesquisa mostra o catálogo com que foi compilada.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Esta obra mudou no disco desde que a abriu aqui
+disk-changed-description = A gravação está em pausa para não substituir a outra versão. Pode vir de outro computador através de um serviço de sincronização. Entretanto, as suas alterações são guardadas numa cópia de salvamento.
+disk-changed-keep-mine = Manter a minha versão
+disk-changed-save-copy = Guardar a minha como cópia…
+disk-changed-set-aside = A versão que estava no disco fica guardada em { $path }
+disk-changed-set-aside-failed = Não foi possível pôr de parte a versão do disco, por isso nada foi substituído: { $error }
+disk-missing-title = O ficheiro desta obra já não está onde estava
+disk-missing-description = Pode ter sido movido ou renomeado, aqui ou noutro computador. A gravação está em pausa até indicar para onde vai a sua versão.
+disk-missing-save-here = Guardá-la aqui de novo
+disk-not-downloaded-title = O ficheiro desta obra está na nuvem, não neste computador
+disk-not-downloaded-description = Torne-o disponível offline no seu serviço de sincronização e tente de novo. Entretanto, a gravação está em pausa.
+disk-unreadable-title = Não é possível ler o ficheiro desta obra
+disk-unreadable-description = A gravação está em pausa para não substituir um ficheiro que ninguém pôde verificar. Tente de novo ou guarde a sua versão noutro local.
+disk-try-again = Tentar de novo
+save-rescue-failed = Não foi possível pôr as suas alterações em segurança em { $folder }. Use «Guardar como» para as conservar noutro local.
+disk-history-title = Não é possível ler o histórico de versões desta obra
+disk-history-description = A gravação está em pausa, porque gravar agora reescreveria a obra sem as suas versões anteriores. Tente de novo, ou guarde sem elas: o que não pode ser lido é primeiro conservado junto às suas cópias de segurança.
+disk-history-save-without = Guardar sem o histórico
+disk-history-set-aside = O histórico ilegível está guardado em { $path }
+save-as-target-changed = Nada foi guardado: o ficheiro em { $path } mudou depois de o escolher. Use «Guardar como» outra vez.
+save-as-folder-holds-files = Nada foi guardado: a pasta { $path } já contém ficheiros. Uma obra em pasta é guardada numa pasta nova ou vazia.
+backups-row-set-aside = Versão posta de parte · { $detail }
+backups-row-rescue = Cópia de salvamento das alterações por guardar · { $detail }
+backup-choice-heading-set-aside = Abriu uma versão que foi posta de parte
+backup-choice-subtitle-set-aside = Estava no disco no lugar da sua obra em { $date }, quando manteve a sua própria versão.
+backup-choice-heading-rescue = Abriu uma cópia de salvamento
+backup-choice-subtitle-rescue = Contém as suas alterações como estavam em { $date }, quando não foi possível guardá-las na obra.
+backup-banner-title-set-aside = Versão posta de parte: as alterações não podem ser guardadas aqui
+backup-banner-title-rescue = Cópia de salvamento: as alterações não podem ser guardadas aqui
+backup-banner-description-kept = Use Guardar como para a manter como um ficheiro à parte, ou Restaurar para substituir a obra por esta cópia.
+backup-restore-target-changed = Nada foi restaurado: a obra mudou no disco enquanto a restauração era preparada. Abra-a de novo para ver o que lá está agora.
+disk-changed-use-disk = Usar a versão do disco
+disk-changed-compare = Abrir a outra versão
+disk-rescue-failed-description = Não foi possível pôr as suas alterações em segurança em { $folder }, por isso estão apenas nesta janela. Guarde-as agora como uma cópia.
+disk-reopen-other-windows = Esta obra está aberta noutras janelas. Feche-as e escolha de novo.
+disk-reopen-flush-failed = Uma parte do seu texto não pôde ser entregue, por isso nada foi fechado. A sua versão continua aberta aqui.
+disk-reopen-unopenable = Não é possível abrir a versão do disco, por isso a sua continua aberta aqui: { $error }
+rescue-notice-title = As alterações feitas aqui em { $date } não foram guardadas nesta obra
+rescue-notice-body = A obra tinha mudado no disco, por isso as alterações foram mantidas numa cópia de salvamento em vez de a substituírem. A lista de cópias de segurança também a mostra.
+rescue-notice-open = Abrir a cópia de salvamento
+statusbar-save-paused = A gravação está em pausa: esta obra mudou no disco. O aviso no topo da janela tem as respostas
+disk-reopen-save-running = Ainda está a decorrer uma gravação desta obra. Escolha de novo quando terminar.
+
+# Uma obra guardada como pasta (muitos ficheiros, que um serviço de sincronização transporta um a um).
+# { $differ } e { $total } são números de ficheiros; { $names } lista alguns caminhos de ficheiros.
+disk-folder-changed-title = Ficheiros desta obra mudaram no disco desde que a abriu aqui
+disk-folder-changed-description = Ficheiros que já não são os que esta sessão leu ou escreveu: { $differ } de { $total } ({ $names }).
+disk-folder-partly-written = A última gravação ficou a meio, por isso a pasta contém agora uma mistura das duas versões.
+disk-folder-sync-marks = Um serviço de sincronização deixou na pasta cópias suas, o que significa que dois computadores escreveram nela.
+disk-folder-changed-closing = A gravação está em pausa para que nada seja substituído. Entretanto, as suas alterações são guardadas numa cópia de salvamento. Guarde a sua versão como um único ficheiro para manter tudo.
+disk-folder-save-single = Guardar a minha como um único ficheiro…
+disk-folder-not-downloaded-description = Ficheiros desta obra que estão na nuvem, não neste computador: { $count }. Torne a pasta disponível offline no seu serviço de sincronização e tente de novo. Entretanto, a gravação está em pausa.
+
+# Uma obra guardada como pasta que não estava completa quando foi aberta: está aberta para leitura.
+# Cada motivo «folder-reading-…» é uma frase completa; vários podem seguir-se.
+folder-reading-title = Esta obra está aberta para leitura: a sua pasta não estava completa
+folder-reading-title-whole = A pasta desta obra voltou a estar completa
+folder-reading-not-downloaded = Ficheiros que estão na nuvem, não neste computador: { $count }.
+folder-reading-saving-elsewhere = «{ $name }» estava a gravar esta obra, e a sua gravação não chegou completa.
+folder-reading-saving-elsewhere-unnamed = Outro computador estava a gravar esta obra, e a sua gravação não chegou completa.
+folder-reading-differs = Ficheiros que não são os que a última gravação escreveu: { $differ } de { $total } ({ $names }).
+folder-reading-unnamed = Ficheiros da pasta que a obra não nomeia: { $count } ({ $names }).
+folder-reading-sync-marks = Cópias feitas por um serviço de sincronização de ficheiros que dois computadores escreveram: { $count } ({ $names }).
+folder-reading-interrupted-here = A última gravação feita a partir deste computador não terminou.
+folder-reading-unreadable = Alguns dos seus ficheiros não puderam ser lidos.
+folder-reading-closing = Entretanto, nada é gravado na pasta, e o que escrever é mantido numa cópia de salvamento. Se um serviço de sincronização ainda estiver a trabalhar, deixe-o terminar: este aviso muda quando a pasta estiver completa.
+folder-reading-closing-whole = Abra-a de novo para escrever nela.
+folder-reading-open-for-writing = Abrir para escrita
+folder-reading-open-as-it-is = Abrir para escrita tal como está
+folder-reading-trust = Nunca verificar esta pasta
+folder-reading-trust-hint = Para uma obra que mantém sob controlo de versões, que altera os seus ficheiros de propósito. Esta pasta abre então sempre para escrita. Definições, em Sincronização, anula esta escolha.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Também aberta em «{ $name }» desde { $time }
+sync-open-elsewhere-title-undated = Também aberta em «{ $name }»
+sync-open-elsewhere-description = Gravar nos dois computadores cria duas versões desta obra. Feche-a num deles antes de continuar a escrever.
+sync-left-open-title = Ficou aberta em «{ $name }» (vista pela última vez { $time })
+sync-left-open-title-undated = Ficou aberta em «{ $name }»
+sync-left-open-description = Se esse computador estiver desligado ou a obra estiver fechada lá, pode ignorar este aviso.
+# { $name } is a file name.
+sync-sibling-title = Um serviço de sincronização manteve outra versão desta obra: «{ $name }»
+sync-sibling-description = Dois computadores gravaram esta obra e as duas versões foram mantidas. Abra a outra para a ler ao lado desta, ou mova-a para as suas cópias de segurança.
+sync-sibling-description-own = Dois computadores gravaram esta obra e as duas versões foram mantidas. Esta contém o que foi gravado neste computador. Abra-a para a ler ao lado da obra, ou mova-a para as suas cópias de segurança.
+sync-sibling-open = Abrir
+sync-sibling-move = Mover para as minhas cópias de segurança
+sync-sibling-leave = Deixar como está
+sync-sibling-moved = A outra versão está agora nas suas cópias de segurança: { $path }
+sync-sibling-failed = Não foi possível copiar a outra versão, por isso ficou onde está: { $error }
+sync-renamed-title = Esta obra pode ter sido renomeada para «{ $name }»
+sync-renamed-description = Um ficheiro com a mesma obra está na mesma pasta.
+sync-renamed-open = Abrir esse ficheiro
+sync-caught-up = Esta obra mudou no disco e foi carregada de novo.
+settings-page-sync = Sincronização
+settings-desc-sync = O que acontece quando uma obra está guardada numa pasta partilhada entre os seus computadores.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, nuvem, cloud, dois computadores, conflito, cópia em conflito, aberta noutro lado, sincronização, sincronizar, partilha
+settings-group-sync = Trabalhar em dois computadores
+settings-sync-announce = Avisar os meus outros computadores de que uma obra está aberta aqui
+settings-sync-announce-hint = Enquanto uma obra está aberta, um pequeno ficheiro ao lado dela indica-o. Outro computador que abra a mesma obra através de um serviço de sincronização mostra um aviso. O ficheiro é removido quando fecha a obra.
+settings-sync-device-label = Nome deste computador
+settings-sync-device-label-hint = O nome que os seus outros computadores mostram nesse aviso. Deixe vazio para usar o nome do próprio computador.
+settings-sync-catch-up = Recarregar uma obra que mudou no disco
+settings-sync-catch-up-hint = Quando a obra aberta mudou no disco e aqui não há nada por gravar, é aberta de novo sem perguntar. Se tiver alterações por gravar, é sempre questionado.
+settings-sync-hint = Seja qual for a sua escolha aqui, uma gravação nunca substitui uma obra que mudou no disco: a gravação fica em pausa e é questionado.
+settings-sync-trusted = Pastas nunca verificadas
+settings-sync-trusted-hint = Obras guardadas como pasta que escolheu abrir para escrita, seja qual for o seu estado.
+settings-sync-trusted-clear = Verificá-las de novo

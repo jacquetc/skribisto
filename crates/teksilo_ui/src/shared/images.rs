@@ -285,6 +285,10 @@ pub fn store(image: &PendingImage, media_dir: &Path) -> Result<PathBuf, ImageErr
     let path = media_dir.join(format!("{}.{ext}", image.content_hash));
     if !path.exists() {
         std::fs::write(&path, &image.bytes).map_err(|_| ImageError::NotWritten(dir_display))?;
+        // In a folder project this is the project's own `assets/`: the next save
+        // finds a file there it did not write, and must know it for this
+        // session's and not another computer's.
+        skrib_format::folder_state::note_own_write(&path);
     }
     Ok(path)
 }

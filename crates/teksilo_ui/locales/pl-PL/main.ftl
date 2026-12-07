@@ -4867,6 +4867,7 @@ help-topic-import-documents = Importowanie dokumentów
 help-topic-import-projects = Przenoszenie całego projektu
 help-topic-import-scrivener = Przejście z programu Scrivener
 help-topic-backups-and-versions = Kopie zapasowe i wersje
+help-topic-two-computers = Praca na dwóch komputerach
 help-topic-report-translation-errors = Zgłaszanie błędu tłumaczenia
 
 command-palette-placeholder = Wpisz polecenie
@@ -5458,3 +5459,113 @@ translation-report-text-copied = Skopiowano raport
 translation-report-link-copied = Skopiowano odnośnik
 translation-report-copy-failed = Schowek tego nie przyjął.
 translation-report-dev-catalogue = Ta kompilacja śledzi zmiany w { $locale }, ale wyszukiwanie pokazuje katalog, z którym została zbudowana.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = To dzieło zmieniło się na dysku, odkąd zostało tutaj otwarte
+disk-changed-description = Zapisywanie jest wstrzymane, aby nie zastąpić drugiej wersji. Może ona pochodzić z innego komputera, przez usługę synchronizacji. W tym czasie Twoje zmiany są przechowywane w kopii ratunkowej.
+disk-changed-keep-mine = Zachowaj moją wersję
+disk-changed-save-copy = Zapisz moją jako kopię…
+disk-changed-set-aside = Wersja, która była na dysku, jest przechowywana w { $path }
+disk-changed-set-aside-failed = Nie udało się odłożyć wersji z dysku, więc niczego nie zastąpiono: { $error }
+disk-missing-title = Pliku tego dzieła nie ma już tam, gdzie był
+disk-missing-description = Mógł zostać przeniesiony lub przemianowany, tutaj albo na innym komputerze. Zapisywanie jest wstrzymane, dopóki nie wskażesz, dokąd ma trafić Twoja wersja.
+disk-missing-save-here = Zapisz go tutaj ponownie
+disk-not-downloaded-title = Plik tego dzieła jest w chmurze, a nie na tym komputerze
+disk-not-downloaded-description = Udostępnij go offline w swojej usłudze synchronizacji, a potem spróbuj ponownie. W tym czasie zapisywanie jest wstrzymane.
+disk-unreadable-title = Nie można odczytać pliku tego dzieła
+disk-unreadable-description = Zapisywanie jest wstrzymane, aby nie zastąpić pliku, którego nikt nie mógł sprawdzić. Spróbuj ponownie albo zachowaj swoją wersję w innym miejscu.
+disk-try-again = Spróbuj ponownie
+save-rescue-failed = Nie udało się zabezpieczyć Twoich zmian w { $folder }. Użyj „Zapisz jako”, aby zachować je w innym miejscu.
+disk-history-title = Nie można odczytać historii wersji tego dzieła
+disk-history-description = Zapisywanie jest wstrzymane, ponieważ zapis teraz nadpisałby dzieło bez jego wcześniejszych wersji. Spróbuj ponownie albo zapisz bez nich: to, czego nie można odczytać, zostanie najpierw zachowane obok Twoich kopii zapasowych.
+disk-history-save-without = Zapisz bez historii
+disk-history-set-aside = Nieczytelna historia jest przechowywana w { $path }
+save-as-target-changed = Nic nie zostało zapisane: plik { $path } zmienił się po jego wybraniu. Użyj ponownie „Zapisz jako”.
+save-as-folder-holds-files = Nic nie zostało zapisane: folder { $path } zawiera już pliki. Dzieło w folderze zapisuje się do nowego lub pustego folderu.
+backups-row-set-aside = Odłożona wersja · { $detail }
+backups-row-rescue = Kopia ratunkowa niezapisanych zmian · { $detail }
+backup-choice-heading-set-aside = Otwarto odłożoną wersję
+backup-choice-subtitle-set-aside = Była na dysku zamiast Twojego dzieła w dniu { $date }, gdy zachowano Twoją wersję.
+backup-choice-heading-rescue = Otwarto kopię ratunkową
+backup-choice-subtitle-rescue = Zawiera Twoje zmiany w stanie z { $date }, gdy nie dało się ich zapisać w dziele.
+backup-banner-title-set-aside = Odłożona wersja: nie można tu zapisać zmian
+backup-banner-title-rescue = Kopia ratunkowa: nie można tu zapisać zmian
+backup-banner-description-kept = Użyj polecenia „Zapisz jako”, aby zachować ją jako osobny plik, lub „Przywróć”, aby zastąpić dzieło tą kopią.
+backup-restore-target-changed = Nic nie przywrócono: dzieło zmieniło się na dysku podczas przygotowywania przywracania. Otwórz je ponownie, aby zobaczyć, co jest w nim teraz.
+disk-changed-use-disk = Użyj wersji z dysku
+disk-changed-compare = Otwórz drugą wersję
+disk-rescue-failed-description = Nie udało się zabezpieczyć Twoich zmian w { $folder }, więc są tylko w tym oknie. Zapisz je teraz jako kopię.
+disk-reopen-other-windows = To dzieło jest otwarte w innych oknach. Zamknij je i wybierz ponownie.
+disk-reopen-flush-failed = Nie udało się przekazać części Twojego tekstu, więc nic nie zostało zamknięte. Twoja wersja nadal jest tu otwarta.
+disk-reopen-unopenable = Nie można otworzyć wersji z dysku, więc Twoja pozostaje tu otwarta: { $error }
+rescue-notice-title = Zmiany wprowadzone tutaj { $date } nie zostały zapisane w tym dziele
+rescue-notice-body = Dzieło zmieniło się na dysku, więc zmiany zachowano w kopii ratunkowej zamiast je zastępować. Widać ją też na liście kopii zapasowych.
+rescue-notice-open = Otwórz kopię ratunkową
+statusbar-save-paused = Zapisywanie jest wstrzymane: to dzieło zmieniło się na dysku. Odpowiedzi są w powiadomieniu u góry okna
+disk-reopen-save-running = Zapisywanie tego dzieła nadal trwa. Wybierz ponownie, gdy się zakończy.
+
+# Dzieło przechowywane jako folder (wiele plików, które usługa synchronizacji przenosi jeden po drugim).
+# { $differ } i { $total } to liczby plików; { $names } wymienia kilka ścieżek plików.
+disk-folder-changed-title = Pliki tego dzieła zmieniły się na dysku, odkąd zostało tutaj otwarte
+disk-folder-changed-description = Pliki, które nie są już tymi, które ta sesja odczytała lub zapisała: { $differ } z { $total } ({ $names }).
+disk-folder-partly-written = Ostatni zapis zatrzymał się w połowie, więc folder zawiera teraz mieszankę obu wersji.
+disk-folder-sync-marks = Usługa synchronizacji zostawiła w folderze własne kopie, co oznacza, że zapisywały w nim dwa komputery.
+disk-folder-changed-closing = Zapisywanie jest wstrzymane, aby niczego nie zastąpić. Twoje zmiany są w tym czasie przechowywane w kopii ratunkowej. Zapisz swoją wersję jako pojedynczy plik, aby nic nie stracić.
+disk-folder-save-single = Zapisz moją jako pojedynczy plik…
+disk-folder-not-downloaded-description = Pliki tego dzieła, które są w chmurze, a nie na tym komputerze: { $count }. Udostępnij folder offline w swojej usłudze synchronizacji, a potem spróbuj ponownie. W tym czasie zapisywanie jest wstrzymane.
+
+# Dzieło przechowywane jako folder, który podczas otwierania nie był kompletny: jest otwarte tylko do odczytu.
+# Każdy powód „folder-reading-…” to jedno pełne zdanie; kilka z nich może następować po sobie.
+folder-reading-title = To dzieło jest otwarte tylko do odczytu: jego folder nie był kompletny
+folder-reading-title-whole = Folder tego dzieła jest znowu kompletny
+folder-reading-not-downloaded = Pliki, które są w chmurze, a nie na tym komputerze: { $count }.
+folder-reading-saving-elsewhere = Komputer „{ $name }” zapisywał to dzieło, a jego zapis nie dotarł w całości.
+folder-reading-saving-elsewhere-unnamed = Inny komputer zapisywał to dzieło, a jego zapis nie dotarł w całości.
+folder-reading-differs = Pliki, które nie są tymi, które zapisał ostatni zapis: { $differ } z { $total } ({ $names }).
+folder-reading-unnamed = Pliki w folderze, których dzieło nie wymienia: { $count } ({ $names }).
+folder-reading-sync-marks = Kopie, które usługa synchronizacji zrobiła z plików zapisanych przez dwa komputery: { $count } ({ $names }).
+folder-reading-interrupted-here = Ostatni zapis z tego komputera nie został dokończony.
+folder-reading-unreadable = Niektórych jego plików nie udało się odczytać.
+folder-reading-closing = W tym czasie nic nie jest zapisywane w folderze, a to, co wpiszesz, jest przechowywane w kopii ratunkowej. Jeśli usługa synchronizacji jeszcze pracuje, pozwól jej skończyć: to powiadomienie zmieni się, gdy folder będzie kompletny.
+folder-reading-closing-whole = Otwórz dzieło ponownie, aby w nim pisać.
+folder-reading-open-for-writing = Otwórz do zapisu
+folder-reading-open-as-it-is = Otwórz do zapisu w obecnym stanie
+folder-reading-trust = Nigdy nie sprawdzaj tego folderu
+folder-reading-trust-hint = Dla dzieła przechowywanego pod kontrolą wersji, która celowo zmienia jego pliki. Ten folder będzie wtedy zawsze otwierany do zapisu. Ustawienia, w części Synchronizacja, to cofają.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Otwarte także na komputerze „{ $name }” od { $time }
+sync-open-elsewhere-title-undated = Otwarte także na komputerze „{ $name }”
+sync-open-elsewhere-description = Zapisanie na obu komputerach tworzy dwie wersje tego dzieła. Zamknij je na jednym z nich, zanim będziesz pisać dalej.
+sync-left-open-title = Zostało otwarte na komputerze „{ $name }” (ostatnio widziane { $time })
+sync-left-open-title-undated = Zostało otwarte na komputerze „{ $name }”
+sync-left-open-description = Jeśli tamten komputer jest wyłączony lub dzieło jest tam zamknięte, możesz to zignorować.
+# { $name } is a file name.
+sync-sibling-title = Usługa synchronizacji zachowała inną wersję tego dzieła: „{ $name }”
+sync-sibling-description = Dwa komputery zapisały to dzieło i zachowano obie wersje. Otwórz drugą, aby przeczytać ją obok tej, albo przenieś ją do kopii zapasowych.
+sync-sibling-description-own = Dwa komputery zapisały to dzieło i zachowano obie wersje. Ta zawiera to, co zapisano na tym komputerze. Otwórz ją, aby przeczytać ją obok dzieła, albo przenieś ją do kopii zapasowych.
+sync-sibling-open = Otwórz ją
+sync-sibling-move = Przenieś ją do moich kopii zapasowych
+sync-sibling-leave = Zostaw ją
+sync-sibling-moved = Druga wersja jest teraz w Twoich kopiach zapasowych: { $path }
+sync-sibling-failed = Nie udało się skopiować drugiej wersji, więc została tam, gdzie jest: { $error }
+sync-renamed-title = To dzieło mogło zostać przemianowane na „{ $name }”
+sync-renamed-description = Plik zawierający to samo dzieło znajduje się w tym samym folderze.
+sync-renamed-open = Otwórz ten plik
+sync-caught-up = To dzieło zmieniło się na dysku i zostało wczytane ponownie.
+settings-page-sync = Synchronizacja
+settings-desc-sync = Co się dzieje, gdy dzieło jest przechowywane w folderze współdzielonym między Twoimi komputerami.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, chmura, cloud, dwa komputery, konflikt, kopia konfliktowa, otwarte gdzie indziej, synchronizacja, udostępnianie
+settings-group-sync = Praca na dwóch komputerach
+settings-sync-announce = Informuj moje inne komputery, że dzieło jest tu otwarte
+settings-sync-announce-hint = Dopóki dzieło jest otwarte, mały plik obok niego o tym informuje. Inny komputer, który otwiera to samo dzieło przez usługę synchronizacji, pokazuje powiadomienie. Plik jest usuwany, gdy zamkniesz dzieło.
+settings-sync-device-label = Nazwa tego komputera
+settings-sync-device-label-hint = Nazwa, którą Twoje inne komputery pokazują w tym powiadomieniu. Zostaw puste, aby użyć własnej nazwy komputera.
+settings-sync-catch-up = Wczytaj ponownie dzieło, które zmieniło się na dysku
+settings-sync-catch-up-hint = Gdy otwarte dzieło zmieniło się na dysku, a nic tutaj nie jest niezapisane, zostaje otwarte ponownie bez pytania. Jeśli masz niezapisane zmiany, zawsze zostaniesz zapytany.
+settings-sync-hint = Cokolwiek tu wybierzesz, zapis nigdy nie zastępuje dzieła, które zmieniło się na dysku: zapisywanie zostaje wstrzymane i pojawi się pytanie.
+settings-sync-trusted = Foldery, które nigdy nie są sprawdzane
+settings-sync-trusted-hint = Dzieła przechowywane jako foldery, które postanowiłeś otwierać do zapisu bez względu na ich stan.
+settings-sync-trusted-clear = Sprawdzaj je znowu

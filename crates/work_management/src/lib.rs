@@ -8,6 +8,9 @@
 /// into a project bundle. `pub` because that is the entire point — it is the
 /// backend half of the extension seam.
 pub mod bundle_contributors;
+/// What each open project was on disk when this session last read or wrote it:
+/// the check that stops a save from replacing a version a sync service brought.
+pub mod disk_baseline;
 pub mod dtos;
 /// An extension saying, from a thread that cannot touch a `WorkHandle`, that a
 /// project holds something not yet on disk. The fourth part of the backend
@@ -32,4 +35,6 @@ mod save_load_test;
 pub use dtos::*;
 /// Asked by the UI before a folder Save As, so the writer can pick another place
 /// instead of the backend refusing after the fact.
-pub use use_cases::save_as_uc::folder_holds_another_project;
+pub use use_cases::save_as_uc::{
+    SAVE_AS_FOLDER_HOLDS_TAG, SAVE_AS_REFUSED_TAG, folder_holds_another_project,
+};

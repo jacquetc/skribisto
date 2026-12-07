@@ -4025,6 +4025,7 @@ help-topic-import-documents = Importare documenti
 help-topic-import-projects = Trasferire un intero progetto
 help-topic-import-scrivener = Passare da Scrivener
 help-topic-backups-and-versions = Backup e versioni
+help-topic-two-computers = Lavorare su due computer
 help-topic-report-translation-errors = Segnalare un errore di traduzione
 command-palette-placeholder = Digita un comando
 shortcut-name-binder-duplicate = Duplica
@@ -4558,3 +4559,113 @@ translation-report-text-copied = Segnalazione copiata
 translation-report-link-copied = Collegamento copiato
 translation-report-copy-failed = Gli appunti non l'hanno accettato.
 translation-report-dev-catalogue = Questa versione controlla le modifiche di { $locale }, ma la ricerca mostra il catalogo con cui è stata compilata.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Quest’opera è cambiata sul disco da quando l’hai aperta qui
+disk-changed-description = Il salvataggio è sospeso per non sostituire l’altra versione. Può provenire da un altro computer tramite un servizio di sincronizzazione. Nel frattempo le tue modifiche sono conservate in una copia di soccorso.
+disk-changed-keep-mine = Tieni la mia versione
+disk-changed-save-copy = Salva la mia come copia…
+disk-changed-set-aside = La versione che era sul disco è conservata in { $path }
+disk-changed-set-aside-failed = Non è stato possibile mettere da parte la versione sul disco, quindi nulla è stato sostituito: { $error }
+disk-missing-title = Il file di quest’opera non è più dov’era
+disk-missing-description = Forse è stato spostato o rinominato, qui o su un altro computer. Il salvataggio è sospeso finché non indichi dove va la tua versione.
+disk-missing-save-here = Salvala di nuovo qui
+disk-not-downloaded-title = Il file di quest’opera è nel cloud, non su questo computer
+disk-not-downloaded-description = Rendilo disponibile offline nel tuo servizio di sincronizzazione, poi riprova. Nel frattempo il salvataggio è sospeso.
+disk-unreadable-title = Il file di quest’opera non può essere letto
+disk-unreadable-description = Il salvataggio è sospeso per non sostituire un file che nessuno ha potuto controllare. Riprova, oppure conserva la tua versione altrove.
+disk-try-again = Riprova
+save-rescue-failed = Non è stato possibile mettere al sicuro le tue modifiche in { $folder }. Usa «Salva con nome» per conservarle altrove.
+disk-history-title = La cronologia delle versioni di quest’opera non può essere letta
+disk-history-description = Il salvataggio è sospeso, perché salvare ora riscriverebbe l’opera senza le sue versioni precedenti. Riprova, oppure salva senza di esse: ciò che non può essere letto viene prima conservato accanto ai tuoi backup.
+disk-history-save-without = Salva senza la cronologia
+disk-history-set-aside = La cronologia illeggibile è conservata in { $path }
+save-as-target-changed = Non è stato salvato nulla: il file { $path } è cambiato dopo che l’hai scelto. Usa di nuovo «Salva con nome».
+save-as-folder-holds-files = Non è stato salvato nulla: la cartella { $path } contiene già dei file. Un’opera in una cartella si salva in una cartella nuova o vuota.
+backups-row-set-aside = Versione messa da parte · { $detail }
+backups-row-rescue = Copia di soccorso delle modifiche non salvate · { $detail }
+backup-choice-heading-set-aside = Hai aperto una versione messa da parte
+backup-choice-subtitle-set-aside = Era sul disco al posto della tua opera il { $date }, quando hai tenuto la tua versione.
+backup-choice-heading-rescue = Hai aperto una copia di soccorso
+backup-choice-subtitle-rescue = Contiene le tue modifiche com’erano il { $date }, quando non è stato possibile salvarle nell’opera.
+backup-banner-title-set-aside = Versione messa da parte: le modifiche non possono essere salvate qui
+backup-banner-title-rescue = Copia di soccorso: le modifiche non possono essere salvate qui
+backup-banner-description-kept = Usa Salva con nome per conservarla come file a sé, oppure Ripristina per sostituire l’opera con questa copia.
+backup-restore-target-changed = Non è stato ripristinato nulla: l’opera è cambiata sul disco mentre il ripristino veniva preparato. Riaprila per vedere cosa c’è adesso.
+disk-changed-use-disk = Usa la versione sul disco
+disk-changed-compare = Apri l’altra versione
+disk-rescue-failed-description = Non è stato possibile mettere al sicuro le tue modifiche in { $folder }, quindi si trovano solo in questa finestra. Salvale subito come copia.
+disk-reopen-other-windows = Quest’opera è aperta in altre finestre. Chiudile, poi scegli di nuovo.
+disk-reopen-flush-failed = Una parte del tuo testo non ha potuto essere consegnata, quindi non è stato chiuso nulla. La tua versione resta aperta qui.
+disk-reopen-unopenable = La versione sul disco non può essere aperta, quindi la tua resta aperta qui: { $error }
+rescue-notice-title = Le modifiche fatte qui il { $date } non sono state salvate in quest’opera
+rescue-notice-body = L’opera era cambiata sul disco, quindi le modifiche sono state conservate in una copia di soccorso invece di sostituirla. Le mostra anche l’elenco dei backup.
+rescue-notice-open = Apri la copia di soccorso
+statusbar-save-paused = Il salvataggio è sospeso: quest’opera è cambiata sul disco. L’avviso in cima alla finestra ha le risposte
+disk-reopen-save-running = Un salvataggio di quest’opera è ancora in corso. Scegli di nuovo quando sarà terminato.
+
+# Un’opera conservata come cartella (molti file, che un servizio di sincronizzazione trasporta uno alla volta).
+# { $differ } e { $total } sono numeri di file; { $names } elenca alcuni percorsi di file.
+disk-folder-changed-title = Dei file di quest’opera sono cambiati sul disco da quando l’hai aperta qui
+disk-folder-changed-description = File che non sono più quelli che questa sessione ha letto o scritto: { $differ } su { $total } ({ $names }).
+disk-folder-partly-written = L’ultimo salvataggio si è interrotto a metà, quindi la cartella ora contiene un misto delle due versioni.
+disk-folder-sync-marks = Un servizio di sincronizzazione ha lasciato nella cartella copie proprie, il che significa che due computer ci hanno scritto.
+disk-folder-changed-closing = Il salvataggio è sospeso perché nulla venga sostituito. Nel frattempo le tue modifiche sono conservate in una copia di soccorso. Salva la tua versione come file singolo per tenere tutto.
+disk-folder-save-single = Salva la mia come file singolo…
+disk-folder-not-downloaded-description = File di quest’opera che sono nel cloud, non su questo computer: { $count }. Rendi la cartella disponibile offline nel tuo servizio di sincronizzazione, poi riprova. Nel frattempo il salvataggio è sospeso.
+
+# Un’opera conservata come cartella che non era completa quando è stata aperta: è aperta in sola lettura.
+# Ogni motivo «folder-reading-…» è una frase completa; più motivi possono susseguirsi.
+folder-reading-title = Quest’opera è aperta in sola lettura: la sua cartella non era completa
+folder-reading-title-whole = La cartella di quest’opera è di nuovo completa
+folder-reading-not-downloaded = File che sono nel cloud, non su questo computer: { $count }.
+folder-reading-saving-elsewhere = «{ $name }» stava salvando quest’opera, e il suo salvataggio non è arrivato per intero.
+folder-reading-saving-elsewhere-unnamed = Un altro computer stava salvando quest’opera, e il suo salvataggio non è arrivato per intero.
+folder-reading-differs = File che non sono quelli scritti dall’ultimo salvataggio: { $differ } su { $total } ({ $names }).
+folder-reading-unnamed = File nella cartella che l’opera non nomina: { $count } ({ $names }).
+folder-reading-sync-marks = Copie fatte da un servizio di sincronizzazione di file che due computer hanno scritto: { $count } ({ $names }).
+folder-reading-interrupted-here = L’ultimo salvataggio fatto da questo computer non è terminato.
+folder-reading-unreadable = Alcuni dei suoi file non hanno potuto essere letti.
+folder-reading-closing = Nel frattempo nulla viene salvato nella cartella, e ciò che scrivi è conservato in una copia di soccorso. Se un servizio di sincronizzazione sta ancora lavorando, lascialo finire: questo avviso cambia quando la cartella è completa.
+folder-reading-closing-whole = Riaprila per scriverci.
+folder-reading-open-for-writing = Apri in scrittura
+folder-reading-open-as-it-is = Apri in scrittura così com’è
+folder-reading-trust = Non controllare mai questa cartella
+folder-reading-trust-hint = Per un’opera che tieni sotto controllo di versione, che modifica i suoi file di proposito. Questa cartella si apre allora sempre in scrittura. Impostazioni, sotto Sincronizzazione, annulla questa scelta.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Aperta anche su «{ $name }» dal { $time }
+sync-open-elsewhere-title-undated = Aperta anche su «{ $name }»
+sync-open-elsewhere-description = Salvare su entrambi i computer crea due versioni di quest’opera. Chiudila su uno dei due prima di continuare a scrivere.
+sync-left-open-title = È rimasta aperta su «{ $name }» (vista l’ultima volta { $time })
+sync-left-open-title-undated = È rimasta aperta su «{ $name }»
+sync-left-open-description = Se quel computer è spento o l’opera lì è chiusa, puoi ignorare questo avviso.
+# { $name } is a file name.
+sync-sibling-title = Un servizio di sincronizzazione ha conservato un’altra versione di quest’opera: «{ $name }»
+sync-sibling-description = Due computer hanno salvato quest’opera e sono state conservate entrambe le versioni. Apri l’altra per leggerla accanto a questa, oppure spostala nei tuoi backup.
+sync-sibling-description-own = Due computer hanno salvato quest’opera e sono state conservate entrambe le versioni. Questa contiene ciò che è stato salvato su questo computer. Aprila per leggerla accanto all’opera, oppure spostala nei tuoi backup.
+sync-sibling-open = Aprila
+sync-sibling-move = Spostala nei miei backup
+sync-sibling-leave = Lasciala
+sync-sibling-moved = L’altra versione è ora nei tuoi backup: { $path }
+sync-sibling-failed = Non è stato possibile copiare l’altra versione, quindi è rimasta dov’è: { $error }
+sync-renamed-title = Quest’opera potrebbe essere stata rinominata in «{ $name }»
+sync-renamed-description = Un file che contiene la stessa opera si trova nella stessa cartella.
+sync-renamed-open = Apri quello
+sync-caught-up = Quest’opera è cambiata sul disco ed è stata ricaricata.
+settings-page-sync = Sincronizzazione
+settings-desc-sync = Cosa succede quando un’opera è conservata in una cartella condivisa tra i tuoi computer.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, cloud, nuvola, due computer, conflitto, copia in conflitto, aperta altrove, sincronizzazione, sincronizzare, condivisione
+settings-group-sync = Lavorare su due computer
+settings-sync-announce = Avvisa i miei altri computer che un’opera è aperta qui
+settings-sync-announce-hint = Finché un’opera è aperta, un piccolo file accanto ad essa lo segnala. Un altro computer che apre la stessa opera tramite un servizio di sincronizzazione mostra un avviso. Il file viene rimosso quando chiudi l’opera.
+settings-sync-device-label = Nome di questo computer
+settings-sync-device-label-hint = Il nome che i tuoi altri computer mostrano in quell’avviso. Lascia vuoto per usare il nome del computer stesso.
+settings-sync-catch-up = Ricarica un’opera cambiata sul disco
+settings-sync-catch-up-hint = Quando l’opera aperta è cambiata sul disco e qui non c’è nulla di non salvato, viene riaperta senza chiedere. Se hai modifiche non salvate, ti viene sempre chiesto.
+settings-sync-hint = Qualunque cosa tu scelga qui, un salvataggio non sostituisce mai un’opera cambiata sul disco: il salvataggio viene sospeso e ti viene chiesto cosa fare.
+settings-sync-trusted = Cartelle mai controllate
+settings-sync-trusted-hint = Opere conservate come cartella che hai scelto di aprire in scrittura, qualunque sia il loro stato.
+settings-sync-trusted-clear = Controllale di nuovo

@@ -2418,15 +2418,57 @@ impl EditorsViewModel {
         self.ids.open_work(&self.app_ctx)
     }
 
-    pub fn request_save(&self) -> Option<u64> {
+    /// Flush this window's editors and ask for a save of its Work.
+    ///
+    /// The answer tells apart the two ways no save follows, which a caller parked
+    /// on the save must not confuse: [`SaveAsked::Inert`], where there is nothing to
+    /// wait for and nothing went wrong, and [`SaveAsked::NotStarted`], where the
+    /// writer's text is still only in memory.
+    pub fn request_save(&self) -> crate::save::SaveAsked {
         if self.backup_mode.get() {
-            return None;
+            return crate::save::SaveAsked::Inert;
         }
         // Flush first, then let the shared save state read the sequence: the
         // store now holds everything the user has typed, so a save started here
         // covers exactly this seq.
         let flushed = self.flush_all();
-        self.save_state.request_save_after_flush(!flushed)
+        match self.save_state.request_save_after_flush(!flushed) {
+            Some(covers) => crate::save::SaveAsked::Issued(covers),
+            None => crate::save::SaveAsked::NotStarted,
+        }
+    }
+
+    /// Put this session's version in safety while its project cannot be saved:
+    /// flush, then start a rescue copy
+    /// ([`SaveStateViewModel::start_rescue`]). `Ok(false)` when none is due;
+    /// `Err(folder)` when one was due and could not be started, which the caller
+    /// must tell the writer.
+    pub fn rescue_if_due(&self) -> Result<bool, std::path::PathBuf> {
+        if self.backup_mode.get() || !self.save_state.rescue_due() {
+            return Ok(false);
+        }
+        self.rescue_now().map(|()| true)
+    }
+
+    /// Flush the editors and start a rescue copy of this session's version,
+    /// whether one is due or not: the step before an answer that gives the
+    /// session's text up. `Err(folder)` when it could not be started, which the
+    /// save state has then noted for the banner too.
+    pub fn rescue_now(&self) -> Result<(), std::path::PathBuf> {
+        let Some(dir) = crate::backup_paths::rescue_dir() else {
+            let nowhere = std::path::PathBuf::new();
+            self.save_state.note_rescue_failed(&nowhere);
+            return Err(nowhere);
+        };
+        // A flush that fails leaves text in an editor: the copy is taken all
+        // the same, and the save state does not count it as keeping that text.
+        let flushed = self.flush_all();
+        if self.save_state.start_rescue(&dir, flushed) {
+            Ok(())
+        } else {
+            self.save_state.note_rescue_failed(&dir);
+            Err(dir)
+        }
     }
 
     /// Route a `LongOperation::Completed`. `None` if it wasn't **our** save — a

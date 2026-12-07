@@ -4058,6 +4058,7 @@ help-topic-import-documents = Dokumentumok importálása
 help-topic-import-projects = Teljes projekt átvétele
 help-topic-import-scrivener = Áttérés a Scrivenerről
 help-topic-backups-and-versions = Biztonsági másolatok és változatok
+help-topic-two-computers = Munka két számítógépen
 help-topic-report-translation-errors = Fordítási hibák bejelentése
 command-palette-placeholder = Írjon be egy parancsot
 shortcut-name-binder-duplicate = Kettőzés
@@ -4595,3 +4596,113 @@ translation-report-text-copied = A bejelentés vágólapra másolva
 translation-report-link-copied = A hivatkozás vágólapra másolva
 translation-report-copy-failed = A vágólap nem fogadta el.
 translation-report-dev-catalogue = Ez az összeállítás figyeli a(z) { $locale } változásait, de a keresés azt a katalógust mutatja, amellyel készült.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Ez a mű megváltozott a lemezen, mióta itt megnyitotta
+disk-changed-description = A mentés szünetel, hogy a másik változat ne íródjon felül. Lehet, hogy egy másik számítógépről érkezett egy szinkronizáló szolgáltatáson keresztül. A módosításait addig egy mentőmásolat őrzi.
+disk-changed-keep-mine = Az én változatom megtartása
+disk-changed-save-copy = Az enyém mentése másolatként…
+disk-changed-set-aside = A lemezen lévő változatot itt őrizzük: { $path }
+disk-changed-set-aside-failed = A lemezen lévő változatot nem sikerült félretenni, ezért semmi sem lett felülírva: { $error }
+disk-missing-title = A mű fájlja már nincs ott, ahol volt
+disk-missing-description = Lehet, hogy áthelyezték vagy átnevezték, itt vagy egy másik számítógépen. A mentés szünetel, amíg meg nem adja, hová kerüljön az Ön változata.
+disk-missing-save-here = Mentés ide újra
+disk-not-downloaded-title = A mű fájlja a felhőben van, nem ezen a számítógépen
+disk-not-downloaded-description = Tegye offline elérhetővé a szinkronizáló szolgáltatásban, majd próbálja újra. A mentés addig szünetel.
+disk-unreadable-title = A mű fájlja nem olvasható
+disk-unreadable-description = A mentés szünetel, hogy ne íródjon felül olyan fájl, amelyet senki sem tudott ellenőrizni. Próbálja újra, vagy őrizze meg a változatát máshol.
+disk-try-again = Újra
+save-rescue-failed = A módosításait nem sikerült biztonságba helyezni itt: { $folder }. A „Mentés másként” paranccsal máshol megőrizheti őket.
+disk-history-title = Ennek a műnek a változattörténete nem olvasható
+disk-history-description = A mentés szünetel, mert a mentés most a művet korábbi változatai nélkül írná vissza. Próbálja újra, vagy mentsen nélkülük: ami nem olvasható, azt előbb a biztonsági másolatai mellett őrzi meg a program.
+disk-history-save-without = Mentés előzmények nélkül
+disk-history-set-aside = Az olvashatatlan előzmények itt vannak megőrizve: { $path }
+save-as-target-changed = Semmi sem lett mentve: a(z) { $path } fájl megváltozott, miután kiválasztotta. Használja újra a „Mentés másként” parancsot.
+save-as-folder-holds-files = Semmi sem lett mentve: a(z) { $path } mappa már tartalmaz fájlokat. A mappában tárolt mű új vagy üres mappába menthető.
+backups-row-set-aside = Félretett változat · { $detail }
+backups-row-rescue = Nem mentett módosítások mentőmásolata · { $detail }
+backup-choice-heading-set-aside = Egy félretett változatot nyitott meg
+backup-choice-subtitle-set-aside = A lemezen volt az Ön műve helyén ekkor: { $date }, amikor a saját változatát tartotta meg.
+backup-choice-heading-rescue = Egy mentőmásolatot nyitott meg
+backup-choice-subtitle-rescue = A módosításait tartalmazza abban az állapotban, ahogy ekkor voltak: { $date }, amikor nem lehetett őket a műbe menteni.
+backup-banner-title-set-aside = Félretett változat: a módosítások itt nem menthetők
+backup-banner-title-rescue = Mentőmásolat: a módosítások itt nem menthetők
+backup-banner-description-kept = A Mentés másként paranccsal külön fájlként őrizheti meg, a Visszaállítással pedig a művet cserélheti le erre a másolatra.
+backup-restore-target-changed = Semmi sem lett visszaállítva: a mű megváltozott a lemezen, miközben a visszaállítást előkészítették. Nyissa meg újra, hogy lássa, mi van benne most.
+disk-changed-use-disk = A lemezen lévő változat használata
+disk-changed-compare = A másik változat megnyitása
+disk-rescue-failed-description = A módosításait nem sikerült biztonságba helyezni itt: { $folder }, ezért csak ebben az ablakban vannak meg. Mentse el őket most másolatként.
+disk-reopen-other-windows = Ez a mű más ablakokban is meg van nyitva. Zárja be azokat, majd válasszon újra.
+disk-reopen-flush-failed = A szövegének egy részét nem sikerült átadni, ezért semmi sem záródott be. Az Ön változata továbbra is itt van megnyitva.
+disk-reopen-unopenable = A lemezen lévő változat nem nyitható meg, ezért az Öné itt marad megnyitva: { $error }
+rescue-notice-title = Az itt ekkor végzett módosítások nem kerültek mentésre ebbe a műbe: { $date }
+rescue-notice-body = A mű megváltozott a lemezen, ezért a módosítások a felülírás helyett egy mentőmásolatba kerültek. A biztonsági másolatok listája is mutatja.
+rescue-notice-open = A mentőmásolat megnyitása
+statusbar-save-paused = A mentés szünetel: ez a mű megváltozott a lemezen. A válaszokat az ablak tetején lévő értesítés tartalmazza
+disk-reopen-save-running = A mű mentése még folyamatban van. Válasszon újra, ha befejeződött.
+
+# Mappaként tárolt mű (sok fájl, amelyet a szinkronizáló szolgáltatás egyenként visz át).
+# A { $differ } és a { $total } fájlok száma; a { $names } néhány fájlútvonalat sorol fel.
+disk-folder-changed-title = A mű fájljai megváltoztak a lemezen, mióta itt megnyitotta
+disk-folder-changed-description = Fájlok, amelyek már nem azok, amelyeket ez a munkamenet beolvasott vagy kiírt: { $differ } / { $total } ({ $names }).
+disk-folder-partly-written = Az utolsó mentés félúton megszakadt, ezért a mappában most mindkét változat keveréke van.
+disk-folder-sync-marks = A szinkronizáló szolgáltatás saját másolatokat hagyott a mappában, ami azt jelenti, hogy két számítógép is írt bele.
+disk-folder-changed-closing = A mentés szünetel, hogy semmi se íródjon felül. A módosításait addig egy mentőmásolat őrzi. Mentse az Ön változatát egyetlen fájlként, hogy semmi se vesszen el.
+disk-folder-save-single = Az enyém mentése egyetlen fájlként…
+disk-folder-not-downloaded-description = A mű fájljai, amelyek a felhőben vannak, nem ezen a számítógépen: { $count }. Tegye offline elérhetővé a mappát a szinkronizáló szolgáltatásban, majd próbálja újra. A mentés addig szünetel.
+
+# Mappaként tárolt mű, amely megnyitáskor nem volt teljes: csak olvasásra van megnyitva.
+# Minden „folder-reading-…” ok egy teljes mondat; több is követheti egymást.
+folder-reading-title = Ez a mű csak olvasásra van megnyitva: a mappája nem volt teljes
+folder-reading-title-whole = A mű mappája újra teljes
+folder-reading-not-downloaded = Fájlok, amelyek a felhőben vannak, nem ezen a számítógépen: { $count }.
+folder-reading-saving-elsewhere = A(z) „{ $name }” gép mentette ezt a művet, és a mentése nem érkezett meg teljesen.
+folder-reading-saving-elsewhere-unnamed = Egy másik számítógép mentette ezt a művet, és a mentése nem érkezett meg teljesen.
+folder-reading-differs = Fájlok, amelyek nem azok, amelyeket az utolsó mentés kiírt: { $differ } / { $total } ({ $names }).
+folder-reading-unnamed = A mappában lévő fájlok, amelyeket a mű nem említ: { $count } ({ $names }).
+folder-reading-sync-marks = A szinkronizáló szolgáltatás másolatai két számítógép által írt fájlokról: { $count } ({ $names }).
+folder-reading-interrupted-here = Az erről a számítógépről indított utolsó mentés nem fejeződött be.
+folder-reading-unreadable = Néhány fájlját nem sikerült beolvasni.
+folder-reading-closing = A mappába addig semmi sem kerül mentésre, és amit gépel, azt egy mentőmásolat őrzi. Ha a szinkronizáló szolgáltatás még dolgozik, hagyja befejezni: ez az értesítés megváltozik, amikor a mappa teljes lesz.
+folder-reading-closing-whole = Nyissa meg újra a művet, hogy írhasson bele.
+folder-reading-open-for-writing = Megnyitás írásra
+folder-reading-open-as-it-is = Megnyitás írásra úgy, ahogy van
+folder-reading-trust = Ezt a mappát soha ne ellenőrizze
+folder-reading-trust-hint = Olyan műhöz, amelyet verziókezelés alatt tart, és amely a fájljait szándékosan módosítja. Ez a mappa ilyenkor mindig írásra nyílik meg. A Beállítások Szinkronizálás oldala ezt visszavonja.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Megnyitva a(z) „{ $name }” gépen is, { $time } óta
+sync-open-elsewhere-title-undated = Megnyitva a(z) „{ $name }” gépen is
+sync-open-elsewhere-description = Ha mindkét számítógépen ment, a műnek két változata keletkezik. Zárja be az egyiken, mielőtt tovább ír.
+sync-left-open-title = Nyitva maradt a(z) „{ $name }” gépen (utoljára látva: { $time })
+sync-left-open-title-undated = Nyitva maradt a(z) „{ $name }” gépen
+sync-left-open-description = Ha az a számítógép ki van kapcsolva, vagy a mű ott be van zárva, figyelmen kívül hagyhatja.
+# { $name } is a file name.
+sync-sibling-title = Egy szinkronizáló szolgáltatás megőrzött a műnek egy másik változatát: „{ $name }”
+sync-sibling-description = Két számítógép mentette ezt a művet, és mindkét változat megmaradt. Nyissa meg a másikat, hogy ez mellett olvashassa, vagy helyezze át a biztonsági másolatai közé.
+sync-sibling-description-own = Két számítógép mentette ezt a művet, és mindkét változat megmaradt. Ez azt tartalmazza, amit ezen a számítógépen mentettek. Nyissa meg, hogy a mű mellett olvashassa, vagy helyezze át a biztonsági másolatai közé.
+sync-sibling-open = Megnyitás
+sync-sibling-move = Áthelyezés a biztonsági másolataim közé
+sync-sibling-leave = Meghagyás
+sync-sibling-moved = A másik változat most a biztonsági másolatai között van: { $path }
+sync-sibling-failed = A másik változatot nem sikerült lemásolni, ezért ott maradt, ahol volt: { $error }
+sync-renamed-title = Ezt a művet talán átnevezték erre: „{ $name }”
+sync-renamed-description = Ugyanabban a mappában van egy fájl, amely ugyanazt a művet tartalmazza.
+sync-renamed-open = Annak a fájlnak a megnyitása
+sync-caught-up = Ez a mű megváltozott a lemezen, és újra be lett töltve.
+settings-page-sync = Szinkronizálás
+settings-desc-sync = Mi történik, ha a mű a számítógépei között megosztott mappában van.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, felhő, cloud, két számítógép, ütközés, ütközött másolat, máshol megnyitva, szinkronizálás, megosztás
+settings-group-sync = Munka két számítógépen
+settings-sync-announce = Jelezze a többi számítógépemnek, hogy egy mű itt meg van nyitva
+settings-sync-announce-hint = Amíg a mű meg van nyitva, egy kis fájl mellette ezt jelzi. Egy másik számítógép, amely ugyanazt a művet szinkronizáló szolgáltatáson át megnyitja, értesítést mutat. A fájl törlődik, amikor bezárja a művet.
+settings-sync-device-label = A számítógép neve
+settings-sync-device-label-hint = A név, amelyet a többi számítógépe mutat ebben az értesítésben. Hagyja üresen, ha a számítógép saját nevét szeretné használni.
+settings-sync-catch-up = A lemezen megváltozott mű újratöltése
+settings-sync-catch-up-hint = Ha a megnyitott mű megváltozott a lemezen, és itt semmi sincs mentetlenül, a program megkérdezés nélkül újra megnyitja. Ha mentetlen módosításai vannak, mindig rákérdez.
+settings-sync-hint = Bármit választ itt, a mentés soha nem írja felül a lemezen megváltozott művet: a mentés szünetel, és a program rákérdez.
+settings-sync-trusted = Soha nem ellenőrzött mappák
+settings-sync-trusted-hint = Mappaként tárolt művek, amelyeket úgy döntött, hogy állapotuktól függetlenül írásra nyit meg.
+settings-sync-trusted-clear = Ellenőrzésük újra

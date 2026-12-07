@@ -169,7 +169,8 @@ fn save(ctx: &AppContext, project: &Path, media_root: &Path) {
         &SaveWorkDto {
             work_id: the_work(ctx),
             file_name: project.to_string_lossy().into_owned(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
             media_root: media_root.to_string_lossy().into_owned(),
         },
     )
@@ -214,6 +215,7 @@ fn save_as(ctx: &AppContext, target: &Path, as_folder: bool, media_root: &Path) 
             work_id: the_work(ctx),
             file_name: target.to_string_lossy().into_owned(),
             as_folder,
+            replace: String::new(),
             media_root: media_root.to_string_lossy().into_owned(),
         },
     )

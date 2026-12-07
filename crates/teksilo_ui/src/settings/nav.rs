@@ -92,6 +92,8 @@ pub(crate) enum Pane {
     Corkboard,
     Dictionaries,
     Autosave,
+    /// Backup & Sync ▸ Sync: a project kept in a folder shared between computers.
+    Sync,
     ExportFormats,
     /// Compile & Export ▸ Paratext structures — the front/back matter catalogue.
     Paratext,
@@ -187,6 +189,7 @@ impl Pane {
             Pane::Corkboard => "corkboard",
             Pane::Dictionaries => "dictionaries",
             Pane::Autosave => "autosave",
+            Pane::Sync => "sync",
             Pane::ExportFormats => "export-formats",
             Pane::Paratext => "paratext",
             Pane::Keymap => "keymap",
@@ -236,6 +239,7 @@ impl Pane {
             Pane::Corkboard => tr!(settings_page_corkboard()),
             Pane::Dictionaries => tr!(settings_page_dictionaries()),
             Pane::Autosave => tr!(settings_page_autosave()),
+            Pane::Sync => tr!(settings_page_sync()),
             Pane::ExportFormats => tr!(settings_page_export()),
             Pane::Paratext => tr!(settings_page_paratext()),
             Pane::Keymap => tr!(settings_page_keymap()),
@@ -301,6 +305,7 @@ impl Pane {
             Pane::Corkboard => tr!(settings_desc_corkboard()),
             Pane::Dictionaries => tr!(settings_desc_dictionaries()),
             Pane::Autosave => tr!(settings_desc_autosave()),
+            Pane::Sync => tr!(settings_desc_sync()),
             Pane::ExportFormats => tr!(settings_desc_export()),
             Pane::Paratext => tr!(settings_desc_paratext()),
             Pane::Keymap => tr!(settings_desc_keymap()),
@@ -348,6 +353,7 @@ impl Pane {
             Pane::Dictionaries => tr!(settings_also_dictionaries()),
             Pane::Punctuation => tr!(settings_also_punctuation()),
             Pane::Autosave => tr!(settings_also_autosave()),
+            Pane::Sync => tr!(settings_also_sync()),
             Pane::Backup => tr!(settings_also_backup()),
             Pane::ExportFormats => tr!(settings_also_export()),
             Pane::Paratext => tr!(settings_also_paratext()),
@@ -588,7 +594,11 @@ pub(crate) fn tree_spec(has_work: bool, extension_pages: &[&'static str]) -> Vec
         ),
         Root::Section(
             Sec::BackupSync,
-            vec![Branch::Page(Pane::Autosave), Branch::Page(Pane::Backup)],
+            vec![
+                Branch::Page(Pane::Autosave),
+                Branch::Page(Pane::Backup),
+                Branch::Page(Pane::Sync),
+            ],
         ),
         Root::Section(
             Sec::CompileExport,

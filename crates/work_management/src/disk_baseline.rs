@@ -1,0 +1,1892 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Cyril Jacquet
+
+//! What each open project was on disk when this session last read or wrote it,
+//! and the check a save makes against that before it writes.
+//!
+//! # Why
+//!
+//! A project kept in a folder a sync service copies between two computers
+//! changes on disk without this process writing it. A save that does not look
+//! first replaces the other computer's version, and nobody is told. So every
+//! write over a single-file project is a compare-and-swap: it goes ahead only
+//! when the file on disk is still the one the session knows.
+//!
+//! # The rule for moving the baseline
+//!
+//! The baseline is what **this session** last read from the path or put there. It
+//! moves when a project is opened or created, when a write of ours lands, and
+//! when the writer decides (a save told which file it may replace). It never
+//! moves because a change was merely seen: a baseline refreshed on sight is how
+//! the second save after a foreign change goes through unchallenged.
+//!
+//! # One write at a time per path
+//!
+//! [`lock`] hands out one mutex per project path. Whoever checks and writes holds
+//! it across both, so two writes into one path cannot interleave whatever the
+//! caller's own queue believes. It covers this process only: another instance, or
+//! another computer, is caught by the check itself.
+//!
+//! # The two shapes
+//!
+//! A single-file project is one file, told by its blake3. A project in the
+//! folder shape is many files, and a sync service moves each one separately:
+//! its baseline is the content of the whole folder ([`FolderKnown`], a listing
+//! of the disk), compared both ways before a save writes its first byte and
+//! file by file as it writes (`skrib_format::write_folder_checked`). A folder
+//! is never written over as a whole: a folder that is not what the session
+//! knows is not written at all, until it is again or the writer leaves with a
+//! single file.
+//!
+//! A folder may also be open **for reading**: it was not whole when it was
+//! opened (see `skrib_format::seal`), and no save writes into it.
+//!
+//! Keyed by [`OpenWork`], like every other state held in memory for an open
+//! project: two copies of one project, open together, share a `unique_id` and
+//! must not share a baseline.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+
+use common::open_work::OpenWork;
+use skrib_format::disk_state::{self, DiskState};
+use skrib_format::folder_state::Listing;
+use skrib_format::seal;
+
+/// What the session expects to find at a project's path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expect {
+    /// Nothing: the project has not been written there yet.
+    Nothing,
+    /// The file with this blake3 (hex).
+    File(String),
+    /// The folder holding exactly this.
+    Folder(Arc<FolderKnown>),
+}
+
+/// What a session knows of a project in the folder shape.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FolderKnown {
+    /// The content of the folder as the session last read or wrote it.
+    pub listing: Listing,
+    /// Files no list of the project names, which the writer chose to keep: no
+    /// save removes them.
+    pub unnamed: std::collections::BTreeSet<String>,
+    /// Stored-file folders an earlier session marked as removed: the first
+    /// save of this session removes them.
+    pub remove_stored: Vec<String>,
+    /// Why the folder is open for reading only, as the JSON of the reasons
+    /// (`skrib_format::seal::Reason`); `None` when it is open for writing.
+    pub reading: Option<String>,
+}
+
+/// How many paths a refusal names.
+const NAMES_SHOWN: usize = seal::NAMES_SHOWN;
+
+/// How a folder differs from what the session knows: what a refusal carries
+/// for the writer to be told.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FolderDetail {
+    /// How many files differ, of how many.
+    pub differ: usize,
+    pub total: usize,
+    /// The first few, as paths under the project folder.
+    pub names: Vec<String>,
+    /// Whether any file there bears a sync service's mark.
+    pub sync_marked: bool,
+    /// Files whose data is still in the cloud.
+    pub not_downloaded: usize,
+    /// Whether the save had written part of the project when it stopped.
+    pub partly_written: bool,
+    /// The folder is open for reading: the reasons, as JSON.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reading: String,
+}
+
+impl FolderDetail {
+    /// From a save the folder writer stopped.
+    pub fn from_changed(changed: &skrib_format::FolderChanged) -> Self {
+        FolderDetail {
+            differ: changed.diff.count(),
+            total: changed.total,
+            names: changed
+                .diff
+                .paths()
+                .into_iter()
+                .take(NAMES_SHOWN)
+                .map(str::to_string)
+                .collect(),
+            sync_marked: changed.sync_marked,
+            not_downloaded: changed.not_downloaded,
+            partly_written: changed.partly_written,
+            reading: String::new(),
+        }
+    }
+}
+
+impl Expect {
+    /// What to expect from now on of a path that is in `state` and that the
+    /// session has just read, or been told it may replace.
+    ///
+    /// A folder is listed here, which reads every text in it: `path` is where.
+    /// One that cannot be listed is recorded as nothing a save can match.
+    pub fn from_state(path: &Path, state: &DiskState) -> Self {
+        match state {
+            DiskState::Missing => Expect::Nothing,
+            DiskState::File { digest, .. } => Expect::File(digest.clone()),
+            // Never read, so never a baseline a save could match: the save that
+            // follows is stopped until the file is on this computer.
+            DiskState::NotDownloaded => Expect::File(String::new()),
+            DiskState::Folder => match Listing::scan(&folder_root(path)) {
+                Ok(listing) => Expect::Folder(Arc::new(FolderKnown {
+                    listing,
+                    ..FolderKnown::default()
+                })),
+                Err(_) => Expect::File(String::new()),
+            },
+        }
+    }
+
+    /// What a session knows of the folder, for a project in that shape.
+    pub fn folder(&self) -> Option<&FolderKnown> {
+        match self {
+            Expect::Folder(known) => Some(known),
+            _ => None,
+        }
+    }
+}
+
+/// The folder of the folder project named by `path`: `path` itself, or the
+/// folder holding it when it names the manifest inside.
+pub fn folder_root(path: &Path) -> PathBuf {
+    path.to_str()
+        .map(skrib_format::folder_root)
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+fn identity_cell() -> &'static Mutex<seal::Own> {
+    static OWN: OnceLock<Mutex<seal::Own>> = OnceLock::new();
+    OWN.get_or_init(Default::default)
+}
+
+/// Say who this installation is: the id, the computer's name and what the
+/// writer calls it. Written into the seal of every folder save, and what tells
+/// a save this computer left unfinished from another computer's. Set once as
+/// the application starts, and again when the writer renames the computer.
+pub fn set_identity(own: seal::Own) {
+    *held(identity_cell()) = own;
+}
+
+/// See [`set_identity`]. Empty until it is called.
+pub fn identity() -> seal::Own {
+    held(identity_cell()).clone()
+}
+
+/// What the writer decided about a folder that would open for reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderDecision {
+    /// Open it for writing as it is: the save this computer did not finish is
+    /// taken as it stands, and the files no list names are kept, apart.
+    Accept,
+    /// Do not judge this folder: the writer keeps it under version control,
+    /// which changes files without sealing.
+    Trust,
+}
+
+/// How long a decision waits for the open it was made for. The open follows
+/// the answer at once, or after the few seconds a rescue copy takes; one that
+/// never came (the window could not be replaced) must not be applied to an
+/// open the writer asks for an hour later, of a folder in another state.
+pub const DECISION_HOLDS: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// A decision waiting for its open: what was decided, when, and for
+/// [`accept_folder`] the reasons the writer was shown.
+#[derive(Debug, Clone)]
+struct Decided {
+    decision: FolderDecision,
+    at: std::time::Instant,
+    seen: Option<Seen>,
+}
+
+/// The state of a folder a decision was made about: the reasons as the
+/// writer was shown them, and the mark of the whole folder they were worked
+/// out from. The reasons name only the first few files, so two folders can
+/// read the same and not be the same.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Seen {
+    reasons: String,
+    mark: Option<String>,
+}
+
+type Decisions = HashMap<PathBuf, Decided>;
+
+/// The marks of the folders whose reasons were last worked out, by folder and
+/// by the reasons' JSON: what [`answer_folder`] ties an answer to.
+type Shown = HashMap<PathBuf, Vec<(String, String)>>;
+
+/// How many states of one folder are remembered: what the open said, and the
+/// last looks since.
+const SHOWN_KEPT: usize = 4;
+
+fn shown() -> &'static Mutex<Shown> {
+    static S: OnceLock<Mutex<Shown>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// One mark for everything a judgement of a folder rests on: every file with
+/// its length and content, every stored-file folder, and every file a save
+/// would remove.
+fn folder_mark(listing: &Listing, orphans: &[String]) -> String {
+    let mut hasher = blake3::Hasher::new();
+    for (rel, entry) in &listing.files {
+        hasher.update(rel.as_bytes());
+        hasher.update(&[0]);
+        hasher.update(&entry.len.to_le_bytes());
+        hasher.update(entry.digest.as_bytes());
+        hasher.update(&[0]);
+    }
+    hasher.update(&[1]);
+    for rel in &listing.stored {
+        hasher.update(rel.as_bytes());
+        hasher.update(&[0]);
+    }
+    hasher.update(&[1]);
+    for rel in orphans {
+        hasher.update(rel.as_bytes());
+        hasher.update(&[0]);
+    }
+    hasher.finalize().to_hex().to_string()
+}
+
+fn note_shown(root: &Path, reasons: &str, mark: String) {
+    let mut shown = held(shown());
+    let states = shown.entry(key(root)).or_default();
+    states.retain(|(r, _)| r != reasons);
+    states.push((reasons.to_string(), mark));
+    if states.len() > SHOWN_KEPT {
+        states.remove(0);
+    }
+}
+
+fn decisions() -> &'static Mutex<Decisions> {
+    static D: OnceLock<Mutex<Decisions>> = OnceLock::new();
+    D.get_or_init(Default::default)
+}
+
+/// Record the writer's decision for the next open of the folder project at
+/// `path`. Taken by that open, once, if it comes within [`DECISION_HOLDS`].
+///
+/// Call it when the open is about to run, not when the writer answers: an
+/// open that did not start (another window holds the project, a save is still
+/// running) would leave the decision for whatever open of that folder comes
+/// next. [`forget_folder_decision`] takes one back.
+pub fn decide_folder(path: &Path, decision: FolderDecision) {
+    decide_folder_at(path, decision, None, std::time::Instant::now());
+}
+
+/// [`decide_folder`] for a folder the writer was told is not whole for the
+/// reasons `seen` (the JSON the session holds): the answer "open it as it
+/// is", whichever decision that maps to.
+///
+/// The open applies it only to a folder still in the state those reasons
+/// were worked out from, file for file: one that changed since, because more
+/// of another computer's save arrived while a rescue copy was written, is
+/// judged again and the writer asked again.
+///
+/// `mark` is [`shown_mark`] for those reasons, **taken when the writer
+/// answered**. The looks go on while a rescue copy is written, and each
+/// records the folder it found: a mark looked up when the open runs would be
+/// the mark of that later folder, compared with itself. An answer with no
+/// mark is never applied.
+pub fn answer_folder(path: &Path, decision: FolderDecision, seen: &str, mark: Option<&str>) {
+    decide_folder_at(
+        path,
+        decision,
+        Some(Seen {
+            reasons: seen.to_string(),
+            mark: mark.map(str::to_string),
+        }),
+        std::time::Instant::now(),
+    );
+}
+
+/// The mark of the folder at `path` as it was when the reasons `seen` were
+/// last worked out for it: what the notice on screen stands for at this
+/// moment. `None` when those reasons were never worked out here.
+pub fn shown_mark(path: &Path, seen: &str) -> Option<String> {
+    held(shown())
+        .get(&key(&folder_root(path)))
+        .and_then(|states| states.iter().rev().find(|(r, _)| r == seen))
+        .map(|(_, mark)| mark.clone())
+}
+
+fn decide_folder_at(
+    path: &Path,
+    decision: FolderDecision,
+    seen: Option<Seen>,
+    at: std::time::Instant,
+) {
+    // By the folder: an open names it by the folder or by the manifest in it.
+    held(decisions()).insert(key(&folder_root(path)), Decided { decision, at, seen });
+}
+
+/// Take back the decision recorded for `path`: the open it was made for did
+/// not start, or the writer asked for a judged open.
+pub fn forget_folder_decision(path: &Path) {
+    held(decisions()).remove(&key(&folder_root(path)));
+}
+
+/// Take back every decision waiting for an open.
+pub fn forget_folder_decisions() {
+    held(decisions()).clear();
+}
+
+/// The decision recorded for `path`, taken. `None` for one made too long ago.
+pub fn take_folder_decision(path: &Path) -> Option<FolderDecision> {
+    take_decided(path, std::time::Instant::now()).map(|d| d.decision)
+}
+
+fn take_decided(path: &Path, now: std::time::Instant) -> Option<Decided> {
+    let decided = held(decisions()).remove(&key(&folder_root(path)))?;
+    (now.saturating_duration_since(decided.at) <= DECISION_HOLDS).then_some(decided)
+}
+
+#[cfg(test)]
+fn take_folder_decision_at(path: &Path, now: std::time::Instant) -> Option<FolderDecision> {
+    take_decided(path, now).map(|d| d.decision)
+}
+
+/// The reasons of `health` as the JSON a session holds, `None` for a folder
+/// that may be written.
+fn reasons_json(health: &seal::Health) -> Option<String> {
+    match health {
+        seal::Health::Whole => None,
+        seal::Health::Reading(reasons) => {
+            Some(serde_json::to_string(reasons).unwrap_or_else(|_| "[]".to_string()))
+        }
+    }
+}
+
+/// What opening the folder project at `path` found, for the session to know
+/// and the writer to be told.
+///
+/// `listing` is the folder as it was **before** it was read, `format_version`
+/// the stamp of its manifest as written, and `orphans` what a save of the
+/// project as read would remove (`skrib_format::plan_removals`).
+pub fn open_folder(
+    path: &Path,
+    listing: Listing,
+    format_version: u32,
+    orphans: Vec<String>,
+) -> FolderKnown {
+    let root = folder_root(path);
+    let decided = take_decided(path, std::time::Instant::now());
+    let sealed = seal::read(&root);
+    let believed = seal::believed(sealed.as_ref(), format_version);
+    let own = identity();
+    let judge = |kept: &std::collections::BTreeSet<String>| {
+        seal::judge(
+            &listing,
+            sealed.as_ref(),
+            format_version,
+            &own,
+            &orphans,
+            kept,
+        )
+    };
+    // The folder judged on its own, as a session with no decision is told.
+    let plain = judge(&Default::default());
+    let plain_reasons = reasons_json(&plain);
+    let mark = folder_mark(&listing, &orphans);
+    if let Some(reasons) = &plain_reasons {
+        note_shown(&root, reasons, mark.clone());
+    }
+    // An answer is to what the writer was shown, and nothing else: the same
+    // reasons, worked out from the same folder.
+    let decision = decided
+        .filter(|d| match &d.seen {
+            Some(seen) => {
+                plain_reasons.as_ref() == Some(&seen.reasons) && seen.mark.as_ref() == Some(&mark)
+            }
+            None => true,
+        })
+        .map(|d| d.decision);
+
+    // Kept: what the writer keeps by this decision, and what an earlier
+    // session's writer kept, on the word of a seal that is believed.
+    let mut kept: std::collections::BTreeSet<String> = match decision {
+        Some(_) => orphans.iter().cloned().collect(),
+        None => Default::default(),
+    };
+    if let Some(seal) = believed {
+        kept.extend(
+            seal.kept
+                .iter()
+                .filter(|rel| listing.files.contains_key(*rel))
+                .cloned(),
+        );
+    }
+    let reading = match decision {
+        // Files still in the cloud are not a matter of trust: they cannot be
+        // compared, so no save could go through anyway.
+        Some(FolderDecision::Trust) => {
+            let cloud = listing.not_downloaded().len();
+            (cloud > 0).then(|| {
+                reasons_json(&seal::Health::Reading(vec![seal::Reason::NotDownloaded {
+                    count: cloud,
+                }]))
+                .unwrap_or_default()
+            })
+        }
+        // The save this computer did not finish is taken as it stands, and
+        // the files no list names are kept. Anything else still holds.
+        Some(FolderDecision::Accept) => match judge(&kept) {
+            seal::Health::Whole => None,
+            seal::Health::Reading(mut reasons) => {
+                reasons.retain(|r| *r != seal::Reason::InterruptedHere);
+                (!reasons.is_empty())
+                    .then(|| reasons_json(&seal::Health::Reading(reasons)).unwrap_or_default())
+            }
+        },
+        None => plain_reasons,
+    };
+    // What an earlier session's writer removed, on the word of a seal that is
+    // believed **and is this folder's**: one beside an older manifest is void,
+    // and one the folder does not match (another computer's, arrived ahead of
+    // its files, or behind them) speaks of a folder this is not. Under
+    // `Trust` too: not judging a folder is not taking its seal's word.
+    let remove_stored = believed
+        .filter(|s| s.state == seal::SealState::Complete && s.listing().diff(&listing).is_empty())
+        .map(|s| s.removed.clone())
+        .unwrap_or_default();
+    FolderKnown {
+        listing,
+        unnamed: kept,
+        remove_stored,
+        reading,
+    }
+}
+
+/// Why `work`'s folder is open for reading, as JSON, if it is.
+pub fn reading(work: OpenWork) -> Option<String> {
+    held(baselines())
+        .get(&work)
+        .and_then(|b| b.expect.folder().and_then(|k| k.reading.clone()))
+}
+
+/// Whether the folder project at `path`, open for reading, could be opened
+/// for writing now: `None` when it could, else the reasons as JSON. Reads the
+/// folder; for a look every few seconds from a worker.
+pub fn folder_reasons_now(path: &Path) -> Option<String> {
+    let root = folder_root(path);
+    let listing = match Listing::scan(&root) {
+        Ok(listing) => listing,
+        Err(_) => return Some(r#"[{"kind":"unreadable"}]"#.to_string()),
+    };
+    let file_name = path.to_string_lossy();
+    let format_version = skrib_format::peek_manifest(&file_name)
+        .map(|m| m.format_version)
+        .unwrap_or(0);
+    let orphans = match skrib_format::read_bundle(&file_name) {
+        Ok(bundle) => skrib_format::plan_removals(&root, &bundle).unwrap_or_default(),
+        // Does not read: not whole, whatever the seal says.
+        Err(_) => return Some(r#"[{"kind":"unreadable"}]"#.to_string()),
+    };
+    let reasons = reasons_json(&seal::judge(
+        &listing,
+        seal::read(&root).as_ref(),
+        format_version,
+        &identity(),
+        &orphans,
+        &Default::default(),
+    ));
+    if let Some(reasons) = &reasons {
+        note_shown(&root, reasons, folder_mark(&listing, &orphans));
+    }
+    reasons
+}
+
+/// Why a save did not write. Each is a state the writer can be told about and
+/// answer; none is a failure of the save itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// The project on disk is not the one this session last read or wrote.
+    ChangedOnDisk,
+    /// The project is no longer at its path.
+    MissingOnDisk,
+    /// The project's data is not on this computer (a cloud placeholder).
+    NotDownloaded,
+    /// The project is there and cannot be read.
+    UnreadableOnDisk,
+    /// The project is as expected, and its version history cannot be read: a save
+    /// would write the project back without it.
+    HistoryUnreadable,
+}
+
+impl Refusal {
+    /// The code a `SaveResultDto.outcome` carries.
+    pub fn code(self) -> &'static str {
+        match self {
+            Refusal::ChangedOnDisk => OUTCOME_CHANGED_ON_DISK,
+            Refusal::MissingOnDisk => OUTCOME_MISSING_ON_DISK,
+            Refusal::NotDownloaded => OUTCOME_NOT_DOWNLOADED,
+            Refusal::UnreadableOnDisk => OUTCOME_UNREADABLE_ON_DISK,
+            Refusal::HistoryUnreadable => OUTCOME_HISTORY_UNREADABLE,
+        }
+    }
+}
+
+/// `SaveResultDto.outcome`: the project was written.
+pub const OUTCOME_SAVED: &str = "saved";
+/// `SaveResultDto.outcome`: see [`Refusal::ChangedOnDisk`].
+pub const OUTCOME_CHANGED_ON_DISK: &str = "changed_on_disk";
+/// `SaveResultDto.outcome`: see [`Refusal::MissingOnDisk`].
+pub const OUTCOME_MISSING_ON_DISK: &str = "missing_on_disk";
+/// `SaveResultDto.outcome`: see [`Refusal::NotDownloaded`].
+pub const OUTCOME_NOT_DOWNLOADED: &str = "not_downloaded";
+/// `SaveResultDto.outcome`: see [`Refusal::UnreadableOnDisk`].
+pub const OUTCOME_UNREADABLE_ON_DISK: &str = "unreadable_on_disk";
+/// `SaveResultDto.outcome`: see [`Refusal::HistoryUnreadable`].
+pub const OUTCOME_HISTORY_UNREADABLE: &str = "history_unreadable";
+
+/// `SaveWorkDto.replace`: write even though nothing is at the path any more.
+pub const REPLACE_NOTHING: &str = "-";
+
+/// A save that was stopped by the check, carried through `anyhow` so the use
+/// case can turn it into an outcome instead of an error string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refused {
+    pub refusal: Refusal,
+    /// The blake3 of the file found on disk, when one could be read: what a
+    /// later save names in `replace` to say "this is the file I may write over".
+    pub disk_digest: Option<String>,
+    /// For a project in the folder shape: how the folder differs.
+    pub folder: Option<FolderDetail>,
+}
+
+impl Refused {
+    /// A refusal with nothing more to say.
+    pub fn bare(refusal: Refusal) -> Self {
+        Refused {
+            refusal,
+            disk_digest: None,
+            folder: None,
+        }
+    }
+
+    /// From a save the folder writer stopped.
+    pub fn from_changed(changed: &skrib_format::FolderChanged) -> Self {
+        Refused {
+            refusal: if changed.not_downloaded > 0 {
+                Refusal::NotDownloaded
+            } else {
+                Refusal::ChangedOnDisk
+            },
+            disk_digest: None,
+            folder: Some(FolderDetail::from_changed(changed)),
+        }
+    }
+
+    /// The `SaveResultDto.detail` of this refusal: JSON, or empty.
+    pub fn detail_json(&self) -> String {
+        match (&self.disk_digest, &self.folder) {
+            (Some(digest), _) => serde_json::json!({ "disk_digest": digest }).to_string(),
+            (None, Some(folder)) => serde_json::json!({ "folder": folder }).to_string(),
+            (None, None) => String::new(),
+        }
+    }
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the project on disk is not as expected ({})",
+            self.refusal.code()
+        )
+    }
+}
+
+impl std::error::Error for Refused {}
+
+#[derive(Debug, Clone)]
+struct Baseline {
+    path: PathBuf,
+    expect: Expect,
+}
+
+fn baselines() -> &'static Mutex<HashMap<OpenWork, Baseline>> {
+    static MAP: OnceLock<Mutex<HashMap<OpenWork, Baseline>>> = OnceLock::new();
+    MAP.get_or_init(Default::default)
+}
+
+fn locks() -> &'static Mutex<HashMap<PathBuf, Arc<Mutex<()>>>> {
+    static MAP: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    MAP.get_or_init(Default::default)
+}
+
+/// A poisoned lock here guards plain data that is whole after every statement,
+/// so the value is taken as it stands.
+fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// One spelling per place: the folder holding the project resolved through its
+/// links, and the project's own name kept as given (it may not exist yet).
+pub fn key(path: &Path) -> PathBuf {
+    let name = path.file_name();
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+    match (parent.and_then(|p| p.canonicalize().ok()), name) {
+        (Some(dir), Some(name)) => dir.join(name),
+        _ => std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()),
+    }
+}
+
+/// The mutex for writes into the project at `path`. Hold its guard across the
+/// check and the write.
+pub fn lock(path: &Path) -> Arc<Mutex<()>> {
+    held(locks()).entry(key(path)).or_default().clone()
+}
+
+/// Take `m`, whatever a panicking holder left behind: the lock guards no data.
+pub fn guard(m: &Mutex<()>) -> MutexGuard<'_, ()> {
+    held(m)
+}
+
+/// Record what `work` expects at `path` from now on.
+pub fn set(work: OpenWork, path: &Path, expect: Expect) {
+    held(baselines()).insert(
+        work,
+        Baseline {
+            path: key(path),
+            expect,
+        },
+    );
+}
+
+/// Read what is at `path` now and record it as what `work` expects there. For
+/// the moments the session takes the disk as it is: just after opening a project,
+/// and when a new one is created over a place the writer has just agreed to.
+///
+/// A file that cannot be read is recorded as one no save can match, so the next
+/// save is stopped instead of writing over it.
+pub fn set_from_disk(work: OpenWork, path: &Path) {
+    let expect = match disk_state::probe(path) {
+        Ok(state) => Expect::from_state(path, &state),
+        Err(_) => Expect::File(String::new()),
+    };
+    set(work, path, expect);
+}
+
+/// What `work` expects at `path`, if it holds a baseline for that very path.
+pub fn get(work: OpenWork, path: &Path) -> Option<Expect> {
+    let key = key(path);
+    held(baselines())
+        .get(&work)
+        .filter(|b| b.path == key)
+        .map(|b| b.expect.clone())
+}
+
+/// Drop `work`'s baseline: the project is closed.
+pub fn forget(work: OpenWork) {
+    let gone = held(baselines()).remove(&work);
+    if let Some(Baseline {
+        path,
+        expect: Expect::Folder(_),
+    }) = gone
+    {
+        skrib_format::folder_state::forget_own_writes(&folder_root(&path));
+    }
+}
+
+/// Record what `work` expects at `path` after a write of its own landed there,
+/// unless the project was closed meanwhile: a close forgets the baseline, and a
+/// save that was still running must not bring it back for a project nobody holds.
+pub fn moved(work: OpenWork, path: &Path, expect: Expect) {
+    if let Some(baseline) = held(baselines()).get_mut(&work) {
+        *baseline = Baseline {
+            path: key(path),
+            expect,
+        };
+    }
+}
+
+/// What a write of `work` into `path` must find there, or `None` for a `work` this
+/// module was never told about (a store filled by hand, in a test), whose writes go
+/// ahead as they always did.
+///
+/// `own_path` is the caller knowing that `path` is the project's own (a plain save,
+/// which names no path). It is not worked out from `path` alone: the same place can
+/// be spelt two ways (a link in the way, a network folder that stopped answering
+/// while the path was resolved), and a save that took its own project for another
+/// place would then find no baseline and write unchecked.
+///
+/// Anywhere else, a write of an open project **creates**: it expects nothing at the
+/// path. A copy of the session's text (a rescue copy) never lands on a file that is
+/// already there.
+pub fn expectation(work: OpenWork, path: &Path, own_path: bool) -> Option<Expect> {
+    let baselines = held(baselines());
+    let baseline = baselines.get(&work)?;
+    if own_path || baseline.path == key(path) {
+        Some(baseline.expect.clone())
+    } else {
+        Some(Expect::Nothing)
+    }
+}
+
+/// Whether the project at `path` may be written over by `work`: [`expectation`]
+/// for a path not known to be the project's own, then [`check_against`].
+///
+/// A caller that checks twice (before reading, and again right before replacing)
+/// takes the expectation once and uses [`check_against`] both times, so that a
+/// close in between cannot turn the second check into no check.
+pub fn check(work: OpenWork, path: &Path, replace: &str) -> Result<(), Refused> {
+    match expectation(work, path, false) {
+        Some(expect) => check_against(&expect, path, replace),
+        None => Ok(()),
+    }
+}
+
+/// Whether what is at `path` now is what `expect` says, or what the writer agreed
+/// to write over.
+///
+/// `replace` is the writer's decision carried by the save: the digest of the one
+/// file it may write over whatever the baseline says, [`REPLACE_NOTHING`] to
+/// write where the project has gone missing, or empty for none.
+pub fn check_against(expect: &Expect, path: &Path, replace: &str) -> Result<(), Refused> {
+    let state = match disk_state::probe(path) {
+        Ok(state) => state,
+        Err(_) => return Err(Refused::bare(Refusal::UnreadableOnDisk)),
+    };
+    if let Expect::Folder(known) = expect {
+        return check_folder(known, path, &state, replace);
+    }
+    match state {
+        // A folder where a single file was expected is another project shape put
+        // there by something else.
+        DiskState::Folder => Err(Refused::bare(Refusal::ChangedOnDisk)),
+        DiskState::NotDownloaded => Err(Refused::bare(Refusal::NotDownloaded)),
+        DiskState::Missing => {
+            if *expect == Expect::Nothing || replace == REPLACE_NOTHING {
+                Ok(())
+            } else {
+                Err(Refused::bare(Refusal::MissingOnDisk))
+            }
+        }
+        DiskState::File { digest, .. } => {
+            let known = matches!(expect, Expect::File(d) if !d.is_empty() && *d == digest);
+            let allowed = !replace.is_empty() && replace == digest;
+            if known || allowed {
+                Ok(())
+            } else {
+                Err(Refused {
+                    refusal: Refusal::ChangedOnDisk,
+                    disk_digest: Some(digest),
+                    folder: None,
+                })
+            }
+        }
+    }
+}
+
+/// [`check_against`] for a project in the folder shape: the whole folder, both
+/// ways. There is no file a writer could name to be written over: `replace`
+/// only says, with [`REPLACE_NOTHING`], that the project may be written again
+/// where its folder has gone.
+fn check_folder(
+    known: &FolderKnown,
+    path: &Path,
+    state: &DiskState,
+    replace: &str,
+) -> Result<(), Refused> {
+    if let Some(reading) = &known.reading {
+        return Err(Refused {
+            refusal: Refusal::ChangedOnDisk,
+            disk_digest: None,
+            folder: Some(FolderDetail {
+                reading: reading.clone(),
+                ..FolderDetail::default()
+            }),
+        });
+    }
+    match state {
+        DiskState::Folder => {}
+        DiskState::Missing if replace == REPLACE_NOTHING || known.listing.is_empty() => {
+            return Ok(());
+        }
+        DiskState::Missing => return Err(Refused::bare(Refusal::MissingOnDisk)),
+        // A file where the folder was.
+        _ => return Err(Refused::bare(Refusal::ChangedOnDisk)),
+    }
+    let root = folder_root(path);
+    let disk = match Listing::scan(&root) {
+        Ok(disk) => disk,
+        Err(_) => return Err(Refused::bare(Refusal::UnreadableOnDisk)),
+    };
+    let own = skrib_format::folder_state::own_writes_under(&root);
+    let mut diff = known.listing.diff(&disk);
+    diff.added
+        .retain(|rel| !skrib_format::folder_state::is_own_write(&root, &own, &disk, rel));
+    if diff.is_empty() {
+        return Ok(());
+    }
+    let cloud = disk.not_downloaded().len();
+    Err(Refused {
+        refusal: if cloud > 0 {
+            Refusal::NotDownloaded
+        } else {
+            Refusal::ChangedOnDisk
+        },
+        disk_digest: None,
+        folder: Some(FolderDetail {
+            differ: diff.count(),
+            total: disk.len().max(known.listing.len()),
+            names: diff
+                .paths()
+                .into_iter()
+                .take(NAMES_SHOWN)
+                .map(str::to_string)
+                .collect(),
+            sync_marked: !disk.sync_marked().is_empty(),
+            not_downloaded: cloud,
+            partly_written: false,
+            reading: String::new(),
+        }),
+    })
+}
+
+/// What a save of `work` into its folder at `path` must find and may do, from
+/// the baseline `expect` (see `skrib_format::FolderTerms`). With
+/// [`REPLACE_NOTHING`] and the folder gone, the project is written anew.
+pub fn folder_terms(expect: &Expect, path: &Path, replace: &str) -> skrib_format::FolderTerms {
+    let root = folder_root(path);
+    let known = expect.folder().cloned().unwrap_or_default();
+    let gone = replace == REPLACE_NOTHING && !root.exists();
+    skrib_format::FolderTerms {
+        known: if gone {
+            Listing::default()
+        } else {
+            known.listing
+        },
+        unnamed: known.unnamed,
+        own_writes: skrib_format::folder_state::own_writes_under(&root),
+        remove_stored: known.remove_stored,
+        own: identity(),
+    }
+}
+
+/// The baseline after a save into a folder ran under `terms`, finished or
+/// stopped half way: the folder as the save left it.
+pub fn folder_after(terms: skrib_format::FolderTerms) -> Expect {
+    Expect::Folder(Arc::new(FolderKnown {
+        listing: terms.known,
+        unnamed: terms.unnamed,
+        remove_stored: terms.remove_stored,
+        reading: None,
+    }))
+}
+
+/// What a file looked like from the outside when it was last found to be the
+/// one a session knows: enough to say, without reading it, that it has not been
+/// touched since.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Glance {
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+    /// For a project in the folder shape: every file's size and date.
+    folder: Option<skrib_format::folder_state::Glance>,
+}
+
+/// What [`look`] found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Looked {
+    /// A write of this process into the project is in progress: no news.
+    Writing,
+    /// Nothing to compare with: the project is not open, or it is of a shape no
+    /// baseline is kept for.
+    NotTracked,
+    /// The project on disk is the one the session knows. The glance lets the
+    /// next look skip reading the file while it stays as it is.
+    Same(Option<Glance>),
+    /// It is not: the same answer a save would get now.
+    Differs(Refused),
+}
+
+/// Look at the project at `path` without writing: is it still the one `work`
+/// knows?
+///
+/// For the probe that tells the writer a project changed on disk **before**
+/// they type into the old version; the guarantee stays the check every save
+/// makes. So it is cheap where it can be: `unchanged_since` is the [`Glance`]
+/// an earlier look returned with [`Looked::Same`], and a file whose size and
+/// date are still those is not read again. A file that changed keeps neither
+/// through a sync client's download, and the save's own check reads it whatever
+/// this says.
+///
+/// Never waits: while a save of this process holds the path, the answer is
+/// [`Looked::Writing`], so that a session's own write is never news to it.
+pub fn look(work: OpenWork, path: &Path, unchanged_since: Option<&Glance>) -> Looked {
+    let lock = lock(path);
+    let _not_writing = match lock.try_lock() {
+        Ok(guard) => guard,
+        Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => return Looked::Writing,
+    };
+    let Some(expect) = get(work, path) else {
+        return Looked::NotTracked;
+    };
+    // A folder open for reading is watched by its own look, for the moment it
+    // becomes whole ([`folder_reasons_now`]).
+    if expect.folder().is_some_and(|k| k.reading.is_some()) {
+        return Looked::NotTracked;
+    }
+    let glance = glance(path);
+    if glance.is_some()
+        && glance.as_ref() == unchanged_since
+        && matches!(expect, Expect::File(_) | Expect::Folder(_))
+    {
+        return Looked::Same(glance);
+    }
+    match check_against(&expect, path, "") {
+        // The glance was taken before the file was read: if the file changed in
+        // between, the glance is the older one and the next look reads again.
+        Ok(()) => Looked::Same(glance),
+        Err(refused) => Looked::Differs(refused),
+    }
+}
+
+/// The size and date of the regular file at `path`, when it is one.
+fn glance(path: &Path) -> Option<Glance> {
+    let md = std::fs::metadata(path).ok()?;
+    if md.is_dir() {
+        // Every file's, without reading one. The files of this process's own
+        // writing are in it too, so a picture pasted moves it and the look
+        // that follows reads, and finds nothing foreign.
+        let folder = skrib_format::folder_state::Glance::take(&folder_root(path)).ok()?;
+        return Some(Glance {
+            len: 0,
+            modified: None,
+            folder: Some(folder),
+        });
+    }
+    md.is_file().then(|| Glance {
+        len: md.len(),
+        modified: md.modified().ok(),
+        folder: None,
+    })
+}
+
+/// When the project at `path` was last written: the file's date, or that of
+/// the file of the folder touched last. `None` for nothing there, or a file
+/// system that keeps no date.
+pub fn last_touched(path: &Path) -> Option<std::time::SystemTime> {
+    let glance = glance(path)?;
+    match &glance.folder {
+        Some(folder) => folder.latest(),
+        None => glance.modified,
+    }
+}
+
+/// Copy the project file at `project` into `dir`, byte for byte, under a name
+/// that says when, and return where it went.
+///
+/// For the version found on disk when the writer decides to keep their own: it
+/// must survive the save that follows. The copy is **raw**: not read as a
+/// project, not rewritten, so a file this build cannot even open is kept as it
+/// is. `expected_digest` is the file the writer was told about; if the file at
+/// `project` is no longer that one, nothing is kept and the error says so (the
+/// save that would have followed is stopped by the check anyway).
+///
+/// Never writes over anything: the name is taken exclusively, and a clash gets
+/// a number.
+pub fn set_aside(project: &Path, dir: &Path, expected_digest: &str) -> anyhow::Result<PathBuf> {
+    use anyhow::Context;
+    use std::io::Write;
+
+    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    let stem = project
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("project");
+    let ext = project
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("skrib");
+    let stamp = chrono::Local::now().format("%Y-%m-%d %H%M%S");
+
+    let mut source =
+        std::fs::File::open(project).with_context(|| format!("opening {}", project.display()))?;
+    let (target, mut out) = (0u32..1000)
+        .find_map(|n| {
+            let name = if n == 0 {
+                format!("{stem} (set aside {stamp}).{ext}")
+            } else {
+                format!("{stem} (set aside {stamp}) {n}.{ext}")
+            };
+            let target = dir.join(name);
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&target)
+            {
+                Ok(file) => Some(Ok((target, file))),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+                Err(e) => Some(Err(e)),
+            }
+        })
+        .unwrap_or_else(|| Err(std::io::Error::other("no free name")))
+        .with_context(|| format!("creating a copy in {}", dir.display()))?;
+
+    // Hashed as it is copied: the digest is of the bytes that reached the copy.
+    let copied = (|| -> anyhow::Result<String> {
+        let mut hasher = HashingWriter {
+            inner: &mut out,
+            hasher: Default::default(),
+        };
+        std::io::copy(&mut source, &mut hasher).context("copying the version on disk")?;
+        hasher.flush().context("copying the version on disk")?;
+        let digest = hasher.hasher.finalize().to_hex().to_string();
+        out.sync_all().context("syncing the copy")?;
+        Ok(digest)
+    })();
+    drop(out);
+    match copied {
+        Ok(digest) if digest == expected_digest => {
+            // Which project it is a version of: the copy is raw and says nothing
+            // of where it came from. Without the note the copy would be kept and
+            // never shown, so a note that cannot be written is a copy not taken.
+            if let Err(e) = write_origin(&target, project) {
+                let _ = std::fs::remove_file(&target);
+                return Err(e)
+                    .with_context(|| format!("noting where {} came from", target.display()));
+            }
+            // The copy's name must survive a power cut as surely as the save that
+            // is about to replace what it copies.
+            sync_folder(dir).with_context(|| format!("syncing {}", dir.display()))?;
+            Ok(target)
+        }
+        Ok(_) => {
+            // Best effort: a copy of a file nobody asked about is not left behind.
+            let _ = std::fs::remove_file(&target);
+            anyhow::bail!(
+                "{} changed again before it could be set aside",
+                project.display()
+            )
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&target);
+            Err(e)
+        }
+    }
+}
+
+/// Run `replace`, which puts a finished project in place at `path`, only if what
+/// is at `path` is still what `expect` says, holding the path's lock across the
+/// look and the replacement.
+///
+/// For a write that does not go through a save: a restore, which writes the
+/// restored project beside the target and then swaps it in. The swap comes long
+/// after the writer was asked and the previous version was put in safety, and a
+/// sync service can have brought another version meanwhile; that one was never
+/// copied anywhere.
+pub fn replace_checked(
+    path: &Path,
+    expect: &Expect,
+    replace: impl FnOnce() -> std::io::Result<()>,
+) -> anyhow::Result<()> {
+    let lock = lock(path);
+    let _writing = guard(&lock);
+    check_against(expect, path, "").map_err(anyhow::Error::new)?;
+    replace().map_err(anyhow::Error::new)
+}
+
+/// The note kept beside a copy of a project (a version set aside, a rescue copy),
+/// naming the project it is a copy of: `<copy's name>.origin`, holding that
+/// project's path.
+///
+/// The copy itself is never marked: a version set aside is kept byte for byte, and
+/// may be a file this build cannot read. The note is what lets the Backups list
+/// show a copy under its project, and a window opened on one offer to put it back.
+pub fn origin_sidecar(copy: &Path) -> PathBuf {
+    let mut name = copy
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(".origin");
+    copy.with_file_name(name)
+}
+
+/// Write the [`origin_sidecar`] of `copy`: it is a copy of the project at `project`.
+pub fn write_origin(copy: &Path, project: &Path) -> std::io::Result<()> {
+    std::fs::write(origin_sidecar(copy), project.to_string_lossy().as_bytes())
+}
+
+/// The project `copy` is a copy of, from its [`origin_sidecar`].
+pub fn read_origin(copy: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(origin_sidecar(copy)).ok()?;
+    let text = text.trim_end_matches(['\r', '\n']);
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// Where an unreadable version history was kept, and what the save that follows
+/// may replace.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryAside {
+    /// The copy: a file for a single-file project, a folder for a folder project.
+    pub path: PathBuf,
+    /// For a single-file project, the digest of the file that was copied: the one
+    /// file the save that follows may write over.
+    pub replaces: Option<String>,
+}
+
+/// Keep, in `dir`, what holds the version history of the project at `project`,
+/// as it is on disk now, before a save that starts a new history writes over it.
+///
+/// A single-file project is copied whole, raw, like [`set_aside`]: its history is
+/// inside the file and cannot be taken out of something that does not read. A
+/// folder project has its `history` folder copied, file by file; a file in it that
+/// cannot be read is left out and the rest still kept, since what can be read is
+/// exactly what is being saved here.
+pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAside> {
+    use anyhow::Context;
+
+    let root = skrib_format::folder_root(&project.to_string_lossy());
+    if !root.is_dir() {
+        let digest = match disk_state::probe(project)
+            .with_context(|| format!("reading {}", project.display()))?
+        {
+            DiskState::File { digest, .. } => digest,
+            _ => anyhow::bail!("{} is not a file that can be copied", project.display()),
+        };
+        let path = set_aside(project, dir, &digest)?;
+        return Ok(HistoryAside {
+            path,
+            replaces: Some(digest),
+        });
+    }
+
+    let history = root.join(skrib_format::history::HISTORY_DIR);
+    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    let stem = root
+        .file_name()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("project");
+    let stamp = chrono::Local::now().format("%Y-%m-%d %H%M%S");
+    let target = (0u32..1000)
+        .map(|n| {
+            if n == 0 {
+                dir.join(format!("{stem} history (set aside {stamp})"))
+            } else {
+                dir.join(format!("{stem} history (set aside {stamp}) {n}"))
+            }
+        })
+        .find_map(|target| match std::fs::create_dir(&target) {
+            Ok(()) => Some(Ok(target)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+            Err(e) => Some(Err(e)),
+        })
+        .unwrap_or_else(|| Err(std::io::Error::other("no free name")))
+        .with_context(|| format!("creating a folder in {}", dir.display()))?;
+    // One level: the history folder holds an index and one file per version.
+    let entries = match std::fs::read_dir(&history) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(HistoryAside {
+                path: target,
+                replaces: None,
+            });
+        }
+        Err(e) => return Err(e).with_context(|| format!("listing {}", history.display())),
+    };
+    // From here on a failure removes what was copied so far: half a copy called
+    // "kept" would let the save that follows write over the only whole one.
+    let copied = (|| -> anyhow::Result<()> {
+        for entry in entries.flatten() {
+            // `DirEntry::file_type` does not follow a link: a link is not copied.
+            if !entry.file_type().is_ok_and(|t| t.is_file()) {
+                continue;
+            }
+            // A file that cannot be **read** is left out: it is the unreadable
+            // part, and nothing can keep it. A copy that cannot be **written**
+            // (a full disk, a folder gone read-only) is a failure of the keeping.
+            let Ok(mut from) = std::fs::File::open(entry.path()) else {
+                continue;
+            };
+            let to_path = target.join(entry.file_name());
+            let mut to = std::fs::File::create(&to_path)
+                .with_context(|| format!("creating {}", to_path.display()))?;
+            let mut buf = vec![0u8; 1 << 16];
+            loop {
+                let n = match std::io::Read::read(&mut from, &mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    // Unreadable part-way: what was read of it is dropped.
+                    Err(_) => {
+                        drop(to);
+                        let _ = std::fs::remove_file(&to_path);
+                        break;
+                    }
+                };
+                std::io::Write::write_all(&mut to, &buf[..n])
+                    .with_context(|| format!("writing {}", to_path.display()))?;
+            }
+            if to_path.exists() {
+                std::fs::File::open(&to_path)
+                    .and_then(|f| f.sync_all())
+                    .with_context(|| format!("syncing {}", to_path.display()))?;
+            }
+        }
+        write_origin(&target, &root)
+            .with_context(|| format!("noting where {} came from", target.display()))?;
+        sync_folder(&target).with_context(|| format!("syncing {}", target.display()))?;
+        Ok(())
+    })();
+    if let Err(e) = copied {
+        let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_file(origin_sidecar(&target));
+        return Err(e);
+    }
+    Ok(HistoryAside {
+        path: target,
+        replaces: None,
+    })
+}
+
+/// Ask for `dir`'s entries to reach its storage. A folder that cannot be opened or
+/// a file system with no such request is not a failure: nothing more can be asked.
+#[cfg(unix)]
+fn sync_folder(dir: &Path) -> std::io::Result<()> {
+    let Ok(handle) = std::fs::File::open(dir) else {
+        return Ok(());
+    };
+    match handle.sync_all() {
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::Unsupported | std::io::ErrorKind::InvalidInput
+            ) || e.raw_os_error() == Some(25) =>
+        {
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+/// Windows has no directory handle to sync.
+#[cfg(not(unix))]
+fn sync_folder(_dir: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// A writer that hashes what goes through it.
+struct HashingWriter<'a, W: std::io::Write> {
+    inner: &'a mut W,
+    hasher: blake3::Hasher,
+}
+
+impl<W: std::io::Write> std::io::Write for HashingWriter<'_, W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        self.hasher.update(&buf[..n]);
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn digest(bytes: &[u8]) -> String {
+        skrib_format::disk_state::digest_reader(bytes).unwrap().0
+    }
+
+    #[test]
+    fn an_untouched_file_may_be_written_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        assert_eq!(check(work, &path, ""), Ok(()));
+    }
+
+    #[test]
+    fn a_file_changed_by_something_else_stops_the_save_and_names_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        std::fs::write(&path, b"hers").unwrap();
+        assert_eq!(
+            check(work, &path, ""),
+            Err(Refused {
+                refusal: Refusal::ChangedOnDisk,
+                disk_digest: Some(digest(b"hers")),
+                folder: None,
+            })
+        );
+    }
+
+    #[test]
+    fn a_look_says_what_a_save_would_find_and_reads_only_what_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        assert_eq!(look(work, &path, None), Looked::NotTracked);
+        set_from_disk(work, &path);
+        let Looked::Same(Some(seen)) = look(work, &path, None) else {
+            panic!("an untouched file is the same");
+        };
+        // Untouched since: the same answer, by its size and date alone. Proved
+        // by making the file unreadable as a baseline would see it: the look
+        // does not get that far.
+        set(work, &path, Expect::File("not what is there".to_string()));
+        assert_eq!(
+            look(work, &path, Some(&seen)),
+            Looked::Same(Some(seen.clone()))
+        );
+        // Without the glance it is read, and found different.
+        assert!(matches!(look(work, &path, None), Looked::Differs(_)));
+
+        // Another version arrives: another size, so it is read.
+        set_from_disk(work, &path);
+        std::fs::write(&path, b"hers, longer").unwrap();
+        assert_eq!(
+            look(work, &path, Some(&seen)),
+            Looked::Differs(Refused {
+                refusal: Refusal::ChangedOnDisk,
+                disk_digest: Some(digest(b"hers, longer")),
+                folder: None,
+            })
+        );
+        // Gone.
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            look(work, &path, Some(&seen)),
+            Looked::Differs(Refused {
+                refusal: Refusal::MissingOnDisk,
+                disk_digest: None,
+                folder: None,
+            })
+        );
+        forget(work);
+    }
+
+    #[test]
+    fn a_look_during_a_write_of_our_own_is_no_news() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        let lock = lock(&path);
+        let writing = guard(&lock);
+        // Mid-write the file is neither the old one nor the new one.
+        std::fs::write(&path, b"half").unwrap();
+        assert_eq!(look(work, &path, None), Looked::Writing);
+        drop(writing);
+        assert!(matches!(look(work, &path, None), Looked::Differs(_)));
+        forget(work);
+    }
+
+    /// A folder project of three files, and its path.
+    fn a_folder() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Novel");
+        std::fs::create_dir_all(root.join("binders/00-book/text")).unwrap();
+        std::fs::write(root.join("project.skrib"), b"manifest").unwrap();
+        std::fs::write(root.join("binders/00-book/items.ron"), b"items").unwrap();
+        std::fs::write(root.join("binders/00-book/text/1-one.djot"), b"one").unwrap();
+        (dir, root)
+    }
+
+    #[test]
+    fn a_folder_project_is_looked_at_file_by_file() {
+        let (_dir, root) = a_folder();
+        let work = OpenWork::detached();
+        set_from_disk(work, &root);
+        let Looked::Same(seen) = look(work, &root, None) else {
+            panic!("as the session knows it");
+        };
+        assert!(seen.is_some());
+        assert_eq!(look(work, &root, seen.as_ref()), Looked::Same(seen.clone()));
+        assert!(last_touched(&root).is_some());
+
+        std::fs::write(root.join("binders/00-book/text/1-one.djot"), b"one, hers").unwrap();
+        let Looked::Differs(refused) = look(work, &root, seen.as_ref()) else {
+            panic!("a text changed");
+        };
+        assert_eq!(refused.refusal, Refusal::ChangedOnDisk);
+        let detail = refused.folder.clone().expect("how the folder differs");
+        assert_eq!(detail.differ, 1);
+        assert_eq!(detail.total, 3);
+        assert_eq!(detail.names, ["binders/00-book/text/1-one.djot"]);
+        assert!(refused.detail_json().contains("1-one.djot"));
+        forget(work);
+    }
+
+    #[test]
+    fn a_folder_open_for_reading_takes_no_save_and_is_not_looked_at() {
+        let (_dir, root) = a_folder();
+        let work = OpenWork::detached();
+        let listing = Listing::scan(&root).unwrap();
+        set(
+            work,
+            &root,
+            Expect::Folder(Arc::new(FolderKnown {
+                listing,
+                reading: Some("[]".into()),
+                ..FolderKnown::default()
+            })),
+        );
+        assert_eq!(reading(work).as_deref(), Some("[]"));
+        let refused = check(work, &root, "").expect_err("no save into it");
+        assert_eq!(refused.refusal, Refusal::ChangedOnDisk);
+        assert_eq!(refused.folder.unwrap().reading, "[]");
+        assert_eq!(look(work, &root, None), Looked::NotTracked);
+        forget(work);
+        assert_eq!(reading(work), None);
+    }
+
+    #[test]
+    fn what_this_process_put_in_the_folder_is_not_a_change() {
+        let (_dir, root) = a_folder();
+        let work = OpenWork::detached();
+        set_from_disk(work, &root);
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        let picture = root.join("assets/0a0b.png");
+        std::fs::write(&picture, b"png").unwrap();
+        assert!(check(work, &root, "").is_err(), "unknown: someone else's");
+        skrib_format::folder_state::note_own_write(&picture);
+        assert_eq!(check(work, &root, ""), Ok(()));
+        let expect = get(work, &root).unwrap();
+        let terms = folder_terms(&expect, &root, "");
+        assert_eq!(
+            terms
+                .own_writes
+                .get("assets/0a0b.png")
+                .and_then(|w| w.as_ref())
+                .map(|w| w.len),
+            Some(3)
+        );
+        forget(work);
+        assert!(
+            skrib_format::folder_state::own_writes_under(&root).is_empty(),
+            "forgotten with the project"
+        );
+    }
+
+    #[test]
+    fn a_folder_gone_from_its_path_is_missing_until_the_writer_says() {
+        let (_dir, root) = a_folder();
+        let work = OpenWork::detached();
+        set_from_disk(work, &root);
+        let expect = get(work, &root).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            check(work, &root, "").unwrap_err().refusal,
+            Refusal::MissingOnDisk
+        );
+        assert_eq!(check(work, &root, REPLACE_NOTHING), Ok(()));
+        // Written again there, it is a new folder: nothing is expected in it.
+        assert!(
+            folder_terms(&expect, &root, REPLACE_NOTHING)
+                .known
+                .is_empty()
+        );
+        assert!(!folder_terms(&expect, &root, "").known.is_empty());
+        forget(work);
+    }
+
+    #[test]
+    fn the_writer_s_decision_is_for_one_open() {
+        let (_dir, root) = a_folder();
+        let orphan = "binders/00-book/text/9-late.djot".to_string();
+        let listing = Listing::scan(&root).unwrap();
+        let judged = open_folder(&root, listing.clone(), 18, vec![orphan.clone()]);
+        assert!(
+            judged
+                .reading
+                .as_deref()
+                .is_some_and(|r| r.contains("unnamed"))
+        );
+        assert!(judged.unnamed.is_empty());
+
+        decide_folder(&root, FolderDecision::Accept);
+        let accepted = open_folder(&root, listing.clone(), 18, vec![orphan.clone()]);
+        assert_eq!(accepted.reading, None);
+        assert!(accepted.unnamed.contains(&orphan), "kept, apart");
+
+        let again = open_folder(&root, listing, 18, vec![orphan]);
+        assert!(again.reading.is_some(), "the decision was for that open");
+    }
+
+    #[test]
+    fn a_save_this_computer_did_not_finish_is_asked_about() {
+        let (_dir, root) = a_folder();
+        let listing = Listing::scan(&root).unwrap();
+        seal::write(
+            &root,
+            &seal::Seal::new(
+                seal::SealState::Saving,
+                &identity(),
+                &listing,
+                vec![],
+                &Default::default(),
+            ),
+        )
+        .unwrap();
+        let judged = open_folder(&root, listing.clone(), seal::SEALED_FROM, vec![]);
+        assert_eq!(
+            judged.reading.as_deref(),
+            Some(r#"[{"kind":"interrupted_here"}]"#)
+        );
+        decide_folder(&root, FolderDecision::Accept);
+        assert_eq!(
+            open_folder(&root, listing, seal::SEALED_FROM, vec![]).reading,
+            None
+        );
+    }
+
+    #[test]
+    fn an_acceptance_answers_the_folder_the_writer_was_shown() {
+        let (_dir, root) = a_folder();
+        let listing = Listing::scan(&root).unwrap();
+        let one = vec!["binders/00-book/text/9-late.djot".to_string()];
+        let shown = open_folder(&root, listing.clone(), 18, one.clone())
+            .reading
+            .expect("asked");
+
+        // More of the other computer's save arrived before the open ran: the
+        // answer was to another folder, and the writer is asked again.
+        let two = vec![one[0].clone(), "binders/00-book/text/9-later.djot".into()];
+        answer_folder(
+            &root,
+            FolderDecision::Accept,
+            &shown,
+            shown_mark(&root, &shown).as_deref(),
+        );
+        let changed = open_folder(&root, listing.clone(), 18, two);
+        assert!(changed.reading.is_some());
+        assert!(changed.unnamed.is_empty(), "nothing kept on an old answer");
+
+        // The folder as shown: taken as it is.
+        answer_folder(
+            &root,
+            FolderDecision::Accept,
+            &shown,
+            shown_mark(&root, &shown).as_deref(),
+        );
+        let accepted = open_folder(&root, listing.clone(), 18, one.clone());
+        assert_eq!(accepted.reading, None);
+        assert_eq!(accepted.unnamed.len(), 1);
+
+        // The same reasons to the letter, from another folder: the notice
+        // names the first few files only, and a file it did not name changed.
+        answer_folder(
+            &root,
+            FolderDecision::Accept,
+            &shown,
+            shown_mark(&root, &shown).as_deref(),
+        );
+        let mut other = listing.clone();
+        other.files.insert(
+            "tags.ron".into(),
+            skrib_format::folder_state::entry_of_bytes("tags.ron", b"arrived since"),
+        );
+        let again = open_folder(&root, other.clone(), 18, one.clone());
+        assert_eq!(again.reading.as_deref(), Some(shown.as_str()));
+        assert!(again.unnamed.is_empty(), "not the folder that was shown");
+        // Passing it over is an answer to what was shown too. The mark is
+        // the one taken at the answer: the last look was at the other folder.
+        let mark = shown_mark(&root, &shown);
+        answer_folder(&root, FolderDecision::Trust, &shown, mark.as_deref());
+        assert!(
+            open_folder(&root, listing.clone(), 18, one.clone())
+                .reading
+                .is_some()
+        );
+        // An answer with no mark is never applied.
+        answer_folder(&root, FolderDecision::Trust, &shown, None);
+        assert!(
+            open_folder(&root, listing.clone(), 18, one.clone())
+                .reading
+                .is_some()
+        );
+        // A look made after the answer does not move the answer onto the
+        // folder that look found.
+        let mark = shown_mark(&root, &shown);
+        note_shown(&root, &shown, folder_mark(&other, &one));
+        answer_folder(&root, FolderDecision::Trust, &shown, mark.as_deref());
+        assert_eq!(
+            open_folder(&root, listing.clone(), 18, one.clone()).reading,
+            None,
+            "the folder that was shown"
+        );
+
+        // A decision taken back is no decision.
+        answer_folder(
+            &root,
+            FolderDecision::Accept,
+            &shown,
+            shown_mark(&root, &shown).as_deref(),
+        );
+        forget_folder_decision(&root.join("project.skrib"));
+        assert!(open_folder(&root, listing, 18, one).reading.is_some());
+    }
+
+    #[test]
+    fn what_an_earlier_session_kept_is_kept_by_this_one() {
+        let (_dir, root) = a_folder();
+        let late = "binders/00-book/text/9-late.djot".to_string();
+        std::fs::create_dir_all(root.join("binders/00-book/text")).unwrap();
+        std::fs::write(root.join(&late), b"arrived early").unwrap();
+        let listing = Listing::scan(&root).unwrap();
+        let orphans = vec![late.clone()];
+        let seal_with = |kept: &[&String]| {
+            seal::write(
+                &root,
+                &seal::Seal::new(
+                    seal::SealState::Complete,
+                    &identity(),
+                    &listing,
+                    vec![],
+                    &kept.iter().map(|k| k.to_string()).collect(),
+                ),
+            )
+            .unwrap();
+        };
+        // Sealed by the save that kept it: open for writing, and still kept.
+        seal_with(&[&late]);
+        let opened = open_folder(&root, listing.clone(), seal::SEALED_FROM, orphans.clone());
+        assert_eq!(opened.reading, None);
+        assert!(
+            opened.unnamed.contains(&late),
+            "no save of this session removes it"
+        );
+        // Sealed with nothing kept: a save would remove it, so the writer is
+        // asked, whatever the seal says of the folder.
+        seal_with(&[]);
+        let asked = open_folder(&root, listing, seal::SEALED_FROM, orphans);
+        assert!(
+            asked
+                .reading
+                .as_deref()
+                .is_some_and(|r| r.contains("unnamed"))
+        );
+        assert!(asked.unnamed.is_empty());
+    }
+
+    #[test]
+    fn a_seal_s_removal_list_is_taken_only_for_the_folder_it_describes() {
+        let (_dir, root) = a_folder();
+        let listing = Listing::scan(&root).unwrap();
+        let gone = "resources/11111111-1111-4111-8111-111111111111".to_string();
+        let seal_of = |sealed: &Listing| {
+            seal::write(
+                &root,
+                &seal::Seal::new(
+                    seal::SealState::Complete,
+                    &identity(),
+                    sealed,
+                    vec![gone.clone()],
+                    &Default::default(),
+                ),
+            )
+            .unwrap();
+        };
+        seal_of(&listing);
+        assert_eq!(
+            open_folder(&root, listing.clone(), seal::SEALED_FROM, vec![]).remove_stored,
+            std::slice::from_ref(&gone)
+        );
+        // Another computer's seal, arrived ahead of its files: it speaks of a
+        // folder this one is not, even when the writer said not to check.
+        let mut theirs = listing.clone();
+        theirs.files.insert(
+            "tags.ron".into(),
+            skrib_format::folder_state::entry_of_bytes("tags.ron", b"theirs"),
+        );
+        seal_of(&theirs);
+        let read = open_folder(&root, listing.clone(), seal::SEALED_FROM, vec![]);
+        assert!(read.reading.is_some());
+        assert!(read.remove_stored.is_empty());
+        decide_folder(&root, FolderDecision::Trust);
+        let trusted = open_folder(&root, listing.clone(), seal::SEALED_FROM, vec![]);
+        assert_eq!(trusted.reading, None);
+        assert!(trusted.remove_stored.is_empty());
+        // And one beside an older manifest is void.
+        seal_of(&listing);
+        assert!(
+            open_folder(&root, listing, seal::SEALED_FROM - 1, vec![])
+                .remove_stored
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn seeing_a_change_does_not_move_the_baseline() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        std::fs::write(&path, b"hers").unwrap();
+        assert!(check(work, &path, "").is_err());
+        // The second save is stopped exactly like the first.
+        assert!(check(work, &path, "").is_err());
+    }
+
+    #[test]
+    fn the_writer_may_name_the_one_file_to_replace() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        std::fs::write(&path, b"hers").unwrap();
+        assert_eq!(check(work, &path, &digest(b"hers")), Ok(()));
+        // And only that one: a third version arriving in between is not covered
+        // by a decision taken about the second.
+        std::fs::write(&path, b"a third").unwrap();
+        assert_eq!(
+            check(work, &path, &digest(b"hers")).map_err(|r| r.refusal),
+            Err(Refusal::ChangedOnDisk)
+        );
+    }
+
+    #[test]
+    fn a_project_gone_from_its_path_stops_the_save_until_the_writer_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            check(work, &path, "").map_err(|r| r.refusal),
+            Err(Refusal::MissingOnDisk)
+        );
+        assert_eq!(check(work, &path, REPLACE_NOTHING), Ok(()));
+    }
+
+    #[test]
+    fn a_new_project_expects_nothing_and_is_stopped_by_a_file_that_appeared() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        assert_eq!(check(work, &path, ""), Ok(()));
+        std::fs::write(&path, b"hers").unwrap();
+        assert_eq!(
+            check(work, &path, "").map_err(|r| r.refusal),
+            Err(Refusal::ChangedOnDisk)
+        );
+    }
+
+    #[test]
+    fn a_baseline_is_for_one_path_and_one_open_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        let other = dir.path().join("Copy.skrib");
+        std::fs::write(&path, b"mine").unwrap();
+        std::fs::write(&other, b"copy").unwrap();
+        let work = OpenWork::detached();
+        set_from_disk(work, &path);
+        // Another path: nothing is known of it.
+        assert_eq!(get(work, &other), None);
+        // Another open project on the same file holds its own baseline.
+        let second = OpenWork::detached();
+        assert_eq!(get(second, &path), None);
+        forget(work);
+        assert_eq!(get(work, &path), None);
+    }
+
+    #[test]
+    fn two_spellings_of_one_place_share_a_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let direct = dir.path().join("Novel.skrib");
+        let roundabout = dir.path().join("sub").join("..").join("Novel.skrib");
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        assert!(Arc::ptr_eq(&lock(&direct), &lock(&roundabout)));
+    }
+
+    #[test]
+    fn the_version_on_disk_is_set_aside_byte_for_byte() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        // Not a project at all: it is kept all the same, exactly as it is.
+        std::fs::write(&path, b"not even a zip").unwrap();
+        let aside = dir.path().join("aside");
+        let kept = set_aside(&path, &aside, &digest(b"not even a zip")).unwrap();
+        assert_eq!(std::fs::read(&kept).unwrap(), b"not even a zip");
+        assert!(kept.starts_with(&aside));
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            b"not even a zip",
+            "untouched"
+        );
+        // A second one the same second does not replace the first.
+        let again = set_aside(&path, &aside, &digest(b"not even a zip")).unwrap();
+        assert_ne!(kept, again);
+        assert!(kept.exists());
+    }
+
+    #[test]
+    fn a_file_that_changed_again_is_not_set_aside_under_the_old_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"a third version").unwrap();
+        let aside = dir.path().join("aside");
+        assert!(set_aside(&path, &aside, &digest(b"the second")).is_err());
+        assert_eq!(
+            std::fs::read_dir(&aside).unwrap().count(),
+            0,
+            "nothing left behind"
+        );
+    }
+
+    #[test]
+    fn a_decision_is_taken_once_and_not_after_it_went_stale() {
+        let dir = tempfile::tempdir().unwrap();
+        let fresh = dir.path().join("fresh");
+        let stale = dir.path().join("stale");
+        let t0 = std::time::Instant::now();
+        decide_folder_at(&fresh, FolderDecision::Accept, None, t0);
+        assert_eq!(
+            take_folder_decision_at(&fresh, t0 + DECISION_HOLDS),
+            Some(FolderDecision::Accept)
+        );
+        assert_eq!(take_folder_decision_at(&fresh, t0), None, "taken once");
+        // Named by the manifest inside or by the folder: the same project.
+        decide_folder_at(
+            &fresh.join("project.skrib"),
+            FolderDecision::Trust,
+            None,
+            t0,
+        );
+        assert_eq!(
+            take_folder_decision_at(&fresh, t0),
+            Some(FolderDecision::Trust)
+        );
+        decide_folder_at(&stale, FolderDecision::Trust, None, t0);
+        assert_eq!(
+            take_folder_decision_at(
+                &stale,
+                t0 + DECISION_HOLDS + std::time::Duration::from_secs(1)
+            ),
+            None
+        );
+        // And it is gone, not waiting for a clock that goes back.
+        assert_eq!(take_folder_decision_at(&stale, t0), None);
+    }
+}

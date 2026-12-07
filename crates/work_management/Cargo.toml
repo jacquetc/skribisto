@@ -30,6 +30,8 @@ serde = "1.0"
 serde_json = "1.0"
 chrono = { workspace = true }
 uuid = { workspace = true }
+# The digest of a project file set aside, hashed as it is copied.
+blake3 = "1"
 # Legacy `.skrib` SQLite reading/backup (still used directly by load_work's legacy path).
 rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 

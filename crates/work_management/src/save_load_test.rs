@@ -909,7 +909,8 @@ fn store_to_bundle(db: &DbContext, hub: &Arc<EventHub>, out: &std::path::Path) -
             media_root: String::new(),
             work_id: live_work_id(db),
             file_name: out.to_str().unwrap().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     let result = uc
@@ -1998,7 +1999,8 @@ fn a_new_work_saved_over_another_project_keeps_nothing_of_it() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: String::new(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -2043,7 +2045,8 @@ fn a_new_work_saved_over_another_project_keeps_nothing_of_it() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: String::new(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -2172,6 +2175,7 @@ fn failed_save_as_does_not_roll_back_the_store() {
             work_id: live_work_id(&db),
             file_name: target.to_str().unwrap().to_string(),
             as_folder: false,
+            replace: String::new(),
         },
     );
     let res = uc.execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)));
@@ -2197,6 +2201,7 @@ fn save_as_folder(
             work_id: live_work_id(db),
             file_name: target.to_str().unwrap().to_string(),
             as_folder: true,
+            replace: String::new(),
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -2230,19 +2235,92 @@ fn save_as_folder_onto_another_project_refuses_and_keeps_it() {
     );
 }
 
-/// The cases a folder Save As must still accept: a new folder, an empty one, an
-/// older copy of the same book, and the project's own folder.
+/// The cases a folder Save As accepts: a new folder, an empty one, and the
+/// folder the session itself last wrote, which is a save. A folder holding an
+/// older copy of the same book is refused like any folder holding files: a
+/// folder is never replaced as a whole, and the copy laid among the files of
+/// another day would be neither.
 #[test]
-fn save_as_folder_accepts_a_free_folder_or_the_same_project() {
+fn save_as_folder_accepts_a_free_folder_or_its_own() {
     let (dir, db, hub) = load_sample();
     let fresh = dir.path().join("Fresh");
     save_as_folder(&db, &hub, &fresh).expect("a new folder");
     let empty = dir.path().join("Empty");
     std::fs::create_dir(&empty).unwrap();
     save_as_folder(&db, &hub, &empty).expect("an empty folder");
-    // `Fresh` now holds this same book: saving over it again is allowed.
-    save_as_folder(&db, &hub, &fresh).expect("an older copy of the same book");
-    save_as_folder(&db, &hub, &dir.path().join("Original")).expect("its own folder");
+    // The window is `Empty` now: saving as into it again is a save.
+    save_as_folder(&db, &hub, &empty).expect("its own folder");
+    assert_eq!(
+        skrib::seal::read(&empty).map(|s| s.state),
+        Some(skrib::seal::SealState::Complete),
+        "a folder Save As seals what it wrote"
+    );
+
+    // `Fresh` holds this same book as it was a moment ago.
+    let before = skrib::folder_state::Listing::scan(&fresh).unwrap();
+    let err = save_as_folder(&db, &hub, &fresh).expect_err("an older copy of the same book");
+    assert!(
+        err.to_string()
+            .contains(crate::use_cases::save_as_uc::SAVE_AS_FOLDER_HOLDS_TAG),
+        "{err}"
+    );
+    assert_eq!(skrib::folder_state::Listing::scan(&fresh).unwrap(), before);
+}
+
+/// A Save As into the session's own folder that stops after it wrote some of
+/// its files leaves the session knowing the folder as that write left it. Left
+/// knowing the folder as it was, the session would take its own half-written
+/// files for another computer's, and refuse every save after it.
+#[test]
+fn a_save_as_into_its_own_folder_stopped_half_way_does_not_block_the_next_save() {
+    use crate::bundle_contributors::{BundleContributor, SaveContext, register};
+    use std::collections::BTreeMap;
+
+    let dir = tempfile::tempdir().unwrap();
+    let here = Computer::create(&dir.path().join("Novel.skrib"));
+    let folder = dir.path().join("Novel");
+    save_as_folder(&here.db, &here.hub, &folder).expect("a new folder");
+    let uid = skrib::read_bundle(folder.to_str().unwrap())
+        .unwrap()
+        .manifest
+        .work
+        .unique_id;
+
+    // An extension's two files; a folder sits where the second must go, which
+    // no listing shows and no check before the write can see.
+    struct TwoFiles(String);
+    impl BundleContributor for TwoFiles {
+        fn files(&self, ctx: &SaveContext) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
+            let mut out = BTreeMap::new();
+            if ctx.work_unique_id == self.0 {
+                out.insert("ext/a-first.ron".to_string(), b"(one)".to_vec());
+                out.insert("ext/z-second.ron".to_string(), b"(two)".to_vec());
+            }
+            Ok(out)
+        }
+    }
+    let _c = register("test.save-as-half-way", Arc::new(TwoFiles(uid)));
+    let in_the_way = folder.join("ext/z-second.ron");
+    std::fs::create_dir_all(&in_the_way).unwrap();
+
+    save_as_folder(&here.db, &here.hub, &folder).expect_err("the write stops at the folder");
+    assert!(
+        folder.join("ext/a-first.ron").is_file(),
+        "part of it was written"
+    );
+    assert_eq!(
+        skrib::seal::read(&folder).map(|s| s.state),
+        Some(skrib::seal::SealState::Saving)
+    );
+
+    // The obstacle gone, the session saves: what is there is its own doing.
+    std::fs::remove_dir(&in_the_way).unwrap();
+    save_as_folder(&here.db, &here.hub, &folder).expect("its own folder, as it left it");
+    assert_eq!(std::fs::read(&in_the_way).unwrap(), b"(two)");
+    assert_eq!(
+        skrib::seal::read(&folder).map(|s| s.state),
+        Some(skrib::seal::SealState::Complete)
+    );
 }
 
 /// The check alone, for the one case the use-case tests cannot reach: a project
@@ -2883,7 +2961,8 @@ fn fingerprint_of(
             media_root: String::new(),
             work_id,
             file_name: scratch.to_str().unwrap().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     let result = uc
@@ -3029,7 +3108,8 @@ fn a_second_work_never_perturbs_the_first_through_mutate_save_close() {
             media_root: String::new(),
             work_id: work_b_id,
             file_name: dir.path().join("out_b").to_str().unwrap().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     let save_b_result = save_b
@@ -3251,7 +3331,8 @@ fn a_second_work_opened_through_the_real_load_work_path_never_perturbs_the_first
             media_root: String::new(),
             work_id: work_b_id,
             file_name: dir.path().join("real-out-b").to_str().unwrap().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     let save_b_result = save_b
@@ -3501,7 +3582,8 @@ fn an_unmodelled_file_survives_a_real_save_work() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: path.clone(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     uc.execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -3559,7 +3641,8 @@ fn a_save_that_cannot_read_an_unmodelled_file_fails_and_keeps_it() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: path.clone(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     let got = uc.execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)));
@@ -3569,13 +3652,13 @@ fn a_save_that_cannot_read_an_unmodelled_file_fails_and_keeps_it() {
         return;
     }
 
-    let err = match got {
-        Ok(_) => panic!("a save that could not read a file it carries went ahead"),
-        Err(e) => format!("{e:#}"),
-    };
-    assert!(
-        err.contains("12-scene.beats.ron"),
-        "the error names the file: {err}"
+    // The look at the folder meets it first: a file that is there and cannot be
+    // read stops the save before anything is written.
+    let stopped = got.expect("stopped, not failed");
+    assert_eq!(
+        stopped.outcome,
+        crate::disk_baseline::OUTCOME_UNREADABLE_ON_DISK,
+        "a save that could not read a file it carries went ahead"
     );
     assert_eq!(
         std::fs::read(&planted).ok().as_deref(),
@@ -3649,7 +3732,8 @@ fn a_bundle_contributor_writes_into_the_project_and_beats_the_stale_copy() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: path.clone(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     );
     uc.execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -3749,7 +3833,8 @@ fn every_write_tells_its_contributors_which_write_it_is_and_what_the_book_says()
                 media_root: String::new(),
                 work_id,
                 file_name: path.clone(),
-                overwrite: true,
+                replace: String::new(),
+                without_history: false,
             },
         )
         .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -3870,7 +3955,8 @@ fn the_fingerprint_survives_a_close_and_a_reopen() {
                 media_root: String::new(),
                 work_id: live_work_id(&db),
                 file_name: path.clone(),
-                overwrite: true,
+                replace: String::new(),
+                without_history: false,
             },
         )
         .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -3949,7 +4035,8 @@ fn the_fingerprint_is_the_same_asked_of_the_saved_file() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: path.clone(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -4127,7 +4214,8 @@ fn saving_fires_one_saved_tagged_with_the_kind_of_write() {
             media_root: String::new(),
             work_id: live_work_id(&db),
             file_name: path.clone(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -4638,7 +4726,8 @@ fn save_work_to(db: &DbContext, hub: &Arc<EventHub>, work_id: u64, path: &str) {
             media_root: String::new(),
             work_id,
             file_name: path.to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -4679,6 +4768,7 @@ fn opening_the_file_a_save_as_left_behind_keeps_the_moved_projects_extension_dat
             work_id: moved_id,
             file_name: moved.clone(),
             as_folder: true,
+            replace: String::new(),
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -4828,6 +4918,7 @@ fn pictures_survive_the_saves_after_a_folder_is_saved_as_a_single_file() {
             work_id: live_work_id(&db),
             file_name: zip.to_str().unwrap().to_string(),
             as_folder: false,
+            replace: String::new(),
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -4840,7 +4931,8 @@ fn pictures_survive_the_saves_after_a_folder_is_saved_as_a_single_file() {
             media_root: media_root.to_string_lossy().into_owned(),
             work_id: live_work_id(&db),
             file_name: zip.to_str().unwrap().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -4941,7 +5033,8 @@ fn save_at(
             media_root: media_root.to_string_lossy().into_owned(),
             work_id: live_work_id(db),
             file_name: path.to_str().unwrap().to_string(),
-            overwrite: true,
+            replace: String::new(),
+            without_history: false,
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -5058,6 +5151,7 @@ fn a_linked_path_is_restated_relative_to_where_a_save_as_puts_the_copy() {
             work_id: live_work_id(&db),
             file_name: copy.to_str().unwrap().to_string(),
             as_folder: false,
+            replace: String::new(),
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -5094,6 +5188,7 @@ fn stored_resources_survive_the_saves_after_a_folder_is_saved_as_a_single_file()
             work_id: live_work_id(&db),
             file_name: zip.to_str().unwrap().to_string(),
             as_folder: false,
+            replace: String::new(),
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -5102,10 +5197,13 @@ fn stored_resources_survive_the_saves_after_a_folder_is_saved_as_a_single_file()
     assert_eq!(stored_bytes(&saved), Some(b"%PDF-1.7".to_vec()));
 }
 
-/// A resource removed in an earlier session leaves its file until the next open, then
-/// goes; one still listed keeps its own.
+/// A folder project is the project itself, perhaps half arrived from another
+/// computer: opening it removes nothing. A stored file no row names is listed by
+/// the first save's seal as removed, and goes at the first save of the session
+/// after; one still listed keeps its own, and so does a folder the format does
+/// not name.
 #[test]
-fn opening_a_project_removes_the_files_of_resources_it_no_longer_has() {
+fn a_folder_project_loses_a_removed_resource_s_file_at_a_later_save_never_at_open() {
     let dir = tempfile::tempdir().unwrap();
     let media_root = dir.path().join("media-root");
     let project = dir.path().join("Novel");
@@ -5126,14 +5224,59 @@ fn opening_a_project_removes_the_files_of_resources_it_no_longer_has() {
     std::fs::create_dir_all(research.parent().unwrap()).unwrap();
     std::fs::write(&research, b"keep").unwrap();
 
-    let (_db, _hub) = load_at(&project, &media_root);
-    assert!(!stray.exists());
-    assert_eq!(std::fs::read(research).unwrap(), b"keep");
     let kept = project
         .join("resources")
         .join(common::uid::fixture_uid(800).hyphenated().to_string())
         .join("Village map.pdf");
+
+    let (db, hub) = load_at(&project, &media_root);
+    assert!(stray.exists(), "nothing is removed at open");
+    save_at(&db, &hub, &project, &media_root);
+    assert!(stray.exists(), "nor by the first save, which only lists it");
+    let listed = skrib::seal::read(&project).expect("a seal").removed;
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert!(listed[0].ends_with(&common::uid::fixture_uid(999).hyphenated().to_string()));
+
+    // The session after.
+    let (db, hub) = load_at(&project, &media_root);
+    assert!(stray.exists());
+    save_at(&db, &hub, &project, &media_root);
+    assert!(
+        !stray.exists(),
+        "its first save removes what the seal listed"
+    );
+    assert_eq!(std::fs::read(research).unwrap(), b"keep");
     assert!(kept.is_file());
+    assert!(skrib::seal::read(&project).unwrap().removed.is_empty());
+}
+
+/// A single-file project's stored files are this installation's working copy:
+/// there, what no row names is still removed as the project opens.
+#[test]
+fn opening_a_single_file_project_removes_the_working_files_of_resources_it_no_longer_has() {
+    let dir = tempfile::tempdir().unwrap();
+    let media_root = dir.path().join("media-root");
+    let project = dir.path().join("Novel.skrib");
+    skrib::write_bundle(
+        project.to_str().unwrap(),
+        SkribShape::ZipFile,
+        &bundle_with_resources(),
+    )
+    .unwrap();
+    let (_db, _hub) = load_at(&project, &media_root);
+    let working = crate::work_io::ProjectDirs::of(
+        &project,
+        &sample_bundle().manifest.work.unique_id,
+        &media_root,
+    )
+    .resources;
+    let stray = working
+        .join(common::uid::fixture_uid(999).hyphenated().to_string())
+        .join("old.pdf");
+    std::fs::create_dir_all(stray.parent().unwrap()).unwrap();
+    std::fs::write(&stray, b"gone").unwrap();
+    let (_db, _hub) = load_at(&project, &media_root);
+    assert!(!stray.exists());
 }
 
 /// A folder project an earlier build saved, its stored file under the name that
@@ -5180,6 +5323,7 @@ fn a_folder_project_with_an_earlier_builds_file_names_keeps_its_stored_files() {
             work_id: live_work_id(&db),
             file_name: zip.to_str().unwrap().to_string(),
             as_folder: false,
+            replace: String::new(),
         },
     )
     .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
@@ -5240,5 +5384,621 @@ fn opening_a_copy_leaves_the_originals_unsaved_resource_files_alone() {
     assert!(
         added.is_file(),
         "opening the copy pruned the original's file"
+    );
+}
+
+// ── A project that changes on disk without this session writing it ───────────
+//
+// Two stores on one file stand for two computers and the sync service between
+// them: whatever one saves "arrives" for the other as a file changed under it.
+
+/// One computer: its own store, on the project at `path`.
+struct Computer {
+    db: DbContext,
+    hub: Arc<EventHub>,
+    path: String,
+}
+
+impl Computer {
+    /// Open the project at `path`.
+    fn open(path: &std::path::Path) -> Self {
+        let db = DbContext::new().unwrap();
+        let hub = Arc::new(EventHub::new());
+        work_management_controller::load_work(
+            &db,
+            &hub,
+            &LoadWorkDto {
+                media_root: String::new(),
+                file_name: path.to_str().unwrap().to_string(),
+            },
+        )
+        .expect("load_work");
+        Computer {
+            db,
+            hub,
+            path: path.to_str().unwrap().to_string(),
+        }
+    }
+
+    /// Create a new single-file project at `path` and save it once.
+    fn create(path: &std::path::Path) -> Self {
+        let db = DbContext::new().unwrap();
+        let hub = Arc::new(EventHub::new());
+        new_work(
+            &db,
+            &hub,
+            path.to_str().unwrap(),
+            false,
+            NewWorkTemplate::Novel,
+        );
+        let c = Computer {
+            db,
+            hub,
+            path: path.to_str().unwrap().to_string(),
+        };
+        assert_eq!(c.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+        c
+    }
+
+    fn retitle(&self, title: &str) {
+        set_live_title(&self.db, title);
+    }
+
+    /// Save to the project's own path, as the app does.
+    fn save(&self, replace: &str) -> crate::SaveResultDto {
+        SaveWorkUseCase::new(
+            Box::new(SaveWorkUnitOfWorkFactory::new(&self.db, &self.hub)),
+            &SaveWorkDto {
+                media_root: String::new(),
+                work_id: live_work_id(&self.db),
+                file_name: String::new(),
+                replace: replace.to_string(),
+                without_history: false,
+            },
+        )
+        .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+        .expect("the save completes, whatever its outcome")
+    }
+
+    fn title_on_disk(&self) -> String {
+        skrib::read_bundle(&self.path).unwrap().manifest.work.title
+    }
+}
+
+fn bytes_of(path: &str) -> Vec<u8> {
+    std::fs::read(path).unwrap()
+}
+
+#[test]
+fn a_session_saves_over_its_own_saves_as_often_as_it_likes() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Computer::create(&dir.path().join("Novel.skrib"));
+    for n in 0..3 {
+        here.retitle(&format!("Draft {n}"));
+        assert_eq!(here.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+        assert_eq!(here.title_on_disk(), format!("Draft {n}"));
+    }
+}
+
+/// The loss this whole check exists to prevent: the other computer's save
+/// arrives, and this one's next autosave replaces it.
+#[test]
+fn a_save_does_not_replace_a_version_another_computer_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let there = Computer::open(&path);
+
+    there.retitle("Written on the other computer");
+    assert_eq!(there.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+    let theirs = bytes_of(&here.path);
+
+    here.retitle("Written here");
+    let result = here.save("");
+    assert_eq!(
+        result.outcome,
+        crate::disk_baseline::OUTCOME_CHANGED_ON_DISK
+    );
+    assert_eq!(
+        bytes_of(&here.path),
+        theirs,
+        "the other version is still there, byte for byte"
+    );
+    // Nothing is left beside it either: the file the save had prepared is gone.
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names.len(), 1, "{names:?}");
+
+    // And the refusal says which file it found, for the writer's answer.
+    let detail: serde_json::Value = serde_json::from_str(&result.detail).unwrap();
+    assert_eq!(
+        detail["disk_digest"].as_str().unwrap(),
+        skrib::disk_state::digest_reader(theirs.as_slice())
+            .unwrap()
+            .0
+    );
+}
+
+#[test]
+fn a_stopped_save_stays_stopped_until_the_writer_answers() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let there = Computer::open(&path);
+    there.retitle("Theirs");
+    there.save("");
+
+    here.retitle("Mine");
+    let first = here.save("");
+    let second = here.save("");
+    assert_eq!(first.outcome, crate::disk_baseline::OUTCOME_CHANGED_ON_DISK);
+    assert_eq!(
+        second, first,
+        "seeing the change did not make it acceptable"
+    );
+    assert_eq!(here.title_on_disk(), "Theirs");
+}
+
+#[test]
+fn keeping_mine_replaces_exactly_the_version_the_writer_was_shown() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let there = Computer::open(&path);
+    there.retitle("Theirs");
+    there.save("");
+
+    here.retitle("Mine");
+    let refused = here.save("");
+    let detail: serde_json::Value = serde_json::from_str(&refused.detail).unwrap();
+    let shown = detail["disk_digest"].as_str().unwrap().to_string();
+
+    // A third version arrives between the question and the answer: the answer
+    // was about the second, so it does not cover the third.
+    there.retitle("Theirs, again");
+    there.save("");
+    assert_eq!(
+        here.save(&shown).outcome,
+        crate::disk_baseline::OUTCOME_CHANGED_ON_DISK
+    );
+    assert_eq!(here.title_on_disk(), "Theirs, again");
+
+    // Asked again about the third, the writer's answer goes through, and the
+    // session saves normally from then on.
+    let again = here.save("");
+    let detail: serde_json::Value = serde_json::from_str(&again.detail).unwrap();
+    let shown = detail["disk_digest"].as_str().unwrap().to_string();
+    assert_eq!(
+        here.save(&shown).outcome,
+        crate::disk_baseline::OUTCOME_SAVED
+    );
+    assert_eq!(here.title_on_disk(), "Mine");
+    here.retitle("Mine, later");
+    assert_eq!(here.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+}
+
+#[test]
+fn a_project_gone_from_its_path_is_not_silently_written_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    // The other computer renamed the project; the sync service removed it here.
+    std::fs::rename(&path, dir.path().join("Novel, final.skrib")).unwrap();
+
+    here.retitle("Mine");
+    assert_eq!(
+        here.save("").outcome,
+        crate::disk_baseline::OUTCOME_MISSING_ON_DISK
+    );
+    assert!(!path.exists());
+    assert_eq!(
+        here.save(crate::disk_baseline::REPLACE_NOTHING).outcome,
+        crate::disk_baseline::OUTCOME_SAVED
+    );
+    assert_eq!(here.title_on_disk(), "Mine");
+}
+
+#[test]
+fn a_new_project_replaces_only_the_file_the_writer_agreed_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let there = Computer::create(&path);
+
+    // New Work over that file: the dialog asked, the writer agreed.
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    new_work(
+        &db,
+        &hub,
+        path.to_str().unwrap(),
+        false,
+        NewWorkTemplate::Novel,
+    );
+    let here = Computer {
+        db,
+        hub,
+        path: path.to_str().unwrap().to_string(),
+    };
+
+    // But before the first save lands, another version arrives.
+    there.retitle("Arrived after the writer agreed");
+    there.save("");
+
+    assert_eq!(
+        here.save("").outcome,
+        crate::disk_baseline::OUTCOME_CHANGED_ON_DISK
+    );
+    assert_eq!(here.title_on_disk(), "Arrived after the writer agreed");
+}
+
+#[test]
+fn save_as_moves_the_baseline_to_the_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Computer::create(&dir.path().join("Novel.skrib"));
+    let copy = dir.path().join("Copy.skrib");
+    SaveAsUseCase::new(
+        Box::new(SaveAsUnitOfWorkFactory::new(&here.db, &here.hub)),
+        &SaveAsDto {
+            media_root: String::new(),
+            work_id: live_work_id(&here.db),
+            file_name: copy.to_str().unwrap().to_string(),
+            as_folder: false,
+            replace: String::new(),
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect("save_as");
+
+    // The copy is known: something else changing it is caught.
+    let work = common::open_work::OpenWork::of(&here.db, live_work_id(&here.db));
+    assert!(crate::disk_baseline::check(work, &copy, "").is_ok());
+    std::fs::write(&copy, b"changed by something else").unwrap();
+    assert_eq!(
+        crate::disk_baseline::check(work, &copy, "").map_err(|r| r.refusal),
+        Err(crate::disk_baseline::Refusal::ChangedOnDisk)
+    );
+}
+
+#[test]
+fn closing_a_project_forgets_what_it_expected() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let id = live_work_id(&here.db);
+    let work = common::open_work::OpenWork::of(&here.db, id);
+    assert!(crate::disk_baseline::get(work, &path).is_some());
+    work_management_controller::close_work(&here.db, &here.hub, &CloseWorkDto { work_id: id })
+        .expect("close_work");
+    assert_eq!(crate::disk_baseline::get(work, &path), None);
+}
+
+/// Two saves into one path from two threads never interleave: each sees either
+/// the file before the other's write or after it, and the loser is told.
+#[test]
+fn two_saves_racing_on_one_path_never_both_replace_the_same_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let a = Computer::create(&path);
+    let b = Computer::open(&path);
+    a.retitle("A");
+    b.retitle("B");
+    let (ra, rb) = std::thread::scope(|s| {
+        let ta = s.spawn(|| a.save(""));
+        let tb = s.spawn(|| b.save(""));
+        (ta.join().unwrap(), tb.join().unwrap())
+    });
+    let saved = [&ra, &rb]
+        .iter()
+        .filter(|r| r.outcome == crate::disk_baseline::OUTCOME_SAVED)
+        .count();
+    assert_eq!(saved, 1, "{ra:?} {rb:?}");
+    let winner = if ra.outcome == crate::disk_baseline::OUTCOME_SAVED {
+        "A"
+    } else {
+        "B"
+    };
+    assert_eq!(a.title_on_disk(), winner);
+}
+
+/// A rescue copy is a save to another path. It must not become what the session
+/// thinks the project is: the next real save would then be unchecked.
+#[test]
+fn saving_a_copy_elsewhere_leaves_the_projects_baseline_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let there = Computer::open(&path);
+    there.retitle("Theirs");
+    there.save("");
+
+    here.retitle("Mine");
+    let rescue = dir.path().join("rescue").join("Novel (rescued).skrib");
+    let result = SaveWorkUseCase::new(
+        Box::new(SaveWorkUnitOfWorkFactory::new(&here.db, &here.hub)),
+        &SaveWorkDto {
+            media_root: String::new(),
+            work_id: live_work_id(&here.db),
+            file_name: rescue.to_str().unwrap().to_string(),
+            replace: String::new(),
+            without_history: false,
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect("the rescue copy is written");
+    assert_eq!(result.outcome, crate::disk_baseline::OUTCOME_SAVED);
+    assert_eq!(
+        skrib::read_bundle(rescue.to_str().unwrap())
+            .unwrap()
+            .manifest
+            .work
+            .title,
+        "Mine"
+    );
+    // The project itself is still held.
+    assert_eq!(
+        here.save("").outcome,
+        crate::disk_baseline::OUTCOME_CHANGED_ON_DISK
+    );
+    assert_eq!(here.title_on_disk(), "Theirs");
+}
+
+// ── What a review of the check found: each a way it could be gone around ─────
+
+impl Computer {
+    fn work(&self) -> common::open_work::OpenWork {
+        common::open_work::OpenWork::of(&self.db, live_work_id(&self.db))
+    }
+
+    /// Save to `path`, named explicitly: a copy elsewhere, as a rescue copy is.
+    fn save_to(&self, path: &std::path::Path, replace: &str) -> crate::SaveResultDto {
+        SaveWorkUseCase::new(
+            Box::new(SaveWorkUnitOfWorkFactory::new(&self.db, &self.hub)),
+            &SaveWorkDto {
+                media_root: String::new(),
+                work_id: live_work_id(&self.db),
+                file_name: path.to_str().unwrap().to_string(),
+                replace: replace.to_string(),
+                without_history: false,
+            },
+        )
+        .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+        .expect("the save completes, whatever its outcome")
+    }
+
+    fn save_as(
+        &self,
+        path: &std::path::Path,
+        replace: &str,
+    ) -> anyhow::Result<crate::SaveAsResultDto> {
+        SaveAsUseCase::new(
+            Box::new(SaveAsUnitOfWorkFactory::new(&self.db, &self.hub)),
+            &SaveAsDto {
+                media_root: String::new(),
+                work_id: live_work_id(&self.db),
+                file_name: path.to_str().unwrap().to_string(),
+                as_folder: false,
+                replace: replace.to_string(),
+            },
+        )
+        .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    }
+}
+
+fn digest_of(path: &std::path::Path) -> String {
+    match skrib::disk_state::probe(path).unwrap() {
+        skrib::disk_state::DiskState::File { digest, .. } => digest,
+        other => panic!("not a file: {other:?}"),
+    }
+}
+
+/// A copy of an open project's text written elsewhere only ever creates a file:
+/// two rescue copies given one name must not become one file holding the second.
+#[test]
+fn a_copy_elsewhere_never_lands_on_a_file_that_is_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Computer::create(&dir.path().join("Novel.skrib"));
+    let copy = dir.path().join("Novel (rescued).skrib");
+    here.retitle("First");
+    assert_eq!(
+        here.save_to(&copy, "").outcome,
+        crate::disk_baseline::OUTCOME_SAVED
+    );
+    let first = bytes_of(copy.to_str().unwrap());
+
+    here.retitle("Second");
+    let again = here.save_to(&copy, "");
+    assert_eq!(again.outcome, crate::disk_baseline::OUTCOME_CHANGED_ON_DISK);
+    assert_eq!(bytes_of(copy.to_str().unwrap()), first);
+
+    // Named, it may be replaced: that is a decision, not an accident.
+    assert_eq!(
+        here.save_to(&copy, &digest_of(&copy)).outcome,
+        crate::disk_baseline::OUTCOME_SAVED
+    );
+}
+
+/// The project's own save is checked against the session's baseline however its
+/// path is spelt: a path that resolves another way today (a link, a network
+/// folder that stopped answering) must not make the save an unchecked one.
+#[test]
+fn a_save_into_the_project_s_own_path_is_checked_however_the_path_is_spelt() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let elsewhere = dir.path().join("another spelling").join("Novel.skrib");
+
+    let own = crate::disk_baseline::expectation(here.work(), &elsewhere, true);
+    assert!(
+        matches!(own, Some(crate::disk_baseline::Expect::File(ref d)) if !d.is_empty()),
+        "{own:?}"
+    );
+    // Not known to be its own, the same path is somewhere else: a place where a
+    // write creates and never replaces.
+    assert_eq!(
+        crate::disk_baseline::expectation(here.work(), &elsewhere, false),
+        Some(crate::disk_baseline::Expect::Nothing)
+    );
+}
+
+/// The three steps a save and a close interleave by, taken one at a time (the
+/// interleaving itself is not staged here): a close forgets the baseline; the
+/// expectation a save captured before that still refuses a changed file; and
+/// recording the save's own write afterwards brings no baseline back for a
+/// project nobody holds.
+#[test]
+fn a_baseline_forgotten_by_a_close_is_neither_reopened_nor_brought_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let here = Computer::create(&path);
+    let work = here.work();
+    let expect = crate::disk_baseline::expectation(work, &path, true).unwrap();
+
+    crate::disk_baseline::forget(work);
+    std::fs::write(&path, b"another computer's version").unwrap();
+
+    assert_eq!(
+        crate::disk_baseline::check_against(&expect, &path, "").map_err(|r| r.refusal),
+        Err(crate::disk_baseline::Refusal::ChangedOnDisk)
+    );
+    crate::disk_baseline::moved(work, &path, crate::disk_baseline::Expect::Nothing);
+    assert_eq!(crate::disk_baseline::get(work, &path), None);
+}
+
+/// Save As replaces a file only when it is the one the writer agreed to replace.
+#[test]
+fn save_as_replaces_only_the_file_the_writer_agreed_to_replace() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Computer::create(&dir.path().join("Novel.skrib"));
+    let target = dir.path().join("Other.skrib");
+    std::fs::write(&target, b"someone's file").unwrap();
+
+    // Nothing was said about a file being there.
+    let refused = here.save_as(&target, "").unwrap_err().to_string();
+    assert!(
+        refused.contains(crate::use_cases::save_as_uc::SAVE_AS_REFUSED_TAG),
+        "{refused}"
+    );
+    assert_eq!(bytes_of(target.to_str().unwrap()), b"someone's file");
+
+    // The writer agreed to replace a file; another one arrived since.
+    let agreed = digest_of(&target);
+    std::fs::write(&target, b"a file that arrived after the dialog").unwrap();
+    assert!(here.save_as(&target, &agreed).is_err());
+    assert_eq!(
+        bytes_of(target.to_str().unwrap()),
+        b"a file that arrived after the dialog"
+    );
+
+    // The very file the writer agreed to replace.
+    here.retitle("Copied");
+    here.save_as(&target, &digest_of(&target)).expect("save_as");
+    assert_eq!(
+        skrib::read_bundle(target.to_str().unwrap())
+            .unwrap()
+            .manifest
+            .work
+            .title,
+        "Copied"
+    );
+}
+
+/// A version history that is there and cannot be read stops the save, so the
+/// project is not written back without its past; the writer may then save
+/// without it, after what is unreadable has been kept.
+#[test]
+fn a_save_does_not_silently_drop_a_history_it_cannot_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Novel");
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    new_work(
+        &db,
+        &hub,
+        root.to_str().unwrap(),
+        true,
+        NewWorkTemplate::Novel,
+    );
+    let here = Computer {
+        db,
+        hub,
+        path: root.to_str().unwrap().to_string(),
+    };
+    assert_eq!(here.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+    here.retitle("Second");
+    assert_eq!(here.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+    let index = root.join(skrib::history::HISTORY_INDEX);
+    assert!(index.is_file(), "the project has a history to lose");
+    std::fs::write(&index, b"{ not ron").unwrap();
+
+    // Damaged under an open session, it is first of all a folder that changed.
+    here.retitle("Third");
+    assert_eq!(
+        here.save("").outcome,
+        crate::disk_baseline::OUTCOME_CHANGED_ON_DISK
+    );
+    assert_eq!(here.title_on_disk(), "Second", "nothing was written");
+    assert_eq!(
+        crate::disk_baseline::folder_reasons_now(&root)
+            .as_deref()
+            .map(|r| r.contains("differs_from_seal")),
+        Some(true),
+        "and a folder that is not as its seal says"
+    );
+    // Opened as it is, the damaged history is what the session knows to be
+    // there, and what stops its saves is that it cannot be read.
+    // It no longer matches its seal either, so it would open for reading: the
+    // writer says to take this folder as it is.
+    crate::disk_baseline::decide_folder(&root, crate::disk_baseline::FolderDecision::Trust);
+    let here = Computer::open(&root);
+    here.retitle("Third");
+    let stopped = here.save("");
+    assert_eq!(
+        stopped.outcome,
+        crate::disk_baseline::OUTCOME_HISTORY_UNREADABLE
+    );
+    assert_eq!(std::fs::read(&index).unwrap(), b"{ not ron");
+    assert_eq!(here.title_on_disk(), "Second", "nothing was written");
+
+    // What is unreadable is kept first.
+    let aside = crate::disk_baseline::set_history_aside(&root, &dir.path().join("set-aside"))
+        .expect("set aside");
+    assert_eq!(aside.replaces, None);
+    assert_eq!(
+        std::fs::read(aside.path.join("index.ron")).unwrap(),
+        b"{ not ron"
+    );
+
+    let saved = SaveWorkUseCase::new(
+        Box::new(SaveWorkUnitOfWorkFactory::new(&here.db, &here.hub)),
+        &SaveWorkDto {
+            media_root: String::new(),
+            work_id: live_work_id(&here.db),
+            file_name: String::new(),
+            replace: String::new(),
+            without_history: true,
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .unwrap();
+    assert_eq!(saved.outcome, crate::disk_baseline::OUTCOME_SAVED);
+    assert_eq!(here.title_on_disk(), "Third");
+    assert!(skrib::history::try_load(&here.path).is_ok());
+}
+
+/// The single-file half of the same answer: the whole file is kept, and the save
+/// that follows may replace exactly it.
+#[test]
+fn a_single_file_s_unreadable_history_is_kept_as_the_whole_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    let _here = Computer::create(&path);
+    let aside =
+        crate::disk_baseline::set_history_aside(&path, &dir.path().join("set-aside")).unwrap();
+    assert_eq!(aside.replaces, Some(digest_of(&path)));
+    assert_eq!(
+        std::fs::read(&aside.path).unwrap(),
+        std::fs::read(&path).unwrap()
     );
 }

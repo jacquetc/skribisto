@@ -1,0 +1,113 @@
+Pode guardar um projeto numa pasta que um serviço de sincronização copia entre dois computadores,
+como o Nextcloud, o Dropbox ou o Syncthing. O Skribisto não copia nada entre computadores. O que
+faz é garantir que uma versão que nunca viu não é substituída, e avisá-lo quando existem duas
+versões.
+
+## O hábito que evita problemas
+
+- Feche o projeto num computador antes de o abrir no outro.
+- Deixe o serviço de sincronização terminar antes de abrir o projeto e antes de desligar.
+
+Tudo o que se segue é para os dias em que isso não aconteceu.
+
+## Um ficheiro é mais seguro do que uma pasta
+
+Um projeto é guardado num único ficheiro ou numa pasta com muitos ficheiros. Numa pasta
+sincronizada, o ficheiro único é a melhor escolha: o serviço de sincronização transporta-o inteiro,
+por isso o outro computador tem a versão antiga ou a nova, nunca metade de cada.
+
+Um projeto guardado como pasta chega ficheiro a ficheiro, e pode ser encontrado a meio do caminho.
+O Skribisto também lida com isso (veja *Um projeto guardado como pasta* mais abaixo), mas há mais
+coisas que podem correr mal.
+
+Para passar um projeto a ficheiro único, escolha *Projeto ▸ Guardar como ficheiro único…*.
+
+## Quando o projeto está aberto no outro computador
+
+Enquanto um projeto está aberto, um pequeno ficheiro ao lado dele di-lo. Se abrir o mesmo projeto
+num segundo computador, aparece um aviso no topo da janela: *Também aberta em* seguido do nome do
+outro computador.
+
+Se guardar nos dois computadores, ficam duas versões. Feche o projeto num deles antes de continuar
+a escrever.
+
+Se o aviso começar por *Ficou aberta em*, esse computador entrou em
+suspensão ou foi desligado sem fechar o projeto. Pode ignorar o aviso.
+
+O nome que os seus computadores mostram uns aos outros, e se dizem alguma coisa, está em
+*Definições ▸ Cópias de segurança e sincronização ▸ Sincronização*.
+
+## Quando o projeto mudou no disco
+
+Antes de cada gravação, o Skribisto verifica se o projeto no disco ainda é o que abriu ou guardou
+em último lugar. Se não for, chegou a versão de outro computador. Não se escreve nada, a gravação
+fica em pausa e um aviso permanece no topo da janela até responder. Para um projeto guardado
+num único ficheiro, as respostas são:
+
+- *Manter a minha versão* guarda o que tem aqui. A versão que estava no disco é primeiro copiada
+  para as suas cópias de segurança, por isso nada se perde.
+- *Usar a versão do disco* abre de novo o projeto tal como está no disco. O que escreveu aqui é
+  primeiro posto numa cópia de salvamento.
+- *Abrir a outra versão* abre a versão do disco numa janela própria, para poder ler as duas lado a
+  lado antes de decidir.
+- *Guardar a minha como cópia…* guarda o que tem aqui com outro nome e deixa o projeto no disco
+  como está.
+
+Enquanto a gravação está em pausa, o que escreve é guardado numa *cópia de salvamento* a cada
+poucos minutos. As cópias de salvamento e as versões postas de parte estão em
+*Projeto ▸ Cópias de segurança…*, cada uma assinalada com o que é.
+
+O Skribisto também olha para o projeto entre gravações, por isso o aviso costuma aparecer antes de
+ter escrito o que quer que seja. Para que o projeto seja aberto de novo automaticamente quando mudou
+no disco e não tem nada por guardar, ative *Recarregar uma obra que mudou no disco* em
+*Definições ▸ Cópias de segurança e sincronização ▸ Sincronização*.
+
+## Quando o serviço de sincronização manteve duas versões
+
+Quando dois computadores guardaram o mesmo projeto, a maioria dos serviços de sincronização
+mantém as duas e dá a uma delas um nome mais comprido, como
+*Novel (conflicted copy 2026-12-07).skrib*. O Skribisto encontra esse ficheiro ao lado do seu
+projeto e di-lo num aviso:
+
+- *Abrir* abre essa versão numa janela própria, para a ler ao lado da sua.
+- *Mover para as minhas cópias de segurança* tira-a da pasta sincronizada e guarda-a com as suas
+  cópias de segurança.
+- *Deixar como está* fecha o aviso. O ficheiro fica onde está.
+
+O Skribisto nunca junta duas versões. Para trazer texto de uma para a outra, abra as duas e copie o
+que precisar.
+
+## Quando o ficheiro está na nuvem e não neste computador
+
+Alguns serviços de sincronização mantêm o ficheiro online e mostram apenas o nome no seu computador
+até o abrir. O Skribisto não consegue verificar um ficheiro assim, por isso a gravação fica em
+pausa. Peça ao serviço de sincronização para manter a pasta do projeto disponível offline e depois
+escolha *Tentar de novo*.
+
+## Um projeto guardado como pasta
+
+Quando um projeto é uma pasta com muitos ficheiros, cada gravação termina por escrever uma lista do
+que a pasta deve conter. Uma pasta que não corresponde à sua lista não está completa: a gravação de
+outro computador ainda está a chegar, alguns ficheiros ainda estão na nuvem, ou o serviço de
+sincronização fez cópias de ficheiros que dois computadores escreveram.
+
+Uma pasta que não está completa abre *só para leitura*. O aviso no topo da janela diz porquê e
+nomeia os ficheiros. Nada do que escreve é guardado na pasta, e o que escreve fica numa cópia de
+salvamento.
+
+- Se um serviço de sincronização ainda está a trabalhar, espere. O aviso muda quando a pasta fica
+  completa, e *Abrir para escrita* abre então o projeto normalmente.
+- *Guardar a minha como um único ficheiro…* guarda o que está aberto aqui como um só ficheiro, noutro
+  sítio.
+- *Abrir para escrita tal como está* abre a pasta como a encontra. Use-o quando souber que não vão
+  chegar mais ficheiros, por exemplo depois de o outro computador ter avariado a meio de uma
+  gravação.
+- *Nunca verificar esta pasta* serve para uma pasta que mantém sob controlo de versões, que altera
+  os seus ficheiros de propósito. Para voltar a verificar essas pastas, use *Verificá-las de novo*
+  em *Definições ▸ Cópias de segurança e sincronização ▸ Sincronização*.
+
+Se ficheiros mudarem na pasta enquanto o projeto está aberto para escrita, a gravação fica em pausa
+como num ficheiro único. Uma pasta não tem uma versão única para substituir, por isso as respostas
+são *Guardar a minha como um único ficheiro…* e *Usar a versão do disco*.
+
+Veja também [Cópias de segurança e versões](:help-backups-and-versions).

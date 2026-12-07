@@ -4098,6 +4098,7 @@ help-topic-import-documents = Documenten importeren
 help-topic-import-projects = Een volledig project overzetten
 help-topic-import-scrivener = Overstappen van Scrivener
 help-topic-backups-and-versions = Reservekopieën en versies
+help-topic-two-computers = Op twee computers werken
 help-topic-report-translation-errors = Een vertaalfout melden
 
 command-palette-placeholder = Typ een opdracht
@@ -4608,3 +4609,112 @@ translation-report-text-copied = Melding gekopieerd
 translation-report-link-copied = Link gekopieerd
 translation-report-copy-failed = Het klembord heeft het niet aangenomen.
 translation-report-dev-catalogue = Deze versie houdt wijzigingen in { $locale } in de gaten, maar de zoekfunctie toont de catalogus waarmee ze is gebouwd.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Dit werk is op de schijf gewijzigd sinds u het hier opende
+disk-changed-description = Het opslaan is onderbroken zodat de andere versie niet wordt vervangen. Die komt misschien van een andere computer via een synchronisatiedienst. Uw wijzigingen worden intussen in een reddingskopie bewaard.
+disk-changed-keep-mine = Mijn versie behouden
+disk-changed-save-copy = De mijne als kopie opslaan…
+disk-changed-set-aside = De versie die op de schijf stond, wordt bewaard in { $path }
+disk-changed-set-aside-failed = De versie op de schijf kon niet apart worden gezet; er is dus niets vervangen: { $error }
+disk-missing-title = Het bestand van dit werk staat niet meer waar het stond
+disk-missing-description = Het is misschien verplaatst of hernoemd, hier of op een andere computer. Het opslaan is onderbroken tot u aangeeft waar uw versie heen moet.
+disk-missing-save-here = Hier opnieuw opslaan
+disk-not-downloaded-title = Het bestand van dit werk staat in de cloud, niet op deze computer
+disk-not-downloaded-description = Maak het offline beschikbaar in uw synchronisatiedienst en probeer het opnieuw. Het opslaan is intussen onderbroken.
+disk-unreadable-title = Het bestand van dit werk kan niet worden gelezen
+disk-unreadable-description = Het opslaan is onderbroken zodat er geen bestand wordt vervangen dat niemand kon controleren. Probeer het opnieuw of bewaar uw versie elders.
+disk-try-again = Opnieuw proberen
+save-rescue-failed = Uw wijzigingen konden niet worden veiliggesteld in { $folder }. Gebruik ‘Opslaan als’ om ze elders te bewaren.
+disk-history-title = De versiegeschiedenis van dit werk kan niet worden gelezen
+disk-history-description = Het opslaan is onderbroken, omdat het werk nu zou worden teruggeschreven zonder zijn eerdere versies. Probeer het opnieuw, of sla op zonder de geschiedenis: wat niet gelezen kan worden, wordt eerst naast uw reservekopieën bewaard.
+disk-history-save-without = Opslaan zonder de geschiedenis
+disk-history-set-aside = De onleesbare geschiedenis wordt bewaard in { $path }
+save-as-target-changed = Er is niets opgeslagen: het bestand { $path } is gewijzigd nadat u het koos. Gebruik ‘Opslaan als’ opnieuw.
+save-as-folder-holds-files = Er is niets opgeslagen: de map { $path } bevat al bestanden. Een werk in een map wordt opgeslagen in een nieuwe of een lege map.
+backups-row-set-aside = Apart gezette versie · { $detail }
+backups-row-rescue = Reddingskopie van niet-opgeslagen wijzigingen · { $detail }
+backup-choice-heading-set-aside = U hebt een apart gezette versie geopend
+backup-choice-subtitle-set-aside = Die stond op { $date } op de schijf in plaats van uw werk, toen u uw eigen versie behield.
+backup-choice-heading-rescue = U hebt een reddingskopie geopend
+backup-choice-subtitle-rescue = Ze bevat uw wijzigingen zoals ze waren op { $date }, toen ze niet in het werk konden worden opgeslagen.
+backup-banner-title-set-aside = Apart gezette versie: wijzigingen kunnen hier niet worden opgeslagen
+backup-banner-title-rescue = Reddingskopie: wijzigingen kunnen hier niet worden opgeslagen
+backup-banner-description-kept = Gebruik Opslaan als om ze als een eigen bestand te bewaren, of Herstellen om het werk te vervangen door deze kopie.
+backup-restore-target-changed = Er is niets hersteld: het werk is op de schijf gewijzigd terwijl het herstel werd voorbereid. Open het opnieuw om te zien wat er nu staat.
+disk-changed-use-disk = De versie op de schijf gebruiken
+disk-changed-compare = De andere versie openen
+disk-rescue-failed-description = Uw wijzigingen konden niet worden veiliggesteld in { $folder }, dus ze staan alleen in dit venster. Sla ze nu op als kopie.
+disk-reopen-other-windows = Dit werk is geopend in andere vensters. Sluit die en kies dan opnieuw.
+disk-reopen-flush-failed = Een deel van uw tekst kon niet worden overgedragen, dus er is niets gesloten. Uw versie blijft hier geopend.
+disk-reopen-unopenable = De versie op de schijf kan niet worden geopend, dus de uwe blijft hier geopend: { $error }
+rescue-notice-title = Wijzigingen die hier op { $date } zijn gemaakt, zijn niet in dit werk opgeslagen
+rescue-notice-body = Het werk was op de schijf gewijzigd, dus de wijzigingen zijn in een reddingskopie bewaard in plaats van het te vervangen. De lijst met reservekopieën toont ze ook.
+rescue-notice-open = De reddingskopie openen
+statusbar-save-paused = Het opslaan is onderbroken: dit werk is op de schijf gewijzigd. De melding bovenin het venster heeft de antwoorden
+disk-reopen-save-running = Het opslaan van dit werk is nog bezig. Kies opnieuw als het klaar is.
+
+# Een werk dat als map wordt bewaard (veel bestanden, die een synchronisatiedienst één voor één overbrengt).
+# { $differ } en { $total } zijn aantallen bestanden; { $names } noemt enkele bestandspaden.
+disk-folder-changed-title = Bestanden van dit werk zijn op de schijf gewijzigd sinds u het hier opende
+disk-folder-changed-description = Bestanden die niet meer dezelfde zijn als die deze sessie las of schreef: { $differ } van { $total } ({ $names }).
+disk-folder-partly-written = Het laatste opslaan is halverwege gestopt, dus de map bevat nu een mengeling van beide versies.
+disk-folder-sync-marks = Een synchronisatiedienst heeft eigen kopieën in de map achtergelaten, wat betekent dat twee computers erin hebben geschreven.
+disk-folder-changed-closing = Het opslaan is onderbroken zodat er niets wordt vervangen. Uw wijzigingen worden intussen in een reddingskopie bewaard. Sla uw versie op als één bestand om alles te behouden.
+disk-folder-save-single = De mijne als één bestand opslaan…
+disk-folder-not-downloaded-description = Bestanden van dit werk die in de cloud staan, niet op deze computer: { $count }. Maak de map offline beschikbaar in uw synchronisatiedienst en probeer het opnieuw. Het opslaan is intussen onderbroken.
+# Een werk dat als map wordt bewaard en bij het openen niet compleet was: het is geopend om te lezen.
+# Elke reden “folder-reading-…” is één volledige zin; er kunnen er meerdere op elkaar volgen.
+folder-reading-title = Dit werk is geopend om te lezen: de map was niet compleet
+folder-reading-title-whole = De map van dit werk is weer compleet
+folder-reading-not-downloaded = Bestanden die in de cloud staan, niet op deze computer: { $count }.
+folder-reading-saving-elsewhere = “{ $name }” was dit werk aan het opslaan en die opslag is niet compleet aangekomen.
+folder-reading-saving-elsewhere-unnamed = Een andere computer was dit werk aan het opslaan en die opslag is niet compleet aangekomen.
+folder-reading-differs = Bestanden die niet die van het laatste opslaan zijn: { $differ } van { $total } ({ $names }).
+folder-reading-unnamed = Bestanden in de map die het werk niet noemt: { $count } ({ $names }).
+folder-reading-sync-marks = Kopieën die een synchronisatiedienst maakte van bestanden die twee computers schreven: { $count } ({ $names }).
+folder-reading-interrupted-here = Het laatste opslaan vanaf deze computer is niet voltooid.
+folder-reading-unreadable = Een aantal bestanden kon niet worden gelezen.
+folder-reading-closing = Intussen wordt er niets in de map opgeslagen en wat u typt, wordt in een reddingskopie bewaard. Is een synchronisatiedienst nog bezig, laat die dan afmaken: deze melding verandert zodra de map compleet is.
+folder-reading-closing-whole = Open het opnieuw om erin te schrijven.
+folder-reading-open-for-writing = Openen om te schrijven
+folder-reading-open-as-it-is = Openen om te schrijven zoals het is
+folder-reading-trust = Deze map nooit controleren
+folder-reading-trust-hint = Voor een werk dat u onder versiebeheer houdt en dat zijn bestanden bewust wijzigt. Deze map wordt dan altijd geopend om te schrijven. Instellingen, onder Synchronisatie, maakt dit ongedaan.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Ook geopend op “{ $name }” sinds { $time }
+sync-open-elsewhere-title-undated = Ook geopend op “{ $name }”
+sync-open-elsewhere-description = Opslaan op beide computers levert twee versies van dit werk op. Sluit het op een van beide voordat u verder schrijft.
+sync-left-open-title = Is open gebleven op “{ $name }” (laatst gezien { $time })
+sync-left-open-title-undated = Is open gebleven op “{ $name }”
+sync-left-open-description = Als die computer uit staat of het werk daar gesloten is, kunt u dit negeren.
+# { $name } is a file name.
+sync-sibling-title = Een synchronisatiedienst heeft nog een versie van dit werk bewaard: “{ $name }”
+sync-sibling-description = Twee computers hebben dit werk opgeslagen en beide versies zijn bewaard. Open de andere om die naast deze te lezen, of verplaats die naar uw reservekopieën.
+sync-sibling-description-own = Twee computers hebben dit werk opgeslagen en beide versies zijn bewaard. Deze bevat wat op deze computer is opgeslagen. Open die om hem naast het werk te lezen, of verplaats die naar uw reservekopieën.
+sync-sibling-open = Openen
+sync-sibling-move = Naar mijn reservekopieën verplaatsen
+sync-sibling-leave = Laten staan
+sync-sibling-moved = De andere versie staat nu in uw reservekopieën: { $path }
+sync-sibling-failed = De andere versie kon niet worden gekopieerd en is daarom blijven staan waar hij staat: { $error }
+sync-renamed-title = Dit werk is mogelijk hernoemd naar “{ $name }”
+sync-renamed-description = Een bestand met hetzelfde werk staat in dezelfde map.
+sync-renamed-open = Dat bestand openen
+sync-caught-up = Dit werk is op de schijf gewijzigd en opnieuw geladen.
+settings-page-sync = Synchronisatie
+settings-desc-sync = Wat er gebeurt als een werk staat in een map die u tussen uw computers deelt.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, cloud, wolk, twee computers, conflict, conflictkopie, elders geopend, synchronisatie, synchroniseren, delen
+settings-group-sync = Op twee computers werken
+settings-sync-announce = Mijn andere computers laten weten dat een werk hier geopend is
+settings-sync-announce-hint = Zolang een werk geopend is, meldt een klein bestand ernaast dat. Een andere computer die hetzelfde werk via een synchronisatiedienst opent, toont een melding. Het bestand wordt verwijderd als u het werk sluit.
+settings-sync-device-label = Naam van deze computer
+settings-sync-device-label-hint = De naam die uw andere computers in die melding tonen. Laat leeg om de eigen naam van de computer te gebruiken.
+settings-sync-catch-up = Een werk dat op de schijf is gewijzigd opnieuw laden
+settings-sync-catch-up-hint = Als het geopende werk op de schijf is gewijzigd en hier niets onopgeslagen is, wordt het zonder vragen opnieuw geopend. Hebt u niet-opgeslagen wijzigingen, dan wordt het u altijd gevraagd.
+settings-sync-hint = Wat u hier ook kiest, een keer opslaan vervangt nooit een werk dat op de schijf is gewijzigd: het opslaan wordt onderbroken en het wordt u gevraagd.
+settings-sync-trusted = Mappen die nooit gecontroleerd worden
+settings-sync-trusted-hint = Werken in een map die u hebt gekozen om te openen om te schrijven, in welke staat ze ook zijn.
+settings-sync-trusted-clear = Opnieuw controleren

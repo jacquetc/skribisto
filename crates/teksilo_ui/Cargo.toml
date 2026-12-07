@@ -205,6 +205,9 @@ export_management = { workspace = true }
 # bump would silently orphan every one of them. Already in the tree via
 # `skrib_format` (the `.skrib` content fingerprint), so this costs nothing.
 blake3 = "1"
+# The computer's network name, for the presence file an open project leaves
+# beside itself (`sync::device`).
+gethostname = "1"
 # Re-encoding an optimised image: PNG is lossless, so optimising twice cannot
 # degrade a picture the way repeated JPEG re-encoding would.
 png = "0.18"

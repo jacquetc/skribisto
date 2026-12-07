@@ -517,6 +517,7 @@ pub(super) fn build(
             Pane::Autosave,
             Box::new(panes::autosave::autosave_pane(&crumbs, vm)),
         ),
+        (Pane::Sync, Box::new(panes::sync::sync_pane(&crumbs, vm))),
         (Pane::ExportFormats, export_styles_pane),
         (Pane::Paratext, paratext_pane),
         (

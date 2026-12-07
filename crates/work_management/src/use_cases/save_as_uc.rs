@@ -229,6 +229,18 @@ impl LongOperation for SaveAsUseCase {
     }
 }
 
+/// The tag a Save As refusal starts with when the place it was told to write holds a
+/// file that is not the one the writer agreed to replace. The path follows. The UI
+/// words it.
+pub const SAVE_AS_REFUSED_TAG: &str = "save-as-target-changed:";
+
+/// How the error of a Save As into a folder that already holds files starts,
+/// followed by the folder. A folder project is saved into a new folder or an
+/// empty one, never among files that are there, the same project's from another
+/// day included: a folder is not replaced as a whole, so what the copy does not
+/// name would stay or go file by file, and the result would be neither project.
+pub const SAVE_AS_FOLDER_HOLDS_TAG: &str = "save-as-folder-holds-files:";
+
 fn run_save_as(
     uow: &dyn SaveAsUnitOfWorkTrait,
     dto: &SaveAsDto,
@@ -282,16 +294,94 @@ fn run_save_as(
     let history = work_io::HistoryAction::Carry {
         source: source.clone(),
     };
-    let output = work_io::serialize_and_write(
+    // One write at a time into the destination, like a save. A Save As onto the
+    // project's own path is checked like a save too; anywhere else the writer has
+    // just picked the place, and nothing is known of it to compare with.
+    let work = uow.open_work(work_id);
+    let path = std::path::Path::new(&target).to_path_buf();
+    let lock = crate::disk_baseline::lock(&path);
+    let _writing = crate::disk_baseline::guard(&lock);
+    // A single file is replaced only when it is the one the writer agreed to
+    // replace: the project's own as this session knows it, or, anywhere else, the
+    // file whose digest the caller took when the writer picked the place (`replace`,
+    // empty for a place that held nothing). The dialog was answered a while ago, and
+    // a sync service may have put another file there since.
+    let expect = match shape {
+        SkribShape::ZipFile => match crate::disk_baseline::get(work, &path) {
+            Some(own) => Some(own),
+            None if dto.replace.is_empty() => Some(crate::disk_baseline::Expect::Nothing),
+            None => Some(crate::disk_baseline::Expect::File(dto.replace.clone())),
+        },
+        // A folder is never written into unless it is the session's own (a
+        // save) or holds nothing: files of ours laid among another project's,
+        // or among the same project's from another day, are neither project.
+        SkribShape::ExplodedFolder => Some(
+            crate::disk_baseline::get(work, &path)
+                .filter(|own| own.folder().is_some())
+                .unwrap_or_else(|| crate::disk_baseline::Expect::Folder(std::sync::Arc::default())),
+        ),
+        _ => None,
+    };
+    let mut folder = match (&expect, shape) {
+        (Some(expect), SkribShape::ExplodedFolder) => {
+            Some(crate::disk_baseline::folder_terms(expect, &path, ""))
+        }
+        _ => None,
+    };
+    let look = || match &expect {
+        Some(expect) => crate::disk_baseline::check_against(expect, &path, ""),
+        None => Ok(()),
+    };
+    let refusal_tag = if shape == SkribShape::ExplodedFolder {
+        SAVE_AS_FOLDER_HOLDS_TAG
+    } else {
+        SAVE_AS_REFUSED_TAG
+    };
+    look().map_err(|_| anyhow!("{refusal_tag}{}", path.display()))?;
+    // The session's own folder, written into again: its baseline moves with
+    // the write, finished or not (see `save_work_uc`).
+    let own_folder = shape == SkribShape::ExplodedFolder
+        && crate::disk_baseline::get(work, &path).is_some_and(|own| own.folder().is_some());
+    let written = work_io::serialize_and_write(
         &g,
-        uow.open_work(work_id),
+        work,
         target,
         shape,
         tag,
         &dirs,
         history,
         crate::lifecycle::SaveKind::SaveAs,
-    )?;
+        &mut || look().map_err(anyhow::Error::new),
+        folder.as_mut(),
+    );
+    // A write into the session's own folder that stopped half way has changed
+    // some of its files. The baseline left on the folder as it was, they would
+    // be taken for another computer's by every later save, the ordinary Save
+    // included, with nothing in the session able to adopt them.
+    if written.is_err()
+        && own_folder
+        && let Some(terms) = folder.clone()
+    {
+        crate::disk_baseline::moved(work, &path, crate::disk_baseline::folder_after(terms));
+    }
+    let (output, written) =
+        written.map_err(
+            |e| match e.downcast_ref::<crate::disk_baseline::Refused>() {
+                Some(_) => anyhow!("{refusal_tag}{}", path.display()),
+                None => e,
+            },
+        )?;
+    // The window becomes the copy: from here on its saves are compared with what
+    // this write put there.
+    crate::disk_baseline::set(
+        work,
+        std::path::Path::new(&output),
+        match (written.digest, folder) {
+            (Some(digest), _) => crate::disk_baseline::Expect::File(digest),
+            (None, Some(terms)) => crate::disk_baseline::folder_after(terms),
+            (None, None) => crate::disk_baseline::Expect::File(String::new()),
+        },
+    );
     // The window becomes the copy once this lands (the UI records the new path), and
     // every later save reads the pictures and resources from the copy's directories.
     // Resolved from the written output, which exists now, so a folder is recognised.

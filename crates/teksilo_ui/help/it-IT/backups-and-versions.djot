@@ -34,6 +34,18 @@ Da quella finestra puoi scegliere:
 
 Solo *Ripristina* modifica il progetto effettivo. Prima crea un backup del progetto attuale, così puoi recuperarlo se necessario.
 
+### Copie di soccorso e versioni messe da parte
+
+L'elenco dei backup può contenere altri due tipi di copia. Entrambi vengono da un progetto che è
+cambiato sul disco mentre era aperto, di solito perché un servizio di sincronizzazione ha portato la
+versione di un altro computer (vedi [Lavorare su due computer](:help-two-computers)).
+
+- Una *copia di soccorso delle modifiche non salvate* contiene ciò che avevi scritto quando il
+  salvataggio è stato sospeso.
+- Una *versione messa da parte* è la versione che era sul disco quando hai scelto di tenere la tua.
+
+Si aprono come qualsiasi backup e puoi salvare l'una o l'altra come progetto a sé.
+
 ## Cronologia delle versioni
 
 La cronologia segue una scena, nota o sinossi alla volta. Proviene da due fonti, indicate in ogni voce:

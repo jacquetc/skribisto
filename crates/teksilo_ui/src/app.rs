@@ -20,6 +20,7 @@
 mod commands;
 mod project_shell;
 mod recreate_row;
+mod reopen_from_disk;
 mod restore_version;
 mod view_model_setup;
 mod window_role;
@@ -873,6 +874,13 @@ pub struct App {
     /// once in [`App::new`]); see that type for desk ownership, switch policy,
     /// and project-switch hook installation.
     role: WindowRole,
+    /// This window chose the version on disk and waits for the rescue copy that
+    /// keeps its own (`reopen_from_disk`). One cell for the window's life, so a
+    /// rebuild of the shell does not forget the answer.
+    reopen_parked: Rc<std::cell::Cell<reopen_from_disk::Parked>>,
+    /// What the writer answered about a folder open for reading, for the
+    /// reopen `reopen_parked` waits on.
+    reopen_answer: Rc<std::cell::RefCell<crate::save::FolderAnswer>>,
     /// Created once on first build (its column-width signal needs `ctx.settings()`).
     editors: Option<EditorsViewModel>,
     /// Stable id for the trailing Inspector dock (created once so a rebuild keeps
@@ -1025,6 +1033,8 @@ impl App {
             backup_mode,
             backup_context,
             role: WindowRole::from_action(&initial_action),
+            reopen_parked: Rc::default(),
+            reopen_answer: Rc::default(),
             initial_action: Some(initial_action),
             initial_loaded: false,
             editors: None,
@@ -1916,8 +1926,19 @@ impl Widget for App {
         // only ways the edits can be kept at all.
         save_as_vm.set_flush_hook(Rc::new({
             let editors = editors.clone();
-            move || {
-                editors.flush_all();
+            move || editors.flush_all()
+        }));
+        // Told whether that Save As held everything the editors had: a copy
+        // written without part of the text does not make this session's rescue
+        // copies redundant.
+        save_as_vm.set_moved_hook(Rc::new({
+            let save_state = session.save_state.clone();
+            move |flushed| {
+                if flushed {
+                    save_state.clear_held()
+                } else {
+                    save_state.clear_held_keeping_rescues()
+                }
             }
         }));
         restore_vm.set_flush_hook(Rc::new({
@@ -1947,7 +1968,7 @@ impl Widget for App {
         if self.role.installs_project_switch_hooks() {
             project_switch.set_save_hook(Rc::new({
                 let editors = editors.clone();
-                move || editors.request_save()
+                move || editors.request_save().covers()
             }));
             project_switch.set_new_work_form_hook(Rc::new({
                 let app_ctx = self.app_ctx.clone();
@@ -2344,6 +2365,43 @@ impl Widget for App {
                 save_state: save_state.clone(),
                 app_ctx: self.app_ctx.clone(),
                 work_title: session.single_work.title(),
+                reopen: reopen_from_disk::ReopenFromDisk {
+                    editors: editors.clone(),
+                    save_state: save_state.clone(),
+                    switch: project_switch.clone(),
+                    registry: self.registry.clone(),
+                    ids: ids.clone(),
+                    role: self.role,
+                    parked: self.reopen_parked.clone(),
+                    answer: self.reopen_answer.clone(),
+                    save_as: save_as_vm.clone(),
+                },
+            },
+        );
+
+        // ── Looking at the disk between two saves ────────────────────────────
+        wiring::sync_watch::install(
+            ctx,
+            &wiring::sync_watch::SyncWatchDeps {
+                watch: session.sync_watch.clone(),
+                save_state: save_state.clone(),
+                editors: editors.clone(),
+                ids: ids.clone(),
+                autosave: settings.autosave(),
+                announce: settings.sync_announce_presence(),
+                label: settings.sync_device_label(),
+                catch_up: settings.sync_catch_up_when_clean(),
+                reopen: reopen_from_disk::ReopenFromDisk {
+                    editors: editors.clone(),
+                    save_state: save_state.clone(),
+                    switch: project_switch.clone(),
+                    registry: self.registry.clone(),
+                    ids: ids.clone(),
+                    role: self.role,
+                    parked: self.reopen_parked.clone(),
+                    answer: self.reopen_answer.clone(),
+                    save_as: save_as_vm.clone(),
+                },
             },
         );
 
@@ -2551,36 +2609,44 @@ impl Widget for App {
                                 ctx.show_toast(toast);
                             });
                         }
-                        Some(claim) => match work_management_commands::load_work(
-                            &self.app_ctx,
-                            &LoadWorkDto {
-                                media_root: crate::media_paths::media_root_string(),
-                                file_name: path.clone(),
-                            },
-                        ) {
-                            Ok(_) => claim.keep(),
-                            Err(e) => {
-                                // The claim goes with the failed load.
-                                drop(claim);
-                                // A toast, not the `eprintln!` this used to be: an argv
-                                // launch is the one open path with no dialog behind it,
-                                // so a failure here left the writer looking at an empty
-                                // window with the explanation on a terminal nobody is
-                                // watching. `build` has only a `BuildContext`, which
-                                // cannot present anything, but `run_after_mount` hands
-                                // back a real `EventContext` once this window exists,
-                                // which is exactly what a toast needs. The enclosing
-                                // `initial_loaded` guard already makes this a genuine
-                                // one-shot, so the per-enqueue caveat on
-                                // `run_after_mount` (a rebuilding widget enqueuing
-                                // twice) cannot apply.
-                                let toast = crate::project::open_failure_toast(&path, &e);
-                                eprintln!("skribisto: could not open '{path}': {e:#}");
-                                ctx.run_after_mount(move |ctx| {
-                                    ctx.show_toast(toast);
-                                });
+                        Some(claim) => {
+                            // Said once the path is claimed: an open that does
+                            // not run is told nothing, and what was said is
+                            // taken back if the load did not use it.
+                            crate::sync::trusted::before_load(&path);
+                            let loaded = work_management_commands::load_work(
+                                &self.app_ctx,
+                                &LoadWorkDto {
+                                    media_root: crate::media_paths::media_root_string(),
+                                    file_name: path.clone(),
+                                },
+                            );
+                            crate::sync::trusted::after_load(&path);
+                            match loaded {
+                                Ok(_) => claim.keep(),
+                                Err(e) => {
+                                    // The claim goes with the failed load.
+                                    drop(claim);
+                                    // A toast, not the `eprintln!` this used to be: an argv
+                                    // launch is the one open path with no dialog behind it,
+                                    // so a failure here left the writer looking at an empty
+                                    // window with the explanation on a terminal nobody is
+                                    // watching. `build` has only a `BuildContext`, which
+                                    // cannot present anything, but `run_after_mount` hands
+                                    // back a real `EventContext` once this window exists,
+                                    // which is exactly what a toast needs. The enclosing
+                                    // `initial_loaded` guard already makes this a genuine
+                                    // one-shot, so the per-enqueue caveat on
+                                    // `run_after_mount` (a rebuilding widget enqueuing
+                                    // twice) cannot apply.
+                                    let toast = crate::project::open_failure_toast(&path, &e);
+                                    eprintln!("skribisto: could not open '{path}': {e:#}");
+                                    ctx.run_after_mount(move |ctx| {
+                                        ctx.show_toast(toast);
+                                    });
+                                }
                             }
-                        },
+                        }
                     }
                 }
                 Some(PendingAction::New {

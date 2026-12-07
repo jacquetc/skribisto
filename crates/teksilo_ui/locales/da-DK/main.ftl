@@ -4499,6 +4499,7 @@ help-topic-import-documents = Import af dokumenter
 help-topic-import-projects = Overfør et helt projekt
 help-topic-import-scrivener = Skift fra Scrivener
 help-topic-backups-and-versions = Sikkerhedskopier og versioner
+help-topic-two-computers = Arbejde på to computere
 help-topic-report-translation-errors = Rapportér en oversættelsesfejl
 
 command-palette-placeholder = Skriv en kommando
@@ -5070,3 +5071,112 @@ translation-report-text-copied = Rapport kopieret
 translation-report-link-copied = Link kopieret
 translation-report-copy-failed = Udklipsholderen tog ikke imod den.
 translation-report-dev-catalogue = Denne version holder øje med ændringer i { $locale }, men søgningen viser det katalog, den blev bygget med.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Dette værk er ændret på disken, siden du åbnede det her
+disk-changed-description = Gemningen er sat på pause, så den anden version ikke bliver erstattet. Den kan komme fra en anden computer gennem en synkroniseringstjeneste. Imens opbevares dine ændringer i en redningskopi.
+disk-changed-keep-mine = Behold min version
+disk-changed-save-copy = Gem min som en kopi…
+disk-changed-set-aside = Den version, der lå på disken, opbevares i { $path }
+disk-changed-set-aside-failed = Versionen på disken kunne ikke lægges til side, så intet blev erstattet: { $error }
+disk-missing-title = Værkets fil ligger ikke længere, hvor den lå
+disk-missing-description = Den er måske flyttet eller omdøbt, her eller på en anden computer. Gemningen er sat på pause, indtil du siger, hvor din version skal hen.
+disk-missing-save-here = Gem den her igen
+disk-not-downloaded-title = Værkets fil ligger i skyen, ikke på denne computer
+disk-not-downloaded-description = Gør den tilgængelig offline i din synkroniseringstjeneste, og prøv igen. Gemningen er sat på pause imens.
+disk-unreadable-title = Værkets fil kan ikke læses
+disk-unreadable-description = Gemningen er sat på pause, så en fil, ingen har kunnet kontrollere, ikke bliver erstattet. Prøv igen, eller opbevar din version et andet sted.
+disk-try-again = Prøv igen
+save-rescue-failed = Dine ændringer kunne ikke bringes i sikkerhed i { $folder }. Brug »Gem som« til at opbevare dem et andet sted.
+disk-history-title = Dette værks versionshistorik kan ikke læses
+disk-history-description = Gemningen er sat på pause, fordi en gemning nu ville skrive værket tilbage uden dets tidligere versioner. Prøv igen, eller gem uden dem: det, der ikke kan læses, opbevares først ved siden af dine sikkerhedskopier.
+disk-history-save-without = Gem uden historikken
+disk-history-set-aside = Den ulæselige historik er opbevaret i { $path }
+save-as-target-changed = Der blev ikke gemt noget: filen { $path } er ændret, efter at du valgte den. Brug »Gem som« igen.
+save-as-folder-holds-files = Der blev ikke gemt noget: mappen { $path } indeholder allerede filer. Et værk i en mappe gemmes i en ny eller tom mappe.
+backups-row-set-aside = Version lagt til side · { $detail }
+backups-row-rescue = Redningskopi af ugemte ændringer · { $detail }
+backup-choice-heading-set-aside = Du har åbnet en version, der blev lagt til side
+backup-choice-subtitle-set-aside = Den lå på disken i stedet for dit værk den { $date }, da du beholdt din egen version.
+backup-choice-heading-rescue = Du har åbnet en redningskopi
+backup-choice-subtitle-rescue = Den indeholder dine ændringer, som de var den { $date }, da de ikke kunne gemmes i værket.
+backup-banner-title-set-aside = Version lagt til side: ændringer kan ikke gemmes her
+backup-banner-title-rescue = Redningskopi: ændringer kan ikke gemmes her
+backup-banner-description-kept = Brug Gem som for at beholde den som en fil for sig, eller Gendan for at erstatte værket med denne kopi.
+backup-restore-target-changed = Intet blev gendannet: værket ændrede sig på disken, mens gendannelsen blev forberedt. Åbn det igen for at se, hvad der er der nu.
+disk-changed-use-disk = Brug versionen på disken
+disk-changed-compare = Åbn den anden version
+disk-rescue-failed-description = Dine ændringer kunne ikke bringes i sikkerhed i { $folder }, så de findes kun i dette vindue. Gem dem som en kopi nu.
+disk-reopen-other-windows = Dette værk er åbent i andre vinduer. Luk dem, og vælg så igen.
+disk-reopen-flush-failed = Noget af din tekst kunne ikke afleveres, så intet blev lukket. Din version er stadig åben her.
+disk-reopen-unopenable = Versionen på disken kan ikke åbnes, så din forbliver åben her: { $error }
+rescue-notice-title = Ændringer lavet her den { $date } blev ikke gemt i dette værk
+rescue-notice-body = Værket var ændret på disken, så de blev opbevaret i en redningskopi i stedet for at erstatte det. Listen over sikkerhedskopier viser den også.
+rescue-notice-open = Åbn redningskopien
+statusbar-save-paused = Gemningen er sat på pause: dette værk er ændret på disken. Beskeden øverst i vinduet har svarene
+disk-reopen-save-running = En gemning af dette værk kører stadig. Vælg igen, når den er færdig.
+
+# Et værk, der opbevares som en mappe (mange filer, som en synkroniseringstjeneste bærer over én ad gangen).
+# { $differ } og { $total } er antal filer; { $names } nævner nogle filstier.
+disk-folder-changed-title = Filer i dette værk er ændret på disken, siden du åbnede det her
+disk-folder-changed-description = Filer, der ikke længere er dem, som denne session læste eller skrev: { $differ } af { $total } ({ $names }).
+disk-folder-partly-written = Den sidste gemning stoppede halvvejs, så mappen indeholder nu en blanding af begge versioner.
+disk-folder-sync-marks = En synkroniseringstjeneste har efterladt egne kopier i mappen, hvilket betyder, at to computere har skrevet i den.
+disk-folder-changed-closing = Gemningen er sat på pause, så intet bliver erstattet. Dine ændringer opbevares imens i en redningskopi. Gem din version som en enkelt fil for at beholde det hele.
+disk-folder-save-single = Gem min som en enkelt fil…
+disk-folder-not-downloaded-description = Filer i dette værk, der ligger i skyen og ikke på denne computer: { $count }. Gør mappen tilgængelig offline i din synkroniseringstjeneste, og prøv igen. Gemningen er sat på pause imens.
+# Et værk, der opbevares som en mappe, som ikke var hel, da det blev åbnet: det er åbnet til læsning.
+# Hver årsag »folder-reading-…« er én hel sætning; flere kan følge efter hinanden.
+folder-reading-title = Dette værk er åbnet til læsning: dets mappe var ikke hel
+folder-reading-title-whole = Dette værks mappe er hel igen
+folder-reading-not-downloaded = Filer, der ligger i skyen og ikke på denne computer: { $count }.
+folder-reading-saving-elsewhere = »{ $name }« var ved at gemme dette værk, og gemningen er ikke nået helt frem.
+folder-reading-saving-elsewhere-unnamed = En anden computer var ved at gemme dette værk, og gemningen er ikke nået helt frem.
+folder-reading-differs = Filer, der ikke er dem, den sidste gemning skrev: { $differ } af { $total } ({ $names }).
+folder-reading-unnamed = Filer i mappen, som værket ikke nævner: { $count } ({ $names }).
+folder-reading-sync-marks = Kopier, som en synkroniseringstjeneste har lavet af filer, som to computere skrev: { $count } ({ $names }).
+folder-reading-interrupted-here = Den sidste gemning fra denne computer blev ikke færdig.
+folder-reading-unreadable = Nogle af filerne kunne ikke læses.
+folder-reading-closing = Imens gemmes der intet i mappen, og det, du skriver, opbevares i en redningskopi. Arbejder en synkroniseringstjeneste stadig, så lad den blive færdig: denne besked ændres, når mappen er hel.
+folder-reading-closing-whole = Åbn det igen for at skrive i det.
+folder-reading-open-for-writing = Åbn til skrivning
+folder-reading-open-as-it-is = Åbn til skrivning, som det er
+folder-reading-trust = Kontrollér aldrig denne mappe
+folder-reading-trust-hint = Til et værk, du har under versionsstyring, og som ændrer sine filer med vilje. Denne mappe åbnes så altid til skrivning. Indstillinger, under Synkronisering, tager det tilbage.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Også åbent på »{ $name }« siden { $time }
+sync-open-elsewhere-title-undated = Også åbent på »{ $name }«
+sync-open-elsewhere-description = Hvis du gemmer på begge computere, opstår der to versioner af dette værk. Luk det på den ene, før du skriver videre.
+sync-left-open-title = Blev efterladt åbent på »{ $name }« (sidst set { $time })
+sync-left-open-title-undated = Blev efterladt åbent på »{ $name }«
+sync-left-open-description = Hvis den computer er slukket, eller værket er lukket der, kan du ignorere dette.
+# { $name } is a file name.
+sync-sibling-title = En synkroniseringstjeneste har beholdt en anden version af dette værk: »{ $name }«
+sync-sibling-description = To computere har gemt dette værk, og begge versioner blev beholdt. Åbn den anden for at læse den ved siden af denne, eller flyt den til dine sikkerhedskopier.
+sync-sibling-description-own = To computere har gemt dette værk, og begge versioner blev beholdt. Denne indeholder det, der blev gemt på denne computer. Åbn den for at læse den ved siden af værket, eller flyt den til dine sikkerhedskopier.
+sync-sibling-open = Åbn den
+sync-sibling-move = Flyt den til mine sikkerhedskopier
+sync-sibling-leave = Lad den ligge
+sync-sibling-moved = Den anden version ligger nu i dine sikkerhedskopier: { $path }
+sync-sibling-failed = Den anden version kunne ikke kopieres, så den blev liggende, hvor den er: { $error }
+sync-renamed-title = Dette værk er måske blevet omdøbt til »{ $name }«
+sync-renamed-description = En fil med det samme værk ligger i samme mappe.
+sync-renamed-open = Åbn den fil
+sync-caught-up = Dette værk er ændret på disken og blev genindlæst.
+settings-page-sync = Synkronisering
+settings-desc-sync = Hvad der sker, når et værk ligger i en mappe, der deles mellem dine computere.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, sky, cloud, to computere, konflikt, konfliktkopi, åbent et andet sted, synkronisering, deling
+settings-group-sync = Arbejde på to computere
+settings-sync-announce = Fortæl mine andre computere, at et værk er åbent her
+settings-sync-announce-hint = Så længe et værk er åbent, siger en lille fil ved siden af det det. En anden computer, der åbner det samme værk gennem en synkroniseringstjeneste, viser en besked. Filen fjernes, når du lukker værket.
+settings-sync-device-label = Denne computers navn
+settings-sync-device-label-hint = Det navn, dine andre computere viser i den besked. Lad feltet stå tomt for at bruge computerens eget navn.
+settings-sync-catch-up = Genindlæs et værk, der er ændret på disken
+settings-sync-catch-up-hint = Når det åbne værk er ændret på disken, og intet her mangler at blive gemt, åbnes det igen uden at spørge. Hvis du har ugemte ændringer, bliver du altid spurgt.
+settings-sync-hint = Uanset hvad du vælger her, erstatter en gemning aldrig et værk, der er ændret på disken: gemningen sættes på pause, og du bliver spurgt.
+settings-sync-trusted = Mapper, der aldrig kontrolleres
+settings-sync-trusted-hint = Værker i en mappe, som du har valgt at åbne til skrivning, uanset deres tilstand.
+settings-sync-trusted-clear = Kontrollér dem igen

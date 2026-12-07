@@ -69,6 +69,136 @@ pub struct SaveLanded {
     /// sequence beyond [`Self::saved_seq`] would wait forever, so a caller must
     /// drop it and say so, exactly as it does for an outright failure.
     pub follow_up_failed: bool,
+    /// The save wrote **nothing**: the project on disk was not the one this
+    /// session last read or wrote, and replacing it would have destroyed whatever
+    /// put it there (another computer's version, brought by a sync service).
+    /// [`Self::saved_seq`] has not moved, and no follow-up is coming. Anything
+    /// parked on this save must be dropped and the writer asked, exactly as for a
+    /// failure; the project is now [held](SaveStateViewModel::held).
+    pub stopped: Option<StopReason>,
+}
+
+/// What became of a request to save, as a window makes one
+/// (`EditorsViewModel::request_save`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveAsked {
+    /// A save is running or queued, and will cover this edit sequence. Whether it
+    /// writes is its completion's to say ([`SaveLanded::stopped`]).
+    Issued(u64),
+    /// This window never saves: it shows a backup. Nothing is coming and nothing
+    /// is unsaved because of it.
+    Inert,
+    /// The save could not be started. No operation exists, so no completion and
+    /// no failure event will follow.
+    NotStarted,
+}
+
+impl SaveAsked {
+    /// The edit sequence the save covers, when one was issued.
+    pub fn covers(self) -> Option<u64> {
+        match self {
+            SaveAsked::Issued(covers) => Some(covers),
+            SaveAsked::Inert | SaveAsked::NotStarted => None,
+        }
+    }
+}
+
+/// Why a save wrote nothing. The UI's reading of
+/// `work_management::disk_baseline`'s outcome codes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopReason {
+    /// The project on disk is not the one this session last read or wrote.
+    ChangedOnDisk,
+    /// The project is no longer at its path.
+    MissingOnDisk,
+    /// The project's data is in the cloud, not on this computer.
+    NotDownloaded,
+    /// The project is there and cannot be read.
+    UnreadableOnDisk,
+    /// The project is as this session knows it, and its version history cannot be
+    /// read: saving would write the project back without it.
+    HistoryUnreadable,
+}
+
+impl StopReason {
+    /// The reason an outcome code names; `None` for `"saved"`, and for a code
+    /// this build does not know (which is then not treated as a stop: an unknown
+    /// word must not freeze saving for good).
+    pub fn from_outcome(outcome: &str) -> Option<Self> {
+        use frontend::work_management::disk_baseline as b;
+        match outcome {
+            b::OUTCOME_CHANGED_ON_DISK => Some(Self::ChangedOnDisk),
+            b::OUTCOME_MISSING_ON_DISK => Some(Self::MissingOnDisk),
+            b::OUTCOME_NOT_DOWNLOADED => Some(Self::NotDownloaded),
+            b::OUTCOME_UNREADABLE_ON_DISK => Some(Self::UnreadableOnDisk),
+            b::OUTCOME_HISTORY_UNREADABLE => Some(Self::HistoryUnreadable),
+            _ => None,
+        }
+    }
+}
+
+/// A project whose saves are stopped until the writer decides: what the last
+/// save found on disk instead of the project it knew.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    pub reason: StopReason,
+    /// Where the project is.
+    pub path: String,
+    /// The blake3 of the file found there, when one could be read: the one file
+    /// a "keep my version" save may write over.
+    pub disk_digest: Option<String>,
+    /// For a project kept as a folder: how the folder differs from the one this
+    /// session knows, or why it is open for reading.
+    pub folder: Option<FolderDetail>,
+}
+
+/// See `work_management::disk_baseline::FolderDetail`.
+pub use frontend::work_management::disk_baseline::FolderDetail;
+
+impl Held {
+    /// A stop with nothing known of the file on disk.
+    pub fn bare(reason: StopReason, path: impl Into<String>) -> Self {
+        Held {
+            reason,
+            path: path.into(),
+            disk_digest: None,
+            folder: None,
+        }
+    }
+
+    /// Why the folder is open for reading, as the JSON of the reasons, when
+    /// that is what stops saving: the folder was not whole when it was opened,
+    /// and nothing typed since can be saved into it.
+    pub fn reading(&self) -> Option<&str> {
+        self.folder
+            .as_ref()
+            .map(|f| f.reading.as_str())
+            .filter(|r| !r.is_empty())
+    }
+
+    /// Whether the project is kept as a folder, as far as the stop says.
+    pub fn is_folder(&self) -> bool {
+        self.folder.is_some()
+    }
+
+    /// Read a save's result. `None` when it saved.
+    pub fn from_result(result: &frontend::work_management::SaveResultDto) -> Option<Self> {
+        let reason = StopReason::from_outcome(&result.outcome)?;
+        let detail = serde_json::from_str::<serde_json::Value>(&result.detail).ok();
+        let disk_digest = detail
+            .as_ref()
+            .and_then(|v| v.get("disk_digest")?.as_str().map(str::to_string));
+        let folder = detail
+            .as_ref()
+            .and_then(|v| v.get("folder"))
+            .and_then(|f| serde_json::from_value::<FolderDetail>(f.clone()).ok());
+        Some(Held {
+            reason,
+            path: result.output_path.clone(),
+            disk_digest,
+            folder,
+        })
+    }
 }
 
 struct Inner {
@@ -90,6 +220,44 @@ struct Inner {
     /// A `save_work` is in flight (or a follow-up is about to be). Drives every
     /// window's save indicator.
     saving: Signal<bool>,
+    /// Saves are stopped: the last one found the project changed on disk and wrote
+    /// nothing. `None` again once a save lands, or the project is replaced. Every
+    /// window on the Work shows its banner from this.
+    held: Signal<Option<Held>>,
+    /// The `replace` the next `save_work` carries, set by the writer's answer to
+    /// a held project and used once.
+    replace_next: RefCell<String>,
+    /// The next `save_work` leaves an unreadable version history behind: the
+    /// writer's answer to [`StopReason::HistoryUnreadable`], used once.
+    without_history_next: Cell<bool>,
+    /// The rescue copy being written, if one is: its operation and its path.
+    rescue_running: RefCell<Option<(String, std::path::PathBuf)>>,
+    /// When the last rescue copy was asked for, and the edit sequence it covers.
+    rescue_last: Cell<Option<(Instant, u64)>>,
+    /// The edit sequence the last rescue copy **written** covers, and where it is.
+    /// What tells an answer that gives up this session's text that the text is
+    /// kept somewhere first.
+    rescue_safe: RefCell<Option<(u64, std::path::PathBuf)>>,
+    /// The folder the last rescue copy could not be written into, until one is
+    /// written or the project is no longer held. The banner says so in place of
+    /// its reassurance, in every window on the Work.
+    rescue_failed: Signal<Option<std::path::PathBuf>>,
+    /// The edit sequence the rescue copy being written will cover once it has
+    /// landed, when the flush before it handed over every editor's text. `None`
+    /// for a copy taken after a flush that failed: it is still worth having, and
+    /// it proves nothing about what was typed.
+    rescue_covers: Cell<Option<u64>>,
+    /// The project whose rescue copies this session wrote, and the highest edit
+    /// sequence one of them covers: what a later save must reach before those
+    /// copies stop being the only place some text is.
+    rescued_for: RefCell<Option<(String, u64)>>,
+    /// When this session asked for its first rescue copy: every copy it wrote
+    /// was taken since, and no copy of an earlier session was.
+    rescued_since: Cell<Option<std::time::SystemTime>>,
+    /// The version on disk already set aside to be looked at, by its digest, so
+    /// that looking twice, or keeping one's own version afterwards, does not
+    /// copy the same file again.
+    compared: RefCell<Option<(String, std::path::PathBuf)>>,
     /// The `work_management::external_changes` generation the last completed
     /// save covered.
     ///
@@ -161,6 +329,17 @@ impl SaveStateViewModel {
                 dirty_seq: Signal::new(0),
                 saved_seq: Signal::new(0),
                 saving: Signal::new(false),
+                held: Signal::new(None),
+                replace_next: RefCell::new(String::new()),
+                without_history_next: Cell::new(false),
+                rescue_running: RefCell::new(None),
+                rescue_last: Cell::new(None),
+                rescue_safe: RefCell::new(None),
+                rescue_failed: Signal::new(None),
+                rescue_covers: Cell::new(None),
+                rescued_for: RefCell::new(None),
+                rescued_since: Cell::new(None),
+                compared: RefCell::new(None),
                 external_saved: Cell::new(0),
                 external_in_flight: Cell::new(0),
                 external_seen: Cell::new(0),
@@ -190,6 +369,556 @@ impl SaveStateViewModel {
     /// A disk save is in flight.
     pub fn saving(&self) -> Signal<bool> {
         self.inner.saving.clone()
+    }
+
+    /// Why saving is stopped, when it is: the last save found the project changed
+    /// on disk and wrote nothing. Bind a banner to it; answer it with
+    /// [`Self::keep_mine`], [`Self::save_here_again`] or [`Self::clear_held`].
+    pub fn held(&self) -> Signal<Option<Held>> {
+        self.inner.held.clone()
+    }
+
+    /// Whether saving is stopped. A timer asks before saving again: a save that
+    /// would only be stopped the same way is not started.
+    pub fn is_held(&self) -> bool {
+        self.inner.held.get().is_some()
+    }
+
+    /// The project is no longer the one the stop was about (it was saved
+    /// elsewhere and the window follows the copy), or the writer wants the save
+    /// tried again as it is.
+    pub fn clear_held(&self) {
+        // A Save As has just written everything this session holds.
+        self.settle_rescues(u64::MAX);
+        self.set_held(None);
+    }
+
+    /// [`Self::clear_held`] after a Save As that could not take in everything
+    /// the editors hold: the window follows the copy and saving is no longer
+    /// stopped, but the rescue copies still hold text the copy does not, and
+    /// stay to be announced.
+    pub fn clear_held_keeping_rescues(&self) {
+        self.set_held(None);
+    }
+
+    /// This session's version is saved up to `saved_seq` (into the project, or
+    /// as a copy the window now follows). If that reaches everything its rescue
+    /// copies hold, they hold nothing that is not saved, and the next open of
+    /// the project need not announce them.
+    ///
+    /// A copy that covers text typed **after** what was saved stays unannounced:
+    /// should the session end before another save, it is where that text is.
+    /// And nothing is settled for a project closed or reopened while its save
+    /// was stopped: there the copy is the only place the session's text is.
+    fn settle_rescues(&self, saved_seq: u64) {
+        let settled = self
+            .inner
+            .rescued_for
+            .borrow()
+            .as_ref()
+            .is_some_and(|(_, covers)| saved_seq >= *covers);
+        if !settled {
+            return;
+        }
+        if let Some((path, _)) = self.inner.rescued_for.borrow_mut().take() {
+            self.mark_own_rescues_seen(std::path::Path::new(&path));
+        }
+    }
+
+    /// The rescue copies **this session** wrote of the project at `project`
+    /// need not be announced at its next open. Those an earlier session left
+    /// are not touched: the writer is told of them until they answer.
+    pub fn mark_own_rescues_seen(&self, project: &std::path::Path) {
+        if let Some(since) = self.inner.rescued_since.get() {
+            crate::save::kept_copies::mark_rescues_seen_since(
+                project,
+                &crate::save::kept_copies::folders(),
+                since,
+            );
+        }
+    }
+
+    /// The rescue copy just written for the held project covers `covers`.
+    fn note_rescued(&self, covers: u64) {
+        let Some(held) = self.inner.held.get() else {
+            return;
+        };
+        let mut rescued = self.inner.rescued_for.borrow_mut();
+        let covers = rescued
+            .as_ref()
+            .filter(|(path, _)| *path == held.path)
+            .map_or(covers, |(_, before)| covers.max(*before));
+        *rescued = Some((held.path, covers));
+    }
+
+    /// A look at the disk, not a save, found the project changed there
+    /// (`sync::SyncWatchViewModel`): stop saving now, before the writer types
+    /// into a version that is no longer the one on disk, exactly as the next
+    /// save would have.
+    ///
+    /// Nothing happens (`false`) while saving is already stopped, or while a
+    /// save is running: that save makes its own check, under the lock the look
+    /// could not take, and its answer is the one that counts.
+    pub fn hold_from_look(&self, held: Held) -> bool {
+        if self.is_held() || self.inner.saving.get() {
+            return false;
+        }
+        self.set_held(Some(held));
+        true
+    }
+
+    /// A look at the disk found the project there to be the one this session
+    /// knows again (a sync service put the file back, a drive came back): what
+    /// stopped saving is gone, and the next save would pass its check.
+    ///
+    /// Nothing happens (`false`) when saving is not stopped, when it is stopped
+    /// for the version history (which a look does not read), or when the writer
+    /// has already answered and that answer's save is on its way.
+    pub fn release_from_look(&self, path: &std::path::Path) -> bool {
+        let Some(held) = self.inner.held.get() else {
+            return false;
+        };
+        if std::path::Path::new(&held.path) != path {
+            // A look at another place than the one saving is stopped about
+            // (the window has since followed a Save As) says nothing of it.
+            return false;
+        }
+        // A folder open for reading stays so until it is opened again: the
+        // session read it while it was not whole, and holds that reading.
+        if held.reason == StopReason::HistoryUnreadable
+            || held.reading().is_some()
+            || self.inner.saving.get()
+            || !self.inner.replace_next.borrow().is_empty()
+            || self.inner.without_history_next.get()
+        {
+            return false;
+        }
+        self.set_held(None);
+        true
+    }
+
+    /// Set only on a real change: every window rebuilds its banner on this.
+    fn set_held(&self, held: Option<Held>) {
+        if held.is_none() {
+            // What was said and asked about the stop goes with it.
+            *self.inner.compared.borrow_mut() = None;
+            self.set_rescue_failed(None);
+        }
+        if self.inner.held.get() != held {
+            self.inner.held.set(held);
+        }
+    }
+
+    /// The version found on disk, set aside in `set_aside_dir` so that it can be
+    /// opened and read beside this session's. Nothing is decided by it: saving
+    /// stays stopped. Asked twice about the same file, it answers with the copy
+    /// it already made.
+    pub fn disk_version_to_compare(
+        &self,
+        set_aside_dir: &std::path::Path,
+    ) -> Result<std::path::PathBuf, String> {
+        let Some(held) = self.inner.held.get() else {
+            return Err("nothing is held".to_string());
+        };
+        let Some(digest) = held.disk_digest.clone() else {
+            return Err("the version on disk could not be read".to_string());
+        };
+        if let Some(kept) = self.compared_copy(&digest) {
+            return Ok(kept);
+        }
+        let kept = frontend::work_management::disk_baseline::set_aside(
+            std::path::Path::new(&held.path),
+            set_aside_dir,
+            &digest,
+        )
+        .map_err(|e| format!("{e:#}"))?;
+        *self.inner.compared.borrow_mut() = Some((digest, kept.clone()));
+        Ok(kept)
+    }
+
+    /// The copy [`Self::disk_version_to_compare`] made of the file `digest`
+    /// names, if it is still there.
+    fn compared_copy(&self, digest: &str) -> Option<std::path::PathBuf> {
+        self.inner
+            .compared
+            .borrow()
+            .as_ref()
+            .filter(|(d, path)| d == digest && path.is_file())
+            .map(|(_, path)| path.clone())
+    }
+
+    // ── Giving up this session's version ─────────────────────────────────────
+
+    /// Whether everything typed in this session is kept somewhere: on disk in
+    /// the project, or in a rescue copy written since the last change. Only then
+    /// may an answer that closes the session without saving go ahead unasked.
+    pub fn changes_are_safe(&self) -> bool {
+        // What an extension changed from another thread counts as typed: folded
+        // into the sequence first, so a copy taken before it does not cover it.
+        self.poll_external();
+        let kept = self
+            .inner
+            .rescue_safe
+            .borrow()
+            .as_ref()
+            .is_some_and(|(seq, path)| *seq >= self.inner.dirty_seq.get() && path.is_file());
+        // A project that changed on disk no longer holds what this session
+        // saved into it: "nothing unsaved" then says only that the session's
+        // version was once there. It is kept like typed text before it is let go.
+        let replaced_on_disk = self
+            .inner
+            .held
+            .get()
+            // A folder open for reading never took a save of this session:
+            // there is no version of it to keep but what was typed since.
+            .is_some_and(|held| {
+                held.reason == StopReason::ChangedOnDisk && held.reading().is_none()
+            });
+        kept || (!replaced_on_disk && !self.is_unsaved())
+    }
+
+    /// The rescue copy that keeps this session's changes, when one does.
+    pub fn safe_rescue_copy(&self) -> Option<std::path::PathBuf> {
+        self.inner
+            .rescue_safe
+            .borrow()
+            .as_ref()
+            .filter(|(seq, path)| *seq >= self.inner.dirty_seq.get() && path.is_file())
+            .map(|(_, path)| path.clone())
+    }
+
+    /// The folder the last rescue copy could not be written into, while that is
+    /// still the latest word on it.
+    pub fn rescue_failed(&self) -> Signal<Option<std::path::PathBuf>> {
+        self.inner.rescue_failed.clone()
+    }
+
+    /// A rescue copy could not be written into `folder` (or not even started).
+    pub fn note_rescue_failed(&self, folder: &std::path::Path) {
+        self.set_rescue_failed(Some(folder.to_path_buf()));
+    }
+
+    fn set_rescue_failed(&self, folder: Option<std::path::PathBuf>) {
+        if self.inner.rescue_failed.get() != folder {
+            self.inner.rescue_failed.set(folder);
+        }
+    }
+
+    /// The writer keeps this session's version over the one found on disk.
+    ///
+    /// The version on disk is first copied, byte for byte, into `set_aside_dir`
+    /// (the caller's, outside the project's own folder so a sync service does
+    /// not carry it around), and the next save is allowed to replace **that
+    /// exact file** and no other: should yet another version arrive in between,
+    /// the save is stopped again and the writer asked again.
+    ///
+    /// Returns where the copy went. The caller then asks for a save as usual
+    /// (it owns the editor flush). An error leaves everything as it was.
+    pub fn keep_mine(&self, set_aside_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+        let Some(held) = self.inner.held.get() else {
+            return Err("nothing is held".to_string());
+        };
+        let Some(digest) = held.disk_digest.clone() else {
+            return Err("the version on disk could not be read".to_string());
+        };
+        // Already set aside to be looked at: that copy is the one kept.
+        let kept = match self.compared_copy(&digest) {
+            Some(kept) => kept,
+            None => frontend::work_management::disk_baseline::set_aside(
+                std::path::Path::new(&held.path),
+                set_aside_dir,
+                &digest,
+            )
+            .map_err(|e| format!("{e:#}"))?,
+        };
+        // Older versions set aside of this project make room, by their own rule.
+        crate::save::kept_copies::prune_set_aside(std::path::Path::new(&held.path), set_aside_dir);
+        *self.inner.replace_next.borrow_mut() = digest;
+        Ok(kept)
+    }
+
+    /// The writer wants the project written back where it has gone missing.
+    /// The caller then asks for a save as usual.
+    pub fn save_here_again(&self) {
+        *self.inner.replace_next.borrow_mut() =
+            frontend::work_management::disk_baseline::REPLACE_NOTHING.to_string();
+    }
+
+    /// The writer saves without a version history that cannot be read.
+    ///
+    /// What is unreadable is first copied into `set_aside_dir` as it is (the whole
+    /// file of a single-file project, the history folder of a folder project), so
+    /// that whatever can still be recovered from it later is not written over. The
+    /// next save then starts a new history, and for a single file replaces exactly
+    /// the file that was copied.
+    ///
+    /// Returns where the copy went. The caller then asks for a save as usual. An
+    /// error leaves everything as it was.
+    pub fn save_without_history(
+        &self,
+        set_aside_dir: &std::path::Path,
+    ) -> Result<std::path::PathBuf, String> {
+        let Some(held) = self.inner.held.get() else {
+            return Err("nothing is held".to_string());
+        };
+        let kept = frontend::work_management::disk_baseline::set_history_aside(
+            std::path::Path::new(&held.path),
+            set_aside_dir,
+        )
+        .map_err(|e| format!("{e:#}"))?;
+        if let Some(digest) = kept.replaces {
+            *self.inner.replace_next.borrow_mut() = digest;
+        }
+        self.inner.without_history_next.set(true);
+        Ok(kept.path)
+    }
+
+    /// Whether the writer has answered a held project and the save carrying that
+    /// answer has not started yet.
+    fn answer_pending(&self) -> bool {
+        !self.inner.replace_next.borrow().is_empty() || self.inner.without_history_next.get()
+    }
+
+    // ── Rescue copies ────────────────────────────────────────────────────────
+    //
+    // While saving is stopped, what the writer types exists only in memory. A
+    // rescue copy is the session's own version written whole to a file of its
+    // own under the app's data. It reads nothing from the project on disk, which
+    // is the thing in doubt: it is a `save_work` to a path where nothing is, so
+    // there is no history to carry and no file to compare with.
+
+    /// Whether a rescue copy is due: saving is stopped, something is unsaved, and
+    /// either none was taken yet or [`RESCUE_EVERY`] has passed and there is
+    /// something new to put in it.
+    pub fn rescue_due(&self) -> bool {
+        if !self.is_held() || !self.is_unsaved() || self.inner.rescue_running.borrow().is_some() {
+            return false;
+        }
+        rescue_is_due(
+            self.inner
+                .rescue_last
+                .get()
+                .map(|(at, seq)| (at.elapsed(), seq)),
+            self.inner.dirty_seq.get(),
+        )
+    }
+
+    /// Whether a rescue copy is being written now.
+    pub fn rescue_in_flight(&self) -> bool {
+        self.inner.rescue_running.borrow().is_some()
+    }
+
+    /// Start writing a rescue copy into `dir`. The caller flushes its editors
+    /// first. `false` when it could not even be started (the caller says so).
+    ///
+    /// `flushed` is whether that flush handed over every editor's text. A copy
+    /// taken after one that did not is still written, since most of the session
+    /// is better kept than none, and is never counted as keeping what was typed.
+    pub fn start_rescue(&self, dir: &std::path::Path, flushed: bool) -> bool {
+        if self.rescue_in_flight() {
+            // One at a time: its completion is what the caller waits on. What
+            // it covers was decided when it started.
+            return true;
+        }
+        let Some(target) = self.rescue_target(dir) else {
+            return false;
+        };
+        match self.issue_rescue(&target) {
+            Some(op_id) => {
+                *self.inner.rescue_running.borrow_mut() = Some((op_id, target));
+                let seq = self.inner.dirty_seq.get();
+                self.inner.rescue_last.set(Some((Instant::now(), seq)));
+                self.inner.rescue_covers.set(flushed.then_some(seq));
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Write a rescue copy into `dir` and wait for it, for a quit nobody can
+    /// answer. `true` once it is written.
+    ///
+    /// One already being written is waited for instead of starting a second.
+    pub fn rescue_before_exit(&self, dir: &std::path::Path, budget: Duration) -> bool {
+        if let Some(written) = self.finish_rescue(budget) {
+            return written;
+        }
+        let Some(target) = self.rescue_target(dir) else {
+            return false;
+        };
+        let Some(op_id) = self.issue_rescue(&target) else {
+            return false;
+        };
+        let covers = self.inner.dirty_seq.get();
+        let written = matches!(
+            wait_for_operation(&self.inner.app_ctx, &op_id, Instant::now() + budget),
+            Some(OperationStatus::Completed)
+        ) && self.rescue_written(&op_id);
+        if written {
+            *self.inner.rescue_safe.borrow_mut() = Some((covers, target.clone()));
+            self.note_rescued(covers);
+            self.note_rescue_origin(&target);
+            prune_rescues(&target);
+        }
+        written
+    }
+
+    /// Route a `LongOperation::Completed`: `Some(path)` if it was our rescue copy.
+    /// Older copies of the same project are then removed, keeping the last few.
+    pub fn on_rescue_completed(&self, event: &Event) -> Option<RescueOutcome> {
+        let op_id = event_id(event)?;
+        let (_, target) = self
+            .inner
+            .rescue_running
+            .borrow_mut()
+            .take_if(|(op, _)| *op == op_id)?;
+        if !self.rescue_written(&op_id) {
+            // Not "taken": the next tick tries again, under another name.
+            self.inner.rescue_last.set(None);
+            let folder = target.parent().map(|p| p.to_path_buf()).unwrap_or(target);
+            self.note_rescue_failed(&folder);
+            return Some(RescueOutcome::NotWritten(folder));
+        }
+        self.rescue_landed(&target);
+        Some(RescueOutcome::Written(target))
+    }
+
+    /// The rescue copy at `target` is on disk: credit it with what it covers.
+    fn rescue_landed(&self, target: &std::path::Path) {
+        // It covers what had been typed when it was asked for, if the editors
+        // had handed all of it over; otherwise it is kept and proves nothing.
+        if let Some(covers) = self.inner.rescue_covers.take() {
+            *self.inner.rescue_safe.borrow_mut() = Some((covers, target.to_path_buf()));
+            self.note_rescued(covers);
+        } else if let Some((_, seq)) = self.inner.rescue_last.get() {
+            // Unannounced until a save reaches past it: it may hold text no
+            // save has.
+            self.note_rescued(seq);
+        }
+        self.set_rescue_failed(None);
+        self.note_rescue_origin(target);
+        prune_rescues(target);
+    }
+
+    /// Wait for the rescue copy being written, if one is, and say whether it
+    /// was written. `None` when none was in flight. For a quit or a close that
+    /// must not leave while the copy keeping the session's text is half done.
+    pub fn finish_rescue(&self, budget: Duration) -> Option<bool> {
+        let (op_id, target) = self.inner.rescue_running.borrow_mut().take()?;
+        let written = matches!(
+            wait_for_operation(&self.inner.app_ctx, &op_id, Instant::now() + budget),
+            Some(OperationStatus::Completed)
+        ) && self.rescue_written(&op_id);
+        if written {
+            self.rescue_landed(&target);
+        } else {
+            self.inner.rescue_last.set(None);
+            self.inner.rescue_covers.set(None);
+            let folder = target.parent().map(|p| p.to_path_buf()).unwrap_or(target);
+            self.note_rescue_failed(&folder);
+        }
+        Some(written)
+    }
+
+    /// Note beside the rescue copy at `target` which project it is a copy of, so
+    /// the Backups list shows it under that project. Best effort: without the note
+    /// the copy is still in its folder, where the failure message points.
+    fn note_rescue_origin(&self, target: &std::path::Path) {
+        if let Some(held) = self.inner.held.get() {
+            let _ = frontend::work_management::disk_baseline::write_origin(
+                target,
+                std::path::Path::new(&held.path),
+            );
+        }
+    }
+
+    /// Route a `LongOperation::Failed`: `Some(folder)` if it was our rescue copy,
+    /// which the caller must tell the writer: their changes are then nowhere but
+    /// in memory.
+    pub fn on_rescue_failed(&self, event: &Event) -> Option<std::path::PathBuf> {
+        let op_id = event_id(event)?;
+        let (_, target) = self
+            .inner
+            .rescue_running
+            .borrow_mut()
+            .take_if(|(op, _)| *op == op_id)?;
+        // Not "taken": the next tick tries again.
+        self.inner.rescue_last.set(None);
+        let folder = target.parent().map(|p| p.to_path_buf()).unwrap_or(target);
+        self.note_rescue_failed(&folder);
+        Some(folder)
+    }
+
+    /// Where the next rescue copy of the held project goes, in `dir`.
+    fn rescue_target(&self, dir: &std::path::Path) -> Option<std::path::PathBuf> {
+        let held = self.inner.held.get()?;
+        let stem = std::path::Path::new(&held.path)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("project")
+            .to_string();
+        // On the writer's clock, like every time the app shows: the name is read
+        // by a person looking for "the copy from this afternoon".
+        let stamp =
+            crate::shared::stamps::Zone::writer().format(chrono::Utc::now(), "%Y-%m-%d %H%M%S");
+        // Two projects called alike, in two folders, must neither share a name
+        // here nor prune each other's copies: the name carries a short mark of
+        // the project's own path.
+        let mark = rescue_owner_mark(&held.path);
+        // And never a name already given: two copies asked for within one second
+        // (a quit that rescues several windows) would otherwise be one file.
+        (0u32..1000)
+            .map(|n| {
+                let count = if n == 0 {
+                    String::new()
+                } else {
+                    format!(" {n}")
+                };
+                dir.join(format!("{stem}{RESCUE_MARK}{stamp}){count} {mark}.skrib"))
+            })
+            .find(|path| {
+                !path.exists() && ISSUED_RESCUES.with(|i| i.borrow_mut().insert(path.clone()))
+            })
+    }
+
+    /// Whether the rescue copy `op_id` wrote is on disk. The backend only ever
+    /// creates one: a name that turned out to be taken is a copy not written.
+    fn rescue_written(&self, op_id: &str) -> bool {
+        work_management_commands::get_save_work_result(&self.inner.app_ctx, op_id)
+            .ok()
+            .flatten()
+            .is_some_and(|r| r.outcome == frontend::work_management::disk_baseline::OUTCOME_SAVED)
+    }
+
+    fn issue_rescue(&self, target: &std::path::Path) -> Option<String> {
+        let work_id = self.inner.ids.work_id.get()?;
+        if self.inner.rescued_since.get().is_none() {
+            self.inner
+                .rescued_since
+                .set(Some(std::time::SystemTime::now()));
+        }
+        work_management_commands::save_work(
+            &self.inner.app_ctx,
+            &SaveWorkDto {
+                media_root: crate::media_paths::media_root_string(),
+                work_id,
+                file_name: target.to_string_lossy().into_owned(),
+                replace: String::new(),
+                without_history: false,
+            },
+        )
+        .ok()
+    }
+
+    /// What `op_id`'s save found, if it was stopped. `None` when it saved, and
+    /// when the operation left no result to read.
+    fn stopped(&self, op_id: &str) -> Option<Held> {
+        work_management_commands::get_save_work_result(&self.inner.app_ctx, op_id)
+            .ok()
+            .flatten()
+            .as_ref()
+            .and_then(Held::from_result)
     }
 
     /// Whether the work holds edits not yet on disk (`dirty_seq > saved_seq`),
@@ -360,13 +1089,17 @@ impl SaveStateViewModel {
     /// Work this session (and the window calling `request_save`) is showing.
     fn start_save(&self, covers: u64) -> bool {
         let work_id = self.inner.ids.work_id.get().unwrap_or_default();
+        // The writer's answer to a held project, used by this one save.
+        let replace = std::mem::take(&mut *self.inner.replace_next.borrow_mut());
+        let without_history = self.inner.without_history_next.replace(false);
         match work_management_commands::save_work(
             &self.inner.app_ctx,
             &SaveWorkDto {
                 media_root: crate::media_paths::media_root_string(),
                 work_id,
                 file_name: String::new(),
-                overwrite: true,
+                replace: replace.clone(),
+                without_history,
             },
         ) {
             Ok(op_id) => {
@@ -386,6 +1119,9 @@ impl SaveStateViewModel {
                 true
             }
             Err(_) => {
+                // The answer was not used: it is still the writer's.
+                *self.inner.replace_next.borrow_mut() = replace;
+                self.inner.without_history_next.set(without_history);
                 self.inner.queue.borrow_mut().start_failed();
                 self.inner.saving.set(false);
                 false
@@ -426,11 +1162,24 @@ impl SaveStateViewModel {
         let Some(op_id) = self.inner.queue.borrow().running_op() else {
             return false;
         };
-        let landed = matches!(
+        let completed = matches!(
             wait_for_operation(&self.inner.app_ctx, &op_id, deadline),
             Some(OperationStatus::Completed)
         );
+        // A save that completed without writing is not a save that landed: the
+        // project changed on disk, nobody is there to ask, and nothing is written
+        // over it. The caller puts the session's text in safety instead.
+        let stopped = if completed {
+            self.stopped(&op_id)
+        } else {
+            None
+        };
+        let landed = completed && stopped.is_none();
+        if let Some(held) = stopped {
+            self.set_held(Some(held));
+        }
         if landed {
+            self.set_held(None);
             // Credited the way `on_save_completed` credits a landed save, so a
             // second window on this Work, asked after this one, finds nothing
             // left to write.
@@ -438,6 +1187,7 @@ impl SaveStateViewModel {
             if let Some(done) = done {
                 let saved_seq = self.inner.saved_seq.get().max(done.covers);
                 self.inner.saved_seq.set(saved_seq);
+                self.settle_rescues(saved_seq);
             }
             self.inner.external_saved.set(
                 self.inner
@@ -484,10 +1234,40 @@ impl SaveStateViewModel {
             return Some(*landed);
         }
         let done = self.inner.queue.borrow_mut().completed(&op_id)?;
+        if let Some(held) = self.stopped(&op_id) {
+            // Nothing was written, so nothing is credited. A queued follow-up is
+            // dropped with it (`completed` has already cleared the flag): it
+            // would be stopped the same way.
+            //
+            // Unless the writer answered while this save was running ("Keep my
+            // version" on the banner an earlier stop put up): the queued save is
+            // then the one carrying that answer, and dropping it would throw the
+            // answer away after the writer was told it was taken.
+            let reason = held.reason;
+            self.set_held(Some(held));
+            let answered = done.restart && self.answer_pending();
+            if answered {
+                let flushed = flush();
+                let covers = self.inner.dirty_seq.get();
+                let started = self.start_save(covers);
+                self.note_flush_outcome(!flushed, started);
+            } else {
+                self.inner.saving.set(false);
+            }
+            let landed = SaveLanded {
+                saved_seq: self.inner.saved_seq.get(),
+                follow_up_failed: false,
+                stopped: Some(reason),
+            };
+            *self.inner.last_completed.borrow_mut() = Some((op_id, landed));
+            return Some(landed);
+        }
+        self.set_held(None);
         // Everything up to `covers` is now on disk. `max`, never a blind
         // overwrite: a stale or out-of-order event must never move this back.
         let saved_seq = self.inner.saved_seq.get().max(done.covers);
         self.inner.saved_seq.set(saved_seq);
+        self.settle_rescues(saved_seq);
         // The extensions' half, on the same terms: `max`, never a blind
         // overwrite, so a stale or out-of-order completion cannot move it back
         // and call an outstanding change written.
@@ -513,6 +1293,7 @@ impl SaveStateViewModel {
         let landed = SaveLanded {
             saved_seq: self.inner.saved_seq.get(),
             follow_up_failed,
+            stopped: None,
         };
         *self.inner.last_completed.borrow_mut() = Some((op_id, landed));
         Some(landed)
@@ -612,6 +1393,14 @@ impl SaveStateViewModel {
         self.inner.external_in_flight.set(generation);
         self.inner.external_seen.set(generation);
         self.inner.flush_failed.set(false);
+        self.set_held(None);
+        self.inner.replace_next.borrow_mut().clear();
+        *self.inner.rescue_running.borrow_mut() = None;
+        self.inner.rescue_last.set(None);
+        *self.inner.rescue_safe.borrow_mut() = None;
+        self.inner.rescue_covers.set(None);
+        *self.inner.rescued_for.borrow_mut() = None;
+        self.inner.without_history_next.set(false);
         *self.inner.last_completed.borrow_mut() = None;
         *self.inner.last_failed.borrow_mut() = None;
         *self.inner.failure_reported.borrow_mut() = None;
@@ -694,6 +1483,82 @@ impl WorkHandle {
     /// type at all. See [`SaveStateViewModel::is_unsaved`].
     pub fn is_unsaved(&self) -> bool {
         self.inner.is_unsaved()
+    }
+}
+
+/// What became of a rescue copy whose operation completed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RescueOutcome {
+    /// It is on disk, here.
+    Written(std::path::PathBuf),
+    /// The operation ended without writing it; the folder it was meant for. The
+    /// caller tells the writer, as for a failure.
+    NotWritten(std::path::PathBuf),
+}
+
+thread_local! {
+    /// Every rescue path this process has handed out, so two asked for within the
+    /// same second never share one. The view-models live on the UI thread.
+    static ISSUED_RESCUES: RefCell<std::collections::HashSet<std::path::PathBuf>> =
+        RefCell::new(Default::default());
+}
+
+/// Six hex digits naming the project at `path` among others called alike.
+fn rescue_owner_mark(path: &str) -> String {
+    blake3::hash(path.as_bytes()).to_hex()[..6].to_string()
+}
+
+/// How often a rescue copy is taken while saving is stopped and the writer goes
+/// on writing.
+const RESCUE_EVERY: Duration = Duration::from_secs(5 * 60);
+/// How many rescue copies of one project are kept.
+const RESCUES_KEPT: usize = 3;
+/// What follows the project's name in a rescue copy's file name.
+const RESCUE_MARK: &str = " (rescued ";
+
+/// Whether another rescue copy is due, given how long ago the last one was asked
+/// for and the edit sequence it covered: at once when there is none, and otherwise
+/// only after [`RESCUE_EVERY`] and only for text typed since.
+fn rescue_is_due(last: Option<(Duration, u64)>, dirty_seq: u64) -> bool {
+    match last {
+        None => true,
+        Some((ago, seq)) => ago >= RESCUE_EVERY && dirty_seq > seq,
+    }
+}
+
+/// Remove the older rescue copies of the project `newest` is one of, keeping the
+/// last [`RESCUES_KEPT`]. The names carry the time, so their order is the order
+/// they were taken in. Best effort: a copy that cannot be removed stays.
+fn prune_rescues(newest: &std::path::Path) {
+    let (Some(dir), Some(name)) = (newest.parent(), newest.file_name().and_then(|n| n.to_str()))
+    else {
+        return;
+    };
+    let Some(prefix) = name
+        .find(RESCUE_MARK)
+        .map(|i| &name[..i + RESCUE_MARK.len()])
+    else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    // The owner's mark is what stands between the last space and the extension.
+    let Some(owner) = name
+        .strip_suffix(".skrib")
+        .and_then(|n| n.rsplit_once(' '))
+        .map(|(_, mark)| format!(" {mark}.skrib"))
+    else {
+        return;
+    };
+    let mut copies: Vec<String> = entries
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n.starts_with(prefix) && n.ends_with(&owner))
+        .collect();
+    copies.sort();
+    let extra = copies.len().saturating_sub(RESCUES_KEPT);
+    for old in &copies[..extra] {
+        let _ = crate::save::kept_copies::remove(&dir.join(old));
     }
 }
 
@@ -1193,5 +2058,399 @@ mod tests {
         vm.on_save_completed(&completed_event("op-2"), || false)
             .expect("our save");
         assert!(vm.last_flush_failed());
+    }
+
+    // ── A project that changed on disk under the session ─────────────────────
+
+    #[cfg(not(feature = "mocks"))]
+    mod changed_on_disk {
+        use super::*;
+        use crate::test_support::RealProject;
+
+        fn wait(app_ctx: &AppContext, op_id: &str) {
+            let completion = lock_or_recover(&app_ctx.long_operation_manager).completion_signal();
+            assert!(
+                completion.wait_for(op_id, Some(Duration::from_secs(60))),
+                "the operation never finished"
+            );
+        }
+
+        /// A project saved once, and its save state.
+        fn saved_project() -> (RealProject, SaveStateViewModel) {
+            let project = RealProject::empty_novel();
+            let vm = SaveStateViewModel::new(project.app_ctx.clone(), project.ids.clone());
+            vm.bump_dirty();
+            assert!(
+                vm.save_before_exit(Duration::from_secs(60)),
+                "the first save"
+            );
+            assert!(!vm.is_unsaved());
+            (project, vm)
+        }
+
+        /// Ask for a save and route its completion, as a window does.
+        fn save_and_route(project: &RealProject, vm: &SaveStateViewModel) -> SaveLanded {
+            vm.request_save().expect("the save is issued");
+            let op_id = vm.inner.queue.borrow().running_op().expect("a save runs");
+            wait(&project.app_ctx, &op_id);
+            vm.on_save_completed(&completed_event(&op_id), || true)
+                .expect("it was our save")
+        }
+
+        #[test]
+        fn a_stopped_save_is_not_credited_and_holds_the_work() {
+            let (project, vm) = saved_project();
+            // The other computer's version arrives.
+            std::fs::write(&project.path, b"the other computer's version").unwrap();
+
+            vm.bump_dirty();
+            let landed = save_and_route(&project, &vm);
+
+            assert_eq!(landed.stopped, Some(StopReason::ChangedOnDisk));
+            assert!(vm.is_unsaved(), "nothing was written, nothing is credited");
+            assert!(!vm.saving().get());
+            let held = vm.held().get().expect("the work is held");
+            assert_eq!(held.reason, StopReason::ChangedOnDisk);
+            assert_eq!(held.path, project.path.to_string_lossy());
+            assert!(held.disk_digest.is_some());
+            assert_eq!(
+                std::fs::read(&project.path).unwrap(),
+                b"the other computer's version",
+                "and the other version is untouched"
+            );
+        }
+
+        /// Every window routes the same completion: each must learn it was
+        /// stopped, not only the first.
+        #[test]
+        fn a_stopped_completion_reads_the_same_for_every_window() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            vm.request_save().expect("issued");
+            let op_id = vm.inner.queue.borrow().running_op().unwrap();
+            wait(&project.app_ctx, &op_id);
+            let event = completed_event(&op_id);
+            let first = vm.on_save_completed(&event, || true).unwrap();
+            let second = vm.clone().on_save_completed(&event, || true).unwrap();
+            assert_eq!(first, second);
+            assert!(second.stopped.is_some());
+        }
+
+        #[test]
+        fn keeping_mine_sets_the_other_version_aside_then_saves_over_it() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            assert!(save_and_route(&project, &vm).stopped.is_some());
+
+            let aside = tempfile::tempdir().unwrap();
+            let kept = vm.keep_mine(aside.path()).expect("set aside");
+            assert_eq!(std::fs::read(&kept).unwrap(), b"theirs");
+
+            let landed = save_and_route(&project, &vm);
+            assert_eq!(landed.stopped, None);
+            assert!(!vm.is_unsaved());
+            assert_eq!(vm.held().get(), None, "the banner goes");
+            // The project on disk is ours again, and opens.
+            project.reopened();
+            // And the answer was used once: the next save is an ordinary one.
+            assert!(vm.inner.replace_next.borrow().is_empty());
+        }
+
+        #[test]
+        fn a_project_gone_from_its_path_is_saved_back_only_when_the_writer_says() {
+            let (project, vm) = saved_project();
+            std::fs::remove_file(&project.path).unwrap();
+            vm.bump_dirty();
+            assert_eq!(
+                save_and_route(&project, &vm).stopped,
+                Some(StopReason::MissingOnDisk)
+            );
+            assert!(!project.path.exists());
+
+            vm.save_here_again();
+            assert_eq!(save_and_route(&project, &vm).stopped, None);
+            assert!(project.path.exists());
+        }
+
+        /// A quit nobody can answer does not write over the other version, and
+        /// does not report a save that did not happen.
+        #[test]
+        fn a_save_at_exit_does_not_replace_the_other_version() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+
+            assert!(!vm.save_before_exit(Duration::from_secs(60)));
+            assert!(vm.is_unsaved());
+            assert!(vm.is_held());
+            assert_eq!(std::fs::read(&project.path).unwrap(), b"theirs");
+
+            // The session's version goes into a rescue copy instead, which is a
+            // whole project of its own.
+            let rescue = tempfile::tempdir().unwrap();
+            assert!(vm.rescue_before_exit(rescue.path(), Duration::from_secs(60)));
+            let copies: Vec<_> = std::fs::read_dir(rescue.path())
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .filter(|p| p.extension().is_some_and(|e| e == "skrib"))
+                .collect();
+            assert_eq!(copies.len(), 1, "{copies:?}");
+            skrib_format::read_bundle(copies[0].to_str().unwrap()).expect("the rescue copy opens");
+            // It names the project it is a copy of, and keeps the session's text.
+            assert_eq!(
+                crate::save::kept_copies::origin_of(&copies[0]).as_deref(),
+                project.path.to_str()
+            );
+            assert!(vm.changes_are_safe());
+            vm.bump_dirty();
+            assert!(!vm.changes_are_safe(), "typed since the copy");
+            // And the project is still held: the rescue did not become "the
+            // project" in the check's eyes.
+            assert_eq!(std::fs::read(&project.path).unwrap(), b"theirs");
+        }
+
+        #[test]
+        fn a_rescue_copy_is_due_once_then_only_for_new_text_after_a_while() {
+            let (project, vm) = saved_project();
+            assert!(!vm.rescue_due(), "nothing is held");
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            save_and_route(&project, &vm);
+            assert!(vm.rescue_due());
+
+            let rescue = tempfile::tempdir().unwrap();
+            assert!(vm.start_rescue(rescue.path(), true));
+            assert!(!vm.rescue_due(), "one is being written");
+            let op_id = vm.inner.rescue_running.borrow().as_ref().unwrap().0.clone();
+            wait(&project.app_ctx, &op_id);
+            // Its completion is the rescue's, not a save of the project's.
+            let event = completed_event(&op_id);
+            assert!(vm.on_rescue_completed(&event).is_some());
+            assert_eq!(vm.on_save_completed(&event, || true), None);
+            assert!(vm.is_held() && vm.is_unsaved());
+            assert!(
+                !vm.rescue_due(),
+                "taken a moment ago, and nothing new since"
+            );
+        }
+
+        /// Start a rescue copy and route its completion, as a window does.
+        fn rescue_and_route(
+            project: &RealProject,
+            vm: &SaveStateViewModel,
+            dir: &std::path::Path,
+            flushed: bool,
+        ) {
+            assert!(vm.start_rescue(dir, flushed));
+            let op_id = vm.inner.rescue_running.borrow().as_ref().unwrap().0.clone();
+            wait(&project.app_ctx, &op_id);
+            assert!(matches!(
+                vm.on_rescue_completed(&completed_event(&op_id)),
+                Some(RescueOutcome::Written(_))
+            ));
+        }
+
+        /// A flush that failed left text in an editor: the copy is written, and
+        /// is not what lets the session be closed.
+        #[test]
+        fn a_copy_taken_after_a_failed_flush_keeps_nothing_in_the_check_s_eyes() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            assert!(save_and_route(&project, &vm).stopped.is_some());
+            let rescue = tempfile::tempdir().unwrap();
+
+            rescue_and_route(&project, &vm, rescue.path(), false);
+            assert!(!vm.changes_are_safe(), "an editor still held text");
+            assert_eq!(vm.safe_rescue_copy(), None);
+
+            rescue_and_route(&project, &vm, rescue.path(), true);
+            assert!(vm.changes_are_safe());
+            assert!(vm.safe_rescue_copy().is_some());
+        }
+
+        /// Nothing unsaved, and the file replaced: the session's version is no
+        /// longer on disk, so it is kept before it is let go.
+        #[test]
+        fn a_clean_session_whose_file_was_replaced_is_kept_before_it_is_given_up() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            // File > Save with nothing to save: stopped all the same.
+            vm.request_save_after_flush(false);
+            let op_id = vm.inner.queue.borrow().running_op().expect("a save runs");
+            wait(&project.app_ctx, &op_id);
+            let landed = vm.on_save_completed(&completed_event(&op_id), || true);
+            assert_eq!(
+                landed.and_then(|l| l.stopped),
+                Some(StopReason::ChangedOnDisk)
+            );
+            assert!(!vm.is_unsaved());
+            assert!(
+                !vm.changes_are_safe(),
+                "this version is now nowhere on disk"
+            );
+
+            let rescue = tempfile::tempdir().unwrap();
+            rescue_and_route(&project, &vm, rescue.path(), true);
+            assert!(vm.changes_are_safe());
+        }
+
+        /// The answer "save without the history" is for the project it was given
+        /// about, never for the next one this window opens.
+        #[test]
+        fn an_unused_answer_does_not_follow_the_window_to_another_project() {
+            let (_project, vm) = saved_project();
+            vm.inner.without_history_next.set(true);
+            *vm.inner.replace_next.borrow_mut() = "a digest".to_string();
+            vm.mark_clean();
+            assert!(!vm.inner.without_history_next.get());
+            assert!(vm.inner.replace_next.borrow().is_empty());
+            assert!(!vm.answer_pending());
+        }
+
+        /// A rescue copy stops being announced only once a save has written
+        /// everything it holds.
+        #[test]
+        fn a_rescue_copy_is_settled_only_by_a_save_that_reaches_it() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            assert!(save_and_route(&project, &vm).stopped.is_some());
+            let rescue = tempfile::tempdir().unwrap();
+            rescue_and_route(&project, &vm, rescue.path(), true);
+            let covers = vm.inner.dirty_seq.get();
+            assert_eq!(
+                vm.inner.rescued_for.borrow().as_ref().map(|(_, c)| *c),
+                Some(covers)
+            );
+
+            // A save that wrote less than the copy holds settles nothing.
+            vm.settle_rescues(covers - 1);
+            assert!(vm.inner.rescued_for.borrow().is_some());
+            // One that reached it does.
+            vm.settle_rescues(covers);
+            assert!(vm.inner.rescued_for.borrow().is_none());
+        }
+
+        #[test]
+        fn another_rescue_copy_waits_for_both_time_and_new_text() {
+            let long = RESCUE_EVERY + Duration::from_secs(1);
+            let short = Duration::from_secs(10);
+            assert!(rescue_is_due(None, 0));
+            assert!(!rescue_is_due(Some((short, 5)), 9), "too soon");
+            assert!(!rescue_is_due(Some((long, 5)), 5), "nothing new to keep");
+            assert!(rescue_is_due(Some((long, 5)), 6));
+        }
+
+        /// The writer answers while a save that will be stopped is still running.
+        /// The save queued behind it carries the answer and must run.
+        #[test]
+        fn an_answer_given_while_a_save_runs_is_not_thrown_away() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            assert!(save_and_route(&project, &vm).stopped.is_some());
+
+            // Ctrl+S: a save starts and will be stopped like the first.
+            vm.request_save().expect("issued");
+            let stopped_again = vm.inner.queue.borrow().running_op().unwrap();
+            // Before its completion is routed, the writer answers the banner.
+            let aside = tempfile::tempdir().unwrap();
+            vm.keep_mine(aside.path()).expect("set aside");
+            vm.request_save().expect("queued behind the running save");
+
+            wait(&project.app_ctx, &stopped_again);
+            let landed = vm
+                .on_save_completed(&completed_event(&stopped_again), || true)
+                .unwrap();
+            assert!(landed.stopped.is_some(), "that save wrote nothing");
+            assert!(vm.saving().get(), "and the answer's save is running");
+
+            let answer = vm.inner.queue.borrow().running_op().expect("it runs");
+            assert_ne!(answer, stopped_again);
+            wait(&project.app_ctx, &answer);
+            let landed = vm
+                .on_save_completed(&completed_event(&answer), || true)
+                .unwrap();
+            assert_eq!(landed.stopped, None);
+            assert!(!vm.is_held() && !vm.is_unsaved());
+            project.reopened();
+        }
+
+        /// Two rescue copies asked for within one second, and two projects called
+        /// alike in two folders, never share a file.
+        #[test]
+        fn no_two_rescue_copies_share_a_name() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            save_and_route(&project, &vm);
+            let dir = tempfile::tempdir().unwrap();
+
+            let first = vm.rescue_target(dir.path()).unwrap();
+            let second = vm.rescue_target(dir.path()).unwrap();
+            assert_ne!(first, second);
+
+            assert_ne!(
+                rescue_owner_mark("/home/tav/a/Novel.skrib"),
+                rescue_owner_mark("/home/tav/b/Novel.skrib")
+            );
+        }
+
+        /// A rescue copy whose name turned out to be taken is not written over the
+        /// file that has it, and is not reported as written.
+        #[test]
+        fn a_rescue_copy_that_could_not_be_written_is_said() {
+            let (project, vm) = saved_project();
+            std::fs::write(&project.path, b"theirs").unwrap();
+            vm.bump_dirty();
+            save_and_route(&project, &vm);
+            let dir = tempfile::tempdir().unwrap();
+            let target = vm.rescue_target(dir.path()).unwrap();
+            // Something else takes the name before the copy is written.
+            std::fs::write(&target, b"another project's rescue copy").unwrap();
+
+            let op_id = vm.issue_rescue(&target).expect("issued");
+            *vm.inner.rescue_running.borrow_mut() = Some((op_id.clone(), target.clone()));
+            wait(&project.app_ctx, &op_id);
+            assert_eq!(
+                vm.on_rescue_completed(&completed_event(&op_id)),
+                Some(RescueOutcome::NotWritten(dir.path().to_path_buf()))
+            );
+            assert_eq!(
+                std::fs::read(&target).unwrap(),
+                b"another project's rescue copy"
+            );
+        }
+
+        #[test]
+        fn only_the_last_few_rescue_copies_are_kept() {
+            let dir = tempfile::tempdir().unwrap();
+            let name = |n: u32| format!("Novel{RESCUE_MARK}2026-12-07 10000{n}) a1b2c3.skrib");
+            for n in 0..5 {
+                std::fs::write(dir.path().join(name(n)), b"x").unwrap();
+            }
+            // Another project's copies are not this one's to remove: one called
+            // otherwise, and one called alike that lives in another folder.
+            let others = [
+                "Other (rescued 2020-01-01 000000) a1b2c3.skrib".to_string(),
+                format!("Novel{RESCUE_MARK}2020-01-01 000000) ffffff.skrib"),
+            ];
+            for other in &others {
+                std::fs::write(dir.path().join(other), b"x").unwrap();
+            }
+            prune_rescues(&dir.path().join(name(4)));
+            let mut left: Vec<String> = std::fs::read_dir(dir.path())
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            left.sort();
+            let mut expected = vec![name(2), name(3), name(4)];
+            expected.extend(others);
+            expected.sort();
+            assert_eq!(left, expected);
+        }
     }
 }

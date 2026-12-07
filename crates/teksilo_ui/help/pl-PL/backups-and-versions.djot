@@ -30,6 +30,18 @@ Z tego okna możesz:
 
 Tylko *Przywróć* zmienia właściwy projekt. Wcześniej Skribisto tworzy kopię jego obecnego stanu, aby można było do niego wrócić.
 
+### Kopie ratunkowe i odłożone wersje
+
+Lista kopii zapasowych może zawierać jeszcze dwa rodzaje kopii. Obie pochodzą z projektu, który
+zmienił się na dysku, gdy był otwarty, zwykle dlatego, że usługa synchronizacji przyniosła wersję
+z innego komputera (zobacz [Praca na dwóch komputerach](:help-two-computers)).
+
+- *Kopia ratunkowa niezapisanych zmian* zawiera to, co miałeś napisane, gdy zapisywanie zostało
+  wstrzymane.
+- *Odłożona wersja* to wersja, która była na dysku, gdy wybrałeś zachowanie własnej.
+
+Otwierają się jak każda kopia zapasowa i każdą z nich możesz zapisać jako osobny projekt.
+
 ## Historia wersji
 
 Historia dotyczy jednej sceny, notatki lub streszczenia naraz. Każdy wpis wskazuje swoje źródło:

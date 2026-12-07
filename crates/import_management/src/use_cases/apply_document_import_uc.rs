@@ -2164,6 +2164,9 @@ fn write_whole(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
     let partial = path.with_extension("part");
     std::fs::write(&partial, bytes)
         .and_then(|()| std::fs::rename(&partial, path))
+        // Into a folder project's own `assets/`, this is a file its next save
+        // finds there without having written it: said to be this process's.
+        .map(|()| skrib_format::folder_state::note_own_write(path))
         .map_err(|e| {
             let _ = std::fs::remove_file(&partial);
             anyhow!(

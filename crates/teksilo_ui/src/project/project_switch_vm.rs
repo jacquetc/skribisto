@@ -366,6 +366,30 @@ impl ProjectSwitchViewModel {
         self.perform(ctx, switch, outgoing_work_id);
     }
 
+    /// Replace the open project with what is at `path` (its own path) on disk,
+    /// asking nothing about unsaved changes.
+    ///
+    /// For the one caller that has dealt with them already: the answer "use the
+    /// version on disk" to a save stopped because the project changed there
+    /// (`crate::app::reopen_from_disk`), taken only once this session's text is
+    /// in a rescue copy. Every other in-place switch goes through
+    /// [`Self::request`].
+    ///
+    /// Returns whether the project opened.
+    pub fn reopen_from_disk(
+        &self,
+        ctx: &mut EventContext,
+        path: String,
+        outgoing_work_id: Option<u64>,
+    ) -> bool {
+        self.cancel();
+        let workspace_layout = self.workspace_layout.borrow().clone();
+        if let Some(workspace_layout) = workspace_layout {
+            crate::app::capture_workspace_layout(&workspace_layout);
+        }
+        self.open_in_place(ctx, &path, outgoing_work_id)
+    }
+
     /// Park the switch and ask for a save. [`Self::on_saved`] performs it once the
     /// edits it covers are actually on disk — see the module docs on why this must
     /// not race the background gather.
@@ -419,38 +443,60 @@ impl ProjectSwitchViewModel {
                 form(ctx);
             }
             PendingSwitch::OpenWork(path) => {
-                // Claimed before the load, so an import started meanwhile, here or in
-                // another copy, sees it open and backs out. Refused when an import is
-                // writing it already, before anything is closed, so the window keeps
-                // the project it had.
-                let Some(claim) = crate::shell::open_registry::claim_for_load(&path) else {
-                    ctx.show_toast(super::import_in_flight_toast(&path));
-                    return;
-                };
-                // Close the SAME window's own outgoing Work before replacing it —
-                // see the module doc and `close_outgoing_work`'s own doc. This is
-                // the terminal step (no further confirmation follows), so closing
-                // here, immediately before `load_work`, never leaves the window
-                // showing nothing for longer than this one synchronous call.
-                crate::app::close_outgoing_work(&self.app_ctx, outgoing_work_id);
-                match work_management_commands::load_work(
-                    &self.app_ctx,
-                    &LoadWorkDto {
-                        media_root: crate::media_paths::media_root_string(),
-                        file_name: path.clone(),
-                    },
-                ) {
-                    Ok(_) => claim.keep(),
-                    Err(e) => {
-                        // The claim goes with the failed load. The outgoing Work is
-                        // already closed at this point (see above), so there is no
-                        // live Work to target any more: this window's own audience
-                        // is about to become the new (never-opened) one.
-                        // Origin-window default is correct.
-                        drop(claim);
-                        ctx.show_toast(super::open_failure_toast(&path, &e));
-                    }
-                }
+                self.open_in_place(ctx, &path, outgoing_work_id);
+            }
+        }
+    }
+
+    /// Close this window's Work and load the project at `path` in its place.
+    /// Returns whether the project opened. `false` either because nothing was
+    /// closed (an import is writing `path`) or because the load failed after the
+    /// close; both have been said in a toast.
+    fn open_in_place(
+        &self,
+        ctx: &mut EventContext,
+        path: &str,
+        outgoing_work_id: Option<u64>,
+    ) -> bool {
+        // Claimed before the load, so an import started meanwhile, here or in
+        // another copy, sees it open and backs out. Refused when an import is
+        // writing it already, before anything is closed, so the window keeps
+        // the project it had.
+        let Some(claim) = crate::shell::open_registry::claim_for_load(path) else {
+            ctx.show_toast(super::import_in_flight_toast(path));
+            return false;
+        };
+        // Close the SAME window's own outgoing Work before replacing it —
+        // see the module doc and `close_outgoing_work`'s own doc. This is
+        // the terminal step (no further confirmation follows), so closing
+        // here, immediately before `load_work`, never leaves the window
+        // showing nothing for longer than this one synchronous call.
+        crate::app::close_outgoing_work(&self.app_ctx, outgoing_work_id);
+        crate::sync::trusted::before_load(path);
+        let loaded = work_management_commands::load_work(
+            &self.app_ctx,
+            &LoadWorkDto {
+                media_root: crate::media_paths::media_root_string(),
+                file_name: path.to_string(),
+            },
+        );
+        // Whatever was said to this open was for this open: a load that
+        // failed before it judged the folder leaves nothing for the next.
+        crate::sync::trusted::after_load(path);
+        match loaded {
+            Ok(_) => {
+                claim.keep();
+                true
+            }
+            Err(e) => {
+                // The claim goes with the failed load. The outgoing Work is
+                // already closed at this point (see above), so there is no
+                // live Work to target any more: this window's own audience
+                // is about to become the new (never-opened) one.
+                // Origin-window default is correct.
+                drop(claim);
+                ctx.show_toast(super::open_failure_toast(path, &e));
+                false
             }
         }
     }

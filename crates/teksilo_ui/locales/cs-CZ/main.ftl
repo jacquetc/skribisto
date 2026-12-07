@@ -4482,6 +4482,7 @@ help-topic-import-documents = Import dokumentů
 help-topic-import-projects = Převzetí celého projektu
 help-topic-import-scrivener = Přechod z aplikace Scrivener
 help-topic-backups-and-versions = Zálohy a verze
+help-topic-two-computers = Práce na dvou počítačích
 help-topic-report-translation-errors = Nahlášení chyby v překladu
 
 command-palette-placeholder = Zadejte příkaz
@@ -5045,3 +5046,113 @@ translation-report-text-copied = Hlášení zkopírováno
 translation-report-link-copied = Odkaz zkopírován
 translation-report-copy-failed = Schránka ho nepřijala.
 translation-report-dev-catalogue = Toto sestavení sleduje změny v { $locale }, ale vyhledávání ukazuje katalog, se kterým bylo sestaveno.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = Toto dílo se na disku změnilo od chvíle, kdy jste je zde otevřeli
+disk-changed-description = Ukládání je pozastaveno, aby nebyla nahrazena druhá verze. Může pocházet z jiného počítače přes synchronizační službu. Vaše změny se mezitím uchovávají v záchranné kopii.
+disk-changed-keep-mine = Ponechat moji verzi
+disk-changed-save-copy = Uložit moji jako kopii…
+disk-changed-set-aside = Verze, která byla na disku, je uchována v { $path }
+disk-changed-set-aside-failed = Verzi na disku se nepodařilo odložit stranou, takže nebylo nic nahrazeno: { $error }
+disk-missing-title = Soubor tohoto díla už není tam, kde byl
+disk-missing-description = Možná byl přesunut nebo přejmenován, zde nebo na jiném počítači. Ukládání je pozastaveno, dokud neurčíte, kam má vaše verze přijít.
+disk-missing-save-here = Uložit jej sem znovu
+disk-not-downloaded-title = Soubor tohoto díla je v cloudu, ne v tomto počítači
+disk-not-downloaded-description = Zpřístupněte jej ve své synchronizační službě offline a zkuste to znovu. Ukládání je mezitím pozastaveno.
+disk-unreadable-title = Soubor tohoto díla nelze přečíst
+disk-unreadable-description = Ukládání je pozastaveno, aby nebyl nahrazen soubor, který nikdo nemohl zkontrolovat. Zkuste to znovu, nebo svou verzi uchovejte jinde.
+disk-try-again = Zkusit znovu
+save-rescue-failed = Vaše změny se nepodařilo zabezpečit v { $folder }. Uchovejte je jinde pomocí „Uložit jako“.
+disk-history-title = Historii verzí tohoto díla nelze přečíst
+disk-history-description = Ukládání je pozastaveno, protože uložením teď by se dílo přepsalo bez jeho dřívějších verzí. Zkuste to znovu, nebo uložte bez nich: co nelze přečíst, se nejdřív uchová vedle vašich záloh.
+disk-history-save-without = Uložit bez historie
+disk-history-set-aside = Nečitelná historie je uchována v { $path }
+save-as-target-changed = Nic se neuložilo: soubor { $path } se změnil poté, co jste jej vybrali. Použijte znovu „Uložit jako“.
+save-as-folder-holds-files = Nic se neuložilo: složka { $path } už obsahuje soubory. Dílo ve složce se ukládá do nové nebo prázdné složky.
+backups-row-set-aside = Odložená verze · { $detail }
+backups-row-rescue = Záchranná kopie neuložených změn · { $detail }
+backup-choice-heading-set-aside = Otevřeli jste odloženou verzi
+backup-choice-subtitle-set-aside = Byla na disku místo vašeho díla dne { $date }, když jste ponechali svou verzi.
+backup-choice-heading-rescue = Otevřeli jste záchrannou kopii
+backup-choice-subtitle-rescue = Obsahuje vaše změny tak, jak byly { $date }, když je nešlo uložit do díla.
+backup-banner-title-set-aside = Odložená verze: změny sem nelze uložit
+backup-banner-title-rescue = Záchranná kopie: změny sem nelze uložit
+backup-banner-description-kept = Příkazem Uložit jako ji zachováte jako samostatný soubor, příkazem Obnovit nahradíte dílo touto kopií.
+backup-restore-target-changed = Nic nebylo obnoveno: dílo se na disku změnilo během přípravy obnovy. Otevřete je znovu a uvidíte, co na disku je.
+disk-changed-use-disk = Použít verzi na disku
+disk-changed-compare = Otevřít druhou verzi
+disk-rescue-failed-description = Vaše změny se nepodařilo zabezpečit v { $folder }, jsou tedy jen v tomto okně. Uložte je teď jako kopii.
+disk-reopen-other-windows = Toto dílo je otevřeno v dalších oknech. Zavřete je a zvolte znovu.
+disk-reopen-flush-failed = Část textu se nepodařilo předat, takže nebylo nic zavřeno. Vaše verze zůstává otevřená zde.
+disk-reopen-unopenable = Verzi na disku nelze otevřít, vaše tedy zůstává otevřená zde: { $error }
+rescue-notice-title = Změny provedené zde { $date } nebyly uloženy do tohoto díla
+rescue-notice-body = Dílo se na disku změnilo, proto byly uchovány v záchranné kopii a dílo nenahradily. Najdete ji i v seznamu záloh.
+rescue-notice-open = Otevřít záchrannou kopii
+statusbar-save-paused = Ukládání je pozastaveno: toto dílo se změnilo na disku. Odpovědi najdete v upozornění v horní části okna
+disk-reopen-save-running = Ukládání tohoto díla ještě probíhá. Až skončí, zvolte znovu.
+
+# Dílo uložené jako složka (mnoho souborů, které synchronizační služba přenáší jeden po druhém).
+# { $differ } a { $total } jsou počty souborů; { $names } uvádí několik cest k souborům.
+disk-folder-changed-title = Soubory tohoto díla se na disku změnily od chvíle, kdy jste je zde otevřeli
+disk-folder-changed-description = Soubory, které už nejsou ty, jež tato relace přečetla nebo zapsala: { $differ } z { $total } ({ $names }).
+disk-folder-partly-written = Poslední ukládání se zastavilo v půlce, takže složka teď obsahuje směs obou verzí.
+disk-folder-sync-marks = Synchronizační služba ve složce zanechala vlastní kopie, což znamená, že do ní zapisovaly dva počítače.
+disk-folder-changed-closing = Ukládání je pozastaveno, aby nebylo nic nahrazeno. Vaše změny se mezitím uchovávají v záchranné kopii. Uložte svou verzi jako jeden soubor, abyste o nic nepřišli.
+disk-folder-save-single = Uložit moji jako jeden soubor…
+disk-folder-not-downloaded-description = Soubory tohoto díla, které jsou v cloudu, ne v tomto počítači: { $count }. Zpřístupněte složku ve své synchronizační službě offline a zkuste to znovu. Ukládání je mezitím pozastaveno.
+
+# Dílo uložené jako složka, která při otevření nebyla úplná: je otevřeno jen pro čtení.
+# Každý důvod „folder-reading-…“ je jedna celá věta; několik jich může následovat za sebou.
+folder-reading-title = Toto dílo je otevřeno jen pro čtení: jeho složka nebyla úplná
+folder-reading-title-whole = Složka tohoto díla je zase úplná
+folder-reading-not-downloaded = Soubory, které jsou v cloudu, ne v tomto počítači: { $count }.
+folder-reading-saving-elsewhere = Počítač „{ $name }“ toto dílo ukládal a jeho uložení nedorazilo celé.
+folder-reading-saving-elsewhere-unnamed = Jiný počítač toto dílo ukládal a jeho uložení nedorazilo celé.
+folder-reading-differs = Soubory, které nejsou ty, jež zapsalo poslední uložení: { $differ } z { $total } ({ $names }).
+folder-reading-unnamed = Soubory ve složce, které dílo nezná: { $count } ({ $names }).
+folder-reading-sync-marks = Kopie, které synchronizační služba vytvořila ze souborů zapsaných dvěma počítači: { $count } ({ $names }).
+folder-reading-interrupted-here = Poslední ukládání z tohoto počítače neskončilo.
+folder-reading-unreadable = Některé jeho soubory se nepodařilo přečíst.
+folder-reading-closing = Do složky se mezitím nic neukládá a to, co napíšete, se uchovává v záchranné kopii. Pokud synchronizační služba ještě pracuje, nechte ji dokončit: toto upozornění se změní, až bude složka úplná.
+folder-reading-closing-whole = Otevřete dílo znovu, abyste do něj mohli psát.
+folder-reading-open-for-writing = Otevřít pro zápis
+folder-reading-open-as-it-is = Otevřít pro zápis tak, jak je
+folder-reading-trust = Tuto složku nikdy nekontrolovat
+folder-reading-trust-hint = Pro dílo, které udržujete ve správě verzí a které své soubory mění záměrně. Tato složka se pak vždy otevře pro zápis. Nastavení v části Synchronizace to vezme zpět.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = Také otevřeno na počítači „{ $name }“ od { $time }
+sync-open-elsewhere-title-undated = Také otevřeno na počítači „{ $name }“
+sync-open-elsewhere-description = Uložení na obou počítačích vytvoří dvě verze tohoto díla. Než budete psát dál, zavřete je na jednom z nich.
+sync-left-open-title = Zůstalo otevřeno na počítači „{ $name }“ (naposledy vidět { $time })
+sync-left-open-title-undated = Zůstalo otevřeno na počítači „{ $name }“
+sync-left-open-description = Pokud je ten počítač vypnutý nebo je tam dílo zavřené, můžete to ignorovat.
+# { $name } is a file name.
+sync-sibling-title = Synchronizační služba ponechala další verzi tohoto díla: „{ $name }“
+sync-sibling-description = Dílo uložily dva počítače a obě verze byly ponechány. Otevřete tu druhou, abyste si ji přečetli vedle této, nebo ji přesuňte do záloh.
+sync-sibling-description-own = Dílo uložily dva počítače a obě verze byly ponechány. Tato obsahuje to, co bylo uloženo na tomto počítači. Otevřete ji, abyste si ji přečetli vedle díla, nebo ji přesuňte do záloh.
+sync-sibling-open = Otevřít ji
+sync-sibling-move = Přesunout ji do mých záloh
+sync-sibling-leave = Ponechat ji
+sync-sibling-moved = Druhá verze je nyní ve vašich zálohách: { $path }
+sync-sibling-failed = Druhou verzi se nepodařilo zkopírovat, proto zůstala tam, kde je: { $error }
+sync-renamed-title = Toto dílo bylo možná přejmenováno na „{ $name }“
+sync-renamed-description = Ve stejné složce je soubor se stejným dílem.
+sync-renamed-open = Otevřít ten soubor
+sync-caught-up = Toto dílo se na disku změnilo a bylo znovu načteno.
+settings-page-sync = Synchronizace
+settings-desc-sync = Co se stane, když je dílo uloženo ve složce sdílené mezi vašimi počítači.
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, cloud, oblak, dva počítače, konflikt, konfliktní kopie, otevřeno jinde, synchronizace, sdílení
+settings-group-sync = Práce na dvou počítačích
+settings-sync-announce = Říct mým ostatním počítačům, že je zde dílo otevřeno
+settings-sync-announce-hint = Dokud je dílo otevřeno, uvádí to malý soubor vedle něj. Jiný počítač, který otevře totéž dílo přes synchronizační službu, zobrazí upozornění. Soubor se po zavření díla odstraní.
+settings-sync-device-label = Název tohoto počítače
+settings-sync-device-label-hint = Název, který vaše ostatní počítače v tomto upozornění zobrazují. Nechte prázdné, pokud chcete použít vlastní název počítače.
+settings-sync-catch-up = Znovu načíst dílo, které se změnilo na disku
+settings-sync-catch-up-hint = Když se otevřené dílo změnilo na disku a nic zde není neuloženo, otevře se znovu bez ptaní. Pokud máte neuložené změny, budete se ptát vždy.
+settings-sync-hint = Ať zvolíte cokoli, uložení nikdy nenahradí dílo, které se změnilo na disku: ukládání se pozastaví a budete dotázáni.
+settings-sync-trusted = Složky, které se nikdy nekontrolují
+settings-sync-trusted-hint = Díla uložená jako složky, která jste se rozhodli otevírat pro zápis v jakémkoli stavu.
+settings-sync-trusted-clear = Kontrolovat je znovu

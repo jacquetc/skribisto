@@ -5488,6 +5488,7 @@ help-topic-import-documents = استيراد المستندات
 help-topic-import-projects = نقل مشروع كامل
 help-topic-import-scrivener = الانتقال من Scrivener
 help-topic-backups-and-versions = النسخ الاحتياطية والإصدارات
+help-topic-two-computers = العمل على حاسوبين
 help-topic-report-translation-errors = الإبلاغ عن أخطاء الترجمة
 command-palette-placeholder = اكتب أمرًا
 shortcut-name-binder-duplicate = تكرار
@@ -6104,3 +6105,113 @@ translation-report-text-copied = نُسخ البلاغ
 translation-report-link-copied = نُسخ الرابط
 translation-report-copy-failed = لم تقبله لوحة القصاصات.
 translation-report-dev-catalogue = يراقب هذا الإصدار تغييرات { $locale }، لكن البحث يعرض الفهرس الذي بُني معه.
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = تغيّر هذا العمل على القرص منذ أن فتحته هنا
+disk-changed-description = الحفظ متوقف مؤقتًا حتى لا تُستبدل النسخة الأخرى. ربما جاءت من حاسوب آخر عبر خدمة مزامنة. في الأثناء تُحفظ تغييراتك في نسخة إنقاذ.
+disk-changed-keep-mine = الاحتفاظ بنسختي
+disk-changed-save-copy = حفظ نسختي كنسخة مستقلة…
+disk-changed-set-aside = النسخة التي كانت على القرص محفوظة في { $path }
+disk-changed-set-aside-failed = تعذّر وضع النسخة الموجودة على القرص جانبًا، ولذلك لم يُستبدل شيء: { $error }
+disk-missing-title = ملف هذا العمل لم يعد في مكانه
+disk-missing-description = ربما نُقل أو أُعيدت تسميته، هنا أو على حاسوب آخر. الحفظ متوقف مؤقتًا إلى أن تحدّد أين توضع نسختك.
+disk-missing-save-here = حفظه هنا من جديد
+disk-not-downloaded-title = ملف هذا العمل موجود في السحابة وليس على هذا الحاسوب
+disk-not-downloaded-description = اجعله متاحًا دون اتصال في خدمة المزامنة لديك ثم أعد المحاولة. الحفظ متوقف مؤقتًا في الأثناء.
+disk-unreadable-title = تعذّرت قراءة ملف هذا العمل
+disk-unreadable-description = الحفظ متوقف مؤقتًا حتى لا يُستبدل ملف لم يتمكن أحد من التحقق منه. أعد المحاولة أو احتفظ بنسختك في مكان آخر.
+disk-try-again = إعادة المحاولة
+save-rescue-failed = تعذّر وضع تغييراتك في مكان آمن في { $folder }. استخدم «حفظ باسم» للاحتفاظ بها في مكان آخر.
+disk-history-title = تعذّرت قراءة سجل إصدارات هذا العمل
+disk-history-description = الحفظ متوقف مؤقتًا، لأن الحفظ الآن سيعيد كتابة العمل دون إصداراته السابقة. أعد المحاولة، أو احفظ من دونها: ما تعذّرت قراءته يُحفظ أولًا بجوار نسخك الاحتياطية.
+disk-history-save-without = الحفظ من دون السجل
+disk-history-set-aside = السجل الذي تعذّرت قراءته محفوظ في { $path }
+save-as-target-changed = لم يُحفظ شيء: الملف في { $path } تغيّر بعد أن اخترته. استخدم «حفظ باسم» مرة أخرى.
+save-as-folder-holds-files = لم يُحفظ شيء: المجلد { $path } يحتوي ملفات بالفعل. يُحفظ العمل المحفوظ في مجلد داخل مجلد جديد أو فارغ.
+backups-row-set-aside = نسخة وُضعت جانبًا · { $detail }
+backups-row-rescue = نسخة إنقاذ للتغييرات غير المحفوظة · { $detail }
+backup-choice-heading-set-aside = لقد فتحت نسخة وُضعت جانبًا
+backup-choice-subtitle-set-aside = كانت على القرص بدل عملك في { $date }، حين احتفظت بنسختك.
+backup-choice-heading-rescue = لقد فتحت نسخة إنقاذ
+backup-choice-subtitle-rescue = تحتوي على تغييراتك كما كانت في { $date }، حين تعذّر حفظها في العمل.
+backup-banner-title-set-aside = نسخة وُضعت جانبًا: لا يمكن حفظ التغييرات هنا
+backup-banner-title-rescue = نسخة إنقاذ: لا يمكن حفظ التغييرات هنا
+backup-banner-description-kept = استخدم «حفظ باسم» للاحتفاظ بها كملف مستقل، أو «استعادة» لاستبدال العمل بهذه النسخة.
+backup-restore-target-changed = لم تتم أي استعادة: تغيّر العمل على القرص أثناء تجهيز الاستعادة. أعد فتحه لترى ما فيه الآن.
+disk-changed-use-disk = استخدام النسخة الموجودة على القرص
+disk-changed-compare = فتح النسخة الأخرى
+disk-rescue-failed-description = تعذّر وضع تغييراتك في مكان آمن في { $folder }، لذا فهي في هذه النافذة فقط. احفظها الآن كنسخة.
+disk-reopen-other-windows = هذا العمل مفتوح في نوافذ أخرى. أغلقها ثم اختر مرة أخرى.
+disk-reopen-flush-failed = تعذّر تسليم جزء من نصك، لذا لم يُغلق شيء. نسختك ما تزال مفتوحة هنا.
+disk-reopen-unopenable = تعذّر فتح النسخة الموجودة على القرص، لذا تبقى نسختك مفتوحة هنا: { $error }
+rescue-notice-title = التغييرات التي أُجريت هنا في { $date } لم تُحفظ في هذا العمل
+rescue-notice-body = كان العمل قد تغيّر على القرص، فحُفظت التغييرات في نسخة إنقاذ بدل أن تحل محله. تعرضها قائمة النسخ الاحتياطية أيضًا.
+rescue-notice-open = فتح نسخة الإنقاذ
+statusbar-save-paused = الحفظ متوقف مؤقتًا: تغيّر هذا العمل على القرص. تجد الإجابات في الإشعار أعلى النافذة
+disk-reopen-save-running = هناك عملية حفظ ما تزال جارية لهذا العمل. اختر مرة أخرى عند انتهائها.
+
+# عمل محفوظ في مجلد (ملفات كثيرة، تنقلها خدمة المزامنة واحدًا تلو الآخر).
+# { $differ } و{ $total } عددان من الملفات؛ و{ $names } يعرض بعض مسارات الملفات.
+disk-folder-changed-title = تغيّرت ملفات هذا العمل على القرص منذ أن فتحته هنا
+disk-folder-changed-description = ملفات ليست هي التي قرأتها هذه الجلسة أو كتبتها: { $differ } من { $total } ({ $names }).
+disk-folder-partly-written = توقف الحفظ الأخير في منتصفه، فيحتوي المجلد الآن خليطًا من النسختين.
+disk-folder-sync-marks = تركت خدمة مزامنة نسخًا خاصة بها في المجلد، أي أن حاسوبين كتبا فيه.
+disk-folder-changed-closing = الحفظ متوقف مؤقتًا حتى لا يُستبدل شيء. في الأثناء تُحفظ تغييراتك في نسخة إنقاذ. احفظ نسختك كملف واحد للاحتفاظ بكل شيء.
+disk-folder-save-single = حفظ نسختي كملف واحد…
+disk-folder-not-downloaded-description = ملفات هذا العمل الموجودة في السحابة وليس على هذا الحاسوب: { $count }. اجعل المجلد متاحًا دون اتصال في خدمة المزامنة لديك ثم أعد المحاولة. الحفظ متوقف مؤقتًا في الأثناء.
+
+# عمل محفوظ في مجلد لم يكن كاملًا عند فتحه: هو مفتوح للقراءة.
+# كل سبب من «folder-reading-…» جملة كاملة؛ وقد تتتابع عدة أسباب.
+folder-reading-title = هذا العمل مفتوح للقراءة: مجلده لم يكن كاملًا
+folder-reading-title-whole = أصبح مجلد هذا العمل كاملًا من جديد
+folder-reading-not-downloaded = ملفات موجودة في السحابة وليس على هذا الحاسوب: { $count }.
+folder-reading-saving-elsewhere = كان «{ $name }» يحفظ هذا العمل، ولم يصل حفظه كاملًا.
+folder-reading-saving-elsewhere-unnamed = كان حاسوب آخر يحفظ هذا العمل، ولم يصل حفظه كاملًا.
+folder-reading-differs = ملفات ليست التي كتبها الحفظ الأخير: { $differ } من { $total } ({ $names }).
+folder-reading-unnamed = ملفات في المجلد لا يذكرها العمل: { $count } ({ $names }).
+folder-reading-sync-marks = نسخ أنشأتها خدمة مزامنة لملفات كتبها حاسوبان: { $count } ({ $names }).
+folder-reading-interrupted-here = لم ينتهِ الحفظ الأخير من هذا الحاسوب.
+folder-reading-unreadable = تعذّرت قراءة بعض ملفاته.
+folder-reading-closing = لا يُحفظ شيء في المجلد في الأثناء، وما تكتبه يُحفظ في نسخة إنقاذ. إذا كانت خدمة المزامنة ما تزال تعمل، فدعها تنتهي: يتغيّر هذا الإشعار عندما يصبح المجلد كاملًا.
+folder-reading-closing-whole = افتحه مرة أخرى للكتابة فيه.
+folder-reading-open-for-writing = فتح للكتابة
+folder-reading-open-as-it-is = فتح للكتابة كما هو
+folder-reading-trust = عدم فحص هذا المجلد أبدًا
+folder-reading-trust-hint = لعمل تحتفظ به تحت التحكم في الإصدارات، وهو يغيّر ملفاته عمدًا. يُفتح هذا المجلد حينئذ دائمًا للكتابة. تُلغي «الإعدادات»، ضمن «المزامنة»، هذا الاختيار.
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = هذا العمل مفتوح أيضًا على «{ $name }» منذ { $time }
+sync-open-elsewhere-title-undated = هذا العمل مفتوح أيضًا على «{ $name }»
+sync-open-elsewhere-description = الحفظ على الحاسوبين ينشئ نسختين من هذا العمل. أغلقه على أحدهما قبل أن تتابع الكتابة.
+sync-left-open-title = تُرك هذا العمل مفتوحًا على «{ $name }» (شوهد آخر مرة { $time })
+sync-left-open-title-undated = تُرك هذا العمل مفتوحًا على «{ $name }»
+sync-left-open-description = إذا كان ذلك الحاسوب مطفأً أو كان العمل مغلقًا هناك، فيمكنك تجاهل هذا.
+# { $name } is a file name.
+sync-sibling-title = احتفظت خدمة مزامنة بنسخة أخرى من هذا العمل: «{ $name }»
+sync-sibling-description = حفظ حاسوبان هذا العمل، وبقيت النسختان. افتح الأخرى لقراءتها بجانب هذه، أو انقلها إلى النسخ الاحتياطية.
+sync-sibling-description-own = حفظ حاسوبان هذا العمل، وبقيت النسختان. تحتوي هذه النسخة على ما حُفظ على هذا الحاسوب. افتحها لقراءتها بجانب العمل، أو انقلها إلى النسخ الاحتياطية.
+sync-sibling-open = فتحها
+sync-sibling-move = نقلها إلى نسخي الاحتياطية
+sync-sibling-leave = تركها
+sync-sibling-moved = النسخة الأخرى أصبحت الآن في نسخك الاحتياطية: { $path }
+sync-sibling-failed = تعذّر نسخ النسخة الأخرى، فتُركت في مكانها: { $error }
+sync-renamed-title = ربما أُعيدت تسمية هذا العمل إلى «{ $name }»
+sync-renamed-description = يوجد في المجلد نفسه ملف يحتوي على العمل نفسه.
+sync-renamed-open = فتح ذلك الملف
+sync-caught-up = تغيّر هذا العمل على القرص وأُعيد تحميله.
+settings-page-sync = المزامنة
+settings-desc-sync = ما يحدث عندما يُحفظ العمل في مجلد مشترك بين حواسيبك.
+settings-also-sync = Nextcloud، Dropbox، Syncthing، OneDrive، iCloud، سحابة، حاسوبان، تعارض، نسخة متعارضة، مفتوح في مكان آخر، مزامنة، تزامن
+settings-group-sync = العمل على حاسوبين
+settings-sync-announce = أخبر حواسيبي الأخرى أن عملًا مفتوح هنا
+settings-sync-announce-hint = ما دام العمل مفتوحًا، يشير إلى ذلك ملف صغير بجانبه. أي حاسوب آخر يفتح العمل نفسه عبر خدمة مزامنة يعرض إشعارًا. يُحذف الملف عند إغلاق العمل.
+settings-sync-device-label = اسم هذا الحاسوب
+settings-sync-device-label-hint = الاسم الذي تعرضه حواسيبك الأخرى في ذلك الإشعار. اتركه فارغًا لاستخدام اسم الحاسوب نفسه.
+settings-sync-catch-up = إعادة تحميل عمل تغيّر على القرص
+settings-sync-catch-up-hint = عندما يتغيّر العمل المفتوح على القرص ولا يوجد هنا ما لم يُحفظ، يُعاد فتحه دون سؤال. وإذا كانت لديك تغييرات غير محفوظة، فيُطرح عليك السؤال دائمًا.
+settings-sync-hint = مهما اخترت هنا، لا يحل الحفظ أبدًا محل عمل تغيّر على القرص: يتوقف الحفظ ويُطرح عليك سؤال.
+settings-sync-trusted = المجلدات التي لا تُفحص أبدًا
+settings-sync-trusted-hint = أعمال محفوظة في مجلدات اخترت فتحها للكتابة أيًّا كانت حالتها.
+settings-sync-trusted-clear = فحصها من جديد

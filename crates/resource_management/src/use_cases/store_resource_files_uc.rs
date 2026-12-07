@@ -154,12 +154,18 @@ fn store_one(source: &Path, dest_dir: &Path, cancel: &AtomicBool) -> Result<Stor
         .ok_or_else(|| anyhow!("no folder for {}", dest.display()))?
         .to_path_buf();
     std::fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?;
+    // In a folder project this folder is in the project itself, there before
+    // the save that names it: said to be this process's, not another computer's.
+    skrib_format::folder_state::note_own_write(&folder);
 
     let copied = copy_hashing(source, &dest, cancel);
     let (byte_size, content_hash) = match copied {
         Ok(done) => done,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&folder);
+            // Nothing of this process's is there any more: a folder of that
+            // name found later is not excused as its own.
+            skrib_format::folder_state::forget_own_write(&folder);
             return Err(e);
         }
     };
@@ -184,9 +190,7 @@ fn copy_hashing(source: &Path, dest: &Path, cancel: &AtomicBool) -> Result<(u64,
         .ok_or_else(|| anyhow!("no folder for {}", dest.display()))?;
     let mut input =
         std::fs::File::open(source).with_context(|| format!("opening {}", source.display()))?;
-    let mut tmp = tempfile::Builder::new()
-        .prefix(".storing")
-        .tempfile_in(folder)
+    let mut tmp = skrib_format::temp_file_in(folder)
         .with_context(|| format!("temporary file in {}", folder.display()))?;
     let mut hasher = blake3::Hasher::new();
     let mut buf = vec![0u8; 256 * 1024];

@@ -6000,6 +6000,7 @@ name = "skribisto-work-management"
 version = "3.6.2"
 dependencies = [
  "anyhow",
+ "blake3",
  "chrono",
  "rusqlite",
  "serde",
@@ -6893,6 +6894,7 @@ dependencies = [
  "dhat",
  "dirs",
  "fluent-syntax",
+ "gethostname",
  "interprocess",
  "jiff",
  "libc",

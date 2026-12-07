@@ -3203,6 +3203,7 @@ help-topic-import-documents = 文書のインポート
 help-topic-import-projects = プロジェクト全体の移行
 help-topic-import-scrivener = Scrivener からの移行
 help-topic-backups-and-versions = バックアップとバージョン
+help-topic-two-computers = 2台のコンピューターで作業する
 help-topic-report-translation-errors = 翻訳の誤りの報告
 
 command-palette-placeholder = コマンドを入力
@@ -3686,3 +3687,113 @@ translation-report-text-copied = 報告をコピーしました
 translation-report-link-copied = リンクをコピーしました
 translation-report-copy-failed = クリップボードにコピーできませんでした。
 translation-report-dev-catalogue = このビルドは { $locale } の変更を監視していますが、検索にはビルド時のカタログが使われます。
+
+# A work that changed on disk under an open session (sync services): saving is stopped
+# and the writer is asked. Shown as a banner, and as the reason in the leave questions.
+disk-changed-title = この作品は、ここで開いてからディスク上で変更されました
+disk-changed-description = もう一方の版を置き換えないよう、保存を一時停止しています。同期サービスを通じて別のコンピューターから届いた可能性があります。その間、あなたの変更は救出用コピーに保管されます。
+disk-changed-keep-mine = 自分の版を残す
+disk-changed-save-copy = 自分の版をコピーとして保存…
+disk-changed-set-aside = ディスクにあった版は { $path } に保管されています
+disk-changed-set-aside-failed = ディスク上の版を退避できなかったため、何も置き換えていません: { $error }
+disk-missing-title = この作品のファイルが元の場所にありません
+disk-missing-description = このコンピューターまたは別のコンピューターで、移動または名前変更された可能性があります。あなたの版の保存先を指定するまで、保存を一時停止します。
+disk-missing-save-here = もう一度ここに保存
+disk-not-downloaded-title = この作品のファイルはクラウド上にあり、このコンピューターにはありません
+disk-not-downloaded-description = 同期サービスでオフラインでも使えるようにしてから、もう一度お試しください。その間、保存は一時停止されます。
+disk-unreadable-title = この作品のファイルを読み込めません
+disk-unreadable-description = 誰も確認できなかったファイルを置き換えないよう、保存を一時停止しています。もう一度試すか、あなたの版を別の場所に保管してください。
+disk-try-again = 再試行
+save-rescue-failed = 変更を { $folder } に退避できませんでした。「名前を付けて保存」で別の場所に保管してください。
+disk-history-title = この作品のバージョン履歴を読み込めません
+disk-history-description = いま保存すると、以前のバージョンが失われた状態で作品が書き戻されてしまうため、保存を一時停止しています。再試行するか、履歴なしで保存してください。読み込めないものは、先にバックアップの横に保管されます。
+disk-history-save-without = 履歴なしで保存
+disk-history-set-aside = 読み込めない履歴は { $path } に保管されています
+save-as-target-changed = 何も保存されませんでした。{ $path } のファイルは、選択後に変更されています。もう一度「名前を付けて保存」を使ってください。
+save-as-folder-holds-files = 何も保存されませんでした。フォルダー { $path } にはすでにファイルがあります。フォルダーで管理する作品は、新しいフォルダーか空のフォルダーに保存します。
+backups-row-set-aside = 退避した版 · { $detail }
+backups-row-rescue = 未保存の変更の救出用コピー · { $detail }
+backup-choice-heading-set-aside = 退避された版を開きました
+backup-choice-subtitle-set-aside = { $date }に自分の版を残したとき、あなたの作品の代わりにディスクにあったものです。
+backup-choice-heading-rescue = 救出用コピーを開きました
+backup-choice-subtitle-rescue = { $date }の時点の変更が入っています。作品には保存できなかったものです。
+backup-banner-title-set-aside = 退避した版：ここに変更は保存できません
+backup-banner-title-rescue = 救出用コピー：ここに変更は保存できません
+backup-banner-description-kept = 名前を付けて保存すると独立したファイルとして残せます。復元を選ぶと、作品をこのコピーで置き換えます。
+backup-restore-target-changed = 何も復元していません。復元の準備中に、作品がディスク上で変更されました。開き直して現在の内容を確認してください。
+disk-changed-use-disk = ディスク上の版を使う
+disk-changed-compare = もう一方の版を開く
+disk-rescue-failed-description = 変更を { $folder } に退避できなかったため、このウィンドウにしかありません。今すぐコピーとして保存してください。
+disk-reopen-other-windows = この作品は他のウィンドウでも開かれています。それらを閉じてから、もう一度選んでください。
+disk-reopen-flush-failed = 文章の一部を引き渡せなかったため、何も閉じていません。あなたの版はここで開いたままです。
+disk-reopen-unopenable = ディスク上の版を開けないため、あなたの版はここで開いたままです: { $error }
+rescue-notice-title = { $date }にここで行った変更は、この作品に保存されませんでした
+rescue-notice-body = 作品がディスク上で変更されていたため、置き換えずに救出用コピーに保管しました。バックアップの一覧にも表示されます。
+rescue-notice-open = 救出用コピーを開く
+statusbar-save-paused = 保存を一時停止しています。この作品がディスク上で変更されました。ウィンドウ上部の通知に対処方法があります
+disk-reopen-save-running = この作品の保存がまだ実行中です。終わってから、もう一度選んでください。
+
+# フォルダーで管理されている作品(同期サービスが多数のファイルを1つずつ運びます)。
+# { $differ } と { $total } はファイルの数、{ $names } はいくつかのファイルのパスです。
+disk-folder-changed-title = この作品のファイルは、ここで開いてからディスク上で変更されました
+disk-folder-changed-description = このセッションが読み込んだ、または書き込んだものと異なるファイル: { $differ }/{ $total }件({ $names })。
+disk-folder-partly-written = 直前の保存が途中で止まったため、フォルダーには両方の版が混在しています。
+disk-folder-sync-marks = 同期サービスが独自のコピーをフォルダーに残しました。2台のコンピューターが書き込んだことを意味します。
+disk-folder-changed-closing = 何も置き換えないよう、保存を一時停止しています。その間、あなたの変更は救出用コピーに保管されます。すべてを残すには、あなたの版を1つのファイルとして保存してください。
+disk-folder-save-single = 自分の版を1つのファイルとして保存…
+disk-folder-not-downloaded-description = この作品のファイルのうち、クラウド上にありこのコンピューターにないもの: { $count }件。同期サービスでフォルダーをオフラインでも使えるようにしてから、もう一度お試しください。その間、保存は一時停止されます。
+
+# 開いたときにそろっていなかった、フォルダーで管理されている作品。読み取り専用で開いています。
+# 「folder-reading-…」の理由はそれぞれ1つの完全な文で、複数が続けて表示されることがあります。
+folder-reading-title = この作品は読み取り専用で開いています。フォルダーがそろっていませんでした
+folder-reading-title-whole = この作品のフォルダーが再びそろいました
+folder-reading-not-downloaded = クラウド上にありこのコンピューターにないファイル: { $count }件。
+folder-reading-saving-elsewhere = 「{ $name }」がこの作品を保存していましたが、その保存は完全には届いていません。
+folder-reading-saving-elsewhere-unnamed = 別のコンピューターがこの作品を保存していましたが、その保存は完全には届いていません。
+folder-reading-differs = 直前の保存が書き込んだものと異なるファイル: { $differ }/{ $total }件({ $names })。
+folder-reading-unnamed = フォルダー内にあるが作品が名前を挙げていないファイル: { $count }件({ $names })。
+folder-reading-sync-marks = 2台のコンピューターが書き込んだファイルについて、同期サービスが作ったコピー: { $count }件({ $names })。
+folder-reading-interrupted-here = このコンピューターからの直前の保存は完了しませんでした。
+folder-reading-unreadable = 読み込めなかったファイルがあります。
+folder-reading-closing = その間、フォルダーには何も保存されず、入力した内容は救出用コピーに保管されます。同期サービスがまだ動作中なら、終わるまでお待ちください。フォルダーがそろうと、この通知が変わります。
+folder-reading-closing-whole = 書き込むには、もう一度開いてください。
+folder-reading-open-for-writing = 書き込み用に開く
+folder-reading-open-as-it-is = このまま書き込み用に開く
+folder-reading-trust = このフォルダーは今後確認しない
+folder-reading-trust-hint = バージョン管理下に置いていて、ファイルを意図的に変更する作品向けです。このフォルダーは、以後いつも書き込み用に開きます。「設定」の「同期」で元に戻せます。
+
+# A work kept in a folder a sync service copies between computers: what was found beside it.
+# { $name } is the other computer's name; { $time } a date and time.
+sync-open-elsewhere-title = { $time }から、「{ $name }」でも開かれています
+sync-open-elsewhere-title-undated = 「{ $name }」でも開かれています
+sync-open-elsewhere-description = 両方のコンピューターで保存すると、この作品の版が2つできます。書き続ける前に、どちらか一方で閉じてください。
+sync-left-open-title = 「{ $name }」で開いたままになっていました(最後に確認したのは{ $time })
+sync-left-open-title-undated = 「{ $name }」で開いたままになっていました
+sync-left-open-description = そのコンピューターの電源が切れているか、そこで作品が閉じられているなら、無視して構いません。
+# { $name } is a file name.
+sync-sibling-title = 同期サービスが、この作品のもう一つの版を残しました:「{ $name }」
+sync-sibling-description = 2台のコンピューターがこの作品を保存し、両方の版が残りました。もう一方を開いてこの版と並べて読むか、バックアップに移動してください。
+sync-sibling-description-own = 2台のコンピューターがこの作品を保存し、両方の版が残りました。これは、このコンピューターで保存された内容です。開いて作品と並べて読むか、バックアップに移動してください。
+sync-sibling-open = 開く
+sync-sibling-move = バックアップに移動
+sync-sibling-leave = そのままにする
+sync-sibling-moved = もう一方の版は、バックアップに移動しました:{ $path }
+sync-sibling-failed = もう一方の版をコピーできなかったため、元の場所に残しました:{ $error }
+sync-renamed-title = この作品は「{ $name }」に名前が変更された可能性があります
+sync-renamed-description = 同じ作品を含むファイルが、同じフォルダーにあります。
+sync-renamed-open = そちらを開く
+sync-caught-up = この作品はディスク上で変更されたため、再読み込みしました。
+settings-page-sync = 同期
+settings-desc-sync = 作品を、コンピューター間で共有しているフォルダーに置いている場合の動作です。
+settings-also-sync = Nextcloud, Dropbox, Syncthing, OneDrive, iCloud, クラウド, 2台のコンピューター, 競合, 競合コピー, 別の場所で開いている, 同期, 共有
+settings-group-sync = 2台のコンピューターで作業する
+settings-sync-announce = 作品がここで開かれていることを、ほかのコンピューターに知らせる
+settings-sync-announce-hint = 作品を開いている間、その横にある小さなファイルがそれを示します。同期サービスを通じて同じ作品を開いた別のコンピューターには、通知が表示されます。作品を閉じると、このファイルは削除されます。
+settings-sync-device-label = このコンピューターの名前
+settings-sync-device-label-hint = ほかのコンピューターがその通知に表示する名前です。空のままにすると、コンピューター自身の名前を使います。
+settings-sync-catch-up = ディスク上で変更された作品を再読み込みする
+settings-sync-catch-up-hint = 開いている作品がディスク上で変更され、ここに未保存の内容がない場合は、確認せずに開き直します。未保存の変更がある場合は、必ず確認します。
+settings-sync-hint = ここでどれを選んでも、ディスク上で変更された作品を保存で置き換えることはありません。保存を一時停止し、どうするか確認します。
+settings-sync-trusted = 確認しないフォルダー
+settings-sync-trusted-hint = 状態にかかわらず書き込み用に開くことを選んだ、フォルダーで管理されている作品です。
+settings-sync-trusted-clear = もう一度確認する
