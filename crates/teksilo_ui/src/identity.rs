@@ -64,6 +64,8 @@ use std::sync::{LazyLock, RwLock};
 
 use teksilo::canvas::raster::RasterIcon;
 use teksilo::canvas::svg::SvgIcon;
+use teksilo::i18n::LocalizedString;
+use teksilo::prelude::*;
 use teksilo::res;
 use teksilo::settings::AppPaths;
 use teksilo::widgets::IconWidget;
@@ -89,6 +91,59 @@ pub const COMMUNITY_UPDATE_FEED: &str = "https://www.skribisto.eu/updates/stable
 
 /// Who the About box names in its copyright line, unless an edition says otherwise.
 pub const COMMUNITY_COPYRIGHT_HOLDER: &str = "Cyril Jacquet";
+
+/// The first year of the About box's copyright line, unless an edition says
+/// otherwise: the date of the repository's first commit, 2015-04-16.
+pub const COMMUNITY_COPYRIGHT_SINCE: i32 = 2015;
+
+/// The terms an edition is distributed under, as its About box states them.
+///
+/// **An identity registered with [`AppIdentity::new`] carries none**, for the
+/// reason [`AppIdentity::update_feed`] is `None`: an edition links this crate as
+/// a library, so a licence line compiled in here is compiled into that build
+/// too, and a build under other terms told its reader it was released under the
+/// GNU General Public License, with a link that opened the GPL's text. An
+/// edition that declares nothing shows the copyright line alone.
+#[derive(Clone, Copy, Debug)]
+pub struct LicenceNotice {
+    /// The sentence the About box prints. A function and not a string: the
+    /// identity is registered before any locale is loaded, and the sentence is
+    /// translated by the bundle of whoever declares it.
+    pub statement: fn() -> LocalizedString,
+    /// The full text behind **Read the license**, or `None` for an edition that
+    /// ships no text, which gets no link.
+    pub full_text: Option<LicenceText>,
+}
+
+impl PartialEq for LicenceNotice {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::fn_addr_eq(self.statement, other.statement) && self.full_text == other.full_text
+    }
+}
+
+impl Eq for LicenceNotice {}
+
+impl LicenceNotice {
+    /// The community edition's: the GNU General Public License, version 3, and
+    /// its text as shipped with the source.
+    pub fn community() -> Self {
+        Self {
+            statement: || tr!(about_license()),
+            full_text: Some(LicenceText {
+                name: "GNU General Public License, version 3",
+                text: include_str!("../../../COPYING"),
+            }),
+        }
+    }
+}
+
+/// A licence's full text, and the title it is shown under. Neither is
+/// translated: they are legal text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LicenceText {
+    pub name: &'static str,
+    pub text: &'static str,
+}
 
 /// Who the running application is.
 ///
@@ -132,6 +187,11 @@ pub struct AppIdentity {
     /// Who the About box names after the ©. Defaults to
     /// [`COMMUNITY_COPYRIGHT_HOLDER`]: the code every edition is built on is his.
     pub copyright_holder: String,
+    /// The first year of that line. Defaults to [`COMMUNITY_COPYRIGHT_SINCE`].
+    pub copyright_since: i32,
+    /// The terms this edition is under, or `None` to state none. See
+    /// [`LicenceNotice`].
+    pub licence: Option<LicenceNotice>,
 }
 
 /// An application name as the filesystem and the desktop spell it: lowercased,
@@ -164,6 +224,8 @@ impl AppIdentity {
             update_feed: None,
             links: ProjectLinks::default(),
             copyright_holder: COMMUNITY_COPYRIGHT_HOLDER.to_string(),
+            copyright_since: COMMUNITY_COPYRIGHT_SINCE,
+            licence: None,
         }
     }
 
@@ -192,6 +254,21 @@ impl AppIdentity {
     #[must_use]
     pub fn with_copyright_holder(mut self, holder: impl Into<String>) -> Self {
         self.copyright_holder = holder.into();
+        self
+    }
+
+    /// Override the first year of the About box's copyright line.
+    #[must_use]
+    pub fn with_copyright_since(mut self, year: i32) -> Self {
+        self.copyright_since = year;
+        self
+    }
+
+    /// Declare the terms this edition is distributed under. Without it the About
+    /// box states none; see [`LicenceNotice`].
+    #[must_use]
+    pub fn with_licence(mut self, licence: LicenceNotice) -> Self {
+        self.licence = Some(licence);
         self
     }
 
@@ -226,6 +303,7 @@ impl AppIdentity {
         )
         .with_update_feed(COMMUNITY_UPDATE_FEED)
         .with_links(ProjectLinks::community())
+        .with_licence(LicenceNotice::community())
     }
 
     /// Whether this *is* the community identity (all three path fields), which is
@@ -344,6 +422,17 @@ pub fn family_paths() -> Option<AppPaths> {
 /// Who the About box's copyright line names. See [`AppIdentity::copyright_holder`].
 pub fn copyright_holder() -> String {
     current().copyright_holder
+}
+
+/// The first year of that line. See [`AppIdentity::copyright_since`].
+pub fn copyright_since() -> i32 {
+    current().copyright_since
+}
+
+/// The terms the running edition is under, or `None` when it states none. See
+/// [`LicenceNotice`].
+pub fn licence() -> Option<LicenceNotice> {
+    current().licence
 }
 
 /// What the writer sees. Product names are **data**, never translated — the same
@@ -690,6 +779,31 @@ mod tests {
         assert_eq!(id.application, "Skribisto");
         assert_eq!(id.display_name, "Skribisto");
         assert!(id.is_community());
+    }
+
+    /// The licence follows the links and the update feed: the community's is the
+    /// community's, and an edition that declares nothing claims nothing, least of
+    /// all somebody else's terms.
+    #[test]
+    fn an_edition_does_not_inherit_the_community_licence() {
+        let _serial = lock_for_test();
+        assert_eq!(licence(), Some(LicenceNotice::community()));
+        assert_eq!(copyright_since(), 2015);
+
+        let _h = register(AppIdentity::new("eu", "acme", "acme-writer"));
+        assert_eq!(licence(), None);
+
+        let own = LicenceNotice {
+            statement: || lit!("All rights reserved."),
+            full_text: None,
+        };
+        let _h = register(
+            AppIdentity::new("eu", "acme", "acme-writer")
+                .with_licence(own)
+                .with_copyright_since(2026),
+        );
+        assert_eq!(licence(), Some(own));
+        assert_eq!(copyright_since(), 2026);
     }
 
     #[test]

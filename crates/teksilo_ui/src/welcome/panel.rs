@@ -300,7 +300,7 @@ impl WelcomePanel {
             VStack {
                 spacing: 0.0
                 Padding::symmetric(12.0, 16.0) {
-                    GroupHeader::new(tr!(about_title())) {
+                    GroupHeader::new(crate::panels::about::title()) {
                         style: TextStyleRole::SmallBold
                         color: TextRole::Secondary
                     }

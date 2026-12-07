@@ -107,10 +107,6 @@ pub(crate) const FONTS: &[Font] = &[
     },
 ];
 
-/// The application's own licence, the full text shipped with the source.
-pub(crate) const GPL_NAME: &str = "GNU General Public License, version 3";
-pub(crate) const GPL_TEXT: &str = include_str!("../../../../../COPYING");
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,8 +121,11 @@ mod tests {
                 font.name
             );
         }
-        assert!(GPL_TEXT.contains("GNU GENERAL PUBLIC LICENSE"));
-        assert!(GPL_TEXT.contains("Version 3, 29 June 2007"));
+        let gpl = crate::identity::LicenceNotice::community()
+            .full_text
+            .expect("the community edition ships its licence");
+        assert!(gpl.text.contains("GNU GENERAL PUBLIC LICENSE"));
+        assert!(gpl.text.contains("Version 3, 29 June 2007"));
     }
 
     /// Each copyright line names the project the font comes from, so a licence

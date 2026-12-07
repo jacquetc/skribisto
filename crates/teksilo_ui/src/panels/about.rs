@@ -29,13 +29,25 @@ use teksilo::widgets::{
 const CARD_W: f32 = 520.0;
 const CARD_H: f32 = 480.0;
 
+/// The title both surfaces put over the About content: the community's own
+/// sentence, which a translation is free to inflect the name in, and the
+/// name-taking one the native menu uses for an edition called something else.
+pub(crate) fn title() -> LocalizedString {
+    let name = crate::identity::display_name();
+    if name == crate::identity::COMMUNITY_APPLICATION {
+        tr!(about_title())
+    } else {
+        tr!(native_menu_about(app = name))
+    }
+}
+
 /// Present the About modal. Fired by the `app.about` global action, which
 /// `App::build` registers — see the note there on why it must be *global*.
 pub fn present_about(ctx: &mut EventContext) {
     ctx.present_modal(
         ModalRequest::deferred(|t| t.add(AboutPanel::new()))
             .presentation(ModalPresentation::InTree)
-            .title(tr!(about_title()))
+            .title(title())
             .size(CARD_W as u32, CARD_H as u32)
             .close_behavior(ModalCloseBehavior::EscapeOrClickOutside),
     );
@@ -156,6 +168,19 @@ impl Widget for AboutPanel {
 mod tests {
     use super::*;
     use teksilo::core::widget_tree::WidgetTree;
+
+    /// An edition's About is titled with its own name, not the community's.
+    #[test]
+    fn the_title_names_the_running_edition() {
+        let _serial = crate::identity::lock_for_test();
+        assert_eq!(title().resolve_now(), "About Skribisto");
+        let _h = crate::identity::register(crate::identity::AppIdentity::new(
+            "eu",
+            "acme",
+            "Acme Writer",
+        ));
+        assert_eq!(title().resolve_now(), "About Acme Writer");
+    }
 
     /// The panel is static content, so the thing worth pinning is that it builds
     /// and lays out at its card size at all — the failure mode for a `teksu!`

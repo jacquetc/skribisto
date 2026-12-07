@@ -234,27 +234,32 @@ fn font_rows(fonts: &'static [Font]) -> VStack {
         })
 }
 
-/// The application's licence, the link to its full text, and the copyright.
+/// The terms the running edition declares, the link to their full text when it
+/// ships one, and the copyright. An edition that declares no terms gets the
+/// copyright alone: see [`LicenceNotice`](crate::identity::LicenceNotice).
 fn licence_rows() -> VStack {
     let name = crate::identity::display_name();
-    let title = name.clone();
+    let licence = crate::identity::licence();
+    let statement =
+        licence.map(|licence| TextWidget::new((licence.statement)()).style(TextStyleRole::Small));
+    let full_text = licence.and_then(|licence| licence.full_text).map(|full| {
+        let title = name.clone();
+        Link::new(tr!(about_read_license()))
+            .on_activate_fn(move |ctx| {
+                crate::panels::license::present_text_view(
+                    ctx,
+                    title.clone(),
+                    full.name.to_string(),
+                    full.text,
+                )
+            })
+            .access_label(tr!(about_read_license_of(name = name)))
+    });
     teksu!(
         VStack {
             spacing: 6.0
-            TextWidget::new(tr!(about_license())) {
-                style: TextStyleRole::Small
-            }
-            Link::new(tr!(about_read_license())) {
-                access_label: tr!(about_read_license_of(name = name))
-                on_activate_fn: move |ctx| {
-                    crate::panels::license::present_text_view(
-                        ctx,
-                        title.clone(),
-                        credits::GPL_NAME.to_string(),
-                        credits::GPL_TEXT,
-                    )
-                }
-            }
+            child_opt: statement
+            child_opt: full_text
             TextWidget::new(tr!(about_copyright(
                 years = news::copyright_years(),
                 holder = crate::identity::copyright_holder()
@@ -282,6 +287,7 @@ mod tests {
     /// pane's, the two places it is shown.
     #[test]
     fn the_content_lays_out_in_both_places() {
+        let _serial = crate::identity::lock_for_test();
         for width in [480.0, 640.0] {
             let tree = lay_out(about_body(), width);
             for label in ["Built with", "Fonts", "License", "Copy version info"] {
@@ -297,6 +303,7 @@ mod tests {
     /// apart for a screen reader by the font's name.
     #[test]
     fn every_font_has_a_link_to_its_licence() {
+        let _serial = crate::identity::lock_for_test();
         let tree = lay_out(about_body(), 480.0);
         for font in credits::FONTS {
             assert!(
@@ -356,6 +363,7 @@ mod tests {
 
     #[test]
     fn the_copyright_runs_from_the_first_year() {
+        let _serial = crate::identity::lock_for_test();
         let tree = lay_out(licence_rows(), 480.0);
         let line = format!(
             "© {} {}",
@@ -364,6 +372,54 @@ mod tests {
         );
         assert!(line.starts_with("© 2015"), "{line}");
         assert!(tree.find_by_label(&line).is_some(), "no “{line}”");
+    }
+
+    /// An edition under other terms states its own and not the community's, with
+    /// no link when it ships no text, and counts its copyright from its own year.
+    #[test]
+    fn an_edition_states_its_own_terms() {
+        use crate::identity::{AppIdentity, LicenceNotice};
+        const GPL: &str = "Released under the GNU General Public License, version 3.";
+
+        let _serial = crate::identity::lock_for_test();
+        assert!(lay_out(licence_rows(), 480.0).find_by_label(GPL).is_some());
+
+        let _h = crate::identity::register(
+            AppIdentity::new("eu", "acme", "Acme Writer")
+                .with_copyright_holder("Acme")
+                .with_copyright_since(2026)
+                .with_licence(LicenceNotice {
+                    statement: || lit!("Proprietary software."),
+                    full_text: None,
+                }),
+        );
+        let tree = lay_out(licence_rows(), 480.0);
+        assert!(tree.find_by_label("Proprietary software.").is_some());
+        assert!(tree.find_by_label(GPL).is_none());
+        assert!(
+            tree.find_by_label("Read the license of Acme Writer")
+                .is_none()
+        );
+        let line = format!("© {} Acme", news::copyright_years());
+        assert!(line.starts_with("© 2026"), "{line}");
+        assert!(tree.find_by_label(&line).is_some(), "no “{line}”");
+    }
+
+    /// One that declares no terms claims none: the copyright line and nothing else.
+    #[test]
+    fn an_edition_that_declares_no_terms_shows_none() {
+        let _serial = crate::identity::lock_for_test();
+        let _h = crate::identity::register(crate::identity::AppIdentity::new(
+            "eu",
+            "acme",
+            "Acme Writer",
+        ));
+        let tree = lay_out(licence_rows(), 480.0);
+        assert!(
+            tree.find_by_label("Released under the GNU General Public License, version 3.")
+                .is_none()
+        );
+        assert!(tree.find_by_label("Read the license").is_none());
     }
 
     /// Without a clipboard the copy fails, and says so rather than staying silent.

@@ -17,10 +17,6 @@
 /// The whole of `NEWS.yml`, as the build saw it.
 const NEWS: &str = include_str!("../../../../../NEWS.yml");
 
-/// The first year Skribisto was worked on: the date of the repository's first
-/// commit, 2015-04-16.
-pub(crate) const FIRST_YEAR: i32 = 2015;
-
 /// One release's block.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReleaseNotes {
@@ -110,27 +106,32 @@ pub(crate) fn current_notes() -> Option<ReleaseNotes> {
     notes_in(NEWS, crate::version::release_of(&version)?)
 }
 
-/// The years of the copyright line in `news` for `release`: from [`FIRST_YEAR`] to
+/// The years of the copyright line in `news` for `release`: from `since` to
 /// the year of the release's block, or of the newest block when there is none for it.
 /// The year follows the release, not the clock, so a build says the same thing
 /// whenever it is made.
-pub(crate) fn copyright_years_in(news: &str, release: Option<&str>) -> String {
+pub(crate) fn copyright_years_in(news: &str, release: Option<&str>, since: i32) -> String {
     let releases = parse(news);
     let last = release
         .and_then(|r| releases.iter().find(|notes| notes.version == r))
         .or_else(|| releases.first())
         .and_then(ReleaseNotes::year)
-        .filter(|year| *year > FIRST_YEAR);
+        .filter(|year| *year > since);
     match last {
-        Some(year) => format!("{FIRST_YEAR}–{year}"),
-        None => FIRST_YEAR.to_string(),
+        Some(year) => format!("{since}–{year}"),
+        None => since.to_string(),
     }
 }
 
-/// [`copyright_years_in`] for the running version.
+/// [`copyright_years_in`] for the running version, from the year the running
+/// edition declares.
 pub(crate) fn copyright_years() -> String {
     let version = crate::version::app_version();
-    copyright_years_in(NEWS, crate::version::release_of(&version))
+    copyright_years_in(
+        NEWS,
+        crate::version::release_of(&version),
+        crate::identity::copyright_since(),
+    )
 }
 
 #[cfg(test)]
@@ -194,13 +195,16 @@ Description:
 
     #[test]
     fn the_copyright_runs_to_the_year_of_the_release() {
-        assert_eq!(copyright_years_in(SAMPLE, Some("3.3.3")), "2015–2026");
+        assert_eq!(copyright_years_in(SAMPLE, Some("3.3.3"), 2015), "2015–2026");
         // A build that names no release takes the newest block's year.
-        assert_eq!(copyright_years_in(SAMPLE, None), "2015–2027");
-        assert_eq!(copyright_years_in(SAMPLE, Some("9.9.9")), "2015–2027");
+        assert_eq!(copyright_years_in(SAMPLE, None, 2015), "2015–2027");
+        assert_eq!(copyright_years_in(SAMPLE, Some("9.9.9"), 2015), "2015–2027");
         // No date to go by, or one before the first year: the first year alone.
-        assert_eq!(copyright_years_in("", None), "2015");
-        assert_eq!(copyright_years_in(SAMPLE, Some("1.0.0")), "2015");
+        assert_eq!(copyright_years_in("", None, 2015), "2015");
+        assert_eq!(copyright_years_in(SAMPLE, Some("1.0.0"), 2015), "2015");
+        // An edition that started later counts from its own first year.
+        assert_eq!(copyright_years_in(SAMPLE, Some("3.3.3"), 2026), "2026");
+        assert_eq!(copyright_years_in(SAMPLE, None, 2026), "2026–2027");
     }
 
     /// The real file, so a block written in a shape the reader does not know shows
