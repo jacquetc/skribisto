@@ -20,6 +20,9 @@ name = "binder_ordering"
 [dependencies]
 common = { workspace = true }
 anyhow = { workspace = true }
+# `placement` resolves the writing model's create recommendations (`CreateType`,
+# `Relation`, the sub-role predicates) and the stream boundaries of `compile`.
+skribisto_model = { workspace = true }
 
 [dev-dependencies]
 # The invariant this crate exists to keep — a binder's flat item list still

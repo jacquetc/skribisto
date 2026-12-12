@@ -864,6 +864,7 @@ binder-all = كل الحافظات
 binder-show-all = إظهار كل الحافظات
 binder-new = حافظة جديدة…
 binder-default-name = حافظة جديدة
+binder-create-refused = لم يُنشأ شيء: هذا النوع من العناصر لا مكان له هناك.
 binder-item-count = { $count ->
     [zero] لا عناصر
     [one] عنصر واحد

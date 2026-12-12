@@ -830,6 +830,7 @@ binder-all = Kaikki mapit
 binder-show-all = Näytä kaikki mapit
 binder-new = Uusi mappi…
 binder-default-name = Uusi mappi
+binder-create-refused = Mitään ei luotu: sen tyyppinen kohde ei sovi siihen kohtaan.
 binder-item-count = { $count ->
        [one] { $count } kohde
       *[other] { $count } kohdetta

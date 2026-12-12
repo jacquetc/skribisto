@@ -2511,6 +2511,117 @@ features:
       - name: cleared_ids
         type: uinteger
         is_list: true
+  # Create one item where the binder's ＋ Create puts it: under an item, the type and the
+  # relation must be one the item recommends (`skribisto_model::recommendations`, with
+  # the live End-of-Book gate); at the top level every type is offered and the relation
+  # picks the binder's top (Child) or end. The type resolves through the Work's chapter mode, the placement
+  # is `binder_ordering::placement`, a note starts out of the export, and the row gets a
+  # durable identity. Only the item row is made: the desktop creates no content row with
+  # it, its rows appear on the first write. The title is the caller's: a localised
+  # default is a caller concern (the desktop passes `create_labels::initial_title`).
+  - name: create_item
+    entities:
+    - Work
+    - Binder
+    - BinderItem
+    undoable: true
+    dto_in:
+      name: CreateItemDto
+      fields:
+      - name: work_id
+        type: uinteger
+      # The item to create relative to, or the binder when `anchor_is_binder`; absent
+      # creates at the top level of the Work's first binder, as the ＋ Create button does
+      # with nothing selected.
+      - name: anchor_id
+        type: uinteger
+        optional: true
+      - name: anchor_is_binder
+        type: boolean
+      - name: create_type
+        type: enum
+        enum_name: CreateItemType
+        enum_values:
+        - Book
+        - Part
+        - Chapter
+        - Scene
+        - Note
+        - NoteFolder
+        - Folder
+        - Paratext
+        - ParatextFolder
+        - EndOfBook
+        - StoryBibleEntry
+      - name: relation
+        type: enum
+        enum_name: CreateRelation
+        enum_values:
+        - Child
+        - Sibling
+        - ParentSibling
+      - name: title
+        type: string
+    dto_out:
+      name: CreateItemResultDto
+      fields:
+      - name: item_id
+        type: uinteger
+      - name: uid
+        type: uuid
+      - name: binder_id
+        type: uinteger
+      - name: position
+        type: uinteger
+      - name: indent
+        type: integer
+  # Indent (+1) or outdent (-1) items, one undo step, with the binder's gates: an indent
+  # never goes deeper than one below the live row above, a row with none above stays, and
+  # a row that would land inside a trashed row's subtree first moves, with its own
+  # subtree, in front of it (`binder_ordering::placement::indent_target`); an outdent
+  # stops at the top level. Each item moves alone: its subtree keeps its indents, as on
+  # the desktop. An id named twice in `item_ids` is one item, moved once.
+  # A call that moves no row writes nothing, records no undo step and fails with
+  # `binder_item_management::NothingToDo`, which a caller can tell from a failure
+  # (`error.downcast_ref::<NothingToDo>()`); `rename` answers the same for the title an
+  # item already has.
+  - name: reindent
+    entities:
+    - Binder
+    - BinderItem
+    - Content
+    undoable: true
+    dto_in:
+      name: ReindentDto
+      fields:
+      - name: item_ids
+        type: uinteger
+        is_list: true
+      - name: delta
+        type: integer
+    dto_out:
+      name: ReindentResultDto
+      fields:
+      # The items whose indent changed, in the order given.
+      - name: changed_ids
+        type: uinteger
+        is_list: true
+  # Rename an item: its title is written to both of its homes, `BinderItem.title` (what
+  # the binder and the tabs show) and the item's title `Content` row (what the
+  # manuscript compiles), created when missing. One undo step. The title the item
+  # already has, in both homes, is nothing to do: see `reindent`.
+  - name: rename
+    entities:
+    - BinderItem
+    - Content
+    undoable: true
+    dto_in:
+      name: RenameDto
+      fields:
+      - name: item_id
+        type: uinteger
+      - name: title
+        type: string
 - name: handling_app_lifecycle
   use_cases:
   - name: initialize_app

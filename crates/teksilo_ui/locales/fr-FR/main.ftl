@@ -931,6 +931,7 @@ binder-new = Nouveau classeur…
 # Pré-rempli dans la boîte « Nouveau classeur », pour n'avoir qu'à valider.
 # Stocké littéralement ensuite : un nom de classeur est une donnée, pas un libellé.
 binder-default-name = Nouveau classeur
+binder-create-refused = Rien n’a été créé : ce type d’élément n’a pas sa place à cet endroit.
 binder-item-count = { $count ->
     [one] { $count } élément
    *[other] { $count } éléments

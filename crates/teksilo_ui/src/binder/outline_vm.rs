@@ -18,27 +18,27 @@ use teksilo::widgets::{DockOpenLocation, DockSide, DockWidgetId, DockingModel, I
 use frontend::AppContext;
 use frontend::commands::{
     binder_commands, binder_item_commands, binder_item_management_commands,
-    trash_management_commands, undo_redo_commands, work_commands,
+    trash_management_commands, work_commands,
 };
 use frontend::common::direct_access::binder::BinderRelationshipField;
 use frontend::common::direct_access::work::WorkRelationshipField;
-use frontend::common::entities::{BinderItemRole, BinderItemSubRole, ContentRole};
-use frontend::direct_access::{CreateBinderDto, CreateBinderItemDto};
+use frontend::common::entities::{BinderItemRole, ContentRole};
+use frontend::direct_access::CreateBinderDto;
 
 use frontend::binder_item_management::{
-    ClearTitlesDto, DuplicateDto, MoveDto, MovePlace, SetDescendantsBooksDto,
+    ClearTitlesDto, DuplicateDto, MoveDto, MovePlace, ReindentDto, SetDescendantsBooksDto,
     SetDescendantsDictLanguageDto, SetDescendantsExportableDto,
 };
 use frontend::trash_management::TrashSelectionDto;
 
 use skribisto_compiler::headings;
-use skribisto_model::{PromoteTarget, Recommendation, Relation, SubRoleExt};
+use skribisto_model::{PromoteTarget, Recommendation};
 
 use crate::app_ids::AppIds;
 use crate::binder::inline_rename::{self, InlineRename};
 use crate::binder::placement;
 use crate::models::{BinderBinderItemsTreeModel, BinderTreeKey, CommitMove, TreeFilters};
-use crate::shared::binder_ops::{self, update_item_dto};
+use crate::shared::binder_ops;
 use crate::singles::{SingleBinder, SingleBinderItem};
 
 #[derive(Clone)]
@@ -371,69 +371,6 @@ impl OutlineViewModel {
 
     // ── actions (each: backend command on the undo stack, then reload) ──
 
-    /// The shared create tail: build the DTO and run the undoable create command,
-    /// then reload, reveal what was just made, and hand back its store id.
-    ///
-    /// `title` is passed in already resolved rather than derived from `role` here:
-    /// the caller knows the logical `CreateType` (Chapter, Scene, Note…), which
-    /// `role` alone cannot recover — `Folder` covers books, parts, chapters and note
-    /// folders alike. See [`crate::binder::create_labels::initial_title`], which is
-    /// also where a structural row's title comes back **empty** on purpose.
-    ///
-    /// Revealing is not cosmetic. Creating the *first* child of a container puts the
-    /// new row under a parent that, having had no children, has never been expanded —
-    /// so without this the write succeeds and the writer sees nothing happen.
-    ///
-    /// The id is what lets the story-bible entry vocabulary item open a
-    /// configuration step on the row it just made; every other caller discards it.
-    fn create_item_at_returning_id(
-        &self,
-        binder: u64,
-        index: usize,
-        indent: i64,
-        role: BinderItemRole,
-        sub_role: BinderItemSubRole,
-        title: String,
-    ) -> Option<u64> {
-        let is_note = sub_role == BinderItemSubRole::Note;
-        let dto = CreateBinderItemDto {
-            status: None,
-            title,
-            role,
-            sub_role,
-            activated: true,
-            // **A note starts out of the export.** Whichever shape it is, `Folder/Note` or
-            // `Item/Note`, a note is the writer's own workings: a character page, a
-            // research clipping, a reminder. None of it belongs in the book unless the
-            // writer says so, and the switch is one click away in the Inspector for the
-            // rare note that is genuinely front or back matter.
-            //
-            // Everything else keeps the default: a scene, a chapter, a part are the book.
-            is_exportable: !is_note,
-            indent,
-            ..Default::default()
-        };
-        match binder_item_commands::create_binder_item(
-            &self.app_ctx,
-            self.stack(),
-            &dto,
-            binder,
-            index as i32,
-        ) {
-            Ok(created) => {
-                // Reload first: the row must exist in the tree before its ancestors can
-                // be walked, and `expand_ancestors` resolves the chain through the model.
-                //
-                // `select_in_place`, not `reveal_item`: a create fired from the
-                // Corkboard or Overview must not yank the outline dock open.
-                self.reload();
-                self.select_in_place(BinderTreeKey::Item(created.uid));
-                Some(created.id)
-            }
-            Err(_) => None,
-        }
-    }
-
     // ── context-dependent "create" recommendations ──
 
     /// The ordered `Recommendation`s for the current selection's first key — what
@@ -459,11 +396,45 @@ impl OutlineViewModel {
                         self.gate_book_end(i, &mut recs);
                         recs
                     }
-                    None => skribisto_model::recommendations_root(),
+                    None => self.root_recommendations(None),
                 }
             }
-            _ => skribisto_model::recommendations_root(),
+            Some(key @ BinderTreeKey::Binder(_)) => {
+                self.root_recommendations(self.model.binder_of(&key))
+            }
+            None => self.root_recommendations(None),
         }
+    }
+
+    /// The top-level set for `binder`, or for the Work's first binder: every type,
+    /// less an End of Book when the binder's last book is not open to be ended
+    /// (`placement::book_end_fits` at the binder's end, where the top level creates).
+    /// `binder_item_management::create_item` refuses it there, and a menu entry that
+    /// does nothing is worse than none.
+    fn root_recommendations(&self, binder: Option<u64>) -> Vec<Recommendation> {
+        let mut recs = skribisto_model::recommendations_root();
+        let fits = binder
+            .or_else(|| self.first_binder())
+            .is_some_and(|binder| {
+                let (order, meta) = self.ordered_meta(binder);
+                let trashed = self.trashed_among(&order);
+                placement::book_end_fits(&order, &meta, |id| !trashed.contains(&id), order.len())
+            });
+        if !fits {
+            recs.retain(|r| !r.create_type.closes_book());
+        }
+        recs
+    }
+
+    /// The rows of `order` that are in the trash.
+    fn trashed_among(&self, order: &[u64]) -> std::collections::HashSet<u64> {
+        binder_item_commands::get_binder_item_multi(&self.app_ctx, order)
+            .unwrap_or_default()
+            .into_iter()
+            .flatten()
+            .filter(|it| !it.activated)
+            .map(|it| it.id)
+            .collect()
     }
 
     /// Create the recommended item, relation-aware. `anchor = None` re-reads the
@@ -488,12 +459,7 @@ impl OutlineViewModel {
         let Some(id) = self.add_recommended_returning_id(anchor, rec) else {
             return;
         };
-        let numbers_chapters = binder_ops::numbers_chapters(&self.app_ctx, &self.ids);
-        if crate::binder::create_labels::named_on_creation(rec.create_type, numbers_chapters)
-            && let Some(key) = self.key_for_item(id)
-        {
-            self.begin_rename(key);
-        }
+        self.rename_if_named_on_creation(id, rec);
     }
 
     /// As [`Self::add_recommended`], plus the created row's store id.
@@ -509,18 +475,68 @@ impl OutlineViewModel {
         anchor: Option<BinderTreeKey>,
         rec: &Recommendation,
     ) -> Option<u64> {
+        self.create_recommended(anchor, rec).ok()
+    }
+
+    /// As [`Self::add_recommended_returning_id`], saying why when nothing was created:
+    /// the anchor is gone, or the backend refuses that type at that place (an End of
+    /// Book where no book is open, a type the anchor does not offer). A menu shows
+    /// what can be created when it is built, and the binder may have changed since;
+    /// the caller tells the writer, so that a click never does nothing in silence.
+    pub fn create_recommended(
+        &self,
+        anchor: Option<BinderTreeKey>,
+        rec: &Recommendation,
+    ) -> anyhow::Result<u64> {
+        let gone = || anyhow::anyhow!("the row to create from is no longer in the binder");
         let anchor = anchor.or_else(|| self.selection.selected_keys().first().copied());
-        let (role, sub_role) = rec.create_type.combo(self.chapter_mode());
-        if skribisto_model::validate_item(&role, &sub_role, &[]).is_err() {
-            return None;
-        }
-        let (binder, index, indent) = self.insertion_point_for(anchor, rec.relation)?;
+        let anchor = match anchor {
+            Some(key @ BinderTreeKey::Binder(_)) => {
+                binder_ops::CreateAnchor::Binder(self.model.binder_of(&key).ok_or_else(gone)?)
+            }
+            Some(key @ BinderTreeKey::Item(_)) => {
+                binder_ops::CreateAnchor::Item(self.model.item_id_of(&key).ok_or_else(gone)?)
+            }
+            None => binder_ops::CreateAnchor::TopLevel,
+        };
         // Resolve the localized default to owned data here — this call is the
         // chrome/data boundary (see `create_labels::default_title`). `initial_title`,
         // not `default_title`: a Book/Part/Chapter is born untitled because a stored
         // structural title is printed into the exported book, placeholder and all.
         let title: String = crate::binder::create_labels::initial_title(rec.create_type);
-        self.create_item_at_returning_id(binder, index, indent, role, sub_role, title)
+        // The rules (what the anchor offers, the chapter mode, the placement, a note out
+        // of the export, the identity) are `binder_item_management::create_item`'s, the
+        // one place they are written.
+        let created =
+            binder_ops::create_recommended(&self.app_ctx, &self.ids, anchor, *rec, &title)?;
+        // Reload first: the row must exist in the tree before its ancestors can be walked,
+        // and `expand_ancestors` resolves the chain through the model.
+        //
+        // `select_in_place`, not `reveal_item`: a create fired from the Corkboard or
+        // Overview must not yank the outline dock open. Revealing is not cosmetic either:
+        // the first child of a container lands under a parent that has never been
+        // expanded, so without it the write succeeds and the writer sees nothing happen.
+        self.reload();
+        self.select_in_place(BinderTreeKey::Item(created.uid));
+        Ok(created.item_id)
+    }
+
+    /// Open the row just created into an in-place rename when it is of a type the
+    /// writer names: the second half of [`Self::add_recommended_in_binder`].
+    pub fn rename_if_named_on_creation(&self, id: u64, rec: &Recommendation) {
+        let numbers_chapters = binder_ops::numbers_chapters(&self.app_ctx, &self.ids);
+        if crate::binder::create_labels::named_on_creation(rec.create_type, numbers_chapters)
+            && let Some(key) = self.key_for_item(id)
+        {
+            self.begin_rename(key);
+        }
+    }
+
+    /// Moves whenever the binder's rows do: what a row offers to create depends on
+    /// the rows around it (a book that has its end offers no second one), so a menu
+    /// of those offers is rebuilt on this as well as on the selection.
+    pub fn rows_version_signal(&self) -> Signal<u64> {
+        teksilo::data::TreeDataSource::version_signal(&self.model)
     }
 
     // ── promote / demote (convert a binder item to its paired type) ──
@@ -1357,54 +1373,8 @@ impl OutlineViewModel {
         }
     }
 
-    /// `(binder, insert_index, indent)` for a new item placed by `relation`
-    /// relative to `anchor` — the relation-aware generalisation of
-    /// [`insertion_point`](Self::insertion_point) (which it leaves untouched).
-    ///
-    /// - `Sibling` lands after the anchor's *entire subtree* at the anchor's own
-    ///   indent (so a sibling of a populated folder follows its children).
-    /// - `Child` appends inside a folder anchor (indent + 1), but before any direct
-    ///   child that `closes_book()` (keeps a Book's `BookEnd` last).
-    /// - `ParentSibling` walks up to the nearest ancestor that opens a chapter/book
-    ///   and behaves as `Sibling` of it.
-    fn insertion_point_for(
-        &self,
-        anchor: Option<BinderTreeKey>,
-        relation: Relation,
-    ) -> Option<(u64, usize, i64)> {
-        match anchor {
-            Some(key @ BinderTreeKey::Binder(_)) => {
-                let b = self.model.binder_of(&key)?;
-                match relation {
-                    Relation::Child => Some((b, 0, 0)),
-                    _ => Some((b, self.ordered_meta(b).0.len(), 0)),
-                }
-            }
-            Some(key @ BinderTreeKey::Item(_)) => {
-                let i = self.model.item_id_of(&key)?;
-                let binder = self.model.binder_of(&key)?;
-                let (order, meta) = self.ordered_meta(binder);
-                let pos = order.iter().position(|&x| x == i)?;
-                let (_, anchor_indent, _) = *meta.get(&i)?;
-                // Shared with `StreamViewModel` — see `crate::binder::placement`.
-                let (index, indent) = placement::insertion_point_for_item(
-                    &order,
-                    &meta,
-                    pos,
-                    anchor_indent,
-                    relation,
-                );
-                Some((binder, index, indent))
-            }
-            None => {
-                let b = self.first_binder()?;
-                Some((b, self.ordered_meta(b).0.len(), 0))
-            }
-        }
-    }
-
     /// The binder's ordered item ids plus `{id -> (role, indent, sub_role)}`, in one
-    /// batch fetch — the data `insertion_point_for` / `gate_book_end` walk.
+    /// batch fetch — the data `gate_book_end` walks.
     fn ordered_meta(&self, binder: u64) -> (Vec<u64>, placement::ItemMeta) {
         let ctx = &*self.app_ctx;
         let order = binder_commands::get_binder_relationship(
@@ -1422,40 +1392,11 @@ impl OutlineViewModel {
         (order, meta)
     }
 
-    /// `(position, indent)` of the book enclosing `order[pos]` — the anchor itself
-    /// if it opens a book, else the nearest book ancestor (walking *past* any
-    /// intermediate chapters). `None` if the anchor is not inside a book.
-    fn enclosing_book(
-        order: &[u64],
-        meta: &placement::ItemMeta,
-        pos: usize,
-    ) -> Option<(usize, i64)> {
-        let (_role0, ind0, sr0) = meta.get(&order[pos])?;
-        let mut cur_indent = *ind0;
-        if sr0.opens_book() {
-            return Some((pos, cur_indent));
-        }
-        let mut cur = pos;
-        while cur > 0 {
-            cur -= 1;
-            let (_role, ind, sr) = meta.get(&order[cur])?;
-            if *ind < cur_indent {
-                cur_indent = *ind;
-                if sr.opens_book() {
-                    return Some((cur, *ind));
-                }
-            }
-        }
-        None
-    }
-
     /// Drop any `closes_book()` recommendation (End of Book) when the anchor's
-    /// enclosing book already contains one — a book has exactly one end. This is
-    /// the live-data gating the pure `recommendations()` table can't do itself.
+    /// enclosing book already contains one — a book has exactly one end. The rule is
+    /// [`placement::gate_book_end`], which `binder_item_management::create_item` applies
+    /// too.
     fn gate_book_end(&self, anchor_item: u64, recs: &mut Vec<Recommendation>) {
-        if !recs.iter().any(|r| r.create_type.closes_book()) {
-            return;
-        }
         let Some((binder, _, _)) = binder_ops::locate(&self.app_ctx, &self.ids, anchor_item) else {
             return;
         };
@@ -1463,17 +1404,21 @@ impl OutlineViewModel {
         let Some(pos) = order.iter().position(|&x| x == anchor_item) else {
             return;
         };
-        let Some((book_pos, book_indent)) = Self::enclosing_book(&order, &meta, pos) else {
+        let trashed = self.trashed_among(&order);
+        placement::gate_book_end(&order, &meta, |id| !trashed.contains(&id), pos, recs);
+        // And where no Book folder is around the place (a book opened by a Book Begin
+        // row, a row outside any book): an end only where a book is open to be ended.
+        let Some(anchor_indent) = meta.get(&anchor_item).map(|m| m.1) else {
             return;
         };
-        let end = placement::subtree_end(&order, &meta, book_pos, book_indent);
-        let has_end = order[book_pos..end].iter().any(|id| {
-            meta.get(id)
-                .is_some_and(|(_role, _ind, sr)| sr.closes_book())
+        recs.retain(|r| {
+            if !r.create_type.closes_book() {
+                return true;
+            }
+            let (index, _) =
+                placement::insertion_point_for_item(&order, &meta, pos, anchor_indent, r.relation);
+            placement::book_end_fits(&order, &meta, |id| !trashed.contains(&id), index)
         });
-        if has_end {
-            recs.retain(|r| !r.create_type.closes_book());
-        }
     }
 
     fn first_binder(&self) -> Option<u64> {
@@ -1486,8 +1431,11 @@ impl OutlineViewModel {
             .next()
     }
 
+    /// Indent (+1) or outdent (-1) the selected rows, one undo step, through
+    /// `binder_item_management::reindent`: the cap on the live row above, the step in
+    /// front of a trashed row, the stop at the top level all live there. A call that
+    /// changes nothing is refused there and records nothing, as before.
     fn reindent(&self, delta: i64) {
-        let ctx = &*self.app_ctx;
         let items: Vec<u64> = self
             .selection
             .selected_keys()
@@ -1497,144 +1445,16 @@ impl OutlineViewModel {
         if items.is_empty() {
             return;
         }
-        let stack = self.stack();
-        let composite = items.len() > 1;
-        if composite {
-            let _ = undo_redo_commands::begin_composite(ctx, stack);
-        }
-        for i in items {
-            let Some((binder, _, _)) = binder_ops::locate(ctx, &self.ids, i) else {
-                continue;
-            };
-            let Ok(order) = binder_commands::get_binder_relationship(
-                ctx,
-                &binder,
-                &BinderRelationshipField::BinderItems,
-            ) else {
-                continue;
-            };
-            let Some(pos) = order.iter().position(|&x| x == i) else {
-                continue;
-            };
-            let Some(it) = self.item_dto(i) else {
-                continue;
-            };
-            let new_indent = if delta > 0 {
-                let rows: HashMap<u64, (i64, bool)> =
-                    binder_item_commands::get_binder_item_multi(ctx, &order)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .flatten()
-                        .map(|r| (r.id, (r.indent, r.activated)))
-                        .collect();
-                let Some((new_indent, in_front_of)) =
-                    indent_target(&order, |id| rows.get(&id).copied(), pos)
-                else {
-                    continue;
-                };
-                if let Some(anchor) = in_front_of {
-                    self.indent_in_front_of(i, anchor, new_indent, stack);
-                    continue;
-                }
-                new_indent
-            } else {
-                (it.indent - 1).max(0)
-            };
-            if new_indent != it.indent {
-                let mut dto = update_item_dto(&it);
-                dto.indent = new_indent;
-                let _ = binder_item_commands::update_binder_item(ctx, stack, &dto);
-            }
-        }
-        if composite {
-            undo_redo_commands::end_composite(ctx);
-        }
-        self.reload();
-    }
-
-    /// Indent `item` to `indent` after moving it, with its subtree, in front of the
-    /// trashed row `anchor`, as one undo step.
-    ///
-    /// Indented where it is, the row would land inside the trashed row's subtree: shown
-    /// under the live row above, stored under the hidden one, deleted with it when the
-    /// trash is emptied, and moved under it if it is restored. In front of it, what is
-    /// stored is what the writer sees.
-    fn indent_in_front_of(&self, item: u64, anchor: u64, indent: i64, stack: Option<u64>) {
-        let ctx = &*self.app_ctx;
-        let grouped = undo_redo_commands::begin_composite(ctx, stack).is_ok();
-        let moved = binder_item_management_commands::move_items(
-            ctx,
-            stack,
-            &MoveDto {
-                item_ids: vec![item],
-                target_id: Some(anchor),
-                target_is_binder: false,
-                move_place: MovePlace::Before,
+        let _ = binder_item_management_commands::reindent(
+            &self.app_ctx,
+            self.stack(),
+            &ReindentDto {
+                item_ids: items,
+                delta,
             },
         );
-        match moved {
-            Ok(()) => {
-                // Re-read: the move rebases the block onto the anchor's indent.
-                if let Some(it) = self.item_dto(item)
-                    && it.indent != indent
-                {
-                    let mut dto = update_item_dto(&it);
-                    dto.indent = indent;
-                    if let Err(e) = binder_item_commands::update_binder_item(ctx, stack, &dto) {
-                        eprintln!("skribisto: indent: could not indent row {item}: {e}");
-                    }
-                }
-            }
-            // Indenting in place instead would hide the row inside the trash: do nothing.
-            Err(e) => eprintln!("skribisto: indent: could not move row {item}: {e}"),
-        }
-        if grouped {
-            undo_redo_commands::end_composite(ctx);
-        }
+        self.reload();
     }
-}
-
-/// What Indent does to the row at `order[pos]`: its new indent, and the trashed row it
-/// must first move in front of, if any. `None` when Indent changes nothing.
-///
-/// `row` gives each id's `(indent, live)`. The cap comes from the nearest **live** row
-/// above, the one the binder tree shows right above this row: trashed rows in between
-/// are hidden, so the writer indents against that live row, never against one of them.
-/// A row with no live row above it is the first of its level and cannot be indented.
-///
-/// Indented in place, the row would sit inside the subtree of any trashed row in
-/// between that is shallower than its new indent. The earliest such row is returned:
-/// moved in front of it, the row follows only trashed rows at least as deep as itself,
-/// so it nests under the live row above, exactly as shown.
-fn indent_target(
-    order: &[u64],
-    row: impl Fn(u64) -> Option<(i64, bool)>,
-    pos: usize,
-) -> Option<(i64, Option<u64>)> {
-    let (own, _) = row(*order.get(pos)?)?;
-    // Trashed rows between this row and the live row above, nearest first.
-    let mut hidden: Vec<(u64, i64)> = Vec::new();
-    let mut live_above = None;
-    for &id in order[..pos].iter().rev() {
-        match row(id) {
-            Some((indent, true)) => {
-                live_above = Some(indent);
-                break;
-            }
-            Some((indent, false)) => hidden.push((id, indent)),
-            None => {}
-        }
-    }
-    let new = (own + 1).min(live_above? + 1);
-    if new <= own {
-        return None;
-    }
-    let in_front_of = hidden
-        .iter()
-        .rev()
-        .find(|(_, indent)| *indent < new)
-        .map(|(id, _)| *id);
-    Some((new, in_front_of))
 }
 
 /// Apply a single-item move through the backend (undoable). Free function so the

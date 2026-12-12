@@ -5588,6 +5588,7 @@ dependencies = [
  "anyhow",
  "proptest",
  "skribisto-common",
+ "skribisto-model",
 ]
 
 [[package]]

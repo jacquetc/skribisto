@@ -858,6 +858,7 @@ binder-show-all = Εμφάνιση όλων των ντοσιέ
 binder-new = Νέο ντοσιέ…
 
 binder-default-name = Νέο ντοσιέ
+binder-create-refused = Δεν δημιουργήθηκε τίποτα: αυτό το είδος στοιχείου δεν έχει θέση εκεί.
 binder-item-count = { $count ->
     [one] { $count } στοιχείο
    *[other] { $count } στοιχεία

@@ -845,6 +845,7 @@ binder-all = Všechny pořadače
 binder-show-all = Zobrazit všechny pořadače
 binder-new = Nový pořadač…
 binder-default-name = Nový pořadač
+binder-create-refused = Nic nebylo vytvořeno: položka tohoto druhu tam nemá místo.
 binder-item-count = { $count ->
     [one] { $count } položka
     [few] { $count } položky

@@ -935,6 +935,7 @@ binder-new = Nyt ringbind…
 # Pre-filled in the "New binder" dialog, so the writer can just press Enter.
 # Stored literally from then on: a binder name is data, not a label.
 binder-default-name = Nyt ringbind
+binder-create-refused = Intet blev oprettet: den slags element hører ikke hjemme der.
 binder-item-count = { $count ->
     [one] { $count } element
    *[other] { $count } elementer

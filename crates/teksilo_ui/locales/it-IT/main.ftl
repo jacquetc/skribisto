@@ -800,6 +800,7 @@ binder-all = Tutti i raccoglitori
 binder-show-all = Mostra tutti i raccoglitori
 binder-new = Nuovo raccoglitore…
 binder-default-name = Nuovo raccoglitore
+binder-create-refused = Non è stato creato nulla: quel tipo di elemento non può stare lì.
 binder-item-count = { $count ->
     [one] { $count } elemento
    *[other] { $count } elementi

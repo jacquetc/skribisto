@@ -30,7 +30,10 @@
 use teksilo::text_document::{LINE_SEPARATOR, MoveMode, MoveOperation, TextDocument};
 
 use frontend::AppContext;
-use frontend::binder_item_management::{MergeTwoScenesDto, MoveDto, MovePlace, SplitSceneDto};
+use frontend::binder_item_management::{
+    CreateItemDto, CreateItemResultDto, CreateItemType, CreateRelation, MergeTwoScenesDto, MoveDto,
+    MovePlace, SplitSceneDto,
+};
 use frontend::commands::{
     binder_commands, binder_item_commands, binder_item_management_commands, comment_commands,
     content_commands, undo_redo_commands, work_commands,
@@ -168,10 +171,12 @@ pub(crate) fn go_targets(
 /// recommends — through the shared `binder_placement` math, so the outline, the stream and
 /// the corkboard all place a new item identically.
 ///
-/// Silently does nothing when the anchor has no recommendation, when the resulting
-/// combination fails the constraint matrix, or when the anchor cannot be located — all
-/// three mean "there is no valid item to create here", which is not an error the user
-/// needs told about. An empty `title` is the writer's choice: see [`title_or_initial`].
+/// `Ok` when the item was created, and when the anchor recommends nothing at all: no
+/// such type exists to create there, and nothing was asked for. `Err` when the backend
+/// refused the create (the anchor gone or in the trash, a combination the constraint
+/// matrix rejects): the writer asked for a row and got none, and the caller says so
+/// ([`create_refused_toast`]). An empty `title` is the writer's choice: see
+/// [`title_or_initial`].
 pub(crate) fn create_by_recommendation(
     app_ctx: &AppContext,
     ids: &AppIds,
@@ -179,26 +184,94 @@ pub(crate) fn create_by_recommendation(
     anchor_role: &BinderItemRole,
     anchor_sub_role: &BinderItemSubRole,
     title: &str,
-) {
+) -> anyhow::Result<()> {
     let Some(rec) = skribisto_model::recommendations(anchor_role, anchor_sub_role)
         .into_iter()
         .next()
     else {
-        return;
+        return Ok(());
     };
-    let (role, sub_role) = rec.create_type.combo(chapter_mode(app_ctx, ids));
-    if skribisto_model::validate_item(&role, &sub_role, &[]).is_err() {
-        return;
-    }
-    let Some((binder, order, pos)) = locate(app_ctx, ids, anchor_id) else {
-        return;
-    };
-    let meta = item_meta(app_ctx, &order);
-    let anchor_indent = meta.get(&anchor_id).map(|(_role, i, _sr)| *i).unwrap_or(0);
-    let (index, indent) =
-        placement::insertion_point_for_item(&order, &meta, pos, anchor_indent, rec.relation);
     let title = title_or_initial(title, rec.create_type);
-    create_item(app_ctx, ids, binder, index, indent, role, sub_role, &title);
+    create_recommended(app_ctx, ids, CreateAnchor::Item(anchor_id), rec, &title).map(|_| ())
+}
+
+/// What the writer is told when a create they asked for was refused.
+pub(crate) fn create_refused_toast(reason: &anyhow::Error) -> teksilo::widgets::Toast {
+    use teksilo::prelude::tr;
+    eprintln!("binder: nothing created: {reason:#}");
+    teksilo::widgets::Toast::warning(tr!(binder_create_refused()))
+}
+
+/// What a create through [`create_recommended`] is anchored on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CreateAnchor {
+    /// Relative to this item, by the recommendation's relation.
+    Item(u64),
+    /// In this binder: at its top for a child, at its end otherwise.
+    Binder(u64),
+    /// At the end of the open Work's first binder.
+    TopLevel,
+}
+
+/// Create the item `rec` names, anchored on `anchor`, through
+/// `binder_item_management::create_item`: the one implementation of the ＋ Create rules
+/// (the anchor's offers and the End-of-Book gate, the chapter mode, the placement, a note
+/// out of the export, a durable identity).
+/// One undo step on the Work's stack.
+pub(crate) fn create_recommended(
+    app_ctx: &AppContext,
+    ids: &AppIds,
+    anchor: CreateAnchor,
+    rec: skribisto_model::Recommendation,
+    title: &str,
+) -> anyhow::Result<CreateItemResultDto> {
+    let Some(work_id) = ids.work_id.get() else {
+        anyhow::bail!("no project is open");
+    };
+    let (anchor_id, anchor_is_binder) = match anchor {
+        CreateAnchor::Item(id) => (Some(id), false),
+        CreateAnchor::Binder(id) => (Some(id), true),
+        CreateAnchor::TopLevel => (None, false),
+    };
+    binder_item_management_commands::create_item(
+        app_ctx,
+        ids.stack_id.get(),
+        &CreateItemDto {
+            work_id,
+            anchor_id,
+            anchor_is_binder,
+            create_type: create_item_type(rec.create_type),
+            relation: create_relation(rec.relation),
+            title: title.to_string(),
+        },
+    )
+}
+
+/// The use case's vocabulary for a [`skribisto_model::CreateType`].
+fn create_item_type(t: skribisto_model::CreateType) -> CreateItemType {
+    use skribisto_model::CreateType as T;
+    match t {
+        T::Book => CreateItemType::Book,
+        T::Part => CreateItemType::Part,
+        T::Chapter => CreateItemType::Chapter,
+        T::Scene => CreateItemType::Scene,
+        T::Note => CreateItemType::Note,
+        T::NoteFolder => CreateItemType::NoteFolder,
+        T::Folder => CreateItemType::Folder,
+        T::Paratext => CreateItemType::Paratext,
+        T::ParatextFolder => CreateItemType::ParatextFolder,
+        T::EndOfBook => CreateItemType::EndOfBook,
+        T::StoryBibleEntry => CreateItemType::StoryBibleEntry,
+    }
+}
+
+/// The use case's vocabulary for a [`skribisto_model::Relation`].
+fn create_relation(r: skribisto_model::Relation) -> CreateRelation {
+    match r {
+        skribisto_model::Relation::Child => CreateRelation::Child,
+        skribisto_model::Relation::Sibling => CreateRelation::Sibling,
+        skribisto_model::Relation::ParentSibling => CreateRelation::ParentSibling,
+    }
 }
 
 /// `title`, or when the writer left it empty, the title ＋ Create gives a new item of
@@ -270,8 +343,10 @@ pub(crate) fn append_to_stream(
     create_item(app_ctx, ids, binder, index, indent, role, sub_role, &title);
 }
 
-/// Create one item at `index` of `binder`, at `indent`: the write both creation paths
-/// above end in.
+/// Create one item at `index` of `binder`, at `indent`: the write [`append_to_stream`]
+/// ends in. It stays a direct create rather than `binder_item_management::create_item`
+/// because a stream's end is not a relation to an anchor (see
+/// [`placement::stream_append_point`]); the placement it uses is the shared one.
 #[allow(clippy::too_many_arguments)]
 fn create_item(
     app_ctx: &AppContext,
@@ -1795,7 +1870,7 @@ mod tests {
             .expect("a scene")
             .item_id;
         let before = rows().len();
-        create_by_recommendation(&ctx, &ids, scene, &Item, &Scene, "");
+        create_by_recommendation(&ctx, &ids, scene, &Item, &Scene, "").expect("created");
         let after = rows();
         assert_eq!(after.len(), before + 1);
         let added = after

@@ -20,6 +20,10 @@
 //! `binder_item_management::move_items` and `trash_management` (trashing,
 //! restoring and purging) so the ordering math lives once.
 
+/// Where a new item lands, and the two live-data gates of create and indent. Shared by
+/// `teksilo_ui`'s view-models and `binder_item_management`'s `create_item` / `reindent`.
+pub mod placement;
+
 use anyhow::{Result, anyhow};
 use common::types::EntityId;
 use std::collections::{HashMap, HashSet};

@@ -782,6 +782,7 @@ binder-all = すべてのバインダー
 binder-show-all = すべてのバインダーを表示
 binder-new = 新しいバインダー…
 binder-default-name = 新しいバインダー
+binder-create-refused = 何も作成されませんでした。この種類の項目はその場所に置けません。
 binder-item-count = { $count }項目
 binder-search-placeholder = アウトラインを絞り込む…
 binder-search-label = アウトラインを絞り込む

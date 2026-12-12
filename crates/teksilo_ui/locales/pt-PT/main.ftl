@@ -829,6 +829,7 @@ binder-all = Todos os arquivadores
 binder-show-all = Mostrar todos os arquivadores
 binder-new = Novo arquivador…
 binder-default-name = Novo arquivador
+binder-create-refused = Nada foi criado: esse tipo de elemento não tem lugar aí.
 binder-item-count = { $count ->
     [one] { $count } item
    *[other] { $count } itens

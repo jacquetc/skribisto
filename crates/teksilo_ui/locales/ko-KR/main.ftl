@@ -782,6 +782,7 @@ binder-all = 모든 문서 트리
 binder-show-all = 모든 문서 트리 표시
 binder-new = 새 문서 트리…
 binder-default-name = 새 문서 트리
+binder-create-refused = 아무것도 만들어지지 않았습니다. 이 종류의 항목은 그 위치에 둘 수 없습니다.
 binder-item-count = 항목 { $count }개
 binder-search-placeholder = 구조 보기 필터…
 binder-search-label = 구조 보기 필터

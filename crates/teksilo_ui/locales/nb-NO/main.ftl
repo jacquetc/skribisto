@@ -830,6 +830,7 @@ binder-all = Alle permer
 binder-show-all = Vis alle permer
 binder-new = Ny perm…
 binder-default-name = Ny perm
+binder-create-refused = Ingenting ble opprettet: den typen element hører ikke hjemme der.
 binder-item-count = { $count ->
     [one] { $count } element
    *[other] { $count } elementer

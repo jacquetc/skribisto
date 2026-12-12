@@ -949,6 +949,7 @@ binder-new = New binder…
 # Pre-filled in the "New binder" dialog, so the writer can just press Enter.
 # Stored literally from then on: a binder name is data, not a label.
 binder-default-name = New binder
+binder-create-refused = Nothing was created: that kind of item has no place there.
 binder-item-count = { $count ->
     [one] { $count } item
    *[other] { $count } items

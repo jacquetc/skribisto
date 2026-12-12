@@ -2,6 +2,16 @@
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
 use super::*;
+// What the real-backend tests below build their binders with (the outline itself no
+// longer creates rows by hand: `binder_item_management::create_item` does).
+#[cfg(not(feature = "mocks"))]
+use frontend::commands::undo_redo_commands;
+#[cfg(not(feature = "mocks"))]
+use frontend::common::entities::BinderItemSubRole;
+#[cfg(not(feature = "mocks"))]
+use frontend::direct_access::CreateBinderItemDto;
+#[cfg(not(feature = "mocks"))]
+use skribisto_model::Relation;
 #[cfg(feature = "mocks")]
 use teksilo::data::TreeDataSource; // brings `visible_count` into scope
 
@@ -444,15 +454,102 @@ mod recommend {
         );
     }
 
+    /// The top level offers every type, and an End of Book only while the binder's
+    /// last book is open: with no book, or after a book that ends, the entry would
+    /// create nothing (`create_item` refuses it), so it is not offered.
     #[test]
     fn binder_and_empty_selection_use_the_root_recommendations() {
         let (outline, binder) = seed();
-        let expected = skribisto_model::recommendations_root();
-        assert_eq!(
-            outline.recommendations_for_key(Some(binder_key_of(&outline, binder))),
-            expected
+        let all = skribisto_model::recommendations_root();
+        let without_end: Vec<_> = all
+            .iter()
+            .copied()
+            .filter(|r| r.create_type != CreateType::EndOfBook)
+            .collect();
+        let offered = |outline: &OutlineViewModel| {
+            let on_binder = outline.recommendations_for_key(Some(binder_key_of(outline, binder)));
+            assert_eq!(outline.recommendations_for_key(None), on_binder);
+            on_binder
+        };
+
+        assert_eq!(offered(&outline), without_end, "no book to end");
+
+        let _book = seed_item(
+            &outline,
+            binder,
+            BinderItemRole::Folder,
+            BinderItemSubRole::Book,
+            0,
+            0,
         );
-        assert_eq!(outline.recommendations_for_key(None), expected);
+        assert_eq!(offered(&outline), all, "an open book");
+        // What is offered is what is created.
+        let made = outline
+            .add_recommended_returning_id(None, &rec(CreateType::EndOfBook, Relation::Sibling))
+            .expect("the offered End of Book is created");
+        assert_eq!(
+            outline.item_dto(made).unwrap().sub_role,
+            BinderItemSubRole::BookEnd
+        );
+        assert_eq!(offered(&outline), without_end, "the book ends now");
+        assert!(
+            outline
+                .add_recommended_returning_id(None, &rec(CreateType::EndOfBook, Relation::Sibling))
+                .is_none(),
+            "and a second end is refused"
+        );
+    }
+
+    /// A book whose own End of Book is in the trash is offered a new one, and the
+    /// offer creates it; what a refused create says is an error the caller shows, and
+    /// the menu of offers has a signal that moves with the binder's rows.
+    #[test]
+    fn a_book_whose_end_is_trashed_is_offered_one_and_a_refusal_is_reported() {
+        let (outline, binder) = seed();
+        let book = seed_item(
+            &outline,
+            binder,
+            BinderItemRole::Folder,
+            BinderItemSubRole::Book,
+            0,
+            0,
+        );
+        let end = seed_item(
+            &outline,
+            binder,
+            BinderItemRole::Item,
+            BinderItemSubRole::BookEnd,
+            1,
+            1,
+        );
+        let book_key = key_of(&outline, book);
+        let offers_end = |outline: &OutlineViewModel| {
+            outline
+                .recommendations_for_key(Some(book_key))
+                .into_iter()
+                .find(|r| r.create_type == CreateType::EndOfBook)
+        };
+        assert!(offers_end(&outline).is_none(), "the book ends");
+        let refused = outline
+            .create_recommended(Some(book_key), &rec(CreateType::EndOfBook, Relation::Child));
+        assert!(refused.is_err(), "and says so when asked all the same");
+
+        let before = outline.rows_version_signal().get();
+        outline.trash_keys(&[key_of(&outline, end)]);
+        assert_ne!(
+            outline.rows_version_signal().get(),
+            before,
+            "a menu of offers is rebuilt when the rows change"
+        );
+        let offered = offers_end(&outline).expect("the trashed end closes nothing");
+        let made = outline
+            .create_recommended(Some(book_key), &offered)
+            .expect("what is offered is created");
+        assert_eq!(
+            outline.item_dto(made).unwrap().sub_role,
+            BinderItemSubRole::BookEnd
+        );
+        assert!(offers_end(&outline).is_none());
     }
 
     #[test]
@@ -1890,31 +1987,6 @@ mod reveal {
 // A trashed row keeps its place in the binder, hidden. Indenting a row against it, or
 // leaving it inside its subtree, stored a structure the writer never saw: the row showed
 // under the live row above, and emptying the trash deleted it with the hidden one.
-
-#[test]
-fn indent_caps_on_the_live_row_above_and_steps_in_front_of_a_shallower_trashed_row() {
-    // (indent, live) per id.
-    let rows: HashMap<u64, (i64, bool)> = [
-        (1, (0, true)),  // B
-        (2, (0, false)), // C, trashed
-        (3, (0, true)),  // D
-        (4, (1, false)), // a trashed scene of B
-        (5, (2, true)),  // a row two levels down
-    ]
-    .into_iter()
-    .collect();
-    let row = |id: u64| rows.get(&id).copied();
-
-    // B, C(trashed), D: D nests under B, in front of C.
-    assert_eq!(indent_target(&[1, 2, 3], row, 2), Some((1, Some(2))));
-    // B, its trashed scene, D: D nests under B after the scene, nothing to step over.
-    assert_eq!(indent_target(&[1, 4, 3], row, 2), Some((1, None)));
-    // Only trashed rows above: D is the first row the writer sees, so it stays put.
-    assert_eq!(indent_target(&[2, 3], row, 1), None);
-    assert_eq!(indent_target(&[3], row, 0), None);
-    // Indent never takes a row shallower than it is.
-    assert_eq!(indent_target(&[1, 5], row, 1), None);
-}
 
 #[cfg(not(feature = "mocks"))]
 mod indent_next_to_the_trash {

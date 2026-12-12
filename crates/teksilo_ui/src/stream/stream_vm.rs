@@ -917,21 +917,23 @@ impl StreamViewModel {
     /// Part / Full Book stream the anchor may be a chapter head, whose default
     /// recommendation is `Child`, and that shortcut would drop the new scene *outside*
     /// the chapter it was added to.
-    pub fn insert_after(&self, _ctx: &mut EventContext, id: u64, title: &str) {
+    pub fn insert_after(&self, ctx: &mut EventContext, id: u64, title: &str) {
         if !self.structure_unlocked() {
             return;
         }
         let Some(row) = self.rows().into_iter().find(|r| r.item_id == id) else {
             return;
         };
-        binder_ops::create_by_recommendation(
+        if let Err(e) = binder_ops::create_by_recommendation(
             &self.inner.app_ctx,
             &self.inner.ids,
             id,
             &row.role,
             &row.sub_role,
             title,
-        );
+        ) {
+            ctx.show_toast(binder_ops::create_refused_toast(&e));
+        }
     }
 
     /// Append what the container recommends (see [`add_label`](Self::add_label)) at the

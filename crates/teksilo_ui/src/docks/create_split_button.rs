@@ -61,6 +61,16 @@ impl Widget for CreateSplitButton {
             BindingLevel::Rebuild,
         );
 
+        // And when the binder's rows change: what the selected row offers depends on
+        // the rows around it. Built on the selection alone, the menu went on offering
+        // an End of Book to a book that had just been given one (by an undo, say),
+        // and the backend then refused the click.
+        self.outline.rows_version_signal().bind_to(
+            ctx.self_id(),
+            ctx.binding_registry(),
+            BindingLevel::Rebuild,
+        );
+
         let anchor = self.outline.selection().selected_keys().first().copied();
         // A title only for a real *item* anchor (a Binder row / no selection is a
         // top-level context → None, which picks the "at the top level" tooltip).

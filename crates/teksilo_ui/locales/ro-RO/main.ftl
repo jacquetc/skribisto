@@ -950,6 +950,7 @@ binder-new = Clasor nou…
 # Pre-filled in the "New binder" dialog, so the writer can just press Enter.
 # Stored literally from then on: a binder name is data, not a label.
 binder-default-name = Clasor nou
+binder-create-refused = Nu s-a creat nimic: acest tip de element nu își are locul acolo.
 binder-item-count = { $count ->
        [one] { $count } element
        [few] { $count } elemente

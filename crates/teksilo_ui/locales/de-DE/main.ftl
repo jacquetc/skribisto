@@ -801,6 +801,7 @@ binder-all = Alle Projektmappen
 binder-show-all = Alle Projektmappen anzeigen
 binder-new = Neue Projektmappe…
 binder-default-name = Neue Projektmappe
+binder-create-refused = Es wurde nichts erstellt: Ein Element dieser Art hat dort keinen Platz.
 binder-item-count = { $count ->
     [one] { $count } Eintrag
    *[other] { $count } Einträge

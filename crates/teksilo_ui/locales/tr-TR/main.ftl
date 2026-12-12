@@ -829,6 +829,7 @@ binder-all = Tüm dizinler
 binder-show-all = Tüm dizinleri göster
 binder-new = Yeni dizin…
 binder-default-name = Yeni dizin
+binder-create-refused = Hiçbir şey oluşturulmadı: bu türden bir öğenin orada yeri yok.
 binder-item-count = { $count ->
     [one] { $count } öğe
    *[other] { $count } öğe

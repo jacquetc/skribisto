@@ -515,6 +515,38 @@ mod tests {
         );
     }
 
+    /// **Books do not nest.** A book with no end of its own stops where the next book
+    /// opens, and a row after a later book's end is in no book: nothing before it is
+    /// still open. (`binder_ordering::placement::book_end_fits` offers an End of Book
+    /// by this same reading.)
+    #[test]
+    fn a_book_with_no_end_stops_where_the_next_book_opens() {
+        use BinderItemRole::{Folder, Item};
+        use BinderItemSubRole as SR;
+        let stream = vec![
+            meta(10, Folder, SR::Book),
+            meta(11, Item, SR::Scene),
+            meta(20, Folder, SR::Book),
+            meta(21, Item, SR::Scene),
+            meta(22, Item, SR::BookEnd),
+            meta(30, Item, SR::Scene),
+        ];
+        let mut prose: HashMap<EntityId, Vec<String>> = HashMap::new();
+        prose.insert(11, vec!["a b".into()]); // 2
+        prose.insert(21, vec!["c d e".into()]); // 3
+        prose.insert(30, vec!["f g h i".into()]); // 4
+        let out = fold_counts(&stream, &prose, &HashMap::new(), &|_| {
+            CountMethod::WhitespaceSplit
+        });
+        assert_eq!(out.total_word_count, 9);
+        assert_eq!(out.book_item_ids, vec![10, 20]);
+        assert_eq!(
+            out.book_word_counts,
+            vec![2, 3],
+            "the row after the second book's end is in neither book"
+        );
+    }
+
     /// **The fork this feature turns on.** A footnote IS authored words — unlike an
     /// epigraph's quoted matter — so the number must not be discarded. But folding it
     /// into the manuscript total would make a heavily annotated chapter report

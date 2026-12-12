@@ -1111,18 +1111,20 @@ impl CorkboardViewModel {
     /// Create the model's default recommendation for this card, placed by the
     /// relation it recommends — the same `binder_placement` math the outline and
     /// stream use, so a new item lands identically everywhere.
-    pub fn insert_after(&self, _ctx: &mut EventContext, id: u64, title: &str) {
+    pub fn insert_after(&self, ctx: &mut EventContext, id: u64, title: &str) {
         let Some(card) = self.ordered_cards().into_iter().find(|c| c.item_id == id) else {
             return;
         };
-        binder_ops::create_by_recommendation(
+        if let Err(e) = binder_ops::create_by_recommendation(
             &self.inner.app_ctx,
             &self.inner.ids,
             id,
             &card.role,
             &card.sub_role,
             title,
-        );
+        ) {
+            ctx.show_toast(binder_ops::create_refused_toast(&e));
+        }
     }
 
     pub fn move_up(&self, _ctx: &mut EventContext, id: u64) {

@@ -151,6 +151,9 @@ pub enum BinderItemManagementEvent {
     SetDescendantsDictLanguage,
     SetDescendantsBooks,
     ClearTitles,
+    CreateItem,
+    Reindent,
+    Rename,
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]

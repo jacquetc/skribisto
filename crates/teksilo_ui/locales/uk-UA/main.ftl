@@ -831,6 +831,7 @@ binder-all = Усі підшивки
 binder-show-all = Показати всі підшивки
 binder-new = Нова підшивка…
 binder-default-name = Нова підшивка
+binder-create-refused = Нічого не створено: елементу такого типу там не місце.
 binder-item-count = { $count ->
     [one] { $count } елемент
     [few] { $count } елементи

@@ -30,7 +30,10 @@ mod imp {
     use teksilo::prelude::*;
 
     use frontend::AppContext;
-    use frontend::commands::{binder_item_commands, content_commands, undo_redo_commands};
+    use frontend::binder_item_management::{NothingToDo, RenameDto};
+    use frontend::commands::{
+        binder_item_commands, binder_item_management_commands, content_commands, undo_redo_commands,
+    };
     use frontend::common::direct_access::binder_item::BinderItemRelationshipField;
     use frontend::common::entities::ContentRole;
     use frontend::common::event::{DirectAccessEntity, EntityEvent, Event, Origin};
@@ -458,28 +461,43 @@ mod imp {
             let Some(id) = self.inner.id.get() else {
                 anyhow::bail!("SingleBinderItem: no id");
             };
+            // The title's two homes are written by `binder_item_management::rename`, as
+            // one undo step: the one rule an item is renamed by.
+            if let TitlePart::Title = part {
+                let renamed = binder_item_management_commands::rename(
+                    &self.inner.ctx,
+                    stack,
+                    &RenameDto {
+                        item_id: id,
+                        title: text.to_string(),
+                    },
+                );
+                match renamed {
+                    // The title it already has: nothing was written and no undo step
+                    // recorded, which is what leaving a name field unchanged should do.
+                    Err(e) if e.downcast_ref::<NothingToDo>().is_some() => return Ok(()),
+                    other => other?,
+                }
+                self.refresh();
+                return Ok(());
+            }
             let Some(it) = self.dto() else {
                 anyhow::bail!("SingleBinderItem: item {id} not loaded");
             };
 
+            // The subtitle's two homes, still written here (no backend door names them).
             // 1. The entity field — what the outline tree and the tab show.
             let mut dto = update_dto(&it);
-            match part {
-                TitlePart::Title => dto.title = text.to_string(),
-                TitlePart::SubTitle => dto.sub_title = text.to_string(),
-            }
+            dto.sub_title = text.to_string();
             binder_item_commands::update_binder_item(&self.inner.ctx, stack, &dto)?;
 
             // 2. The matching Content row — what the manuscript compiles.
-            let role = match part {
-                TitlePart::Title => skribisto_model::title_role_of(&it.role, &it.sub_role),
-                TitlePart::SubTitle => skribisto_model::content_allowed(
-                    &it.role,
-                    &it.sub_role,
-                    &ContentRole::BookSubtitle,
-                )
-                .then_some(ContentRole::BookSubtitle),
-            };
+            let role = skribisto_model::content_allowed(
+                &it.role,
+                &it.sub_role,
+                &ContentRole::BookSubtitle,
+            )
+            .then_some(ContentRole::BookSubtitle);
             if let Some(role) = role {
                 let existing = self.content_row(id, &role);
                 let field =

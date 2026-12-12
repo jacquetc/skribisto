@@ -8,11 +8,11 @@
 use crate::app_context::AppContext;
 use anyhow::{Context, Result};
 use binder_item_management::{
-    ClearTitlesDto, ClearTitlesResultDto, DuplicateDto, DuplicateReturnDto, MergeTwoScenesDto,
-    MoveDto, PromoteDto, SetDescendantsBooksDto, SetDescendantsBooksResultDto,
-    SetDescendantsDictLanguageDto, SetDescendantsDictLanguageResultDto,
-    SetDescendantsExportableDto, SetDescendantsExportableResultDto, SplitSceneDto,
-    binder_item_management_controller,
+    ClearTitlesDto, ClearTitlesResultDto, CreateItemDto, CreateItemResultDto, DuplicateDto,
+    DuplicateReturnDto, MergeTwoScenesDto, MoveDto, PromoteDto, ReindentDto, ReindentResultDto,
+    RenameDto, SetDescendantsBooksDto, SetDescendantsBooksResultDto, SetDescendantsDictLanguageDto,
+    SetDescendantsDictLanguageResultDto, SetDescendantsExportableDto,
+    SetDescendantsExportableResultDto, SplitSceneDto, binder_item_management_controller,
 };
 
 pub fn duplicate(
@@ -145,4 +145,48 @@ pub fn clear_titles(
         dto,
     )
     .context("clear_titles")
+}
+
+pub fn create_item(
+    ctx: &AppContext,
+    stack_id: Option<u64>,
+    dto: &CreateItemDto,
+) -> Result<CreateItemResultDto> {
+    let mut undo_redo_manager = common::long_operation::lock_or_recover(&ctx.undo_redo_manager);
+    binder_item_management_controller::create_item(
+        &ctx.db_context,
+        &ctx.event_hub,
+        &mut undo_redo_manager,
+        stack_id,
+        dto,
+    )
+    .context("create_item")
+}
+
+pub fn reindent(
+    ctx: &AppContext,
+    stack_id: Option<u64>,
+    dto: &ReindentDto,
+) -> Result<ReindentResultDto> {
+    let mut undo_redo_manager = common::long_operation::lock_or_recover(&ctx.undo_redo_manager);
+    binder_item_management_controller::reindent(
+        &ctx.db_context,
+        &ctx.event_hub,
+        &mut undo_redo_manager,
+        stack_id,
+        dto,
+    )
+    .context("reindent")
+}
+
+pub fn rename(ctx: &AppContext, stack_id: Option<u64>, dto: &RenameDto) -> Result<()> {
+    let mut undo_redo_manager = common::long_operation::lock_or_recover(&ctx.undo_redo_manager);
+    binder_item_management_controller::rename(
+        &ctx.db_context,
+        &ctx.event_hub,
+        &mut undo_redo_manager,
+        stack_id,
+        dto,
+    )
+    .context("rename")
 }

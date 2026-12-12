@@ -834,6 +834,7 @@ binder-all = כל הקלסרים
 binder-show-all = הצגת כל הקלסרים
 binder-new = קלסר חדש…
 binder-default-name = קלסר חדש
+binder-create-refused = לא נוצר דבר: לפריט מסוג זה אין מקום שם.
 binder-item-count = { $count ->
     [one] { $count } פריט
    *[other] { $count } פריטים

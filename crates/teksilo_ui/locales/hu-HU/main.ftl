@@ -799,6 +799,7 @@ binder-all = Minden iratrendező
 binder-show-all = Minden iratrendező megjelenítése
 binder-new = Új iratrendező…
 binder-default-name = Új iratrendező
+binder-create-refused = Semmi sem jött létre: ilyen típusú elemnek ott nincs helye.
 binder-item-count = { $count ->
     [one] { $count } elem
    *[other] { $count } elem

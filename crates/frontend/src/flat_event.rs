@@ -147,6 +147,9 @@ pub enum FlatEventKind {
     BinderItemManagementSetDescendantsDictLanguage,
     BinderItemManagementSetDescendantsBooks,
     BinderItemManagementClearTitles,
+    BinderItemManagementCreateItem,
+    BinderItemManagementReindent,
+    BinderItemManagementRename,
 
     HandlingAppLifecycleInitializeApp,
     HandlingAppLifecycleCleanUpBeforeExit,
@@ -457,6 +460,11 @@ impl From<Event> for FlatEvent {
                 BinderItemManagementEvent::ClearTitles => {
                     FlatEventKind::BinderItemManagementClearTitles
                 }
+                BinderItemManagementEvent::CreateItem => {
+                    FlatEventKind::BinderItemManagementCreateItem
+                }
+                BinderItemManagementEvent::Reindent => FlatEventKind::BinderItemManagementReindent,
+                BinderItemManagementEvent::Rename => FlatEventKind::BinderItemManagementRename,
             },
             Origin::HandlingAppLifecycle(fe) => match fe {
                 HandlingAppLifecycleEvent::InitializeApp => {

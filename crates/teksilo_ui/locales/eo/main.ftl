@@ -795,6 +795,7 @@ binder-all = Ĉiuj kolektujoj
 binder-show-all = Montri ĉiujn kolektujojn
 binder-new = Nova kolektujo…
 binder-default-name = Nova kolektujo
+binder-create-refused = Nenio estis kreita: tia ero ne havas lokon tie.
 binder-item-count = { $count ->
     [one] { $count } ero
    *[other] { $count } eroj

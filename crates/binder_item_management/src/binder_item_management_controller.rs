@@ -5,11 +5,16 @@
 
 use crate::ClearTitlesDto;
 use crate::ClearTitlesResultDto;
+use crate::CreateItemDto;
+use crate::CreateItemResultDto;
 use crate::DuplicateDto;
 use crate::DuplicateReturnDto;
 use crate::MergeTwoScenesDto;
 use crate::MoveDto;
 use crate::PromoteDto;
+use crate::ReindentDto;
+use crate::ReindentResultDto;
+use crate::RenameDto;
 use crate::SetDescendantsBooksDto;
 use crate::SetDescendantsBooksResultDto;
 use crate::SetDescendantsDictLanguageDto;
@@ -18,19 +23,25 @@ use crate::SetDescendantsExportableDto;
 use crate::SetDescendantsExportableResultDto;
 use crate::SplitSceneDto;
 use crate::units_of_work::clear_titles_uow::ClearTitlesUnitOfWorkFactory;
+use crate::units_of_work::create_item_uow::CreateItemUnitOfWorkFactory;
 use crate::units_of_work::duplicate_uow::DuplicateUnitOfWorkFactory;
 use crate::units_of_work::merge_two_scenes_uow::MergeTwoScenesUnitOfWorkFactory;
 use crate::units_of_work::move_items_uow::MoveItemsUnitOfWorkFactory;
 use crate::units_of_work::promote_uow::PromoteUnitOfWorkFactory;
+use crate::units_of_work::reindent_uow::ReindentUnitOfWorkFactory;
+use crate::units_of_work::rename_uow::RenameUnitOfWorkFactory;
 use crate::units_of_work::set_descendants_books_uow::SetDescendantsBooksUnitOfWorkFactory;
 use crate::units_of_work::set_descendants_dict_language_uow::SetDescendantsDictLanguageUnitOfWorkFactory;
 use crate::units_of_work::set_descendants_exportable_uow::SetDescendantsExportableUnitOfWorkFactory;
 use crate::units_of_work::split_scene_uow::SplitSceneUnitOfWorkFactory;
 use crate::use_cases::clear_titles_uc::ClearTitlesUseCase;
+use crate::use_cases::create_item_uc::CreateItemUseCase;
 use crate::use_cases::duplicate_uc::DuplicateUseCase;
 use crate::use_cases::merge_two_scenes_uc::MergeTwoScenesUseCase;
 use crate::use_cases::move_items_uc::MoveItemsUseCase;
 use crate::use_cases::promote_uc::PromoteUseCase;
+use crate::use_cases::reindent_uc::ReindentUseCase;
+use crate::use_cases::rename_uc::RenameUseCase;
 use crate::use_cases::set_descendants_books_uc::SetDescendantsBooksUseCase;
 use crate::use_cases::set_descendants_dict_language_uc::SetDescendantsDictLanguageUseCase;
 use crate::use_cases::set_descendants_exportable_uc::SetDescendantsExportableUseCase;
@@ -165,4 +176,46 @@ pub fn clear_titles(
     let return_dto = uc.execute(dto)?;
     undo_redo_manager.add_command_to_stack(Box::new(uc), stack_id)?;
     Ok(return_dto)
+}
+
+pub fn create_item(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    undo_redo_manager: &mut UndoRedoManager,
+    stack_id: Option<u64>,
+    dto: &CreateItemDto,
+) -> Result<CreateItemResultDto> {
+    let uow_context = CreateItemUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = CreateItemUseCase::new(Box::new(uow_context));
+    let return_dto = uc.execute(dto)?;
+    undo_redo_manager.add_command_to_stack(Box::new(uc), stack_id)?;
+    Ok(return_dto)
+}
+
+pub fn reindent(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    undo_redo_manager: &mut UndoRedoManager,
+    stack_id: Option<u64>,
+    dto: &ReindentDto,
+) -> Result<ReindentResultDto> {
+    let uow_context = ReindentUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = ReindentUseCase::new(Box::new(uow_context));
+    let return_dto = uc.execute(dto)?;
+    undo_redo_manager.add_command_to_stack(Box::new(uc), stack_id)?;
+    Ok(return_dto)
+}
+
+pub fn rename(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    undo_redo_manager: &mut UndoRedoManager,
+    stack_id: Option<u64>,
+    dto: &RenameDto,
+) -> Result<()> {
+    let uow_context = RenameUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = RenameUseCase::new(Box::new(uow_context));
+    uc.execute(dto)?;
+    undo_redo_manager.add_command_to_stack(Box::new(uc), stack_id)?;
+    Ok(())
 }

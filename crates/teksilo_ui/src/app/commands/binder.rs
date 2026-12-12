@@ -214,19 +214,25 @@ fn create_recommended(
     in_binder: bool,
     c: &mut EventContext,
 ) {
+    let item_id = match outline.create_recommended(anchor, rec) {
+        Ok(item_id) => item_id,
+        Err(e) => {
+            // The menu showed what could be created when it was built; the binder
+            // changed since, or the anchor is gone. Nothing was created, and the
+            // writer is told so rather than left with a click that did nothing.
+            c.show_toast(crate::shared::binder_ops::create_refused_toast(&e));
+            return;
+        }
+    };
     if rec.create_type == CreateType::StoryBibleEntry {
-        // Create immediately, matching every sibling in the ＋ Create
+        // Created immediately, matching every sibling in the ＋ Create
         // vocabulary exactly: no modal stands between the click and the
         // row existing. Then open the configuration step on it. See
         // `story_bible::modal`'s own doc for why this is two doors, not
         // one, and `OutlineViewModel::add_recommended_returning_id`'s for
         // why the id has to come back at all.
-        if let Some(item_id) = outline.add_recommended_returning_id(anchor, rec) {
-            story_bible::modal::present_configure(modal_deps.clone(), item_id, c);
-        }
+        story_bible::modal::present_configure(modal_deps.clone(), item_id, c);
     } else if in_binder {
-        outline.add_recommended_in_binder(anchor, rec);
-    } else {
-        outline.add_recommended(anchor, rec);
+        outline.rename_if_named_on_creation(item_id, rec);
     }
 }

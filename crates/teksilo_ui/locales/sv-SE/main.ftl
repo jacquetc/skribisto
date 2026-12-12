@@ -799,6 +799,7 @@ binder-all = Alla pärmar
 binder-show-all = Visa alla pärmar
 binder-new = Ny pärm…
 binder-default-name = Ny pärm
+binder-create-refused = Inget skapades: den typen av objekt hör inte hemma där.
 binder-item-count = { $count ->
        [one] { $count } objekt
       *[other] { $count } objekt

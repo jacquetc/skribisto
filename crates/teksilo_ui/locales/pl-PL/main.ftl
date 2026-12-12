@@ -863,6 +863,7 @@ binder-all = Wszystkie segregatory
 binder-show-all = Pokaż wszystkie segregatory
 binder-new = Nowy segregator…
 binder-default-name = Nowy segregator
+binder-create-refused = Niczego nie utworzono: element tego rodzaju nie ma tam swojego miejsca.
 binder-item-count = { $count ->
         [one] { $count } element
         [few] { $count } elementy

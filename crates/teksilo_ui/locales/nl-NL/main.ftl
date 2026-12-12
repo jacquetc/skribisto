@@ -830,6 +830,7 @@ binder-all = Alle ordners
 binder-show-all = Alle ordners tonen
 binder-new = Nieuwe ordner…
 binder-default-name = Nieuwe ordner
+binder-create-refused = Er is niets aangemaakt: dat soort item hoort daar niet thuis.
 binder-item-count = { $count ->
         [one] { $count } item
        *[other] { $count } items
