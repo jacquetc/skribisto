@@ -438,7 +438,7 @@ pub fn run() {
         );
     }
 
-    let app_ctx = Rc::new(AppContext::new());
+    let app_ctx = Rc::new(startup::app_context());
 
     // Who this computer is, for the seal of a project kept as a folder: known
     // before the first project is opened, since opening one asks whether an

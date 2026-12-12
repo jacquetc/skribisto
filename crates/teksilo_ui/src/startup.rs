@@ -35,6 +35,36 @@ use crate::shell::{open_registry, windows};
 use crate::spellcheck;
 use crate::themes::ThemesViewModel;
 
+/// How many finished long operations the window's manager remembers: how each
+/// one ended, its result, and the detail of its failure
+/// (`LongOperationManager::set_finished_retention`).
+///
+/// The window reads an operation's result, or how it failed, when it handles that
+/// operation's final event, or right after waiting for it. It must therefore exceed
+/// the number of other operations that can end between an end being recorded and
+/// the window handling it, or the window would read `OperationError::Forgotten` for
+/// an operation it was waiting on. Every operation is started by the window's own
+/// thread (the context is not shared with any other), and each kind of operation
+/// runs at most once at a time for a project: a save, a count, a scan of mentions,
+/// an analysis, an export, a backup, an import, a step of the copies. So the ends
+/// that can come before the window handles one are those of the operations in
+/// flight, about eight a project at most, and the window answers them in the order
+/// they ended. 128 covers sixteen projects open at once, all ending together while
+/// the window is busy; the 16 kept before covered two, and the backend's default of
+/// 64 covers eight. What it costs is the results kept: most are a few hundred bytes,
+/// the largest (a scan of mentions of a long project) about 100 KB, so a few
+/// megabytes at the very worst.
+pub(crate) const FINISHED_RETENTION: usize = 128;
+
+/// The application's context as the window starts it: the backend's, with the
+/// long-operation manager remembering [`FINISHED_RETENTION`] finished operations.
+pub(crate) fn app_context() -> AppContext {
+    let app_ctx = AppContext::new();
+    frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
+        .set_finished_retention(FINISHED_RETENTION);
+    app_ctx
+}
+
 /// Resolve the first-run offer, sweep orphaned window-state rows, and seed the
 /// shared Root/System frame — everything that has to happen before a single
 /// settings service is opened for real.
@@ -772,6 +802,21 @@ pub(crate) fn shutdown(
 
 #[cfg(test)]
 mod tests {
+
+    /// The window's context remembers as many finished operations as it was
+    /// shown to need, not the backend's default.
+    #[test]
+    fn the_windows_context_remembers_the_finished_operations_it_needs() {
+        use frontend::common::long_operation::DEFAULT_FINISHED_RETENTION;
+        assert_ne!(super::FINISHED_RETENTION, DEFAULT_FINISHED_RETENTION);
+        let app_ctx = super::app_context();
+        assert_eq!(
+            frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
+                .finished_retention(),
+            super::FINISHED_RETENTION
+        );
+    }
+
     /// `app_locales`' `locales = [...]` list cannot *be* [`SUPPORTED_LOCALES`]
     /// (`include_str!` needs literals at expansion time and cannot read a
     /// const), so the two lists are held in step here instead.
