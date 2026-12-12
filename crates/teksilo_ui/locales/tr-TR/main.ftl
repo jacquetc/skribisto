@@ -24,6 +24,8 @@ menu-export-none = Dışa aktarmak için bir belge açın
 menu-save = &Kaydet
 menu-save-as-file = Tek do&sya olarak kaydet…
 menu-save-as-folder = Klasör &olarak kaydet…
+menu-share-copy = &Başka bir cihaz için kopya kaydet…
+menu-bring-in-copy = Kopya &getir…
 menu-backup = Şimdi &yedekle
 menu-close-work = Pro&jeyi kapat
 menu-welcome = &Hoş geldiniz…
@@ -4574,6 +4576,9 @@ disk-changed-keep-mine = Benim sürümümü koru
 disk-changed-save-copy = Benimkini kopya olarak kaydet…
 disk-changed-set-aside = Diskteki sürüm şurada saklanıyor: { $path }
 disk-changed-set-aside-failed = Diskteki sürüm bir kenara alınamadı, bu yüzden hiçbir şeyin üzerine yazılmadı: { $error }
+disk-changed-no-aside-folder = Diskteki sürüm bir kenara konamadı: bu bilgisayar Skribisto'ya onu saklayacak bir klasör vermiyor. Hiçbir şey değiştirilmedi.
+disk-changed-already-answered = Bildirim zaten yanıtlanmıştı. Başka bir şey yapılmadı.
+disk-changed-disk-unreadable = Diskteki sürüm okunamadı, bu yüzden bir kenara konamadı. Hiçbir şey değiştirilmedi.
 disk-missing-title = Bu eserin dosyası artık eski yerinde değil
 disk-missing-description = Burada veya başka bir bilgisayarda taşınmış ya da yeniden adlandırılmış olabilir. Sürümünüzün nereye gideceğini söyleyene kadar kaydetme duraklatıldı.
 disk-missing-save-here = Yeniden buraya kaydet
@@ -4587,6 +4592,8 @@ disk-history-title = Bu eserin sürüm geçmişi okunamıyor
 disk-history-description = Şimdi kaydetmek eseri önceki sürümleri olmadan yeniden yazacağı için kaydetme duraklatıldı. Yeniden deneyin ya da onlar olmadan kaydedin: okunamayan kısım önce yedeklerinizin yanında saklanır.
 disk-history-save-without = Geçmişi olmadan kaydet
 disk-history-set-aside = Okunamayan geçmiş { $path } konumunda saklanıyor
+disk-history-no-aside-folder = Okunamayan geçmiş bir kenara konamadı: bu bilgisayar Skribisto'ya onu saklayacak bir klasör vermiyor. Hiçbir şey kaydedilmedi.
+disk-history-set-aside-failed = Okunamayan geçmiş bir kenara konamadı, bu yüzden hiçbir şey kaydedilmedi: { $error }
 save-as-target-changed = Hiçbir şey kaydedilmedi: { $path } konumundaki dosya siz seçtikten sonra değişti. “Farklı Kaydet”i yeniden kullanın.
 save-as-folder-holds-files = Hiçbir şey kaydedilmedi: { $path } klasörü zaten dosya içeriyor. Klasörde tutulan bir eser, yeni veya boş bir klasöre kaydedilir.
 backups-row-set-aside = Kenara alınan sürüm · { $detail }
@@ -4601,6 +4608,8 @@ backup-banner-description-kept = Ayrı bir dosya olarak saklamak için Farklı k
 backup-restore-target-changed = Hiçbir şey geri yüklenmedi: geri yükleme hazırlanırken eser diskte değişti. Şu an içinde ne olduğunu görmek için yeniden açın.
 disk-changed-use-disk = Diskteki sürümü kullan
 disk-changed-compare = Diğer sürümü aç
+disk-changed-bring-together = İkisini birleştir…
+disk-changed-bring-together-hint = Sürümünüz eser olarak kalır, diskteki sürüm yedeklerinize konur, sonra her birinin neyi değiştirdiği gösterilir. Siz onaylamadan hiçbir şey birleştirilmez.
 disk-rescue-failed-description = Değişiklikleriniz { $folder } klasöründe güvenceye alınamadı, bu yüzden yalnızca bu pencerede duruyor. Şimdi bir kopya olarak kaydedin.
 disk-reopen-other-windows = Bu eser başka pencerelerde de açık. Onları kapatın, sonra yeniden seçin.
 disk-reopen-flush-failed = Metninizin bir kısmı teslim edilemedi, bu yüzden hiçbir şey kapatılmadı. Sürümünüz burada açık kalıyor.
@@ -4653,10 +4662,16 @@ sync-sibling-title = Bir eşitleme hizmeti bu eserin başka bir sürümünü sak
 sync-sibling-description = İki bilgisayar bu eseri kaydetti ve iki sürüm de saklandı. Diğerini bununla yan yana okumak için açın ya da yedeklerinize taşıyın.
 sync-sibling-description-own = İki bilgisayar bu eseri kaydetti ve iki sürüm de saklandı. Bu sürüm, bu bilgisayarda kaydedilenleri içerir. Eserle yan yana okumak için açın ya da yedeklerinize taşıyın.
 sync-sibling-open = Aç
+sync-sibling-bring-together = Bunu bu eserle birleştir…
+sync-sibling-bring-together-hint = Bu eseri kaydeder, sonra her sürümün neyi değiştirdiğini gösterir. Siz onaylamadan hiçbir şey birleştirilmez ve diğer sürüm olduğu yerde kalır.
 sync-sibling-move = Yedeklerime taşı
 sync-sibling-leave = Olduğu gibi bırak
 sync-sibling-moved = Diğer sürüm artık yedeklerinizde: { $path }
 sync-sibling-failed = Diğer sürüm kopyalanamadı, bu yüzden olduğu yerde bırakıldı: { $error }
+sync-sibling-no-aside-folder = Diğer sürüm kopyalanamadı: bu bilgisayar Skribisto'ya onu saklayacak bir klasör vermiyor. Olduğu yerde bırakıldı.
+sync-sibling-copy-differs = { $path } içindeki kopya diğer sürümü içermiyor; bu yüzden diğer sürüm olduğu yerde bırakıldı.
+sync-sibling-no-free-name = Diğer sürüm taşınamadı: yanında boş bir ad bulunamadı. Olduğu yerde bırakıldı.
+sync-sibling-changed-while-moving = Diğer sürüm taşınırken değişti. { $path } konumunda bırakıldı.
 sync-renamed-title = Bu eserin adı “{ $name }” olarak değiştirilmiş olabilir
 sync-renamed-description = Aynı eseri içeren bir dosya aynı klasörde duruyor.
 sync-renamed-open = Onu aç
@@ -4675,3 +4690,245 @@ settings-sync-hint = Burada ne seçerseniz seçin, bir kayıt diskte değişen b
 settings-sync-trusted = Hiç denetlenmeyen klasörler
 settings-sync-trusted-hint = Durumu ne olursa olsun yazmaya açmayı seçtiğiniz, klasör olarak tutulan eserler.
 settings-sync-trusted-clear = Yeniden denetle
+
+
+## Proje ▸ Başka bir cihaz için kopya kaydet… ve Proje ▸ Kopya getir…
+## "Kopya", başka bir bilgisayara götürülüp geri getirilen bir proje dosyasıdır. "Bu proje",
+## pencerede açık olan projedir.
+dialog-share-copy-title = Başka bir cihaz için kopya kaydet
+dialog-bring-in-copy-title = Kopya getir
+# Kopyanın varsayılan dosya adı. { $name }, projenin uzantısız dosya adıdır.
+copies-share-default-name = { $name } (kopya)
+copies-share-writing = Kopya şuraya yazılıyor: { $target }…
+copies-share-done = Kopya şuraya kaydedildi: { $target }. Projeniz olduğu yerde duruyor.
+copies-share-onto-project = Bir kopya, kopyası olduğu projenin üzerine yazılamaz. Başka bir ad ya da başka bir klasör seçin.
+copies-share-onto-folder = Hiçbir şey yazılmadı: { $path } klasör olarak tutulan bir proje. Başka bir ad seçin.
+copies-share-not-saved = Önce bu projeyi kaydedin: kopya, kaydedilmiş bir projenin kopyasıdır.
+copies-share-source-not-saved = Kopya yazılmadı: bu proje önce kaydedilemedi. Projeyi kaydedin, sonra kopyayı yeniden kaydedin.
+copies-flush-failed = Düzenlenmekte olan metin okunamadı. Hiçbir şey yapılmadı.
+copies-save-first = Önce bu projeyi kaydedin: kopya, diskte olanla karşılaştırılır.
+copies-answer-disk-first = Hiçbir şey karşılaştırılmadı: kaydetme durduruldu. Önce diskteki sürümle ilgili bildirimi yanıtlayın.
+copies-kept-not-saved = Diskteki sürüm { $path } içinde saklanıyor, ancak bu proje kaydedilemedi; bu yüzden hiçbir şey karşılaştırılmadı.
+copies-folder-not-whole = Hiçbir şey yazılmadı: proje bir klasör olarak tutuluyor ve bu klasörün tamamı, en son kaydedildiği haliyle bu bilgisayarda değil. Başka bir bilgisayardan yapılan bir kayıt hâlâ geliyor olabilir. Geldiğinde projeyi yeniden açın, sonra kopyayı yeniden getirin.
+copies-same-file = Bu, burada açık olan projenin dosyası. Geri getirdiğiniz kopyayı seçin.
+copies-comparing = Şununla karşılaştırılıyor: { $name }…
+copies-compare-failed = İkisi karşılaştırılamadı: { $error }
+copies-identical-title = Getirilecek bir şey yok
+copies-identical-text = { $name } ile bu projenin içeriği aynı.
+copies-other-newer-title = Kopya daha yeni
+copies-other-newer-text = { $name } bu projenin daha sonraki bir hâli: bu projenin içeriğinden yola çıktı ve sonradan değiştirildi.
+copies-other-newer-replace-info = Değiştirme işlemi kopyayı bu projenin yerine koyar. Yerini aldığı dosya önce yedeklerinizin arasında, Proje ▸ Yedekler… bölümünde saklanır.
+copies-other-newer-replace-info-beside = Değiştirme işlemi kopyayı bu projenin yerine koyar. Yerini aldığı dosya önce projenin yanında, aynı klasörde, adında “set aside” ve tarih bulunacak şekilde saklanır.
+copies-mine-newer-title = Bu proje daha yeni
+copies-mine-newer-text = { $name } bu projenin daha önceki bir hâli: bu proje ondan yola çıktı ve sonradan değiştirildi. Getirilecek bir şey yok.
+copies-both-changed-title = İkisi de değişti
+# { $date } bir tarih ve saattir.
+copies-both-changed-text = Bu proje ile { $name } şu tarihte aynıydı: { $date }. O zamandan beri ikisi de değişti.
+copies-both-changed-text-undated = Bu proje ile { $name } aynı hâlden yola çıktı ve o zamandan beri ikisi de değişti.
+copies-merge-offer-info = Birleştirme, her birinin değiştirdiği şeyi korur ve ikisinin de aynı şeyi değiştirdiği yerde size sorar. Herhangi bir şey yazılmadan önce ne yapacağını okursunuz ve iki dosya önce yedeklerinizin arasında, Proje ▸ Yedekler… bölümünde saklanır.
+copies-merge-offer-info-beside = Birleştirme, her birinin değiştirdiği şeyi korur ve ikisinin de aynı şeyi değiştirdiği yerde size sorar. Herhangi bir şey yazılmadan önce ne yapacağını okursunuz ve iki dosya önce projenin yanında, aynı klasörde saklanır.
+copies-no-common-title = Hangisinin daha yeni olduğu anlaşılamıyor
+copies-no-common-text = { $name } bu projenin bir kopyası, ama iki dosyadan hiçbiri ötekinin geçtiği bir hâli kaydetmemiş.
+copies-different-title = Başka bir proje
+copies-different-text = { $name } bu projenin kopyası değil. Başka bir proje.
+copies-unreadable-title = Kopya okunamıyor
+copies-unreadable-text = { $name } proje olarak okunamadı. Hiçbir şey değiştirilmedi.
+copies-newer-version-title = Daha yeni bir Skribisto gerekiyor
+copies-newer-version-text = { $name } Skribisto'nun daha yeni bir sürümüyle yazılmış. Bu bilgisayardaki Skribisto'yu güncelleyin, sonra kopyayı yeniden getirin.
+# "Ayrıntılar" altında gösterilir. Tarihler bir tarih ve saat ya da bir tiredir; diğer değerler sayıdır.
+copies-details = Bu proje: kaydedilme { $mine_date }; değişen metin: { $mine_texts }; diğer değişiklik: { $mine_items }. Kopya: kaydedilme { $other_date }; değişen metin: { $other_texts }; diğer değişiklik: { $other_items }.
+copies-button-replace = Bu projeyi kopyayla değiştir
+copies-button-open-copy = Kopyayı aç
+copies-replacing = Bu proje kopyayla değiştiriliyor…
+copies-replace-done = Kopya artık bu proje. Yerini aldığı dosya şurada saklanıyor: { $path }.
+copies-replace-done-unsaved = Kopya diskte projenin yerine kondu, ama bu pencerede başka bir içerik var. Yerini aldığı dosya şurada saklanıyor: { $path }.
+copies-replace-moved = Hiçbir şey değiştirilmedi: iki dosyadan biri karşılaştırmadan sonra değişti. Kopyayı yeniden getirin.
+copies-replace-moved-kept = Hiçbir şey değiştirilmedi: kopya yerine konurken projenizin dosyası değişti. Daha önce orada olan dosya { $path } konumunda saklanıyor. Kopyayı yeniden getirin.
+copies-replace-failed = Proje değiştirilemedi: { $error }
+copies-replace-failed-kept = Proje değiştirilemedi ve dosyası artık eski dosya değil. Daha önce orada olan dosya { $path } konumunda saklanıyor.
+copies-button-merge = Birleştir…
+copies-merge-analyzing = Bu projenin ve { $name } dosyasının ayrı ayrı neyi değiştirdiği okunuyor…
+copies-merge-analyze-failed = İkisi birlikte okunamadı: { $error }
+copies-merge-nothing = İkisi artık bu şekilde ayrılmıyor: biri şimdi ötekinin içerdiği her şeyi içeriyor. Kopyayı yeniden getirin.
+copies-merge-title = İkisini birleştir
+# { $name } is the copy's file name.
+copies-merge-intro = { $name } dosyasını bu projeye birleştirmenin ne yapacağı. Birleştir düğmesini seçene kadar hiçbir şey yazılmaz.
+copies-merge-base-snapshot = İkisinin ortak olduğu hâle göre ölçüldü: yalnızca birinin değiştirdiği şey soru sorulmadan korunur.
+copies-merge-base-text-history = Yalnızca bazı metinlerin kayıtlı bir ortak sürümü var. Farklı olan geri kalan her şey bir sorudur, çünkü hiçbir şey ikisinden hangisinin değiştirdiğini söylemiyor.
+copies-merge-base-none = İki dosyadan hiçbiri ikisinin neyi ortak taşıdığını kaydetmemiş. Her fark bir sorudur ve hiçbir şey silinmez.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = “{ $subject }” sırası birleştirilemedi. Bu projenin sırası korunur, kopyanın eklediği şeyler komşularından sonra gelir.
+copies-merge-notice-reading-changed = “{ $subject }” içinde bazı öğeler artık iki dosyada da olmayan bir kitapta, bölümde ya da kısımda okunuyor. Nerede olduklarını kontrol edin.
+copies-merge-notice-move-refused = “{ $subject }”, ikisinden birinin koyduğu yere taşınamadı. Bu projedeki yerinde kalıyor.
+copies-merge-notice-out-of-trash = “{ $subject }” çöp kutusundan çıkarıldı.
+copies-merge-notice-comment-detached = “{ $subject }” üzerindeki bir yorum, sözcüklerini artık metinde bulamıyor. Yer belirtilmeden saklanıyor.
+copies-merge-notice-kept-both = “{ $subject }” içinde kopyanın paragrafları bu projenin paragraflarından sonra gelir.
+copies-merge-notice-day-kept-mine = İkisi de { $subject } günü sözcük saydı. Bu projenin sayımı korunur.
+copies-merge-notice-reference-dropped = “{ $subject }”, iki taraftan birinin kaldırdığı bir şeye işaret ediyordu. Artık oraya işaret etmiyor.
+copies-merge-notice-trashed-with = “{ $subject }”, içinde bulunduğu klasörle birlikte çöp kutusuna gitti.
+copies-merge-notice-footnote-detached = “{ $subject }” içindeki bir dipnotun metinde artık işareti yok. Yeri olmadan saklanır.
+copies-merge-notice-footnote-relabelled = “{ $subject }” içinde ikisinde de aynı işaretle bir dipnot vardı. Birine yeni bir işaret verildi, ikisi de saklanır.
+copies-merge-notice-paired-by-title = İki dosya öğeleri aynı şekilde adlandırmıyor; bu yüzden öğeler dizindeki yerlerine ve başlıklarına göre eşleştirildi: { $subject }. Her birinin beklediğiniz öğe olup olmadığını denetleyin.
+copies-merge-section-decide = Karar verilecekler
+copies-merge-nothing-to-decide = Karar verilecek bir şey yok: ikisinin değiştirdikleri çakışmıyor.
+copies-merge-section-merged = İkisinde de değişti, soru sorulmadan birleştirildi ({ $count })
+copies-merge-section-taken = Kopyadan soru sorulmadan alındı ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] Yalnızca bu projede hiçbir şey değiştirilmedi.
+    [one] Yalnızca bu projede yapılan 1 değişiklik zaten burada ve kalıyor.
+   *[other] Yalnızca bu projede yapılan { $count } değişiklik zaten burada ve kalıyor.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = Metin
+copies-merge-kind-item = Öğe
+copies-merge-kind-binder = Dizin
+copies-merge-unnamed-binder = Dizin { $place }
+copies-merge-kind-tag = Etiket
+copies-merge-kind-status = Durum
+copies-merge-kind-template = Şablon
+copies-merge-kind-word = Sözlük sözcüğü
+copies-merge-kind-rule = Değiştirme kuralı
+copies-merge-kind-asset = Resim
+copies-merge-kind-resource = Kaynak
+copies-merge-kind-pace = Yazma planı
+copies-merge-kind-settings = Proje ayarları
+copies-merge-kind-note = Yorum ya da dipnot
+copies-merge-kind-file = Proje dosyası
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = İkisi de bu metni değiştirdi ve değişiklikler çakışıyor.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = “{ $what }” alanına iki değer verildi.
+copies-merge-field-title = Başlık
+copies-merge-field-subtitle = Alt başlık
+copies-merge-field-name = Ad
+copies-merge-field-label = Açıklama
+copies-merge-field-color = Renk
+copies-merge-field-description = Tanım
+copies-merge-field-body = Metin
+copies-merge-field-author = Yazar
+copies-merge-field-status = Durum
+copies-merge-field-cover = Kapak
+copies-merge-field-favorite = Sık kullanılan
+copies-merge-field-exportable = Dışa aktarmalara dahil et
+copies-merge-field-numbering = Bölüm numaralandırması
+copies-merge-field-goal = Hedef
+copies-merge-field-category = Kategori
+copies-merge-field-resolved = Çözüldü
+copies-merge-field-type = Tür
+copies-merge-field-schedule = Yazma günleri ve tarihleri
+copies-merge-field-typing-aids = Akıllı noktalama
+copies-merge-field-replacement = Değiştirme kuralı
+copies-merge-field-word = Sözcük
+copies-merge-field-picture-description = Resim açıklaması
+copies-merge-field-location = Konum
+copies-merge-field-tag-options = Etiket seçenekleri
+copies-merge-field-export-style = Dışa aktarmadaki biçem
+copies-merge-field-order = Sıra
+copies-merge-field-in-use = Kullanımda mı, çöp kutusunda mı
+copies-merge-field-target-date = Hedef tarih
+copies-merge-field-target-count = Ulaşılacak sayı
+copies-merge-field-picture-file = Resim dosyası
+copies-merge-field-language = Dil
+copies-merge-field-other = Başka bir ayar
+copies-merge-conflict-removed-mine = Bu projede kaldırıldı, kopyada değiştirildi.
+copies-merge-conflict-removed-other = Bu projede değiştirildi, kopyada kaldırıldı.
+copies-merge-conflict-trashed-mine = Bu projede çöp kutusuna atıldı, kopyada değiştirildi.
+copies-merge-conflict-trashed-other = Bu projede değiştirildi, kopyada çöp kutusuna atıldı.
+copies-merge-conflict-moved = İki yere taşındı.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = İkisi de { $what } dosyasını değiştirdi.
+copies-merge-value-mine = Bu proje: { $value }
+copies-merge-value-other = Kopya: { $value }
+copies-merge-value-base = Önce: { $value }
+copies-merge-value-empty = (hiçbir şey)
+copies-merge-value-yes = evet
+copies-merge-value-no = hayır
+copies-merge-value-in-use = kullanımda
+copies-merge-value-in-trash = çöp kutusunda
+copies-merge-value-role-item = Öge
+copies-merge-value-no-day = hiçbir gün
+copies-merge-value-resource-stored = projede saklanan bir dosya
+copies-merge-value-resource-linked = bağlantılı bir dosya
+copies-merge-value-resource-web = bir web bağlantısı
+copies-merge-value-comment-range = birkaç sözcük üzerinde
+copies-merge-value-comment-paragraph = bir paragraf üzerinde
+copies-merge-value-comment-document = metnin tamamı üzerinde
+copies-merge-value-milestone-item = bu ögenin sözcükleri
+copies-merge-value-milestone-book = kitabın o noktaya kadarki tüm sözcükleri
+copies-merge-value-app-settings = uygulamanın ayarları
+copies-merge-value-own-settings = kendi ayarları
+copies-merge-answer-mine = Bu projedeki
+copies-merge-answer-other = Kopyadaki
+copies-merge-answer-both = İkisi de
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = Hangisi korunsun. { $row }. { $question }
+copies-merge-open-text = Metinleri karşılaştır…
+copies-merge-open-text-named = { $row } metinlerini karşılaştır
+copies-merge-keep-both-all = Tümü için ikisini de koru
+copies-merge-keep-both-all-tooltip = Henüz bir şey seçilmemiş ve ikisi de korunabilen her yerde “İkisi de” yanıtını verir.
+copies-merge-remaining = { $count ->
+    [0] Her şeye karar verildi.
+    [one] 1 yanıt daha gerekiyor.
+   *[other] { $count } yanıt daha gerekiyor.
+}
+copies-merge-apply = Birleştir
+copies-merge-cancel = İptal
+copies-merge-text-mine = Bu proje
+copies-merge-text-other = Kopya
+copies-merge-text-base = İkisi de değiştirmeden önce
+copies-merge-text-no-base = Kayıtlı ortak sürüm yok
+copies-merge-text-result = Korunacak olan
+copies-merge-text-result-unanswered = Nelerin korunacağını görmek için bir yanıt seçin
+copies-merge-text-both-hint = “İkisi de” bu projenin paragraflarını korur ve kopyanınkileri işaretlemeden onlardan sonra koyar.
+copies-merge-text-loading = İki metin okunuyor…
+copies-merge-text-missing = Bu metin iki dosyadan okunamadı.
+copies-merge-text-close = Kapat
+copies-merging = İkisi birleştiriliyor…
+copies-merge-done = İkisi birleştirildi
+copies-merge-done-unsaved = İkisi diskte birleştirildi, ama bu pencerede başka bir içerik var
+copies-merge-kept-in-backups = Önceki iki sürüm yedeklerinizin arasında, Proje ▸ Yedekler… bölümünde saklanıyor.
+copies-merge-kept-at = Önceki iki sürüm { $mine } ve { $other } konumlarında saklanıyor.
+copies-merge-comments-moved = { $count ->
+    [one] 1 yorum metniyle birlikte taşındı.
+   *[other] { $count } yorum metinleriyle birlikte taşındı.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] 1 yorum metindeki yerini kaybetti ve yer belirtilmeden saklanıyor.
+   *[other] { $count } yorum metindeki yerini kaybetti ve yer belirtilmeden saklanıyor.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = Yeniden okuyun: { $titles }. Kopyanın paragrafları sizinkilerden sonra, işaretlenmeden konuldu.
+copies-merge-put-back = Benimkini geri koy…
+copies-merge-put-back-tooltip = Önceki sürümünüzü açar. Projeye geri koymak için orada Geri yükle'yi seçin.
+copies-merge-plan-changed = Hiçbir şey yazılmadı: siz karar verirken iki dosyadan biri değişti.
+copies-merge-look-again = Yeniden bak
+copies-merge-unanswered = Hiçbir şey yazılmadı: bir soru yanıtsız kaldı.
+copies-merge-mine-changed = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti. Kopyayı yeniden getirin.
+copies-merge-mine-changed-kept = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti. Daha önce orada olan dosya { $path } konumunda saklanıyor. Kopyayı yeniden getirin.
+copies-merge-other-unreadable = Hiçbir şey yazılmadı: { $name } artık proje olarak okunamıyor.
+copies-merge-other-newer-version = Hiçbir şey yazılmadı: { $name } Skribisto'nun daha yeni bir sürümüyle yazılmış. Bu bilgisayardaki Skribisto'yu güncelleyin, sonra kopyayı yeniden getirin.
+copies-merge-different-project = Hiçbir şey yazılmadı: { $name } bu projenin kopyası değil.
+copies-merge-target-missing = Hiçbir şey yazılmadı: projenin dosyası artık olduğu yerde değil.
+copies-merge-failed = İkisi birleştirilemedi: { $error }
+copies-merge-failed-kept = İkisi birleştirilemedi ve projenin dosyası artık eski dosya değil. Daha önce orada olan dosya { $path } konumunda saklanıyor.
+copies-folder-busy = Hiçbir şey yapılmadı: { $path } proje klasörü şu anda başka bir pencere ya da program tarafından değiştiriliyor. Birazdan yeniden deneyin.
+copies-folder-in-doubt = Hiçbir şey yapılmadı: proje klasörünün önceki bir değiştirilmesi yarıda kaldı ve Skribisto bunu güvenle nasıl tamamlayacağını bilemiyor. Yeniden denemeden önce projenin yanındaki klasörlere bakın. Geride kalan not: { $path }.
+copies-folder-cannot-swap = Hiçbir şey yapılmadı: { $path } proje klasörü bulunduğu yerde bütünüyle değiştirilemez. Önceki sürümü saklamak için proje klasörünün dışında bir yer seçin.
+copies-folder-copy-inside = Hiçbir şey yapılmadı: { $path } kopyası, bütünüyle değiştirilen proje klasörünün içinde. Önce kopyayı klasörün dışına taşıyın.
+copies-folder-keep-failed = Hiçbir şey yapılmadı: { $path } kopyası, kenara ayrılan sürümlerle birlikte bütün olarak saklanamadı; içindeki bir dosya okunamadı ya da kopyalanamadı veya disk dolu. Hiçbir şey değiştirilmedi.
+copies-folder-not-here = Hiçbir şey yapılmadı: { $path } projesi henüz bu bilgisayarda değil; onu eşitleyen hizmet şimdilik başka bir yerde tutuyor. Projeyi bu bilgisayara getirmesini bekleyin, sonra yeniden deneyin.
+copies-project-unreadable = Hiçbir şey yapılmadı: { $path } projesi okunamıyor.
+copies-set-aside-failed = Hiçbir şey yapılmadı: bu projenin dosyası önce { $path } içinde saklanamadı.
+copies-not-written = Hiçbir şey değişmedi: projenin yeni sürümü { $path } konumuna yazılamadı.
+copies-cancelled-after-recovery = İptal edildi. Durmadan önce, { $path } için daha önce yarıda kalmış bir değiştirme tamamlandı ya da geri alındı ve öyle kalıyor: şimdi hangi sürümü içerdiğini görmek için projeyi açın.
+copies-cancelled-after-recovery-kept-at = İptal edildi. Durmadan önce, bu projenin daha önce yarıda kalmış bir değiştirmesi tamamlandı ya da geri alındı ve öyle kalıyor. Getirilen kopya artık olduğu yerde değil; { $path } konumunda saklanıyor.
+copies-share-not-written = { $path } konumuna kopya yazılmadı.
+copies-request-refused = Hiçbir şey yapılmadı: Skribisto bu isteği yapıldığı biçimiyle yerine getiremedi. Yeniden deneyin; yine olursa lütfen bildirin.
+# Açılmakta olan dosya, yazarın zaten sahip olduğu bir projeyi içerdiğinde sorulur.
+copies-offer-title = Bu proje sizde zaten var
+copies-offer-here-text = { $name } bu pencerede açık olan projenin bir kopyası.
+copies-offer-here-info = Olduğu gibi açılırsa bu projenin yanında ikinci bir proje olur. Önce karşılaştırırsanız ikisinden hangisinin daha yeni olduğunu öğrenirsiniz.
+copies-offer-elsewhere-text = { $name }, şurada tutulan “{ $title }” projesinin bir kopyası: { $path }.
+copies-offer-elsewhere-info = Olduğu gibi açılırsa o projenin yanında ikinci bir proje olur. İkisini karşılaştırmak için projenizi açın, sonra Proje ▸ Kopya getir… komutunu seçin.
+copies-offer-compare = Karşılaştır
+copies-offer-open-mine = Projemi aç

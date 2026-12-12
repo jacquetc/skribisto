@@ -24,6 +24,8 @@ menu-export-none = Откройте документ для экспорта
 menu-save = &Сохранить
 menu-save-as-file = Сохранит&ь одним файлом…
 menu-save-as-folder = Со&хранить папкой…
+menu-share-copy = Сохранить &копию для другого устройства…
+menu-bring-in-copy = &Принять копию…
 menu-backup = Соз&дать резервную копию
 menu-close-work = &Закрыть проект
 menu-welcome = До&бро пожаловать…
@@ -5603,6 +5605,9 @@ disk-changed-keep-mine = Оставить мою версию
 disk-changed-save-copy = Сохранить мою как копию…
 disk-changed-set-aside = Версия, которая была на диске, сохранена в { $path }
 disk-changed-set-aside-failed = Не удалось отложить версию с диска, поэтому ничего не заменено: { $error }
+disk-changed-no-aside-folder = Версию на диске не удалось отложить: этот компьютер не даёт Skribisto папки, где её хранить. Ничего не заменено.
+disk-changed-already-answered = На уведомление уже ответили. Больше ничего не сделано.
+disk-changed-disk-unreadable = Версию на диске не удалось прочитать, поэтому её не удалось отложить. Ничего не заменено.
 disk-missing-title = Файла этого произведения больше нет на прежнем месте
 disk-missing-description = Возможно, его переместили или переименовали здесь или на другом компьютере. Сохранение приостановлено, пока вы не укажете, куда поместить вашу версию.
 disk-missing-save-here = Сохранить здесь снова
@@ -5616,6 +5621,8 @@ disk-history-title = История версий этого произведен
 disk-history-description = Сохранение приостановлено, потому что сохранение сейчас записало бы произведение без его прежних версий. Повторите попытку или сохраните без них: то, что не удаётся прочитать, сначала сохраняется рядом с вашими резервными копиями.
 disk-history-save-without = Сохранить без истории
 disk-history-set-aside = Нечитаемая история сохранена в { $path }
+disk-history-no-aside-folder = Нечитаемую историю не удалось отложить: этот компьютер не даёт Skribisto папки, где её хранить. Ничего не сохранено.
+disk-history-set-aside-failed = Нечитаемую историю не удалось отложить, поэтому ничего не сохранено: { $error }
 save-as-target-changed = Ничего не сохранено: файл { $path } изменился после того, как вы его выбрали. Воспользуйтесь командой «Сохранить как» ещё раз.
 save-as-folder-holds-files = Ничего не сохранено: в папке { $path } уже есть файлы. Произведение в папке сохраняется в новую или пустую папку.
 backups-row-set-aside = Отложенная версия · { $detail }
@@ -5630,6 +5637,8 @@ backup-banner-description-kept = Используйте «Сохранить к�
 backup-restore-target-changed = Ничего не восстановлено: пока готовилось восстановление, произведение изменилось на диске. Откройте его заново, чтобы увидеть, что там сейчас.
 disk-changed-use-disk = Использовать версию с диска
 disk-changed-compare = Открыть другую версию
+disk-changed-bring-together = Объединить обе версии…
+disk-changed-bring-together-hint = Ваша версия остаётся произведением, а версия, которая была на диске, сохраняется среди ваших резервных копий. Затем показывается, что изменила каждая. Ничего не объединяется, пока вы не согласитесь.
 disk-rescue-failed-description = Не удалось сохранить ваши изменения в безопасном месте { $folder }, поэтому они есть только в этом окне. Сохраните их сейчас как копию.
 disk-reopen-other-windows = Это произведение открыто в других окнах. Закройте их и выберите снова.
 disk-reopen-flush-failed = Часть вашего текста не удалось передать, поэтому ничего не закрыто. Ваша версия остаётся открытой здесь.
@@ -5682,10 +5691,16 @@ sync-sibling-title = Служба синхронизации сохранила 
 sync-sibling-description = Два компьютера сохранили это произведение, и обе версии остались. Откройте другую, чтобы прочитать её рядом с этой, или переместите её в резервные копии.
 sync-sibling-description-own = Два компьютера сохранили это произведение, и обе версии остались. Эта содержит то, что было сохранено на этом компьютере. Откройте её, чтобы прочитать рядом с произведением, или переместите её в резервные копии.
 sync-sibling-open = Открыть её
+sync-sibling-bring-together = Объединить её с этим произведением…
+sync-sibling-bring-together-hint = Сохраняет это произведение, затем показывает, что изменила каждая версия. Ничего не объединяется, пока вы не согласитесь, а другая версия остаётся на месте.
 sync-sibling-move = Переместить её в мои резервные копии
 sync-sibling-leave = Оставить как есть
 sync-sibling-moved = Другая версия теперь находится в ваших резервных копиях: { $path }
 sync-sibling-failed = Другую версию не удалось скопировать, поэтому она осталась на месте: { $error }
+sync-sibling-no-aside-folder = Другую версию не удалось скопировать: этот компьютер не даёт Skribisto папки, где её хранить. Она осталась на месте.
+sync-sibling-copy-differs = Копия в { $path } не содержит другую версию, поэтому другая версия осталась на месте.
+sync-sibling-no-free-name = Другую версию не удалось переместить: рядом с ней не нашлось свободного имени. Она осталась на месте.
+sync-sibling-changed-while-moving = Другая версия изменилась во время перемещения. Она оставлена в { $path }.
 sync-renamed-title = Это произведение, возможно, переименовано в «{ $name }»
 sync-renamed-description = Файл с этим же произведением лежит в той же папке.
 sync-renamed-open = Открыть тот файл
@@ -5704,3 +5719,253 @@ settings-sync-hint = Что бы вы здесь ни выбрали, сохра
 settings-sync-trusted = Папки, которые никогда не проверяются
 settings-sync-trusted-hint = Произведения, хранящиеся как папки, которые вы решили открывать для записи в любом состоянии.
 settings-sync-trusted-clear = Проверять их снова
+
+
+## Проект ▸ Сохранить копию для другого устройства… и Проект ▸ Принять копию…
+## «Копия» это файл проекта, который перенесли на другой компьютер и принесли обратно. «Этот проект» это
+## проект, открытый в окне.
+dialog-share-copy-title = Сохранить копию для другого устройства
+dialog-bring-in-copy-title = Принять копию
+# Имя файла копии по умолчанию. { $name } это имя файла проекта без расширения.
+copies-share-default-name = { $name } (копия)
+copies-share-writing = Запись копии в { $target }…
+copies-share-done = Копия сохранена в { $target }. Ваш проект остаётся на прежнем месте.
+copies-share-onto-project = Копию нельзя записать поверх проекта, с которого она сделана. Выберите другое имя или другую папку.
+copies-share-onto-folder = Ничего не записано: в { $path } находится проект, хранящийся как папка. Выберите другое имя.
+copies-share-not-saved = Сначала сохраните этот проект: копия — это копия сохранённого проекта.
+copies-share-source-not-saved = Копия не записана: сначала не удалось сохранить этот проект. Сохраните его, затем сохраните копию ещё раз.
+copies-flush-failed = Не удалось прочитать редактируемый текст. Ничего не сделано.
+copies-save-first = Сначала сохраните этот проект: копия сравнивается с тем, что находится на диске.
+copies-answer-disk-first = Ничего не сравнивалось: сохранение приостановлено. Сначала ответьте на уведомление о версии на диске.
+copies-kept-not-saved = Версия, которая была на диске, сохранена в { $path }, но этот проект не удалось сохранить, поэтому ничего не сравнивалось.
+copies-folder-not-whole = Ничего не записано: проект хранится как папка, и не вся эта папка находится на этом компьютере в том виде, в каком была сохранена в последний раз. Сохранение с другого компьютера, возможно, ещё поступает. Откройте проект снова, когда оно придёт, затем примите копию ещё раз.
+copies-same-file = Это файл проекта, открытого здесь. Выберите копию, которую вы принесли обратно.
+copies-comparing = Сравнение с { $name }…
+copies-compare-failed = Не удалось сравнить проект и копию: { $error }
+copies-identical-title = Принимать нечего
+copies-identical-text = В файле { $name } и в этом проекте содержится одно и то же.
+copies-other-newer-title = Копия новее
+copies-other-newer-text = В файле { $name } более позднее состояние этого проекта: копия начиналась с того, что содержится в этом проекте, и потом была изменена.
+copies-other-newer-replace-info = При замене копия занимает место этого проекта. Файл, который она заменяет, сначала сохраняется среди ваших резервных копий, в разделе Проект ▸ Резервные копии….
+copies-other-newer-replace-info-beside = При замене копия занимает место этого проекта. Файл, который она заменяет, сначала сохраняется рядом с ним, в той же папке, с «set aside» и датой в имени.
+copies-mine-newer-title = Этот проект новее
+copies-mine-newer-text = В файле { $name } более раннее состояние этого проекта: этот проект начинался с него и потом был изменён. Принимать нечего.
+copies-both-changed-title = Изменены оба
+# { $date } это дата и время.
+copies-both-changed-text = Этот проект и { $name } совпадали на момент { $date }, и с тех пор оба были изменены.
+copies-both-changed-text-undated = Этот проект и { $name } начинались с одного и того же состояния, и с тех пор оба были изменены.
+copies-merge-offer-info = При объединении сохраняется то, что изменил каждый из них, а там, где оба изменили одно и то же, вам задаётся вопрос. Прежде чем что-либо будет записано, вы прочтёте, что произойдёт, а оба файла сначала сохраняются среди ваших резервных копий, в разделе Проект ▸ Резервные копии….
+copies-merge-offer-info-beside = При объединении сохраняется то, что изменил каждый из них, а там, где оба изменили одно и то же, вам задаётся вопрос. Прежде чем что-либо будет записано, вы прочтёте, что произойдёт, а оба файла сначала сохраняются рядом с проектом, в той же папке.
+copies-no-common-title = Нельзя определить, что новее
+copies-no-common-text = Файл { $name } является копией этого проекта, но ни в одном из двух файлов не записано состояние, через которое прошёл другой.
+copies-different-title = Другой проект
+copies-different-text = Файл { $name } не является копией этого проекта. Это другой проект.
+copies-unreadable-title = Копию не удаётся прочитать
+copies-unreadable-text = Не удалось прочитать { $name } как проект. Ничего не изменено.
+copies-newer-version-title = Нужна более новая версия Skribisto
+copies-newer-version-text = Файл { $name } записан более новой версией Skribisto. Обновите Skribisto на этом компьютере, затем примите копию ещё раз.
+# Показывается в разделе «Подробности». Даты это дата и время либо прочерк; остальные значения это числа.
+copies-details = Этот проект: сохранён { $mine_date }; изменено текстов: { $mine_texts }; других изменений: { $mine_items }. Копия: сохранена { $other_date }; изменено текстов: { $other_texts }; других изменений: { $other_items }.
+copies-button-replace = Заменить этот проект
+copies-button-open-copy = Открыть копию
+copies-replacing = Замена этого проекта копией…
+copies-replace-done = Теперь копия стала этим проектом. Файл, который она заменила, сохранён в { $path }.
+copies-replace-done-unsaved = Копия помещена на место проекта на диске, но в этом окне находится другое содержимое. Файл, который она заменила, сохранён в { $path }.
+copies-replace-moved = Ничего не заменено: один из двух файлов изменился после сравнения. Примите копию ещё раз.
+copies-replace-moved-kept = Ничего не заменено: файл вашего проекта изменился, пока копия помещалась на его место. Файл, который был там раньше, сохранён в { $path }. Примите копию ещё раз.
+copies-replace-failed = Не удалось заменить проект: { $error }
+copies-replace-failed-kept = Не удалось заменить проект, и его файл уже не тот, что был. Файл, который был там раньше, сохранён в { $path }.
+copies-button-merge = Объединить их…
+copies-merge-analyzing = Чтение того, что изменили этот проект и { $name }…
+copies-merge-analyze-failed = Не удалось прочитать проект и копию вместе: { $error }
+copies-merge-nothing = Проект и копия больше так не различаются: один из них теперь содержит всё, что есть в другом. Примите копию ещё раз.
+copies-merge-title = Объединить проект и копию
+# { $name } is the copy's file name.
+copies-merge-intro = Что произойдёт, если объединить { $name } с этим проектом. Ничего не записывается, пока вы не выберете Объединить.
+copies-merge-base-snapshot = Сравнение с состоянием, которое было у обоих общим: то, что изменил только один из них, сохраняется без вопроса.
+copies-merge-base-text-history = Общая версия записана лишь для некоторых текстов. Всё остальное, что различается, становится вопросом, потому что ничто не говорит, кто из двоих это изменил.
+copies-merge-base-none = Ни в одном из файлов не записано, что было у обоих общим. Каждое различие становится вопросом, и ничего не удаляется.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = Порядок в «{ $subject }» не удалось объединить. Сохраняется порядок этого проекта, а то, что добавляет копия, идёт после его соседей.
+copies-merge-notice-reading-changed = В «{ $subject }» некоторые элементы теперь читаются в книге, части или главе, в которых их не было ни в одном из файлов. Проверьте, где они находятся.
+copies-merge-notice-move-refused = «{ $subject }» не удалось переместить туда, куда это поместил один из двух. Оно остаётся там, где его держит этот проект.
+copies-merge-notice-out-of-trash = «{ $subject }» извлечено из корзины.
+copies-merge-notice-comment-detached = Комментарий к «{ $subject }» больше не находит своих слов в тексте. Он сохранён без места.
+copies-merge-notice-kept-both = В «{ $subject }» абзацы копии идут после абзацев этого проекта.
+copies-merge-notice-day-kept-mine = Оба посчитали слова за { $subject }. Сохраняется подсчёт этого проекта.
+copies-merge-notice-reference-dropped = «{ $subject }» ссылалось на то, что один из двух удалил. Теперь оно туда не ссылается.
+copies-merge-notice-trashed-with = «{ $subject }» попало в корзину вместе с папкой, в которой находится.
+copies-merge-notice-footnote-detached = У одной из сносок «{ $subject }» в тексте больше нет знака. Она сохранена без места.
+copies-merge-notice-footnote-relabelled = В «{ $subject }» у обоих была сноска с одним и тем же знаком. Одной из двух дан новый знак, обе сохранены.
+copies-merge-notice-paired-by-title = В двух файлах элементы названы по-разному, поэтому элементы сопоставлены по подшивке и названию: { $subject }. Проверьте, что каждый из них тот, который вы ожидаете.
+copies-merge-section-decide = Нужно решить
+copies-merge-nothing-to-decide = Решать нечего: то, что изменили оба, не пересекается.
+copies-merge-section-merged = Изменено в обоих, объединено без вопроса ({ $count })
+copies-merge-section-taken = Взято из копии без вопроса ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] В одном этом проекте ничего не менялось.
+    [one] { $count } изменение, сделанное только в этом проекте, уже здесь и остаётся.
+    [few] { $count } изменения, сделанные только в этом проекте, уже здесь и остаются.
+    [many] { $count } изменений, сделанных только в этом проекте, уже здесь и остаются.
+   *[other] { $count } изменения, сделанного только в этом проекте, уже здесь и остаётся.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = Текст
+copies-merge-kind-item = Элемент
+copies-merge-kind-binder = Подшивка
+copies-merge-unnamed-binder = Подшивка { $place }
+copies-merge-kind-tag = Метка
+copies-merge-kind-status = Статус
+copies-merge-kind-template = Шаблон
+copies-merge-kind-word = Слово словаря
+copies-merge-kind-rule = Правило замены
+copies-merge-kind-asset = Картинка
+copies-merge-kind-resource = Ресурс
+copies-merge-kind-pace = План письма
+copies-merge-kind-settings = Параметры проекта
+copies-merge-kind-note = Комментарий или сноска
+copies-merge-kind-file = Файл проекта
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = Оба изменили этот текст, и изменения пересекаются.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = «{ $what }» получило два значения.
+copies-merge-field-title = Название
+copies-merge-field-subtitle = Подзаголовок
+copies-merge-field-name = Имя
+copies-merge-field-label = Метка
+copies-merge-field-color = Цвет
+copies-merge-field-description = Описание
+copies-merge-field-body = Текст
+copies-merge-field-author = Автор
+copies-merge-field-status = Статус
+copies-merge-field-cover = Обложка
+copies-merge-field-favorite = Избранное
+copies-merge-field-exportable = Включение в экспорт
+copies-merge-field-numbering = Нумерация глав
+copies-merge-field-goal = Цель
+copies-merge-field-category = Категория
+copies-merge-field-resolved = Решён
+copies-merge-field-type = Тип
+copies-merge-field-schedule = Дни и даты письма
+copies-merge-field-typing-aids = Помощь при наборе
+copies-merge-field-replacement = Правило замены
+copies-merge-field-word = Слово
+copies-merge-field-picture-description = Описание картинки
+copies-merge-field-location = Место
+copies-merge-field-tag-options = Параметры метки
+copies-merge-field-export-style = Стиль в экспорте
+copies-merge-field-order = Порядок
+copies-merge-field-in-use = Используется или в корзине
+copies-merge-field-target-date = Целевая дата
+copies-merge-field-target-count = Число, которого нужно достичь
+copies-merge-field-picture-file = Файл изображения
+copies-merge-field-language = Язык
+copies-merge-field-other = Другой параметр
+copies-merge-conflict-removed-mine = Удалено в этом проекте, изменено в копии.
+copies-merge-conflict-removed-other = Изменено в этом проекте, удалено в копии.
+copies-merge-conflict-trashed-mine = Помещено в корзину в этом проекте, изменено в копии.
+copies-merge-conflict-trashed-other = Изменено в этом проекте, помещено в корзину в копии.
+copies-merge-conflict-moved = Перемещено в два места.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = Оба изменили файл { $what }.
+copies-merge-value-mine = Этот проект: { $value }
+copies-merge-value-other = Копия: { $value }
+copies-merge-value-base = Раньше: { $value }
+copies-merge-value-empty = (ничего)
+copies-merge-value-yes = да
+copies-merge-value-no = нет
+copies-merge-value-in-use = используется
+copies-merge-value-in-trash = в корзине
+copies-merge-value-role-item = Элемент
+copies-merge-value-no-day = ни одного дня
+copies-merge-value-resource-stored = файл, хранящийся в проекте
+copies-merge-value-resource-linked = связанный файл
+copies-merge-value-resource-web = веб-ссылка
+copies-merge-value-comment-range = к нескольким словам
+copies-merge-value-comment-paragraph = к абзацу
+copies-merge-value-comment-document = ко всему тексту
+copies-merge-value-milestone-item = слова этого элемента
+copies-merge-value-milestone-book = слова всей книги до этого места
+copies-merge-value-app-settings = настройки приложения
+copies-merge-value-own-settings = собственные настройки
+copies-merge-answer-mine = Из этого проекта
+copies-merge-answer-other = Из копии
+copies-merge-answer-both = Оба
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = Что оставить. { $row }. { $question }
+copies-merge-open-text = Сравнить тексты…
+copies-merge-open-text-named = Сравнить тексты: { $row }
+copies-merge-keep-both-all = Оставить оба для всех
+copies-merge-keep-both-all-tooltip = Отвечает «Оба» везде, где ещё ничего не выбрано и можно оставить оба.
+copies-merge-remaining = { $count ->
+    [0] Всё решено.
+    [one] Нужен ещё { $count } ответ.
+    [few] Нужно ещё { $count } ответа.
+    [many] Нужно ещё { $count } ответов.
+   *[other] Нужно ещё { $count } ответа.
+}
+copies-merge-apply = Объединить
+copies-merge-cancel = Отмена
+copies-merge-text-mine = Этот проект
+copies-merge-text-other = Копия
+copies-merge-text-base = До изменений в обоих
+copies-merge-text-no-base = Общая версия не записана
+copies-merge-text-result = Что будет сохранено
+copies-merge-text-result-unanswered = Выберите ответ, чтобы увидеть, что будет сохранено
+copies-merge-text-both-hint = «Оба» оставляет абзацы этого проекта и ставит после них абзацы копии без пометки.
+copies-merge-text-loading = Чтение обоих текстов…
+copies-merge-text-missing = Не удалось прочитать этот текст из двух файлов.
+copies-merge-text-close = Закрыть
+copies-merging = Объединение проекта и копии…
+copies-merge-done = Проект и копия объединены
+copies-merge-done-unsaved = Проект и копия объединены на диске, но в этом окне находится другое содержимое
+copies-merge-kept-in-backups = Обе прежние версии сохранены среди ваших резервных копий, в разделе Проект ▸ Резервные копии….
+copies-merge-kept-at = Обе прежние версии сохранены в { $mine } и { $other }.
+copies-merge-comments-moved = { $count ->
+    [one] { $count } комментарий перемещён вместе со своим текстом.
+    [few] { $count } комментария перемещены вместе со своим текстом.
+    [many] { $count } комментариев перемещено вместе со своим текстом.
+   *[other] { $count } комментария перемещено вместе со своим текстом.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] { $count } комментарий потерял своё место в тексте и сохранён без него.
+    [few] { $count } комментария потеряли своё место в тексте и сохранены без него.
+    [many] { $count } комментариев потеряли своё место в тексте и сохранены без него.
+   *[other] { $count } комментария потеряли своё место в тексте и сохранены без него.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = Перечитайте { $titles }: абзацы копии помещены после ваших, без пометки.
+copies-merge-put-back = Вернуть мой…
+copies-merge-put-back-tooltip = Открывает вашу прежнюю версию. Выберите там Восстановить, чтобы вернуть её как проект.
+copies-merge-plan-changed = Ничего не записано: один из двух файлов изменился, пока вы решали.
+copies-merge-look-again = Посмотреть ещё раз
+copies-merge-unanswered = Ничего не записано: на один вопрос не дан ответ.
+copies-merge-mine-changed = Ничего не объединено: файл вашего проекта тем временем изменился. Примите копию ещё раз.
+copies-merge-mine-changed-kept = Ничего не объединено: файл вашего проекта тем временем изменился. Файл, который был там раньше, сохранён в { $path }. Примите копию ещё раз.
+copies-merge-other-unreadable = Ничего не записано: { $name } больше не удаётся прочитать как проект.
+copies-merge-other-newer-version = Ничего не записано: файл { $name } записан более новой версией Skribisto. Обновите Skribisto на этом компьютере, затем примите копию ещё раз.
+copies-merge-different-project = Ничего не записано: файл { $name } не является копией этого проекта.
+copies-merge-target-missing = Ничего не записано: файла проекта уже нет там, где он был.
+copies-merge-failed = Не удалось объединить проект и копию: { $error }
+copies-merge-failed-kept = Не удалось объединить проект и копию, и файл проекта уже не тот, что был. Файл, который был там раньше, сохранён в { $path }.
+copies-folder-busy = Ничего не сделано: папку проекта { $path } сейчас заменяет другое окно или другая программа. Попробуйте ещё раз через минуту.
+copies-folder-in-doubt = Ничего не сделано: прежняя замена папки проекта была прервана, и Skribisto не может безопасно определить, как её завершить. Прежде чем пробовать снова, посмотрите на папки рядом с проектом. Оставленная заметка: { $path }.
+copies-folder-cannot-swap = Ничего не сделано: папку проекта { $path } нельзя заменить целиком там, где она находится. Для хранения прежней версии выберите место вне папки проекта.
+copies-folder-copy-inside = Ничего не сделано: копия { $path } лежит внутри папки проекта, которая заменяется целиком. Сначала переместите копию из этой папки.
+copies-folder-keep-failed = Ничего не сделано: копию { $path } не удалось целиком сохранить вместе с отложенными версиями, потому что файл в ней не удалось прочитать или скопировать, или диск заполнен. Ничего не заменено.
+copies-folder-not-here = Ничего не сделано: проекта { $path } ещё нет на этом компьютере; служба, которая его синхронизирует, пока держит его в другом месте. Дайте ей перенести проект на этот компьютер и попробуйте снова.
+copies-project-unreadable = Ничего не сделано: проект { $path } не удаётся прочитать.
+copies-set-aside-failed = Ничего не сделано: файл этого проекта не удалось сначала сохранить в { $path }.
+copies-not-written = Ничего не изменилось: новую версию проекта не удалось записать в { $path }.
+copies-cancelled-after-recovery = Отменено. Перед остановкой прерванная ранее замена { $path } была завершена или отменена и так и останется: откройте проект, чтобы увидеть, какую версию он теперь содержит.
+copies-cancelled-after-recovery-kept-at = Отменено. Перед остановкой прерванная ранее замена этого проекта была завершена или отменена и так и останется. Принесённой копии больше нет там, где она была; она сохранена в { $path }.
+copies-share-not-written = Копия не записана в { $path }.
+copies-request-refused = Ничего не сделано: Skribisto не смог выполнить этот запрос в том виде, в каком он поступил. Попробуйте снова; если это повторится, сообщите об этом.
+# Вопрос задаётся, когда в открываемом файле находится проект, который у автора уже есть.
+copies-offer-title = Этот проект у вас уже есть
+copies-offer-here-text = Файл { $name } является копией проекта, открытого в этом окне.
+copies-offer-here-info = Если открыть копию как есть, она станет вторым проектом рядом с этим. Если сначала сравнить, вы узнаете, какой из двух новее.
+copies-offer-elsewhere-text = Файл { $name } является копией проекта «{ $title }», который хранится в { $path }.
+copies-offer-elsewhere-info = Если открыть копию как есть, она станет вторым проектом рядом с тем. Чтобы сравнить их, откройте свой проект, затем выберите Проект ▸ Принять копию….
+copies-offer-compare = Сравнить
+copies-offer-open-mine = Открыть мой проект

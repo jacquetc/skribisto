@@ -24,6 +24,8 @@ menu-export-none = افتح مستندًا لتصديره
 menu-save = حفظ (&S)
 menu-save-as-file = حفظ كملف واحد… (&F)
 menu-save-as-folder = حفظ كمجلد… (&D)
+menu-share-copy = حفظ نسخة لجهاز آخر… (&Y)
+menu-bring-in-copy = إحضار نسخة… (&G)
 menu-backup = نسخ احتياطي الآن (&B)
 menu-close-work = إغلاق المشروع (&C)
 menu-welcome = الترحيب… (&L)
@@ -6118,6 +6120,9 @@ disk-changed-keep-mine = الاحتفاظ بنسختي
 disk-changed-save-copy = حفظ نسختي كنسخة مستقلة…
 disk-changed-set-aside = النسخة التي كانت على القرص محفوظة في { $path }
 disk-changed-set-aside-failed = تعذّر وضع النسخة الموجودة على القرص جانبًا، ولذلك لم يُستبدل شيء: { $error }
+disk-changed-no-aside-folder = تعذّر وضع النسخة الموجودة على القرص جانبًا: هذا الحاسوب لا يمنح Skribisto أي مجلد يحفظها فيه. لم يُستبدل شيء.
+disk-changed-already-answered = سبق الرد على الإشعار. لم يُفعل شيء آخر.
+disk-changed-disk-unreadable = تعذّرت قراءة النسخة الموجودة على القرص، ولذلك تعذّر وضعها جانبًا. لم يُستبدل شيء.
 disk-missing-title = ملف هذا العمل لم يعد في مكانه
 disk-missing-description = ربما نُقل أو أُعيدت تسميته، هنا أو على حاسوب آخر. الحفظ متوقف مؤقتًا إلى أن تحدّد أين توضع نسختك.
 disk-missing-save-here = حفظه هنا من جديد
@@ -6131,6 +6136,8 @@ disk-history-title = تعذّرت قراءة سجل إصدارات هذا الع
 disk-history-description = الحفظ متوقف مؤقتًا، لأن الحفظ الآن سيعيد كتابة العمل دون إصداراته السابقة. أعد المحاولة، أو احفظ من دونها: ما تعذّرت قراءته يُحفظ أولًا بجوار نسخك الاحتياطية.
 disk-history-save-without = الحفظ من دون السجل
 disk-history-set-aside = السجل الذي تعذّرت قراءته محفوظ في { $path }
+disk-history-no-aside-folder = تعذّر وضع السجل الذي تعذّرت قراءته جانبًا: هذا الحاسوب لا يمنح Skribisto أي مجلد يحفظه فيه. لم يُحفظ شيء.
+disk-history-set-aside-failed = تعذّر وضع السجل الذي تعذّرت قراءته جانبًا، ولذلك لم يُحفظ شيء: { $error }
 save-as-target-changed = لم يُحفظ شيء: الملف في { $path } تغيّر بعد أن اخترته. استخدم «حفظ باسم» مرة أخرى.
 save-as-folder-holds-files = لم يُحفظ شيء: المجلد { $path } يحتوي ملفات بالفعل. يُحفظ العمل المحفوظ في مجلد داخل مجلد جديد أو فارغ.
 backups-row-set-aside = نسخة وُضعت جانبًا · { $detail }
@@ -6145,6 +6152,8 @@ backup-banner-description-kept = استخدم «حفظ باسم» للاحتفا
 backup-restore-target-changed = لم تتم أي استعادة: تغيّر العمل على القرص أثناء تجهيز الاستعادة. أعد فتحه لترى ما فيه الآن.
 disk-changed-use-disk = استخدام النسخة الموجودة على القرص
 disk-changed-compare = فتح النسخة الأخرى
+disk-changed-bring-together = دمج الاثنين…
+disk-changed-bring-together-hint = تبقى نسختك هي العمل، وتُحفظ النسخة التي كانت على القرص مع نسخك الاحتياطية، ثم يُعرض ما غيّرته كل منهما. لا يُدمج شيء قبل أن توافق.
 disk-rescue-failed-description = تعذّر وضع تغييراتك في مكان آمن في { $folder }، لذا فهي في هذه النافذة فقط. احفظها الآن كنسخة.
 disk-reopen-other-windows = هذا العمل مفتوح في نوافذ أخرى. أغلقها ثم اختر مرة أخرى.
 disk-reopen-flush-failed = تعذّر تسليم جزء من نصك، لذا لم يُغلق شيء. نسختك ما تزال مفتوحة هنا.
@@ -6197,10 +6206,16 @@ sync-sibling-title = احتفظت خدمة مزامنة بنسخة أخرى من
 sync-sibling-description = حفظ حاسوبان هذا العمل، وبقيت النسختان. افتح الأخرى لقراءتها بجانب هذه، أو انقلها إلى النسخ الاحتياطية.
 sync-sibling-description-own = حفظ حاسوبان هذا العمل، وبقيت النسختان. تحتوي هذه النسخة على ما حُفظ على هذا الحاسوب. افتحها لقراءتها بجانب العمل، أو انقلها إلى النسخ الاحتياطية.
 sync-sibling-open = فتحها
+sync-sibling-bring-together = دمجها مع هذا العمل…
+sync-sibling-bring-together-hint = يُحفظ هذا العمل، ثم يُعرض ما غيّرته كل نسخة. لا يُدمج شيء قبل أن توافق، وتبقى النسخة الأخرى في مكانها.
 sync-sibling-move = نقلها إلى نسخي الاحتياطية
 sync-sibling-leave = تركها
 sync-sibling-moved = النسخة الأخرى أصبحت الآن في نسخك الاحتياطية: { $path }
 sync-sibling-failed = تعذّر نسخ النسخة الأخرى، فتُركت في مكانها: { $error }
+sync-sibling-no-aside-folder = تعذّر نسخ النسخة الأخرى: هذا الحاسوب لا يمنح Skribisto أي مجلد يحفظها فيه. تُركت في مكانها.
+sync-sibling-copy-differs = النسخة الموجودة في { $path } لا تحوي النسخة الأخرى، ولذلك تُركت النسخة الأخرى في مكانها.
+sync-sibling-no-free-name = تعذّر نقل النسخة الأخرى: لم يُعثر على اسم متاح بجانبها. تُركت في مكانها.
+sync-sibling-changed-while-moving = تغيّرت النسخة الأخرى أثناء نقلها. تُركت في { $path }.
 sync-renamed-title = ربما أُعيدت تسمية هذا العمل إلى «{ $name }»
 sync-renamed-description = يوجد في المجلد نفسه ملف يحتوي على العمل نفسه.
 sync-renamed-open = فتح ذلك الملف
@@ -6219,3 +6234,255 @@ settings-sync-hint = مهما اخترت هنا، لا يحل الحفظ أبد�
 settings-sync-trusted = المجلدات التي لا تُفحص أبدًا
 settings-sync-trusted-hint = أعمال محفوظة في مجلدات اخترت فتحها للكتابة أيًّا كانت حالتها.
 settings-sync-trusted-clear = فحصها من جديد
+
+## المشروع ▸ حفظ نسخة لجهاز آخر… والمشروع ▸ إحضار نسخة…
+## «النسخة» ملف مشروع نُقل إلى حاسوب آخر ثم أُعيد. و«هذا المشروع» هو المفتوح في النافذة.
+dialog-share-copy-title = حفظ نسخة لجهاز آخر
+dialog-bring-in-copy-title = إحضار نسخة
+# اسم الملف الافتراضي للنسخة. { $name } هو اسم ملف المشروع دون امتداده.
+copies-share-default-name = { $name } (نسخة)
+copies-share-writing = جارٍ كتابة نسخة في { $target }…
+copies-share-done = حُفظت النسخة في { $target }. مشروعك باقٍ في مكانه.
+copies-share-onto-project = لا يمكن كتابة نسخة فوق المشروع الذي أُخذت منه. اختر اسمًا آخر أو مجلدًا آخر.
+copies-share-onto-folder = لم يُكتب شيء: { $path } مشروع محفوظ كمجلد. اختر اسمًا آخر.
+copies-share-not-saved = احفظ هذا المشروع أولًا: النسخة هي نسخة من مشروع محفوظ.
+copies-share-source-not-saved = لم تُكتب أي نسخة: تعذّر حفظ هذا المشروع أولًا. احفظه، ثم احفظ النسخة من جديد.
+copies-flush-failed = تعذّرت قراءة النص الجاري تحريره. لم يُنفَّذ شيء.
+copies-save-first = احفظ هذا المشروع أولًا: تُقارَن النسخة بما هو على القرص.
+copies-answer-disk-first = لم تجرِ أي مقارنة: الحفظ متوقف. أجب أولًا عن الإشعار الخاص بالنسخة الموجودة على القرص.
+copies-kept-not-saved = النسخة التي كانت على القرص محفوظة في { $path }، لكن تعذّر حفظ هذا المشروع، فلم تجرِ أي مقارنة.
+copies-folder-not-whole = لم يُكتب شيء: المشروع محفوظ في مجلد، وليس كل هذا المجلد على هذا الحاسوب كما حُفظ آخر مرة. قد يكون حفظ من حاسوب آخر لا يزال في الطريق. افتح المشروع من جديد عندما يصل، ثم أحضر النسخة من جديد.
+copies-same-file = هذا ملف المشروع المفتوح هنا. اختر النسخة التي عدت بها.
+copies-comparing = جارٍ المقارنة مع { $name }…
+copies-compare-failed = تعذّرت المقارنة بين الاثنين: { $error }
+copies-identical-title = لا شيء لإحضاره
+copies-identical-text = { $name } وهذا المشروع يحتويان على الشيء نفسه.
+copies-other-newer-title = النسخة أحدث
+copies-other-newer-text = { $name } حالة لاحقة من هذا المشروع: بدأت النسخة ممّا يحتويه هذا المشروع، ثم تغيّرت بعد ذلك.
+copies-other-newer-replace-info = الاستبدال يضع النسخة مكان هذا المشروع. الملف الذي تحل محله يُحفظ أولًا مع نسخك الاحتياطية، في المشروع ▸ النسخ الاحتياطية….
+copies-other-newer-replace-info-beside = الاستبدال يضع النسخة مكان هذا المشروع. الملف الذي تحل محله يُحفظ أولًا بجانبه، في المجلد نفسه، وفي اسمه عبارة «set aside» والتاريخ.
+copies-mine-newer-title = هذا المشروع أحدث
+copies-mine-newer-text = { $name } حالة سابقة من هذا المشروع: بدأ هذا المشروع منها، ثم تغيّر بعد ذلك. لا شيء لإحضاره.
+copies-both-changed-title = تغيّر كلاهما
+# { $date } تاريخ ووقت.
+copies-both-changed-text = كان هذا المشروع و{ $name } متطابقين في { $date }، ثم تغيّر كلاهما منذ ذلك الحين.
+copies-both-changed-text-undated = بدأ هذا المشروع و{ $name } من الحالة نفسها، ثم تغيّر كلاهما منذ ذلك الحين.
+copies-merge-offer-info = الدمج يُبقي ما غيّره كلٌّ منهما، ويسألك حيث غيّر الاثنان الشيء نفسه. تقرأ ما سيفعله قبل أن يُكتب أي شيء، ويُحفظ الملفان أولًا مع نسخك الاحتياطية، في المشروع ▸ النسخ الاحتياطية….
+copies-merge-offer-info-beside = الدمج يُبقي ما غيّره كلٌّ منهما، ويسألك حيث غيّر الاثنان الشيء نفسه. تقرأ ما سيفعله قبل أن يُكتب أي شيء، ويُحفظ الملفان أولًا بجانب المشروع، في المجلد نفسه.
+copies-no-common-title = لا يمكن معرفة أيهما أحدث
+copies-no-common-text = { $name } نسخة من هذا المشروع، لكن لا يسجّل أيٌّ من الملفين حالة مرّ بها الآخر.
+copies-different-title = مشروع آخر
+copies-different-text = { $name } ليس نسخة من هذا المشروع. إنه مشروع آخر.
+copies-unreadable-title = تتعذّر قراءة النسخة
+copies-unreadable-text = تعذّرت قراءة { $name } كمشروع. لم يتغيّر شيء.
+copies-newer-version-title = يلزم إصدار أحدث من Skribisto
+copies-newer-version-text = كُتب { $name } بإصدار أحدث من Skribisto. حدّث Skribisto على هذا الحاسوب، ثم أحضر النسخة من جديد.
+# يظهر تحت «التفاصيل». التواريخ تاريخ ووقت، أو شَرطة؛ والقيم الأخرى أعداد.
+copies-details = هذا المشروع: حُفظ { $mine_date }؛ نصوص تغيّرت: { $mine_texts }؛ تغييرات أخرى: { $mine_items }. النسخة: حُفظت { $other_date }؛ نصوص تغيّرت: { $other_texts }؛ تغييرات أخرى: { $other_items }.
+copies-button-replace = استبدال هذا المشروع
+copies-button-open-copy = فتح النسخة
+copies-replacing = جارٍ وضع النسخة مكان هذا المشروع…
+copies-replace-done = النسخة هي الآن هذا المشروع. الملف الذي حلّت محله محفوظ في { $path }.
+copies-replace-done-unsaved = وُضعت النسخة في مكانها على القرص، لكن هذه النافذة تحتوي على شيء آخر. الملف الذي حلّت محله محفوظ في { $path }.
+copies-replace-moved = لم يُستبدل شيء: تغيّر أحد الملفين بعد مقارنتهما. أحضر النسخة من جديد.
+copies-replace-moved-kept = لم يُستبدل شيء: تغيّر ملف مشروعك أثناء وضع النسخة مكانه. الملف الذي كان موجودًا من قبل محفوظ في { $path }. أحضر النسخة من جديد.
+copies-replace-failed = تعذّر استبدال المشروع: { $error }
+copies-replace-failed-kept = تعذّر استبدال المشروع، وملفه لم يعد كما كان. الملف الذي كان موجودًا من قبل محفوظ في { $path }.
+copies-button-merge = دمج الاثنين…
+copies-merge-analyzing = جارٍ قراءة ما غيّره هذا المشروع و{ $name } كلٌّ على حدة…
+copies-merge-analyze-failed = تعذّرت قراءة الاثنين معًا: { $error }
+copies-merge-nothing = لم يعد بين الاثنين فرق من هذا النوع: أحدهما صار يحتوي على كل ما في الآخر. أحضر النسخة من جديد.
+copies-merge-title = دمج الاثنين
+# { $name } is the copy's file name.
+copies-merge-intro = ما الذي سيفعله دمج { $name } في هذا المشروع. لا يُكتب شيء حتى تختار دمج.
+copies-merge-base-snapshot = القياس بالنسبة إلى الحالة المشتركة بين الاثنين: ما غيّره أحدهما فقط يُبقى دون سؤال.
+copies-merge-base-text-history = لبعض النصوص فقط نسخة مشتركة مسجّلة. كل ما عدا ذلك مما يختلف هو سؤال، لأن لا شيء يبيّن أيّ الاثنين غيّره.
+copies-merge-base-none = لا يسجّل أيٌّ من الملفين ما كان مشتركًا بين الاثنين. كل فرق هو سؤال، ولا يُحذف شيء.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = تعذّر دمج ترتيب «{ $subject }». يُبقى ترتيب هذا المشروع، وما تضيفه النسخة يأتي بعد جيرانه.
+copies-merge-notice-reading-changed = في «{ $subject }»، صارت بعض العناصر تُقرأ في كتاب أو جزء أو فصل لم تكن فيه في أي من الملفين. تحقّق من أماكنها.
+copies-merge-notice-move-refused = تعذّر نقل «{ $subject }» إلى حيث وضعه أحد الاثنين. يبقى حيث هو في هذا المشروع.
+copies-merge-notice-out-of-trash = أُخرج «{ $subject }» من سلة المهملات.
+copies-merge-notice-comment-detached = لم يعد تعليق على «{ $subject }» يجد كلماته في النص. يُبقى دون مكان.
+copies-merge-notice-kept-both = في «{ $subject }»، تأتي فقرات النسخة بعد فقرات هذا المشروع.
+copies-merge-notice-day-kept-mine = احتسب الاثنان كلمات في { $subject }. يُبقى احتساب هذا المشروع.
+copies-merge-notice-reference-dropped = أشار «{ $subject }» إلى شيء حذفه أحد الطرفين. لم يعد يشير إليه.
+copies-merge-notice-trashed-with = انتقل «{ $subject }» إلى سلة المهملات مع المجلد الذي هو فيه.
+copies-merge-notice-footnote-detached = لم تعد لإحدى الحواشي السفلية في «{ $subject }» علامتها في النص. تبقى دون مكان.
+copies-merge-notice-footnote-relabelled = في «{ $subject }»، كانت لدى الطرفين حاشية سفلية بالعلامة نفسها. أُعطيت إحداهما علامة جديدة، وتبقى الاثنتان.
+copies-merge-notice-paired-by-title = لا يسمّي الملفان عناصرهما بالطريقة نفسها، فطُوبقت العناصر بحسب موضعها في الحافظة وعنوانها: { $subject }. تحقق من أن كل عنصر هو الذي تتوقعه.
+copies-merge-section-decide = للحسم
+copies-merge-nothing-to-decide = لا شيء للحسم: ما غيّره الاثنان لا يتقاطع.
+copies-merge-section-merged = تغيّر في الاثنين، ودُمج دون سؤال ({ $count })
+copies-merge-section-taken = أُخذ من النسخة دون سؤال ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] لم يتغيّر شيء في هذا المشروع وحده.
+    [one] تغيير واحد أُجري في هذا المشروع وحده موجود هنا بالفعل، ويبقى.
+    [two] تغييران أُجريا في هذا المشروع وحده موجودان هنا بالفعل، ويبقيان.
+    [few] { $count } تغييرات أُجريت في هذا المشروع وحده موجودة هنا بالفعل، وتبقى.
+    [many] { $count } تغييرًا أُجريت في هذا المشروع وحده موجودة هنا بالفعل، وتبقى.
+   *[other] { $count } تغيير أُجريت في هذا المشروع وحده موجودة هنا بالفعل، وتبقى.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = نص
+copies-merge-kind-item = عنصر
+copies-merge-kind-binder = الحافظة
+copies-merge-unnamed-binder = الحافظة { $place }
+copies-merge-kind-tag = وسم
+copies-merge-kind-status = حالة
+copies-merge-kind-template = قالب
+copies-merge-kind-word = كلمة في القاموس
+copies-merge-kind-rule = قاعدة استبدال
+copies-merge-kind-asset = صورة
+copies-merge-kind-resource = مورد
+copies-merge-kind-pace = خطة الكتابة
+copies-merge-kind-settings = إعدادات المشروع
+copies-merge-kind-note = تعليق أو حاشية سفلية
+copies-merge-kind-file = ملف المشروع
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = غيّر الاثنان هذا النص، وتتقاطع التغييرات.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = أُعطي «{ $what }» قيمتين.
+copies-merge-field-title = العنوان
+copies-merge-field-subtitle = العنوان الفرعي
+copies-merge-field-name = الاسم
+copies-merge-field-label = التسمية
+copies-merge-field-color = اللون
+copies-merge-field-description = الوصف
+copies-merge-field-body = النص
+copies-merge-field-author = المؤلف
+copies-merge-field-status = الحالة
+copies-merge-field-cover = الغلاف
+copies-merge-field-favorite = المفضلة
+copies-merge-field-exportable = التضمين في عمليات التصدير
+copies-merge-field-numbering = ترقيم الفصول
+copies-merge-field-goal = الهدف
+copies-merge-field-category = الفئة
+copies-merge-field-resolved = محلول
+copies-merge-field-type = النوع
+copies-merge-field-schedule = أيام الكتابة وتواريخها
+copies-merge-field-typing-aids = علامات الترقيم الذكية
+copies-merge-field-replacement = قاعدة الاستبدال
+copies-merge-field-word = الكلمة
+copies-merge-field-picture-description = وصف الصورة
+copies-merge-field-location = الموقع
+copies-merge-field-tag-options = خيارات الوسم
+copies-merge-field-export-style = النمط في التصدير
+copies-merge-field-order = الترتيب
+copies-merge-field-in-use = قيد الاستخدام أم في سلة المهملات
+copies-merge-field-target-date = التاريخ المستهدف
+copies-merge-field-target-count = العدد المطلوب بلوغه
+copies-merge-field-picture-file = ملف الصورة
+copies-merge-field-language = اللغة
+copies-merge-field-other = إعداد آخر
+copies-merge-conflict-removed-mine = حُذف في هذا المشروع، وتغيّر في النسخة.
+copies-merge-conflict-removed-other = تغيّر في هذا المشروع، وحُذف في النسخة.
+copies-merge-conflict-trashed-mine = وُضع في سلة المهملات في هذا المشروع، وتغيّر في النسخة.
+copies-merge-conflict-trashed-other = تغيّر في هذا المشروع، ووُضع في سلة المهملات في النسخة.
+copies-merge-conflict-moved = نُقل إلى مكانين.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = غيّر الاثنان الملف { $what }.
+copies-merge-value-mine = هذا المشروع: { $value }
+copies-merge-value-other = النسخة: { $value }
+copies-merge-value-base = قبل: { $value }
+copies-merge-value-empty = (لا شيء)
+copies-merge-value-yes = نعم
+copies-merge-value-no = لا
+copies-merge-value-in-use = قيد الاستخدام
+copies-merge-value-in-trash = في سلة المهملات
+copies-merge-value-role-item = عنصر
+copies-merge-value-no-day = لا يوم
+copies-merge-value-resource-stored = ملف محفوظ في المشروع
+copies-merge-value-resource-linked = ملف مرتبط
+copies-merge-value-resource-web = رابط ويب
+copies-merge-value-comment-range = على بضع كلمات
+copies-merge-value-comment-paragraph = على فقرة
+copies-merge-value-comment-document = على النص كله
+copies-merge-value-milestone-item = كلمات هذا العنصر
+copies-merge-value-milestone-book = كلمات الكتاب كله حتى ذلك الحين
+copies-merge-value-app-settings = إعدادات التطبيق
+copies-merge-value-own-settings = إعدادات خاصة به
+copies-merge-answer-mine = ما في هذا المشروع
+copies-merge-answer-other = ما في النسخة
+copies-merge-answer-both = الاثنان
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = أيّهما يُبقى. { $row }. { $question }
+copies-merge-open-text = مقارنة النصين…
+copies-merge-open-text-named = مقارنة نصّي { $row }
+copies-merge-keep-both-all = إبقاء الاثنين للجميع
+copies-merge-keep-both-all-tooltip = يجيب بالاثنين حيث لم يُختر شيء بعد ويمكن إبقاء الاثنين.
+copies-merge-remaining = { $count ->
+    [0] كل شيء محسوم.
+    [one] ما زالت هناك إجابة واحدة مطلوبة.
+    [two] ما زالت هناك إجابتان مطلوبتان.
+    [few] ما زالت هناك { $count } إجابات مطلوبة.
+    [many] ما زالت هناك { $count } إجابة مطلوبة.
+   *[other] ما زالت هناك { $count } إجابة مطلوبة.
+}
+copies-merge-apply = دمج
+copies-merge-cancel = إلغاء
+copies-merge-text-mine = هذا المشروع
+copies-merge-text-other = النسخة
+copies-merge-text-base = قبل أن يغيّره الاثنان
+copies-merge-text-no-base = لا نسخة مشتركة مسجّلة
+copies-merge-text-result = ما سيُبقى
+copies-merge-text-result-unanswered = اختر إجابة لترى ما سيُبقى
+copies-merge-text-both-hint = «الاثنان» يُبقي فقرات هذا المشروع ويضع فقرات النسخة بعدها، دون علامة.
+copies-merge-text-loading = جارٍ قراءة النصين…
+copies-merge-text-missing = تعذّرت قراءة هذا النص من الملفين.
+copies-merge-text-close = إغلاق
+copies-merging = جارٍ دمج الاثنين…
+copies-merge-done = دُمج الاثنان
+copies-merge-done-unsaved = دُمج الاثنان على القرص، لكن هذه النافذة تحتوي على شيء آخر
+copies-merge-kept-in-backups = النسختان السابقتان محفوظتان مع نسخك الاحتياطية، في المشروع ▸ النسخ الاحتياطية….
+copies-merge-kept-at = النسختان السابقتان محفوظتان في { $mine } و{ $other }.
+copies-merge-comments-moved = { $count ->
+    [one] نُقل تعليق واحد مع نصه.
+    [two] نُقل تعليقان مع نصيهما.
+    [few] نُقلت { $count } تعليقات مع نصوصها.
+    [many] نُقل { $count } تعليقًا مع نصوصها.
+   *[other] نُقل { $count } تعليق مع نصوصها.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] فقد تعليق واحد مكانه في النص وبقي دون مكان.
+    [two] فقد تعليقان مكانهما في النص وبقيا دون مكان.
+    [few] فقدت { $count } تعليقات مكانها في النص وبقيت دون مكان.
+    [many] فقد { $count } تعليقًا مكانها في النص وبقيت دون مكان.
+   *[other] فقد { $count } تعليق مكانها في النص وبقيت دون مكان.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = أعد قراءة { $titles }: وُضعت فقرات النسخة بعد فقراتك، دون علامة.
+copies-merge-put-back = إرجاع ما لي…
+copies-merge-put-back-tooltip = يفتح نسختك من قبل. اختر «استعادة» هناك لإرجاعها كمشروع.
+copies-merge-plan-changed = لم يُكتب شيء: تغيّر أحد الملفين وأنت تحسم.
+copies-merge-look-again = إعادة النظر
+copies-merge-unanswered = لم يُكتب شيء: بقي سؤال دون إجابة.
+copies-merge-mine-changed = لم يُدمج شيء: تغيّر ملف مشروعك في الأثناء. أحضر النسخة من جديد.
+copies-merge-mine-changed-kept = لم يُدمج شيء: تغيّر ملف مشروعك في الأثناء. الملف الذي كان موجودًا من قبل محفوظ في { $path }. أحضر النسخة من جديد.
+copies-merge-other-unreadable = لم يُكتب شيء: لم يعد بالإمكان قراءة { $name } كمشروع.
+copies-merge-other-newer-version = لم يُكتب شيء: كُتب { $name } بإصدار أحدث من Skribisto. حدّث Skribisto على هذا الحاسوب، ثم أحضر النسخة من جديد.
+copies-merge-different-project = لم يُكتب شيء: { $name } ليس نسخة من هذا المشروع.
+copies-merge-target-missing = لم يُكتب شيء: ملف المشروع لم يعد في مكانه.
+copies-merge-failed = تعذّر دمج الاثنين: { $error }
+copies-merge-failed-kept = تعذّر دمج الاثنين، وملف المشروع لم يعد كما كان. الملف الذي كان موجودًا من قبل محفوظ في { $path }.
+copies-folder-busy = لم يُفعل شيء: يُستبدَل الآن مجلد المشروع { $path } من نافذة أخرى أو برنامج آخر. حاول مرة أخرى بعد قليل.
+copies-folder-in-doubt = لم يُفعل شيء: انقطع استبدال سابق لمجلد المشروع، ولا يستطيع Skribisto أن يعرف كيف يكمله بأمان. انظر في المجلدات المجاورة للمشروع قبل أن تحاول مرة أخرى. الملاحظة التي تُركت هي { $path }.
+copies-folder-cannot-swap = لم يُفعل شيء: لا يمكن استبدال مجلد المشروع { $path } كاملًا في مكانه. اختر لحفظ النسخة السابقة مكانًا خارج مجلد المشروع.
+copies-folder-copy-inside = لم يُفعل شيء: النسخة { $path } موجودة داخل مجلد المشروع الذي يُستبدَل كاملًا. انقل النسخة خارج المجلد أولًا.
+copies-folder-keep-failed = لم يُفعل شيء: تعذّر حفظ النسخة { $path } كاملة مع النسخ المحفوظة جانبًا، لأن ملفًا فيها تعذّرت قراءته أو نسخه، أو لأن القرص ممتلئ. لم يُستبدَل شيء.
+copies-folder-not-here = لم يُفعل شيء: المشروع { $path } ليس على هذا الحاسوب بعد، فالخدمة التي تزامنه تحتفظ به في مكان آخر حاليًا. دعها تنقل المشروع إلى هذا الحاسوب، ثم حاول مجددًا.
+copies-project-unreadable = لم يُفعل شيء: لا يمكن قراءة المشروع { $path }.
+copies-set-aside-failed = لم يُفعل شيء: تعذّر أولًا الاحتفاظ بملف هذا المشروع في { $path }.
+copies-not-written = لم يتغيّر شيء: تعذّرت كتابة الإصدار الجديد من المشروع في { $path }.
+copies-cancelled-after-recovery = أُلغي. قبل التوقف، اكتمل استبدال سابق لـ { $path } كان قد انقطع أو تم التراجع عنه، ويبقى كذلك: افتح المشروع لترى أي إصدار يحتوي الآن.
+copies-cancelled-after-recovery-kept-at = أُلغي. قبل التوقف، اكتمل استبدال سابق لهذا المشروع كان قد انقطع أو تم التراجع عنه، ويبقى كذلك. النسخة التي جُلبت لم تعد في مكانها؛ وهي محفوظة في { $path }.
+copies-share-not-written = لم تُكتب أي نسخة في { $path }.
+copies-request-refused = لم يُفعل شيء: تعذّر على Skribisto تنفيذ هذا الطلب كما قُدِّم. حاول مجددًا، وإن تكرر الأمر فأبلغ عنه.
+# يُسأل عند فتح ملف يحتوي على مشروع موجود لدى الكاتب من قبل.
+copies-offer-title = هذا المشروع موجود لديك من قبل
+copies-offer-here-text = { $name } نسخة من المشروع المفتوح في هذه النافذة.
+copies-offer-here-info = إذا فُتحت كما هي، صارت مشروعًا ثانيًا بجانب هذا المشروع. المقارنة أولًا تخبرك أيهما أحدث.
+copies-offer-elsewhere-text = { $name } نسخة من «{ $title }»، المحفوظ في { $path }.
+copies-offer-elsewhere-info = إذا فُتحت كما هي، صارت مشروعًا ثانيًا بجانب ذلك المشروع. لمقارنتهما، افتح مشروعك، ثم اختر المشروع ▸ إحضار نسخة….
+copies-offer-compare = مقارنة
+copies-offer-open-mine = فتح مشروعي

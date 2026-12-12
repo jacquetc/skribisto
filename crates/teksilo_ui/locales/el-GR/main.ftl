@@ -25,6 +25,8 @@ menu-export-none = Ανοίξτε ένα έγγραφο για εξαγωγή
 menu-save = &Αποθήκευση
 menu-save-as-file = Αποθήκευση ως ενιαίο α&ρχείο…
 menu-save-as-folder = Αποθήκευση ως &φάκελος…
+menu-share-copy = Απο&θήκευση αντιγράφου για άλλη συσκευή…
+menu-bring-in-copy = Παραλα&βή αντιγράφου…
 menu-backup = Αντίγραφο ασφαλείας &τώρα
 menu-close-work = &Κλείσιμο έργου
 menu-welcome = Καλώς &ορίσατε…
@@ -4725,6 +4727,9 @@ disk-changed-keep-mine = Διατήρηση της δικής μου εκδοχ�
 disk-changed-save-copy = Αποθήκευση της δικής μου ως αντιγράφου…
 disk-changed-set-aside = Η εκδοχή που βρισκόταν στον δίσκο φυλάσσεται στο { $path }
 disk-changed-set-aside-failed = Η εκδοχή στον δίσκο δεν μπόρεσε να μπει στην άκρη, οπότε δεν αντικαταστάθηκε τίποτα: { $error }
+disk-changed-no-aside-folder = Η έκδοση στον δίσκο δεν μπόρεσε να παραμεριστεί: αυτός ο υπολογιστής δεν δίνει στο Skribisto κανέναν φάκελο για να τη φυλάξει. Δεν αντικαταστάθηκε τίποτα.
+disk-changed-already-answered = Η ειδοποίηση είχε ήδη απάντηση. Δεν έγινε τίποτε άλλο.
+disk-changed-disk-unreadable = Η έκδοση στον δίσκο δεν μπόρεσε να διαβαστεί, οπότε δεν μπόρεσε να παραμεριστεί. Δεν αντικαταστάθηκε τίποτα.
 disk-missing-title = Το αρχείο αυτού του έργου δεν βρίσκεται πια εκεί που ήταν
 disk-missing-description = Ίσως μετακινήθηκε ή μετονομάστηκε, εδώ ή σε άλλον υπολογιστή. Η αποθήκευση έχει διακοπεί προσωρινά μέχρι να ορίσετε πού θα πάει η δική σας εκδοχή.
 disk-missing-save-here = Αποθήκευση ξανά εδώ
@@ -4738,6 +4743,8 @@ disk-history-title = Το ιστορικό εκδόσεων αυτού του έ
 disk-history-description = Η αποθήκευση έχει διακοπεί προσωρινά, γιατί μια αποθήκευση τώρα θα έγραφε ξανά το έργο χωρίς τις προηγούμενες εκδοχές του. Δοκιμάστε ξανά ή αποθηκεύστε χωρίς αυτές: ό,τι δεν διαβάζεται φυλάσσεται πρώτα δίπλα στα αντίγραφα ασφαλείας σας.
 disk-history-save-without = Αποθήκευση χωρίς το ιστορικό
 disk-history-set-aside = Το μη αναγνώσιμο ιστορικό φυλάσσεται στο { $path }
+disk-history-no-aside-folder = Το δυσανάγνωστο ιστορικό δεν μπόρεσε να παραμεριστεί: αυτός ο υπολογιστής δεν δίνει στο Skribisto κανέναν φάκελο για να το φυλάξει. Δεν αποθηκεύτηκε τίποτα.
+disk-history-set-aside-failed = Το δυσανάγνωστο ιστορικό δεν μπόρεσε να παραμεριστεί, οπότε δεν αποθηκεύτηκε τίποτα: { $error }
 save-as-target-changed = Δεν αποθηκεύτηκε τίποτα: το αρχείο στο { $path } άλλαξε αφού το επιλέξατε. Χρησιμοποιήστε ξανά την «Αποθήκευση ως».
 save-as-folder-holds-files = Δεν αποθηκεύτηκε τίποτα: ο φάκελος { $path } περιέχει ήδη αρχεία. Ένα έργο σε φάκελο αποθηκεύεται σε νέο ή κενό φάκελο.
 backups-row-set-aside = Εκδοχή στην άκρη · { $detail }
@@ -4752,6 +4759,8 @@ backup-banner-description-kept = Χρησιμοποιήστε την «Αποθ�
 backup-restore-target-changed = Δεν επαναφέρθηκε τίποτα: το έργο άλλαξε στον δίσκο ενώ προετοιμαζόταν η επαναφορά. Ανοίξτε το ξανά για να δείτε τι υπάρχει τώρα.
 disk-changed-use-disk = Χρήση της εκδοχής στον δίσκο
 disk-changed-compare = Άνοιγμα της άλλης εκδοχής
+disk-changed-bring-together = Συγχώνευση των δύο εκδοχών…
+disk-changed-bring-together-hint = Η εκδοχή σας μένει ως το έργο και η εκδοχή που ήταν στον δίσκο φυλάσσεται μαζί με τα αντίγραφα ασφαλείας σας, και μετά εμφανίζεται τι άλλαξε η καθεμία. Τίποτα δεν συγχωνεύεται πριν συμφωνήσετε.
 disk-rescue-failed-description = Οι αλλαγές σας δεν μπόρεσαν να μπουν σε ασφαλές μέρος στο { $folder }, οπότε υπάρχουν μόνο σε αυτό το παράθυρο. Αποθηκεύστε τις τώρα ως αντίγραφο.
 disk-reopen-other-windows = Αυτό το έργο είναι ανοιχτό σε άλλα παράθυρα. Κλείστε τα και επιλέξτε ξανά.
 disk-reopen-flush-failed = Ένα μέρος του κειμένου σας δεν μπόρεσε να παραδοθεί, οπότε δεν έκλεισε τίποτα. Η εκδοχή σας παραμένει ανοιχτή εδώ.
@@ -4804,10 +4813,16 @@ sync-sibling-title = Μια υπηρεσία συγχρονισμού κράτη
 sync-sibling-description = Δύο υπολογιστές αποθήκευσαν αυτό το έργο και κρατήθηκαν και οι δύο εκδοχές. Ανοίξτε την άλλη για να τη διαβάσετε δίπλα σε αυτή ή μετακινήστε την στα αντίγραφα ασφαλείας σας.
 sync-sibling-description-own = Δύο υπολογιστές αποθήκευσαν αυτό το έργο και κρατήθηκαν και οι δύο εκδοχές. Αυτή περιέχει ό,τι αποθηκεύτηκε σε αυτόν τον υπολογιστή. Ανοίξτε την για να τη διαβάσετε δίπλα στο έργο ή μετακινήστε την στα αντίγραφα ασφαλείας σας.
 sync-sibling-open = Άνοιγμα
+sync-sibling-bring-together = Συγχώνευση με αυτό το έργο…
+sync-sibling-bring-together-hint = Αποθηκεύει αυτό το έργο και μετά δείχνει τι άλλαξε κάθε εκδοχή. Τίποτα δεν συγχωνεύεται πριν συμφωνήσετε, και η άλλη εκδοχή μένει εκεί που είναι.
 sync-sibling-move = Μετακίνηση στα αντίγραφα ασφαλείας μου
 sync-sibling-leave = Να μείνει όπως είναι
 sync-sibling-moved = Η άλλη εκδοχή βρίσκεται τώρα στα αντίγραφα ασφαλείας σας: { $path }
 sync-sibling-failed = Η άλλη εκδοχή δεν μπόρεσε να αντιγραφεί, οπότε έμεινε εκεί που είναι: { $error }
+sync-sibling-no-aside-folder = Η άλλη έκδοση δεν μπόρεσε να αντιγραφεί: αυτός ο υπολογιστής δεν δίνει στο Skribisto κανέναν φάκελο για να τη φυλάξει. Έμεινε εκεί που είναι.
+sync-sibling-copy-differs = Το αντίγραφο στο { $path } δεν περιέχει την άλλη έκδοση, οπότε η άλλη έκδοση έμεινε εκεί που είναι.
+sync-sibling-no-free-name = Η άλλη έκδοση δεν μπόρεσε να μετακινηθεί: δεν βρέθηκε ελεύθερο όνομα δίπλα της. Έμεινε εκεί που είναι.
+sync-sibling-changed-while-moving = Η άλλη έκδοση άλλαξε ενώ μετακινούνταν. Αφέθηκε στο { $path }.
 sync-renamed-title = Αυτό το έργο μπορεί να μετονομάστηκε σε «{ $name }»
 sync-renamed-description = Ένα αρχείο με το ίδιο έργο βρίσκεται στον ίδιο φάκελο.
 sync-renamed-open = Άνοιγμα εκείνου του αρχείου
@@ -4826,3 +4841,245 @@ settings-sync-hint = Όποια επιλογή κι αν κάνετε εδώ, μ
 settings-sync-trusted = Φάκελοι που δεν ελέγχονται ποτέ
 settings-sync-trusted-hint = Έργα που φυλάσσονται ως φάκελοι και που επιλέξατε να ανοίγουν για εγγραφή σε όποια κατάσταση κι αν βρίσκονται.
 settings-sync-trusted-clear = Να ελέγχονται ξανά
+
+
+## Έργο ▸ Αποθήκευση αντιγράφου για άλλη συσκευή… και Έργο ▸ Παραλαβή αντιγράφου…
+## «Το αντίγραφο» είναι ένα αρχείο έργου που μεταφέρθηκε σε άλλον υπολογιστή και επέστρεψε. «Αυτό το έργο»
+## είναι το έργο που είναι ανοιχτό στο παράθυρο.
+dialog-share-copy-title = Αποθήκευση αντιγράφου για άλλη συσκευή
+dialog-bring-in-copy-title = Παραλαβή αντιγράφου
+# Προεπιλεγμένο όνομα αρχείου του αντιγράφου. Το { $name } είναι το όνομα αρχείου του έργου χωρίς την επέκταση.
+copies-share-default-name = { $name } (αντίγραφο)
+copies-share-writing = Εγγραφή αντιγράφου στο { $target }…
+copies-share-done = Το αντίγραφο αποθηκεύτηκε στο { $target }. Το έργο σας μένει εκεί που είναι.
+copies-share-onto-project = Ένα αντίγραφο δεν μπορεί να γραφτεί πάνω στο έργο του οποίου είναι αντίγραφο. Επιλέξτε άλλο όνομα ή άλλο φάκελο.
+copies-share-onto-folder = Δεν γράφτηκε τίποτα: το { $path } είναι έργο που φυλάσσεται ως φάκελος. Επιλέξτε άλλο όνομα.
+copies-share-not-saved = Αποθηκεύστε πρώτα αυτό το έργο: το αντίγραφο είναι αντίγραφο ενός αποθηκευμένου έργου.
+copies-share-source-not-saved = Δεν γράφτηκε αντίγραφο: δεν ήταν δυνατή η προηγούμενη αποθήκευση αυτού του έργου. Αποθηκεύστε το και μετά αποθηκεύστε ξανά το αντίγραφο.
+copies-flush-failed = Το κείμενο που επεξεργάζεστε δεν μπόρεσε να διαβαστεί. Δεν έγινε τίποτα.
+copies-save-first = Αποθηκεύστε πρώτα αυτό το έργο: το αντίγραφο συγκρίνεται με ό,τι υπάρχει στον δίσκο.
+copies-answer-disk-first = Δεν συγκρίθηκε τίποτα: η αποθήκευση έχει σταματήσει. Απαντήστε πρώτα στην ειδοποίηση για την εκδοχή στον δίσκο.
+copies-kept-not-saved = Η έκδοση που ήταν στον δίσκο φυλάσσεται στο { $path }, αλλά αυτό το έργο δεν αποθηκεύτηκε, οπότε δεν συγκρίθηκε τίποτα.
+copies-folder-not-whole = Δεν γράφτηκε τίποτα: το έργο φυλάσσεται ως φάκελος και ο φάκελος δεν βρίσκεται ολόκληρος σε αυτόν τον υπολογιστή όπως αποθηκεύτηκε τελευταία φορά. Μια αποθήκευση από άλλον υπολογιστή μπορεί να φτάνει ακόμα. Ανοίξτε ξανά το έργο όταν φτάσει και φέρτε ξανά το αντίγραφο.
+copies-same-file = Αυτό είναι το αρχείο του έργου που είναι ανοιχτό εδώ. Επιλέξτε το αντίγραφο που φέρατε πίσω.
+copies-comparing = Σύγκριση με το { $name }…
+copies-compare-failed = Η σύγκριση των δύο δεν ήταν δυνατή: { $error }
+copies-identical-title = Δεν υπάρχει τίποτα για παραλαβή
+copies-identical-text = Το { $name } και αυτό το έργο περιέχουν το ίδιο πράγμα.
+copies-other-newer-title = Το αντίγραφο είναι νεότερο
+copies-other-newer-text = Το { $name } είναι μεταγενέστερη κατάσταση αυτού του έργου: ξεκίνησε από όσα περιέχει αυτό το έργο και άλλαξε στη συνέχεια.
+copies-other-newer-replace-info = Με την αντικατάσταση, το αντίγραφο παίρνει τη θέση αυτού του έργου. Το αρχείο που αντικαθίσταται φυλάσσεται πρώτα μαζί με τα αντίγραφα ασφαλείας σας, στο Έργο ▸ Αντίγραφα ασφαλείας….
+copies-other-newer-replace-info-beside = Με την αντικατάσταση, το αντίγραφο παίρνει τη θέση αυτού του έργου. Το αρχείο που αντικαθίσταται φυλάσσεται πρώτα δίπλα του, στον ίδιο φάκελο, με το «set aside» και την ημερομηνία στο όνομά του.
+copies-mine-newer-title = Αυτό το έργο είναι νεότερο
+copies-mine-newer-text = Το { $name } είναι προγενέστερη κατάσταση αυτού του έργου: αυτό το έργο ξεκίνησε από εκεί και άλλαξε στη συνέχεια. Δεν υπάρχει τίποτα για παραλαβή.
+copies-both-changed-title = Άλλαξαν και τα δύο
+# Το { $date } είναι ημερομηνία και ώρα.
+copies-both-changed-text = Αυτό το έργο και το { $name } ήταν ίδια στις { $date }, και από τότε άλλαξαν και τα δύο.
+copies-both-changed-text-undated = Αυτό το έργο και το { $name } ξεκίνησαν από την ίδια κατάσταση, και από τότε άλλαξαν και τα δύο.
+copies-merge-offer-info = Η συγχώνευση κρατά ό,τι άλλαξε το καθένα και σας ρωτά όπου και τα δύο άλλαξαν το ίδιο πράγμα. Διαβάζετε τι θα κάνει πριν γραφτεί οτιδήποτε, και τα δύο αρχεία φυλάσσονται πρώτα μαζί με τα αντίγραφα ασφαλείας σας, στο Έργο ▸ Αντίγραφα ασφαλείας….
+copies-merge-offer-info-beside = Η συγχώνευση κρατά ό,τι άλλαξε το καθένα και σας ρωτά όπου και τα δύο άλλαξαν το ίδιο πράγμα. Διαβάζετε τι θα κάνει πριν γραφτεί οτιδήποτε, και τα δύο αρχεία φυλάσσονται πρώτα δίπλα στο έργο, στον ίδιο φάκελο.
+copies-no-common-title = Δεν μπορεί να διαπιστωθεί ποιο είναι νεότερο
+copies-no-common-text = Το { $name } είναι αντίγραφο αυτού του έργου, αλλά κανένα από τα δύο αρχεία δεν έχει καταγράψει μια κατάσταση από την οποία πέρασε το άλλο.
+copies-different-title = Άλλο έργο
+copies-different-text = Το { $name } δεν είναι αντίγραφο αυτού του έργου. Είναι άλλο έργο.
+copies-unreadable-title = Το αντίγραφο δεν μπορεί να διαβαστεί
+copies-unreadable-text = Το { $name } δεν μπόρεσε να διαβαστεί ως έργο. Δεν άλλαξε τίποτα.
+copies-newer-version-title = Χρειάζεται νεότερη έκδοση του Skribisto
+copies-newer-version-text = Το { $name } γράφτηκε από νεότερη έκδοση του Skribisto. Ενημερώστε το Skribisto σε αυτόν τον υπολογιστή και μετά παραλάβετε ξανά το αντίγραφο.
+# Εμφανίζεται κάτω από τις «Λεπτομέρειες». Οι ημερομηνίες είναι ημερομηνία και ώρα ή μια παύλα· οι άλλες τιμές είναι αριθμοί.
+copies-details = Αυτό το έργο: αποθήκευση { $mine_date }· κείμενα που άλλαξαν: { $mine_texts }· άλλες αλλαγές: { $mine_items }. Το αντίγραφο: αποθήκευση { $other_date }· κείμενα που άλλαξαν: { $other_texts }· άλλες αλλαγές: { $other_items }.
+copies-button-replace = Αντικατάσταση αυτού του έργου
+copies-button-open-copy = Άνοιγμα του αντιγράφου
+copies-replacing = Αντικατάσταση αυτού του έργου από το αντίγραφο…
+copies-replace-done = Το αντίγραφο είναι πλέον αυτό το έργο. Το αρχείο που αντικατέστησε φυλάσσεται στο { $path }.
+copies-replace-done-unsaved = Το αντίγραφο μπήκε στη θέση του έργου στον δίσκο, αλλά αυτό το παράθυρο περιέχει κάτι άλλο. Το αρχείο που αντικατέστησε φυλάσσεται στο { $path }.
+copies-replace-moved = Δεν αντικαταστάθηκε τίποτα: ένα από τα δύο αρχεία άλλαξε μετά τη σύγκρισή τους. Παραλάβετε ξανά το αντίγραφο.
+copies-replace-moved-kept = Δεν αντικαταστάθηκε τίποτα: το αρχείο του έργου σας άλλαξε ενώ το αντίγραφο έμπαινε στη θέση του. Το αρχείο που υπήρχε πριν φυλάσσεται στο { $path }. Παραλάβετε ξανά το αντίγραφο.
+copies-replace-failed = Η αντικατάσταση του έργου δεν ήταν δυνατή: { $error }
+copies-replace-failed-kept = Η αντικατάσταση του έργου δεν ήταν δυνατή, και το αρχείο του δεν είναι πια αυτό που ήταν. Το αρχείο που υπήρχε πριν φυλάσσεται στο { $path }.
+copies-button-merge = Συγχώνευση…
+copies-merge-analyzing = Ανάγνωση των αλλαγών αυτού του έργου και του { $name }…
+copies-merge-analyze-failed = Η ανάγνωση των δύο μαζί δεν ήταν δυνατή: { $error }
+copies-merge-nothing = Τα δύο δεν διαφέρουν πια με αυτόν τον τρόπο: το ένα περιέχει τώρα ό,τι περιέχει το άλλο. Παραλάβετε ξανά το αντίγραφο.
+copies-merge-title = Συγχώνευση των δύο
+# { $name } is the copy's file name.
+copies-merge-intro = Τι θα έκανε η συγχώνευση του { $name } με αυτό το έργο. Δεν γράφεται τίποτα μέχρι να επιλέξετε Συγχώνευση.
+copies-merge-base-snapshot = Σύγκριση με την κατάσταση που είχαν τα δύο από κοινού: ό,τι άλλαξε μόνο το ένα κρατιέται χωρίς ερώτηση.
+copies-merge-base-text-history = Μόνο ορισμένα κείμενα έχουν καταγεγραμμένη κοινή εκδοχή. Ό,τι άλλο διαφέρει είναι ερώτηση, επειδή τίποτα δεν λέει ποιο από τα δύο το άλλαξε.
+copies-merge-base-none = Κανένα από τα δύο αρχεία δεν έχει καταγράψει τι είχαν τα δύο από κοινού. Κάθε διαφορά είναι ερώτηση και τίποτα δεν αφαιρείται.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = Η σειρά στο «{ $subject }» δεν μπόρεσε να συγχωνευτεί. Κρατιέται η σειρά αυτού του έργου και ό,τι προσθέτει το αντίγραφο μπαίνει μετά τα γειτονικά του.
+copies-merge-notice-reading-changed = Στο «{ $subject }», ορισμένα στοιχεία διαβάζονται τώρα σε βιβλίο, μέρος ή κεφάλαιο όπου δεν ήταν σε κανένα από τα δύο αρχεία. Ελέγξτε πού βρίσκονται.
+copies-merge-notice-move-refused = Το «{ $subject }» δεν μπόρεσε να μετακινηθεί εκεί όπου το έβαλε το ένα από τα δύο. Μένει εκεί όπου το έχει αυτό το έργο.
+copies-merge-notice-out-of-trash = Το «{ $subject }» βγήκε από τον κάδο απορριμμάτων.
+copies-merge-notice-comment-detached = Ένα σχόλιο στο «{ $subject }» δεν βρίσκει πια τις λέξεις του στο κείμενο. Διατηρείται, χωρίς θέση.
+copies-merge-notice-kept-both = Στο «{ $subject }», οι παράγραφοι του αντιγράφου έρχονται μετά από αυτές του έργου.
+copies-merge-notice-day-kept-mine = Και τα δύο μέτρησαν λέξεις στις { $subject }. Κρατιέται η καταμέτρηση αυτού του έργου.
+copies-merge-notice-reference-dropped = Το «{ $subject }» παρέπεμπε σε κάτι που το ένα από τα δύο αφαίρεσε. Δεν παραπέμπει πια εκεί.
+copies-merge-notice-trashed-with = Το «{ $subject }» μπήκε στον κάδο απορριμμάτων μαζί με τον φάκελο όπου βρίσκεται.
+copies-merge-notice-footnote-detached = Μια υποσημείωση του «{ $subject }» δεν έχει πια το σημάδι της στο κείμενο. Διατηρείται, χωρίς θέση.
+copies-merge-notice-footnote-relabelled = Στο «{ $subject }», και τα δύο είχαν μια υποσημείωση με το ίδιο σημάδι. Στη μία από τις δύο δόθηκε νέο σημάδι και διατηρούνται και οι δύο.
+copies-merge-notice-paired-by-title = Τα δύο αρχεία δεν ονομάζουν με τον ίδιο τρόπο τα στοιχεία, γι’ αυτό τα στοιχεία αντιστοιχίστηκαν με βάση το ντοσιέ και τον τίτλο: { $subject }. Ελέγξτε ότι το καθένα είναι αυτό που περιμένετε.
+copies-merge-section-decide = Προς απόφαση
+copies-merge-nothing-to-decide = Δεν υπάρχει τίποτα προς απόφαση: όσα άλλαξαν τα δύο δεν συναντιούνται.
+copies-merge-section-merged = Άλλαξαν και στα δύο, συγχωνεύτηκαν χωρίς ερώτηση ({ $count })
+copies-merge-section-taken = Λήφθηκαν από το αντίγραφο χωρίς ερώτηση ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] Τίποτα δεν άλλαξε μόνο σε αυτό το έργο.
+    [one] 1 αλλαγή που έγινε μόνο σε αυτό το έργο υπάρχει ήδη εδώ και μένει.
+   *[other] { $count } αλλαγές που έγιναν μόνο σε αυτό το έργο υπάρχουν ήδη εδώ και μένουν.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = Κείμενο
+copies-merge-kind-item = Στοιχείο
+copies-merge-kind-binder = Ντοσιέ
+copies-merge-unnamed-binder = Ντοσιέ { $place }
+copies-merge-kind-tag = Ετικέτα
+copies-merge-kind-status = Κατάσταση
+copies-merge-kind-template = Πρότυπο
+copies-merge-kind-word = Λέξη λεξικού
+copies-merge-kind-rule = Κανόνας αντικατάστασης
+copies-merge-kind-asset = Εικόνα
+copies-merge-kind-resource = Πόρος
+copies-merge-kind-pace = Πρόγραμμα γραφής
+copies-merge-kind-settings = Ρυθμίσεις έργου
+copies-merge-kind-note = Σχόλιο ή υποσημείωση
+copies-merge-kind-file = Αρχείο έργου
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = Και τα δύο άλλαξαν αυτό το κείμενο, και οι αλλαγές συναντιούνται.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = Το «{ $what }» πήρε δύο τιμές.
+copies-merge-field-title = Τίτλος
+copies-merge-field-subtitle = Υπότιτλος
+copies-merge-field-name = Όνομα
+copies-merge-field-label = Λεζάντα
+copies-merge-field-color = Χρώμα
+copies-merge-field-description = Περιγραφή
+copies-merge-field-body = Κείμενο
+copies-merge-field-author = Συγγραφέας
+copies-merge-field-status = Κατάσταση
+copies-merge-field-cover = Εξώφυλλο
+copies-merge-field-favorite = Αγαπημένο
+copies-merge-field-exportable = Συμπερίληψη στις εξαγωγές
+copies-merge-field-numbering = Αρίθμηση κεφαλαίων
+copies-merge-field-goal = Στόχος
+copies-merge-field-category = Κατηγορία
+copies-merge-field-resolved = Επιλυμένο
+copies-merge-field-type = Τύπος
+copies-merge-field-schedule = Ημέρες και ημερομηνίες γραφής
+copies-merge-field-typing-aids = Βοηθήματα πληκτρολόγησης
+copies-merge-field-replacement = Κανόνας αντικατάστασης
+copies-merge-field-word = Λέξη
+copies-merge-field-picture-description = Περιγραφή της εικόνας
+copies-merge-field-location = Θέση
+copies-merge-field-tag-options = Επιλογές της ετικέτας
+copies-merge-field-export-style = Στιλ στις εξαγωγές
+copies-merge-field-order = Σειρά
+copies-merge-field-in-use = Σε χρήση ή στον κάδο
+copies-merge-field-target-date = Ημερομηνία στόχου
+copies-merge-field-target-count = Αριθμός προς επίτευξη
+copies-merge-field-picture-file = Αρχείο εικόνας
+copies-merge-field-language = Γλώσσα
+copies-merge-field-other = Άλλη ρύθμιση
+copies-merge-conflict-removed-mine = Αφαιρέθηκε σε αυτό το έργο, άλλαξε στο αντίγραφο.
+copies-merge-conflict-removed-other = Άλλαξε σε αυτό το έργο, αφαιρέθηκε στο αντίγραφο.
+copies-merge-conflict-trashed-mine = Μπήκε στον κάδο απορριμμάτων σε αυτό το έργο, άλλαξε στο αντίγραφο.
+copies-merge-conflict-trashed-other = Άλλαξε σε αυτό το έργο, μπήκε στον κάδο απορριμμάτων στο αντίγραφο.
+copies-merge-conflict-moved = Μετακινήθηκε σε δύο θέσεις.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = Και τα δύο άλλαξαν το αρχείο { $what }.
+copies-merge-value-mine = Αυτό το έργο: { $value }
+copies-merge-value-other = Το αντίγραφο: { $value }
+copies-merge-value-base = Πριν: { $value }
+copies-merge-value-empty = (τίποτα)
+copies-merge-value-yes = ναι
+copies-merge-value-no = όχι
+copies-merge-value-in-use = σε χρήση
+copies-merge-value-in-trash = στον κάδο
+copies-merge-value-role-item = Στοιχείο
+copies-merge-value-no-day = καμία ημέρα
+copies-merge-value-resource-stored = ένα αρχείο που φυλάσσεται στο έργο
+copies-merge-value-resource-linked = ένα συνδεδεμένο αρχείο
+copies-merge-value-resource-web = ένας σύνδεσμος ιστού
+copies-merge-value-comment-range = σε λίγες λέξεις
+copies-merge-value-comment-paragraph = σε μια παράγραφο
+copies-merge-value-comment-document = σε όλο το κείμενο
+copies-merge-value-milestone-item = οι λέξεις αυτού του στοιχείου
+copies-merge-value-milestone-book = οι λέξεις όλου του βιβλίου ως εκεί
+copies-merge-value-app-settings = οι ρυθμίσεις της εφαρμογής
+copies-merge-value-own-settings = δικές του ρυθμίσεις
+copies-merge-answer-mine = Του έργου
+copies-merge-answer-other = Του αντιγράφου
+copies-merge-answer-both = Και τα δύο
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = Ποιο να κρατηθεί. { $row }. { $question }
+copies-merge-open-text = Σύγκριση των κειμένων…
+copies-merge-open-text-named = Σύγκριση των κειμένων: { $row }
+copies-merge-keep-both-all = Κράτηση και των δύο για όλα
+copies-merge-keep-both-all-tooltip = Απαντά Και τα δύο παντού όπου δεν έχει επιλεγεί ακόμα τίποτα και μπορούν να κρατηθούν και τα δύο.
+copies-merge-remaining = { $count ->
+    [0] Όλα έχουν αποφασιστεί.
+    [one] Χρειάζεται ακόμα 1 απάντηση.
+   *[other] Χρειάζονται ακόμα { $count } απαντήσεις.
+}
+copies-merge-apply = Συγχώνευση
+copies-merge-cancel = Άκυρο
+copies-merge-text-mine = Αυτό το έργο
+copies-merge-text-other = Το αντίγραφο
+copies-merge-text-base = Πριν το αλλάξουν και τα δύο
+copies-merge-text-no-base = Δεν υπάρχει καταγεγραμμένη κοινή εκδοχή
+copies-merge-text-result = Τι θα κρατηθεί
+copies-merge-text-result-unanswered = Επιλέξτε μια απάντηση για να δείτε τι θα κρατηθεί
+copies-merge-text-both-hint = Το Και τα δύο κρατά τις παραγράφους αυτού του έργου και βάζει μετά από αυτές τις παραγράφους του αντιγράφου, χωρίς σήμανση.
+copies-merge-text-loading = Ανάγνωση των δύο κειμένων…
+copies-merge-text-missing = Αυτό το κείμενο δεν μπόρεσε να διαβαστεί από τα δύο αρχεία.
+copies-merge-text-close = Κλείσιμο
+copies-merging = Συγχώνευση των δύο…
+copies-merge-done = Τα δύο συγχωνεύτηκαν
+copies-merge-done-unsaved = Τα δύο συγχωνεύτηκαν στον δίσκο, αλλά αυτό το παράθυρο περιέχει κάτι άλλο
+copies-merge-kept-in-backups = Οι δύο προηγούμενες εκδοχές φυλάσσονται μαζί με τα αντίγραφα ασφαλείας σας, στο Έργο ▸ Αντίγραφα ασφαλείας….
+copies-merge-kept-at = Οι δύο προηγούμενες εκδοχές φυλάσσονται στο { $mine } και στο { $other }.
+copies-merge-comments-moved = { $count ->
+    [one] 1 σχόλιο μετακινήθηκε μαζί με το κείμενό του.
+   *[other] { $count } σχόλια μετακινήθηκαν μαζί με το κείμενό τους.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] 1 σχόλιο έχασε τη θέση του στο κείμενο και διατηρείται χωρίς θέση.
+   *[other] { $count } σχόλια έχασαν τη θέση τους στο κείμενο και διατηρούνται χωρίς θέση.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = Διαβάστε ξανά { $titles }: οι παράγραφοι του αντιγράφου μπήκαν μετά τις δικές σας, χωρίς σήμανση.
+copies-merge-put-back = Επαναφορά του δικού μου…
+copies-merge-put-back-tooltip = Ανοίγει την προηγούμενη εκδοχή σας. Επιλέξτε εκεί Επαναφορά για να γίνει ξανά το έργο.
+copies-merge-plan-changed = Δεν γράφτηκε τίποτα: ένα από τα δύο αρχεία άλλαξε ενώ αποφασίζατε.
+copies-merge-look-again = Δείτε ξανά
+copies-merge-unanswered = Δεν γράφτηκε τίποτα: μια ερώτηση έμεινε χωρίς απάντηση.
+copies-merge-mine-changed = Δεν συγχωνεύτηκε τίποτα: το αρχείο του έργου σας άλλαξε στο μεταξύ. Παραλάβετε ξανά το αντίγραφο.
+copies-merge-mine-changed-kept = Δεν συγχωνεύτηκε τίποτα: το αρχείο του έργου σας άλλαξε στο μεταξύ. Το αρχείο που υπήρχε πριν φυλάσσεται στο { $path }. Παραλάβετε ξανά το αντίγραφο.
+copies-merge-other-unreadable = Δεν γράφτηκε τίποτα: το { $name } δεν μπορεί πια να διαβαστεί ως έργο.
+copies-merge-other-newer-version = Δεν γράφτηκε τίποτα: το { $name } γράφτηκε από νεότερη έκδοση του Skribisto. Ενημερώστε το Skribisto σε αυτόν τον υπολογιστή και μετά παραλάβετε ξανά το αντίγραφο.
+copies-merge-different-project = Δεν γράφτηκε τίποτα: το { $name } δεν είναι αντίγραφο αυτού του έργου.
+copies-merge-target-missing = Δεν γράφτηκε τίποτα: το αρχείο του έργου δεν βρίσκεται πια εκεί που ήταν.
+copies-merge-failed = Η συγχώνευση των δύο δεν ήταν δυνατή: { $error }
+copies-merge-failed-kept = Η συγχώνευση των δύο δεν ήταν δυνατή, και το αρχείο του έργου δεν είναι πια αυτό που ήταν. Το αρχείο που υπήρχε πριν φυλάσσεται στο { $path }.
+copies-folder-busy = Δεν έγινε τίποτα: ο φάκελος του έργου { $path } αντικαθίσταται αυτή τη στιγμή από άλλο παράθυρο ή πρόγραμμα. Δοκιμάστε ξανά σε λίγο.
+copies-folder-in-doubt = Δεν έγινε τίποτα: μια προηγούμενη αντικατάσταση του φακέλου του έργου διακόπηκε και το Skribisto δεν μπορεί να ξέρει πώς να την ολοκληρώσει με ασφάλεια. Δείτε τους φακέλους δίπλα στο έργο πριν δοκιμάσετε ξανά. Η σημείωση που έμεινε είναι { $path }.
+copies-folder-cannot-swap = Δεν έγινε τίποτα: ο φάκελος του έργου { $path } δεν μπορεί να αντικατασταθεί ολόκληρος εκεί που βρίσκεται. Επιλέξτε για τη φύλαξη της προηγούμενης έκδοσης ένα μέρος έξω από τον φάκελο του έργου.
+copies-folder-copy-inside = Δεν έγινε τίποτα: το αντίγραφο { $path } βρίσκεται μέσα στον φάκελο του έργου, που αντικαθίσταται ολόκληρος. Μετακινήστε πρώτα το αντίγραφο έξω από τον φάκελο.
+copies-folder-keep-failed = Δεν έγινε τίποτα: το αντίγραφο { $path } δεν μπόρεσε να φυλαχτεί ολόκληρο μαζί με τις εκδόσεις που μπήκαν στην άκρη, επειδή ένα αρχείο του δεν διαβάστηκε ή δεν αντιγράφηκε, ή ο δίσκος είναι γεμάτος. Δεν αντικαταστάθηκε τίποτα.
+copies-folder-not-here = Δεν έγινε τίποτα: το έργο { $path } δεν βρίσκεται ακόμη σε αυτόν τον υπολογιστή· η υπηρεσία που το συγχρονίζει το κρατά προς το παρόν αλλού. Αφήστε την να φέρει το έργο σε αυτόν τον υπολογιστή και δοκιμάστε ξανά.
+copies-project-unreadable = Δεν έγινε τίποτα: το έργο { $path } δεν μπορεί να διαβαστεί.
+copies-set-aside-failed = Δεν έγινε τίποτα: το αρχείο αυτού του έργου δεν μπόρεσε πρώτα να φυλαχτεί στο { $path }.
+copies-not-written = Δεν άλλαξε τίποτα: η νέα έκδοση του έργου δεν μπόρεσε να γραφτεί στο { $path }.
+copies-cancelled-after-recovery = Ακυρώθηκε. Πριν σταματήσει, μια προηγούμενη αντικατάσταση του { $path } που είχε διακοπεί ολοκληρώθηκε ή αναιρέθηκε, και έτσι μένει: ανοίξτε το έργο για να δείτε ποια έκδοση περιέχει τώρα.
+copies-cancelled-after-recovery-kept-at = Ακυρώθηκε. Πριν σταματήσει, μια προηγούμενη αντικατάσταση αυτού του έργου που είχε διακοπεί ολοκληρώθηκε ή αναιρέθηκε, και έτσι μένει. Το αντίγραφο που φέρατε δεν είναι πια εκεί που ήταν· φυλάσσεται στο { $path }.
+copies-share-not-written = Δεν γράφτηκε κανένα αντίγραφο στο { $path }.
+copies-request-refused = Δεν έγινε τίποτα: το Skribisto δεν μπόρεσε να εκτελέσει αυτό το αίτημα όπως δόθηκε. Δοκιμάστε ξανά· αν συμβεί πάλι, αναφέρετέ το.
+# Ερώτηση που γίνεται όταν το αρχείο που ανοίγει περιέχει ένα έργο που ο συγγραφέας έχει ήδη.
+copies-offer-title = Έχετε ήδη αυτό το έργο
+copies-offer-here-text = Το { $name } είναι αντίγραφο του έργου που είναι ανοιχτό σε αυτό το παράθυρο.
+copies-offer-here-info = Αν ανοίξει όπως είναι, γίνεται δεύτερο έργο δίπλα σε αυτό. Αν γίνει πρώτα σύγκριση, θα μάθετε ποιο από τα δύο είναι νεότερο.
+copies-offer-elsewhere-text = Το { $name } είναι αντίγραφο του «{ $title }», που φυλάσσεται στο { $path }.
+copies-offer-elsewhere-info = Αν ανοίξει όπως είναι, γίνεται δεύτερο έργο δίπλα σε εκείνο. Για να συγκρίνετε τα δύο, ανοίξτε το έργο σας και μετά επιλέξτε Έργο ▸ Παραλαβή αντιγράφου….
+copies-offer-compare = Σύγκριση
+copies-offer-open-mine = Άνοιγμα του έργου μου

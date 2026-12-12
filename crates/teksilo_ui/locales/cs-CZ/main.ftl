@@ -24,6 +24,8 @@ menu-export-none = Otevřete dokument, který chcete exportovat
 menu-save = &Uložit
 menu-save-as-file = Uložit jako jeden &soubor…
 menu-save-as-folder = Uložit jako slož&ku…
+menu-share-copy = Uložit kopii pro &jiné zařízení…
+menu-bring-in-copy = Načíst kopii z&pět…
 menu-backup = Zálo&hovat nyní
 menu-close-work = &Zavřít projekt
 menu-welcome = Úvo&dní obrazovka…
@@ -5059,6 +5061,9 @@ disk-changed-keep-mine = Ponechat moji verzi
 disk-changed-save-copy = Uložit moji jako kopii…
 disk-changed-set-aside = Verze, která byla na disku, je uchována v { $path }
 disk-changed-set-aside-failed = Verzi na disku se nepodařilo odložit stranou, takže nebylo nic nahrazeno: { $error }
+disk-changed-no-aside-folder = Verzi na disku se nepodařilo odložit: tento počítač nedává Skribistu žádnou složku, kam ji uložit. Nic nebylo nahrazeno.
+disk-changed-already-answered = Na oznámení už bylo odpovězeno. Nic dalšího se neudělalo.
+disk-changed-disk-unreadable = Verzi na disku se nepodařilo přečíst, a proto ji nešlo odložit. Nic nebylo nahrazeno.
 disk-missing-title = Soubor tohoto díla už není tam, kde byl
 disk-missing-description = Možná byl přesunut nebo přejmenován, zde nebo na jiném počítači. Ukládání je pozastaveno, dokud neurčíte, kam má vaše verze přijít.
 disk-missing-save-here = Uložit jej sem znovu
@@ -5072,6 +5077,8 @@ disk-history-title = Historii verzí tohoto díla nelze přečíst
 disk-history-description = Ukládání je pozastaveno, protože uložením teď by se dílo přepsalo bez jeho dřívějších verzí. Zkuste to znovu, nebo uložte bez nich: co nelze přečíst, se nejdřív uchová vedle vašich záloh.
 disk-history-save-without = Uložit bez historie
 disk-history-set-aside = Nečitelná historie je uchována v { $path }
+disk-history-no-aside-folder = Nečitelnou historii se nepodařilo odložit: tento počítač nedává Skribistu žádnou složku, kam ji uložit. Nic nebylo uloženo.
+disk-history-set-aside-failed = Nečitelnou historii se nepodařilo odložit, a tak nebylo nic uloženo: { $error }
 save-as-target-changed = Nic se neuložilo: soubor { $path } se změnil poté, co jste jej vybrali. Použijte znovu „Uložit jako“.
 save-as-folder-holds-files = Nic se neuložilo: složka { $path } už obsahuje soubory. Dílo ve složce se ukládá do nové nebo prázdné složky.
 backups-row-set-aside = Odložená verze · { $detail }
@@ -5086,6 +5093,8 @@ backup-banner-description-kept = Příkazem Uložit jako ji zachováte jako samo
 backup-restore-target-changed = Nic nebylo obnoveno: dílo se na disku změnilo během přípravy obnovy. Otevřete je znovu a uvidíte, co na disku je.
 disk-changed-use-disk = Použít verzi na disku
 disk-changed-compare = Otevřít druhou verzi
+disk-changed-bring-together = Sloučit obě verze…
+disk-changed-bring-together-hint = Vaše verze zůstane dílem a verze, která byla na disku, se uloží mezi vaše zálohy. Potom se ukáže, co každá z nich změnila. Nic se nesloučí, dokud nesouhlasíte.
 disk-rescue-failed-description = Vaše změny se nepodařilo zabezpečit v { $folder }, jsou tedy jen v tomto okně. Uložte je teď jako kopii.
 disk-reopen-other-windows = Toto dílo je otevřeno v dalších oknech. Zavřete je a zvolte znovu.
 disk-reopen-flush-failed = Část textu se nepodařilo předat, takže nebylo nic zavřeno. Vaše verze zůstává otevřená zde.
@@ -5138,10 +5147,16 @@ sync-sibling-title = Synchronizační služba ponechala další verzi tohoto dí
 sync-sibling-description = Dílo uložily dva počítače a obě verze byly ponechány. Otevřete tu druhou, abyste si ji přečetli vedle této, nebo ji přesuňte do záloh.
 sync-sibling-description-own = Dílo uložily dva počítače a obě verze byly ponechány. Tato obsahuje to, co bylo uloženo na tomto počítači. Otevřete ji, abyste si ji přečetli vedle díla, nebo ji přesuňte do záloh.
 sync-sibling-open = Otevřít ji
+sync-sibling-bring-together = Sloučit ji s tímto dílem…
+sync-sibling-bring-together-hint = Uloží toto dílo a potom ukáže, co každá verze změnila. Nic se nesloučí, dokud nesouhlasíte, a druhá verze zůstane tam, kde je.
 sync-sibling-move = Přesunout ji do mých záloh
 sync-sibling-leave = Ponechat ji
 sync-sibling-moved = Druhá verze je nyní ve vašich zálohách: { $path }
 sync-sibling-failed = Druhou verzi se nepodařilo zkopírovat, proto zůstala tam, kde je: { $error }
+sync-sibling-no-aside-folder = Druhou verzi se nepodařilo zkopírovat: tento počítač nedává Skribistu žádnou složku, kam ji uložit. Zůstala, kde je.
+sync-sibling-copy-differs = Kopie v { $path } neobsahuje druhou verzi, a tak druhá verze zůstala, kde je.
+sync-sibling-no-free-name = Druhou verzi se nepodařilo přesunout: vedle ní se nenašel žádný volný název. Zůstala, kde je.
+sync-sibling-changed-while-moving = Druhá verze se během přesunu změnila. Zůstala v { $path }.
 sync-renamed-title = Toto dílo bylo možná přejmenováno na „{ $name }“
 sync-renamed-description = Ve stejné složce je soubor se stejným dílem.
 sync-renamed-open = Otevřít ten soubor
@@ -5160,3 +5175,252 @@ settings-sync-hint = Ať zvolíte cokoli, uložení nikdy nenahradí dílo, kter
 settings-sync-trusted = Složky, které se nikdy nekontrolují
 settings-sync-trusted-hint = Díla uložená jako složky, která jste se rozhodli otevírat pro zápis v jakémkoli stavu.
 settings-sync-trusted-clear = Kontrolovat je znovu
+
+## Projekt ▸ Uložit kopii pro jiné zařízení… a Projekt ▸ Načíst kopii zpět…
+## „Kopie“ je soubor projektu odnesený na jiný počítač a přinesený zpět. „Tento projekt“ je
+## projekt otevřený v okně.
+dialog-share-copy-title = Uložit kopii pro jiné zařízení
+dialog-bring-in-copy-title = Načíst kopii zpět
+# Výchozí název souboru kopie. { $name } je název souboru projektu bez přípony.
+copies-share-default-name = { $name } (kopie)
+copies-share-writing = Zapisuje se kopie do { $target }…
+copies-share-done = Kopie uložena do { $target }. Váš projekt zůstává tam, kde je.
+copies-share-onto-project = Kopii nelze zapsat přes projekt, jehož je kopií. Zvolte jiný název nebo jinou složku.
+copies-share-onto-folder = Nic se nezapsalo: { $path } je projekt uložený jako složka. Zvolte jiný název.
+copies-share-not-saved = Nejprve tento projekt uložte: kopie je kopií uloženého projektu.
+copies-share-source-not-saved = Žádná kopie se nezapsala: tento projekt se nejdřív nepodařilo uložit. Uložte jej a pak kopii uložte znovu.
+copies-flush-failed = Právě upravovaný text se nepodařilo přečíst. Nic se neprovedlo.
+copies-save-first = Nejprve tento projekt uložte: kopie se porovnává s tím, co je na disku.
+copies-answer-disk-first = Nic se neporovnalo: ukládání je zastaveno. Nejprve odpovězte na upozornění k verzi na disku.
+copies-kept-not-saved = Verze, která byla na disku, je uložena v { $path }, ale tento projekt se nepodařilo uložit, a tak se nic neporovnalo.
+copies-folder-not-whole = Nic se nezapsalo: projekt je uložen jako složka a ne celá tato složka je na tomto počítači v podobě, v jaké byla naposledy uložena. Uložení z jiného počítače může ještě přicházet. Až dorazí, otevřete projekt znovu a pak kopii přijměte znovu.
+copies-same-file = Toto je soubor projektu, který je zde otevřen. Vyberte kopii, kterou jste přinesli zpět.
+copies-comparing = Porovnává se s { $name }…
+copies-compare-failed = Porovnání se nezdařilo: { $error }
+copies-identical-title = Není co načíst
+copies-identical-text = { $name } a tento projekt obsahují totéž.
+copies-other-newer-title = Kopie je novější
+copies-other-newer-text = { $name } je pozdější stav tohoto projektu: kopie vyšla z toho, co obsahuje tento projekt, a poté byla změněna.
+copies-other-newer-replace-info = Nahrazením se kopie dostane na místo tohoto projektu. Nahrazovaný soubor se nejdřív uchová mezi vašimi zálohami, v nabídce Projekt ▸ Zálohy….
+copies-other-newer-replace-info-beside = Nahrazením se kopie dostane na místo tohoto projektu. Nahrazovaný soubor se nejdřív uchová vedle něj, ve stejné složce, a v názvu má „set aside“ a datum.
+copies-mine-newer-title = Tento projekt je novější
+copies-mine-newer-text = { $name } je dřívější stav tohoto projektu: tento projekt z něj vyšel a poté byl změněn. Není co načíst.
+copies-both-changed-title = Změnilo se obojí
+# { $date } je datum a čas.
+copies-both-changed-text = Tento projekt a { $name } byly stejné k { $date } a od té doby se změnilo obojí.
+copies-both-changed-text-undated = Tento projekt a { $name } vyšly ze stejného stavu a od té doby se změnilo obojí.
+copies-merge-offer-info = Sloučení zachová, co každý z nich změnil, a zeptá se vás tam, kde oba změnily totéž. Dřív než se cokoli zapíše, si přečtete, co by se stalo, a oba soubory se nejdřív uchovají mezi vašimi zálohami, v nabídce Projekt ▸ Zálohy….
+copies-merge-offer-info-beside = Sloučení zachová, co každý z nich změnil, a zeptá se vás tam, kde oba změnily totéž. Dřív než se cokoli zapíše, si přečtete, co by se stalo, a oba soubory se nejdřív uchovají vedle projektu, ve stejné složce.
+copies-no-common-title = Nelze určit, co je novější
+copies-no-common-text = { $name } je kopie tohoto projektu, ale ani jeden soubor nemá zaznamenán stav, kterým prošel ten druhý.
+copies-different-title = Jiný projekt
+copies-different-text = { $name } není kopie tohoto projektu. Je to jiný projekt.
+copies-unreadable-title = Kopii nelze přečíst
+copies-unreadable-text = { $name } se nepodařilo přečíst jako projekt. Nic se nezměnilo.
+copies-newer-version-title = Je potřeba novější verze Skribisto
+copies-newer-version-text = { $name } zapsala novější verze Skribisto. Aktualizujte Skribisto na tomto počítači a pak kopii načtěte znovu.
+# Zobrazuje se pod „Podrobnosti“. Data jsou datum a čas, nebo pomlčka; ostatní hodnoty jsou čísla.
+copies-details = Tento projekt: uloženo { $mine_date }; změněné texty: { $mine_texts }; další změny: { $mine_items }. Kopie: uloženo { $other_date }; změněné texty: { $other_texts }; další změny: { $other_items }.
+copies-button-replace = Nahradit tento projekt
+copies-button-open-copy = Otevřít kopii
+copies-replacing = Tento projekt se nahrazuje kopií…
+copies-replace-done = Kopie je nyní tímto projektem. Nahrazený soubor je uchován v { $path }.
+copies-replace-done-unsaved = Kopie na disku zaujala místo projektu, ale toto okno obsahuje něco jiného. Nahrazený soubor je uchován v { $path }.
+copies-replace-moved = Nic se nenahradilo: jeden z obou souborů se po porovnání změnil. Načtěte kopii znovu.
+copies-replace-moved-kept = Nic se nenahradilo: soubor vašeho projektu se změnil, zatímco se kopie dávala na jeho místo. Soubor, který tam byl předtím, je uchován v { $path }. Načtěte kopii znovu.
+copies-replace-failed = Projekt se nepodařilo nahradit: { $error }
+copies-replace-failed-kept = Projekt se nepodařilo nahradit a jeho soubor už není ten, který tam byl. Soubor, který tam byl předtím, je uchován v { $path }.
+copies-button-merge = Sloučit je…
+copies-merge-analyzing = Zjišťuje se, co změnil tento projekt a co { $name }…
+copies-merge-analyze-failed = Oba se nepodařilo přečíst společně: { $error }
+copies-merge-nothing = Oba se už tak neliší: jeden z nich teď obsahuje všechno, co druhý. Načtěte kopii znovu.
+copies-merge-title = Sloučení obou
+# { $name } is the copy's file name.
+copies-merge-intro = Co by udělalo sloučení souboru { $name } s tímto projektem. Nic se nezapíše, dokud nezvolíte Sloučit.
+copies-merge-base-snapshot = Porovnáno se stavem, který měly oba společný: co změnil jen jeden z nich, se zachová bez otázky.
+copies-merge-base-text-history = Jen některé texty mají zaznamenanou společnou verzi. Všechno ostatní, co se liší, je otázka, protože nic neříká, který z obou to změnil.
+copies-merge-base-none = Žádný soubor nemá zaznamenáno, co měly oba společné. Každý rozdíl je otázka a nic se neodstraní.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = Pořadí v „{ $subject }“ se nepodařilo sloučit. Ponechává se pořadí z tohoto projektu a co kopie přidává, přijde za jeho sousedy.
+copies-merge-notice-reading-changed = V „{ $subject }“ se některé položky nyní čtou v knize, části nebo kapitole, ve které je neměl žádný ze souborů. Zkontrolujte, kde jsou.
+copies-merge-notice-move-refused = „{ $subject }“ se nepodařilo přesunout tam, kam to dal jeden z obou. Zůstává tam, kde to má tento projekt.
+copies-merge-notice-out-of-trash = „{ $subject }“ bylo vyjmuto z koše.
+copies-merge-notice-comment-detached = Komentář k „{ $subject }“ už v textu nenachází svá slova. Zachovává se bez místa.
+copies-merge-notice-kept-both = V „{ $subject }“ odstavce z kopie následují za odstavci tohoto projektu.
+copies-merge-notice-day-kept-mine = Oba počítaly slova dne { $subject }. Ponechává se počet z tohoto projektu.
+copies-merge-notice-reference-dropped = „{ $subject }“ odkazovalo na něco, co jeden z obou odstranil. Už tam neodkazuje.
+copies-merge-notice-trashed-with = „{ $subject }“ se dostalo do koše spolu se složkou, ve které je.
+copies-merge-notice-footnote-detached = Poznámka pod čarou u „{ $subject }“ už nemá v textu svou značku. Zachovává se bez místa.
+copies-merge-notice-footnote-relabelled = V „{ $subject }“ měli oba poznámku pod čarou pod stejnou značkou. Jedna z nich dostala novou značku a obě se zachovávají.
+copies-merge-notice-paired-by-title = Oba soubory nepojmenovávají položky stejně, proto byly položky spárovány podle pořadače a názvu: { $subject }. Zkontrolujte, že každá je ta, kterou očekáváte.
+copies-merge-section-decide = K rozhodnutí
+copies-merge-nothing-to-decide = Není co rozhodovat: co oba změnily, se nepotkává.
+copies-merge-section-merged = Změněno v obou, sloučeno bez otázky ({ $count })
+copies-merge-section-taken = Převzato z kopie bez otázky ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] V samotném tomto projektu se nic nezměnilo.
+    [one] 1 změna provedená jen v tomto projektu už tu je a zůstává.
+    [few] { $count } změny provedené jen v tomto projektu už tu jsou a zůstávají.
+    [many] { $count } změny provedené jen v tomto projektu už tu jsou a zůstávají.
+   *[other] { $count } změn provedených jen v tomto projektu už tu je a zůstává.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = Text
+copies-merge-kind-item = Položka
+copies-merge-kind-binder = Pořadač
+copies-merge-unnamed-binder = Pořadač { $place }
+copies-merge-kind-tag = Štítek
+copies-merge-kind-status = Stav
+copies-merge-kind-template = Šablona
+copies-merge-kind-word = Slovo ve slovníku
+copies-merge-kind-rule = Pravidlo nahrazení
+copies-merge-kind-asset = Obrázek
+copies-merge-kind-resource = Zdroj
+copies-merge-kind-pace = Plán psaní
+copies-merge-kind-settings = Nastavení projektu
+copies-merge-kind-note = Komentář nebo poznámka pod čarou
+copies-merge-kind-file = Soubor projektu
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = Oba změnily tento text a změny se potkávají.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = „{ $what }“ dostalo dvě hodnoty.
+copies-merge-field-title = Název
+copies-merge-field-subtitle = Podtitul
+copies-merge-field-name = Jméno
+copies-merge-field-label = Popisek
+copies-merge-field-color = Barva
+copies-merge-field-description = Popis
+copies-merge-field-body = Text
+copies-merge-field-author = Autor
+copies-merge-field-status = Stav
+copies-merge-field-cover = Obálka
+copies-merge-field-favorite = Oblíbené
+copies-merge-field-exportable = Zahrnuto do exportu
+copies-merge-field-numbering = Číslování kapitol
+copies-merge-field-goal = Cíl
+copies-merge-field-category = Kategorie
+copies-merge-field-resolved = Vyřešeno
+copies-merge-field-type = Typ
+copies-merge-field-schedule = Dny a data psaní
+copies-merge-field-typing-aids = Pomůcky při psaní
+copies-merge-field-replacement = Pravidlo nahrazení
+copies-merge-field-word = Slovo
+copies-merge-field-picture-description = Popis obrázku
+copies-merge-field-location = Umístění
+copies-merge-field-tag-options = Možnosti štítku
+copies-merge-field-export-style = Styl v exportu
+copies-merge-field-order = Pořadí
+copies-merge-field-in-use = Používá se, nebo je v koši
+copies-merge-field-target-date = Cílové datum
+copies-merge-field-target-count = Počet k dosažení
+copies-merge-field-picture-file = Soubor obrázku
+copies-merge-field-language = Jazyk
+copies-merge-field-other = Jiné nastavení
+copies-merge-conflict-removed-mine = Odstraněno v tomto projektu, změněno v kopii.
+copies-merge-conflict-removed-other = Změněno v tomto projektu, odstraněno v kopii.
+copies-merge-conflict-trashed-mine = Přesunuto do koše v tomto projektu, změněno v kopii.
+copies-merge-conflict-trashed-other = Změněno v tomto projektu, přesunuto do koše v kopii.
+copies-merge-conflict-moved = Přesunuto na dvě místa.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = Oba změnily soubor { $what }.
+copies-merge-value-mine = Tento projekt: { $value }
+copies-merge-value-other = Kopie: { $value }
+copies-merge-value-base = Dříve: { $value }
+copies-merge-value-empty = (nic)
+copies-merge-value-yes = ano
+copies-merge-value-no = ne
+copies-merge-value-in-use = používá se
+copies-merge-value-in-trash = v koši
+copies-merge-value-role-item = Položka
+copies-merge-value-no-day = žádný den
+copies-merge-value-resource-stored = soubor uložený v projektu
+copies-merge-value-resource-linked = propojený soubor
+copies-merge-value-resource-web = webový odkaz
+copies-merge-value-comment-range = u několika slov
+copies-merge-value-comment-paragraph = u odstavce
+copies-merge-value-comment-document = u celého textu
+copies-merge-value-milestone-item = slova této položky
+copies-merge-value-milestone-book = slova celé knihy až do té doby
+copies-merge-value-app-settings = nastavení aplikace
+copies-merge-value-own-settings = vlastní nastavení
+copies-merge-answer-mine = Z tohoto projektu
+copies-merge-answer-other = Z kopie
+copies-merge-answer-both = Obojí
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = Co zachovat. { $row }. { $question }
+copies-merge-open-text = Porovnat texty…
+copies-merge-open-text-named = Porovnat texty: { $row }
+copies-merge-keep-both-all = Zachovat obojí pro všechny
+copies-merge-keep-both-all-tooltip = Odpoví Obojí všude, kde ještě nic není zvoleno a lze zachovat obojí.
+copies-merge-remaining = { $count ->
+    [0] Vše je rozhodnuto.
+    [one] Ještě je potřeba 1 odpověď.
+    [few] Ještě jsou potřeba { $count } odpovědi.
+    [many] Ještě je potřeba { $count } odpovědi.
+   *[other] Ještě je potřeba { $count } odpovědí.
+}
+copies-merge-apply = Sloučit
+copies-merge-cancel = Zrušit
+copies-merge-text-mine = Tento projekt
+copies-merge-text-other = Kopie
+copies-merge-text-base = Než to oba změnily
+copies-merge-text-no-base = Žádná zaznamenaná společná verze
+copies-merge-text-result = Co se zachová
+copies-merge-text-result-unanswered = Zvolte odpověď, abyste viděli, co se zachová
+copies-merge-text-both-hint = Obojí zachová odstavce tohoto projektu a odstavce z kopie přidá za ně, bez označení.
+copies-merge-text-loading = Čtou se oba texty…
+copies-merge-text-missing = Tento text se z obou souborů nepodařilo přečíst.
+copies-merge-text-close = Zavřít
+copies-merging = Slučují se oba…
+copies-merge-done = Oba jsou sloučeny
+copies-merge-done-unsaved = Oba byly sloučeny na disku, ale toto okno obsahuje něco jiného
+copies-merge-kept-in-backups = Obě dřívější verze jsou uchovány mezi vašimi zálohami, v nabídce Projekt ▸ Zálohy….
+copies-merge-kept-at = Obě dřívější verze jsou uchovány v { $mine } a { $other }.
+copies-merge-comments-moved = { $count ->
+    [one] 1 komentář byl přesunut spolu s textem.
+    [few] { $count } komentáře byly přesunuty spolu s textem.
+    [many] { $count } komentáře bylo přesunuto spolu s textem.
+   *[other] { $count } komentářů bylo přesunuto spolu s textem.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] 1 komentář ztratil své místo v textu a zachovává se bez něj.
+    [few] { $count } komentáře ztratily své místo v textu a zachovávají se bez něj.
+    [many] { $count } komentáře ztratilo své místo v textu a zachovává se bez něj.
+   *[other] { $count } komentářů ztratilo své místo v textu a zachovává se bez něj.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = Přečtěte znovu { $titles }: odstavce z kopie byly přidány za vaše, bez označení.
+copies-merge-put-back = Vrátit můj…
+copies-merge-put-back-tooltip = Otevře vaši dřívější verzi. Zvolte tam Obnovit, aby se vrátila jako projekt.
+copies-merge-plan-changed = Nic se nezapsalo: jeden z obou souborů se změnil, zatímco jste rozhodovali.
+copies-merge-look-again = Podívat se znovu
+copies-merge-unanswered = Nic se nezapsalo: jedna otázka zůstala bez odpovědi.
+copies-merge-mine-changed = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil. Načtěte kopii znovu.
+copies-merge-mine-changed-kept = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil. Soubor, který tam byl předtím, je uchován v { $path }. Načtěte kopii znovu.
+copies-merge-other-unreadable = Nic se nezapsalo: { $name } už nelze přečíst jako projekt.
+copies-merge-other-newer-version = Nic se nezapsalo: { $name } zapsala novější verze Skribisto. Aktualizujte Skribisto na tomto počítači a pak kopii načtěte znovu.
+copies-merge-different-project = Nic se nezapsalo: { $name } není kopie tohoto projektu.
+copies-merge-target-missing = Nic se nezapsalo: soubor projektu už není tam, kde byl.
+copies-merge-failed = Oba se nepodařilo sloučit: { $error }
+copies-merge-failed-kept = Oba se nepodařilo sloučit a soubor projektu už není ten, který tam byl. Soubor, který tam byl předtím, je uchován v { $path }.
+copies-folder-busy = Nic se nestalo: složku projektu { $path } právě nahrazuje jiné okno nebo program. Zkuste to za chvíli znovu.
+copies-folder-in-doubt = Nic se nestalo: dřívější nahrazení složky projektu bylo přerušeno a Skribisto neumí bezpečně určit, jak je dokončit. Než to zkusíte znovu, prohlédněte si složky vedle projektu. Zanechaná poznámka je { $path }.
+copies-folder-cannot-swap = Nic se nestalo: složku projektu { $path } nelze na jejím místě nahradit celou. Pro uchování dřívější verze zvolte místo mimo složku projektu.
+copies-folder-copy-inside = Nic se nestalo: kopie { $path } leží ve složce projektu, která se nahrazuje celá. Nejprve kopii z této složky přesuňte.
+copies-folder-keep-failed = Nic se nestalo: kopii { $path } nešlo uchovat celou spolu s odloženými verzemi, protože soubor v ní nešel přečíst nebo zkopírovat, nebo je disk plný. Nic nebylo nahrazeno.
+copies-folder-not-here = Nic se nestalo: projekt { $path } zatím není v tomto počítači; služba, která ho synchronizuje, ho zatím drží jinde. Nechte ji projekt stáhnout do tohoto počítače a zkuste to znovu.
+copies-project-unreadable = Nic nebylo provedeno: projekt { $path } nelze přečíst.
+copies-set-aside-failed = Nic nebylo provedeno: soubor tohoto projektu se nepodařilo nejprve uschovat do { $path }.
+copies-not-written = Nic se nezměnilo: novou verzi projektu se nepodařilo zapsat do { $path }.
+copies-cancelled-after-recovery = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení { $path } dokončeno nebo vráceno a tak zůstane: otevřete projekt a podívejte se, kterou verzi nyní obsahuje.
+copies-cancelled-after-recovery-kept-at = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení tohoto projektu dokončeno nebo vráceno a tak zůstane. Přinesená kopie už není tam, kde byla; je uschována v { $path }.
+copies-share-not-written = Do { $path } nebyla zapsána žádná kopie.
+copies-request-refused = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést. Zkuste to znovu; pokud se to bude opakovat, nahlaste to prosím.
+# Dotaz, když otevíraný soubor obsahuje projekt, který autor už má.
+copies-offer-title = Tento projekt už máte
+copies-offer-here-text = { $name } je kopie projektu otevřeného v tomto okně.
+copies-offer-here-info = Otevřete-li ji tak, jak je, stane se druhým projektem vedle tohoto. Když je nejdřív porovnáte, dozvíte se, který z nich je novější.
+copies-offer-elsewhere-text = { $name } je kopie projektu „{ $title }“ uloženého v { $path }.
+copies-offer-elsewhere-info = Otevřete-li ji tak, jak je, stane se druhým projektem vedle něj. Chcete-li je porovnat, otevřete svůj projekt a pak zvolte Projekt ▸ Načíst kopii zpět….
+copies-offer-compare = Porovnat
+copies-offer-open-mine = Otevřít můj projekt

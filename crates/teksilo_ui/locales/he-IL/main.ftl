@@ -24,6 +24,8 @@ menu-export-none = יש לפתוח מסמך כדי לייצא
 menu-save = שמירה (&S)
 menu-save-as-file = שמירה כקובץ יחיד… (&F)
 menu-save-as-folder = שמירה כתיקייה… (&D)
+menu-share-copy = שמירת עותק למכשיר אחר… (&Y)
+menu-bring-in-copy = הבאת עותק… (&G)
 menu-backup = גיבוי עכשיו (&B)
 menu-close-work = סגירת הפרויקט (&C)
 menu-welcome = מסך הפתיחה… (&L)
@@ -5022,6 +5024,9 @@ disk-changed-keep-mine = להשאיר את הגרסה שלי
 disk-changed-save-copy = לשמור את שלי כעותק…
 disk-changed-set-aside = הגרסה שהייתה בדיסק נשמרת ב־{ $path }
 disk-changed-set-aside-failed = לא ניתן היה להניח בצד את הגרסה שבדיסק, ולכן דבר לא הוחלף: { $error }
+disk-changed-no-aside-folder = לא ניתן היה להניח בצד את הגרסה שבדיסק: המחשב הזה אינו נותן ל־Skribisto תיקייה לשמור אותה בה. דבר לא הוחלף.
+disk-changed-already-answered = ההודעה כבר נענתה. לא נעשה דבר נוסף.
+disk-changed-disk-unreadable = לא ניתן היה לקרוא את הגרסה שבדיסק, ולכן לא ניתן היה להניח אותה בצד. דבר לא הוחלף.
 disk-missing-title = הקובץ של היצירה הזאת כבר לא נמצא במקומו
 disk-missing-description = ייתכן שהועבר או ששמו שונה, כאן או במחשב אחר. השמירה מושהית עד שיצוין לאן הגרסה שלך הולכת.
 disk-missing-save-here = לשמור אותו כאן שוב
@@ -5035,6 +5040,8 @@ disk-history-title = לא ניתן לקרוא את היסטוריית הגרסא
 disk-history-description = השמירה מושהית, כי שמירה עכשיו הייתה כותבת מחדש את היצירה בלי הגרסאות הקודמות שלה. אפשר לנסות שוב, או לשמור בלעדיהן: מה שלא ניתן לקרוא נשמר קודם לצד הגיבויים שלך.
 disk-history-save-without = לשמור בלי ההיסטוריה
 disk-history-set-aside = ההיסטוריה שלא ניתן לקרוא נשמרת ב־{ $path }
+disk-history-no-aside-folder = לא ניתן היה להניח בצד את ההיסטוריה שאינה קריאה: המחשב הזה אינו נותן ל־Skribisto תיקייה לשמור אותה בה. דבר לא נשמר.
+disk-history-set-aside-failed = לא ניתן היה להניח בצד את ההיסטוריה שאינה קריאה, ולכן דבר לא נשמר: { $error }
 save-as-target-changed = לא נשמר דבר: הקובץ ב־{ $path } השתנה אחרי שבחרת בו. אפשר להשתמש שוב ב״שמירה בשם״.
 save-as-folder-holds-files = לא נשמר דבר: התיקייה { $path } כבר מכילה קבצים. יצירה בתיקייה נשמרת בתיקייה חדשה או ריקה.
 backups-row-set-aside = גרסה שהונחה בצד · { $detail }
@@ -5049,6 +5056,8 @@ backup-banner-description-kept = יש להשתמש ב״שמירה בשם״ כד�
 backup-restore-target-changed = לא שוחזר דבר: היצירה השתנתה בדיסק בזמן שהשחזור הוכן. כדי לראות מה יש בה עכשיו, יש לפתוח אותה מחדש.
 disk-changed-use-disk = להשתמש בגרסה שבדיסק
 disk-changed-compare = לפתוח את הגרסה האחרת
+disk-changed-bring-together = למזג את השתיים…
+disk-changed-bring-together-hint = הגרסה שלך נשארת כיצירה, והגרסה שהייתה בדיסק נשמרת בגיבויים שלך, ואז מוצג מה כל אחת שינתה. שום דבר לא ימוזג לפני שתאשר.
 disk-rescue-failed-description = לא ניתן היה לשמור את השינויים שלכם במקום בטוח ב־{ $folder }, ולכן הם נמצאים רק בחלון הזה. כדאי לשמור אותם עכשיו כעותק.
 disk-reopen-other-windows = היצירה הזאת פתוחה בחלונות אחרים. יש לסגור אותם ואז לבחור שוב.
 disk-reopen-flush-failed = לא ניתן היה למסור חלק מהטקסט, ולכן דבר לא נסגר. הגרסה שלכם עדיין פתוחה כאן.
@@ -5101,10 +5110,16 @@ sync-sibling-title = שירות סנכרון שמר גרסה נוספת של ה�
 sync-sibling-description = שני מחשבים שמרו את היצירה הזאת, ושתי הגרסאות נשמרו. יש לפתוח את האחרת כדי לקרוא אותה לצד זו, או להעביר אותה לגיבויים שלך.
 sync-sibling-description-own = שני מחשבים שמרו את היצירה הזאת, ושתי הגרסאות נשמרו. זו מכילה את מה שנשמר במחשב הזה. יש לפתוח אותה כדי לקרוא אותה לצד היצירה, או להעביר אותה לגיבויים שלך.
 sync-sibling-open = לפתוח אותה
+sync-sibling-bring-together = למזג אותה עם היצירה הזאת…
+sync-sibling-bring-together-hint = היצירה הזאת נשמרת, ואז מוצג מה כל גרסה שינתה. שום דבר לא ימוזג לפני שתאשר, והגרסה האחרת נשארת במקומה.
 sync-sibling-move = להעביר אותה לגיבויים שלי
 sync-sibling-leave = להשאיר אותה
 sync-sibling-moved = הגרסה האחרת נמצאת עכשיו בגיבויים שלך: { $path }
 sync-sibling-failed = לא ניתן היה להעתיק את הגרסה האחרת, ולכן היא נשארה במקומה: { $error }
+sync-sibling-no-aside-folder = לא ניתן היה להעתיק את הגרסה האחרת: המחשב הזה אינו נותן ל־Skribisto תיקייה לשמור אותה בה. היא נשארה במקומה.
+sync-sibling-copy-differs = העותק ב־{ $path } אינו מכיל את הגרסה האחרת, ולכן הגרסה האחרת נשארה במקומה.
+sync-sibling-no-free-name = לא ניתן היה להעביר את הגרסה האחרת: לא נמצא לידה שם פנוי. היא נשארה במקומה.
+sync-sibling-changed-while-moving = הגרסה האחרת השתנתה בזמן שהועברה. היא נשארה ב־{ $path }.
 sync-renamed-title = ייתכן שהיצירה הזאת קיבלה שם חדש: “{ $name }”
 sync-renamed-description = קובץ שמכיל את אותה יצירה נמצא באותה תיקייה.
 sync-renamed-open = לפתוח את הקובץ ההוא
@@ -5123,3 +5138,247 @@ settings-sync-hint = לא משנה מה תבחר כאן, שמירה אף פעם 
 settings-sync-trusted = תיקיות שלא נבדקות לעולם
 settings-sync-trusted-hint = יצירות השמורות בתיקיות שבחרת לפתוח לכתיבה בכל מצב שהן.
 settings-sync-trusted-clear = לבדוק אותן שוב
+
+## פרויקט ▸ שמירת עותק למכשיר אחר… ופרויקט ▸ הבאת עותק…
+## "העותק" הוא קובץ פרויקט שנלקח למחשב אחר והוחזר. "הפרויקט הזה" הוא זה שפתוח בחלון.
+dialog-share-copy-title = שמירת עותק למכשיר אחר
+dialog-bring-in-copy-title = הבאת עותק
+# שם הקובץ המוצע לעותק. { $name } הוא שם קובץ הפרויקט בלי הסיומת.
+copies-share-default-name = { $name } (עותק)
+copies-share-writing = כותב עותק אל { $target }…
+copies-share-done = העותק נשמר ב־{ $target }. הפרויקט שלך נשאר במקומו.
+copies-share-onto-project = אי אפשר לכתוב עותק על הפרויקט שהוא עותק שלו. יש לבחור שם אחר או תיקייה אחרת.
+copies-share-onto-folder = לא נכתב דבר: { $path } הוא פרויקט השמור כתיקייה. יש לבחור שם אחר.
+copies-share-not-saved = יש לשמור קודם את הפרויקט הזה: עותק הוא עותק של פרויקט שמור.
+copies-share-source-not-saved = לא נכתב עותק: לא ניתן היה לשמור קודם את הפרויקט הזה. יש לשמור אותו, ואז לשמור שוב את העותק.
+copies-flush-failed = לא ניתן היה לקרוא את הטקסט שבעריכה. לא נעשה דבר.
+copies-save-first = יש לשמור קודם את הפרויקט הזה: עותק מושווה למה שנמצא בדיסק.
+copies-answer-disk-first = לא בוצעה השוואה: השמירה הופסקה. יש להשיב קודם להודעה על הגרסה שבדיסק.
+copies-kept-not-saved = הגרסה שהייתה בדיסק שמורה ב־{ $path }, אבל לא ניתן היה לשמור את הפרויקט הזה, ולכן לא הושווה דבר.
+copies-folder-not-whole = לא נכתב דבר: הפרויקט נשמר כתיקייה, ולא כל התיקייה הזאת נמצאת במחשב הזה כפי שנשמרה לאחרונה. ייתכן ששמירה ממחשב אחר עדיין בדרך. יש לפתוח את הפרויקט שוב כשהיא הגיעה, ואז להביא את העותק שוב.
+copies-same-file = זה הקובץ של הפרויקט שפתוח כאן. יש לבחור את העותק שהבאת בחזרה.
+copies-comparing = משווה עם { $name }…
+copies-compare-failed = לא ניתן היה להשוות בין השניים: { $error }
+copies-identical-title = אין מה להביא
+copies-identical-text = { $name } והפרויקט הזה מכילים אותו דבר.
+copies-other-newer-title = העותק חדש יותר
+copies-other-newer-text = { $name } הוא מצב מאוחר יותר של הפרויקט הזה: הוא התחיל ממה שהפרויקט הזה מכיל, והשתנה אחר כך.
+copies-other-newer-replace-info = ההחלפה שמה את העותק במקום הפרויקט הזה. הקובץ שמוחלף נשמר קודם עם הגיבויים שלך, בפרויקט ▸ גיבויים….
+copies-other-newer-replace-info-beside = ההחלפה שמה את העותק במקום הפרויקט הזה. הקובץ שמוחלף נשמר קודם לצידו, באותה תיקייה, כשבשמו מופיעים „set aside” והתאריך.
+copies-mine-newer-title = הפרויקט הזה חדש יותר
+copies-mine-newer-text = { $name } הוא מצב מוקדם יותר של הפרויקט הזה: הפרויקט הזה התחיל ממנו והשתנה אחר כך. אין מה להביא.
+copies-both-changed-title = שניהם השתנו
+# { $date } הוא תאריך ושעה.
+copies-both-changed-text = הפרויקט הזה ו־{ $name } היו זהים ב־{ $date }, ושניהם השתנו מאז.
+copies-both-changed-text-undated = הפרויקט הזה ו־{ $name } התחילו מאותו מצב, ושניהם השתנו מאז.
+copies-merge-offer-info = המיזוג שומר את מה ששני הצדדים שינו, ושואל איפה שניהם שינו את אותו הדבר. קוראים מה הוא יעשה לפני שנכתב משהו, ושני הקבצים נשמרים קודם עם הגיבויים שלך, בפרויקט ▸ גיבויים….
+copies-merge-offer-info-beside = המיזוג שומר את מה ששני הצדדים שינו, ושואל איפה שניהם שינו את אותו הדבר. קוראים מה הוא יעשה לפני שנכתב משהו, ושני הקבצים נשמרים קודם לצד הפרויקט, באותה תיקייה.
+copies-no-common-title = אי אפשר לדעת מי מהם חדש יותר
+copies-no-common-text = { $name } הוא עותק של הפרויקט הזה, אבל אף אחד מהקבצים לא מתעד מצב שהאחר עבר בו.
+copies-different-title = פרויקט אחר
+copies-different-text = { $name } אינו עותק של הפרויקט הזה. זה פרויקט אחר.
+copies-unreadable-title = אי אפשר לקרוא את העותק
+copies-unreadable-text = לא ניתן היה לקרוא את { $name } כפרויקט. דבר לא השתנה.
+copies-newer-version-title = נדרשת גרסה חדשה יותר של Skribisto
+copies-newer-version-text = { $name } נכתב בגרסה חדשה יותר של Skribisto. יש לעדכן את Skribisto במחשב הזה, ואז להביא את העותק שוב.
+# מוצג תחת "פרטים". התאריכים הם תאריך ושעה, או קו מפריד; שאר הערכים הם מספרים.
+copies-details = הפרויקט הזה: נשמר { $mine_date }; טקסטים ששונו: { $mine_texts }; שינויים אחרים: { $mine_items }. העותק: נשמר { $other_date }; טקסטים ששונו: { $other_texts }; שינויים אחרים: { $other_items }.
+copies-button-replace = להחליף את הפרויקט הזה
+copies-button-open-copy = לפתוח את העותק
+copies-replacing = מחליף את הפרויקט הזה בעותק…
+copies-replace-done = העותק הוא עכשיו הפרויקט הזה. הקובץ שהוחלף שמור ב־{ $path }.
+copies-replace-done-unsaved = העותק הושם במקומו בדיסק, אבל החלון הזה מכיל משהו אחר. הקובץ שהוחלף שמור ב־{ $path }.
+copies-replace-moved = דבר לא הוחלף: אחד משני הקבצים השתנה אחרי שהושוו. יש להביא את העותק שוב.
+copies-replace-moved-kept = לא הוחלף דבר: קובץ הפרויקט שלך השתנה בזמן שהעותק הושם במקומו. הקובץ שהיה שם קודם שמור ב־{ $path }. יש להביא את העותק שוב.
+copies-replace-failed = לא ניתן היה להחליף את הפרויקט: { $error }
+copies-replace-failed-kept = לא ניתן היה להחליף את הפרויקט, והקובץ שלו כבר אינו מה שהיה. הקובץ שהיה שם קודם שמור ב־{ $path }.
+copies-button-merge = למזג…
+copies-merge-analyzing = קורא מה שינו הפרויקט הזה ו־{ $name } כל אחד לחוד…
+copies-merge-analyze-failed = לא ניתן היה לקרוא את השניים יחד: { $error }
+copies-merge-nothing = השניים כבר לא נבדלים בדרך הזו: אחד מהם מכיל עכשיו את כל מה שיש בשני. יש להביא את העותק שוב.
+copies-merge-title = מיזוג השניים
+# { $name } is the copy's file name.
+copies-merge-intro = מה יעשה מיזוג של { $name } לתוך הפרויקט הזה. דבר לא נכתב עד שבוחרים למזג.
+copies-merge-base-snapshot = ההשוואה היא למצב המשותף לשניים: מה ששונה רק בצד אחד נשמר בלי לשאול.
+copies-merge-base-text-history = רק לחלק מהטקסטים רשומה גרסה משותפת. כל שאר ההבדלים הם שאלה, כי שום דבר לא אומר מי משני הצדדים שינה אותם.
+copies-merge-base-none = אף אחד מהקבצים לא מתעד מה היה משותף לשניים. כל הבדל הוא שאלה, ושום דבר לא נמחק.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = לא ניתן היה למזג את הסדר של “{ $subject }”. הסדר של הפרויקט הזה נשמר, ומה שהעותק מוסיף בא אחרי שכניו.
+copies-merge-notice-reading-changed = ב־“{ $subject }”, פריטים מסוימים נקראים עכשיו בספר, בחלק או בפרק שבאף אחד מהקבצים הם לא היו בו. כדאי לבדוק איפה הם.
+copies-merge-notice-move-refused = לא ניתן היה להעביר את “{ $subject }” למקום שבו אחד מהשניים שם אותו. הוא נשאר במקום שבו הפרויקט הזה מחזיק אותו.
+copies-merge-notice-out-of-trash = “{ $subject }” הוצא מהאשפה.
+copies-merge-notice-comment-detached = הערה על “{ $subject }” כבר לא מוצאת את המילים שלה בטקסט. היא נשמרת, בלי מקום.
+copies-merge-notice-kept-both = ב־“{ $subject }”, הפסקאות של העותק באות אחרי אלה של הפרויקט הזה.
+copies-merge-notice-day-kept-mine = בשניהם נספרו מילים ב־{ $subject }. הספירה של הפרויקט הזה נשמרת.
+copies-merge-notice-reference-dropped = “{ $subject }” הצביע על משהו שאחד משני הצדדים הסיר. הוא כבר לא מצביע לשם.
+copies-merge-notice-trashed-with = “{ $subject }” עבר לאשפה יחד עם התיקייה שהוא נמצא בה.
+copies-merge-notice-footnote-detached = להערת שוליים של “{ $subject }” אין עוד סימן בטקסט. היא נשמרת, בלי מקום.
+copies-merge-notice-footnote-relabelled = ב־“{ $subject }” לשני הצדדים הייתה הערת שוליים עם אותו סימן. לאחת מהן ניתן סימן חדש, ושתיהן נשמרות.
+copies-merge-notice-paired-by-title = שני הקבצים לא קוראים לפריטים בשמות דומים, ולכן הפריטים הותאמו לפי מקומם בקלסר וכותרתם: { $subject }. יש לבדוק שכל אחד הוא הפריט שציפית לו.
+copies-merge-section-decide = להחלטה
+copies-merge-nothing-to-decide = אין מה להחליט: מה ששני הצדדים שינו לא נפגש.
+copies-merge-section-merged = שונה בשניהם, ומוזג בלי לשאול ({ $count })
+copies-merge-section-taken = נלקח מהעותק בלי לשאול ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] דבר לא שונה בפרויקט הזה בלבד.
+    [one] שינוי אחד שנעשה בפרויקט הזה בלבד כבר נמצא כאן, ונשאר.
+    [two] שני שינויים שנעשו בפרויקט הזה בלבד כבר נמצאים כאן, ונשארים.
+   *[other] { $count } שינויים שנעשו בפרויקט הזה בלבד כבר נמצאים כאן, ונשארים.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = טקסט
+copies-merge-kind-item = פריט
+copies-merge-kind-binder = קלסר
+copies-merge-unnamed-binder = קלסר { $place }
+copies-merge-kind-tag = תג
+copies-merge-kind-status = מצב
+copies-merge-kind-template = תבנית
+copies-merge-kind-word = מילה במילון
+copies-merge-kind-rule = כלל החלפה
+copies-merge-kind-asset = תמונה
+copies-merge-kind-resource = משאב
+copies-merge-kind-pace = תוכנית כתיבה
+copies-merge-kind-settings = הגדרות הפרויקט
+copies-merge-kind-note = הערה או הערת שוליים
+copies-merge-kind-file = קובץ הפרויקט
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = שניהם שינו את הטקסט הזה, והשינויים נפגשים.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = ל־“{ $what }” ניתנו שני ערכים.
+copies-merge-field-title = כותרת
+copies-merge-field-subtitle = כותרת משנה
+copies-merge-field-name = שם
+copies-merge-field-label = תווית
+copies-merge-field-color = צבע
+copies-merge-field-description = תיאור
+copies-merge-field-body = טקסט
+copies-merge-field-author = מחבר
+copies-merge-field-status = מצב
+copies-merge-field-cover = כריכה
+copies-merge-field-favorite = מועדף
+copies-merge-field-exportable = הכללה בייצוא
+copies-merge-field-numbering = מספור פרקים
+copies-merge-field-goal = יעד
+copies-merge-field-category = קטגוריה
+copies-merge-field-resolved = נפתרה
+copies-merge-field-type = סוג
+copies-merge-field-schedule = ימי כתיבה ותאריכים
+copies-merge-field-typing-aids = פיסוק חכם
+copies-merge-field-replacement = כלל החלפה
+copies-merge-field-word = מילה
+copies-merge-field-picture-description = תיאור התמונה
+copies-merge-field-location = מיקום
+copies-merge-field-tag-options = אפשרויות התג
+copies-merge-field-export-style = סגנון בייצוא
+copies-merge-field-order = סדר
+copies-merge-field-in-use = בשימוש או באשפה
+copies-merge-field-target-date = תאריך יעד
+copies-merge-field-target-count = מספר להשגה
+copies-merge-field-picture-file = קובץ התמונה
+copies-merge-field-language = שפה
+copies-merge-field-other = הגדרה אחרת
+copies-merge-conflict-removed-mine = הוסר בפרויקט הזה, שונה בעותק.
+copies-merge-conflict-removed-other = שונה בפרויקט הזה, הוסר בעותק.
+copies-merge-conflict-trashed-mine = הושם באשפה בפרויקט הזה, שונה בעותק.
+copies-merge-conflict-trashed-other = שונה בפרויקט הזה, הושם באשפה בעותק.
+copies-merge-conflict-moved = הועבר לשני מקומות.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = שניהם שינו את הקובץ { $what }.
+copies-merge-value-mine = הפרויקט הזה: { $value }
+copies-merge-value-other = העותק: { $value }
+copies-merge-value-base = לפני: { $value }
+copies-merge-value-empty = (כלום)
+copies-merge-value-yes = כן
+copies-merge-value-no = לא
+copies-merge-value-in-use = בשימוש
+copies-merge-value-in-trash = באשפה
+copies-merge-value-role-item = פריט
+copies-merge-value-no-day = אף יום
+copies-merge-value-resource-stored = קובץ שנשמר בפרויקט
+copies-merge-value-resource-linked = קובץ מקושר
+copies-merge-value-resource-web = קישור לאתר
+copies-merge-value-comment-range = על כמה מילים
+copies-merge-value-comment-paragraph = על פסקה
+copies-merge-value-comment-document = על הטקסט כולו
+copies-merge-value-milestone-item = המילים של הפריט הזה
+copies-merge-value-milestone-book = המילים של הספר כולו עד אז
+copies-merge-value-app-settings = ההגדרות של היישום
+copies-merge-value-own-settings = הגדרות משלו
+copies-merge-answer-mine = של הפרויקט הזה
+copies-merge-answer-other = של העותק
+copies-merge-answer-both = שניהם
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = מה לשמור. { $row }. { $question }
+copies-merge-open-text = להשוות את הטקסטים…
+copies-merge-open-text-named = להשוות את הטקסטים של { $row }
+copies-merge-keep-both-all = לשמור את שניהם בכל המקרים
+copies-merge-keep-both-all-tooltip = עונה „שניהם” בכל מקום שעוד לא נבחר בו דבר ואפשר לשמור את שניהם.
+copies-merge-remaining = { $count ->
+    [0] הכול הוכרע.
+    [one] עוד נדרשת תשובה אחת.
+    [two] עוד נדרשות שתי תשובות.
+   *[other] עוד נדרשות { $count } תשובות.
+}
+copies-merge-apply = למזג
+copies-merge-cancel = ביטול
+copies-merge-text-mine = הפרויקט הזה
+copies-merge-text-other = העותק
+copies-merge-text-base = לפני ששניהם שינו אותו
+copies-merge-text-no-base = אין גרסה משותפת ברשומה
+copies-merge-text-result = מה שיישמר
+copies-merge-text-result-unanswered = יש לבחור תשובה כדי לראות מה יישמר
+copies-merge-text-both-hint = „שניהם” שומר את הפסקאות של הפרויקט הזה ושם אחריהן את אלה של העותק, בלי סימון.
+copies-merge-text-loading = קורא את שני הטקסטים…
+copies-merge-text-missing = לא ניתן היה לקרוא את הטקסט הזה משני הקבצים.
+copies-merge-text-close = סגירה
+copies-merging = ממזג את השניים…
+copies-merge-done = השניים מוזגו
+copies-merge-done-unsaved = השניים מוזגו בדיסק, אבל החלון הזה מכיל משהו אחר
+copies-merge-kept-in-backups = שתי הגרסאות מלפני כן שמורות עם הגיבויים שלך, בפרויקט ▸ גיבויים….
+copies-merge-kept-at = שתי הגרסאות מלפני כן שמורות ב־{ $mine } וב־{ $other }.
+copies-merge-comments-moved = { $count ->
+    [one] הערה אחת הועברה עם הטקסט שלה.
+    [two] שתי הערות הועברו עם הטקסט שלהן.
+   *[other] { $count } הערות הועברו עם הטקסט שלהן.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] הערה אחת איבדה את מקומה בטקסט ונשמרת בלי מקום.
+    [two] שתי הערות איבדו את מקומן בטקסט ונשמרות בלי מקום.
+   *[other] { $count } הערות איבדו את מקומן בטקסט ונשמרות בלי מקום.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = יש לקרוא שוב את { $titles }: הפסקאות של העותק הושמו אחרי שלך, בלי סימון.
+copies-merge-put-back = להחזיר את שלי…
+copies-merge-put-back-tooltip = פותח את הגרסה שלך מלפני כן. יש לבחור שם בשחזור כדי להחזיר אותה כפרויקט.
+copies-merge-plan-changed = לא נכתב דבר: אחד משני הקבצים השתנה בזמן שהחלטת.
+copies-merge-look-again = להסתכל שוב
+copies-merge-unanswered = לא נכתב דבר: שאלה נשארה בלי תשובה.
+copies-merge-mine-changed = לא מוזג דבר: קובץ הפרויקט שלך השתנה בינתיים. יש להביא את העותק שוב.
+copies-merge-mine-changed-kept = לא מוזג דבר: קובץ הפרויקט שלך השתנה בינתיים. הקובץ שהיה שם קודם שמור ב־{ $path }. יש להביא את העותק שוב.
+copies-merge-other-unreadable = לא נכתב דבר: אי אפשר עוד לקרוא את { $name } כפרויקט.
+copies-merge-other-newer-version = לא נכתב דבר: { $name } נכתב בגרסה חדשה יותר של Skribisto. יש לעדכן את Skribisto במחשב הזה, ואז להביא את העותק שוב.
+copies-merge-different-project = לא נכתב דבר: { $name } אינו עותק של הפרויקט הזה.
+copies-merge-target-missing = לא נכתב דבר: קובץ הפרויקט כבר לא נמצא במקומו.
+copies-merge-failed = לא ניתן היה למזג את השניים: { $error }
+copies-merge-failed-kept = לא ניתן היה למזג את השניים, והקובץ של הפרויקט כבר אינו מה שהיה. הקובץ שהיה שם קודם שמור ב־{ $path }.
+copies-folder-busy = לא נעשה דבר: חלון אחר או תוכנה אחרת מחליפים כרגע את תיקיית הפרויקט { $path }. נסו שוב בעוד רגע.
+copies-folder-in-doubt = לא נעשה דבר: החלפה קודמת של תיקיית הפרויקט נקטעה, ו־Skribisto אינו יכול לדעת איך להשלים אותה בבטחה. עיינו בתיקיות שליד הפרויקט לפני שתנסו שוב. ההערה שנשארה היא { $path }.
+copies-folder-cannot-swap = לא נעשה דבר: אי אפשר להחליף את תיקיית הפרויקט { $path } בשלמותה במקום שבו היא נמצאת. בחרו לשמירת הגרסה הקודמת מקום מחוץ לתיקיית הפרויקט.
+copies-folder-copy-inside = לא נעשה דבר: העותק { $path } נמצא בתוך תיקיית הפרויקט, שמוחלפת בשלמותה. העבירו קודם את העותק אל מחוץ לתיקייה.
+copies-folder-keep-failed = לא נעשה דבר: אי אפשר היה לשמור את העותק { $path } בשלמותו עם הגרסאות שהונחו בצד, כי קובץ שבו לא נקרא או לא הועתק, או שהדיסק מלא. דבר לא הוחלף.
+copies-folder-not-here = לא נעשה דבר: הפרויקט { $path } עדיין אינו במחשב הזה; השירות שמסנכרן אותו שומר אותו בינתיים במקום אחר. תנו לו להביא את הפרויקט למחשב הזה, ואז נסו שוב.
+copies-project-unreadable = לא נעשה דבר: לא ניתן לקרוא את הפרויקט { $path }.
+copies-set-aside-failed = לא נעשה דבר: לא ניתן היה לשמור תחילה את קובץ הפרויקט הזה ב־{ $path }.
+copies-not-written = שום דבר לא השתנה: לא ניתן היה לכתוב את הגרסה החדשה של הפרויקט ב־{ $path }.
+copies-cancelled-after-recovery = בוטל. לפני שנעצר, החלפה קודמת של { $path } שנקטעה הושלמה או בוטלה, וכך היא נשארת: פתחו את הפרויקט כדי לראות איזו גרסה הוא מכיל עכשיו.
+copies-cancelled-after-recovery-kept-at = בוטל. לפני שנעצר, החלפה קודמת של הפרויקט הזה שנקטעה הושלמה או בוטלה, וכך היא נשארת. העותק שהובא כבר אינו במקומו; הוא נשמר ב־{ $path }.
+copies-share-not-written = לא נכתב עותק ב־{ $path }.
+copies-request-refused = לא נעשה דבר: Skribisto לא הצליח לבצע את הבקשה הזו כפי שנשלחה. נסו שוב; אם זה קורה שוב, דווחו על כך.
+# נשאל כשקובץ שנפתח מכיל פרויקט שכבר נמצא אצל הכותב.
+copies-offer-title = הפרויקט הזה כבר נמצא אצלך
+copies-offer-here-text = { $name } הוא עותק של הפרויקט שפתוח בחלון הזה.
+copies-offer-here-info = אם פותחים אותו כמות שהוא, הוא הופך לפרויקט שני לצד זה. השוואה קודם מגלה מי מהשניים חדש יותר.
+copies-offer-elsewhere-text = { $name } הוא עותק של “{ $title }”, השמור ב־{ $path }.
+copies-offer-elsewhere-info = אם פותחים אותו כמות שהוא, הוא הופך לפרויקט שני לצד ההוא. כדי להשוות בין השניים, יש לפתוח את הפרויקט שלך, ואז לבחור פרויקט ▸ הבאת עותק….
+copies-offer-compare = להשוות
+copies-offer-open-mine = לפתוח את הפרויקט שלי

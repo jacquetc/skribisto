@@ -31,6 +31,8 @@ menu-export-none = Deschideți un document pentru a-l exporta
 menu-save = &Salvează
 menu-save-as-file = Salvează ca fișier &unic…
 menu-save-as-folder = Salvează ca d&osar…
+menu-share-copy = Salvează o copie pentru a&lt dispozitiv…
+menu-bring-in-copy = &Adu o copie…
 menu-backup = Fă o &copie de siguranță acum
 menu-close-work = Înc&hide proiectul
 menu-welcome = &Bun venit…
@@ -5473,6 +5475,9 @@ disk-changed-keep-mine = Păstrează versiunea mea
 disk-changed-save-copy = Salvează-o pe a mea ca o copie…
 disk-changed-set-aside = Versiunea care era pe disc este păstrată în { $path }
 disk-changed-set-aside-failed = Versiunea de pe disc nu a putut fi pusă deoparte, așa că nu s-a înlocuit nimic: { $error }
+disk-changed-no-aside-folder = Versiunea de pe disc nu a putut fi pusă deoparte: acest computer nu îi dă lui Skribisto niciun dosar în care s-o păstreze. Nu s-a înlocuit nimic.
+disk-changed-already-answered = Notificarea avea deja un răspuns. Nu s-a mai făcut nimic.
+disk-changed-disk-unreadable = Versiunea de pe disc nu a putut fi citită, așa că nu a putut fi pusă deoparte. Nu s-a înlocuit nimic.
 disk-missing-title = Fișierul acestei opere nu mai este unde era
 disk-missing-description = Poate a fost mutat sau redenumit, aici sau pe alt calculator. Salvarea este suspendată până când spuneți unde merge versiunea dvs.
 disk-missing-save-here = Salvează-l din nou aici
@@ -5486,6 +5491,8 @@ disk-history-title = Istoricul versiunilor acestei opere nu poate fi citit
 disk-history-description = Salvarea este suspendată, deoarece o salvare acum ar rescrie opera fără versiunile ei anterioare. Încercați din nou sau salvați fără ele: ce nu poate fi citit este păstrat mai întâi lângă copiile dvs. de siguranță.
 disk-history-save-without = Salvează fără istoric
 disk-history-set-aside = Istoricul ilizibil este păstrat în { $path }
+disk-history-no-aside-folder = Istoricul ilizibil nu a putut fi pus deoparte: acest computer nu îi dă lui Skribisto niciun dosar în care să-l păstreze. Nu s-a salvat nimic.
+disk-history-set-aside-failed = Istoricul ilizibil nu a putut fi pus deoparte, așa că nu s-a salvat nimic: { $error }
 save-as-target-changed = Nu s-a salvat nimic: fișierul { $path } s-a schimbat după ce l-ați ales. Folosiți din nou „Salvare ca”.
 save-as-folder-holds-files = Nu s-a salvat nimic: dosarul { $path } conține deja fișiere. O operă păstrată într-un dosar se salvează într-un dosar nou sau gol.
 backups-row-set-aside = Versiune pusă deoparte · { $detail }
@@ -5500,6 +5507,8 @@ backup-banner-description-kept = Folosiți „Salvare ca” pentru a o păstra c
 backup-restore-target-changed = Nu s-a restaurat nimic: opera s-a schimbat pe disc în timp ce restaurarea era pregătită. Deschideți-o din nou pentru a vedea ce conține acum.
 disk-changed-use-disk = Folosește versiunea de pe disc
 disk-changed-compare = Deschide cealaltă versiune
+disk-changed-bring-together = Îmbină cele două versiuni…
+disk-changed-bring-together-hint = Versiunea dvs. rămâne ca operă, iar versiunea care era pe disc este păstrată împreună cu copiile dvs. de siguranță, apoi se arată ce a modificat fiecare. Nu se îmbină nimic înainte să fiți de acord.
 disk-rescue-failed-description = Modificările dvs. nu au putut fi puse în siguranță în { $folder }, așa că se află doar în această fereastră. Salvați-le acum ca o copie.
 disk-reopen-other-windows = Această operă este deschisă în alte ferestre. Închideți-le, apoi alegeți din nou.
 disk-reopen-flush-failed = O parte din textul dvs. nu a putut fi predată, așa că nu s-a închis nimic. Versiunea dvs. rămâne deschisă aici.
@@ -5552,10 +5561,16 @@ sync-sibling-title = Un serviciu de sincronizare a păstrat o altă versiune a a
 sync-sibling-description = Două calculatoare au salvat această operă, iar ambele versiuni au fost păstrate. Deschideți-o pe cealaltă ca s-o citiți lângă aceasta sau mutați-o în copiile dvs. de siguranță.
 sync-sibling-description-own = Două calculatoare au salvat această operă, iar ambele versiuni au fost păstrate. Aceasta conține ce a fost salvat pe acest calculator. Deschideți-o ca s-o citiți lângă operă sau mutați-o în copiile dvs. de siguranță.
 sync-sibling-open = Deschide-o
+sync-sibling-bring-together = Îmbină-o cu această operă…
+sync-sibling-bring-together-hint = Salvează această operă, apoi arată ce a modificat fiecare versiune. Nu se îmbină nimic înainte să fiți de acord, iar cealaltă versiune rămâne unde este.
 sync-sibling-move = Mut-o în copiile mele de siguranță
 sync-sibling-leave = Las-o
 sync-sibling-moved = Cealaltă versiune se află acum în copiile dvs. de siguranță: { $path }
 sync-sibling-failed = Cealaltă versiune nu a putut fi copiată, așa că a rămas unde este: { $error }
+sync-sibling-no-aside-folder = Cealaltă versiune nu a putut fi copiată: acest computer nu îi dă lui Skribisto niciun dosar în care s-o păstreze. A rămas unde este.
+sync-sibling-copy-differs = Copia din { $path } nu conține cealaltă versiune, așa că cealaltă versiune a rămas unde este.
+sync-sibling-no-free-name = Cealaltă versiune nu a putut fi mutată: lângă ea nu s-a găsit niciun nume liber. A rămas unde este.
+sync-sibling-changed-while-moving = Cealaltă versiune s-a schimbat în timp ce era mutată. A fost lăsată în { $path }.
 sync-renamed-title = Această operă a fost poate redenumită în „{ $name }”
 sync-renamed-description = Un fișier care conține aceeași operă se află în același dosar.
 sync-renamed-open = Deschide-l pe acela
@@ -5574,3 +5589,248 @@ settings-sync-hint = Orice alegeți aici, o salvare nu înlocuiește niciodată 
 settings-sync-trusted = Dosare niciodată verificate
 settings-sync-trusted-hint = Opere păstrate ca dosar pe care ați ales să le deschideți pentru scriere, oricare ar fi starea lor.
 settings-sync-trusted-clear = Verifică-le din nou
+
+## Proiect ▸ Salvează o copie pentru alt dispozitiv… și Proiect ▸ Adu o copie…
+## „Copia” este un fișier de proiect dus pe alt calculator și adus înapoi. „Acest proiect” este
+## cel deschis în fereastră.
+dialog-share-copy-title = Salvează o copie pentru alt dispozitiv
+dialog-bring-in-copy-title = Adu o copie
+# Numele de fișier implicit al copiei. { $name } este numele fișierului proiectului, fără extensie.
+copies-share-default-name = { $name } (copie)
+copies-share-writing = Se scrie o copie în { $target }…
+copies-share-done = Copia a fost salvată în { $target }. Proiectul dvs. rămâne unde este.
+copies-share-onto-project = O copie nu poate fi scrisă peste proiectul a cărui copie este. Alegeți alt nume sau alt dosar.
+copies-share-onto-folder = Nu s-a scris nimic: { $path } este un proiect păstrat ca dosar. Alegeți alt nume.
+copies-share-not-saved = Salvați mai întâi acest proiect: o copie este copia unui proiect salvat.
+copies-share-source-not-saved = Nu s-a scris nicio copie: acest proiect nu a putut fi salvat mai întâi. Salvați-l, apoi salvați din nou copia.
+copies-flush-failed = Textul aflat în editare nu a putut fi citit. Nu s-a făcut nimic.
+copies-save-first = Salvați mai întâi acest proiect: o copie este comparată cu ce se află pe disc.
+copies-answer-disk-first = Nu s-a comparat nimic: salvarea este oprită. Răspundeți mai întâi la notificarea despre versiunea de pe disc.
+copies-kept-not-saved = Versiunea care era pe disc este păstrată în { $path }, dar acest proiect nu a putut fi salvat, așa că nu s-a comparat nimic.
+copies-folder-not-whole = Nu s-a scris nimic: proiectul este păstrat ca dosar, iar dosarul nu se află întreg pe acest calculator așa cum a fost salvat ultima oară. O salvare de pe alt calculator poate încă să sosească. Deschideți din nou proiectul când a sosit, apoi aduceți din nou copia.
+copies-same-file = Acesta este fișierul proiectului deschis aici. Alegeți copia pe care ați adus-o înapoi.
+copies-comparing = Se compară cu { $name }…
+copies-compare-failed = Cele două nu au putut fi comparate: { $error }
+copies-identical-title = Nimic de adus
+copies-identical-text = { $name } și acest proiect conțin același lucru.
+copies-other-newer-title = Copia este mai nouă
+copies-other-newer-text = { $name } este o stare ulterioară a acestui proiect: a pornit de la ce conține acest proiect și a fost modificat după aceea.
+copies-other-newer-replace-info = Înlocuirea pune copia în locul acestui proiect. Fișierul înlocuit este păstrat mai întâi împreună cu copiile dvs. de siguranță, în Proiect ▸ Copii de siguranță….
+copies-other-newer-replace-info-beside = Înlocuirea pune copia în locul acestui proiect. Fișierul înlocuit este păstrat mai întâi lângă el, în același dosar, cu „set aside” și data în nume.
+copies-mine-newer-title = Acest proiect este mai nou
+copies-mine-newer-text = { $name } este o stare anterioară a acestui proiect: acest proiect a pornit de la ea și a fost modificat după aceea. Nu este nimic de adus.
+copies-both-changed-title = Amândouă au fost modificate
+# { $date } este o dată și o oră.
+copies-both-changed-text = Acest proiect și { $name } erau la fel la { $date }, iar amândouă au fost modificate de atunci.
+copies-both-changed-text-undated = Acest proiect și { $name } au pornit de la aceeași stare, iar amândouă au fost modificate de atunci.
+copies-merge-offer-info = Îmbinarea lor păstrează ce a modificat fiecare și vă întreabă acolo unde amândouă au modificat același lucru. Citiți ce ar face înainte să se scrie ceva, iar cele două fișiere sunt păstrate mai întâi împreună cu copiile dvs. de siguranță, în Proiect ▸ Copii de siguranță….
+copies-merge-offer-info-beside = Îmbinarea lor păstrează ce a modificat fiecare și vă întreabă acolo unde amândouă au modificat același lucru. Citiți ce ar face înainte să se scrie ceva, iar cele două fișiere sunt păstrate mai întâi lângă proiect, în același dosar.
+copies-no-common-title = Nu se poate spune care este mai nou
+copies-no-common-text = { $name } este o copie a acestui proiect, dar niciunul dintre cele două fișiere nu consemnează o stare prin care a trecut celălalt.
+copies-different-title = Alt proiect
+copies-different-text = { $name } nu este o copie a acestui proiect. Este alt proiect.
+copies-unreadable-title = Copia nu poate fi citită
+copies-unreadable-text = { $name } nu a putut fi citit ca proiect. Nu s-a schimbat nimic.
+copies-newer-version-title = Este nevoie de o versiune mai nouă de Skribisto
+copies-newer-version-text = { $name } a fost scris de o versiune mai nouă de Skribisto. Actualizați Skribisto pe acest calculator, apoi aduceți din nou copia.
+# Afișat sub „Detalii”. Datele sunt o dată și o oră sau o liniuță; celelalte valori sunt numere.
+copies-details = Acest proiect — salvare: { $mine_date }; texte modificate: { $mine_texts }; alte modificări: { $mine_items }. Copia — salvare: { $other_date }; texte modificate: { $other_texts }; alte modificări: { $other_items }.
+copies-button-replace = Înlocuiește acest proiect
+copies-button-open-copy = Deschide copia
+copies-replacing = Se înlocuiește acest proiect cu copia…
+copies-replace-done = Copia este acum acest proiect. Fișierul înlocuit este păstrat în { $path }.
+copies-replace-done-unsaved = Copia a fost pusă la locul ei pe disc, dar această fereastră conține altceva. Fișierul înlocuit este păstrat în { $path }.
+copies-replace-moved = Nu s-a înlocuit nimic: unul dintre cele două fișiere s-a schimbat după ce au fost comparate. Aduceți din nou copia.
+copies-replace-moved-kept = Nu s-a înlocuit nimic: fișierul proiectului dvs. s-a schimbat în timp ce copia era pusă în locul lui. Fișierul care se afla acolo înainte este păstrat în { $path }. Aduceți din nou copia.
+copies-replace-failed = Proiectul nu a putut fi înlocuit: { $error }
+copies-replace-failed-kept = Proiectul nu a putut fi înlocuit, iar fișierul lui nu mai este cel care era. Fișierul care se afla acolo înainte este păstrat în { $path }.
+copies-button-merge = Îmbină…
+copies-merge-analyzing = Se citește ce au modificat acest proiect și { $name }, fiecare…
+copies-merge-analyze-failed = Cele două nu au putut fi citite împreună: { $error }
+copies-merge-nothing = Cele două nu mai diferă astfel: unul conține acum tot ce conține celălalt. Aduceți din nou copia.
+copies-merge-title = Îmbină cele două
+# { $name } is the copy's file name.
+copies-merge-intro = Ce ar face îmbinarea lui { $name } cu acest proiect. Nu se scrie nimic până nu alegeți Îmbină.
+copies-merge-base-snapshot = Măsurat față de starea pe care cele două o aveau în comun: ce a modificat doar unul dintre ele se păstrează fără întrebare.
+copies-merge-base-text-history = Doar unele texte au o versiune comună consemnată. Tot restul care diferă este o întrebare, pentru că nimic nu spune care dintre cele două l-a modificat.
+copies-merge-base-none = Niciunul dintre fișiere nu consemnează ce aveau cele două în comun. Fiecare diferență este o întrebare, și nu se elimină nimic.
+# { $subject } is the name of a binder, the title of an item, or a date.
+copies-merge-notice-order-kept-mine = Ordinea din „{ $subject }” nu a putut fi îmbinată. Ordinea acestui proiect este păstrată, iar ce adaugă copia vine după vecinii săi.
+copies-merge-notice-reading-changed = În „{ $subject }”, unele elemente se citesc acum într-o carte, o parte sau un capitol în care niciunul dintre fișiere nu le avea. Verificați unde se află.
+copies-merge-notice-move-refused = „{ $subject }” nu a putut fi mutat unde l-a pus unul dintre cele două. Rămâne unde îl are acest proiect.
+copies-merge-notice-out-of-trash = „{ $subject }” a fost scos din coșul de gunoi.
+copies-merge-notice-comment-detached = Un comentariu la „{ $subject }” nu își mai găsește cuvintele în text. Este păstrat, fără loc.
+copies-merge-notice-kept-both = În „{ $subject }”, paragrafele copiei vin după cele ale acestui proiect.
+copies-merge-notice-day-kept-mine = Amândouă au numărat cuvinte la { $subject }. Numărătoarea acestui proiect este păstrată.
+copies-merge-notice-reference-dropped = „{ $subject }” trimitea la ceva ce unul dintre cele două a eliminat. Nu mai trimite acolo.
+copies-merge-notice-trashed-with = „{ $subject }” a ajuns în coșul de gunoi odată cu dosarul în care se află.
+copies-merge-notice-footnote-detached = O notă de subsol a lui „{ $subject }” nu mai are semnul în text. Este păstrată, fără loc.
+copies-merge-notice-footnote-relabelled = În „{ $subject }”, amândouă aveau o notă de subsol sub același semn. Una dintre ele a primit un semn nou, iar ambele sunt păstrate.
+copies-merge-notice-paired-by-title = Cele două fișiere nu numesc elementele la fel, așa că elementele au fost asociate după clasor și titlu: { $subject }. Verificați că fiecare este cel pe care îl așteptați.
+copies-merge-section-decide = De hotărât
+copies-merge-nothing-to-decide = Nimic de hotărât: ce au modificat cele două nu se întâlnește.
+copies-merge-section-merged = Modificat în amândouă, îmbinat fără întrebare ({ $count })
+copies-merge-section-taken = Preluat din copie fără întrebare ({ $count })
+copies-merge-kept-count = { $count ->
+    [0] Nu s-a modificat nimic doar în acest proiect.
+    [one] 1 modificare făcută doar în acest proiect este deja aici și rămâne.
+    [few] { $count } modificări făcute doar în acest proiect sunt deja aici și rămân.
+   *[other] { $count } de modificări făcute doar în acest proiect sunt deja aici și rămân.
+}
+# What a line of the list is about, before its title.
+copies-merge-kind-text = Text
+copies-merge-kind-item = Element
+copies-merge-kind-binder = Clasor
+copies-merge-unnamed-binder = Clasor { $place }
+copies-merge-kind-tag = Etichetă
+copies-merge-kind-status = Stare
+copies-merge-kind-template = Șablon
+copies-merge-kind-word = Cuvânt din dicționar
+copies-merge-kind-rule = Regulă de înlocuire
+copies-merge-kind-asset = Imagine
+copies-merge-kind-resource = Resursă
+copies-merge-kind-pace = Plan de scriere
+copies-merge-kind-settings = Setările proiectului
+copies-merge-kind-note = Comentariu sau notă de subsol
+copies-merge-kind-file = Fișierul proiectului
+copies-merge-row = { $kind }: { $title }
+copies-merge-conflict-text = Amândouă au modificat acest text, iar modificările se întâlnesc.
+# { $what } is one of the copies-merge-field-* names below.
+copies-merge-conflict-scalar = „{ $what }” a primit două valori.
+copies-merge-field-title = Titlu
+copies-merge-field-subtitle = Subtitlu
+copies-merge-field-name = Nume
+copies-merge-field-label = Legendă
+copies-merge-field-color = Culoare
+copies-merge-field-description = Descriere
+copies-merge-field-body = Text
+copies-merge-field-author = Autor
+copies-merge-field-status = Stare
+copies-merge-field-cover = Copertă
+copies-merge-field-favorite = Favorit
+copies-merge-field-exportable = Inclus în exporturi
+copies-merge-field-numbering = Numerotarea capitolelor
+copies-merge-field-goal = Obiectiv
+copies-merge-field-category = Categorie
+copies-merge-field-resolved = Rezolvat
+copies-merge-field-type = Tip
+copies-merge-field-schedule = Zilele și datele de scriere
+copies-merge-field-typing-aids = Ajutoare de scriere
+copies-merge-field-replacement = Regulă de înlocuire
+copies-merge-field-word = Cuvânt
+copies-merge-field-picture-description = Descrierea imaginii
+copies-merge-field-location = Loc
+copies-merge-field-tag-options = Opțiunile etichetei
+copies-merge-field-export-style = Stil în exporturi
+copies-merge-field-order = Ordine
+copies-merge-field-in-use = În folosință sau în coș
+copies-merge-field-target-date = Data țintă
+copies-merge-field-target-count = Numărul de atins
+copies-merge-field-picture-file = Fișierul imaginii
+copies-merge-field-language = Limba
+copies-merge-field-other = Altă setare
+copies-merge-conflict-removed-mine = Eliminat în acest proiect, modificat în copie.
+copies-merge-conflict-removed-other = Modificat în acest proiect, eliminat în copie.
+copies-merge-conflict-trashed-mine = Pus în coșul de gunoi în acest proiect, modificat în copie.
+copies-merge-conflict-trashed-other = Modificat în acest proiect, pus în coșul de gunoi în copie.
+copies-merge-conflict-moved = Mutat în două locuri.
+# { $what } is the path of a file inside the project.
+copies-merge-conflict-bytes = Amândouă au modificat fișierul { $what }.
+copies-merge-value-mine = Acest proiect: { $value }
+copies-merge-value-other = Copia: { $value }
+copies-merge-value-base = Înainte: { $value }
+copies-merge-value-empty = (nimic)
+copies-merge-value-yes = da
+copies-merge-value-no = nu
+copies-merge-value-in-use = în folosință
+copies-merge-value-in-trash = în coș
+copies-merge-value-role-item = Element
+copies-merge-value-no-day = nicio zi
+copies-merge-value-resource-stored = un fișier păstrat în proiect
+copies-merge-value-resource-linked = un fișier legat
+copies-merge-value-resource-web = o legătură web
+copies-merge-value-comment-range = la câteva cuvinte
+copies-merge-value-comment-paragraph = la un paragraf
+copies-merge-value-comment-document = la tot textul
+copies-merge-value-milestone-item = cuvintele acestui element
+copies-merge-value-milestone-book = cuvintele întregii cărți până acolo
+copies-merge-value-app-settings = setările aplicației
+copies-merge-value-own-settings = setări proprii
+copies-merge-answer-mine = Cel al acestui proiect
+copies-merge-answer-other = Cel al copiei
+copies-merge-answer-both = Amândouă
+# Read by a screen reader on the control that answers one question. { $row } names what it is about, { $question } is the sentence shown above the control.
+copies-merge-answer-for = Care se păstrează. { $row }. { $question }
+copies-merge-open-text = Compară textele…
+copies-merge-open-text-named = Compară textele din { $row }
+copies-merge-keep-both-all = Păstrează amândouă pentru toate
+copies-merge-keep-both-all-tooltip = Răspunde Amândouă oriunde nu s-a ales încă nimic și se pot păstra amândouă.
+copies-merge-remaining = { $count ->
+    [0] Totul este hotărât.
+    [one] Mai trebuie 1 răspuns.
+    [few] Mai trebuie { $count } răspunsuri.
+   *[other] Mai trebuie { $count } de răspunsuri.
+}
+copies-merge-apply = Îmbină
+copies-merge-cancel = Anulează
+copies-merge-text-mine = Acest proiect
+copies-merge-text-other = Copia
+copies-merge-text-base = Înainte ca amândouă să îl modifice
+copies-merge-text-no-base = Nicio versiune comună consemnată
+copies-merge-text-result = Ce se va păstra
+copies-merge-text-result-unanswered = Alegeți un răspuns ca să vedeți ce se va păstra
+copies-merge-text-both-hint = Amândouă păstrează paragrafele acestui proiect și le pune pe cele ale copiei după ele, fără semn.
+copies-merge-text-loading = Se citesc cele două texte…
+copies-merge-text-missing = Acest text nu a putut fi citit din cele două fișiere.
+copies-merge-text-close = Închide
+copies-merging = Se îmbină cele două…
+copies-merge-done = Cele două au fost îmbinate
+copies-merge-done-unsaved = Cele două au fost îmbinate pe disc, dar această fereastră conține altceva
+copies-merge-kept-in-backups = Cele două versiuni de dinainte sunt păstrate împreună cu copiile dvs. de siguranță, în Proiect ▸ Copii de siguranță….
+copies-merge-kept-at = Cele două versiuni de dinainte sunt păstrate în { $mine } și { $other }.
+copies-merge-comments-moved = { $count ->
+    [one] 1 comentariu a fost mutat împreună cu textul său.
+    [few] { $count } comentarii au fost mutate împreună cu textul lor.
+   *[other] { $count } de comentarii au fost mutate împreună cu textul lor.
+}
+copies-merge-comments-orphaned = { $count ->
+    [one] 1 comentariu și-a pierdut locul în text și este păstrat fără loc.
+    [few] { $count } comentarii și-au pierdut locul în text și sunt păstrate fără loc.
+   *[other] { $count } de comentarii și-au pierdut locul în text și sunt păstrate fără loc.
+}
+# { $titles } is a list of titles, each between quotation marks.
+copies-merge-reread = Recitiți { $titles }: paragrafele copiei au fost puse după ale dvs., fără semn.
+copies-merge-put-back = Pune la loc versiunea mea…
+copies-merge-put-back-tooltip = Deschide versiunea dvs. de dinainte. Alegeți acolo Restaurează ca să o puneți la loc ca proiect.
+copies-merge-plan-changed = Nu s-a scris nimic: unul dintre cele două fișiere s-a schimbat cât ați hotărât.
+copies-merge-look-again = Uitați-vă din nou
+copies-merge-unanswered = Nu s-a scris nimic: o întrebare a rămas fără răspuns.
+copies-merge-mine-changed = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp. Aduceți din nou copia.
+copies-merge-mine-changed-kept = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp. Fișierul care se afla acolo înainte este păstrat în { $path }. Aduceți din nou copia.
+copies-merge-other-unreadable = Nu s-a scris nimic: { $name } nu mai poate fi citit ca proiect.
+copies-merge-other-newer-version = Nu s-a scris nimic: { $name } a fost scris de o versiune mai nouă de Skribisto. Actualizați Skribisto pe acest calculator, apoi aduceți din nou copia.
+copies-merge-different-project = Nu s-a scris nimic: { $name } nu este o copie a acestui proiect.
+copies-merge-target-missing = Nu s-a scris nimic: fișierul proiectului nu mai este unde era.
+copies-merge-failed = Cele două nu au putut fi îmbinate: { $error }
+copies-merge-failed-kept = Cele două nu au putut fi îmbinate, iar fișierul proiectului nu mai este cel care era. Fișierul care se afla acolo înainte este păstrat în { $path }.
+copies-folder-busy = Nu s-a făcut nimic: dosarul proiectului { $path } este înlocuit chiar acum de altă fereastră sau de alt program. Încercați din nou peste câteva momente.
+copies-folder-in-doubt = Nu s-a făcut nimic: o înlocuire anterioară a dosarului proiectului a fost întreruptă, iar Skribisto nu poate ști cum să o termine în siguranță. Uitați-vă la dosarele de lângă proiect înainte de a încerca din nou. Nota rămasă este { $path }.
+copies-folder-cannot-swap = Nu s-a făcut nimic: dosarul proiectului { $path } nu poate fi înlocuit în întregime acolo unde se află. Alegeți pentru păstrarea versiunii anterioare un loc din afara dosarului proiectului.
+copies-folder-copy-inside = Nu s-a făcut nimic: copia { $path } se află în dosarul proiectului, care este înlocuit în întregime. Mutați mai întâi copia în afara dosarului.
+copies-folder-keep-failed = Nu s-a făcut nimic: copia { $path } nu a putut fi păstrată întreagă împreună cu versiunile puse deoparte, pentru că un fișier din ea nu a putut fi citit sau copiat, ori discul este plin. Nu s-a înlocuit nimic.
+copies-folder-not-here = Nu s-a făcut nimic: proiectul { $path } nu este încă pe acest calculator; serviciul care îl sincronizează îl păstrează deocamdată în altă parte. Lăsați-l să aducă proiectul pe acest calculator, apoi încercați din nou.
+copies-project-unreadable = Nu s-a făcut nimic: proiectul { $path } nu poate fi citit.
+copies-set-aside-failed = Nu s-a făcut nimic: fișierul acestui proiect nu a putut fi păstrat mai întâi în { $path }.
+copies-not-written = Nu s-a schimbat nimic: noua versiune a proiectului nu a putut fi scrisă la { $path }.
+copies-cancelled-after-recovery = Anulat. Înainte de oprire, o înlocuire anterioară a { $path }, care fusese întreruptă, a fost terminată sau anulată și rămâne așa: deschideți proiectul ca să vedeți ce versiune conține acum.
+copies-cancelled-after-recovery-kept-at = Anulat. Înainte de oprire, o înlocuire anterioară a acestui proiect, care fusese întreruptă, a fost terminată sau anulată și rămâne așa. Copia adusă nu mai este unde era; este păstrată la { $path }.
+copies-share-not-written = Nu a fost scrisă nicio copie la { $path }.
+copies-request-refused = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută. Încercați din nou; dacă se repetă, raportați problema.
+# Întrebare pusă când un fișier care se deschide conține un proiect pe care scriitorul îl are deja.
+copies-offer-title = Aveți deja acest proiect
+copies-offer-here-text = { $name } este o copie a proiectului deschis în această fereastră.
+copies-offer-here-info = Deschisă așa cum este, devine un al doilea proiect, alături de acesta. Dacă le comparați mai întâi, aflați care dintre cele două este mai nou.
+copies-offer-elsewhere-text = { $name } este o copie a proiectului „{ $title }”, păstrat în { $path }.
+copies-offer-elsewhere-info = Deschisă așa cum este, devine un al doilea proiect, alături de acela. Pentru a le compara, deschideți proiectul dvs., apoi alegeți Proiect ▸ Adu o copie….
+copies-offer-compare = Compară
+copies-offer-open-mine = Deschide proiectul meu
