@@ -445,3 +445,25 @@ fn every_template_is_created_with_a_durable_identity() {
         );
     }
 }
+
+/// A name taken from a file name is typed text: stored composed, and a collision with
+/// a name already there whichever way its accents were written.
+#[test]
+fn an_imported_name_is_stored_composed_and_collides_in_either_form() {
+    let fx = make_fixture();
+    let stack = undo_redo_commands::create_new_stack(&fx.ctx);
+    let out = note_template_management_commands::import_note_templates(
+        &fx.ctx,
+        Some(stack),
+        &dto(
+            fx.work,
+            &[("Sce\u{300}ne", "x", false), ("Sc\u{e8}ne", "y", false)],
+        ),
+    )
+    .expect("import");
+    assert_eq!(out.created_ids.len(), 2);
+    assert_eq!(out.renamed_to.len(), 1, "the second is the same name");
+    let names: Vec<String> = rows(&fx).into_iter().map(|r| r.0).collect();
+    assert_eq!(names[0], "Sc\u{e8}ne");
+    assert!(names[1].starts_with("Sc\u{e8}ne"), "{names:?}");
+}

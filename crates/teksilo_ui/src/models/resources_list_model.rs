@@ -484,8 +484,8 @@ mod imp {
         /// A new title and description, as one undo step.
         pub fn edit_text(&self, id: u64, title: &str, description: &str) -> Result<(), String> {
             self.update(id, self.stack(), |u| {
-                u.title = title.to_string();
-                u.description = description.to_string();
+                u.title = crate::shared::storable::typed(title);
+                u.description = crate::shared::storable::typed(description);
             })
         }
 

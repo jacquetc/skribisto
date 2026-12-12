@@ -952,3 +952,42 @@ fn a_call_that_changes_nothing_records_nothing_and_says_so() {
     ctx.undo();
     assert!(ctx.rows_of(bare).is_empty());
 }
+
+/// A title is stored in NFC whichever way its letters were typed, in the item and in
+/// its title row, and one sent in another form than the one held is the same title.
+#[test]
+fn a_title_is_stored_in_nfc_and_the_same_title_in_another_form_changes_nothing() {
+    use binder_item_management::NothingToDo;
+    let typed = "E\u{301}te\u{301} \u{1112}\u{1161}\u{11ab}";
+    let stored = "\u{c9}t\u{e9} \u{d55c}";
+
+    let mut ctx = Ctx::new(ChapterMode::Folder);
+    let chapter = ctx.row(BinderItemRole::Folder, BinderItemSubRole::ChapterScene, 0);
+    ctx.rename(chapter, typed).expect("rename");
+    assert_eq!(ctx.item(chapter).title, stored);
+    assert_eq!(ctx.rows_of(chapter)[0].data, stored);
+
+    let steps = ctx.undo.get_stack_size(ctx.stack);
+    for again in [typed, stored] {
+        let same = ctx.rename(chapter, again).expect_err("already so");
+        assert!(same.downcast_ref::<NothingToDo>().is_some(), "{same:#}");
+    }
+    assert_eq!(ctx.undo.get_stack_size(ctx.stack), steps);
+
+    let made = feature::create_item(
+        &ctx.db,
+        &ctx.hub,
+        &mut ctx.undo,
+        Some(ctx.stack),
+        &CreateItemDto {
+            work_id: ctx.work,
+            anchor_id: Some(chapter),
+            anchor_is_binder: false,
+            create_type: CreateItemType::Scene,
+            relation: CreateRelation::Child,
+            title: typed.into(),
+        },
+    )
+    .expect("create");
+    assert_eq!(ctx.item(made.item_id).title, stored);
+}

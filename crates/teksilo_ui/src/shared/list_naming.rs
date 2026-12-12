@@ -21,8 +21,11 @@ pub trait NamedRow {
 /// Case-insensitive because "Protagonist" and "protagonist" are one tag to
 /// everyone except a byte comparison, and a list that holds both is a list the
 /// writer has to look at twice.
+///
+/// And whichever way its letters were typed: "Hélène" with each accent as a character
+/// of its own is the same name (`skribisto_model::text_form::caseless_key`).
 pub fn name_key(name: &str) -> String {
-    name.trim().to_lowercase()
+    skribisto_model::text_form::caseless_key(name)
 }
 
 /// The existing row whose name collides with `candidate`, or `None`.
@@ -82,6 +85,19 @@ mod tests {
             colliding_name(&rows(), "Protagonist", Some(2)).as_deref(),
             Some("Protagonist")
         );
+    }
+
+    /// A name typed with its accents apart is the name already there.
+    #[test]
+    fn a_collision_is_found_whichever_way_the_accents_were_typed() {
+        let rows = vec![Row(1, "H\u{e9}l\u{e8}ne")];
+        assert_eq!(
+            colliding_name(&rows, "he\u{301}le\u{300}ne", None).as_deref(),
+            Some("H\u{e9}l\u{e8}ne")
+        );
+        let stored_apart = vec![Row(1, "He\u{301}le\u{300}ne")];
+        assert!(colliding_name(&stored_apart, "H\u{e9}l\u{e8}ne", None).is_some());
+        assert_eq!(colliding_name(&rows, "Helene", None), None);
     }
 
     #[test]

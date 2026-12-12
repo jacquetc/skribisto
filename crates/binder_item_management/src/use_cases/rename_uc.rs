@@ -101,6 +101,9 @@ impl RenameUseCase {
                 return Err(anyhow!("item {} does not exist", dto.item_id));
             }
         };
+        // A title is stored in NFC whichever way its letters were typed, so the one
+        // sent is compared with the one held in that form too.
+        let title = skribisto_model::text_form::composed(&dto.title);
         let role = skribisto_model::title_role_of(&item.role, &item.sub_role);
         let row = match &role {
             Some(role) => title_row(uow.as_ref(), &item, role, None)?,
@@ -109,11 +112,11 @@ impl RenameUseCase {
         // The title the item already has, in both of its homes: nothing to write, and
         // no undo step to record for it (see `NothingToDo`).
         let row_is_so = match (&role, &row) {
-            (Some(_), Some(row)) => row.data == dto.title && row.activated,
+            (Some(_), Some(row)) => row.data == *title && row.activated,
             (Some(_), None) => false,
             (None, _) => true,
         };
-        if item.title == dto.title && row_is_so {
+        if item.title == *title && row_is_so {
             uow.rollback()?;
             return Err(anyhow::Error::new(crate::NothingToDo)
                 .context(format!("item {} already has this title", dto.item_id)));
@@ -126,9 +129,9 @@ impl RenameUseCase {
             row: row.map(|c| (c.data, c.activated)),
         });
         let after = Side {
-            title: dto.title.clone(),
+            title: title.to_string(),
             // A title given is a title shown: the row is activated.
-            row: role.as_ref().map(|_| (dto.title.clone(), true)),
+            row: role.as_ref().map(|_| (title.to_string(), true)),
         };
         match self.write(uow.as_ref(), &after, role.as_ref()) {
             Ok(()) => {

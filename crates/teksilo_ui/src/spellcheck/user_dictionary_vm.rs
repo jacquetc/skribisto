@@ -230,7 +230,9 @@ impl UserDictionaryViewModel {
             if t.is_empty() || !is_wordlike(t) {
                 continue;
             }
-            if !seen.insert(t.to_string()) {
+            // One word whichever way its letters were typed: the list stores it
+            // composed, and a second spelling of it would be a second row of it.
+            if !seen.insert(skribisto_model::text_form::composed(t).into_owned()) {
                 continue; // repeated within this batch
             }
             if self.list.contains(t) {

@@ -310,7 +310,10 @@ mod imp {
                 anyhow::bail!("SingleBinderItem: item {id} not loaded");
             };
             let mut dto = update_dto(&it);
-            dto.aliases = aliases.to_vec();
+            dto.aliases = aliases
+                .iter()
+                .map(|a| crate::shared::storable::typed(a))
+                .collect();
             binder_item_commands::update_binder_item(&self.inner.ctx, stack, &dto)?;
             self.refresh();
             Ok(())
@@ -469,6 +472,7 @@ mod imp {
                     stack,
                     &RenameDto {
                         item_id: id,
+                        // Normalised by `rename` itself.
                         title: text.to_string(),
                     },
                 );
@@ -486,6 +490,7 @@ mod imp {
             };
 
             // The subtitle's two homes, still written here (no backend door names them).
+            let text = &crate::shared::storable::typed(text);
             // 1. The entity field — what the outline tree and the tab show.
             let mut dto = update_dto(&it);
             dto.sub_title = text.to_string();

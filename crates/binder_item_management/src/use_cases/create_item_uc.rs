@@ -228,7 +228,8 @@ fn create(uow: &dyn CreateItemUnitOfWorkTrait, dto: &CreateItemDto) -> Result<Cr
         created_at: now,
         updated_at: now,
         uid: common::uid::new_uid(),
-        title: dto.title.clone(),
+        // In NFC, like a title given by `rename`.
+        title: skribisto_model::text_form::composed(&dto.title).into_owned(),
         // A note's workings stay out of the book until the writer says otherwise,
         // whichever door made it (see `teksilo_ui`'s `create_item_at_returning_id`).
         is_exportable: sub_role != BinderItemSubRole::Note,

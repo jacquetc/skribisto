@@ -90,7 +90,7 @@ pub fn create_entry(
         status: None,
         created_at: now,
         updated_at: now,
-        title: draft.title.clone(),
+        title: crate::shared::storable::typed(&draft.title),
         role: BinderItemRole::Item,
         sub_role: BinderItemSubRole::Note,
         activated: true,
@@ -99,7 +99,11 @@ pub fn create_entry(
         // which applies the same rule to every note shape.
         is_exportable: false,
         indent,
-        aliases: draft.aliases.clone(),
+        aliases: draft
+            .aliases
+            .iter()
+            .map(|a| crate::shared::storable::typed(a))
+            .collect(),
         books: draft.books.clone(),
         tags: draft.tags.clone(),
         resources: vec![],
@@ -540,5 +544,31 @@ mod tests {
                 "one more undo entry remains: the row's own creation"
             );
         }
+    }
+
+    /// A name and the other names an entry answers to are stored in NFC whichever
+    /// way they were typed, at its creation and when it is configured afterwards.
+    #[test]
+    fn an_entry_is_named_in_nfc() {
+        let (ctx, _work_id, binder_id) = seed();
+        let mut d = draft("He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}");
+        d.aliases = vec!["He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}".to_string()];
+        let created = create_entry(&ctx, None, binder_id, 0, 0, &d).expect("created");
+        let item = binder_item_commands::get_binder_item(&ctx, &created.item_id)
+            .expect("read")
+            .expect("item");
+        assert_eq!(item.title, "H\u{e9}l\u{e8}ne \u{d55c}");
+        assert_eq!(item.aliases, vec!["H\u{e9}l\u{e8}ne \u{d55c}".to_string()]);
+
+        let mut other = draft("Elizabeth");
+        other.body = String::new();
+        assert!(configure_entry(&ctx, None, created.item_id, &other));
+        d.body = String::new();
+        assert!(configure_entry(&ctx, None, created.item_id, &d));
+        let item = binder_item_commands::get_binder_item(&ctx, &created.item_id)
+            .expect("read")
+            .expect("item");
+        assert_eq!(item.title, "H\u{e9}l\u{e8}ne \u{d55c}");
+        assert_eq!(item.aliases, vec!["H\u{e9}l\u{e8}ne \u{d55c}".to_string()]);
     }
 }

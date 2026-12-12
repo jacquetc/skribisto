@@ -310,7 +310,7 @@ mod imp {
             let dto = CreateHolidayDto {
                 created_at: now,
                 updated_at: now,
-                label,
+                label: crate::shared::storable::typed(&label),
                 start_date: to_utc(start),
                 end_date: end.map(to_utc),
             };
@@ -350,7 +350,7 @@ mod imp {
             let dto = CreateMilestoneDto {
                 created_at: now,
                 updated_at: now,
-                label,
+                label: crate::shared::storable::typed(&label),
                 target_item: None,
                 target_date: to_utc(target_date),
                 target_word_count: target_words,

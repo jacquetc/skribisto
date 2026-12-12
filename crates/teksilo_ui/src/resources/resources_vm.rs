@@ -897,7 +897,7 @@ impl ResourcesViewModel {
         }
         let link = WebLink {
             url,
-            title: title.trim().to_string(),
+            title: crate::shared::storable::typed(title.trim()),
         };
         match self.inner.session.model().add(
             items,

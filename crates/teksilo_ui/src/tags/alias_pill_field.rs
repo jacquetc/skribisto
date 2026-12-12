@@ -84,11 +84,13 @@ impl std::fmt::Debug for AliasPillField {
     }
 }
 
-/// Case-insensitive membership, so "Lizzy" and "lizzy" are not both added — the matcher
+use skribisto_model::text_form::caseless_key;
+
+/// Case-insensitive membership, in whichever form the letters were typed, so "Lizzy" and "lizzy" are not both added — the matcher
 /// would treat them as one anyway.
 fn contains_fold(list: &[String], candidate: &str) -> bool {
-    let key = candidate.trim().to_lowercase();
-    list.iter().any(|a| a.trim().to_lowercase() == key)
+    let key = caseless_key(candidate);
+    list.iter().any(|a| caseless_key(a) == key)
 }
 
 /// The other item, if any, that already answers to `candidate`: by its title or by
@@ -96,7 +98,7 @@ fn contains_fold(list: &[String], candidate: &str) -> bool {
 /// "already there" will mean once the typed text is actually saved. Never `owner_id`:
 /// an item's own title or an alias it already holds is not a collision with itself.
 fn alias_collision(table: &[DiscoverableEntity], owner_id: u64, candidate: &str) -> Option<String> {
-    let key = candidate.trim().to_lowercase();
+    let key = caseless_key(candidate);
     if key.is_empty() {
         return None;
     }
@@ -104,8 +106,8 @@ fn alias_collision(table: &[DiscoverableEntity], owner_id: u64, candidate: &str)
         .iter()
         .find(|e| {
             e.id != owner_id
-                && (e.title.trim().to_lowercase() == key
-                    || e.aliases.iter().any(|a| a.trim().to_lowercase() == key))
+                && (caseless_key(&e.title) == key
+                    || e.aliases.iter().any(|a| caseless_key(a) == key))
         })
         .map(|e| e.title.clone())
 }
@@ -348,6 +350,8 @@ mod tests {
     fn membership_ignores_case_and_space() {
         let list = vec!["Lizzy".to_string(), "Miss Bennet".to_string()];
         assert!(contains_fold(&list, "lizzy"));
+        let accented = vec!["Zoe\u{301}".to_string()];
+        assert!(contains_fold(&accented, "ZO\u{c9}"), "in either form");
         assert!(contains_fold(&list, "  LIZZY  "));
         assert!(contains_fold(&list, "miss bennet"));
         assert!(!contains_fold(&list, "Jane"));

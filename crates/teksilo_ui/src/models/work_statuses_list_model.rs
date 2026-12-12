@@ -233,9 +233,9 @@ mod imp {
                 uid: common::uid::new_uid(),
                 created_at: now,
                 updated_at: now,
-                name: name.trim().to_string(),
+                name: crate::shared::storable::typed(name.trim()),
                 category,
-                details: details.to_string(),
+                details: crate::shared::storable::typed(details),
             };
             // `-1` appends. The ladder's order is the writer's, and a new rung joining at
             // the top would silently claim to be the least finished thing in the project.
@@ -291,9 +291,9 @@ mod imp {
                 id,
                 created_at: existing.created_at,
                 updated_at: chrono::Utc::now(),
-                name: name.trim().to_string(),
+                name: crate::shared::storable::typed(name.trim()),
                 category,
-                details: details.to_string(),
+                details: crate::shared::storable::typed(details),
             };
             match binder_status_commands::update_binder_status(&self.inner.ctx, stack_id, &dto) {
                 Ok(_) => self.refresh(),
@@ -625,6 +625,39 @@ mod tests {
         assert!(
             model.version_signal().get() > after_create,
             "renaming a rung must move the version"
+        );
+    }
+
+    /// A rung's name and details are stored in NFC whichever way they were typed.
+    #[test]
+    fn a_rung_is_stored_in_nfc() {
+        let (model, _ids) = model_on_a_work();
+        let id = model
+            .create(
+                "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+                StatusCategory::Drafting,
+                "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+                None,
+            )
+            .expect("create rung");
+        let row = model.items().into_iter().find(|r| r.id == id).expect("row");
+        assert_eq!(
+            (row.name.as_str(), row.details.as_str()),
+            ("H\u{e9}l\u{e8}ne \u{d55c}", "H\u{e9}l\u{e8}ne \u{d55c}")
+        );
+
+        model.update(id, "x", StatusCategory::Drafting, "", None);
+        model.update(
+            id,
+            "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+            StatusCategory::Drafting,
+            "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+            None,
+        );
+        let row = model.items().into_iter().find(|r| r.id == id).expect("row");
+        assert_eq!(
+            (row.name.as_str(), row.details.as_str()),
+            ("H\u{e9}l\u{e8}ne \u{d55c}", "H\u{e9}l\u{e8}ne \u{d55c}")
         );
     }
 }

@@ -361,7 +361,7 @@ fn create_item(
     let is_note = sub_role == BinderItemSubRole::Note;
     let dto = CreateBinderItemDto {
         status: None,
-        title: title.to_string(),
+        title: crate::shared::storable::typed(title),
         role,
         sub_role,
         activated: true,
@@ -545,6 +545,7 @@ pub(crate) fn set_labels(
     ids: &[u64],
     label: &str,
 ) -> usize {
+    let label = crate::shared::storable::typed(label);
     let changes: Vec<BinderItemDto> = ids
         .iter()
         .filter_map(|id| item_dto(app_ctx, *id))
@@ -563,7 +564,7 @@ pub(crate) fn set_labels(
     .is_ok();
     for it in &changes {
         let mut dto = update_item_dto(it);
-        dto.label = label.to_string();
+        dto.label = label.clone();
         let _ = binder_item_commands::update_binder_item(app_ctx, stack, &dto);
     }
     if grouped {

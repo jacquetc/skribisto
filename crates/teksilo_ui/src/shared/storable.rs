@@ -12,6 +12,14 @@
 //! (`skrib_format::convert::storable_djot`), which keeps every block a load accepts
 //! as it is written and the others as their words.
 
+/// A name, a title, a label or any other plain text a writer typed, as it is stored:
+/// in NFC, so it is one sequence of characters whichever way its letters were typed
+/// (`skribisto_model::text_form`). For text that is not Djot; Djot goes through
+/// [`body`], which leaves code and raw markup as written.
+pub(crate) fn typed(text: &str) -> String {
+    skribisto_model::text_form::composed(text).into_owned()
+}
+
 /// `djot` as the project can hold it: unchanged when a load accepts it, and
 /// otherwise with the blocks a load refuses written as their words alone.
 ///
@@ -33,5 +41,20 @@ pub(crate) fn body(what: &str, djot: &str) -> Option<String> {
             eprintln!("{what}: not stored: {e}");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Plain typed text is stored composed, whichever way it came: Latin accents,
+    /// stacked marks, Hangul letters; and a text already composed is left as it is.
+    #[test]
+    fn plain_typed_text_is_stored_in_nfc() {
+        assert_eq!(typed("e\u{301}te\u{301}"), "\u{e9}t\u{e9}");
+        assert_eq!(typed("Vie\u{323}\u{302}t"), "Vi\u{1ec7}t");
+        assert_eq!(typed("\u{1112}\u{1161}\u{11ab}"), "\u{d55c}");
+        assert_eq!(typed("\u{e9}t\u{e9}"), "\u{e9}t\u{e9}");
     }
 }

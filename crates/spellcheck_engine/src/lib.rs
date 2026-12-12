@@ -158,6 +158,17 @@ pub const MAX_PERSONAL_DISTANCE: usize = 2;
 /// truncating would drop the only correction the writer wanted.
 pub const PERSONAL_SUGGESTION_FLOOR: usize = 2;
 
+/// `word` with every letter and its accents as one character where there is one (NFC):
+/// the form dictionaries are written in.
+fn composed(word: &str) -> std::borrow::Cow<'_, str> {
+    use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
+    if is_nfc_quick(word.chars()) == IsNormalized::Yes {
+        std::borrow::Cow::Borrowed(word)
+    } else {
+        std::borrow::Cow::Owned(word.nfc().collect())
+    }
+}
+
 impl SpellChecker {
     pub fn misspelled(&self, word: &str) -> bool {
         // Numbers, punctuation runs, and the like are not spell-checkable.
@@ -167,6 +178,12 @@ impl SpellChecker {
         // The true dictionaries first — correctly-spelled prose is accepted by the primary and
         // never reaches the personal set (`any` short-circuits). Only a word that *no* installed
         // dictionary knows falls through to the project's own word list, the final checker.
+        //
+        // The word is looked up composed: a dictionary holds `é` as one character, and
+        // the text may hold it as a letter and a combining accent, which no dictionary
+        // and no personal list would ever match.
+        let word = composed(word);
+        let word = word.as_ref();
         if self.dicts.iter().any(|d| d.check(word)) {
             return false;
         }
@@ -195,6 +212,10 @@ impl SpellChecker {
         if !word.chars().any(|c| c.is_alphabetic()) {
             return Vec::new();
         }
+        // Composed, as `misspelled` looks it up: the corrections are for the word,
+        // not for the way its accents were typed.
+        let word = composed(word);
+        let word = word.as_ref();
         // Each dictionary's suggestions, concatenated **lazily**: `map` + `flatten` pull one
         // dictionary at a time, so a second language's ngram search never runs once
         // `merge_suggestions` has stopped taking.
@@ -250,7 +271,14 @@ impl SpellChecker {
     ///
     /// The application builds this from the dictionaries it has installed and
     /// the project's own word list; the engine never decides either.
+    ///
+    /// The personal words are held composed, whichever way they were handed over, since
+    /// that is how a word of the text is looked up.
     pub fn new(dicts: Vec<Arc<spellbook::Dictionary>>, personal: HashSet<String>) -> Self {
+        let personal = personal
+            .into_iter()
+            .map(|w| composed(&w).into_owned())
+            .collect();
         Self { dicts, personal }
     }
 
@@ -272,7 +300,7 @@ impl SpellChecker {
         let dict = spellbook::Dictionary::new("SET UTF-8\n", &dic).expect("tiny dictionary parses");
         Self {
             dicts: vec![Arc::new(dict)],
-            personal: personal.iter().map(|s| s.to_string()).collect(),
+            personal: personal.iter().map(|s| composed(s).into_owned()).collect(),
         }
     }
 }

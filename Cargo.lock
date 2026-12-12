@@ -5821,6 +5821,7 @@ dependencies = [
  "serde",
  "skribisto-common",
  "skribisto-macros",
+ "skribisto-model",
 ]
 
 [[package]]
@@ -5867,6 +5868,7 @@ dependencies = [
  "skribisto-common",
  "skribisto-document-ingest",
  "skribisto-macros",
+ "skribisto-model",
  "skribisto-skrib-format",
  "tempfile",
  "uuid",
@@ -5965,6 +5967,7 @@ dependencies = [
  "encoding_rs",
  "proptest",
  "spellbook",
+ "unicode-normalization",
  "unicode-segmentation",
 ]
 
@@ -5978,6 +5981,7 @@ dependencies = [
  "serde_json",
  "skribisto-common",
  "skribisto-macros",
+ "skribisto-model",
  "uuid",
 ]
 

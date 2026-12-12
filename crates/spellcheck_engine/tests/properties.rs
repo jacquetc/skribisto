@@ -274,3 +274,30 @@ proptest! {
         }
     }
 }
+
+/// An editor hands over what the keyboard sent, and some keyboards send a letter and
+/// its accent as two characters. The word is the same word: known when a dictionary
+/// or the personal list knows it, in whichever form either holds it.
+#[test]
+fn a_word_is_known_whichever_way_its_accents_were_typed() {
+    use spellcheck_engine::SpellChecker;
+    let typed_apart = "He\u{301}le\u{300}ne";
+    let whole = "H\u{e9}l\u{e8}ne";
+    let by_dictionary = SpellChecker::from_word_lists(&[whole], &[]);
+    assert!(!by_dictionary.misspelled(typed_apart));
+    assert!(!by_dictionary.misspelled(whole));
+    for stored in [whole, typed_apart] {
+        let by_list = SpellChecker::from_word_lists(&["hello"], &[stored]);
+        assert!(!by_list.misspelled(typed_apart), "list holds {stored:?}");
+        assert!(!by_list.misspelled(whole), "list holds {stored:?}");
+        assert!(by_list.misspelled("Helene"));
+    }
+    // A correction is for the word, not for the way it was typed.
+    let near = SpellChecker::from_word_lists(&["hello"], &[whole]);
+    assert_eq!(
+        near.suggest("He\u{301}le\u{300}n")
+            .first()
+            .map(String::as_str),
+        Some(whole)
+    );
+}

@@ -105,7 +105,8 @@ fn work_title(dto: &NewWorkDto) -> String {
     if typed.is_empty() {
         title_from_file_name(&dto.file_name)
     } else {
-        typed.to_string()
+        // In NFC, like every text a writer typed that a project stores.
+        skribisto_model::text_form::composed(typed).into_owned()
     }
 }
 
@@ -201,7 +202,7 @@ impl NewWorkUseCase {
             title: title.clone(),
             // Optional — an empty name is a legal, common state (the New Work
             // field may simply be left blank), and the compiler omits it.
-            author_name: dto.author_name.clone(),
+            author_name: skribisto_model::text_form::composed(&dto.author_name).into_owned(),
             dict_language: dto.language.clone(),
             unique_id: skrib_format::new_unique_id(),
             // The per-project chapter storage mode — same source as the template's
@@ -496,6 +497,15 @@ mod tests {
         assert_eq!(
             work_title(&dto("/books/x.skrib", "  Tidewrack  ")),
             "Tidewrack"
+        );
+    }
+
+    /// A title is stored in NFC whichever way its letters were typed.
+    #[test]
+    fn the_typed_title_is_in_nfc() {
+        assert_eq!(
+            work_title(&dto("/books/x.skrib", "E\u{301}te\u{301}")),
+            "\u{c9}t\u{e9}"
         );
     }
 }

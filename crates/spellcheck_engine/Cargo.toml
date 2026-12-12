@@ -28,6 +28,9 @@ encoding_rs = "0.8"
 # UAX#29 word segmentation — spellbook delegates tokenisation to the caller, and
 # the same tokenizer has to answer "what is flagged" and "what is addable".
 unicode-segmentation = "1"
+# A word is the same word whichever way its accents were typed: dictionaries hold
+# composed letters, and an editor hands over what the keyboard sent.
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 # Three pieces of ordinary arithmetic on the path a writer takes hundreds of times a

@@ -61,7 +61,7 @@ pub trait ImportNoteTemplatesUnitOfWorkTrait: CommandUnitOfWork {
 /// duplicate check the settings pane and the save-as-template dialog apply while typing, so
 /// import and the UI agree on what counts as a collision.
 fn name_key(name: &str) -> String {
-    name.trim().to_lowercase()
+    skribisto_model::text_form::caseless_key(name)
 }
 
 /// The first free `"<base> (n)"` for a name already taken, starting at 2.
@@ -143,7 +143,10 @@ impl ImportNoteTemplatesUseCase {
         let mut renamed_to: Vec<String> = Vec::new();
 
         for i in 0..n {
-            let raw = dto.names[i].trim();
+            // Typed text is stored composed, whoever sends it: a name taken from a file
+            // name is typed text like one typed in a field.
+            let raw = skribisto_model::text_form::composed(dto.names[i].trim());
+            let raw = raw.as_ref();
             // A blank name would leave an unpickable row in the insert menu. It is the one
             // case with nothing to disambiguate *to*, so it is the only thing skipped here.
             if raw.is_empty() {

@@ -892,7 +892,7 @@ impl OutlineViewModel {
                 };
                 if let Some(binder) = self.binder_dto(b) {
                     let mut dto = binder_ops::update_binder_dto(&binder);
-                    dto.name = title.to_string();
+                    dto.name = crate::shared::storable::typed(title);
                     let _ = binder_commands::update_binder(ctx, self.stack(), &dto);
                 }
             }
@@ -1250,7 +1250,7 @@ impl OutlineViewModel {
             return None;
         }
         let dto = CreateBinderDto {
-            name: name.to_string(),
+            name: crate::shared::storable::typed(name),
             activated: true,
             ..Default::default()
         };

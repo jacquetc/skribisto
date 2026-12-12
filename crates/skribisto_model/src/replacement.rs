@@ -34,6 +34,16 @@
 //! `don` + `t`). Only a pathological one-or-two-letter trigger notices, and the
 //! French case is the common one.
 //!
+//! ## The form of the letters
+//!
+//! Typed text arrives as the keyboard sends it: an accented letter may be one
+//! character or a letter followed by combining marks, and some keyboards send a mix
+//! of the two (the editor does not change what it is given). A trigger is the same
+//! trigger however its letters were typed, so the comparison is made on the composed
+//! form ([`crate::text_form`]) of both sides, and what is removed is counted in the
+//! characters actually typed. A combining mark belongs to the letter before it: it is
+//! not a delimiter, so finishing an accent does not fire the word it is typed on.
+//!
 //! ## Case propagation
 //!
 //! Triggers match case-insensitively, and the replacement follows the case the
@@ -129,7 +139,7 @@ impl TextReplacementEngine {
             if trimmed.is_empty() {
                 continue;
             }
-            let key = casing::fold_key(trimmed, locale);
+            let key = match_key(trimmed, locale);
             if !seen.insert(key.clone()) {
                 continue;
             }
@@ -170,7 +180,7 @@ impl TextReplacementEngine {
         if self.rules.is_empty() {
             0
         } else {
-            self.longest + 2
+            self.longest * LONGEST_SPELLING + 2
         }
     }
 
@@ -197,25 +207,37 @@ impl TextReplacementEngine {
         let typed = &chars[..chars.len() - 1];
 
         for rule in &self.rules {
-            if rule.key_chars > typed.len() {
-                continue;
+            // The trigger as typed is as long as its key, or longer where letters
+            // were typed with their marks apart.
+            let longest = (rule.key_chars * LONGEST_SPELLING).min(typed.len());
+            for len in rule.key_chars..=longest {
+                let start = typed.len() - len;
+                // A candidate never starts inside a letter and its marks.
+                if is_mark(typed[start]) {
+                    continue;
+                }
+                let candidate: String = typed[start..].iter().collect();
+                if match_key(&candidate, &self.locale) != rule.key {
+                    continue;
+                }
+                // The trigger has to START a word too, or "fumbl " would expand a
+                // "mbl" rule. Keep looking rather than bailing out: a shorter rule
+                // may still start on a delimiter here.
+                if start > 0 && !is_delimiter(typed[start - 1]) {
+                    break;
+                }
+                let replacement = apply_case(&rule.replacement, &candidate, &self.locale);
+                // Nothing to put in place of itself: a rule that composes a letter
+                // has no work on a letter typed composed.
+                if replacement == candidate {
+                    break;
+                }
+                return Some(Fired {
+                    trigger_chars: len,
+                    replacement,
+                    typed: candidate,
+                });
             }
-            let start = typed.len() - rule.key_chars;
-            let candidate: String = typed[start..].iter().collect();
-            if casing::fold_key(&candidate, &self.locale) != rule.key {
-                continue;
-            }
-            // The trigger has to START a word too, or "fumbl " would expand a
-            // "mbl" rule. Keep looking rather than bailing out: a shorter rule
-            // may still start on a delimiter here.
-            if start > 0 && !is_delimiter(typed[start - 1]) {
-                continue;
-            }
-            return Some(Fired {
-                trigger_chars: rule.key_chars,
-                replacement: apply_case(&rule.replacement, &candidate, &self.locale),
-                typed: candidate,
-            });
         }
         None
     }
@@ -229,8 +251,25 @@ impl TextReplacementEngine {
 /// Public because it is the one definition of "the writer has finished a word" the
 /// typing rules share: the story bible's italics ([`crate::mentions::ItalicNames`])
 /// fire on exactly the keystrokes a lexicon rule fires on.
+///
+/// A combining mark is part of the letter it follows and ends nothing.
 pub fn is_delimiter(c: char) -> bool {
-    !c.is_alphanumeric()
+    !c.is_alphanumeric() && !is_mark(c)
+}
+
+/// How many typed characters one character of a trigger's key can stand for: the
+/// longest canonical decomposition there is (a Greek vowel with three marks).
+const LONGEST_SPELLING: usize = 4;
+
+fn is_mark(c: char) -> bool {
+    unicode_normalization::char::is_combining_mark(c)
+}
+
+/// What a trigger and the typed text are compared under: composed, case folded for
+/// `locale`, and composed again since folding can leave a mark behind.
+fn match_key(s: &str, locale: &str) -> String {
+    use crate::text_form::composed;
+    composed(&casing::fold_key(&composed(s), locale)).into_owned()
 }
 
 /// Propagate the case the writer typed onto the replacement — Word's rule.
@@ -583,6 +622,51 @@ mod tests {
 
     /// A multi-character trigger whose characters are multi-byte must count in
     /// characters, not bytes, or the caller would delete the wrong span.
+    /// The editor does not change what the keyboard sends, so a trigger stored
+    /// composed is met typed with its marks apart, or half composed: it fires all the
+    /// same, and what is removed is what was typed.
+    #[test]
+    fn a_trigger_fires_however_its_letters_were_typed() {
+        let e = engine(&[rule("Vi\u{1ec7}t", "Vi\u{1ec7}t Nam")]);
+        for typed in [
+            "Vi\u{1ec7}t",
+            "Vie\u{323}\u{302}t",
+            "Vi\u{ea}\u{323}t",
+            "Vi\u{1eb9}\u{302}t",
+        ] {
+            let f = e
+                .check(&format!(" {typed} "))
+                .unwrap_or_else(|| panic!("{typed:?}"));
+            assert_eq!(f.typed, typed);
+            assert_eq!(f.trigger_chars, typed.chars().count());
+            assert_eq!(f.replacement, "Vi\u{1ec7}t Nam");
+        }
+        // And a trigger given with its marks apart is that same trigger.
+        let e = engine(&[rule("cafe\u{301}", "coffee")]);
+        assert_eq!(e.check("caf\u{e9} ").unwrap().replacement, "coffee");
+        assert_eq!(e.check("cafe\u{301} ").unwrap().trigger_chars, 5);
+    }
+
+    /// A rule made to compose a letter does so on the letter typed with its mark
+    /// apart, and finds nothing to do on the letter typed whole.
+    #[test]
+    fn a_rule_that_composes_a_letter_works_on_the_letter_typed_apart() {
+        let e = engine(&[rule("e\u{301}", "\u{e9}")]);
+        let f = e.check(" e\u{301} ").expect("fires");
+        assert_eq!((f.trigger_chars, f.replacement.as_str()), (2, "\u{e9}"));
+        assert!(e.check(" \u{e9} ").is_none());
+    }
+
+    /// A combining mark is part of its letter: typing it does not end the word, and
+    /// a trigger does not start in the middle of a letter.
+    #[test]
+    fn a_combining_mark_neither_fires_nor_starts_a_trigger() {
+        let e = engine(&[rule("the", "THE-RULE"), rule("e", "E-RULE")]);
+        assert!(e.check(" the\u{301}").is_none(), "an accent being typed");
+        assert!(e.check(" caf\u{301}e ").is_none());
+        assert!(!is_delimiter('\u{301}'));
+    }
+
     #[test]
     fn trigger_chars_counts_characters_not_bytes() {
         let e = engine(&[rule("café", "coffee")]);

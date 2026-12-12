@@ -285,9 +285,9 @@ mod imp {
                 uid: Default::default(),
                 created_at: now,
                 updated_at: now,
-                name: name.trim().to_string(),
+                name: crate::shared::storable::typed(name.trim()),
                 color: color.to_string(),
-                details: details.to_string(),
+                details: crate::shared::storable::typed(details),
                 discoverable: flags.discoverable,
                 write_in_italics: flags.write_in_italics,
                 // A tag is born unfiled and untemplated: the writer sets both on the
@@ -336,9 +336,9 @@ mod imp {
                 id,
                 created_at: existing.created_at,
                 updated_at: chrono::Utc::now(),
-                name: name.trim().to_string(),
+                name: crate::shared::storable::typed(name.trim()),
                 color: color.to_string(),
-                details: details.to_string(),
+                details: crate::shared::storable::typed(details),
                 discoverable: flags.discoverable,
                 write_in_italics: flags.write_in_italics,
             };

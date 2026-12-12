@@ -22,6 +22,13 @@
 /// One personal-dictionary row: the entity id and the word as the user typed it.
 /// The word is stored/shown verbatim; spell-check matching is exact-case (see
 /// `crate::spellcheck`), so `"the"` and `"The"` are distinct rows.
+/// Whether two words are the same word of the list: same letters and same case,
+/// whichever way the letters were typed.
+pub fn same_word(a: &str, b: &str) -> bool {
+    use skribisto_model::text_form::composed;
+    a == b || composed(a) == composed(b)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct DictWordRow {
     pub id: u64,
@@ -173,12 +180,14 @@ mod imp {
             snapshot(&self.inner.model)
         }
 
-        /// Exact-case membership (the dedup + validation test).
+        /// Exact-case membership (the dedup + validation test), whichever way the
+        /// word's letters were typed: the list holds composed words, and one stored
+        /// before that is compared as if it were.
         pub fn contains(&self, word: &str) -> bool {
             (0..self.inner.model.len()).any(|i| {
                 self.inner
                     .model
-                    .with_item(i, |r| r.word == word)
+                    .with_item(i, |r| super::same_word(&r.word, word))
                     .unwrap_or(false)
             })
         }
@@ -213,7 +222,7 @@ mod imp {
                 .map(|w| CreateDictWordDto {
                     created_at: now,
                     updated_at: now,
-                    word: w.clone(),
+                    word: crate::shared::storable::typed(w),
                 })
                 .collect();
             match dict_word_commands::create_dict_word_multi(
@@ -378,7 +387,7 @@ mod imp {
         }
 
         pub fn contains(&self, word: &str) -> bool {
-            self.rows().iter().any(|r| r.word == word)
+            self.rows().iter().any(|r| super::same_word(&r.word, word))
         }
 
         pub fn len(&self) -> usize {
@@ -538,5 +547,38 @@ mod store_tests {
         model.refresh_for(None);
 
         assert!(model.is_empty());
+    }
+
+    /// A word typed with its accents apart is the word already in the list: adding
+    /// it again is refused where the caller asks first, whichever of the two holds
+    /// the composed form.
+    #[test]
+    fn a_word_is_in_the_list_whichever_way_it_was_typed() {
+        let (model, _ids, work) = model_and_unseeded_work();
+        model.add_words(&["He\u{301}le\u{300}ne".to_string()], Some(work), None);
+        model.refresh_for(Some(work));
+        assert!(model.contains("H\u{e9}l\u{e8}ne"));
+        assert!(model.contains("He\u{301}le\u{300}ne"));
+        assert!(!model.contains("Helene"));
+        assert!(super::same_word("Zoe\u{301}", "Zo\u{e9}"));
+        assert!(
+            !super::same_word("zo\u{e9}", "Zo\u{e9}"),
+            "case still counts"
+        );
+    }
+
+    /// A word is stored in NFC whichever way it was typed, the form the text it is
+    /// checked against is stored in.
+    #[test]
+    fn a_word_is_stored_in_nfc() {
+        let (model, _ids, work) = model_and_unseeded_work();
+        model.add_words(
+            &["He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}".to_string()],
+            Some(work),
+            None,
+        );
+        model.refresh_for(Some(work));
+        let words: Vec<String> = model.rows().into_iter().map(|r| r.word).collect();
+        assert_eq!(words, vec!["H\u{e9}l\u{e8}ne \u{d55c}".to_string()]);
     }
 }

@@ -451,3 +451,26 @@ fn importing_rejects_ragged_columns() {
         "unexpected error: {err:#}"
     );
 }
+
+/// A name read from a file is typed text: stored composed, and the same name as one
+/// already there whichever way its accents were written.
+#[test]
+fn an_imported_name_is_stored_composed_and_is_one_name_in_either_form() {
+    let fx = make_fixture();
+    let stack = undo_redo_commands::create_new_stack(&fx.ctx);
+    let res = import(
+        &fx,
+        stack,
+        &[
+            ("He\u{301}le\u{300}ne", "#0a0", "ame\u{301}re", true, false),
+            ("H\u{c9}L\u{c8}NE", "#00a", "", true, false),
+        ],
+    );
+    assert_eq!(res.created_ids.len(), 1);
+    assert_eq!(res.skipped_names, vec!["H\u{c9}L\u{c8}NE".to_string()]);
+    let tag = binder_tag_commands::get_binder_tag(&fx.ctx, &res.created_ids[0])
+        .unwrap()
+        .expect("tag");
+    assert_eq!(tag.name, "H\u{e9}l\u{e8}ne");
+    assert_eq!(tag.details, "am\u{e9}re");
+}

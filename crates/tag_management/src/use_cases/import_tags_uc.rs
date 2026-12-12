@@ -58,7 +58,7 @@ pub trait ImportTagsUnitOfWorkTrait: CommandUnitOfWork {
 /// duplicate-name warning the UI shows while typing, so import and the UI agree on what
 /// counts as a collision.
 fn name_key(name: &str) -> String {
-    name.trim().to_lowercase()
+    skribisto_model::text_form::caseless_key(name)
 }
 
 pub struct ImportTagsUseCase {
@@ -126,7 +126,10 @@ impl ImportTagsUseCase {
         let mut skipped_names: Vec<String> = Vec::new();
 
         for i in 0..n {
-            let name = dto.names[i].trim();
+            // Typed text is stored composed, whoever sends it: a name read from a file
+            // is typed text like one typed in a field.
+            let name = skribisto_model::text_form::composed(dto.names[i].trim());
+            let name = name.as_ref();
             // A blank name would produce an unclickable, unnameable chip.
             if name.is_empty() {
                 skipped_names.push(dto.names[i].clone());
@@ -148,7 +151,7 @@ impl ImportTagsUseCase {
                 updated_at: now,
                 name: name.to_string(),
                 color: dto.colors[i].clone(),
-                details: dto.details[i].clone(),
+                details: skribisto_model::text_form::composed(&dto.details[i]).into_owned(),
                 discoverable: dto.discoverables[i],
                 write_in_italics: dto.write_in_italics[i],
                 ..Default::default()

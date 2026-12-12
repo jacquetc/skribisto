@@ -114,6 +114,7 @@ mod imp {
             let Some(dto) = self.dto() else {
                 anyhow::bail!("SingleDictWord: word {id} not loaded");
             };
+            let new_word = crate::shared::storable::typed(new_word);
             if dto.word == new_word {
                 return Ok(());
             }
@@ -121,7 +122,7 @@ mod imp {
                 id,
                 created_at: dto.created_at,
                 updated_at: chrono::Utc::now(),
-                word: new_word.to_string(),
+                word: new_word,
             };
             dict_word_commands::update_dict_word(&self.inner.ctx, stack, &update)?;
             self.refresh();

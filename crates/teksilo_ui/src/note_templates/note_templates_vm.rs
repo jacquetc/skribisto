@@ -384,10 +384,12 @@ fn read_template_file(path: &Path) -> Result<TemplateRow> {
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("Template");
+    // A file's text and its name are typed text, stored composed like what is typed
+    // in the app (a name comes back from some file systems with its accents apart).
     Ok(TemplateRow {
         id: 0,
-        name: name_from_stem(stem),
-        body,
+        name: crate::shared::storable::typed(&name_from_stem(stem)),
+        body: skrib_format::convert::typed_text_in_nfc(body),
         starred: false,
     })
 }
@@ -501,6 +503,18 @@ mod tests {
         let path = dir.path().join("quoted.djot");
         std::fs::write(&path, "> > A quotation within a quotation.\n").unwrap();
         assert!(read_template_file(&path).is_ok());
+    }
+
+    /// A file's name and its text are typed text: stored composed, the code in it
+    /// left as written.
+    #[test]
+    fn a_file_is_imported_composed_whichever_way_it_was_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sce\u{300}ne.djot");
+        std::fs::write(&path, "Une sce\u{300}ne, `e\u{301}`.\n").unwrap();
+        let row = read_template_file(&path).expect("read");
+        assert_eq!(row.name, name_from_stem("sc\u{e8}ne"));
+        assert_eq!(row.body, "Une sc\u{e8}ne, `e\u{301}`.\n");
     }
 
     /// Read `name` holding `text` on a thread with the 2 MiB stack a long operation

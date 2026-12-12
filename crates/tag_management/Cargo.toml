@@ -23,6 +23,7 @@ name = "tag_management"
 [dependencies]
 anyhow = { workspace = true }
 common = { workspace = true }
+skribisto_model = { workspace = true }
 macros = { workspace = true }
 serde = "1.0"
 serde_json = "1.0"

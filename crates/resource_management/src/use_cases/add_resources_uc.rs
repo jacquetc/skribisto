@@ -109,11 +109,16 @@ fn title_of_url(url: &str) -> String {
 }
 
 /// A file's title when the writer gave none: its name without the extension.
+///
+/// A title is typed text and stored composed. A file's name is not: some file systems
+/// hand it back with every accent apart, and the name kept beside the title stays as
+/// the disk has it.
 fn title_of_file(file_name: &str) -> String {
-    match file_name.rsplit_once('.') {
-        Some((stem, _)) if !stem.trim().is_empty() => stem.trim().to_string(),
-        _ => file_name.trim().to_string(),
-    }
+    let title = match file_name.rsplit_once('.') {
+        Some((stem, _)) if !stem.trim().is_empty() => stem.trim(),
+        _ => file_name.trim(),
+    };
+    skribisto_model::text_form::composed(title).into_owned()
 }
 
 impl AddResourcesUseCase {
@@ -367,5 +372,15 @@ mod tests {
         assert_eq!(title_of_file("Village map.pdf"), "Village map");
         assert_eq!(title_of_file(".profile"), ".profile");
         assert_eq!(title_of_file("README"), "README");
+    }
+
+    /// A file system that hands names back with every accent apart does not make a
+    /// title stored that way.
+    #[test]
+    fn a_title_taken_from_a_file_name_is_composed() {
+        assert_eq!(
+            title_of_file("Re\u{301}sume\u{301}.pdf"),
+            "R\u{e9}sum\u{e9}"
+        );
     }
 }

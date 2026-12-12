@@ -23,6 +23,7 @@ name = "note_template_management"
 [dependencies]
 anyhow = { workspace = true }
 common = { workspace = true }
+skribisto_model = { workspace = true }
 macros = { workspace = true }
 serde = "1.0"
 chrono = { workspace = true }

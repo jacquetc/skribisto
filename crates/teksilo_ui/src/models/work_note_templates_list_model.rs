@@ -284,7 +284,7 @@ mod imp {
                 uid: uuid::Uuid::nil(),
                 created_at: now,
                 updated_at: now,
-                name: name.trim().to_string(),
+                name: crate::shared::storable::typed(name.trim()),
                 body: body.to_string(),
                 starred,
             };
@@ -336,7 +336,7 @@ mod imp {
                 uid: existing.uid,
                 created_at: existing.created_at,
                 updated_at: chrono::Utc::now(),
-                name: name.trim().to_string(),
+                name: crate::shared::storable::typed(name.trim()),
                 body: body.to_string(),
                 starred,
             };

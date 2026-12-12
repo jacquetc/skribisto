@@ -48,8 +48,11 @@ pub fn sort_rows(rows: &mut [TextReplacementRuleRow]) {
 /// lowercased, matching the engine's own case-insensitive trigger matching —
 /// two rows differing only in case could never both fire, so the UI treats
 /// them as a collision the writer must resolve.
+///
+/// Composed as well, as the engine compares: a trigger is the same trigger whichever
+/// way its letters were typed.
 pub fn trigger_key(trigger: &str) -> String {
-    trigger.trim().to_lowercase()
+    skribisto_model::text_form::caseless_key(trigger)
 }
 
 /// The row whose trigger collides with `candidate`, ignoring case and
@@ -242,8 +245,8 @@ mod imp {
             let dto = CreateTextReplacementRuleDto {
                 created_at: now,
                 updated_at: now,
-                trigger: trigger.trim().to_string(),
-                replacement: replacement.to_string(),
+                trigger: crate::shared::storable::typed(trigger.trim()),
+                replacement: crate::shared::storable::typed(replacement),
                 enabled,
             };
             match text_replacement_rule_commands::create_text_replacement_rule(
@@ -289,8 +292,8 @@ mod imp {
                 id,
                 created_at: existing.created_at,
                 updated_at: chrono::Utc::now(),
-                trigger: trigger.trim().to_string(),
-                replacement: replacement.to_string(),
+                trigger: crate::shared::storable::typed(trigger.trim()),
+                replacement: crate::shared::storable::typed(replacement),
                 enabled,
             };
             if let Err(e) = text_replacement_rule_commands::update_text_replacement_rule(
@@ -356,8 +359,8 @@ mod imp {
                 dtos.push(CreateTextReplacementRuleDto {
                     created_at: now,
                     updated_at: now,
-                    trigger: r.trigger.trim().to_string(),
-                    replacement: r.replacement.clone(),
+                    trigger: crate::shared::storable::typed(r.trigger.trim()),
+                    replacement: crate::shared::storable::typed(&r.replacement),
                     enabled: r.enabled,
                 });
             }
@@ -746,6 +749,43 @@ mod store_tests {
 
         assert_ne!(model.version_signal().get(), before);
     }
+
+    /// What a rule looks for and what it writes are stored in NFC whichever way they
+    /// were typed.
+    #[test]
+    fn a_rule_is_stored_in_nfc() {
+        let (model, _ids, work) = model_and_unseeded_work();
+        let id = model
+            .create(
+                "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+                "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+                true,
+                Some(work),
+                None,
+            )
+            .expect("create rule");
+        model.refresh_for(Some(work));
+        let row = model.rows().into_iter().find(|r| r.id == id).expect("row");
+        assert_eq!(
+            (row.trigger.as_str(), row.replacement.as_str()),
+            ("H\u{e9}l\u{e8}ne \u{d55c}", "H\u{e9}l\u{e8}ne \u{d55c}")
+        );
+
+        model.update(id, "x", "y", true, None);
+        model.update(
+            id,
+            "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+            "He\u{301}le\u{300}ne \u{1112}\u{1161}\u{11ab}",
+            true,
+            None,
+        );
+        model.refresh_for(Some(work));
+        let row = model.rows().into_iter().find(|r| r.id == id).expect("row");
+        assert_eq!(
+            (row.trigger.as_str(), row.replacement.as_str()),
+            ("H\u{e9}l\u{e8}ne \u{d55c}", "H\u{e9}l\u{e8}ne \u{d55c}")
+        );
+    }
 }
 
 #[cfg(test)]
@@ -773,6 +813,8 @@ mod tests {
         assert_eq!(trigger_key("  BTW  "), "btw");
         assert_eq!(trigger_key("btw"), trigger_key("Btw"));
         assert_eq!(trigger_key("   "), "");
+        // And the way the accents were typed.
+        assert_eq!(trigger_key("cafe\u{301}"), trigger_key("CAF\u{c9}"));
     }
 
     fn rules() -> Vec<TextReplacementRuleRow> {

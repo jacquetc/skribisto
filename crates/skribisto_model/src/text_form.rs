@@ -500,6 +500,15 @@ pub fn composed_with_sources(s: &str) -> Composed {
     }
 }
 
+/// What two names are compared under when asking whether they are the same name:
+/// surrounding space dropped, composed, letters lowercased, and composed again since
+/// lowercasing can leave a mark behind. Two names with the same key are one name to
+/// a writer, whichever way their letters were typed and whatever their case; a text
+/// stored before typed text was composed compares as it would once stored again.
+pub fn caseless_key(name: &str) -> String {
+    composed(&composed(name.trim()).to_lowercase()).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -856,5 +865,16 @@ mod tests {
         assert_eq!(map.in_source(1..9), 1..3);
         assert_eq!(map.stands_for(2, 1).map(|s| s.range), Some(2..3));
         assert_eq!(map.stands_for(3, 1), None);
+    }
+
+    #[test]
+    fn a_name_is_the_same_name_whichever_way_it_was_typed() {
+        assert_eq!(
+            caseless_key("  H\u{e9}l\u{e8}ne "),
+            caseless_key("HE\u{301}LE\u{300}NE")
+        );
+        assert_eq!(caseless_key("Vi\u{ea}\u{323}t"), "vi\u{1ec7}t");
+        assert_ne!(caseless_key("Helene"), caseless_key("H\u{e9}l\u{e8}ne"));
+        assert_eq!(caseless_key("   "), "");
     }
 }
