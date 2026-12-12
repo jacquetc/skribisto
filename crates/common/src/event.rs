@@ -188,6 +188,16 @@ pub enum ProseManagementEvent {
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
+pub enum CopyManagementEvent {
+    WriteSharedCopy,
+    CompareCopies,
+    ReplaceWithCopy,
+    AnalyzeCopyMerge,
+    MergeRowTexts,
+    ApplyCopyMerge,
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
 pub enum Origin {
     DirectAccess(DirectAccessEntity),
     UndoRedo(UndoRedoEvent),
@@ -207,6 +217,7 @@ pub enum Origin {
     ImportManagement(ImportManagementEvent),
     SearchManagement(SearchManagementEvent),
     ProseManagement(ProseManagementEvent),
+    CopyManagement(CopyManagementEvent),
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
@@ -300,6 +311,7 @@ impl Event {
             Origin::ImportManagement(event) => format!("import_management_{:?}", event),
             Origin::SearchManagement(event) => format!("search_management_{:?}", event),
             Origin::ProseManagement(event) => format!("prose_management_{:?}", event),
+            Origin::CopyManagement(event) => format!("copy_management_{:?}", event),
         }
         .to_lowercase()
     }

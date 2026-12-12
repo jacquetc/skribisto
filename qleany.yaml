@@ -4397,5 +4397,415 @@ features:
       # (Named `blocks_joined` while the first case was the only one.)
       - name: blocks_differ
         type: boolean
+# Two copies of one project: writing a copy to take to another computer, comparing a
+# copy with the project it was made from, and putting one in place of the other. The
+# record the comparison reads is `skrib_format::lineage`, inside each file; these use
+# cases work on files, never on an open project's rows, so the same three serve a
+# project that is open, one that is closed, and a conflict copy a sync service left.
+- name: copy_management
+  use_cases:
+  # A copy of the open project as it is in the store, as a single file, for another
+  # computer. Like save_as it reads the frozen store and writes a whole project; unlike
+  # it, the project stays where it is and the window stays on it. The copy's state is
+  # marked in the copy as existing elsewhere, and kept there as a snapshot, so that the
+  # two can be compared, and later merged, whichever changes first.
+  - name: write_shared_copy
+    entities:
+    - Work
+    - Binder
+    - BinderItem
+    - BinderTag
+    - Content
+    - DictWord
+    - TextReplacementRule
+    - NoteTemplate
+    - Asset
+    - TrashInfo
+    - WorkInfo
+    - Resource
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: WriteSharedCopyDto
+      fields:
+      # Which open Work to copy — see SaveWorkDto.work_id.
+      - name: work_id
+        type: uinteger
+      # Where the copy goes: a single file. The project's own path is refused.
+      - name: file_name
+        type: string
+      # The blake3 (hex) of the file at file_name the writer agreed to replace, taken
+      # when they picked the place; empty when nothing was there.
+      - name: replace
+        type: string
+      # The app's media root — see SaveAsDto.media_root.
+      - name: media_root
+        type: string
+      # What the writer calls the copy ("the laptop"), kept in the copy. May be empty.
+      - name: label
+        type: string
+    dto_out:
+      name: SharedCopyDto
+      fields:
+      - name: output_path
+        type: string
+      # The name of the state the copy holds (skrib_format::lineage::state_fingerprint).
+      - name: fingerprint
+        type: string
+  # How two project files stand to each other. Reads both, writes nothing. The other
+  # file is not trusted: it is read under the same limits as any project opened from
+  # elsewhere, and one this build cannot read is an answer, not a failure.
+  - name: compare_copies
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: CompareCopiesDto
+      fields:
+      - name: mine_path
+        type: string
+      - name: other_path
+        type: string
+    dto_out:
+      name: CopyComparisonDto
+      fields:
+      - name: relation
+        type: enum
+        enum_name: CopyRelation
+        enum_values:
+        # First, so that a result nobody filled in claims nothing.
+        - OtherUnreadable
+        # The same content.
+        - Identical
+        # The other is a later state of mine: mine holds nothing the other lacks.
+        - OtherIsNewer
+        # Mine is a later state of the other.
+        - MineIsNewer
+        # Each changed since a state both went through.
+        - BothChanged
+        # The same project, and nothing on record says the two were ever the same.
+        - NoCommonState
+        - DifferentProject
+        - OtherNeedsNewerVersion
+      # What two copies that both changed can be compared against. None for every
+      # relation but BothChanged and NoCommonState.
+      - name: base_kind
+        type: enum
+        enum_name: CopyBaseKind
+        enum_values:
+        - None
+        # A snapshot of a state both went through: every list and every text.
+        - Snapshot
+        # No snapshot; some texts have a version both histories recorded.
+        - TextHistory
+      # When the copy was written that both went on from, RFC 3339, for BothChanged;
+      # empty when no file says.
+      - name: since
+        type: string
+      # The names of the two states. replace_with_copy is handed them back and refuses
+      # when either file no longer holds its own.
+      - name: mine_fp
+        type: string
+      - name: other_fp
+        type: string
+      - name: mine_title
+        type: string
+      # When the state the file holds was first written, as the file's own record
+      # says; when the record does not say, when the file was last written on this
+      # disk. RFC 3339; empty when neither is known.
+      - name: mine_saved_at
+        type: string
+      # The label of the last copy written from this file's line, or empty.
+      - name: mine_label
+        type: string
+      # How many texts, and how many items, are not as in the state compared against:
+      # the other copy for OtherIsNewer and MineIsNewer (counted on the newer side, zero
+      # on the older), the snapshot for BothChanged with one, and otherwise the other
+      # copy, the same numbers on both sides.
+      - name: mine_texts_changed
+        type: uinteger
+      - name: mine_items_changed
+        type: uinteger
+      - name: other_title
+        type: string
+      - name: other_saved_at
+        type: string
+      - name: other_label
+        type: string
+      - name: other_texts_changed
+        type: uinteger
+      - name: other_items_changed
+        type: uinteger
+  # Put the incoming copy in place of the project at target_path, which must be a
+  # single file and closed (the caller closes it first and opens it again after). The
+  # file replaced is first copied, byte for byte, into aside_dir. Refused, with nothing
+  # written, when either file no longer holds the state compare_copies saw. The target
+  # is replaced in one rename or not at all.
+  #
+  # read_only like save_work: it writes a file and no row of the store, and a write
+  # transaction held on a background thread would roll the whole store back on failure.
+  - name: replace_with_copy
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: ReplaceWithCopyDto
+      fields:
+      - name: target_path
+        type: string
+      - name: incoming_path
+        type: string
+      # The two states compare_copies named.
+      - name: mine_fp
+        type: string
+      - name: other_fp
+        type: string
+      # Where the replaced file is kept: the folder the app keeps versions set aside
+      # in. Required.
+      - name: aside_dir
+        type: string
+      # The blake3 (hex) of the one file at target_path this may replace, when the
+      # caller knows it; empty to accept any file holding the state mine_fp.
+      - name: replace
+        type: string
+    dto_out:
+      name: ReplaceWithCopyResultDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: ReplaceWithCopyOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was replaced.
+        - TargetMissing
+        - Replaced
+        # The project at target_path is no longer the one that was compared.
+        - MineChanged
+        # The incoming copy is no longer the one that was compared.
+        - OtherChanged
+        - OtherUnreadable
+        - OtherNeedsNewerVersion
+        - DifferentProject
+        # The project is kept as a folder, and the folder is not whole on this
+        # computer (files still in the cloud, a save from elsewhere half arrived,
+        # files no list names): nothing is written.
+        - TargetFolderNotWhole
+      # Where the replaced file was kept; empty when nothing was replaced and nothing
+      # kept.
+      - name: set_aside_path
+        type: string
+  # What bringing two changed files of one project together would do. Reads both,
+  # writes nothing. The plan is a list of rows (one thing that differs) and, for the
+  # rows where the two files did something different to one thing, a list of conflicts,
+  # each with the answer to offer the writer first, if any. The lists run in
+  # parallel: the n-th row is row_keys[n], row_kinds[n], row_titles[n], row_classes[n].
+  - name: analyze_copy_merge
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: AnalyzeCopyMergeDto
+      fields:
+      - name: mine_path
+        type: string
+      - name: other_path
+        type: string
+    dto_out:
+      name: CopyMergePlanDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: CopyMergeAnalysis
+        enum_values:
+        # First, so that a result nobody filled in offers nothing.
+        - OtherUnreadable
+        - Ready
+        # One file is the other, or a later state of it: there is nothing to merge.
+        - NothingToMerge
+        - OtherNeedsNewerVersion
+        - DifferentProject
+        # The project is kept as a folder, and the folder is not whole on this
+        # computer: it is not merged into until it is.
+        - MineFolderNotWhole
+      # A name for the two files as read and the plan made of them. apply_copy_merge
+      # is handed it back and refuses when it would make another plan.
+      - name: plan_fingerprint
+        type: string
+      # What the two files could be compared against.
+      - name: base_kind
+        type: enum
+        enum_name: CopyMergeBase
+        enum_values:
+        - None
+        - Snapshot
+        - TextHistory
+      - name: row_keys
+        type: string
+        is_list: true
+      # text, item, binder, tag, status, template, word, rule, asset, resource, pace,
+      # settings, note, file.
+      - name: row_kinds
+        type: string
+        is_list: true
+      - name: row_titles
+        type: string
+        is_list: true
+      # mine (kept as the project has it), other (taken from the copy), merged,
+      # conflict.
+      - name: row_classes
+        type: string
+        is_list: true
+      - name: conflict_keys
+        type: string
+        is_list: true
+      # The key of the row each conflict is on.
+      - name: conflict_row_keys
+        type: string
+        is_list: true
+      # text, scalar, removed_vs_changed, trashed_vs_edited, moved, bytes.
+      - name: conflict_kinds
+        type: string
+        is_list: true
+      # What each conflict is about: a field's name, a file's path, an item's title.
+      - name: conflict_whats
+        type: string
+        is_list: true
+      - name: conflict_mine
+        type: string
+        is_list: true
+      - name: conflict_other
+        type: string
+        is_list: true
+      - name: conflict_base
+        type: string
+        is_list: true
+      # mine, other or both: the answer to offer the writer first; empty when there is
+      # none to offer. Never applied by apply_copy_merge: a caller sends it as the
+      # writer's answer, like any other, once the writer has seen the question.
+      - name: conflict_defaults
+        type: string
+        is_list: true
+      # The answers each conflict takes, separated by commas.
+      - name: conflict_allowed
+        type: string
+        is_list: true
+      # What the writer is told and does not decide: a kind and what it is about.
+      - name: notice_kinds
+        type: string
+        is_list: true
+      - name: notice_subjects
+        type: string
+        is_list: true
+  # The versions of one text of the plan, as Djot, for the writer to read side by side:
+  # the project's, the copy's, the common one when there is one, and what the merge
+  # holds with the answer given.
+  - name: merge_row_texts
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: MergeRowTextsDto
+      fields:
+      - name: mine_path
+        type: string
+      - name: other_path
+        type: string
+      # The key of a row of kind text.
+      - name: row_key
+        type: string
+      # The answer to show the merged text for: mine, other or both; empty for none.
+      - name: choice
+        type: string
+    dto_out:
+      name: MergeRowTextsResultDto
+      fields:
+      # False when the two files hold no such row.
+      - name: found
+        type: boolean
+      - name: has_base
+        type: boolean
+      - name: base
+        type: string
+      - name: mine
+        type: string
+      - name: other
+        type: string
+      - name: merged
+        type: string
+  # Bring the copy at other_path into the project at mine_path, which must be a single
+  # file and closed (the caller closes it first and opens it again after). Both files
+  # are first copied, byte for byte, into aside_dir. Refused, with nothing written,
+  # when the two files no longer make the plan the writer saw, or when a conflict of the
+  # plan has no answer among choice_keys: no default is applied to a question nobody
+  # was shown. The project is replaced in one rename or not at all.
+  #
+  # read_only for the reason replace_with_copy is.
+  - name: apply_copy_merge
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: ApplyCopyMergeDto
+      fields:
+      - name: mine_path
+        type: string
+      - name: other_path
+        type: string
+      - name: plan_fingerprint
+        type: string
+      # The writer's answers: choice_keys[n] is a conflict's key, choices[n] is mine,
+      # other or both.
+      - name: choice_keys
+        type: string
+        is_list: true
+      - name: choices
+        type: string
+        is_list: true
+      # Where the two files are kept as they were. Required.
+      - name: aside_dir
+        type: string
+      # The blake3 (hex) of the one file at mine_path this may replace, when the
+      # caller knows it; empty to accept any file that makes the same plan.
+      - name: replace
+        type: string
+    dto_out:
+      name: CopyMergeResultDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: CopyMergeOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was merged.
+        - TargetMissing
+        - Merged
+        # The two files no longer make the plan the writer saw.
+        - PlanChanged
+        # A conflict of the plan has no answer among choice_keys, whether or not it
+        # has a default to offer.
+        - Unanswered
+        # The project at mine_path was replaced by something else meanwhile.
+        - MineChanged
+        - OtherUnreadable
+        - OtherNeedsNewerVersion
+        - DifferentProject
+        - TargetFolderNotWhole
+      - name: output_path
+        type: string
+      # Where each file was kept; empty when nothing was written and nothing kept.
+      - name: mine_aside_path
+        type: string
+      - name: other_aside_path
+        type: string
+      # The comments that found their words again in a merged text, and those that
+      # could not and are kept detached.
+      - name: comments_moved
+        type: uinteger
+      - name: comments_orphaned
+        type: uinteger
 ui:
   rust_cli: false

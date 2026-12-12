@@ -11,11 +11,12 @@
 //! `Origin` values.
 
 use common::event::{
-    AllEvent, AnalysisManagementEvent, BinderItemManagementEvent, DirectAccessEntity, EntityEvent,
-    Event, ExportManagementEvent, HandlingAppLifecycleEvent, ImportManagementEvent,
-    LongOperationEvent, MentionManagementEvent, NoteTemplateManagementEvent, Origin,
-    ProgressManagementEvent, ProseManagementEvent, ResourceManagementEvent, SearchManagementEvent,
-    TagManagementEvent, TrashManagementEvent, UndoRedoEvent, WorkManagementEvent,
+    AllEvent, AnalysisManagementEvent, BinderItemManagementEvent, CopyManagementEvent,
+    DirectAccessEntity, EntityEvent, Event, ExportManagementEvent, HandlingAppLifecycleEvent,
+    ImportManagementEvent, LongOperationEvent, MentionManagementEvent, NoteTemplateManagementEvent,
+    Origin, ProgressManagementEvent, ProseManagementEvent, ResourceManagementEvent,
+    SearchManagementEvent, TagManagementEvent, TrashManagementEvent, UndoRedoEvent,
+    WorkManagementEvent,
 };
 use common::types::EntityId;
 
@@ -169,6 +170,13 @@ pub enum FlatEventKind {
 
     ProseManagementGetProse,
     ProseManagementSetProse,
+
+    CopyManagementWriteSharedCopy,
+    CopyManagementCompareCopies,
+    CopyManagementReplaceWithCopy,
+    CopyManagementAnalyzeCopyMerge,
+    CopyManagementMergeRowTexts,
+    CopyManagementApplyCopyMerge,
 
     // Undo/redo
     UndoPerformed,
@@ -517,6 +525,20 @@ impl From<Event> for FlatEvent {
             Origin::ProseManagement(fe) => match fe {
                 ProseManagementEvent::GetProse => FlatEventKind::ProseManagementGetProse,
                 ProseManagementEvent::SetProse => FlatEventKind::ProseManagementSetProse,
+            },
+            Origin::CopyManagement(fe) => match fe {
+                CopyManagementEvent::WriteSharedCopy => {
+                    FlatEventKind::CopyManagementWriteSharedCopy
+                }
+                CopyManagementEvent::CompareCopies => FlatEventKind::CopyManagementCompareCopies,
+                CopyManagementEvent::ReplaceWithCopy => {
+                    FlatEventKind::CopyManagementReplaceWithCopy
+                }
+                CopyManagementEvent::AnalyzeCopyMerge => {
+                    FlatEventKind::CopyManagementAnalyzeCopyMerge
+                }
+                CopyManagementEvent::MergeRowTexts => FlatEventKind::CopyManagementMergeRowTexts,
+                CopyManagementEvent::ApplyCopyMerge => FlatEventKind::CopyManagementApplyCopyMerge,
             },
             Origin::UndoRedo(ur) => match ur {
                 UndoRedoEvent::Undone => FlatEventKind::UndoPerformed,

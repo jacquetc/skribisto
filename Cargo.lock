@@ -5631,6 +5631,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "skribisto-copy-management"
+version = "3.6.2"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "serde_json",
+ "skribisto-common",
+ "skribisto-macros",
+ "skribisto-project-merge",
+ "skribisto-skrib-format",
+ "skribisto-work-management",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "skribisto-direct-access"
 version = "3.6.2"
 dependencies = [
@@ -5700,6 +5717,7 @@ dependencies = [
  "skribisto-analysis-management",
  "skribisto-binder-item-management",
  "skribisto-common",
+ "skribisto-copy-management",
  "skribisto-direct-access",
  "skribisto-export-management",
  "skribisto-handling-app-lifecycle",

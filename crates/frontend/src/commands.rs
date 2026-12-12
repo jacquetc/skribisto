@@ -73,6 +73,7 @@ pub mod work_info_commands;
 
 pub mod analysis_management_commands;
 pub mod binder_item_management_commands;
+pub mod copy_management_commands;
 #[cfg(feature = "export")]
 pub mod export_management_commands;
 pub mod handling_app_lifecycle_commands;

@@ -211,10 +211,10 @@ A cargo workspace under `crates/`:
 - `manuskript_import` and `plume_import`, the whole-project converters
 - `spellcheck_engine`, the pure-Rust Hunspell-compatible checker
 - `skribisto_compiler` and `skribisto-fonts`, the export pipeline and its bundled typefaces
-- `work_management`, `binder_item_management`, `trash_management`, `search_management`,
-  `import_management`, `export_management`, `handling_app_lifecycle`, `progress_management`,
-  `analysis_management`, `mention_management`, `note_template_management` and
-  `tag_management`, the Qleany features
+- `work_management`, `copy_management`, `binder_item_management`, `trash_management`,
+  `search_management`, `import_management`, `export_management`, `handling_app_lifecycle`,
+  `progress_management`, `analysis_management`, `mention_management`,
+  `note_template_management` and `tag_management`, the Qleany features
 - `common`, `direct_access`, `frontend`, `macros` and `binder_ordering`, the shared backend
   layers
 

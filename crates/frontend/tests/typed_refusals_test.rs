@@ -257,3 +257,114 @@ fn a_write_from_an_outdated_reading_gives_the_rows_revision_in_its_text() {
     .expect_err("no such item");
     assert_eq!(stale_revision(&text_of(&missing)), None);
 }
+
+/// A scene of its own after the others, holding `text`.
+fn scene_with(ctx: &AppContext, binder: u64, text: &str) -> u64 {
+    let scene = binder_item_commands::create_binder_item(
+        ctx,
+        None,
+        &CreateBinderItemDto {
+            status: None,
+            title: "Another".into(),
+            role: BinderItemRole::Item,
+            sub_role: BinderItemSubRole::Scene,
+            indent: 1,
+            activated: true,
+            is_exportable: true,
+            ..Default::default()
+        },
+        binder,
+        2,
+    )
+    .expect("scene")
+    .id;
+    content_commands::create_content(
+        ctx,
+        None,
+        &CreateContentDto {
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+            uid: frontend::common::uid::new_uid(),
+            activated: true,
+            role: ContentRole::SceneText,
+            data: text.into(),
+        },
+        scene,
+        -1,
+    )
+    .expect("prose");
+    scene
+}
+
+#[test]
+fn a_reindent_that_moves_nothing_says_so_in_its_text() {
+    let (ctx, _work, binder, scene) = project();
+    let book = binder_commands::get_binder_relationship(
+        &ctx,
+        &binder,
+        &frontend::common::direct_access::binder::BinderRelationshipField::BinderItems,
+    )
+    .expect("items")[0];
+    // The Book stands at the top: it cannot be outdented.
+    let refused = binder_item_management_commands::reindent(
+        &ctx,
+        None,
+        &frontend::binder_item_management::ReindentDto {
+            item_ids: vec![book],
+            delta: -1,
+        },
+    )
+    .expect_err("nothing to outdent");
+    let text = text_of(&refused);
+    assert_eq!(tag_of(&text), Some(Refusal::NothingToDo), "{text}");
+    assert!(text.starts_with("reindent: "), "{text}");
+    assert_eq!(text.matches("reindent").count(), 1, "{text}");
+    let _ = scene;
+}
+
+#[test]
+fn a_merge_whose_joined_text_is_refused_says_so_in_its_text() {
+    let (ctx, work, binder, _scene) = project();
+    let lists =
+        |inside: usize, word: &str| format!("{}{}{word}", " ".repeat(inside), "- ".repeat(60));
+    let first = scene_with(&ctx, binder, &lists(0, "first"));
+    let second = scene_with(&ctx, binder, &lists(120, "second"));
+    let refused = binder_item_management_commands::merge_two_scenes(
+        &ctx,
+        None,
+        &frontend::binder_item_management::MergeTwoScenesDto {
+            work_id: work,
+            target_id: first,
+            source_id: second,
+        },
+    )
+    .expect_err("the joined text is refused");
+    let text = text_of(&refused);
+    assert_eq!(tag_of(&text), Some(Refusal::TextNotStorable), "{text}");
+    assert_eq!(text.matches("merge_two_scenes").count(), 1, "{text}");
+}
+
+/// A rename undone and done again is the same command: a rename after it that changes
+/// nothing still says so, named once.
+#[test]
+fn a_rename_undone_and_redone_still_says_its_refusal_once() {
+    use frontend::commands::undo_redo_commands;
+    let (ctx, _work, _binder, scene) = project();
+    let stack = Some(0);
+    let rename = |title: &str| {
+        binder_item_management_commands::rename(
+            &ctx,
+            stack,
+            &RenameDto {
+                item_id: scene,
+                title: title.into(),
+            },
+        )
+    };
+    rename("Dawn").expect("rename");
+    undo_redo_commands::undo(&ctx, stack).expect("undo");
+    undo_redo_commands::redo(&ctx, stack).expect("redo");
+    let text = text_of(&rename("Dawn").expect_err("already so"));
+    assert_eq!(tag_of(&text), Some(Refusal::NothingToDo), "{text}");
+    assert_eq!(text.matches("rename").count(), 1, "{text}");
+}
