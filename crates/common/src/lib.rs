@@ -25,6 +25,9 @@ pub mod open_work;
 /// Undo and redo of a structural command keep the prose written since it — see
 /// the module docs.
 pub mod prose_keep;
+/// How a refusal is told in an error's text, and the one list of its tags — see the
+/// module docs.
+pub mod refusal_tags;
 pub mod snapshot;
 pub mod types;
 pub mod uid;
