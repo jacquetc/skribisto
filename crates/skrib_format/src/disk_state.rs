@@ -26,9 +26,11 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-/// `SF_DATALESS`: the file or folder's data lives in the cloud (macOS 14 and
-/// later).
-#[cfg(target_os = "macos")]
+/// `SF_DATALESS`: the file or folder's data lives in the cloud. A file
+/// provider's placeholder on Apple systems (macOS 14 and later): the flag is set
+/// by the file provider framework the cloud services go through, on the files
+/// it lists and has not brought onto this computer.
+#[cfg(target_vendor = "apple")]
 const SF_DATALESS: u32 = 0x4000_0000;
 /// `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`: not fully present locally.
 #[cfg(windows)]
@@ -42,9 +44,13 @@ const OFFLINE: u32 = 0x0000_1000;
 
 /// Whether `md` describes a cloud placeholder: listed, but its data is not on
 /// this computer. Read from metadata alone.
-#[cfg(target_os = "macos")]
+///
+/// A file provider's placeholder on Apple systems: the flag belongs to Apple's
+/// file provider framework, so it is told by the vendor, not by one system's
+/// name.
+#[cfg(target_vendor = "apple")]
 pub fn is_placeholder(md: &std::fs::Metadata) -> bool {
-    use std::os::macos::fs::MetadataExt;
+    use std::os::darwin::fs::MetadataExt;
     md.st_flags() & SF_DATALESS != 0
 }
 
@@ -60,7 +66,7 @@ pub fn is_placeholder(md: &std::fs::Metadata) -> bool {
 /// placeholder flag. Nextcloud's virtual files there are separate `name.nextcloud`
 /// files, so the project's own name is simply absent, and FUSE mounts are
 /// transparent.
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_vendor = "apple", windows)))]
 pub fn is_placeholder(_md: &std::fs::Metadata) -> bool {
     false
 }
