@@ -697,6 +697,12 @@ entities:
       - Ambiguous
       # The anchored Content row itself was purged.
       - TargetDeleted
+  # Where the anchored span starts and how long it is, in the prose's addressable text
+  # (its plain text, one `\n` between blocks, a line break as U+2028, an inline image
+  # as U+FFFC). Both are counts of characters as Unicode scalar values: not bytes, not
+  # UTF-16 code units (an emoji outside the BMP counts for one), and not what a reader
+  # sees as one letter (a base letter and a combining mark count for two). The quote
+  # lengths below and `block_ordinal_hint` follow the same text.
   - name: range_start
     type: uinteger
   - name: range_length
@@ -1613,7 +1619,7 @@ features:
         type: string
         is_list: true
       # The project's status ladder, seeded by the backend in order: the rung names as the
-      # caller resolved them (the desktop passes its localised preset names), and which
+      # caller resolved them (the New Work form passes its localised preset names), and which
       # ladder they are, which decides each rung's category
       # (`skribisto_model::status_ladders`). Empty seeds no ladder, as before.
       - name: status_names
@@ -1923,7 +1929,7 @@ features:
       # totals: the store is then as it was, and nothing needs saving for this call.
       - name: written
         type: boolean
-  # What one item and its subtree measure against a goal, by the desktop's rules
+  # What one item and its subtree measure against a goal, by the one set of rules
   # (`skribisto_model::goal_measure`, the walk the Inspector's readout, the milestones and
   # the target distribution use): prose counted per item, by its language or the Work's
   # when it names none (the rule `count_words` sums by as well), when the row
@@ -2626,9 +2632,9 @@ features:
   # the live End-of-Book gate); at the top level every type is offered and the relation
   # picks the binder's top (Child) or end. The type resolves through the Work's chapter mode, the placement
   # is `binder_ordering::placement`, a note starts out of the export, and the row gets a
-  # durable identity. Only the item row is made: the desktop creates no content row with
+  # durable identity. Only the item row is made: no content row is created with
   # it, its rows appear on the first write. The title is the caller's: a localised
-  # default is a caller concern (the desktop passes `create_labels::initial_title`).
+  # default is a caller concern (the outline passes `create_labels::initial_title`).
   - name: create_item
     entities:
     - Work
@@ -2689,8 +2695,8 @@ features:
   # never goes deeper than one below the live row above, a row with none above stays, and
   # a row that would land inside a trashed row's subtree first moves, with its own
   # subtree, in front of it (`binder_ordering::placement::indent_target`); an outdent
-  # stops at the top level. Each item moves alone: its subtree keeps its indents, as on
-  # the desktop. An id named twice in `item_ids` is one item, moved once.
+  # stops at the top level. Each item moves alone: its subtree keeps its indents, as the
+  # outline always did. An id named twice in `item_ids` is one item, moved once.
   # A call that moves no row writes nothing, records no undo step and fails with
   # `binder_item_management::NothingToDo`, which a caller can tell from a failure
   # (`error.downcast_ref::<NothingToDo>()`); `rename` answers the same for the title an
@@ -4128,5 +4134,208 @@ features:
       - name: skipped_stale
         type: uinteger
         is_list: true
+# Prose as blocks: paragraphs, headings and what is kept as its exact Djot. The
+# conversion itself is `skrib_format::prose_blocks`, pure and shared; these two use cases
+# only read and write the row around it, with the rules an editor stores a row by.
+- name: prose_management
+  use_cases:
+  # One prose row as blocks. Read-only and synchronous, like opening an editor on it: a
+  # missing row reads as an empty document, and prose a load would refuse is refused.
+  - name: get_prose
+    entities:
+    - BinderItem
+    - Content
+    undoable: false
+    read_only: true
+    dto_in:
+      name: GetProseDto
+      fields:
+      - name: item_id
+        type: uinteger
+      # Only the roles that hold Djot prose; the title roles are plain names, written
+      # through binder_item_management's rename.
+      - name: role
+        type: enum
+        enum_name: ProseRole
+        enum_values:
+        - SceneText
+        - NoteText
+        - SynopsisText
+        - EpigraphText
+        - ParatextText
+        - ScratchpadText
+    dto_out:
+      name: ProseDto
+      fields:
+      # The row read, absent when the item holds none of this role yet.
+      - name: content_id
+        type: uinteger
+        optional: true
+      # `is_list` cannot take an enum, so the list rides inside a complex variant, as
+      # MentionHits does; `run` and `block` exist to declare the row types `document`
+      # then references. A hard line break is U+2028 inside a text run, and text never
+      # holds `\n`. A break carries no style: a styled run is cut at it and the break
+      # comes back in a plain run. In the row it is stored as Djot's own hard break, a
+      # backslash at the end of the line. `Empty` is the generator's default variant: an
+      # Empty run or block is dropped on writing, as an empty run is.
+      - name: run
+        type: enum
+        enum_name: ProseRun
+        enum_values:
+        - Empty
+        - "Text { text: String, bold: bool, italic: bool, underline: bool, strikethrough: bool, superscript: bool, subscript: bool }"
+        - "Atom { source: String, display: String }"
+      - name: block
+        type: enum
+        enum_name: ProseBlock
+        enum_values:
+        - Empty
+        - "Paragraph { runs: Vec<ProseRun> }"
+        - "Heading { level: i64, runs: Vec<ProseRun> }"
+        - "Locked { source: String, summary: String }"
+      - name: document
+        type: enum
+        enum_name: ProseDocument
+        enum_values:
+        - Empty
+        - "Blocks(Vec<ProseBlock>)"
+      # What names the state of the row's text as it was read
+      # (`skrib_format::prose_blocks::revision`): handed back to set_prose as
+      # `base_revision`, it lets a write made from this reading be refused once the row
+      # has changed since. A row the item does not hold yet has the revision of the
+      # empty text.
+      - name: revision
+        type: string
+  # Store one prose row from blocks, as an editor's flush stores it: not on
+  # the project's undo stack (`undoable: false`, the untracked rule), the row created when
+  # missing and its identity carried when present, the comments anchored in it re-anchored
+  # against the new text, and the stored text counted.
+  - name: set_prose
+    entities:
+    - Work
+    - Binder
+    - BinderItem
+    - Content
+    - Comment
+    undoable: false
+    dto_in:
+      name: SetProseDto
+      fields:
+      - name: item_id
+        type: uinteger
+      - name: role
+        type: enum
+        enum_name: ProseRole
+        enum_values:
+        - SceneText
+        - NoteText
+        - SynopsisText
+        - EpigraphText
+        - ParatextText
+        - ScratchpadText
+      - name: run
+        type: enum
+        enum_name: ProseRun
+        enum_values:
+        - Empty
+        - "Text { text: String, bold: bool, italic: bool, underline: bool, strikethrough: bool, superscript: bool, subscript: bool }"
+        - "Atom { source: String, display: String }"
+      - name: block
+        type: enum
+        enum_name: ProseBlock
+        enum_values:
+        - Empty
+        - "Paragraph { runs: Vec<ProseRun> }"
+        - "Heading { level: i64, runs: Vec<ProseRun> }"
+        - "Locked { source: String, summary: String }"
+      - name: document
+        type: enum
+        enum_name: ProseDocument
+        enum_values:
+        - Empty
+        - "Blocks(Vec<ProseBlock>)"
+      # The `revision` the caller's blocks were read at (from get_prose, or from the last
+      # set_prose result). When given and the row is no longer in that state, nothing is
+      # written and the call fails with `prose_management::StaleProse`: something else
+      # changed the row in between (a split or a merge of scenes, a replace over the
+      # project, an import, the undo of one of them, another call), and storing these
+      # blocks would silently undo that change. The caller reads the row again. Absent,
+      # the row is overwritten whatever it holds.
+      - name: base_revision
+        type: string
+        optional: true
+      # The writer's counting method, a setting the caller holds (it is kept in the
+      # application's settings, not in the project). Auto resolves per item from its
+      # language, as every counter does.
+      - name: counting_method
+        type: enum
+        enum_name: CountingMethod
+        enum_values:
+        - Auto
+        - Whitespace
+        - UnicodeWords
+        - CjkHybrid
+    dto_out:
+      name: SetProseResultDto
+      fields:
+      # The row written, absent when there was none and nothing to write.
+      - name: content_id
+        type: uinteger
+        optional: true
+      # Whether the row's text changed. The blocks read from a row and handed back
+      # unchanged write nothing.
+      - name: written
+        type: boolean
+      # Counted on the text as it is stored (in NFC): a count does not depend on the
+      # keyboard a letter was typed with.
+      - name: word_count
+        type: integer
+      - name: char_count
+        type: integer
+      - name: char_count_without_spaces
+        type: integer
+      # Comments of this row moved to follow their quoted text, and comments that lost it.
+      # A comment follows its text through the write: found again by its quote, or, when
+      # the quoted words themselves were edited (a typing mistake corrected inside
+      # them), by what the edits between the old text and the new left of them, as it
+      # would have followed in an open editor; its quote is then stored anew. It is lost
+      # only when nothing of its text is left, or when its quote stands in several
+      # places with nothing to choose between them. A comment's range is counted in
+      # Unicode scalar values over the row's plain text (see Comment.range_start).
+      - name: comments_moved
+        type: integer
+      - name: comments_orphaned
+        type: integer
+      # The state of the row's text after the call, the `base_revision` of the caller's
+      # next write.
+      - name: revision
+        type: string
+      # Whether what the row holds is not, block for block and character for character,
+      # the document sent. Everything sent is stored; it reads back otherwise. A caller that goes on
+      # editing reads the row again with get_prose first, and until it does, sending its
+      # own blocks again stores the same text and writes nothing. The cases:
+      # - two lists of a kind once the block between them is deleted: Djot reads them as
+      #   one list, stored with every byte kept and read back as one locked block;
+      # - a paragraph holding nothing but a scene-break mark (`* * *`, `***`, `#`, `⁂`
+      #   and the others of `skribisto_model::scene_break`): stored as typed, as the
+      #   editor stores it, and read back as the locked block a break is.
+      # - typed text sent in another form than NFC, the form it is stored in (a letter
+      #   and a combining mark where one character exists for both): the row's text is
+      #   the same to a reader and has fewer characters, so every offset counted in the
+      #   caller's text (a comment's range, a selection) is counted again in the row's.
+      #   A row stored before texts were kept in NFC is not rewritten when a project is
+      #   opened: it keeps its form until it is stored again, and then only the blocks
+      #   that changed take the new one. Search, counts, mention matching and comment
+      #   quotes compare in NFC on both sides, so they do not depend on which it is.
+      # - blocks sent outside the canonical form of `skrib_format::prose_blocks` (the
+      #   whitespace Djot drops at a paragraph's or a heading's edges, a paragraph with no
+      #   text, a styled run of spaces, runs of one style sent apart, an Empty run or
+      #   block): stored in that form. A caller never mirrors that form to compare: false
+      #   means get_prose now gives back the very document sent, with no exception.
+      #   ProseDocument::Empty and Blocks([]) are one document, the one with no blocks,
+      #   which get_prose gives as Blocks([]): either sent to clear a row is no difference.
+      # (Named `blocks_joined` while the first case was the only one.)
+      - name: blocks_differ
+        type: boolean
 ui:
   rust_cli: false

@@ -81,6 +81,7 @@ pub mod long_operation_commands;
 pub mod mention_management_commands;
 pub mod note_template_management_commands;
 pub mod progress_management_commands;
+pub mod prose_management_commands;
 pub mod resource_management_commands;
 pub mod search_management_commands;
 pub mod tag_management_commands;

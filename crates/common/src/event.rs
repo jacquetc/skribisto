@@ -181,6 +181,12 @@ pub enum SearchManagementEvent {
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
+pub enum ProseManagementEvent {
+    GetProse,
+    SetProse,
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
 pub enum Origin {
     DirectAccess(DirectAccessEntity),
     UndoRedo(UndoRedoEvent),
@@ -199,6 +205,7 @@ pub enum Origin {
     HandlingAppLifecycle(HandlingAppLifecycleEvent),
     ImportManagement(ImportManagementEvent),
     SearchManagement(SearchManagementEvent),
+    ProseManagement(ProseManagementEvent),
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
@@ -291,6 +298,7 @@ impl Event {
             Origin::HandlingAppLifecycle(event) => format!("handling_app_lifecycle_{:?}", event),
             Origin::ImportManagement(event) => format!("import_management_{:?}", event),
             Origin::SearchManagement(event) => format!("search_management_{:?}", event),
+            Origin::ProseManagement(event) => format!("prose_management_{:?}", event),
         }
         .to_lowercase()
     }

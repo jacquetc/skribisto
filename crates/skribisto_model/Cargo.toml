@@ -28,6 +28,10 @@ unicode-segmentation = "1"
 # The name picker's alphabetical order: letters compared without their accents, so
 # "Élodie" sorts with the E's and not after "Zoé".
 unicode-normalization = "0.1"
+# What changed between two states of a text, word by word: how a comment follows the
+# text it quotes when that text was edited between two stored states
+# (`comment_anchor::Rewrite`).
+similar = "3"
 
 [dev-dependencies]
 # Most of this crate is pure functions over arbitrary prose, which is exactly the shape a

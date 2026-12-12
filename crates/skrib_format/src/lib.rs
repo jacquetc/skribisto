@@ -101,6 +101,9 @@ mod normalisation_tests;
 pub mod presence;
 #[cfg(test)]
 mod property_tests;
+/// Prose as paragraphs, headings and locked blocks, and back, keeping every unchanged
+/// block's bytes.
+pub mod prose_blocks;
 mod reader;
 pub mod regular_file;
 #[cfg(test)]

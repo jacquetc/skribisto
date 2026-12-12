@@ -429,7 +429,7 @@ fn a_span_running_past_the_last_block_clamps_instead_of_panicking() {
 
 // ── stored values that make no sense ────────────────────────────────────
 
-/// A row's numbers come from a file, which a hand or another program may have written:
+/// A row's numbers come from a file, which a hand may have edited or a fault damaged:
 /// the largest values a row can hold are re-anchored without overflowing. The sums
 /// used to be plain additions, which stop a debug build and wrap in a release one.
 #[test]
@@ -489,4 +489,629 @@ fn absurd_stored_values_are_reanchored_without_overflow() {
         reanchor(&stored, text, &starts).resolution,
         Resolution::Orphan(CommentOrphanReason::TextNotFound)
     );
+}
+
+// ── a text stored anew ──────────────────────────────────────────────────
+
+/// What `edits` say of `old` and `new`, checked: everything outside the edits is the
+/// same text in both, and the edits account for every difference.
+fn assert_edits_turn(old: &str, new: &str, edits: &[(usize, usize, usize)]) {
+    let old: Vec<char> = old.chars().collect();
+    let new: Vec<char> = new.chars().collect();
+    let (mut o, mut n) = (0usize, 0usize);
+    // Last edit first in the list: read it backwards to walk the text forwards.
+    for &(position, removed, added) in edits.iter().rev() {
+        assert!(
+            position >= o,
+            "edits overlap or are out of order: {edits:?}"
+        );
+        let kept = position - o;
+        assert_eq!(old[o..position], new[n..n + kept], "{edits:?}");
+        o = position + removed;
+        n += kept + added;
+    }
+    assert_eq!(old[o..], new[n..], "{edits:?}");
+}
+
+#[test]
+fn the_edits_between_two_texts_account_for_every_difference() {
+    for (old, new) in [
+        ("", ""),
+        ("same", "same"),
+        ("", "new text"),
+        ("old text", ""),
+        ("The lamp guttered.", "The old lamp guttered."),
+        ("The lamp guttered.", "The lamp."),
+        ("I recieve it", "I receive it"),
+        ("one two three four five", "one 2 three 4 five"),
+        ("First.\nSecond one.\nThird.", "First!\nThird.\nSecond two."),
+        ("Remove the salt-bleached deck.", "Something else entirely."),
+        ("l’ete 🙂 a Tokyo", "l’été 🙂 à 東京"),
+        ("e\u{301}te\u{301}", "\u{e9}t\u{e9}"),
+        ("  leading", "leading  "),
+    ] {
+        let edits = edits_between(old, new);
+        assert_edits_turn(old, new, &edits);
+        assert_eq!(edits.is_empty(), old == new, "{old:?} -> {new:?}");
+    }
+}
+
+#[test]
+fn a_corrected_word_is_narrowed_to_the_characters_that_differ() {
+    // Position 5 of "I recieve it": the `ie` of the word, replaced by `ei`.
+    assert_eq!(
+        edits_between("I recieve it", "I receive it"),
+        vec![(5, 2, 2)]
+    );
+    // Two corrections far apart are two edits, not one stretch between them.
+    assert_eq!(
+        edits_between(
+            "a lamq was lit and a dooor shut",
+            "a lamp was lit and a door shut"
+        ),
+        vec![(24, 1, 0), (5, 1, 1)]
+    );
+    // A word replaced by an unlike one is replaced whole.
+    assert_eq!(
+        edits_between("a big house", "a large house"),
+        vec![(2, 3, 5)]
+    );
+}
+
+fn stored_from<'a>(anchor: &'a Anchor, reason: &'a CommentOrphanReason) -> StoredAnchor<'a> {
+    StoredAnchor {
+        is_paragraph: false,
+        range_start: anchor.start as u64,
+        range_length: anchor.length as u64,
+        quote_prefix: &anchor.prefix,
+        quote_exact: &anchor.exact,
+        quote_exact_truncated: anchor.exact_truncated,
+        quote_suffix: &anchor.suffix,
+        block_ordinal_hint: anchor.block_ordinal as u64,
+        orphaned: false,
+        orphan_reason: reason,
+    }
+}
+
+/// A range comment on the first `quote` of `old`, re-anchored after `old` is replaced
+/// by `new`: the text it then covers, or the reason it is lost.
+fn followed(old: &str, quote: &str, new: &str) -> Result<String, CommentOrphanReason> {
+    let byte = old.find(quote).expect("the quote is in the old text");
+    let start = old[..byte].chars().count();
+    let anchor = capture(old, start, start + quote.chars().count(), 0);
+    let reason = CommentOrphanReason::NotOrphaned;
+    let stored = stored_from(&anchor, &reason);
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(
+            new.chars()
+                .enumerate()
+                .filter(|(_, c)| *c == '\n')
+                .map(|(i, _)| i + 1),
+        )
+        .collect();
+    let verdict = Rewrite::new(old, new, &starts).reanchor(&stored);
+    match verdict.resolution {
+        Resolution::Anchored { start, length } => {
+            let covered: String = new.chars().skip(start).take(length).collect();
+            // A comment that follows edited text stores the quote of where it now is.
+            if let Some(quote) = &verdict.quote {
+                assert_eq!(quote.exact, covered);
+                assert_eq!((quote.start, quote.length), (start, length));
+                assert_eq!(
+                    resolve(new, quote, false, &starts),
+                    Resolution::Anchored { start, length },
+                    "the stored quote finds the same place at the next reading"
+                );
+            } else {
+                assert_eq!(covered, quote, "an unedited quote needs no new one");
+            }
+            Ok(covered)
+        }
+        Resolution::Orphan(reason) => Err(reason),
+    }
+}
+
+/// The quote alone loses a comment as soon as a letter of its text changes. Following
+/// the edits keeps it wherever something of its text is left.
+#[test]
+fn a_comment_follows_its_text_through_a_correction_inside_it() {
+    let old = "She crossed the salt-bleeched deck at dawn.";
+    // By the quote alone: lost.
+    let anchor = capture(old, 16, 34, 0);
+    assert_eq!(anchor.exact, "salt-bleeched deck");
+    assert_eq!(
+        resolve(
+            "She crossed the salt-bleached deck at dawn.",
+            &anchor,
+            false,
+            &[0]
+        ),
+        Resolution::Orphan(CommentOrphanReason::TextNotFound)
+    );
+    for (quote, new, covered) in [
+        // A letter corrected inside the phrase, and inside a lone word.
+        (
+            "salt-bleeched deck",
+            "She crossed the salt-bleached deck at dawn.",
+            "salt-bleached deck",
+        ),
+        (
+            "salt-bleeched",
+            "She crossed the salt-bleached deck at dawn.",
+            "salt-bleached",
+        ),
+        // A word added inside it, and one taken out.
+        (
+            "salt-bleeched deck",
+            "She crossed the salt-bleeched old deck at dawn.",
+            "salt-bleeched old deck",
+        ),
+        (
+            "crossed the salt-bleeched deck",
+            "She crossed the deck at dawn.",
+            "crossed the deck",
+        ),
+        // Its head or its tail rewritten: what is left of it.
+        (
+            "salt-bleeched deck",
+            "She crossed the worn deck at dawn.",
+            "deck",
+        ),
+        (
+            "salt-bleeched deck",
+            "She crossed the salt-bleeched planks at dawn.",
+            "salt-bleeched",
+        ),
+        // Corrected, with the text before it changed too, in the same write.
+        (
+            "salt-bleeched deck",
+            "At first light, she crossed the salt-bleached deck.",
+            "salt-bleached deck",
+        ),
+        // Corrected, and another correction close by, inside its stored context.
+        (
+            "salt-bleeched deck",
+            "She crosed the salt-bleached deck at dawwn.",
+            "salt-bleached deck",
+        ),
+    ] {
+        assert_eq!(followed(old, quote, new).as_deref(), Ok(covered), "{new:?}");
+    }
+}
+
+#[test]
+fn a_comment_whose_text_is_gone_is_still_lost() {
+    let old = "Keep this sentence.\nRemove the salt-bleached deck.";
+    // The paragraph rewritten, the words replaced, the words deleted.
+    for new in [
+        "Keep this sentence.\nSomething else entirely.",
+        "Keep this sentence.\nRemove the worn planks.",
+        "Keep this sentence.\nRemove the.",
+        // The blank and the hyphen are all the two have in common.
+        "Keep this sentence.\nRemove the worn-out thing.",
+        "Keep this sentence.",
+        "",
+    ] {
+        assert_eq!(
+            followed(old, "salt-bleached deck", new),
+            Err(CommentOrphanReason::TextNotFound),
+            "{new:?}"
+        );
+    }
+}
+
+/// A comment on a word that is changed, where the same word stands elsewhere in the
+/// text, stays on the word that was changed: the edits are followed before the quote
+/// is looked for. Looked for first, the quote was found at the other place and the
+/// comment went there.
+#[test]
+fn a_comment_stays_on_its_text_when_the_same_words_stand_elsewhere() {
+    let old = "The lamp guttered. Far off, a second lamp answered.";
+    let reason = CommentOrphanReason::NotOrphaned;
+    let anchor = capture(old, 4, 8, 0);
+    let stored = stored_from(&anchor, &reason);
+    for (new, start, covered, moved) in [
+        (
+            "The lamps guttered. Far off, a second lamp answered.",
+            4,
+            "lamps",
+            true,
+        ),
+        // Untouched, and a word put in before it: the first one still, further on.
+        (
+            "The old lamp guttered. Far off, a second lamp answered.",
+            8,
+            "lamp",
+            true,
+        ),
+        // Untouched, and the other one changed.
+        (
+            "The lamp guttered. Far off, a second lantern answered.",
+            4,
+            "lamp",
+            false,
+        ),
+    ] {
+        let verdict = Rewrite::new(old, new, &[0]).reanchor(&stored);
+        assert_eq!(
+            verdict.resolution,
+            Resolution::Anchored {
+                start,
+                length: covered.chars().count()
+            },
+            "{new:?}"
+        );
+        assert_eq!(verdict.changed, moved, "{new:?}");
+        // The quote is stored anew exactly where the commented text was edited.
+        assert_eq!(
+            verdict.quote.as_ref().map(|q| q.exact.as_str()),
+            (covered != "lamp").then_some(covered),
+            "{new:?}"
+        );
+    }
+    // The word replaced by another: the commented text is gone, and the same word
+    // further on, which was there all along, is not where the comment goes.
+    for new in [
+        "The lantern guttered. Far off, a second lamp answered.",
+        "The guttered. Far off, a second lamp answered.",
+    ] {
+        let verdict = Rewrite::new(old, new, &[0]).reanchor(&stored);
+        assert_eq!(
+            verdict.resolution,
+            Resolution::Orphan(CommentOrphanReason::TextNotFound),
+            "{new:?}"
+        );
+    }
+    let old = "He said no. Later he said no again.";
+    let anchor = capture(old, 3, 10, 0);
+    let verdict = Rewrite::new(old, "He said nope. Later he said no again.", &[0])
+        .reanchor(&stored_from(&anchor, &reason));
+    assert_eq!(
+        verdict.resolution,
+        Resolution::Anchored {
+            start: 3,
+            length: 9
+        }
+    );
+    assert!(verdict.changed, "it is longer");
+    assert_eq!(verdict.quote.map(|q| q.exact).as_deref(), Some("said nope"));
+}
+
+/// Where the quote is still to be found, it decides, as before: a paragraph moved
+/// takes its comment along, and a quote that now stands twice with nothing to choose
+/// between the places is reported, not guessed.
+#[test]
+fn an_unedited_quote_is_still_found_by_itself() {
+    assert_eq!(
+        followed(
+            "First.\nThe salt-bleached deck.\nLast.",
+            "salt-bleached",
+            "The salt-bleached deck.\nFirst, reworded.\nLast."
+        )
+        .as_deref(),
+        Ok("salt-bleached")
+    );
+    assert_eq!(
+        followed("Alpha beta gamma.", "beta", "q beta qq beta q"),
+        Err(CommentOrphanReason::Ambiguous)
+    );
+}
+
+/// Offsets are counted in Unicode scalar values: a comment after, or over, letters
+/// with combining marks, characters outside the BMP and wide characters lands on its
+/// own text.
+#[test]
+fn a_comment_follows_its_text_where_characters_are_not_bytes() {
+    for (old, quote, new, covered) in [
+        // An emoji (one scalar value, four bytes, two UTF-16 units) before the comment.
+        (
+            "Ça alors 🙂🙂 ! Le pont blanchi par le sél.",
+            "blanchi par le sél",
+            "Ça alors 🙂🙂🙂 ! Le pont blanchi par le sel.",
+            "blanchi par le sel",
+        ),
+        // The correction is the accent itself, typed as a combining mark.
+        (
+            "Un ete\u{301} sans fin 🙂.",
+            "ete\u{301} sans",
+            "Un \u{e9}t\u{e9} sans fin 🙂.",
+            "\u{e9}t\u{e9} sans",
+        ),
+        // No blanks between words, and a paragraph added before.
+        (
+            "東京の夜。ランプは消えた。",
+            "ランプは消えた",
+            "序。\n東京の夜。ランプが消えた。",
+            "ランプが消えた",
+        ),
+        (
+            "그는 갑판을 건넜다.",
+            "갑판을 건넜다",
+            "어제 그는 갑판을 건넜어요.",
+            "갑판을 건넜어요",
+        ),
+        (
+            "Việt Nam đẹp lám.",
+            "đẹp lám",
+            "Nước Việt Nam đẹp lắm.",
+            "đẹp lắm",
+        ),
+    ] {
+        assert_eq!(followed(old, quote, new).as_deref(), Ok(covered), "{new:?}");
+    }
+}
+
+/// A word respelled at the very edge of a comment is still the comment's word: its
+/// first letter corrected, or its ending. A word replaced by another one there is not.
+#[test]
+fn a_word_respelled_at_the_edge_of_a_comment_stays_inside_it() {
+    let old = "She crossed the Salt-bleached deck at dawn.";
+    for (quote, new, covered) in [
+        (
+            "Salt-bleached deck",
+            "She crossed the salt-bleached deck at dawn.",
+            "salt-bleached deck",
+        ),
+        (
+            "Salt",
+            "She crossed the salt-bleached deck at dawn.",
+            "salt",
+        ),
+        // Its last letter.
+        (
+            "Salt-bleached deck",
+            "She crossed the Salt-bleached desk at dawn.",
+            "Salt-bleached desk",
+        ),
+        (
+            "deck",
+            "She crossed the Salt-bleached dech at dawn.",
+            "dech",
+        ),
+        // Replaced, not respelled: what is typed at an edge is outside.
+        (
+            "Salt-bleached deck",
+            "She crossed the Salt-bleached planks at dawn.",
+            "Salt-bleached",
+        ),
+        (
+            "the Salt-bleached",
+            "She crossed a Salt-bleached deck at dawn.",
+            "Salt-bleached",
+        ),
+    ] {
+        assert_eq!(followed(old, quote, new).as_deref(), Ok(covered), "{new:?}");
+    }
+}
+
+/// Typed text is stored in NFC, and an editor may still hold the text as it was typed:
+/// a comment made there quotes the decomposed spelling, at offsets counted in it. It is
+/// found in the stored text all the same, at that text's own offsets.
+#[test]
+fn a_quote_in_another_form_than_the_text_is_found() {
+    // "Un été sans fin.", the accents typed as combining marks, and stored composed.
+    let typed = "Un e\u{301}te\u{301} sans fin, a\u{300} Vie\u{323}\u{302}t Nam.";
+    let stored = "Un \u{e9}t\u{e9} sans fin, \u{e0} Vi\u{1ec7}t Nam.";
+    let reason = CommentOrphanReason::NotOrphaned;
+    for (quote, found) in [
+        ("e\u{301}te\u{301} sans", "\u{e9}t\u{e9} sans"),
+        ("sans fin", "sans fin"),
+        ("Vie\u{323}\u{302}t Nam", "Vi\u{1ec7}t Nam"),
+    ] {
+        let byte = typed.find(quote).expect("typed");
+        let start = typed[..byte].chars().count();
+        let anchor = capture(typed, start, start + quote.chars().count(), 0);
+        let stored_anchor = stored_from(&anchor, &reason);
+        let expected = stored[..stored.find(found).expect("stored")]
+            .chars()
+            .count();
+
+        // At a reading of the stored text, with nothing known of the typed one.
+        let verdict = reanchor(&stored_anchor, stored, &[0]);
+        assert_eq!(
+            verdict.resolution,
+            Resolution::Anchored {
+                start: expected,
+                length: found.chars().count()
+            },
+            "{quote:?}"
+        );
+        let covered: String = stored
+            .chars()
+            .skip(expected)
+            .take(found.chars().count())
+            .collect();
+        assert_eq!(covered, found);
+        if let Some(quote) = verdict.quote {
+            assert_eq!(
+                quote.exact, found,
+                "the quote to store is the stored text's"
+            );
+        }
+        // And across the write that stored the typed text composed.
+        let verdict = Rewrite::new(typed, stored, &[0]).reanchor(&stored_anchor);
+        assert_eq!(
+            verdict.resolution,
+            Resolution::Anchored {
+                start: expected,
+                length: found.chars().count()
+            }
+        );
+    }
+    // A word of the comment corrected in the same write that composed the text.
+    assert_eq!(
+        followed(
+            typed,
+            "sans fin, a\u{300} Vie\u{323}\u{302}t",
+            "Un \u{e9}t\u{e9} sans fins, \u{e0} Vi\u{1ec7}t Nam."
+        )
+        .as_deref(),
+        Ok("sans fins, \u{e0} Vi\u{1ec7}t")
+    );
+    // A quote already in the text's form is not looked for twice, and an NFC quote
+    // that is not there is still lost.
+    let anchor = capture(stored, 3, 6, 0);
+    assert_eq!(
+        reanchor(&stored_from(&anchor, &reason), "Un hiver sans fin.", &[0]).resolution,
+        Resolution::Orphan(CommentOrphanReason::TextNotFound)
+    );
+}
+
+/// A range comment at `range` of `old`, re-anchored after `old` is replaced by `new`.
+fn rewritten(old: &str, range: std::ops::Range<usize>, new: &str) -> Reanchored {
+    let anchor = capture(old, range.start, range.end, 0);
+    let reason = CommentOrphanReason::NotOrphaned;
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(
+            new.chars()
+                .enumerate()
+                .filter(|(_, c)| *c == '\n')
+                .map(|(i, _)| i + 1),
+        )
+        .collect();
+    Rewrite::new(old, new, &starts).reanchor(&stored_from(&anchor, &reason))
+}
+
+/// A row stored before typed text was composed keeps its bytes while its paragraph is
+/// not edited. A comment on a letter still spelled with its mark and on the words
+/// after it stays where it is when the same text is stored again, and when another
+/// paragraph is edited: nothing of it changed. Only the old text used to be composed
+/// before the two were compared, so the unchanged letter read as a word replaced and
+/// the comment was moved off it, its quote rewritten.
+#[test]
+fn a_comment_on_text_still_stored_decomposed_does_not_move_when_nothing_changed() {
+    let held = "e\u{301} Z";
+    let verdict = rewritten(held, 0..4, held);
+    assert_eq!(
+        verdict.resolution,
+        Resolution::Anchored {
+            start: 0,
+            length: 4
+        }
+    );
+    assert!(!verdict.changed);
+    assert_eq!(verdict.quote, None);
+
+    // An edit in another paragraph, before it and after it.
+    for (old, new, at, length) in [
+        ("e\u{301} Z\nA lamp.", "e\u{301} Z\nA lantern.", 0, 4),
+        ("A lamp.\ne\u{301} Z", "A lantern.\ne\u{301} Z", 8, 4),
+        (
+            "Vie\u{323}\u{302}t Nam, e\u{326}\u{301} Z",
+            "Vie\u{323}\u{302}t Nam, e\u{326}\u{301} Z!",
+            0,
+            10,
+        ),
+        (
+            "Vie\u{323}\u{302}t Nam, e\u{326}\u{301} Z",
+            "Vie\u{323}\u{302}t Nam, e\u{326}\u{301} Z!",
+            12,
+            3,
+        ),
+    ] {
+        let len = old.chars().count();
+        let range = at..(at + length).min(len);
+        let moved = new.chars().count() as isize - len as isize;
+        let start = if at == 8 {
+            at.saturating_add_signed(moved)
+        } else {
+            at
+        };
+        let verdict = rewritten(old, range.clone(), new);
+        assert_eq!(
+            verdict.resolution,
+            Resolution::Anchored {
+                start,
+                length: range.len()
+            },
+            "{old:?}"
+        );
+        assert_eq!(
+            verdict.quote, None,
+            "{old:?}: the same words, the same quote"
+        );
+    }
+}
+
+/// A write that composes a paragraph takes a mark into the letter before it, also
+/// when another mark stood between the two (`e`, comma below, acute: the `é` is the
+/// first and the third). A comment keeps to the characters its text became: one that
+/// held the letter holds the accent that went into it, and one on the accent alone is
+/// on the letter that took it, not on nothing.
+#[test]
+fn a_comment_keeps_to_its_text_through_a_write_that_composes_it() {
+    let typed = "e\u{326}\u{301} z";
+    let stored = "\u{e9}\u{326} z";
+    for (range, now) in [
+        (0..2, 0..2),
+        (2..3, 0..1),
+        (0..3, 0..2),
+        (1..2, 1..2),
+        (0..5, 0..4),
+        (4..5, 3..4),
+    ] {
+        let verdict = rewritten(typed, range.clone(), stored);
+        assert_eq!(
+            verdict.resolution,
+            Resolution::Anchored {
+                start: now.start,
+                length: now.len()
+            },
+            "{range:?}"
+        );
+        if let Some(quote) = verdict.quote {
+            let covered: String = stored.chars().skip(now.start).take(now.len()).collect();
+            assert_eq!(quote.exact, covered, "{range:?}");
+        }
+    }
+    // The reverse cannot be stored, but a caller may hold it: a composed text set
+    // against the same one decomposed is the same text.
+    let verdict = rewritten(stored, 0..1, typed);
+    assert_eq!(
+        verdict.resolution,
+        Resolution::Anchored {
+            start: 0,
+            length: 3
+        }
+    );
+}
+
+/// A paragraph comment, an orphan and a comment that had already drifted from its
+/// quote are judged as before: there is no range of theirs to follow.
+#[test]
+fn only_a_range_comment_on_its_quote_is_followed() {
+    let old = "The lamp guttered.";
+    let new = "The lump guttered.";
+    let anchor = capture(old, 4, 8, 0);
+    let reason = CommentOrphanReason::NotOrphaned;
+    let lost = CommentOrphanReason::TextNotFound;
+    let rewrite = Rewrite::new(old, new, &[0]);
+
+    let range = stored_from(&anchor, &reason);
+    assert_eq!(
+        rewrite.reanchor(&range).resolution,
+        Resolution::Anchored {
+            start: 4,
+            length: 4
+        }
+    );
+    let paragraph = StoredAnchor {
+        is_paragraph: true,
+        ..range
+    };
+    assert_eq!(
+        rewrite.reanchor(&paragraph),
+        reanchor(&paragraph, new, &[0])
+    );
+    let orphan = StoredAnchor {
+        orphaned: true,
+        orphan_reason: &lost,
+        ..range
+    };
+    assert_eq!(rewrite.reanchor(&orphan), reanchor(&orphan, new, &[0]));
+    let drifted = StoredAnchor {
+        range_start: 9,
+        ..range
+    };
+    assert_eq!(rewrite.reanchor(&drifted), reanchor(&drifted, new, &[0]));
 }

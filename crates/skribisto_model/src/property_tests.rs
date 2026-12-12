@@ -168,6 +168,66 @@ proptest! {
         }
     }
 
+    /// The edits worked out between two texts account for every difference between
+    /// them, whatever the texts: outside the edits the two are the same characters.
+    ///
+    /// Every comment of a text stored anew is moved by these edits, so one that
+    /// claimed a stretch unchanged that was not would move a comment onto other words.
+    #[test]
+    fn the_edits_between_two_texts_leave_only_equal_text_outside_them(
+        old in text_strategy(),
+        new in text_strategy(),
+    ) {
+        let edits = comment_anchor::edits_between(&old, &new);
+        let was: Vec<char> = old.chars().collect();
+        let is: Vec<char> = new.chars().collect();
+        let (mut o, mut n) = (0usize, 0usize);
+        for &(position, removed, added) in edits.iter().rev() {
+            prop_assert!(position >= o, "edits out of order: {edits:?}");
+            let kept = position - o;
+            prop_assert_eq!(&was[o..position], &is[n..n + kept]);
+            o = position + removed;
+            n += kept + added;
+        }
+        prop_assert_eq!(&was[o..], &is[n..]);
+    }
+
+    /// A comment followed through a rewrite points inside the new text, on text that
+    /// is not empty, and the quote stored with it finds the same place again.
+    #[test]
+    fn a_comment_followed_through_a_rewrite_points_at_real_text(
+        (original, start, end) in text_and_range(),
+        rewritten in text_strategy(),
+    ) {
+        let blocks = block_starts_of(&original);
+        let anchor = comment_anchor::capture(&original, start, end, comment_anchor::block_of(&blocks, start));
+        let reason = common::entities::CommentOrphanReason::NotOrphaned;
+        let stored = comment_anchor::StoredAnchor {
+            is_paragraph: false,
+            range_start: anchor.start as u64,
+            range_length: anchor.length as u64,
+            quote_prefix: &anchor.prefix,
+            quote_exact: &anchor.exact,
+            quote_exact_truncated: anchor.exact_truncated,
+            quote_suffix: &anchor.suffix,
+            block_ordinal_hint: anchor.block_ordinal as u64,
+            orphaned: false,
+            orphan_reason: &reason,
+        };
+        let new_blocks = block_starts_of(&rewritten);
+        let n = rewritten.chars().count();
+        let verdict = comment_anchor::Rewrite::new(&original, &rewritten, &new_blocks).reanchor(&stored);
+        if let Resolution::Anchored { start, length } = verdict.resolution {
+            prop_assert!(start + length <= n, "range {start}+{length} past {n} chars");
+            if let Some(quote) = verdict.quote {
+                prop_assert!(length > 0);
+                prop_assert_eq!((quote.start, quote.length), (start, length));
+                let again = comment_anchor::resolve(&rewritten, &quote, false, &new_blocks);
+                prop_assert_eq!(again, Resolution::Anchored { start, length });
+            }
+        }
+    }
+
     /// A shifted range stays a range, and stays inside the edited text.
     ///
     /// `shift_range` runs on every `ContentsChanged`, including the ones undo and redo emit,

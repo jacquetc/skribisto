@@ -46,6 +46,7 @@ binder_item_management = { workspace = true }
 handling_app_lifecycle = { workspace = true }
 import_management = { workspace = true }
 search_management = { workspace = true }
+prose_management = { workspace = true }
 
 # The rule a text joined on an undo or a redo is stored by, given to `common` once as
 # the context is made (`AppContext::new`). The tests use it too: the round-trip harness

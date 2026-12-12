@@ -14,8 +14,8 @@ use common::event::{
     AllEvent, AnalysisManagementEvent, BinderItemManagementEvent, DirectAccessEntity, EntityEvent,
     Event, ExportManagementEvent, HandlingAppLifecycleEvent, ImportManagementEvent,
     LongOperationEvent, MentionManagementEvent, NoteTemplateManagementEvent, Origin,
-    ProgressManagementEvent, ResourceManagementEvent, SearchManagementEvent, TagManagementEvent,
-    TrashManagementEvent, UndoRedoEvent, WorkManagementEvent,
+    ProgressManagementEvent, ProseManagementEvent, ResourceManagementEvent, SearchManagementEvent,
+    TagManagementEvent, TrashManagementEvent, UndoRedoEvent, WorkManagementEvent,
 };
 use common::types::EntityId;
 
@@ -165,6 +165,9 @@ pub enum FlatEventKind {
     SearchManagementRunSearch,
     SearchManagementOccurrencesForResult,
     SearchManagementReplaceInProject,
+
+    ProseManagementGetProse,
+    ProseManagementSetProse,
 
     // Undo/redo
     UndoPerformed,
@@ -506,6 +509,10 @@ impl From<Event> for FlatEvent {
                 SearchManagementEvent::ReplaceInProject => {
                     FlatEventKind::SearchManagementReplaceInProject
                 }
+            },
+            Origin::ProseManagement(fe) => match fe {
+                ProseManagementEvent::GetProse => FlatEventKind::ProseManagementGetProse,
+                ProseManagementEvent::SetProse => FlatEventKind::ProseManagementSetProse,
             },
             Origin::UndoRedo(ur) => match ur {
                 UndoRedoEvent::Undone => FlatEventKind::UndoPerformed,

@@ -75,6 +75,7 @@ pub use import_management;
 pub use mention_management;
 pub use note_template_management;
 pub use progress_management;
+pub use prose_management;
 pub use resource_management;
 pub use search_management;
 pub use tag_management;

@@ -5708,6 +5708,7 @@ dependencies = [
  "skribisto-model",
  "skribisto-note-template-management",
  "skribisto-progress-management",
+ "skribisto-prose-management",
  "skribisto-resource-management",
  "skribisto-search-management",
  "skribisto-skrib-format",
@@ -5806,6 +5807,7 @@ version = "3.6.2"
 dependencies = [
  "proptest",
  "serde",
+ "similar",
  "skribisto-common",
  "text-document",
  "unicode-normalization",
@@ -5854,6 +5856,22 @@ dependencies = [
  "skribisto-skrib-format",
  "skribisto-work-management",
  "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "skribisto-prose-management"
+version = "3.6.2"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "serde_json",
+ "skribisto-common",
+ "skribisto-direct-access",
+ "skribisto-macros",
+ "skribisto-model",
+ "skribisto-skrib-format",
  "uuid",
 ]
 
