@@ -40,7 +40,7 @@
 use crate::ProgressSnapshotRecordedDto;
 use crate::RecordProgressSnapshotDto;
 use crate::figures::{
-    DayCount, horizon, one_per_day_of, start, taken_last, taken_last_by, written, written_key,
+    DayCount, horizon, one_per_day_of, start, taken_last_by, written, written_key,
 };
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
@@ -339,16 +339,19 @@ fn days_of<'a>(
     )
 }
 
-/// The count taken last of `s` in `rows`, with its row.
+/// The count taken last of `s` in `rows`, with its row. Of rows equal in the order rows
+/// are taken as written, the larger rule's, as [`counts_by_another_rule`] takes it: the
+/// order the rows are stored in never decides which rule the count taken last is by.
 fn last_of(
     rows: &[ProgressSnapshot],
     s: Series,
     now: DateTime<Utc>,
 ) -> Option<(DayCount, &ProgressSnapshot)> {
-    taken_last(
+    taken_last_by(
         rows.iter()
             .filter_map(|row| Some((entry(row, s)?, row.updated_at, row))),
         now,
+        |row| row.counting_rule,
     )
     .map(|(e, _, row)| (e, row))
 }

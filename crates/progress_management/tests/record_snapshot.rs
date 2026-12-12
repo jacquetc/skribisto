@@ -1292,6 +1292,85 @@ fn whether_a_record_is_due_never_rests_on_the_order_rows_are_stored_in() {
     }
 }
 
+/// Two rows of yesterday written at one instant with the same count and baseline, one
+/// by an older rule and one by today's: a record of today counts the words since
+/// yesterday's count, by today's rule, in whichever order the two rows are stored.
+/// Before, the record took the row stored last as the count taken last, and when that
+/// was the older rule's it counted nothing for the day: today showed 250 or 0.
+#[test]
+fn the_count_a_record_goes_on_from_never_rests_on_the_order_rows_are_stored_in() {
+    use direct_access::progress_snapshot::dtos::CreateProgressSnapshotDto;
+    use progress_management::figures::{DayCount, days_written, one_per_day};
+    let rule_now: i64 = skribisto_model::counting::RULE;
+    let at = day("2026-11-01T10:00:00+00:00");
+    for older_first in [true, false] {
+        let dir = tempfile::tempdir().unwrap();
+        let db = DbContext::new().unwrap();
+        let hub = Arc::new(EventHub::new());
+        let work_id = new_project(dir.path(), &db, &hub);
+        let work_info = direct_access::work_info::work_info_controller::get_all(&db)
+            .unwrap()
+            .pop()
+            .unwrap()
+            .id;
+        let rules = if older_first {
+            [rule_now - 1, rule_now]
+        } else {
+            [rule_now, rule_now - 1]
+        };
+        for rule in rules {
+            progress_snapshot_controller::create(
+                &db,
+                &hub,
+                &CreateProgressSnapshotDto {
+                    created_at: at,
+                    updated_at: at,
+                    day: day("2026-11-01T00:00:00+00:00"),
+                    total_word_count: 1000,
+                    total_char_count: Some(5000),
+                    book_item_ids: vec![],
+                    book_word_counts: vec![],
+                    counting_rule: rule,
+                    baseline_word_count: Some(900),
+                    baseline_book_word_counts: vec![],
+                },
+                work_info,
+                -1,
+            )
+            .unwrap();
+        }
+        assert!(
+            !counts_by_another_rule(rows(&db)),
+            "no opening record is due"
+        );
+
+        record_progress_snapshot(
+            &db,
+            &hub,
+            &rec(work_id, day("2026-11-02T18:00:00+00:00"), 1250),
+        )
+        .unwrap();
+        let shown = days_written(&one_per_day(
+            snapshots(&db)
+                .into_iter()
+                .map(|s| {
+                    let count = DayCount {
+                        date: s.day.date_naive(),
+                        words: s.total_word_count,
+                        baseline: s.baseline_word_count,
+                    };
+                    (count, s.updated_at)
+                })
+                .collect(),
+        ));
+        assert_eq!(
+            shown.last().map(|(_, w)| *w),
+            Some(250),
+            "older rule stored first: {older_first}"
+        );
+    }
+}
+
 /// The row a record writes after one stamped ahead of this clock (a millisecond
 /// after it) stays the row written last once both instants have been through the
 /// form rows are kept in, to the millisecond (`common::entities::ProgressSnapshot`):
