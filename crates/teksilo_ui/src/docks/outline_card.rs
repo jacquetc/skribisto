@@ -46,7 +46,8 @@ use teksilo::widgets::*;
 use frontend::AppContext;
 use frontend::commands::{binder_item_commands, content_commands};
 use frontend::common::entities::{BinderItemSubRole, ContentRole};
-use skribisto_model::counting::{self, CountMethod, CountingMethodSetting};
+use frontend::common::event::{DirectAccessEntity, EntityEvent, Event, Origin};
+use skribisto_model::counting::{self, CountingMethodSetting};
 
 use crate::models::TreeNode;
 use crate::tags::tag_chip::{MAX_VISIBLE_EDITOR, TagChipRow};
@@ -76,15 +77,28 @@ pub struct OutlineCard {
     position: Option<(usize, usize)>,
     /// Direct children, for a container row.
     child_count: usize,
+    deferred: Deferred,
+    root: Option<WidgetId>,
+}
+
+/// The two facts read when the card is first shown, and what reading them takes.
+/// Shared with the card's subscriptions, which read the count again when what it
+/// was counted by changes.
+#[derive(Clone)]
+struct Deferred {
+    item_id: Option<u64>,
     app_ctx: Rc<AppContext>,
     counting_method: Signal<CountingMethodSetting>,
+    /// The Work the row belongs to, whose language an item naming none is counted by.
+    work_id: Signal<Option<u64>>,
     /// Fires the deferred read at most once per card instance. A fresh card is
-    /// built whenever the row rebuilds, so this resets exactly when the data
-    /// might have changed — which is the behaviour we want, not a leak.
-    loaded: Cell<bool>,
+    /// built whenever the row rebuilds, so this resets exactly when the row's own
+    /// data might have changed — which is the behaviour we want, not a leak. What
+    /// the row does not rebuild for (the project's language, the counting method)
+    /// reads again through [`Deferred::refresh`].
+    loaded: Rc<Cell<bool>>,
     synopsis: Signal<Option<String>>,
     own_words: Signal<Option<usize>>,
-    root: Option<WidgetId>,
 }
 
 impl OutlineCard {
@@ -95,17 +109,23 @@ impl OutlineCard {
         child_count: usize,
         app_ctx: Rc<AppContext>,
         counting_method: Signal<CountingMethodSetting>,
+        work_id: Signal<Option<u64>>,
     ) -> Self {
+        let deferred = Deferred {
+            item_id: node.item_id,
+            app_ctx,
+            counting_method,
+            work_id,
+            loaded: Rc::new(Cell::new(false)),
+            synopsis: Signal::new(None),
+            own_words: Signal::new(None),
+        };
         Self {
             node,
             breadcrumb,
             position,
             child_count,
-            app_ctx,
-            counting_method,
-            loaded: Cell::new(false),
-            synopsis: Signal::new(None),
-            own_words: Signal::new(None),
+            deferred,
             root: None,
         }
     }
@@ -113,11 +133,21 @@ impl OutlineCard {
     fn is_binder(&self) -> bool {
         self.node.kind == "binder"
     }
+}
+
+impl Deferred {
+    /// Reads again what a shown card holds, after a change the row is not rebuilt
+    /// for. A card never shown has read nothing, and still reads nothing.
+    fn refresh(&self) {
+        if self.loaded.get() {
+            self.load();
+        }
+    }
 
     /// Two backend reads and a parse — paid once, and only for a card the
     /// writer actually rested on long enough to see.
-    fn load_deferred(&self) {
-        let Some(item_id) = self.node.item_id else {
+    fn load(&self) {
+        let Some(item_id) = self.item_id else {
             return;
         };
         let Some(dto) = binder_item_commands::get_binder_item(&self.app_ctx, &item_id)
@@ -154,12 +184,18 @@ impl OutlineCard {
 
         if let Some(scene) = contents.iter().find(|c| c.role == ContentRole::SceneText) {
             // The writer's chosen method, resolved for this item's own
-            // language — the same call every other counting surface makes, so
-            // the card can never disagree with the status bar.
-            let method = counting::resolve_method(
+            // language, or the Work's when it names none — the same call every
+            // other counting surface makes, so the card can never disagree with
+            // the status bar.
+            let work_language = self
+                .work_id
+                .get()
+                .map(|work| crate::models::work_language_tags(&self.app_ctx, work))
+                .unwrap_or_default();
+            let method = counting::item_method(
                 self.counting_method.get(),
-                CountMethod::UnicodeWords,
-                skribisto_model::language::primary(&dto.dict_language),
+                &dto.dict_language,
+                &work_language,
             );
             self.own_words
                 .set(Some(counting::cached_count(&scene.data, method).words));
@@ -218,6 +254,23 @@ fn facts_grid(cells: Vec<WidgetId>) -> impl Widget {
 
 impl Widget for OutlineCard {
     fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
+        // The count is by the item's language, or the project's when it names none,
+        // and by the writer's counting method. The row is rebuilt for neither, so a
+        // card already shown reads its count again when one of them changes.
+        // Of this card's own Work only: every Work the backend holds publishes on this
+        // origin.
+        let deferred = self.deferred.clone();
+        ctx.subscribe_event(
+            Origin::DirectAccess(DirectAccessEntity::Work(EntityEvent::Updated)),
+            move |event: &Event| {
+                if crate::singles::is_for_work(event, deferred.work_id.get()) {
+                    deferred.refresh();
+                }
+            },
+        );
+        let deferred = self.deferred.clone();
+        ctx.effect(&self.deferred.counting_method, move |_| deferred.refresh());
+
         let (name, badge) = crate::models::label_and_badge(
             &self.node.title,
             self.node.fallback_label.as_deref(),
@@ -355,7 +408,7 @@ impl Widget for OutlineCard {
         // with no synopsis — so the card never reserves space for a blank.
         column = column.child(DeferredLine::new(
             tr!(card_synopsis()),
-            self.synopsis.clone(),
+            self.deferred.synopsis.clone(),
         ));
 
         // ── Who and what ────────────────────────────────────────────────────
@@ -372,7 +425,7 @@ impl Widget for OutlineCard {
         // ── The facts ───────────────────────────────────────────────────────
         column = column.child(Spacer::new().min_length(SECTION_SPACING - LINE_SPACING));
         column = column.child(WordsLine::new(
-            self.own_words.clone(),
+            self.deferred.own_words.clone(),
             self.node.word_count_goal,
         ));
         column = column.child(facts_grid(cells));
@@ -385,8 +438,8 @@ impl Widget for OutlineCard {
     fn paint(&self, _bounds: Rect, _canvas: &mut Canvas, _ctx: &PaintContext) {
         // The visibility hook: a tooltip body only paints once it is shown, so
         // the reads below are never paid for a row nobody hovered.
-        if !self.loaded.replace(true) {
-            self.load_deferred();
+        if !self.deferred.loaded.replace(true) {
+            self.deferred.load();
         }
     }
 
@@ -578,11 +631,14 @@ mod tests {
             0,
             std::rc::Rc::new(frontend::AppContext::new()),
             Signal::new(Default::default()),
+            Signal::new(None),
         )
     }
 
     fn built(card: OutlineCard) -> WidgetTree {
-        let mut tree = WidgetTree::new();
+        // The card listens for the changes its count depends on, so its tree has
+        // the app's event source, over the store the card reads.
+        let mut tree = crate::test_support::tree_with_events(&card.deferred.app_ctx);
         tree.add(card);
         tree.layout(teksilo::canvas::SizeProposal::exact(500.0, 600.0));
         tree
@@ -706,6 +762,47 @@ mod tests {
         assert!(
             tree.find_by_label("Synopsis").is_none(),
             "an item with no content must not sprout a blank row"
+        );
+    }
+
+    /// The count on a card is by the project's language when the item names none, so
+    /// a card on screen follows a change of that language: the row is not rebuilt for
+    /// it, and the card kept the count it had first read.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_shown_cards_count_follows_the_projects_language() {
+        // Two words by the Unicode rule, eleven where each character is one.
+        let (ctx, work, item) =
+            crate::test_support::scene_in_a_work(&["en"], "カタカナ コンピューター");
+        let mut scene = node("item");
+        scene.item_id = Some(item);
+        let card = OutlineCard::new(
+            scene,
+            String::new(),
+            None,
+            0,
+            ctx.clone(),
+            Signal::new(Default::default()),
+            Signal::new(Some(work)),
+        );
+        let words = card.deferred.own_words.clone();
+        let (mut tree, events) = crate::test_support::tree_with_delivered_events(&ctx);
+        tree.add(card);
+        tree.layout(teksilo::canvas::SizeProposal::exact(500.0, 600.0));
+
+        // Not shown yet: a change of language reads nothing.
+        crate::test_support::set_work_language(&ctx, work, &["fr"]);
+        events.deliver_until(&tree, || false);
+        assert_eq!(words.get(), None, "a card nobody saw has read nothing");
+
+        let _ = tree.render();
+        assert_eq!(words.get(), Some(2));
+
+        crate::test_support::set_work_language(&ctx, work, &["ja-JP"]);
+        assert!(
+            events.deliver_until(&tree, || words.get() == Some(11)),
+            "still {:?} after the project became Japanese",
+            words.get()
         );
     }
 

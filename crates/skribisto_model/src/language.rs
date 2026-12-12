@@ -76,11 +76,7 @@ pub fn tags_in_binder(
         // an item holding `[""]` count as tagged, so it stopped inheriting the Work's
         // language while the UI still showed it as inheriting — the displayed language and
         // the one actually used for folding would disagree.
-        let effective = if has_tags(&item.dict_language) {
-            &item.dict_language
-        } else {
-            work_language
-        };
+        let effective = effective(&item.dict_language, work_language);
 
         // Stored already filtered, so nothing downstream has to re-derive it and the map
         // never carries a blank that a later reader might trust.
@@ -88,6 +84,18 @@ pub fn tags_in_binder(
         if !tags.is_empty() {
             out.insert(item.id, tags);
         }
+    }
+}
+
+/// The language list one item is read under: its own when it names a language, else the
+/// Work's. The chain of the module note, for a caller holding one item rather than a
+/// binder of them ([`tags_in_binder`] resolves through it too), so the search fold, the
+/// spell-check and every count take the same answer.
+pub fn effective<'a>(item_language: &'a [String], work_language: &'a [String]) -> &'a [String] {
+    if has_tags(item_language) {
+        item_language
+    } else {
+        work_language
     }
 }
 
@@ -120,22 +128,23 @@ pub fn canonicalize_tag(tag: &str) -> String {
 
 /// The **primary** language of a tag list — the first tag, the one search folds under.
 ///
-/// Empty when the list is empty. Skips blank entries: the list is a real `Vec` now, but a
-/// writer can still leave an empty string in it through the UI, and a blank primary while a
-/// real tag remains would silently untailor the fold.
+/// Empty when the list is empty. The first of [`all`], so blank entries are skipped (a
+/// writer can still leave an empty string in the list through the UI, and a blank
+/// primary while a real tag remains would silently untailor the fold), and an entry
+/// still holding several tags gives its first.
 pub fn primary(tags: &[String]) -> &str {
-    tags.iter()
-        .map(String::as_str)
-        .find(|t| !t.trim().is_empty())
-        .unwrap_or("")
+    all(tags).next().unwrap_or("")
 }
 
-/// **Every** non-blank tag in a list, in order — the set spell-check accepts.
+/// **Every** tag in a list, in order — the set spell-check accepts.
+///
+/// One reading of a list for every reader. Blank entries are skipped, and an entry
+/// still holding several tags in the pre-list, space-separated form gives each of
+/// them, as [`parse_legacy_list`] would have: [`primary`] read such an entry as its
+/// first tag while this function handed the whole entry on as one tag no dictionary
+/// answers to, so the count of a text and its spell-check read two different lists.
 pub fn all(tags: &[String]) -> impl Iterator<Item = &str> {
-    tags.iter()
-        .map(String::as_str)
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
+    tags.iter().flat_map(|entry| entry.split_whitespace())
 }
 
 /// Best-effort *syntactic* canonicalisation of legacy tags toward BCP-47: underscores become
@@ -457,6 +466,53 @@ mod tests {
     }
 
     /// The primary is the first tag; a single-tag list is its own primary.
+    /// The stored list and the list split again from its space-joined form name the
+    /// same primary, whatever an entry holds: two callers reading one project's
+    /// language must not count its words by two rules.
+    #[test]
+    fn primary_is_the_same_read_from_the_stored_list_or_from_its_split_form() {
+        for stored in [
+            vec!["ja-JP"],
+            vec!["ja fr"],
+            vec!["  ", "ja-JP en"],
+            vec![" zh-Hans-CN "],
+            vec!["", ""],
+            vec![],
+        ] {
+            let stored: Vec<String> = stored.into_iter().map(String::from).collect();
+            let split = parse_legacy_list(&stored.join(" "));
+            assert_eq!(primary(&stored), primary(&split), "{stored:?}");
+        }
+        assert_eq!(primary(&["ja fr".to_string()]), "ja");
+    }
+
+    /// Every reader reads one list: `all`, `has_tags`, `canonicalize` and `primary`
+    /// agree on an entry that still holds several tags, each of which was once handed
+    /// on by `all` as one tag no dictionary answers to.
+    #[test]
+    fn every_reader_reads_an_entry_holding_several_tags_alike() {
+        for stored in [
+            vec!["ja fr"],
+            vec!["  ", "ja-JP en"],
+            vec!["fr_FR  la", "", "en"],
+            vec!["", "   "],
+        ] {
+            let stored: Vec<String> = stored.into_iter().map(String::from).collect();
+            let split = parse_legacy_list(&stored.join(" "));
+            assert_eq!(
+                all(&stored).collect::<Vec<_>>(),
+                all(&split).collect::<Vec<_>>()
+            );
+            assert_eq!(all(&stored).next().unwrap_or(""), primary(&stored));
+            assert_eq!(has_tags(&stored), !split.is_empty());
+            assert_eq!(canonicalize(&stored), canonicalize(&split));
+        }
+        assert_eq!(
+            all(&["ja fr".to_string()]).collect::<Vec<_>>(),
+            ["ja", "fr"]
+        );
+    }
+
     #[test]
     fn primary_is_the_first_tag() {
         assert_eq!(primary(&tags("fr-FR")), "fr-FR");

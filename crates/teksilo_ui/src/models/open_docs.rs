@@ -1019,12 +1019,23 @@ impl std::ops::Deref for FieldRef<'_> {
 /// written in. A legacy or malformed tag declares nothing rather than a wrong
 /// language: the editor then reads in the interface's, as it did before any
 /// declaration existed.
+///
+/// An entry still holding several tags separated by spaces declares its first, as
+/// `skribisto_model::language::primary` reads it, when every one of them is
+/// well formed. An entry with a word that cannot be a tag ("not a tag!") declares
+/// nothing, whatever its first word is.
+///
+/// Well formed is all that can be asked: two or three letters are a language code
+/// more often than not ("red" is Redi and "fox" the Formosan languages), so words
+/// that happen to be shaped like tags are read as the tags they are, here as by
+/// every other reader of the list. Nothing in the app writes such an entry: the
+/// language field stores one tag an entry, and a list kept in one string by an
+/// older file is split when it is loaded.
 pub fn content_language_of(languages: &[String]) -> Option<LanguageTag> {
-    let primary = skribisto_model::language::primary(languages).trim();
-    if primary.is_empty() {
-        return None;
-    }
-    LanguageTag::parse(primary).ok()
+    let entry = languages.iter().find(|t| !t.trim().is_empty())?;
+    let mut tags = entry.split_whitespace().map(LanguageTag::parse);
+    let first = tags.next()?.ok()?;
+    tags.all(|t| t.is_ok()).then_some(first)
 }
 
 struct Entry {
@@ -3389,6 +3400,18 @@ mod content_language_tests {
             "legacy"
         );
         assert_eq!(content_language_of(&list(&["not a tag!"])), None);
+        // Words shaped like tags are tags: there is no telling them apart, and
+        // every reader of the list reads the same first one.
+        assert_eq!(content_language_of(&list(&["red fox"])), tag("red"));
+        assert_eq!(
+            skribisto_model::language::primary(&list(&["red fox"])),
+            "red"
+        );
+        assert_eq!(
+            content_language_of(&list(&["ja fr"])),
+            tag("ja"),
+            "a list kept in one entry"
+        );
         assert_eq!(content_language_of(&[]), None);
     }
 }

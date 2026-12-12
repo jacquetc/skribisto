@@ -967,8 +967,7 @@ mod rows {
     use frontend::common::direct_access::work::WorkRelationshipField;
     use frontend::common::entities::{ContentRole, GoalUnit};
     use frontend::direct_access::BinderItemDto;
-    use skribisto_model::counting::{self, CountMethod, CountingMethodSetting};
-    use skribisto_model::language;
+    use skribisto_model::counting::{self, CountingMethodSetting};
 
     use super::{Loaded, OverviewRow, Subtree, fold_totals, subtree_of};
 
@@ -1111,11 +1110,9 @@ mod rows {
                 // whose row has not been created yet still reads as `Some(0)` rather
                 // than blank. The distinction is the column's whole meaning.
                 let own_words = skribisto_model::counts_prose(&it.role, &it.sub_role).then(|| {
-                    let m = counting::resolve_method(
-                        method,
-                        CountMethod::UnicodeWords,
-                        language::primary(&it.dict_language),
-                    );
+                    // By the item's language, or the Work's when it names none: the one
+                    // rule every count follows.
+                    let m = counting::item_method(method, &it.dict_language, &work_langs);
                     // Content-addressed cache: an unchanged scene is a hit, so a reload
                     // triggered by an edit elsewhere re-counts only what changed.
                     scene.map_or(0, |d| counting::cached_count(d, m).words)

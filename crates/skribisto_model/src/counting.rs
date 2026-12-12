@@ -34,8 +34,9 @@ pub enum CountingMethodSetting {
 }
 
 /// The concrete [`CountMethod`] for a scene, given the setting, the non-CJK fallback that
-/// `Auto` uses for non-CJK prose, and the scene's **primary** language subtag (BCP-47
-/// primary, e.g. `zh`, `ja`, `fr` — see [`crate::language::primary`]).
+/// `Auto` uses for non-CJK prose, and the scene's **primary** language tag (the first of
+/// its list, see [`crate::language::primary`]), of which the language subtag decides:
+/// `zh`, `ja-JP`, `fr-CA`.
 pub fn resolve_method(
     setting: CountingMethodSetting,
     non_cjk_fallback: CountMethod,
@@ -55,10 +56,41 @@ pub fn resolve_method(
     }
 }
 
+/// The concrete method one item's prose is counted with: `setting` resolved from the
+/// item's effective language ([`crate::language::effective`]: the primary tag of its own
+/// list, or of the Work's when the item names no language), with Unicode words for prose
+/// that is neither Chinese nor Japanese.
+///
+/// **The one rule every count follows**, kept here so they cannot disagree: an item's
+/// goal readout, the words under a container, the count returned after a write of its
+/// prose, the status bar, and the project-wide `count_words` total, which sums its items
+/// each by this method. A scene with no language of its own in a Japanese project is
+/// counted as Japanese everywhere, and an English chapter inside it as English
+/// everywhere.
+pub fn item_method(
+    setting: CountingMethodSetting,
+    item_language: &[String],
+    work_language: &[String],
+) -> CountMethod {
+    resolve_method(
+        setting,
+        CountMethod::UnicodeWords,
+        crate::language::primary(crate::language::effective(item_language, work_language)),
+    )
+}
+
 /// Chinese / Japanese are not space-delimited → per-character counting. Korean (`ko`) is,
 /// so it stays on the word rule.
-fn is_cjk_language(primary: &str) -> bool {
-    matches!(primary, "zh" | "ja")
+///
+/// `tag` is a whole BCP-47 tag as a project stores it, and only its primary subtag
+/// decides, in any case and with `_` accepted as a separator: `ja`, `ja-JP`, `zh-Hans-CN`
+/// and `ZH_tw` all count per character. Every caller passes [`crate::language::primary`],
+/// which is the first *tag* of a list, so matching the bare subtag alone counted a
+/// project in `ja-JP` by words. The same reading as
+/// [`crate::goal_unit::default_unit_for_language`].
+fn is_cjk_language(tag: &str) -> bool {
+    let primary = tag.trim().split(['-', '_']).next().unwrap_or("");
+    primary.eq_ignore_ascii_case("zh") || primary.eq_ignore_ascii_case("ja")
 }
 
 /// How much heap the cache may hold before it is cleared wholesale. A count is 24 bytes; the
@@ -182,6 +214,27 @@ pub(crate) static GLOBAL_CACHE_TESTS: std::sync::Mutex<()> = std::sync::Mutex::n
 mod tests {
     use super::*;
 
+    /// The one rule: an item is counted by its own language, and by the Work's when it
+    /// names none. A blank entry names none.
+    #[test]
+    fn an_item_is_counted_by_its_language_or_the_works() {
+        let tags = |list: &[&str]| list.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let auto = CountingMethodSetting::Auto;
+        let (ja, en, none, blank) = (tags(&["ja"]), tags(&["en"]), tags(&[]), tags(&[""]));
+
+        assert_eq!(item_method(auto, &none, &ja), CountMethod::CjkHybrid);
+        assert_eq!(item_method(auto, &blank, &ja), CountMethod::CjkHybrid);
+        assert_eq!(item_method(auto, &en, &ja), CountMethod::UnicodeWords);
+        assert_eq!(item_method(auto, &ja, &en), CountMethod::CjkHybrid);
+        assert_eq!(item_method(auto, &none, &en), CountMethod::UnicodeWords);
+        assert_eq!(item_method(auto, &none, &none), CountMethod::UnicodeWords);
+        // A method the writer forced is the method, whatever the languages.
+        assert_eq!(
+            item_method(CountingMethodSetting::Whitespace, &none, &ja),
+            CountMethod::WhitespaceSplit
+        );
+    }
+
     fn fresh() -> Store {
         Store::default()
     }
@@ -197,6 +250,29 @@ mod tests {
 
     fn entries(store: &Store) -> usize {
         store.by_method.values().map(|m| m.len()).sum()
+    }
+
+    /// A project stores whole tags (`ja-JP`), and the region or script after the
+    /// language does not change how its words are counted.
+    #[test]
+    fn auto_reads_the_language_of_a_tag_with_a_region_or_a_script() {
+        let f = CountMethod::UnicodeWords;
+        for tag in ["ja-JP", "zh-CN", "zh-Hans-CN", "ZH_tw", " ja "] {
+            assert_eq!(
+                resolve_method(CountingMethodSetting::Auto, f, tag),
+                CountMethod::CjkHybrid,
+                "{tag}"
+            );
+        }
+        // A language that merely starts with the same letters is another language.
+        for tag in ["jam", "zhx-Latn", "ko-KR", "en-JP", ""] {
+            assert_eq!(resolve_method(CountingMethodSetting::Auto, f, tag), f, "{tag}");
+        }
+        let japanese = vec!["ja-JP".to_string()];
+        assert_eq!(
+            item_method(CountingMethodSetting::Auto, &[], &japanese),
+            CountMethod::CjkHybrid
+        );
     }
 
     #[test]

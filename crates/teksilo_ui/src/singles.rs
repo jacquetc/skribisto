@@ -46,6 +46,15 @@ pub use single_smart_punctuation::SingleSmartPunctuation;
 pub use single_work::SingleWork;
 pub use single_work_info::SingleWorkInfo;
 
+/// Whether a `Work` event is about `work_id`, the Work a card belongs to. An event
+/// that names no id is about every Work; a card with no Work answers to none.
+pub(crate) fn is_for_work(event: &frontend::common::event::Event, work_id: Option<u64>) -> bool {
+    match work_id {
+        Some(id) => event.ids.is_empty() || event.ids.contains(&id),
+        None => false,
+    }
+}
+
 /// Loading lifecycle of a single, mirroring the C++ `SingleWork::LoadingStatus`.
 ///
 /// `Loading`/`Error` are only reached on the real backend path; the `allow`
@@ -62,4 +71,36 @@ pub enum LoadingStatus {
     Loaded,
     /// The last fetch or save failed (see `error_message`).
     Error,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_for_work;
+    use frontend::common::event::{DirectAccessEntity, EntityEvent, Event, Origin};
+
+    fn work_updated(ids: &[u64]) -> Event {
+        Event {
+            origin: Origin::DirectAccess(DirectAccessEntity::Work(EntityEvent::Updated)),
+            ids: ids.to_vec(),
+            data: None,
+        }
+    }
+
+    #[test]
+    fn a_card_answers_to_its_own_work_only() {
+        assert!(is_for_work(&work_updated(&[7]), Some(7)));
+        assert!(is_for_work(&work_updated(&[3, 7]), Some(7)));
+        assert!(
+            !is_for_work(&work_updated(&[3]), Some(7)),
+            "a change to another Work"
+        );
+        assert!(
+            is_for_work(&work_updated(&[]), Some(7)),
+            "an event naming no id is about all"
+        );
+        assert!(
+            !is_for_work(&work_updated(&[7]), None),
+            "a card with no Work"
+        );
+    }
 }

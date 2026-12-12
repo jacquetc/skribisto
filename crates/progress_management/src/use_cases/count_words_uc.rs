@@ -21,7 +21,7 @@ use common::types::EntityId;
 use skrib_format::{TreeReader, gather};
 use skribisto_model::compile::ItemMeta;
 use skribisto_model::counting::{self, CountMethod, CountingMethodSetting};
-use skribisto_model::{SubRoleExt, counts_prose, language};
+use skribisto_model::{SubRoleExt, counts_prose};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -166,14 +166,31 @@ fn run_count(
     let g = gather(uow, dto.work_id as EntityId, progress, cancel)?;
     let work_id = g.work.id;
 
-    // The persisted history uses `Auto` resolved from the project's language — CJK-correct
-    // for Chinese/Japanese projects, UnicodeWords otherwise. (The user's explicit
-    // method override only affects the live status-bar display, not this canonical record.)
-    let method = counting::resolve_method(
-        CountingMethodSetting::Auto,
-        CountMethod::UnicodeWords,
-        language::primary(&g.work.dict_language),
-    );
+    // Each item is counted by its own language, or by the Work's when it names none:
+    // `counting::item_method`, the rule every per-item count follows, so the total is
+    // the sum of what the writer reads on each item. `Auto` always: this is the
+    // canonical record (the pace history), CJK-correct for a Chinese or Japanese item
+    // and Unicode words otherwise, whatever method the writer's own display is set to.
+    let methods: HashMap<EntityId, CountMethod> = g
+        .binders
+        .iter()
+        .flat_map(|bwi| &bwi.items)
+        .map(|iwc| {
+            (
+                iwc.item.id,
+                counting::item_method(
+                    CountingMethodSetting::Auto,
+                    &iwc.item.dict_language,
+                    &g.work.dict_language,
+                ),
+            )
+        })
+        .collect();
+    // An item the map does not hold cannot be in the stream below, which is built from
+    // the same rows; the Work's own method is the answer the rule gives for no language.
+    let work_method =
+        counting::item_method(CountingMethodSetting::Auto, &[], &g.work.dict_language);
+    let method_of = |item: EntityId| methods.get(&item).copied().unwrap_or(work_method);
 
     // The SceneText prose of each item (gather already fetched contents per item).
     let mut prose_by_item: HashMap<EntityId, Vec<String>> = HashMap::new();
@@ -235,18 +252,21 @@ fn run_count(
     let items = skribisto_compiler::item_metas(&g);
     Ok((
         work_id,
-        fold_counts(&items, &prose_by_item, &notes_by_item, method),
+        fold_counts(&items, &prose_by_item, &notes_by_item, &method_of),
     ))
 }
 
 /// One linear pass over the ordered compile stream: sum the SceneText prose of every
 /// `activated && is_exportable` prose-bearing item, bucketed by the enclosing Book. Pure —
 /// the store/gather boilerplate is separate so this (the real logic) is unit-testable.
+///
+/// `method_of` gives the method one item's prose, and the footnotes anchored in it, are
+/// counted with (see `run_count`).
 fn fold_counts(
     items: &[ItemMeta],
     prose_by_item: &HashMap<EntityId, Vec<String>>,
     notes_by_item: &HashMap<EntityId, Vec<String>>,
-    method: CountMethod,
+    method_of: &dyn Fn(EntityId) -> CountMethod,
 ) -> WordCountResultDto {
     let mut total_words: i64 = 0;
     let mut total_chars: i64 = 0;
@@ -283,6 +303,7 @@ fn fold_counts(
         if !(m.activated && m.is_exportable) {
             continue;
         }
+        let method = method_of(m.id);
         if let Some(notes) = notes_by_item.get(&m.id) {
             for body in notes {
                 let c = counting::cached_count(body, method);
@@ -421,7 +442,7 @@ mod tests {
             &stream,
             &prose,
             &HashMap::new(),
-            CountMethod::WhitespaceSplit,
+            &|_| CountMethod::WhitespaceSplit,
         );
         assert_eq!(
             out.total_word_count, 7,
@@ -443,7 +464,7 @@ mod tests {
             &stream,
             &prose,
             &HashMap::new(),
-            CountMethod::WhitespaceSplit,
+            &|_| CountMethod::WhitespaceSplit,
         );
         assert_eq!(out.total_word_count, 3);
         assert!(out.book_item_ids.is_empty(), "no Book → no per-book bucket");
@@ -480,7 +501,7 @@ mod tests {
             &stream,
             &prose,
             &HashMap::new(),
-            CountMethod::WhitespaceSplit,
+            &|_| CountMethod::WhitespaceSplit,
         );
         assert_eq!(
             out.total_word_count, 10,
@@ -507,7 +528,7 @@ mod tests {
         let mut notes = HashMap::new();
         notes.insert(1u64, vec!["a four word note".to_string()]);
 
-        let out = fold_counts(&stream, &prose, &notes, CountMethod::WhitespaceSplit);
+        let out = fold_counts(&stream, &prose, &notes, &|_| CountMethod::WhitespaceSplit);
 
         assert_eq!(
             out.total_word_count, 3,
@@ -530,11 +551,11 @@ mod tests {
             &stream,
             &prose,
             &HashMap::new(),
-            CountMethod::WhitespaceSplit,
+            &|_| CountMethod::WhitespaceSplit,
         );
         let mut notes = HashMap::new();
         notes.insert(1u64, vec!["several extra words here".to_string()]);
-        let with = fold_counts(&stream, &prose, &notes, CountMethod::WhitespaceSplit);
+        let with = fold_counts(&stream, &prose, &notes, &|_| CountMethod::WhitespaceSplit);
 
         assert_eq!(without.total_word_count, with.total_word_count);
         assert_eq!(without.total_char_count, with.total_char_count);
@@ -565,7 +586,7 @@ mod tests {
             &stream,
             &HashMap::new(),
             &notes,
-            CountMethod::WhitespaceSplit,
+            &|_| CountMethod::WhitespaceSplit,
         );
 
         assert_eq!(

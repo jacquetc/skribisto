@@ -107,8 +107,8 @@ mod imp {
     use frontend::common::entities::{ContentRole, GoalUnit};
     use frontend::direct_access::BinderItemDto;
 
-    use skribisto_model::counting::{self, CountMethod, CountingMethodSetting};
-    use skribisto_model::{compile, counts_prose, language};
+    use skribisto_model::counting::{self, CountingMethodSetting};
+    use skribisto_model::{compile, counts_prose};
 
     use super::{Child, Counts, Measured};
 
@@ -205,11 +205,7 @@ mod imp {
         it: &BinderItemDto,
         method: CountingMethodSetting,
     ) -> Counts {
-        let m = counting::resolve_method(
-            method,
-            CountMethod::UnicodeWords,
-            language::primary(&it.dict_language),
-        );
+        let m = counting::item_method(method, &it.dict_language, &[]);
         prose.get(&it.id).map_or(Counts::default(), |d| {
             // Content-addressed cache, so a subtree walked twice in a row (a focus change
             // and back) re-counts nothing.

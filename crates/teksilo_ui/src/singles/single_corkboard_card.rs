@@ -26,12 +26,13 @@ mod imp {
     use frontend::common::entities::ContentRole;
     use frontend::common::event::{DirectAccessEntity, EntityEvent, Event, Origin};
 
-    use skribisto_model::counting::{self, CountMethod, CountingMethodSetting};
-    use skribisto_model::language;
+    use skribisto_model::counting::{self, CountingMethodSetting};
 
     struct Inner {
         ctx: Rc<AppContext>,
         method: Signal<CountingMethodSetting>,
+        /// The Work the board shows, whose language an item naming none is counted by.
+        work_id: Signal<Option<u64>>,
         item_id: Cell<u64>,
         /// The scene-prose content id, watched for a live word-count refresh.
         scene_id: Cell<Option<u64>>,
@@ -45,11 +46,16 @@ mod imp {
     }
 
     impl SingleCorkboardCard {
-        pub fn new(ctx: Rc<AppContext>, method: Signal<CountingMethodSetting>) -> Self {
+        pub fn new(
+            ctx: Rc<AppContext>,
+            method: Signal<CountingMethodSetting>,
+            work_id: Signal<Option<u64>>,
+        ) -> Self {
             Self {
                 inner: Rc::new(Inner {
                     ctx,
                     method,
+                    work_id,
                     item_id: Cell::new(0),
                     scene_id: Cell::new(None),
                     word_count: Signal::new(None),
@@ -67,8 +73,8 @@ mod imp {
             self.inner.word_count.clone()
         }
 
-        /// Refresh when this card's scene prose is edited elsewhere, or the counting
-        /// method changes. Scoped to the tile's build (dropped when it scrolls out).
+        /// Refresh when this card's scene prose is edited elsewhere, or what it is
+        /// counted by changes: the counting method, the item's language, the project's. Scoped to the tile's build (dropped when it scrolls out).
         pub fn wire(&self, ctx: &mut BuildContext) {
             let s = self.clone();
             ctx.subscribe_event(
@@ -77,6 +83,29 @@ mod imp {
                     if let Some(id) = s.inner.scene_id.get()
                         && event.ids.contains(&id)
                     {
+                        s.reload();
+                    }
+                },
+            );
+            // The count is by the item's language, or the project's when it names
+            // none: a change of either is a change of the count.
+            // Of this card's own Work only: every Work the backend holds publishes on
+            // this origin, and a board of some hundred cards read all its counts again
+            // for a change made to a Work it does not show.
+            let s = self.clone();
+            ctx.subscribe_event(
+                Origin::DirectAccess(DirectAccessEntity::Work(EntityEvent::Updated)),
+                move |event: &Event| {
+                    if crate::singles::is_for_work(event, s.inner.work_id.get()) {
+                        s.reload();
+                    }
+                },
+            );
+            let s = self.clone();
+            ctx.subscribe_event(
+                Origin::DirectAccess(DirectAccessEntity::BinderItem(EntityEvent::Updated)),
+                move |event: &Event| {
+                    if event.ids.contains(&s.inner.item_id.get()) {
                         s.reload();
                     }
                 },
@@ -109,10 +138,18 @@ mod imp {
             self.inner.scene_id.set(scene.map(|c| c.id));
 
             let words = scene.map(|c| {
-                let method = counting::resolve_method(
+                // By the item's language, or the Work's when it names none: the one
+                // rule every count follows.
+                let work_language = self
+                    .inner
+                    .work_id
+                    .get()
+                    .map(|work| crate::models::work_language_tags(&self.inner.ctx, work))
+                    .unwrap_or_default();
+                let method = counting::item_method(
                     self.inner.method.get(),
-                    CountMethod::UnicodeWords,
-                    language::primary(&dto.dict_language),
+                    &dto.dict_language,
+                    &work_language,
                 );
                 // Content-addressed cache: re-realizing a tile is a cache hit.
                 counting::cached_count(&c.data, method).words
@@ -142,7 +179,11 @@ mod imp {
     }
 
     impl SingleCorkboardCard {
-        pub fn new(_ctx: Rc<AppContext>, _method: Signal<CountingMethodSetting>) -> Self {
+        pub fn new(
+            _ctx: Rc<AppContext>,
+            _method: Signal<CountingMethodSetting>,
+            _work_id: Signal<Option<u64>>,
+        ) -> Self {
             Self {
                 word_count: Signal::new(None),
             }
@@ -171,3 +212,72 @@ mod imp {
 }
 
 pub use imp::SingleCorkboardCard;
+
+#[cfg(all(test, not(feature = "mocks")))]
+mod tests {
+    use teksilo::prelude::*;
+
+    use super::SingleCorkboardCard;
+
+    /// Hosts one card's handle the way a tile does: wired in its build.
+    struct Host(SingleCorkboardCard);
+    impl std::fmt::Debug for Host {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Host").finish()
+        }
+    }
+    impl Widget for Host {
+        fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
+            self.0.wire(ctx);
+            Vec::new()
+        }
+
+        fn layout_response(&self, proposal: SizeProposal, _: &LayoutContext) -> LayoutResponse {
+            proposal.resolve(0.0, 0.0).into()
+        }
+    }
+
+    /// A card's count is by its item's language, or the project's when the item names
+    /// none, so it follows a change of either. It followed the prose and the counting
+    /// method only, and kept the count of the language it was first read under.
+    #[test]
+    fn a_cards_count_follows_the_language_it_is_counted_by() {
+        use frontend::commands::binder_item_commands;
+
+        // Two words by the Unicode rule, eleven where each character is one.
+        let (ctx, work, item) =
+            crate::test_support::scene_in_a_work(&["en"], "カタカナ コンピューター");
+        let card = SingleCorkboardCard::new(
+            ctx.clone(),
+            Signal::new(Default::default()),
+            Signal::new(Some(work)),
+        );
+        card.set_card(item);
+        let words = card.word_count();
+        assert_eq!(words.get(), Some(2));
+
+        let (mut tree, events) = crate::test_support::tree_with_delivered_events(&ctx);
+        tree.add(Host(card));
+        tree.layout(teksilo::canvas::SizeProposal::exact(200.0, 200.0));
+
+        crate::test_support::set_work_language(&ctx, work, &["ja-JP"]);
+        assert!(
+            events.deliver_until(&tree, || words.get() == Some(11)),
+            "still {:?} after the project became Japanese",
+            words.get()
+        );
+
+        // The item names its own language: that one counts, whatever the project's.
+        let dto = binder_item_commands::get_binder_item(&ctx, &item)
+            .unwrap()
+            .unwrap();
+        let mut update: frontend::direct_access::UpdateBinderItemDto = dto.into();
+        update.dict_language = vec!["en".into()];
+        binder_item_commands::update_binder_item(&ctx, None, &update).unwrap();
+        assert!(
+            events.deliver_until(&tree, || words.get() == Some(2)),
+            "still {:?} after the scene became English",
+            words.get()
+        );
+    }
+}

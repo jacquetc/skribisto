@@ -46,6 +46,63 @@ impl AppEventPoster for NullPoster {
     fn post_subscription_event(&self, _sub_id: SubscriptionId, _event: Box<dyn Any + Send>) {}
 }
 
+/// A poster that keeps what it is handed, for a test that delivers it itself.
+#[derive(Default)]
+struct QueuePoster {
+    posted: std::sync::Mutex<Vec<(SubscriptionId, Box<dyn Any + Send>)>>,
+}
+
+impl AppEventPoster for QueuePoster {
+    fn post_subscription_event(&self, sub_id: SubscriptionId, event: Box<dyn Any + Send>) {
+        self.posted.lock().unwrap().push((sub_id, event));
+    }
+}
+
+/// The backend events posted to a tree built by [`tree_with_delivered_events`].
+pub(crate) struct PostedEvents {
+    poster: Arc<QueuePoster>,
+}
+
+impl PostedEvents {
+    /// Hands the tree's subscriptions every event posted so far, the way the event
+    /// loop does, and keeps doing so until `done` holds or two seconds have passed:
+    /// the hub posts from its own thread, a moment after the store changed.
+    /// Returns whether `done` held.
+    pub(crate) fn deliver_until(&self, tree: &WidgetTree, done: impl Fn() -> bool) -> bool {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            let posted = std::mem::take(&mut *self.poster.posted.lock().unwrap());
+            for (sub_id, event) in posted {
+                tree.app_context()
+                    .dispatch_subscription_event(sub_id, event.as_ref());
+            }
+            if done() {
+                return true;
+            }
+            if std::time::Instant::now() > deadline {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+}
+
+/// As [`tree_with_events`], with the events really delivered: for a test of what a
+/// widget does when the store changes under it.
+pub(crate) fn tree_with_delivered_events(app_ctx: &Rc<AppContext>) -> (WidgetTree, PostedEvents) {
+    let mut tree = WidgetTree::new();
+    let client = EventHubClient::new(&app_ctx.event_hub);
+    // Started, unlike `tree_with_events`'s: this one's subscribers are to be called.
+    client.start(app_ctx.shutdown_rx.clone());
+    let adapter = EventSourceAdapter::new(crate::EventHubSource { client });
+    let poster = Arc::new(QueuePoster::default());
+    tree.set_app_context(Rc::new(TreeAppContext::with_source_and_poster(
+        adapter,
+        poster.clone(),
+    )));
+    (tree, PostedEvents { poster })
+}
+
 /// A `WidgetTree` that can host widgets which subscribe to backend events.
 ///
 /// Pass the same `AppContext` the widgets under test were built against, so their
@@ -890,4 +947,79 @@ impl teksilo::prelude::Widget for WrapsLikeProse {
         let width = proposal.resolve(0.0, 0.0).width.max(1.0);
         teksilo::prelude::Size::new(width, self.area / width).into()
     }
+}
+
+/// A Work in `language` holding one scene whose prose is `djot`: the Work's id and the
+/// scene's. For a test of what is read from the two together, such as a count.
+#[cfg(not(feature = "mocks"))]
+pub(crate) fn scene_in_a_work(language: &[&str], djot: &str) -> (Rc<AppContext>, u64, u64) {
+    use frontend::commands::{binder_commands, binder_item_commands, content_commands};
+    use frontend::common::entities::{BinderItemRole, BinderItemSubRole, ContentRole};
+    use frontend::direct_access::{
+        CreateBinderDto, CreateBinderItemDto, CreateContentDto, CreateWorkDto,
+    };
+
+    let ctx = Rc::new(AppContext::new());
+    let work = frontend::commands::work_commands::create_orphan_work(
+        &ctx,
+        None,
+        &CreateWorkDto {
+            dict_language: language.iter().map(|l| l.to_string()).collect(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let binder = binder_commands::create_binder(
+        &ctx,
+        None,
+        &CreateBinderDto {
+            name: "B".into(),
+            activated: true,
+            ..Default::default()
+        },
+        work.id,
+        0,
+    )
+    .unwrap();
+    let item = binder_item_commands::create_binder_item(
+        &ctx,
+        None,
+        &CreateBinderItemDto {
+            status: None,
+            title: "Scene".into(),
+            role: BinderItemRole::Item,
+            sub_role: BinderItemSubRole::Scene,
+            activated: true,
+            ..Default::default()
+        },
+        binder.id,
+        -1,
+    )
+    .unwrap();
+    content_commands::create_content(
+        &ctx,
+        None,
+        &CreateContentDto {
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+            uid: uuid::Uuid::new_v4(),
+            activated: true,
+            role: ContentRole::SceneText,
+            data: djot.to_string(),
+        },
+        item.id,
+        -1,
+    )
+    .unwrap();
+    (ctx, work.id, item.id)
+}
+
+/// Sets the language of a Work, as the project's settings do.
+#[cfg(not(feature = "mocks"))]
+pub(crate) fn set_work_language(ctx: &AppContext, work_id: u64, language: &[&str]) {
+    use frontend::commands::work_commands;
+    let work = work_commands::get_work(ctx, &work_id).unwrap().unwrap();
+    let mut dto: frontend::direct_access::UpdateWorkDto = work.into();
+    dto.dict_language = language.iter().map(|l| l.to_string()).collect();
+    work_commands::update_work(ctx, None, &dto).unwrap();
 }

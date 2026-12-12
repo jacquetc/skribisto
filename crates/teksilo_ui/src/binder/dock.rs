@@ -119,6 +119,7 @@ pub(super) fn binder_tree(
     let card_model = outline.model();
     // Cloned before `app_ctx` is moved into the binder switcher below.
     let card_ctx = app_ctx.clone();
+    let card_work = outline.work_id_signal();
     let tree = TreeView::from_source_keyed(
         outline.model(),
         outline.selection(),
@@ -303,6 +304,7 @@ pub(super) fn binder_tree(
             child_count,
             card_ctx.clone(),
             counting_method.clone(),
+            card_work.clone(),
         )) as Box<dyn Widget>)
     })
     // The dock is narrow, so the default `Permanent` bar (a 12px gutter column

@@ -30,7 +30,8 @@ impl std::fmt::Debug for CorkboardTile {
 }
 impl Widget for CorkboardTile {
     fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
-        let single = SingleCorkboardCard::new(self.app_ctx.clone(), self.method.clone());
+        let single =
+            SingleCorkboardCard::new(self.app_ctx.clone(), self.method.clone(), self.vm.work_id());
         single.set_card(self.card.item_id);
         single.wire(ctx);
 
