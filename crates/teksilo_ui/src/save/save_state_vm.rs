@@ -315,6 +315,49 @@ struct Inner {
 /// any of this is a bug the moment a second window exists.
 ///
 /// Cheap to clone (`Rc`-backed): every clone shares the same signals and queue.
+/// Why what was found on disk could not be set aside before an answer to a
+/// stopped save was carried out. Nothing was done in any of these cases.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SetAsideError {
+    /// The platform gives the app no folder to keep it in.
+    NoFolder,
+    /// Saving is no longer stopped: the notice was answered already.
+    NothingHeld,
+    /// The version on disk could not be read when the save was stopped.
+    DiskUnreadable,
+    /// Copying failed, for the reason the system gave.
+    Failed(String),
+}
+
+impl SetAsideError {
+    /// What is said when the version found on disk could not be set aside.
+    pub fn said_of_version(&self) -> teksilo::i18n::LocalizedString {
+        use teksilo::prelude::tr;
+        match self {
+            SetAsideError::NoFolder => tr!(disk_changed_no_aside_folder()),
+            SetAsideError::NothingHeld => tr!(disk_changed_already_answered()),
+            SetAsideError::DiskUnreadable => tr!(disk_changed_disk_unreadable()),
+            SetAsideError::Failed(error) => {
+                tr!(disk_changed_set_aside_failed(error = error.clone()))
+            }
+        }
+    }
+
+    /// What is said when the unreadable history could not be set aside.
+    pub fn said_of_history(&self) -> teksilo::i18n::LocalizedString {
+        use teksilo::prelude::tr;
+        match self {
+            SetAsideError::NoFolder => tr!(disk_history_no_aside_folder()),
+            SetAsideError::NothingHeld => tr!(disk_changed_already_answered()),
+            // A history is set aside without reading the version on disk.
+            SetAsideError::DiskUnreadable => tr!(disk_changed_disk_unreadable()),
+            SetAsideError::Failed(error) => {
+                tr!(disk_history_set_aside_failed(error = error.clone()))
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct SaveStateViewModel {
     inner: Rc<Inner>,
@@ -516,12 +559,12 @@ impl SaveStateViewModel {
     pub fn disk_version_to_compare(
         &self,
         set_aside_dir: &std::path::Path,
-    ) -> Result<std::path::PathBuf, String> {
+    ) -> Result<std::path::PathBuf, SetAsideError> {
         let Some(held) = self.inner.held.get() else {
-            return Err("nothing is held".to_string());
+            return Err(SetAsideError::NothingHeld);
         };
         let Some(digest) = held.disk_digest.clone() else {
-            return Err("the version on disk could not be read".to_string());
+            return Err(SetAsideError::DiskUnreadable);
         };
         if let Some(kept) = self.compared_copy(&digest) {
             return Ok(kept);
@@ -531,7 +574,7 @@ impl SaveStateViewModel {
             set_aside_dir,
             &digest,
         )
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| SetAsideError::Failed(format!("{e:#}")))?;
         *self.inner.compared.borrow_mut() = Some((digest, kept.clone()));
         Ok(kept)
     }
@@ -614,14 +657,22 @@ impl SaveStateViewModel {
     ///
     /// Returns where the copy went. The caller then asks for a save as usual
     /// (it owns the editor flush). An error leaves everything as it was.
-    pub fn keep_mine(&self, set_aside_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    ///
+    /// Asked again about the same file before the save carrying the answer has
+    /// landed (a second click), it answers with the copy it already made: the
+    /// version on disk is set aside once.
+    pub fn keep_mine(
+        &self,
+        set_aside_dir: &std::path::Path,
+    ) -> Result<std::path::PathBuf, SetAsideError> {
         let Some(held) = self.inner.held.get() else {
-            return Err("nothing is held".to_string());
+            return Err(SetAsideError::NothingHeld);
         };
         let Some(digest) = held.disk_digest.clone() else {
-            return Err("the version on disk could not be read".to_string());
+            return Err(SetAsideError::DiskUnreadable);
         };
-        // Already set aside to be looked at: that copy is the one kept.
+        // Already set aside, to be looked at or by an earlier answer: that
+        // copy is the one kept.
         let kept = match self.compared_copy(&digest) {
             Some(kept) => kept,
             None => frontend::work_management::disk_baseline::set_aside(
@@ -629,8 +680,9 @@ impl SaveStateViewModel {
                 set_aside_dir,
                 &digest,
             )
-            .map_err(|e| format!("{e:#}"))?,
+            .map_err(|e| SetAsideError::Failed(format!("{e:#}")))?,
         };
+        *self.inner.compared.borrow_mut() = Some((digest.clone(), kept.clone()));
         // Older versions set aside of this project make room, by their own rule.
         crate::save::kept_copies::prune_set_aside(std::path::Path::new(&held.path), set_aside_dir);
         *self.inner.replace_next.borrow_mut() = digest;
@@ -657,15 +709,15 @@ impl SaveStateViewModel {
     pub fn save_without_history(
         &self,
         set_aside_dir: &std::path::Path,
-    ) -> Result<std::path::PathBuf, String> {
+    ) -> Result<std::path::PathBuf, SetAsideError> {
         let Some(held) = self.inner.held.get() else {
-            return Err("nothing is held".to_string());
+            return Err(SetAsideError::NothingHeld);
         };
         let kept = frontend::work_management::disk_baseline::set_history_aside(
             std::path::Path::new(&held.path),
             set_aside_dir,
         )
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| SetAsideError::Failed(format!("{e:#}")))?;
         if let Some(digest) = kept.replaces {
             *self.inner.replace_next.borrow_mut() = digest;
         }
@@ -1031,6 +1083,24 @@ impl SaveStateViewModel {
         if flush_failed && issued {
             self.bump_dirty();
         }
+    }
+
+    /// Whether something was changed since the save that is running read the
+    /// project: that save will not hold it, and a follow-up is only issued when
+    /// one is asked for. `false` when no save is running.
+    pub fn typed_since_running_save(&self) -> bool {
+        self.poll_external();
+        let covers = self.inner.queue.borrow().running_covers();
+        covers.is_some_and(|covers| {
+            self.inner.dirty_seq.get() > covers
+                || self.external_generation() > self.inner.external_in_flight.get()
+        })
+    }
+
+    /// The save that is running, for a test outside this module to wait on.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn running_save_for_tests(&self) -> Option<String> {
+        self.inner.queue.borrow().running_op()
     }
 
     /// Whether the save last asked for was preceded by a failed editor flush.

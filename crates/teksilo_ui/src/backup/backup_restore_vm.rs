@@ -46,7 +46,7 @@ use teksilo::prelude::*;
 use teksilo::widgets::{MessageBox, MessageBoxButton, MessageBoxButtons, StandardButton, Toast};
 
 use frontend::AppContext;
-use frontend::commands::{work_info_commands, work_management_commands};
+use frontend::commands::work_info_commands;
 use frontend::common::entities::WorkShape;
 use frontend::common::event::Event;
 use frontend::direct_access::UpdateWorkInfoDto;
@@ -285,8 +285,15 @@ impl BackupRestoreViewModel {
             Ok(skrib_format::SkribShape::ExplodedFolder)
         );
         let temp_target = temp_sibling_path(Path::new(&target), "restore-tmp");
-        match work_management_commands::save_as(
-            &self.app_ctx,
+        // What is written is put back as the project: a version kept of a copy
+        // brought in stops saying it is that copy. The intent goes with this one
+        // Save As, and ends with it.
+        match frontend::work_management::save_as_putting_back(
+            &self.app_ctx.db_context,
+            &self.app_ctx.event_hub,
+            &mut frontend::common::long_operation::lock_or_recover(
+                &self.app_ctx.long_operation_manager,
+            ),
             &SaveAsDto {
                 media_root: crate::media_paths::media_root_string(),
                 work_id: self.ids.work_id.get().unwrap_or_default(),

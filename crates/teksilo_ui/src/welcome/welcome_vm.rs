@@ -248,8 +248,47 @@ impl WelcomeViewModel {
                     &path,
                 );
                 let file = path.to_string_lossy().into_owned();
-                crate::shell::windows::open_or_focus_project(ectx, &file);
-                ectx.close_window();
+                // A file that holds a project already on the recents list is a
+                // copy of it: ask before it becomes a second project beside
+                // the first — see `copies::open_offer`.
+                let known = crate::models::RecentWorkListModel::known_paths();
+                let probed = file.clone();
+                ectx.spawn_local_with(
+                    async move {
+                        teksilo::prelude::spawn_blocking(move || {
+                            let project = skrib_format::canonical_project_path(&probed);
+                            if crate::backup::is_backup_path(&project) {
+                                return None;
+                            }
+                            crate::copies::open_offer::twin_of(&project, None, &known)
+                        })
+                        .await
+                        .unwrap_or(None)
+                    },
+                    move |twin, ectx| {
+                        let open = |file: String| {
+                            std::rc::Rc::new(move |c: &mut EventContext| {
+                                crate::shell::windows::open_or_focus_project(c, &file);
+                                c.close_window();
+                            })
+                        };
+                        let Some(twin) = twin else {
+                            open(file)(ectx);
+                            return;
+                        };
+                        crate::copies::open_offer::present(
+                            ectx,
+                            &file,
+                            &twin,
+                            crate::copies::open_offer::Doors {
+                                compare_here: None,
+                                open_mine: open(twin.path.clone()),
+                                open_copy: open(file.clone()),
+                            },
+                        );
+                    },
+                )
+                .detach();
             }
         });
     }

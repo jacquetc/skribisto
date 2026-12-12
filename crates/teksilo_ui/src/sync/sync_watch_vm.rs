@@ -411,6 +411,38 @@ struct Inner {
 }
 
 /// What an open project learns by looking at the disk. Cheap to clone.
+/// Why the other version a sync service kept could not be copied or moved.
+/// It is left where it is in every one of these cases.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SiblingError {
+    /// The platform gives the app no folder to keep it in.
+    NoFolder,
+    /// The copy made of it, at this path, does not hold it.
+    CopyDiffers(String),
+    /// No name was free beside it to take it out of the sync service's way.
+    NoFreeName,
+    /// It changed while it was being moved; it is at this path.
+    ChangedWhileMoving(String),
+    /// Copying or moving failed, for the reason the system gave.
+    Failed(String),
+}
+
+impl SiblingError {
+    /// What the writer is told.
+    pub fn said(&self) -> teksilo::i18n::LocalizedString {
+        use teksilo::prelude::tr;
+        match self {
+            SiblingError::NoFolder => tr!(sync_sibling_no_aside_folder()),
+            SiblingError::CopyDiffers(path) => tr!(sync_sibling_copy_differs(path = path.clone())),
+            SiblingError::NoFreeName => tr!(sync_sibling_no_free_name()),
+            SiblingError::ChangedWhileMoving(path) => {
+                tr!(sync_sibling_changed_while_moving(path = path.clone()))
+            }
+            SiblingError::Failed(error) => tr!(sync_sibling_failed(error = error.clone())),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct SyncWatchViewModel {
     inner: Rc<Inner>,
@@ -1054,7 +1086,7 @@ impl SyncWatchViewModel {
         &self,
         sibling: &Sibling,
         set_aside_dir: &Path,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<PathBuf, SiblingError> {
         if let Some(kept) = self
             .inner
             .opened_copies
@@ -1087,7 +1119,7 @@ impl SyncWatchViewModel {
         &self,
         sibling: &Sibling,
         set_aside_dir: &Path,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<PathBuf, SiblingError> {
         let digest_of = |path: &Path| {
             skrib_format::disk_state::probe(path)
                 .ok()
@@ -1105,28 +1137,28 @@ impl SyncWatchViewModel {
             None => self.set_sibling_aside(sibling, set_aside_dir)?,
         };
         if digest_of(&kept).as_deref() != Some(sibling.digest.as_str()) {
-            return Err(format!(
-                "{} does not hold what was copied into it",
-                kept.display()
-            ));
+            return Err(SiblingError::CopyDiffers(kept.display().to_string()));
         }
 
         let dir = sibling
             .path
             .parent()
-            .ok_or_else(|| format!("{} has no folder", sibling.path.display()))?;
+            .ok_or_else(|| SiblingError::Failed(sibling.path.display().to_string()))?;
         // Out of the sync service's way under a name of its own, beside it. Not
         // a temporary name: should the file turn out to be another version, and
         // its place be taken meanwhile, it stays under this one, and nothing
         // that sweeps temporary files may ever take it for one.
-        let parked = take_name_beside(&sibling.path, dir)
-            .ok_or_else(|| format!("{}: no free name beside it", sibling.path.display()))?;
+        let parked = take_name_beside(&sibling.path, dir).ok_or(SiblingError::NoFreeName)?;
         if let Err(e) = std::fs::rename(&sibling.path, &parked) {
             give_name_back(&parked);
-            return Err(format!("{}: {e}", sibling.path.display()));
+            return Err(SiblingError::Failed(format!(
+                "{}: {e}",
+                sibling.path.display()
+            )));
         }
         if digest_of(&parked).as_deref() == Some(sibling.digest.as_str()) {
-            std::fs::remove_file(&parked).map_err(|e| format!("{}: {e}", parked.display()))?;
+            std::fs::remove_file(&parked)
+                .map_err(|e| SiblingError::Failed(format!("{}: {e}", parked.display())))?;
         } else {
             // Another version arrived under that name: back it goes, unless yet
             // another has taken the place, in which case it stays beside it
@@ -1137,9 +1169,8 @@ impl SyncWatchViewModel {
                 } else {
                     parked
                 };
-            return Err(format!(
-                "{} changed while it was being moved; it was left in place",
-                left_at.display()
+            return Err(SiblingError::ChangedWhileMoving(
+                left_at.display().to_string(),
             ));
         }
         self.forget_sibling(sibling);
@@ -1160,13 +1191,14 @@ impl SyncWatchViewModel {
         &self,
         sibling: &Sibling,
         set_aside_dir: &Path,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<PathBuf, SiblingError> {
         let kept = disk_baseline::set_aside(&sibling.path, set_aside_dir, &sibling.digest)
-            .map_err(|e| format!("{e:#}"))?;
+            .map_err(|e| SiblingError::Failed(format!("{e:#}")))?;
         // It is a version of *the project*: filed under it, not under its own
         // decorated name, so the Backups list of the project shows it.
         if let Some(subject) = self.inner.subject.borrow().as_ref() {
-            disk_baseline::write_origin(&kept, &subject.path).map_err(|e| e.to_string())?;
+            disk_baseline::write_origin(&kept, &subject.path)
+                .map_err(|e| SiblingError::Failed(e.to_string()))?;
         }
         Ok(kept)
     }

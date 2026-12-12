@@ -94,9 +94,28 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
         let ids = deps.ids.clone();
         let registry = deps.registry.clone();
         let role = deps.role;
+        let copies = deps.copies.clone();
         ctx.register_action_global(Action::new("work.open").on_invoke(move |_i, c| {
-            open_work_flow(switch.clone(), ids.clone(), registry.clone(), role, c)
+            open_work_flow(
+                switch.clone(),
+                ids.clone(),
+                registry.clone(),
+                role,
+                copies.clone(),
+                c,
+            )
         }));
+    }
+    // Work ▸ Save a copy for another device… and Work ▸ Bring in a copy…
+    {
+        let copies = deps.copies.clone();
+        ctx.register_action_global(
+            Action::new("work.share_copy").on_invoke(move |_i, c| copies.share(c)),
+        );
+        let copies = deps.copies.clone();
+        ctx.register_action_global(
+            Action::new("work.bring_in_copy").on_invoke(move |_i, c| copies.bring_in(c)),
+        );
     }
     // Open an already-chosen path (payload in the intent) — the switcher popover's "Open
     // here" and the import toast's "Open now", both of which live outside `App` and pick the

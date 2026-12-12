@@ -295,6 +295,12 @@ mod imp {
         /// derived from. `WorkInfo` updates for a progress snapshot as well as for a
         /// move, so the cheap comparison comes first and the `Path::exists` sweep
         /// of `refresh` runs only when there is something new to show.
+        /// The paths of the projects on the recents list, newest first, read off
+        /// the list this process already holds open. Empty when there is none.
+        pub(crate) fn known_paths() -> Vec<String> {
+            shared_mru().map(|mru| raw_paths(&mru)).unwrap_or_default()
+        }
+
         fn refresh_if_changed(&self) {
             let Some(mru) = &self.inner.mru else {
                 return;
@@ -855,6 +861,11 @@ mod imp {
         /// No persisted recents file in the mock build — nothing to protect from
         /// the window-state prune (`main.rs`), so nothing to report.
         pub(crate) fn all_raw_paths() -> Vec<String> {
+            Vec::new()
+        }
+
+        /// No persisted recents in the mock build.
+        pub(crate) fn known_paths() -> Vec<String> {
             Vec::new()
         }
 

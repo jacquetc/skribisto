@@ -29,8 +29,8 @@ pub use disk_changed_banner::{DiskChangedBanner, FolderAnswer};
 pub use save_as_vm::SaveAsViewModel;
 pub(crate) use save_queue::{DeferredResume, resume_deferred};
 pub use save_state_vm::{
-    FolderDetail, Held, RescueOutcome, SaveAsked, SaveLanded, SaveStateViewModel, StopReason,
-    WorkHandle,
+    FolderDetail, Held, RescueOutcome, SaveAsked, SaveLanded, SaveStateViewModel, SetAsideError,
+    StopReason, WorkHandle,
 };
 pub use save_status::{SaveStatus, SpinnerGate, save_clickable, save_status};
 pub(crate) use timers::{AutosaveCountdown, IntervalCountdown, IntervalTick};

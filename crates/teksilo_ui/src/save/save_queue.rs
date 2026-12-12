@@ -178,6 +178,11 @@ impl SaveQueue {
     pub(crate) fn running_op(&self) -> Option<String> {
         self.running.as_ref().map(|r| r.op_id.clone())
     }
+
+    /// The edit sequence the `save_work` in flight covers, if one is.
+    pub(crate) fn running_covers(&self) -> Option<u64> {
+        self.running.as_ref().map(|r| r.covers)
+    }
 }
 
 /// What a landed save means for whatever was parked behind it.

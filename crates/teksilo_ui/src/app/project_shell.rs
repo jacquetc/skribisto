@@ -56,6 +56,9 @@ pub(super) struct ShellParts {
     pub single_work_info: crate::singles::SingleWorkInfo,
     pub restore_vm: crate::backup::BackupRestoreViewModel,
     pub save_as_vm: crate::save::SaveAsViewModel,
+    /// This window's comparing and bringing together of two versions, for the
+    /// notices that offer it.
+    pub copies: crate::copies::CopiesViewModel,
     /// What every extension slot in this window is handed — built **once** in
     /// `App::build` and shared with `commands_ext`, not rebuilt here.
     ///
@@ -110,6 +113,7 @@ impl App {
             single_work_info,
             restore_vm,
             save_as_vm,
+            copies,
             seam,
         } = parts;
 
@@ -851,6 +855,15 @@ impl App {
         // And, under it, the one shown while saving is stopped because the project
         // changed on disk (zero height otherwise). Every window on the Work shows
         // it: the state is the Work's.
+        let bring_together = crate::copies::bring_together_action(
+            copies.clone(),
+            Rc::new({
+                let editors = editors.clone();
+                move || {
+                    let _ = editors.request_save();
+                }
+            }),
+        );
         let disk_changed_banner = crate::save::DiskChangedBanner::new(
             session.save_state.clone(),
             Rc::new({
@@ -875,6 +888,7 @@ impl App {
                     reopen.ask_with(c, answer)
                 }
             }),
+            bring_together.clone(),
             save_as_vm.clone(),
             single_work.clone(),
             ids.work_id.clone(),
@@ -883,8 +897,11 @@ impl App {
 
         // And what was found beside the project: open on another computer,
         // another version kept by a sync service (zero height otherwise).
-        let sync_notices =
-            crate::sync::SyncNoticesBanner::new(session.sync_watch.clone(), ids.work_id.clone());
+        let sync_notices = crate::sync::SyncNoticesBanner::new(
+            session.sync_watch.clone(),
+            ids.work_id.clone(),
+            bring_together,
+        );
 
         // Distraction-free mode collapses **nothing** here any more. The whole
         // shell — this tree and the title bar above it — is parked dormant by a

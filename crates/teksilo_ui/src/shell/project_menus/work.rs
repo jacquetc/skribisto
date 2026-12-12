@@ -6,7 +6,7 @@
 //! Grouping and separators follow the usual desktop document-app File menu:
 //!
 //!   1. Open / create          New, Open, New Window
-//!   2. Persist / ship out     Save, Save As, Import from…, Export
+//!   2. Persist / ship out     Save, Save As, a copy out and back, Import from…, Export
 //!   3. Archive                Back up now, Backups…
 //!   4. Leave this work        Close Work, Welcome…
 //!   5. App preferences        Settings
@@ -148,6 +148,19 @@ pub(super) fn menu(m: MenuItems, parts: &ProjectMenuParts) -> MenuItems {
         MenuEntry::new(tr!(menu_save_as_folder()))
             .visible(show_save_folder)
             .intent("work.save_as_folder"),
+    )
+    // A copy of the project to carry to another device, and one brought back:
+    // compared with this project before anything is replaced. Neither is
+    // offered over a backup, which is not a project to exchange.
+    .item(
+        MenuEntry::new(tr!(menu_share_copy()))
+            .visible(show_backup_now.clone())
+            .intent("work.share_copy"),
+    )
+    .item(
+        MenuEntry::new(tr!(menu_bring_in_copy()))
+            .visible(show_backup_now.clone())
+            .intent("work.bring_in_copy"),
     )
     // Import from… sits immediately before Export. Plume starts a new
     // work; Documents land *in* the open project — both move content

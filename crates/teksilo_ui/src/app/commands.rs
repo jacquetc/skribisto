@@ -162,6 +162,9 @@ pub(super) struct CommandDeps {
     pub name_picker: crate::story_bible::name_picker::NamePickerViewModel,
     /// This window's Save As view-model, for the named `work.save_as_folder` command.
     pub save_as: crate::save::SaveAsViewModel,
+    /// This window's copies view-model: the copy for another device, and
+    /// bringing one in.
+    pub copies: crate::copies::CopiesViewModel,
     /// Derived: the work has edits not on disk.
     pub unsaved: Signal<bool>,
     /// A backup file is open here — Save is off.

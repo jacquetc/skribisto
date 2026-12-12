@@ -140,6 +140,7 @@ pub mod book_cover;
 pub mod cli;
 pub mod commands_ext;
 pub mod comments;
+pub mod copies;
 pub mod corkboard;
 pub mod crash_report;
 pub mod date_convert;

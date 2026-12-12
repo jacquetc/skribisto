@@ -1,0 +1,1550 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Cyril Jacquet
+
+//! A copy of the project for another device, and bringing one back:
+//! *Work ▸ Save a copy for another device…* and *Work ▸ Bring in a copy…*.
+//!
+//! A writer carries their project to another computer as a file, works there,
+//! and brings the file back. What this module adds to copying a file by hand is
+//! the question asked before anything is opened or replaced: how do the two
+//! stand? The answer comes from the record each file keeps of the states it
+//! went through (`skrib_format::lineage`), never from two dates.
+//!
+//! [`CopiesViewModel`] is one per window, bound to that window's project. It
+//! drives the three long operations of `copy_management` and words what they
+//! answer:
+//!
+//! - **the copy** is written from the window as it is, text still in an editor
+//!   included, and the project stays where it is;
+//! - **the comparison** is of two files, so it is asked only when nothing here
+//!   is unsaved, and its answer is a message box whose buttons depend on the
+//!   relation ([`answer`]);
+//! - **the replacement** is offered for one relation only, the copy being a
+//!   later state of the project. The file replaced is first kept with the
+//!   versions set aside, and the window then reopens the project from disk.
+//!
+//! - **bringing two together** is offered when both changed, or when nothing
+//!   on record says which is newer. The two files are read into a plan the
+//!   writer reviews (`merge`, `merge_view`): what merged by itself, what is
+//!   taken from the copy, and one question wherever both changed the same
+//!   thing. Nothing is written before they agree; both files are then kept
+//!   with the versions set aside, the project's file is replaced by the merged
+//!   one, and the window reopens it (`merge_flow`).
+//!
+//! A project kept as a folder is replaced, or merged into, as a whole: the
+//! folder in place is swapped for the new one and kept with the versions set
+//! aside. One that is not whole on this computer is refused when the files are
+//! read, with the reason.
+//!
+//! The notices about another version (the project changed on disk, a sync
+//! service kept a second version beside it) start the same comparison through
+//! [`CopiesViewModel::bring_together_once_saved`]: everything that would refuse
+//! it is asked before anything is done, and the two files are compared only
+//! once this window's state is in the project's file.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
+
+use teksilo::prelude::*;
+use teksilo::widgets::message_box::EventContextMessageBoxExt;
+use teksilo::widgets::{MessageBox, MessageBoxButton, MessageBoxButtons, StandardButton, Toast};
+
+use frontend::AppContext;
+use frontend::commands::copy_management_commands as commands;
+use frontend::common::event::Event;
+use frontend::copy_management::{
+    COPY_NOT_SAVED_TAG, COPY_NOT_WRITTEN_TAG, COPY_ONTO_FOLDER_TAG, COPY_ONTO_PROJECT_TAG,
+    COPY_SOURCE_NOT_SAVED_TAG, COPY_TARGET_CHANGED_TAG, CompareCopiesDto, CopyComparisonDto,
+    CopyMergeOutcome, CopyRelation, ReplaceWithCopyDto, ReplaceWithCopyOutcome, WriteSharedCopyDto,
+};
+
+use crate::app::WindowRole;
+use crate::app_ids::AppIds;
+use crate::project::ProjectSwitchViewModel;
+use crate::save::{SaveAsViewModel, SaveStateViewModel};
+use crate::sessions::WorkRegistry;
+use crate::shared::long_op::{TrackedOp, event_id, parse_payload};
+use crate::shared::progress_toast::ProgressToast;
+use crate::toast_scope::ToastWorkExt;
+
+pub(crate) mod merge;
+mod merge_flow;
+mod merge_view;
+pub mod open_offer;
+
+/// Dedup id (Work-scoped) of the toast that follows one of these operations.
+const COPIES_TOAST_ID: &str = "copies.work";
+
+/// What a running operation needs when it ends, pinned when it started.
+enum Pending {
+    Share {
+        tracked: TrackedOp,
+    },
+    Compare {
+        tracked: TrackedOp,
+        mine: String,
+        other: String,
+        /// The "Comparing…" notice, taken away when the answer is shown.
+        shown: ProgressToast,
+    },
+    Replace {
+        tracked: TrackedOp,
+        target: String,
+        aside: std::path::PathBuf,
+    },
+    /// Reading what bringing the two together would do.
+    Analyze {
+        tracked: TrackedOp,
+        mine: String,
+        other: String,
+        /// The "Reading…" notice, taken away when the review opens.
+        shown: ProgressToast,
+    },
+    /// Reading one text of a review, for the writer who opened it.
+    Texts {
+        tracked: TrackedOp,
+        session: merge_flow::ReviewSession,
+        row_key: String,
+        /// The answer the result was asked for.
+        choice: Option<merge::Answer>,
+    },
+    /// Bringing the two together, with the answers of `session`.
+    Merge {
+        tracked: TrackedOp,
+        target: String,
+        other: String,
+        aside: std::path::PathBuf,
+        session: merge_flow::ReviewSession,
+    },
+}
+
+impl Pending {
+    fn tracked(&self) -> &TrackedOp {
+        match self {
+            Pending::Share { tracked }
+            | Pending::Compare { tracked, .. }
+            | Pending::Replace { tracked, .. }
+            | Pending::Analyze { tracked, .. }
+            | Pending::Texts { tracked, .. }
+            | Pending::Merge { tracked, .. } => tracked,
+        }
+    }
+}
+
+/// What stands between "Replace my project" and the replacement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReplaceStep {
+    Go,
+    /// The Work is open in other windows: reopening one of several would leave
+    /// the rest on a Work that is gone.
+    OtherWindows,
+    /// A save of the project is running: it may yet replace the file compared.
+    SaveRunning,
+    /// The editors could not hand over their text.
+    FlushFailed,
+    /// Something here is not in the file that was compared.
+    Unsaved,
+}
+
+/// Decide the step. Pure, so the order of the checks is a unit test: other
+/// windows first (nothing is flushed for an answer that cannot be taken), then
+/// a running save, then the flush, then whether anything is unsaved.
+pub(crate) fn replace_step(
+    may_switch_in_place: bool,
+    saving: bool,
+    flushed: bool,
+    unsaved: bool,
+) -> ReplaceStep {
+    if !may_switch_in_place {
+        ReplaceStep::OtherWindows
+    } else if saving {
+        ReplaceStep::SaveRunning
+    } else if !flushed {
+        ReplaceStep::FlushFailed
+    } else if unsaved {
+        ReplaceStep::Unsaved
+    } else {
+        ReplaceStep::Go
+    }
+}
+
+/// What the writer can choose in answer to a comparison.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Choice {
+    /// Put the copy in place of the project.
+    Replace,
+    /// Bring the copy and the project together, after a review.
+    Merge,
+    /// Open the copy in a window of its own, as the file it is.
+    OpenCopy,
+    /// Nothing.
+    Close,
+}
+
+/// Which message a comparison is answered with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Wording {
+    Identical,
+    OtherNewer,
+    MineNewer,
+    BothChanged,
+    NoCommonState,
+    Different,
+    Unreadable,
+    NeedsNewerVersion,
+}
+
+/// What a comparison is answered with, and what is offered. Pure.
+///
+/// Replacing is offered for one relation only: the copy holds everything the
+/// project does. In every other case replacing would lose something, or bring
+/// nothing, so it is not on offer at all.
+///
+/// Bringing the two together is offered when both changed, and when nothing on
+/// record says how they stand. A project kept as a folder is offered the same:
+/// it is replaced as a whole, and one that is not whole on this computer is
+/// refused when the files are read, with the reason.
+pub(crate) fn answer(relation: &CopyRelation) -> (Wording, Vec<Choice>) {
+    match relation {
+        CopyRelation::Identical => (Wording::Identical, vec![Choice::Close]),
+        CopyRelation::OtherIsNewer => (
+            Wording::OtherNewer,
+            vec![Choice::Replace, Choice::OpenCopy, Choice::Close],
+        ),
+        CopyRelation::MineIsNewer => (Wording::MineNewer, vec![Choice::OpenCopy, Choice::Close]),
+        CopyRelation::BothChanged => (
+            Wording::BothChanged,
+            vec![Choice::Merge, Choice::OpenCopy, Choice::Close],
+        ),
+        CopyRelation::NoCommonState => (
+            Wording::NoCommonState,
+            vec![Choice::Merge, Choice::OpenCopy, Choice::Close],
+        ),
+        CopyRelation::DifferentProject => {
+            (Wording::Different, vec![Choice::OpenCopy, Choice::Close])
+        }
+        CopyRelation::OtherUnreadable => (Wording::Unreadable, vec![Choice::Close]),
+        CopyRelation::OtherNeedsNewerVersion => (Wording::NeedsNewerVersion, vec![Choice::Close]),
+    }
+}
+
+/// A file's name, as the writer knows it.
+fn file_name(path: &str) -> String {
+    let p = Path::new(path);
+    // A project kept as a folder is named by its folder.
+    let named = if p.file_name().and_then(|n| n.to_str()) == Some("project.skrib") {
+        p.parent().unwrap_or(p)
+    } else {
+        p
+    };
+    named
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string())
+}
+
+/// A moment a file gave, in the writer's own time; a dash when it gave none.
+fn moment(rfc3339: &str) -> String {
+    crate::shared::stamps::iso_stamp_from_rfc3339(rfc3339).unwrap_or_else(|| "–".to_string())
+}
+
+/// The path that follows `tag` in `error`, when `error` is that refusal: the tag opening
+/// the text, then the path as a JSON string (`frontend::common::refusal_tags`).
+fn tagged(error: &str, tag: &str) -> Option<String> {
+    frontend::common::refusal_tags::path_after(error, tag)
+}
+
+/// Whether `error` is the refusal told by `tag`, followed by a path or by nothing.
+fn says(error: &str, tag: &str) -> bool {
+    frontend::common::refusal_tags::opens(error, tag)
+}
+
+/// What is said when the window asked for something that cannot be acted on as it was
+/// asked (no place given, answers that do not pair up, an answer that is not one): the
+/// writer did nothing wrong, and no tag is shown to them.
+pub(crate) fn request_refused(error: &str) -> Option<LocalizedString> {
+    use frontend::copy_management::copies::{
+        NO_PLACE_TAG, NOT_AN_ANSWER_TAG, UNPAIRED_ANSWERS_TAG,
+    };
+    [NO_PLACE_TAG, UNPAIRED_ANSWERS_TAG, NOT_AN_ANSWER_TAG]
+        .iter()
+        .any(|tag| says(error, tag))
+        .then(|| tr!(copies_request_refused()))
+}
+
+/// What is said when an operation of the copies failed in a way a writer can act
+/// on, said by its tag (`frontend::copy_management::copies`): the project's own
+/// file does not read, its version could not be kept before anything was
+/// replaced, the new project could not be written with nothing changed, or it
+/// was cancelled after an earlier interrupted replacement had been put right.
+pub(crate) fn failure_said(error: &str) -> Option<LocalizedString> {
+    use frontend::copy_management::copies::{
+        CANCELLED_AFTER_RECOVERY_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SET_ASIDE_FAILED_TAG,
+    };
+    if let Some(path) = tagged(
+        error,
+        frontend::copy_management::copies::CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+    ) {
+        return Some(tr!(copies_cancelled_after_recovery_kept_at(path = path)));
+    }
+    if let Some(path) = tagged(error, CANCELLED_AFTER_RECOVERY_TAG) {
+        return Some(tr!(copies_cancelled_after_recovery(path = path)));
+    }
+    if let Some(path) = tagged(error, PROJECT_UNREADABLE_TAG) {
+        return Some(tr!(copies_project_unreadable(path = path)));
+    }
+    if let Some(path) = tagged(error, SET_ASIDE_FAILED_TAG) {
+        return Some(tr!(copies_set_aside_failed(path = path)));
+    }
+    if let Some(path) = tagged(error, NOT_WRITTEN_TAG) {
+        return Some(tr!(copies_not_written(path = path)));
+    }
+    None
+}
+
+/// What is said when a replacement ended with nothing replaced. `kept` is where
+/// the file that was the project is kept, when the project's file was replaced
+/// by somebody else meanwhile and that copy is the only one left of it: the
+/// writer has to be told where it is.
+fn not_replaced(kept: &str) -> LocalizedString {
+    if kept.is_empty() {
+        tr!(copies_replace_moved())
+    } else {
+        tr!(copies_replace_moved_kept(path = kept.to_string()))
+    }
+}
+
+/// What is said when a replacement failed: with the place of the file that was
+/// the project, when the error names one
+/// (`frontend::copy_management::copies::KEPT_AT_TAG`).
+fn replace_failed(error: &str) -> LocalizedString {
+    match tagged(error, frontend::copy_management::copies::KEPT_AT_TAG) {
+        Some(kept) if !kept.is_empty() => tr!(copies_replace_failed_kept(path = kept)),
+        _ => folder_refusal(error)
+            .or_else(|| failure_said(error))
+            .or_else(|| request_refused(error))
+            .unwrap_or_else(|| tr!(copies_replace_failed(error = error.to_string()))),
+    }
+}
+
+/// What is said when a project kept as a folder could not be replaced as a
+/// whole, and nothing was done: another replacement of it was under way, an
+/// earlier one was interrupted and cannot be put right without guessing, the
+/// folder cannot be replaced where it is, or the copy lies inside it; or the project
+/// is not on this computer yet. The error names each by a tag
+/// (`frontend::copy_management::copies`).
+pub(crate) fn folder_refusal(error: &str) -> Option<LocalizedString> {
+    use frontend::copy_management::copies::{
+        BUSY_TAG, CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG,
+        NOT_ON_THIS_COMPUTER_TAG,
+    };
+    if let Some(path) = tagged(error, NOT_ON_THIS_COMPUTER_TAG) {
+        return Some(tr!(copies_folder_not_here(path = path)));
+    }
+    if let Some(path) = tagged(error, BUSY_TAG) {
+        return Some(tr!(copies_folder_busy(path = path)));
+    }
+    if let Some(path) = tagged(error, IN_DOUBT_TAG) {
+        return Some(tr!(copies_folder_in_doubt(path = path)));
+    }
+    if let Some(path) = tagged(error, CANNOT_SWAP_TAG) {
+        return Some(tr!(copies_folder_cannot_swap(path = path)));
+    }
+    if let Some(path) = tagged(error, INSIDE_TAG) {
+        return Some(tr!(copies_folder_copy_inside(path = path)));
+    }
+    if let Some(path) = tagged(error, KEEP_FAILED_TAG) {
+        return Some(tr!(copies_folder_keep_failed(path = path)));
+    }
+    None
+}
+
+/// How many saves a comparison asked for by a notice waits through while the
+/// writer keeps typing during them, before they are told to save first.
+const FOLLOW_UP_SAVES: u32 = 3;
+
+/// A comparison waiting for the save that puts this window's state in the
+/// project's file ([`CopiesViewModel::bring_together_once_saved`]).
+#[derive(Clone)]
+pub(crate) struct Waiting {
+    /// The file to compare with the project.
+    pub(crate) other: String,
+    /// The project's file, and the Work, the request was made for.
+    pub(crate) mine: String,
+    pub(crate) work: Option<u64>,
+    /// Flush the editors and ask for a save, for what is typed while waiting.
+    request_save: Rc<dyn Fn()>,
+    /// How many saves were asked for since, for what was typed meanwhile.
+    rounds: u32,
+}
+
+/// What stands between a notice's "bring the two together" and fetching the
+/// other version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BringStep {
+    Go,
+    /// The editors could not hand over their text.
+    FlushFailed,
+    /// Save As is running: the window is about to follow another file.
+    SaveAsRunning,
+    /// Saving is stopped, and the request is not its answer.
+    Stopped,
+}
+
+/// Decide the step. Pure, so the order of the checks is a unit test. Every
+/// one of them is asked before anything is done.
+pub(crate) fn bring_step(flushed: bool, save_as_running: bool, stopped: bool) -> BringStep {
+    if !flushed {
+        BringStep::FlushFailed
+    } else if save_as_running {
+        BringStep::SaveAsRunning
+    } else if stopped {
+        BringStep::Stopped
+    } else {
+        BringStep::Go
+    }
+}
+
+/// What a notice's "bring the two together" calls: `answers_stop`, and
+/// `fetch`, as [`CopiesViewModel::bring_together_once_saved`] takes them.
+pub type BringTogether =
+    Rc<dyn Fn(&mut EventContext, bool, &dyn Fn(&mut EventContext) -> Option<String>)>;
+
+/// The action of the notices' "bring the two together" in a window: this
+/// window's `copies`, saving with `request_save` (the editors' flush and
+/// save, `EditorsViewModel::request_save`).
+pub(crate) fn bring_together_action(
+    copies: CopiesViewModel,
+    request_save: Rc<dyn Fn()>,
+) -> BringTogether {
+    Rc::new(move |c: &mut EventContext, answers_stop: bool, fetch| {
+        copies.bring_together_once_saved(c, answers_stop, fetch, request_save.clone())
+    })
+}
+
+#[derive(Clone)]
+pub struct CopiesViewModel {
+    app_ctx: Rc<AppContext>,
+    ids: AppIds,
+    /// Hands the text still in the editors to the store; `false` when some of
+    /// it could not be. The operations here read the store and the disk.
+    flush: Rc<dyn Fn() -> bool>,
+    /// Where a replaced project's file is kept: the app's folder of versions
+    /// set aside. `None` when the platform offers no data directory.
+    aside_dir: Option<std::path::PathBuf>,
+    save_state: SaveStateViewModel,
+    save_as: SaveAsViewModel,
+    switch: ProjectSwitchViewModel,
+    registry: WorkRegistry,
+    role: WindowRole,
+    /// In-flight operations by long-operation id.
+    pending: Rc<RefCell<HashMap<String, Pending>>>,
+    /// The file a comparison waits to be made with, while the save that puts
+    /// this window's state in the project's file is running
+    /// ([`Self::compare_once_saved`]).
+    waiting: Rc<RefCell<Option<Waiting>>>,
+}
+
+impl CopiesViewModel {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        app_ctx: Rc<AppContext>,
+        ids: AppIds,
+        flush: Rc<dyn Fn() -> bool>,
+        save_state: SaveStateViewModel,
+        save_as: SaveAsViewModel,
+        switch: ProjectSwitchViewModel,
+        registry: WorkRegistry,
+        role: WindowRole,
+    ) -> Self {
+        Self {
+            app_ctx,
+            ids,
+            flush,
+            aside_dir: crate::backup_paths::set_aside_dir(),
+            save_state,
+            save_as,
+            switch,
+            registry,
+            role,
+            pending: Rc::new(RefCell::new(HashMap::new())),
+            waiting: Rc::new(RefCell::new(None)),
+        }
+    }
+
+    /// Route the long operations' endings to this window's view-model.
+    pub(crate) fn wire(&self, ctx: &mut BuildContext) {
+        use frontend::common::event::{LongOperationEvent, Origin};
+        let vm = self.clone();
+        ctx.subscribe_event_with_ctx(
+            Origin::LongOperation(LongOperationEvent::Completed),
+            move |e: &Event, c| vm.on_long_op_completed(c, e),
+        );
+        let vm = self.clone();
+        ctx.subscribe_event_with_ctx(
+            Origin::LongOperation(LongOperationEvent::Failed),
+            move |e: &Event, c| vm.on_long_op_failed(c, e),
+        );
+    }
+
+    /// Where this window's project is kept, when it has a place on disk.
+    pub(crate) fn project_path(&self) -> Option<String> {
+        crate::current_project_path(&self.app_ctx, &self.ids)
+    }
+
+    /// The notice that an operation has started.
+    fn info(
+        &self,
+        ctx: &mut EventContext,
+        tracked: &TrackedOp,
+        text: LocalizedString,
+    ) -> ProgressToast {
+        let shown = ProgressToast::default();
+        shown.show(
+            ctx,
+            Toast::info(text)
+                .scoped_op_id(COPIES_TOAST_ID, tracked.work_id(), tracked.op_id())
+                .target_work(tracked.work_id()),
+        );
+        shown
+    }
+
+    /// A toast about something that did not start: scoped to the window's Work.
+    fn refuse(&self, ctx: &mut EventContext, toast: Toast) {
+        let work = self.ids.work_id.get();
+        ctx.show_toast(toast.scoped_id(COPIES_TOAST_ID, work).target_work(work));
+    }
+
+    // ── Save a copy for another device ──────────────────────────────────────
+
+    /// Ask where the copy goes, then write it.
+    pub fn share(&self, ctx: &mut EventContext) {
+        // A project never saved has no file a copy could be a copy of: said
+        // before a place is asked for, not after.
+        let Some(mine) = self.project_path() else {
+            self.refuse(ctx, Toast::warning(tr!(copies_share_not_saved())));
+            return;
+        };
+        // Not offered over a backup or a kept copy (the menu hides it): the
+        // operation saves the project first, and such a window never saves.
+        if crate::backup::is_backup_path(&mine) {
+            return;
+        }
+        let stem = crate::project_stem(&self.app_ctx, &self.ids);
+        let req = crate::models::dialog_start_in(
+            ctx,
+            crate::models::FolderPurpose::SaveAs,
+            FileDialogRequest::save_file()
+                .title(tr!(dialog_share_copy_title()).resolve_now())
+                .default_file_name(format!(
+                    "{}.skrib",
+                    tr!(copies_share_default_name(name = stem)).resolve_now()
+                ))
+                .add_filter(tr!(dialog_filter_skrib()).resolve_now(), &["skrib"]),
+        );
+        let vm = self.clone();
+        let _ = ctx.save_file(req, move |res, ectx| {
+            if let FileDialogResult::Saved(Some(path)) = res {
+                crate::models::remember_dialog_file(
+                    ectx,
+                    crate::models::FolderPurpose::SaveAs,
+                    &path,
+                );
+                vm.begin_share(ectx, path.to_string_lossy().into_owned());
+            }
+        });
+    }
+
+    /// Write a copy of the window's project at `target`.
+    ///
+    /// The editors are flushed first: the operation reads the store, and a copy
+    /// without the text still in an editor is not the project the writer sees.
+    /// The operation then saves what it read into the project's own file, writes
+    /// the copy of that state, and marks the state as copied out. The writer may
+    /// go on typing meanwhile, and a save may land between these steps: the
+    /// operation's saves never write over a save that came in between (they go
+    /// ahead only over what this session last left there), and a mark that could
+    /// not be put down then is put down by the project's next save.
+    fn begin_share(&self, ctx: &mut EventContext, target: String) {
+        use crate::shared::import_destination::{TARGET_IMPORTING, refuse_if_importing};
+        if refuse_if_importing(ctx, &target, &TARGET_IMPORTING) {
+            return;
+        }
+        if !(self.flush)() {
+            self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+            return;
+        }
+        // The one file the copy may replace: the one that was there when the
+        // writer picked the place and agreed.
+        let replace = match skrib_format::disk_state::probe(Path::new(&target)) {
+            Ok(skrib_format::disk_state::DiskState::File { digest, .. }) => digest,
+            _ => String::new(),
+        };
+        // What the writer called the copy: the name they gave its file.
+        let label = Path::new(&target)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let started = commands::write_shared_copy(
+            &self.app_ctx,
+            &WriteSharedCopyDto {
+                work_id: self.ids.work_id.get().unwrap_or_default(),
+                file_name: target.clone(),
+                replace,
+                media_root: crate::media_paths::media_root_string(),
+                label,
+            },
+        );
+        match started {
+            Ok(op_id) => {
+                let tracked = TrackedOp::start(&self.ids, op_id.clone());
+                let _ = self.info(ctx, &tracked, tr!(copies_share_writing(target = target)));
+                self.pending
+                    .borrow_mut()
+                    .insert(op_id, Pending::Share { tracked });
+            }
+            Err(e) => self.refuse(ctx, Toast::error(tr!(save_error(error = e.to_string())))),
+        }
+    }
+
+    // ── Bring in a copy ─────────────────────────────────────────────────────
+
+    /// Ask which file, then compare it with the window's project.
+    pub fn bring_in(&self, ctx: &mut EventContext) {
+        let req = crate::models::dialog_start_in(
+            ctx,
+            crate::models::FolderPurpose::OpenProject,
+            FileDialogRequest::pick_file()
+                .title(tr!(dialog_bring_in_copy_title()).resolve_now())
+                .add_filter(tr!(dialog_filter_skrib()).resolve_now(), &["skrib"]),
+        );
+        let vm = self.clone();
+        let _ = ctx.pick_file(req, move |res, ectx| {
+            if let FileDialogResult::File(Some(path)) = res {
+                crate::models::remember_dialog_file(
+                    ectx,
+                    crate::models::FolderPurpose::OpenProject,
+                    &path,
+                );
+                // A dialog picks files, so a project kept as a folder arrives as
+                // its `project.skrib`.
+                let other = skrib_format::canonical_project_path(&path.to_string_lossy());
+                vm.compare_with(ectx, other);
+            }
+        });
+    }
+
+    /// Compare the file at `other` with the window's project, and answer.
+    ///
+    /// Two files are compared, so everything here has to be in the project's
+    /// file first: with anything unsaved the answer would be about a state the
+    /// writer has already left.
+    pub fn compare_with(&self, ctx: &mut EventContext, other: String) {
+        let Some(mine) = self.project_path() else {
+            return;
+        };
+        if frontend::copy_management::copies::same_place(Path::new(&mine), Path::new(&other)) {
+            self.refuse(ctx, Toast::warning(tr!(copies_same_file())));
+            return;
+        }
+        if !(self.flush)() {
+            self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+            return;
+        }
+        if self.save_state.saving().get()
+            || self.save_as.is_running()
+            || self.save_state.is_unsaved()
+        {
+            self.refuse(ctx, Toast::warning(tr!(copies_save_first())));
+            return;
+        }
+        let started = commands::compare_copies(
+            &self.app_ctx,
+            &CompareCopiesDto {
+                mine_path: mine.clone(),
+                other_path: other.clone(),
+            },
+        );
+        match started {
+            Ok(op_id) => {
+                let tracked = TrackedOp::start(&self.ids, op_id.clone());
+                let shown = self.info(
+                    ctx,
+                    &tracked,
+                    tr!(copies_comparing(name = file_name(&other))),
+                );
+                self.pending.borrow_mut().insert(
+                    op_id,
+                    Pending::Compare {
+                        tracked,
+                        mine,
+                        other,
+                        shown,
+                    },
+                );
+            }
+            Err(e) => self.refuse(
+                ctx,
+                Toast::error(tr!(copies_compare_failed(error = e.to_string()))),
+            ),
+        }
+    }
+
+    /// [`Self::compare_with`], for a notice that offers to bring another
+    /// version together with this project while the window may hold something
+    /// its file does not: the window's state is saved into the project first,
+    /// and the comparison is made when that save has landed.
+    ///
+    /// `request_save` flushes the editors and asks for a save
+    /// (`EditorsViewModel::request_save`). Nothing typed here is dropped on any
+    /// path: the comparison reads two files, and it is not made unless the
+    /// project's file holds everything this window does. When the save is
+    /// stopped or fails, the request is forgotten and what stopped the save
+    /// says so in its own words (the banner, with this window's state in a
+    /// rescue copy, or the failure's notice).
+    pub fn compare_once_saved(
+        &self,
+        ctx: &mut EventContext,
+        other: String,
+        request_save: Rc<dyn Fn()>,
+    ) {
+        self.bring_together_once_saved(ctx, false, &|_| Some(other.clone()), request_save);
+    }
+
+    /// [`Self::compare_once_saved`], with the other version not yet where it
+    /// can be read: `fetch` puts it there and says where, or says itself why
+    /// it could not and answers `None`.
+    ///
+    /// Everything that would refuse the comparison is asked **before** `fetch`
+    /// runs: fetching does something (a copy of the other version is made, or,
+    /// from the notice about a version found on disk, this session's version
+    /// is kept over it), and a refusal after it would say nothing was done when
+    /// something was.
+    ///
+    /// `answers_stop`: fetching is the answer to a stopped save (the notice
+    /// about the version found on disk keeps this session's version and asks
+    /// for the save itself). Otherwise a stopped save with no answer on its way
+    /// refuses the comparison, since the save it needs would be stopped too.
+    pub fn bring_together_once_saved(
+        &self,
+        ctx: &mut EventContext,
+        answers_stop: bool,
+        fetch: &dyn Fn(&mut EventContext) -> Option<String>,
+        request_save: Rc<dyn Fn()>,
+    ) {
+        let Some(mine) = self.project_path() else {
+            return;
+        };
+        let refusal = bring_step(
+            (self.flush)(),
+            self.save_as.is_running(),
+            !answers_stop && !self.save_state.saving().get() && self.save_state.is_held(),
+        );
+        match refusal {
+            BringStep::FlushFailed => {
+                self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+                return;
+            }
+            BringStep::SaveAsRunning => {
+                self.refuse(ctx, Toast::warning(tr!(copies_save_first())));
+                return;
+            }
+            BringStep::Stopped => {
+                // Saving is stopped and no answer to it is on its way: a save
+                // asked for here would be stopped the same way.
+                self.refuse(ctx, Toast::warning(tr!(copies_answer_disk_first())));
+                return;
+            }
+            BringStep::Go => {}
+        }
+        let Some(other) = fetch(ctx) else {
+            return;
+        };
+        if frontend::copy_management::copies::same_place(Path::new(&mine), Path::new(&other)) {
+            self.refuse(ctx, Toast::warning(tr!(copies_same_file())));
+            return;
+        }
+        let saving = self.save_state.saving().get();
+        if !saving && !self.save_state.is_held() && !self.save_state.is_unsaved() {
+            self.compare_with(ctx, other);
+            return;
+        }
+        if !saving && !self.save_state.is_held() {
+            request_save();
+        } else if saving && self.save_state.typed_since_running_save() {
+            // The save running does not hold what was typed since it started,
+            // and nothing would save it before the comparison: a save after it
+            // is asked for now, and the comparison waits for that one.
+            request_save();
+        }
+        if !self.save_state.saving().get() {
+            // No save started. Whoever starts saves has said why; from the
+            // notice about the version found on disk, that version is already
+            // kept, which is said here, with where.
+            if answers_stop {
+                self.refuse(
+                    ctx,
+                    Toast::warning(tr!(copies_kept_not_saved(path = other))),
+                );
+            }
+            return;
+        }
+        *self.waiting.borrow_mut() = Some(Waiting {
+            other,
+            mine,
+            work: self.ids.work_id.get(),
+            request_save,
+            rounds: 0,
+        });
+    }
+
+    /// A save ended while a comparison waited on it: compare if the project's
+    /// file now holds everything this window does, keep waiting while a
+    /// follow-up save runs, and forget the request otherwise.
+    ///
+    /// Forgotten, too, when the window no longer shows the project the request
+    /// was made for (another one was opened in it, or it was closed): the
+    /// other version is never compared with a project it was not brought to.
+    fn resume_waiting(&self, ctx: &mut EventContext, event: &Event) {
+        if self.waiting.borrow().is_none() {
+            return;
+        }
+        let flush = self.flush.clone();
+        // Idempotent per save: every window asks this of the same completion.
+        let Some(landed) = self.save_state.on_save_completed(event, move || flush()) else {
+            return;
+        };
+        // A save that follows this one carries what is waited for: an answer
+        // given to the banner while a save was running, or what was typed
+        // during the save.
+        if !landed.follow_up_failed && self.save_state.saving().get() {
+            return;
+        }
+        let Some(mut waiting) = self.waiting.borrow_mut().take() else {
+            return;
+        };
+        if landed.stopped.is_some() || landed.follow_up_failed {
+            return;
+        }
+        if self.project_path().as_deref() != Some(waiting.mine.as_str())
+            || self.ids.work_id.get() != waiting.work
+        {
+            return;
+        }
+        // Typed after the last save was asked for, with nothing to save it:
+        // one more save, a few times over, before the writer is told to save.
+        if self.save_state.is_unsaved() && waiting.rounds < FOLLOW_UP_SAVES {
+            (waiting.request_save)();
+            if self.save_state.saving().get() {
+                waiting.rounds += 1;
+                *self.waiting.borrow_mut() = Some(waiting);
+                return;
+            }
+        }
+        // Anything typed since and not saved is refused there, in words.
+        self.compare_with(ctx, waiting.other);
+    }
+
+    /// The answer to a comparison, as a message box.
+    fn present_answer(
+        &self,
+        ctx: &mut EventContext,
+        seen: CopyComparisonDto,
+        mine: String,
+        other: String,
+    ) {
+        let (wording, choices) = answer(&seen.relation);
+        let name = file_name(&other);
+        let (title, text, informative) = match wording {
+            Wording::Identical => (
+                tr!(copies_identical_title()),
+                tr!(copies_identical_text(name = name)),
+                None,
+            ),
+            Wording::OtherNewer => (
+                tr!(copies_other_newer_title()),
+                tr!(copies_other_newer_text(name = name)),
+                // Where the replaced file is kept decides what can be said of
+                // it: Backups lists the app's own folder, not the project's.
+                Some(if self.aside_dir.is_some() {
+                    tr!(copies_other_newer_replace_info())
+                } else {
+                    tr!(copies_other_newer_replace_info_beside())
+                }),
+            ),
+            Wording::MineNewer => (
+                tr!(copies_mine_newer_title()),
+                tr!(copies_mine_newer_text(name = name)),
+                None,
+            ),
+            Wording::BothChanged => (
+                tr!(copies_both_changed_title()),
+                if seen.since.is_empty() {
+                    tr!(copies_both_changed_text_undated(name = name))
+                } else {
+                    tr!(copies_both_changed_text(
+                        name = name,
+                        date = moment(&seen.since)
+                    ))
+                },
+                Some(self.merge_offer_info()),
+            ),
+            Wording::NoCommonState => (
+                tr!(copies_no_common_title()),
+                tr!(copies_no_common_text(name = name)),
+                Some(self.merge_offer_info()),
+            ),
+            Wording::Different => (
+                tr!(copies_different_title()),
+                tr!(copies_different_text(name = name)),
+                None,
+            ),
+            Wording::Unreadable => (
+                tr!(copies_unreadable_title()),
+                tr!(copies_unreadable_text(name = name)),
+                None,
+            ),
+            Wording::NeedsNewerVersion => (
+                tr!(copies_newer_version_title()),
+                tr!(copies_newer_version_text(name = name)),
+                None,
+            ),
+        };
+        let mut buttons = Vec::new();
+        for choice in &choices {
+            buttons.push(match choice {
+                Choice::Replace => MessageBoxButton::standard(StandardButton::Yes)
+                    .label(tr!(copies_button_replace())),
+                Choice::Merge => {
+                    MessageBoxButton::standard(StandardButton::Ok).label(tr!(copies_button_merge()))
+                }
+                Choice::OpenCopy => MessageBoxButton::standard(StandardButton::No)
+                    .label(tr!(copies_button_open_copy())),
+                Choice::Close => MessageBoxButton::standard(StandardButton::Close),
+            });
+        }
+        let mut message = if choices.len() > 1 {
+            MessageBox::question(title)
+        } else {
+            MessageBox::information(title)
+        }
+        .text(text)
+        .buttons(MessageBoxButtons::Custom(buttons))
+        // Closing is the default everywhere: nothing here happens on an
+        // accidental Enter.
+        .default_button(StandardButton::Close)
+        .escape_button(StandardButton::Close);
+        if let Some(informative) = informative {
+            message = message.informative_text(informative);
+        }
+        // The two sides in figures, for every answer that read both files.
+        if !seen.other_fp.is_empty() && seen.relation != CopyRelation::DifferentProject {
+            message = message.detailed_text(tr!(copies_details(
+                mine_date = moment(&seen.mine_saved_at),
+                mine_texts = seen.mine_texts_changed as i64,
+                mine_items = seen.mine_items_changed as i64,
+                other_date = moment(&seen.other_saved_at),
+                other_texts = seen.other_texts_changed as i64,
+                other_items = seen.other_items_changed as i64
+            )));
+        }
+        let vm = self.clone();
+        ctx.present_message_box(message.on_result(move |r, c| match r.button {
+            StandardButton::Yes if choices.contains(&Choice::Replace) => {
+                vm.begin_replace(c, &seen, &mine, &other);
+            }
+            StandardButton::Ok if choices.contains(&Choice::Merge) => {
+                vm.begin_analyze(c, &mine, &other);
+            }
+            StandardButton::No if choices.contains(&Choice::OpenCopy) => {
+                crate::shell::windows::open_or_focus_project(c, &other);
+            }
+            _ => {}
+        }));
+    }
+
+    // ── Replace the project with the copy ───────────────────────────────────
+
+    /// Whether the project's file may be replaced under this window now: the
+    /// steps of [`replace_step`], asked of the window as it is. When one
+    /// stands in the way, the writer is told which, and nothing is done.
+    fn may_replace_now(&self, ctx: &mut EventContext) -> bool {
+        let may_switch =
+            crate::app::may_switch_project_in_place(&self.registry, &self.ids, self.role);
+        let saving = self.save_state.saving().get() || self.save_as.is_running();
+        let flushed = may_switch && !saving && (self.flush)();
+        let unsaved = flushed && self.save_state.is_unsaved();
+        match replace_step(may_switch, saving, flushed, unsaved) {
+            ReplaceStep::OtherWindows => {
+                self.refuse(ctx, Toast::warning(tr!(disk_reopen_other_windows())));
+                false
+            }
+            ReplaceStep::SaveRunning => {
+                self.refuse(ctx, Toast::warning(tr!(disk_reopen_save_running())));
+                false
+            }
+            ReplaceStep::FlushFailed => {
+                self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+                false
+            }
+            ReplaceStep::Unsaved => {
+                self.refuse(ctx, Toast::warning(tr!(copies_save_first())));
+                false
+            }
+            ReplaceStep::Go => true,
+        }
+    }
+
+    /// Where a file about to be replaced is kept: with the versions set aside,
+    /// under the app's own data. Beside the project only when the platform
+    /// offers no data directory.
+    fn aside_for(&self, mine: &str) -> std::path::PathBuf {
+        self.aside_dir.clone().unwrap_or_else(|| {
+            Path::new(mine)
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .to_path_buf()
+        })
+    }
+
+    /// What is said under an answer that both changed: what bringing them
+    /// together does and where the two files are kept first.
+    fn merge_offer_info(&self) -> LocalizedString {
+        if self.aside_dir.is_some() {
+            tr!(copies_merge_offer_info())
+        } else {
+            tr!(copies_merge_offer_info_beside())
+        }
+    }
+
+    /// Put the copy at `other` in place of the window's project, as the
+    /// comparison `seen` left them.
+    fn begin_replace(
+        &self,
+        ctx: &mut EventContext,
+        seen: &CopyComparisonDto,
+        mine: &str,
+        other: &str,
+    ) {
+        // The message box stayed open for a while: this is still the project
+        // that was compared, or nothing is done.
+        if self.project_path().as_deref() != Some(mine) {
+            return;
+        }
+        if !self.may_replace_now(ctx) {
+            return;
+        }
+        let aside = self.aside_for(mine);
+        let started = commands::replace_with_copy(
+            &self.app_ctx,
+            &ReplaceWithCopyDto {
+                target_path: mine.to_string(),
+                incoming_path: other.to_string(),
+                mine_fp: seen.mine_fp.clone(),
+                other_fp: seen.other_fp.clone(),
+                aside_dir: aside.to_string_lossy().into_owned(),
+                replace: String::new(),
+            },
+        );
+        match started {
+            Ok(op_id) => {
+                let tracked = TrackedOp::start(&self.ids, op_id.clone());
+                let _ = self.info(ctx, &tracked, tr!(copies_replacing()));
+                self.pending.borrow_mut().insert(
+                    op_id,
+                    Pending::Replace {
+                        tracked,
+                        target: mine.to_string(),
+                        aside,
+                    },
+                );
+            }
+            Err(e) => self.refuse(
+                ctx,
+                Toast::error(tr!(copies_replace_failed(error = e.to_string()))),
+            ),
+        }
+    }
+
+    /// The project's file was replaced on disk: drop the versions set aside
+    /// that are beyond what is kept, then show the project as it is there now.
+    /// Returns whether the window shows it.
+    ///
+    /// It does when this is still the window's project, with nothing typed
+    /// since the replacement started. Otherwise the window keeps what it has;
+    /// its next save finds another file on disk, stops, and asks which version
+    /// to keep.
+    fn show_from_disk(
+        &self,
+        ctx: &mut EventContext,
+        tracked: &TrackedOp,
+        target: &str,
+        aside: &Path,
+    ) -> bool {
+        crate::save::kept_copies::prune_set_aside(Path::new(target), aside);
+        let same_project = self.project_path().as_deref() == Some(target)
+            && Option::<u64>::from(tracked.work_id()) == self.ids.work_id.get();
+        let clean = same_project
+            && crate::app::may_switch_project_in_place(&self.registry, &self.ids, self.role)
+            && (self.flush)()
+            && !self.save_state.is_unsaved();
+        clean
+            && self
+                .switch
+                .reopen_from_disk(ctx, target.to_string(), self.ids.work_id.get())
+    }
+
+    /// The copy is in place on disk: show it, unless the window has moved on.
+    fn after_replaced(
+        &self,
+        ctx: &mut EventContext,
+        tracked: &TrackedOp,
+        target: &str,
+        aside: &Path,
+        kept: &str,
+    ) {
+        let toast = |toast: Toast| {
+            toast
+                .scoped_op_id(COPIES_TOAST_ID, tracked.work_id(), tracked.op_id())
+                .target_work(tracked.work_id())
+        };
+        if self.show_from_disk(ctx, tracked, target, aside) {
+            ctx.show_toast(toast(Toast::success(tr!(copies_replace_done(
+                path = kept.to_string()
+            )))));
+        } else {
+            ctx.show_toast(toast(Toast::warning(tr!(copies_replace_done_unsaved(
+                path = kept.to_string()
+            )))));
+        }
+    }
+
+    // ── The operations' endings ─────────────────────────────────────────────
+
+    pub(crate) fn on_long_op_completed(&self, ctx: &mut EventContext, event: &Event) {
+        let Some(op_id) = event_id(event) else {
+            return;
+        };
+        let Some(pending) = self.pending.borrow_mut().remove(&op_id) else {
+            self.resume_waiting(ctx, event);
+            return;
+        };
+        let toast = |toast: Toast, tracked: &TrackedOp| {
+            toast
+                .scoped_op_id(COPIES_TOAST_ID, tracked.work_id(), tracked.op_id())
+                .target_work(tracked.work_id())
+        };
+        match pending {
+            Pending::Share { tracked } => {
+                if let Ok(Some(done)) =
+                    commands::get_write_shared_copy_result(&self.app_ctx, &op_id)
+                {
+                    ctx.show_toast(toast(
+                        Toast::success(tr!(copies_share_done(target = done.output_path))),
+                        &tracked,
+                    ));
+                }
+            }
+            Pending::Compare {
+                tracked,
+                mine,
+                other,
+                shown,
+            } => match commands::get_compare_copies_result(&self.app_ctx, &op_id) {
+                Ok(Some(seen)) => {
+                    // The message box says how it ended: a notice left under it
+                    // would say the comparison is still going on.
+                    shown.dismiss(ctx);
+                    // Unless the window shows another project by now: the
+                    // answer is about one it no longer holds.
+                    if self.project_path().as_deref() == Some(mine.as_str()) {
+                        self.present_answer(ctx, seen, mine, other);
+                    }
+                }
+                Ok(None) => shown.dismiss(ctx),
+                Err(e) => {
+                    shown.dismiss(ctx);
+                    ctx.show_toast(toast(
+                        Toast::error(tr!(copies_compare_failed(error = e.to_string()))),
+                        &tracked,
+                    ));
+                }
+            },
+            Pending::Replace {
+                tracked,
+                target,
+                aside,
+            } => match commands::get_replace_with_copy_result(&self.app_ctx, &op_id) {
+                Ok(Some(done)) if done.outcome == ReplaceWithCopyOutcome::Replaced => {
+                    self.after_replaced(ctx, &tracked, &target, &aside, &done.set_aside_path);
+                }
+                // The project is kept as a folder, and the folder is not whole
+                // on this computer: nothing was written, and the writer is told
+                // what to wait for.
+                Ok(Some(done)) if done.outcome == ReplaceWithCopyOutcome::TargetFolderNotWhole => {
+                    ctx.show_toast(toast(
+                        Toast::warning(tr!(copies_folder_not_whole())),
+                        &tracked,
+                    ));
+                }
+                // Every other outcome is one of the two files no longer being
+                // what the comparison saw. Nothing was written by this.
+                Ok(Some(done)) => {
+                    ctx.show_toast(toast(
+                        Toast::warning(not_replaced(&done.set_aside_path)),
+                        &tracked,
+                    ));
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    ctx.show_toast(toast(
+                        Toast::error(replace_failed(&e.to_string())),
+                        &tracked,
+                    ));
+                }
+            },
+            Pending::Analyze {
+                tracked,
+                mine,
+                other,
+                shown,
+            } => {
+                // The review, or a notice, says how it ended.
+                shown.dismiss(ctx);
+                match commands::get_analyze_copy_merge_result(&self.app_ctx, &op_id) {
+                    Ok(Some(plan)) => self.after_analyzed(ctx, &tracked, plan, &mine, &other),
+                    Ok(None) => {}
+                    Err(e) => {
+                        ctx.show_toast(toast(
+                            Toast::error(tr!(copies_merge_analyze_failed(error = e.to_string()))),
+                            &tracked,
+                        ));
+                    }
+                }
+            }
+            Pending::Texts {
+                session,
+                row_key,
+                choice,
+                ..
+            } => {
+                let read = commands::get_merge_row_texts_result(&self.app_ctx, &op_id)
+                    .ok()
+                    .flatten();
+                session.texts_read(&row_key, choice, read);
+            }
+            Pending::Merge {
+                tracked,
+                target,
+                other,
+                aside,
+                session,
+            } => match commands::get_apply_copy_merge_result(&self.app_ctx, &op_id) {
+                Ok(Some(done)) if done.outcome == CopyMergeOutcome::Merged => {
+                    self.after_merged(ctx, &tracked, &target, &aside, &done, &session);
+                }
+                Ok(Some(done)) => self.not_merged(ctx, &tracked, &done, &target, &other),
+                Ok(None) => {}
+                Err(e) => {
+                    ctx.show_toast(toast(
+                        Toast::error(merge_flow::merge_failed(&e.to_string())),
+                        &tracked,
+                    ));
+                }
+            },
+        }
+    }
+
+    pub(crate) fn on_long_op_failed(&self, ctx: &mut EventContext, event: &Event) {
+        let Some(op_id) = event_id(event) else {
+            return;
+        };
+        let Some(pending) = self.pending.borrow_mut().remove(&op_id) else {
+            if self.waiting.borrow().is_some() && self.save_state.on_save_failed(event).is_some() {
+                self.waiting.borrow_mut().take();
+            }
+            return;
+        };
+        let payload = parse_payload(event);
+        let error = payload
+            .as_ref()
+            .and_then(|p| p.get("error").and_then(|e| e.as_str()).map(str::to_string))
+            .unwrap_or_default();
+        let detail = payload
+            .as_ref()
+            .and_then(|p| p.get("detail").and_then(|e| e.as_str()).map(str::to_string))
+            .unwrap_or_default();
+        let reason = reason_said(&error, &detail);
+        if let Pending::Compare { shown, .. } | Pending::Analyze { shown, .. } = &pending {
+            shown.dismiss(ctx);
+        }
+        // A text that could not be read is said where it was asked for, in
+        // the review.
+        if let Pending::Texts {
+            session,
+            row_key,
+            choice,
+            ..
+        } = &pending
+        {
+            session.texts_failed(
+                row_key,
+                *choice,
+                failure_said(&error).map(|said| said.resolve_now()),
+            );
+            return;
+        }
+        let message = match &pending {
+            Pending::Share { .. } => {
+                if let Some(path) = tagged(&error, COPY_TARGET_CHANGED_TAG) {
+                    tr!(save_as_target_changed(path = path))
+                } else if says(&error, COPY_ONTO_PROJECT_TAG) {
+                    tr!(copies_share_onto_project())
+                } else if let Some(path) = tagged(&error, COPY_ONTO_FOLDER_TAG) {
+                    tr!(copies_share_onto_folder(path = path))
+                } else if says(&error, COPY_NOT_SAVED_TAG) {
+                    tr!(copies_share_not_saved())
+                } else if says(&error, COPY_SOURCE_NOT_SAVED_TAG) {
+                    tr!(copies_share_source_not_saved())
+                } else if let Some(path) = tagged(&error, COPY_NOT_WRITTEN_TAG) {
+                    tr!(copies_share_not_written(path = path))
+                } else if let Some(said) = request_refused(&error) {
+                    said
+                } else {
+                    tr!(save_error(error = error))
+                }
+            }
+            Pending::Compare { .. } => {
+                failure_said(&error).unwrap_or_else(|| tr!(copies_compare_failed(error = error)))
+            }
+            Pending::Replace { .. } => replace_failed(&error),
+            Pending::Analyze { .. } => folder_refusal(&error)
+                .or_else(|| failure_said(&error))
+                .unwrap_or_else(|| tr!(copies_merge_analyze_failed(error = error))),
+            Pending::Texts { .. } => return,
+            Pending::Merge { .. } => merge_flow::merge_failed(&error),
+        };
+        let tracked = pending.tracked();
+        let mut toast = Toast::error(message);
+        if let Some(reason) = reason {
+            toast = toast.body(lit!(reason));
+        }
+        ctx.show_toast(
+            toast
+                .scoped_op_id(COPIES_TOAST_ID, tracked.work_id(), tracked.op_id())
+                .target_work(tracked.work_id()),
+        );
+    }
+}
+
+/// What led to a failure the window words by its tag, as the failure itself said
+/// it (`detail`, the error with its causes): shown under the sentence, which says
+/// only what is known, never a guess at why. `None` for an error that is not one
+/// of those, or that says nothing more.
+fn reason_said(error: &str, detail: &str) -> Option<String> {
+    use frontend::copy_management::copies::{
+        NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SET_ASIDE_FAILED_TAG,
+    };
+    [
+        PROJECT_UNREADABLE_TAG,
+        SET_ASIDE_FAILED_TAG,
+        NOT_WRITTEN_TAG,
+        COPY_NOT_WRITTEN_TAG,
+    ]
+    .into_iter()
+    .find(|tag| says(error, tag))
+    .and_then(|tag| frontend::common::refusal_tags::reason_after(detail, tag))
+}
+
+#[cfg(all(test, not(feature = "mocks")))]
+mod flow_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: [CopyRelation; 8] = [
+        CopyRelation::OtherUnreadable,
+        CopyRelation::Identical,
+        CopyRelation::OtherIsNewer,
+        CopyRelation::MineIsNewer,
+        CopyRelation::BothChanged,
+        CopyRelation::NoCommonState,
+        CopyRelation::DifferentProject,
+        CopyRelation::OtherNeedsNewerVersion,
+    ];
+
+    /// Replacing loses nothing in one case only, and is offered in no other.
+    #[test]
+    fn replacing_is_offered_only_for_a_copy_that_is_a_later_state() {
+        for relation in ALL {
+            let (_, choices) = answer(&relation);
+            assert_eq!(
+                choices.contains(&Choice::Replace),
+                relation == CopyRelation::OtherIsNewer,
+                "{relation:?}"
+            );
+            assert_eq!(choices.last(), Some(&Choice::Close), "{relation:?}");
+        }
+    }
+
+    /// Two copies that both changed, or with nothing in common on record, can
+    /// be brought together or kept as two projects. Closing stays last.
+    #[test]
+    fn copies_that_both_changed_can_be_brought_together() {
+        assert_eq!(
+            answer(&CopyRelation::BothChanged),
+            (
+                Wording::BothChanged,
+                vec![Choice::Merge, Choice::OpenCopy, Choice::Close]
+            )
+        );
+        assert_eq!(
+            answer(&CopyRelation::NoCommonState),
+            (
+                Wording::NoCommonState,
+                vec![Choice::Merge, Choice::OpenCopy, Choice::Close]
+            )
+        );
+    }
+
+    /// Nothing is brought together where one side holds everything the other
+    /// does, where the two are not one project, or where the copy gave none.
+    #[test]
+    fn bringing_together_is_offered_only_when_neither_holds_the_other() {
+        for relation in ALL {
+            let (_, choices) = answer(&relation);
+            assert_eq!(
+                choices.contains(&Choice::Merge),
+                matches!(
+                    relation,
+                    CopyRelation::BothChanged | CopyRelation::NoCommonState
+                ),
+                "{relation:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_that_gave_no_project_offers_nothing() {
+        for relation in [
+            CopyRelation::OtherUnreadable,
+            CopyRelation::OtherNeedsNewerVersion,
+            CopyRelation::Identical,
+        ] {
+            assert_eq!(answer(&relation).1, vec![Choice::Close]);
+        }
+    }
+
+    #[test]
+    fn nothing_is_replaced_under_a_session_that_holds_something_else() {
+        assert_eq!(
+            replace_step(false, true, false, true),
+            ReplaceStep::OtherWindows
+        );
+        assert_eq!(
+            replace_step(true, true, true, false),
+            ReplaceStep::SaveRunning
+        );
+        assert_eq!(
+            replace_step(true, false, false, false),
+            ReplaceStep::FlushFailed
+        );
+        assert_eq!(replace_step(true, false, true, true), ReplaceStep::Unsaved);
+        assert_eq!(replace_step(true, false, true, false), ReplaceStep::Go);
+    }
+
+    /// A notice's "bring the two together" is refused for the editors first,
+    /// then for Save As, then for a stopped save it does not answer.
+    #[test]
+    fn a_notice_is_refused_in_order_before_anything_is_done() {
+        assert_eq!(bring_step(false, true, true), BringStep::FlushFailed);
+        assert_eq!(bring_step(true, true, true), BringStep::SaveAsRunning);
+        assert_eq!(bring_step(true, false, true), BringStep::Stopped);
+        assert_eq!(bring_step(true, false, false), BringStep::Go);
+    }
+
+    #[test]
+    fn a_project_kept_as_a_folder_is_named_by_its_folder() {
+        assert_eq!(file_name("/home/tav/Novel.skrib"), "Novel.skrib");
+        assert_eq!(file_name("/home/tav/Novel/project.skrib"), "Novel");
+        assert_eq!(file_name("/home/tav/Novel"), "Novel");
+    }
+
+    #[test]
+    fn a_refusal_names_the_path_it_is_about() {
+        assert_eq!(
+            tagged(
+                &frontend::common::refusal_tags::with_path(
+                    COPY_ONTO_FOLDER_TAG,
+                    "/home/tav/Copies"
+                ),
+                COPY_ONTO_FOLDER_TAG
+            )
+            .as_deref(),
+            Some("/home/tav/Copies")
+        );
+        assert_eq!(tagged("disk full", COPY_ONTO_FOLDER_TAG), None);
+    }
+
+    /// The failures a writer can act on are worded with the path they name,
+    /// never shown as a tag, whichever operation said them.
+    #[test]
+    fn a_failure_a_writer_can_act_on_is_worded_with_its_path() {
+        use frontend::copy_management::copies::{
+            NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SET_ASIDE_FAILED_TAG,
+        };
+        for tag in [
+            PROJECT_UNREADABLE_TAG,
+            SET_ASIDE_FAILED_TAG,
+            NOT_WRITTEN_TAG,
+        ] {
+            let error = format!(
+                "{}: the cause",
+                frontend::common::refusal_tags::with_path(tag, "/home/tav/Novel.skrib")
+            );
+            for said in [
+                failure_said(&error).expect("worded"),
+                replace_failed(&error),
+                merge_flow::merge_failed(&error),
+            ] {
+                let said = said.resolve_now();
+                assert!(said.contains("/home/tav/Novel.skrib"), "{said}");
+                assert!(!said.contains('['), "{said}");
+            }
+        }
+        assert!(failure_said("disk full").is_none());
+    }
+
+    /// The reason a failure gave is shown as it gave it, and only for the
+    /// failures worded by their tag.
+    #[test]
+    fn a_failure_shows_the_reason_it_gave() {
+        use frontend::copy_management::copies::NOT_WRITTEN_TAG;
+        let own = frontend::common::refusal_tags::with_path(NOT_WRITTEN_TAG, "/books/Novel");
+        let detail = format!("{own}: writing the copy in place: No space left on device");
+        assert_eq!(
+            reason_said(&own, &detail).as_deref(),
+            Some("writing the copy in place: No space left on device")
+        );
+        assert_eq!(reason_said(&own, &own), None);
+        assert_eq!(reason_said("disk full", "disk full: why"), None);
+    }
+
+    /// A folder's name that spells a tag is a path like any other: read after the
+    /// real tag, it is part of the path, and said inside a cause it is no tag.
+    #[test]
+    fn a_folder_named_like_a_tag_does_not_forge_a_refusal() {
+        use frontend::copy_management::copies::{BUSY_TAG, KEPT_AT_TAG};
+        let path = "/home/tav/x: [copies-kept-at] /tmp/elsewhere";
+        let said = frontend::common::refusal_tags::with_path(BUSY_TAG, path);
+        assert_eq!(tagged(&said, BUSY_TAG).as_deref(), Some(path));
+        assert_eq!(tagged(&said, KEPT_AT_TAG), None);
+        assert_eq!(
+            tagged("the folder '/a [copies-busy] b' is gone", BUSY_TAG),
+            None
+        );
+    }
+}

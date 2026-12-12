@@ -24,6 +24,16 @@
 //! - **Open the other version**: the version on disk is copied beside the
 //!   backups and opened in a window of its own, to be read beside this one.
 //!   Nothing is decided by it and the banner stays.
+//! - **Bring the two together…**: "Keep my version", then the version that
+//!   was on disk, now beside the backups, is compared with the project as
+//!   Work ▸ Bring in a copy… compares one: what each changed is read and merged
+//!   only once the writer agrees. This session's version is in the project's
+//!   file before anything is compared; if that save is stopped again, the
+//!   banner is back and nothing is compared. What would refuse the comparison
+//!   (an editor that cannot hand over its text, Save As running) is asked
+//!   first, so a refusal always means nothing was done. Not offered for a
+//!   project kept as a folder, which has no one version to keep over the
+//!   other.
 //! - **Save mine as a copy**: Save As. The window follows the copy, and the
 //!   project is left on disk as it was found, to be opened like any other.
 //! - **Save it here again**, when the project is gone from its path.
@@ -48,7 +58,7 @@ use teksilo::i18n::LocalizedString;
 use teksilo::prelude::*;
 use teksilo::widgets::*;
 
-use crate::save::{Held, SaveAsViewModel, SaveStateViewModel, StopReason};
+use crate::save::{Held, SaveAsViewModel, SaveStateViewModel, SetAsideError, StopReason};
 use crate::singles::SingleWork;
 use crate::sync::FolderNow;
 use crate::toast_scope::ToastWorkExt;
@@ -338,6 +348,10 @@ pub fn primary_label(reason: StopReason) -> LocalizedString {
 /// said of a folder open for reading.
 pub type UseDiskVersion = Rc<dyn Fn(&mut EventContext, FolderAnswer)>;
 
+/// Bring the version found on disk together with this window's project:
+/// `copies::bring_together_action`.
+pub type BringTogether = crate::copies::BringTogether;
+
 pub struct DiskChangedBanner {
     save_state: SaveStateViewModel,
     /// Flush the editors and ask for a save: `EditorsViewModel::request_save`.
@@ -345,12 +359,17 @@ pub struct DiskChangedBanner {
     /// Give this session's version up for the one on disk:
     /// `app::reopen_from_disk::ReopenFromDisk::ask_with`.
     use_disk_version: UseDiskVersion,
+    /// Bring the version set aside together with the project.
+    bring_together: BringTogether,
     save_as: SaveAsViewModel,
     single_work: SingleWork,
     work_id: Signal<Option<u64>>,
     /// For a folder open for reading: what the last look found it to be
     /// (`sync::SyncWatchViewModel::folder_now`).
     folder_now: Signal<FolderNow>,
+    /// Where a version is set aside: the app's folder of versions set aside
+    /// (`backup_paths::set_aside_dir`). `None` when the platform offers none.
+    set_aside_dir: Option<std::path::PathBuf>,
     root_child: Option<WidgetId>,
 }
 
@@ -360,6 +379,7 @@ impl DiskChangedBanner {
         save_state: SaveStateViewModel,
         request_save: Rc<dyn Fn()>,
         use_disk_version: UseDiskVersion,
+        bring_together: BringTogether,
         save_as: SaveAsViewModel,
         single_work: SingleWork,
         work_id: Signal<Option<u64>>,
@@ -369,12 +389,22 @@ impl DiskChangedBanner {
             save_state,
             request_save,
             use_disk_version,
+            bring_together,
             save_as,
             single_work,
             work_id,
             folder_now,
+            set_aside_dir: crate::backup_paths::set_aside_dir(),
             root_child: None,
         }
+    }
+
+    /// The banner, setting versions aside in `dir` rather than in the app's
+    /// own folder: for a test, which must not write into the writer's data.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn setting_aside_in(mut self, dir: &std::path::Path) -> Self {
+        self.set_aside_dir = Some(dir.to_path_buf());
+        self
     }
 
     /// The strip for a folder open for reading.
@@ -466,13 +496,28 @@ pub fn answer_primary(
     save_state: &SaveStateViewModel,
     held: &Held,
     request_save: &dyn Fn(),
-) -> Result<Option<std::path::PathBuf>, String> {
+    set_aside_dir: Option<&std::path::Path>,
+) -> Result<Option<std::path::PathBuf>, SetAsideError> {
+    match (held.reason, set_aside_dir) {
+        (StopReason::ChangedOnDisk, None) => Err(SetAsideError::NoFolder),
+        (_, dir) => answer_primary_into(
+            save_state,
+            held,
+            request_save,
+            dir.unwrap_or(std::path::Path::new("")),
+        ),
+    }
+}
+
+/// [`answer_primary`], with the folder the version on disk is set aside in.
+pub fn answer_primary_into(
+    save_state: &SaveStateViewModel,
+    held: &Held,
+    request_save: &dyn Fn(),
+    set_aside_dir: &std::path::Path,
+) -> Result<Option<std::path::PathBuf>, SetAsideError> {
     let kept = match held.reason {
-        StopReason::ChangedOnDisk => {
-            let dir = crate::backup_paths::set_aside_dir()
-                .ok_or_else(|| "no folder to keep the other version in".to_string())?;
-            Some(save_state.keep_mine(&dir)?)
-        }
+        StopReason::ChangedOnDisk => Some(save_state.keep_mine(set_aside_dir)?),
         StopReason::MissingOnDisk => {
             save_state.save_here_again();
             None
@@ -491,10 +536,10 @@ pub fn answer_primary(
 pub fn answer_without_history(
     save_state: &SaveStateViewModel,
     request_save: &dyn Fn(),
-) -> Result<std::path::PathBuf, String> {
-    let dir = crate::backup_paths::set_aside_dir()
-        .ok_or_else(|| "no folder to keep the history in".to_string())?;
-    let kept = save_state.save_without_history(&dir)?;
+    set_aside_dir: Option<&std::path::Path>,
+) -> Result<std::path::PathBuf, SetAsideError> {
+    let dir = set_aside_dir.ok_or(SetAsideError::NoFolder)?;
+    let kept = save_state.save_without_history(dir)?;
     request_save();
     Ok(kept)
 }
@@ -536,14 +581,16 @@ impl Widget for DiskChangedBanner {
         });
         let compare = offers_compare(&held).then(|| {
             let save_state = self.save_state.clone();
+            let set_aside_dir = self.set_aside_dir.clone();
             let work_id = self.work_id.clone();
             Button::new(tr!(disk_changed_compare()))
                 .variant(ButtonVariant::Plain)
                 .on_activate_fn(move |c| {
                     let work = work_id.get();
-                    let kept = crate::backup_paths::set_aside_dir()
-                        .ok_or_else(|| "no folder to keep the other version in".to_string())
-                        .and_then(|dir| save_state.disk_version_to_compare(&dir));
+                    let kept = set_aside_dir
+                        .as_deref()
+                        .ok_or(SetAsideError::NoFolder)
+                        .and_then(|dir| save_state.disk_version_to_compare(dir));
                     match kept {
                         Ok(kept) => {
                             crate::shell::windows::open_or_focus_project(
@@ -553,7 +600,7 @@ impl Widget for DiskChangedBanner {
                         }
                         Err(error) => {
                             c.show_toast(
-                                Toast::error(tr!(disk_changed_set_aside_failed(error = error)))
+                                Toast::error(error.said_of_version())
                                     .scoped_id(SET_ASIDE_TOAST_ID, work)
                                     .target_work(work),
                             );
@@ -562,7 +609,46 @@ impl Widget for DiskChangedBanner {
                 })
         });
 
+        // Mine is kept as the project, the other version beside the backups,
+        // and the two are then compared: offered where both are, for one file.
+        let merge = (offers_compare(&held) && !as_folder).then(|| {
+            let save_state = self.save_state.clone();
+            let set_aside_dir = self.set_aside_dir.clone();
+            let request_save = self.request_save.clone();
+            let bring_together = self.bring_together.clone();
+            let work_id = self.work_id.clone();
+            let held = held.clone();
+            Button::new(tr!(disk_changed_bring_together()))
+                .variant(ButtonVariant::Plain)
+                .tooltip(tr!(disk_changed_bring_together_hint()))
+                .on_activate_fn(move |c| {
+                    // "Keep my version" is carried out only once nothing would
+                    // refuse the comparison: it is the fetch.
+                    let fetch = |c: &mut EventContext| {
+                        let work = work_id.get();
+                        match answer_primary(
+                            &save_state,
+                            &held,
+                            &*request_save,
+                            set_aside_dir.as_deref(),
+                        ) {
+                            Ok(kept) => kept.map(|kept| kept.to_string_lossy().into_owned()),
+                            Err(error) => {
+                                c.show_toast(
+                                    Toast::error(error.said_of_version())
+                                        .scoped_id(SET_ASIDE_TOAST_ID, work)
+                                        .target_work(work),
+                                );
+                                None
+                            }
+                        }
+                    };
+                    bring_together(c, true, &fetch)
+                })
+        });
+
         let save_state = self.save_state.clone();
+        let set_aside_dir = self.set_aside_dir.clone();
         let request_save = self.request_save.clone();
         let work_id = self.work_id.clone();
         let save_as_vm = self.save_as.clone();
@@ -570,19 +656,22 @@ impl Widget for DiskChangedBanner {
 
         let without_history = (reason == StopReason::HistoryUnreadable).then(|| {
             let save_state = self.save_state.clone();
+            let set_aside_dir = self.set_aside_dir.clone();
             let request_save = self.request_save.clone();
             let work_id = self.work_id.clone();
             Button::new(tr!(disk_history_save_without()))
                 .variant(ButtonVariant::Plain)
                 .on_activate_fn(move |c| {
                     let work = work_id.get();
-                    let toast = match answer_without_history(&save_state, &*request_save) {
+                    let toast = match answer_without_history(
+                        &save_state,
+                        &*request_save,
+                        set_aside_dir.as_deref(),
+                    ) {
                         Ok(kept) => Toast::info(tr!(disk_history_set_aside(
                             path = kept.display().to_string()
                         ))),
-                        Err(error) => {
-                            Toast::error(tr!(disk_changed_set_aside_failed(error = error)))
-                        }
+                        Err(error) => Toast::error(error.said_of_history()),
                     };
                     c.show_toast(toast.scoped_id(SET_ASIDE_TOAST_ID, work).target_work(work));
                 })
@@ -594,7 +683,12 @@ impl Widget for DiskChangedBanner {
                 .variant(ButtonVariant::Filled)
                 .on_activate_fn(move |c| {
                     let work = work_id.get();
-                    match answer_primary(&save_state, &held, &*request_save) {
+                    match answer_primary(
+                        &save_state,
+                        &held,
+                        &*request_save,
+                        set_aside_dir.as_deref(),
+                    ) {
                         Ok(Some(kept)) => {
                             c.show_toast(
                                 Toast::info(tr!(disk_changed_set_aside(
@@ -607,7 +701,7 @@ impl Widget for DiskChangedBanner {
                         Ok(None) => {}
                         Err(error) => {
                             c.show_toast(
-                                Toast::error(tr!(disk_changed_set_aside_failed(error = error)))
+                                Toast::error(error.said_of_version())
                                     .scoped_id(SET_ASIDE_TOAST_ID, work)
                                     .target_work(work),
                             );
@@ -634,6 +728,7 @@ impl Widget for DiskChangedBanner {
                 .children(primary)
                 .children(without_history)
                 .children(use_disk)
+                .children(merge)
                 .children(compare)
                 .child(save_copy)
         };
@@ -680,6 +775,7 @@ mod tests {
             save_state.clone(),
             Rc::new(|| {}),
             Rc::new(|_, _| {}),
+            Rc::new(|_, _, _| {}),
             SaveAsViewModel::new(
                 project.app_ctx.clone(),
                 project.ids.clone(),
@@ -729,6 +825,7 @@ mod tests {
             for label in [
                 "Keep my version",
                 "Use the version on disk",
+                "Bring the two together…",
                 "Open the other version",
                 "Save mine as a copy…",
             ] {
@@ -858,6 +955,7 @@ mod tests {
             // There is no one file to write over, or to open beside this one.
             for label in [
                 "Keep my version",
+                "Bring the two together…",
                 "Open the other version",
                 "Save mine as a copy…",
             ] {

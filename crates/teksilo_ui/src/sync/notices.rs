@@ -10,7 +10,10 @@
 //!   on nothing. It can be closed; it comes back when what it says changes.
 //! - **Another version kept by a sync service.** Stays until answered: it is
 //!   about work the writer may believe is in the project. Open it (a copy, in
-//!   a window of its own), move it to the backups, or leave it where it is.
+//!   a window of its own), bring it together with the project (this window's
+//!   state is saved first, then a copy of the other version is compared with
+//!   the project as Work ▸ Bring in a copy… compares one), move it to the
+//!   backups, or leave it where it is.
 //! - **The project may have been renamed**, while it is gone from its path.
 //!
 //! Zero height when there is nothing to say. Every window on the Work shows
@@ -25,7 +28,7 @@ use teksilo::widgets::*;
 
 use skrib_format::presence::Liveness;
 
-use super::sync_watch_vm::{OtherComputer, SiblingNotice, SyncWatchViewModel};
+use super::sync_watch_vm::{OtherComputer, SiblingError, SiblingNotice, SyncWatchViewModel};
 use crate::toast_scope::ToastWorkExt;
 
 /// Dedup id (Work-scoped) of the toast answering a choice about another version.
@@ -65,19 +68,42 @@ pub fn sibling_description(notice: &SiblingNotice) -> LocalizedString {
     }
 }
 
+/// Bring another version together with this window's project:
+/// `copies::bring_together_action`.
+pub type BringTogether = crate::copies::BringTogether;
+
 pub struct SyncNoticesBanner {
     watch: SyncWatchViewModel,
     work_id: Signal<Option<u64>>,
+    bring_together: BringTogether,
+    /// Where the other version is copied: the app's folder of versions set
+    /// aside (`backup_paths::set_aside_dir`). `None` when the platform offers
+    /// none.
+    set_aside_dir: Option<std::path::PathBuf>,
     root_child: Option<WidgetId>,
 }
 
 impl SyncNoticesBanner {
-    pub fn new(watch: SyncWatchViewModel, work_id: Signal<Option<u64>>) -> Self {
+    pub fn new(
+        watch: SyncWatchViewModel,
+        work_id: Signal<Option<u64>>,
+        bring_together: BringTogether,
+    ) -> Self {
         Self {
             watch,
             work_id,
+            bring_together,
+            set_aside_dir: crate::backup_paths::set_aside_dir(),
             root_child: None,
         }
+    }
+
+    /// The banner, copying versions into `dir` rather than into the app's own
+    /// folder: for a test, which must not write into the writer's data.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn setting_aside_in(mut self, dir: &std::path::Path) -> Self {
+        self.set_aside_dir = Some(dir.to_path_buf());
+        self
     }
 
     fn other_strip(&self, other: OtherComputer) -> Banner {
@@ -99,13 +125,15 @@ impl SyncNoticesBanner {
             let watch = self.watch.clone();
             let work_id = self.work_id.clone();
             let sibling = notice.sibling.clone();
+            let set_aside_dir = self.set_aside_dir.clone();
             Button::new(tr!(sync_sibling_open()))
                 .variant(ButtonVariant::Filled)
                 .on_activate_fn(move |c| {
                     let work = work_id.get();
-                    let kept = crate::backup_paths::set_aside_dir()
-                        .ok_or_else(|| "no folder to keep the other version in".to_string())
-                        .and_then(|dir| watch.sibling_to_open(&sibling, &dir));
+                    let kept = set_aside_dir
+                        .as_deref()
+                        .ok_or(SiblingError::NoFolder)
+                        .and_then(|dir| watch.sibling_to_open(&sibling, dir));
                     match kept {
                         Ok(kept) => {
                             crate::shell::windows::open_or_focus_project(
@@ -115,7 +143,7 @@ impl SyncNoticesBanner {
                         }
                         Err(error) => {
                             c.show_toast(
-                                Toast::error(tr!(sync_sibling_failed(error = error)))
+                                Toast::error(error.said())
                                     .scoped_id(SIBLING_TOAST_ID, work)
                                     .target_work(work),
                             );
@@ -123,22 +151,59 @@ impl SyncNoticesBanner {
                     }
                 })
         };
+        // The other version stays where it is: a copy of it is what is read,
+        // and the notice is answered afterwards like any other.
+        let merge = {
+            let watch = self.watch.clone();
+            let work_id = self.work_id.clone();
+            let sibling = notice.sibling.clone();
+            let set_aside_dir = self.set_aside_dir.clone();
+            let bring_together = self.bring_together.clone();
+            Button::new(tr!(sync_sibling_bring_together()))
+                .variant(ButtonVariant::Plain)
+                .tooltip(tr!(sync_sibling_bring_together_hint()))
+                .on_activate_fn(move |c| {
+                    // The copy is made only once nothing would refuse the
+                    // comparison.
+                    let fetch = |c: &mut EventContext| {
+                        let work = work_id.get();
+                        let kept = set_aside_dir
+                            .as_deref()
+                            .ok_or(SiblingError::NoFolder)
+                            .and_then(|dir| watch.sibling_to_open(&sibling, dir));
+                        match kept {
+                            Ok(kept) => Some(kept.to_string_lossy().into_owned()),
+                            Err(error) => {
+                                c.show_toast(
+                                    Toast::error(error.said())
+                                        .scoped_id(SIBLING_TOAST_ID, work)
+                                        .target_work(work),
+                                );
+                                None
+                            }
+                        }
+                    };
+                    bring_together(c, false, &fetch)
+                })
+        };
         let move_it = {
             let watch = self.watch.clone();
             let work_id = self.work_id.clone();
             let sibling = notice.sibling.clone();
+            let set_aside_dir = self.set_aside_dir.clone();
             Button::new(tr!(sync_sibling_move()))
                 .variant(ButtonVariant::Plain)
                 .on_activate_fn(move |c| {
                     let work = work_id.get();
-                    let kept = crate::backup_paths::set_aside_dir()
-                        .ok_or_else(|| "no folder to keep the other version in".to_string())
-                        .and_then(|dir| watch.move_sibling_to_backups(&sibling, &dir));
+                    let kept = set_aside_dir
+                        .as_deref()
+                        .ok_or(SiblingError::NoFolder)
+                        .and_then(|dir| watch.move_sibling_to_backups(&sibling, dir));
                     let toast = match kept {
                         Ok(kept) => {
                             Toast::info(tr!(sync_sibling_moved(path = kept.display().to_string())))
                         }
-                        Err(error) => Toast::error(tr!(sync_sibling_failed(error = error))),
+                        Err(error) => Toast::error(error.said()),
                     };
                     c.show_toast(toast.scoped_id(SIBLING_TOAST_ID, work).target_work(work));
                 })
@@ -151,11 +216,12 @@ impl SyncNoticesBanner {
                 .on_activate_fn(move |_| watch.leave_sibling(&sibling))
         };
 
-        // No `.on_dismiss`: it stays until one of the three is chosen.
+        // No `.on_dismiss`: it stays until it is moved or left.
         Banner::warning(title).description(description).action(
             HStack::new()
                 .spacing(8.0)
                 .child(open)
+                .child(merge)
                 .child(move_it)
                 .child(leave),
         )
@@ -223,5 +289,68 @@ impl Widget for SyncNoticesBanner {
             .and_then(|id| ctx.child_size(id, proposal))
             .map(LayoutResponse::from)
             .unwrap_or_else(|| proposal.resolve(0.0, 0.0).into())
+    }
+}
+
+#[cfg(all(test, not(feature = "mocks")))]
+mod tests {
+    use super::*;
+    use crate::save::SaveStateViewModel;
+    use crate::singles::SingleWork;
+    use crate::sync::siblings::Sibling;
+    use crate::test_support::RealProject;
+    use teksilo::core::widget_tree::WidgetTree;
+
+    /// Another version kept beside the project is answered by opening it,
+    /// bringing it together with the project, moving it or leaving it.
+    #[test]
+    fn another_version_offers_to_be_brought_together_with_the_work() {
+        crate::test_support::with_real_messages(|| {
+            let project = RealProject::empty_novel();
+            let single_work = SingleWork::new(project.app_ctx.clone());
+            let watch = SyncWatchViewModel::new(
+                project.app_ctx.clone(),
+                project.ids.clone(),
+                single_work,
+                crate::singles::SingleWorkInfo::new(project.app_ctx.clone()),
+                SaveStateViewModel::new(project.app_ctx.clone(), project.ids.clone()),
+                Signal::new(false),
+            );
+            let banner = |watch: &SyncWatchViewModel| {
+                SyncNoticesBanner::new(
+                    watch.clone(),
+                    project.ids.work_id.clone(),
+                    std::rc::Rc::new(|_, _, _| {}),
+                )
+            };
+            let mut tree = WidgetTree::new();
+            tree.add(banner(&watch));
+            tree.layout(SizeProposal::exact(900.0, 600.0));
+            assert!(
+                tree.find_by_label("Bring it together with this work…")
+                    .is_none()
+            );
+
+            watch.siblings().set(vec![SiblingNotice {
+                sibling: Sibling {
+                    path: project.path.with_file_name("Novel (conflicted copy).skrib"),
+                    name: "Novel (conflicted copy).skrib".to_string(),
+                    digest: "0".repeat(64),
+                    modified: None,
+                },
+                own_version: false,
+            }]);
+            let mut tree = WidgetTree::new();
+            tree.add(banner(&watch));
+            tree.layout(SizeProposal::exact(900.0, 600.0));
+            for label in [
+                "Open it",
+                "Bring it together with this work…",
+                "Move it to my backups",
+                "Leave it",
+            ] {
+                assert!(tree.find_by_label(label).is_some(), "offers {label}");
+            }
+        });
     }
 }

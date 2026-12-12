@@ -103,6 +103,16 @@ pub fn list(project: &Path, folders: &[(PathBuf, KeptKind)]) -> Vec<KeptCopy> {
                     {
                         return None;
                     }
+                    // A version still being written, or one a stop left
+                    // half written: never a kept copy (`disk_baseline::partial_of`).
+                    if entry
+                        .file_name()
+                        .to_str()
+                        .and_then(disk_baseline::partial_for)
+                        .is_some()
+                    {
+                        return None;
+                    }
                     let origin = origin_of(&path)?;
                     if !same_place(Path::new(&origin), project) {
                         return None;
@@ -270,6 +280,25 @@ mod tests {
         assert_eq!(origin_of(&new).as_deref(), project.to_str());
     }
 
+    /// A version still being written under its hidden name, or one a stop left
+    /// there, is never listed, whatever note lies beside it.
+    #[test]
+    fn a_version_not_yet_named_is_not_listed() {
+        let d = tempfile::tempdir().unwrap();
+        let aside = d.path().join("set-aside");
+        std::fs::create_dir_all(&aside).unwrap();
+        let project = d.path().join("Novel.skrib");
+        let kept = keep(&aside, "Novel (set aside a).skrib", &project, DAY);
+        let partial = disk_baseline::partial_of(&aside.join("Novel (set aside b).skrib"));
+        std::fs::write(&partial, b"half").unwrap();
+        disk_baseline::write_origin(&partial, &project).unwrap();
+        let listed: Vec<PathBuf> = list(&project, &[(aside.clone(), KeptKind::SetAside)])
+            .into_iter()
+            .map(|c| c.path)
+            .collect();
+        assert_eq!(listed, vec![kept]);
+    }
+
     #[test]
     fn a_version_set_aside_goes_only_when_old_and_beyond_the_last_five() {
         let dir = tempfile::tempdir().unwrap();
@@ -316,5 +345,48 @@ mod tests {
             })
             .collect();
         assert!(outlived(copies, SystemTime::now()).is_empty());
+    }
+
+    /// A project folder kept aside holds what the writer's tools left in it
+    /// (a link to a file elsewhere, a version-control folder). Removing the
+    /// kept folder once it has outlived its keep removes it and nothing it
+    /// points to; a folder kept beside the project, which names no project,
+    /// is never removed.
+    #[test]
+    fn pruning_a_kept_folder_removes_nothing_outside_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("docs").join("Novel");
+        let aside = dir.path().join("set-aside");
+        let outside = dir.path().join("docs").join("only-copy.txt");
+        std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
+        std::fs::write(&outside, "the writer's only copy").unwrap();
+        let mut kept = Vec::new();
+        for n in 0..6 {
+            let folder = aside.join(format!("Novel (set aside {n})"));
+            std::fs::create_dir_all(folder.join(".git")).unwrap();
+            std::fs::write(folder.join(".git").join("HEAD"), "ref").unwrap();
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&outside, folder.join("linked.txt")).unwrap();
+            disk_baseline::write_origin(&folder, &project).unwrap();
+            let when = SystemTime::now() - (200 + n) * DAY;
+            std::fs::File::open(&folder)
+                .and_then(|f| f.set_modified(when))
+                .unwrap();
+            kept.push(folder);
+        }
+        // Kept beside the project when it could not go where versions are
+        // kept: no note, nobody's to prune.
+        let beside = dir.path().join("docs").join("Novel (set aside 9)");
+        std::fs::create_dir_all(&beside).unwrap();
+
+        prune_set_aside(&project, &aside);
+
+        assert!(!kept[5].exists(), "the oldest has outlived its keep");
+        assert!(kept[..5].iter().all(|k| k.exists()));
+        assert_eq!(
+            std::fs::read_to_string(&outside).unwrap(),
+            "the writer's only copy"
+        );
+        assert!(beside.exists());
     }
 }

@@ -2073,6 +2073,22 @@ impl Widget for App {
                 },
             ));
         }
+        // The copy for another device and bringing one in: one per window, bound
+        // to this window's project like Save As is.
+        let copies = crate::copies::CopiesViewModel::new(
+            self.app_ctx.clone(),
+            session.ids.clone(),
+            {
+                let editors = editors.clone();
+                Rc::new(move || editors.flush_all())
+            },
+            session.save_state.clone(),
+            save_as_vm.clone(),
+            project_switch.clone(),
+            self.registry.clone(),
+            self.role,
+        );
+        copies.wire(ctx);
         let command_deps = commands::CommandDeps {
             app_ctx: self.app_ctx.clone(),
             ids: session.ids.clone(),
@@ -2102,6 +2118,7 @@ impl Widget for App {
             scratchpad: scratchpad.clone(),
             resources: resources.clone(),
             save_as: save_as_vm.clone(),
+            copies: copies.clone(),
             name_picker: self.name_picker.clone(),
             unsaved: self.unsaved.clone(),
             backup_mode: self.backup_mode.clone(),
@@ -2576,6 +2593,7 @@ impl Widget for App {
                 single_work_info: single_work_info.clone(),
                 restore_vm: restore_vm.clone(),
                 save_as_vm: save_as_vm.clone(),
+                copies,
                 seam,
             },
         );
@@ -2757,6 +2775,7 @@ fn open_work_flow(
     ids: AppIds,
     registry: WorkRegistry,
     role: WindowRole,
+    copies: crate::copies::CopiesViewModel,
     ctx: &mut EventContext,
 ) {
     let req = crate::models::dialog_start_in(
@@ -2781,24 +2800,83 @@ fn open_work_flow(
             let ids = ids.clone();
             let registry = registry.clone();
             let file_for_check = file.clone();
+            // The projects the writer already has: the one in this window, which
+            // comes first whatever its record says, then the recents. A picked
+            // file that holds one of them is a copy
+            // of it, and opening it like any file would start a second project
+            // beside the first — see `copies::open_offer`.
+            let here = copies.project_path();
+            let known = crate::models::RecentWorkListModel::known_paths();
+            let copies = copies.clone();
+            let window_project = here.clone();
             ectx.spawn_local_with(
                 async move {
-                    spawn_blocking(move || crate::backup::is_backup_path(&file_for_check))
-                        .await
-                        .unwrap_or(false)
+                    spawn_blocking(move || {
+                        let is_backup = crate::backup::is_backup_path(&file_for_check);
+                        let twin = (!is_backup)
+                            .then(|| {
+                                crate::copies::open_offer::twin_of(
+                                    &file_for_check,
+                                    window_project.as_deref(),
+                                    &known,
+                                )
+                            })
+                            .flatten();
+                        (is_backup, twin)
+                    })
+                    .await
+                    .unwrap_or((false, None))
                 },
-                move |is_backup, ectx2| {
-                    // A backup always opens in its own WINDOW. A window that
-                    // may not switch in place ([`WindowRole`]) takes the same
-                    // route — the picked project gets a window of its own.
-                    if is_backup || !may_switch_project_in_place(&registry, &ids, role) {
-                        crate::shell::windows::open_or_focus_project(ectx2, &file);
+                move |(is_backup, twin), ectx2| {
+                    type OpenAt = dyn Fn(&mut EventContext, &str);
+                    let open: Rc<OpenAt> = Rc::new(move |c, file| {
+                        // A backup always opens in its own WINDOW. A window that
+                        // may not switch in place ([`WindowRole`]) takes the same
+                        // route — the picked project gets a window of its own.
+                        if is_backup || !may_switch_project_in_place(&registry, &ids, role) {
+                            crate::shell::windows::open_or_focus_project(c, file);
+                            return;
+                        }
+                        switch.request(
+                            c,
+                            PendingSwitch::OpenWork(file.to_string()),
+                            ids.work_id.get(),
+                        );
+                    });
+                    let Some(twin) = twin else {
+                        open(ectx2, &file);
                         return;
-                    }
-                    switch.request(
+                    };
+                    let is_here = here.as_deref().is_some_and(|here| {
+                        frontend::copy_management::copies::same_place(
+                            std::path::Path::new(here),
+                            std::path::Path::new(&twin.path),
+                        )
+                    });
+                    let compare_here = is_here.then(|| {
+                        let copies = copies.clone();
+                        let file = file.clone();
+                        Rc::new(move |c: &mut EventContext| copies.compare_with(c, file.clone()))
+                            as crate::copies::open_offer::Door
+                    });
+                    let open_mine = {
+                        let open = open.clone();
+                        let mine = twin.path.clone();
+                        Rc::new(move |c: &mut EventContext| open(c, &mine))
+                    };
+                    let open_copy = {
+                        let file = file.clone();
+                        Rc::new(move |c: &mut EventContext| open(c, &file))
+                    };
+                    crate::copies::open_offer::present(
                         ectx2,
-                        PendingSwitch::OpenWork(file.clone()),
-                        ids.work_id.get(),
+                        &file,
+                        &twin,
+                        crate::copies::open_offer::Doors {
+                            compare_here,
+                            open_mine,
+                            open_copy,
+                        },
                     );
                 },
             )
