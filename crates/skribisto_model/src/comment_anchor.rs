@@ -322,6 +322,85 @@ pub fn resolve(
     }
 }
 
+/// A comment's anchor as it is stored on the `Comment` row: what a re-anchor pass reads.
+///
+/// Plain fields rather than the entity, so the editor's own row type and a use case
+/// holding the entity both hand it over without converting one into the other.
+#[derive(Clone, Copy, Debug)]
+pub struct StoredAnchor<'a> {
+    /// Whether the comment is anchored to whole paragraphs rather than a range.
+    pub is_paragraph: bool,
+    pub range_start: u64,
+    pub range_length: u64,
+    pub quote_prefix: &'a str,
+    pub quote_exact: &'a str,
+    pub quote_exact_truncated: bool,
+    pub quote_suffix: &'a str,
+    pub block_ordinal_hint: u64,
+    pub orphaned: bool,
+    pub orphan_reason: &'a CommentOrphanReason,
+}
+
+/// What [`reanchor`] concluded for one stored comment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reanchored {
+    pub resolution: Resolution,
+    /// Whether the verdict differs from what the row stores, and so must be written. A
+    /// write that changes nothing would bump `updated_at` and dirty the project on every
+    /// pass.
+    pub changed: bool,
+}
+
+/// How many blocks the extent `[start, end)` touches, at least one.
+pub fn span_of(block_starts: &[usize], start: usize, end: usize) -> usize {
+    if block_starts.is_empty() || end <= start {
+        return 1;
+    }
+    let first = block_of(block_starts, start);
+    let last = block_of(block_starts, end.saturating_sub(1));
+    (last.saturating_sub(first)) + 1
+}
+
+/// Re-anchor one stored comment against the prose `text` (the addressable text) whose
+/// blocks start at `block_starts`: the pass the editor makes when it opens a document,
+/// and the one a write of the prose from elsewhere makes after storing it.
+///
+/// How many blocks a paragraph comment covers is derived from the stored extent rather
+/// than persisted: it is a fact about the stored range, so re-deriving it costs one
+/// lookup, needs no schema field, and cannot drift out of step with the range.
+pub fn reanchor(stored: &StoredAnchor<'_>, text: &str, block_starts: &[usize]) -> Reanchored {
+    let start = stored.range_start as usize;
+    let end = (stored.range_start + stored.range_length) as usize;
+    let anchor = Anchor {
+        start,
+        length: stored.range_length as usize,
+        prefix: stored.quote_prefix.to_string(),
+        exact: stored.quote_exact.to_string(),
+        exact_truncated: stored.quote_exact_truncated,
+        suffix: stored.quote_suffix.to_string(),
+        block_ordinal: stored.block_ordinal_hint as usize,
+        block_span: span_of(block_starts, start, end),
+    };
+    let resolution = resolve(text, &anchor, stored.is_paragraph, block_starts);
+    let changed = verdict_changes(&resolution, stored);
+    Reanchored {
+        resolution,
+        changed,
+    }
+}
+
+/// Whether writing `resolution` would change what `stored` holds.
+pub fn verdict_changes(resolution: &Resolution, stored: &StoredAnchor<'_>) -> bool {
+    match resolution {
+        Resolution::Anchored { start, length } => {
+            stored.orphaned
+                || *start as u64 != stored.range_start
+                || *length as u64 != stored.range_length
+        }
+        Resolution::Orphan(reason) => !stored.orphaned || reason != stored.orphan_reason,
+    }
+}
+
 enum Found {
     One(usize),
     Ambiguous,

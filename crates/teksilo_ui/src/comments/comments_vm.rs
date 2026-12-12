@@ -42,7 +42,7 @@ const UNDO_GRACE: Duration = Duration::from_secs(6);
 
 use frontend::common::entities::{CommentAnchorKind, CommentOrphanReason};
 
-use crate::comments::anchor::{self, Anchor, Resolution};
+use crate::comments::anchor::{self, Resolution};
 use crate::comments::session::LiveAnchor;
 use crate::comments::signature::Signature;
 use crate::models::{CommentRow, CommentsListModel};
@@ -962,36 +962,15 @@ impl CommentsViewModel {
         let mut live = Vec::new();
         for row in self.model.rows_for_content(content_id) {
             let is_paragraph = row.kind == CommentAnchorKind::Paragraph;
-            let a = Anchor {
-                start: row.range_start as usize,
-                length: row.range_length as usize,
-                prefix: row.quote_prefix.clone(),
-                exact: row.quote_exact.clone(),
-                exact_truncated: row.quote_exact_truncated,
-                suffix: row.quote_suffix.clone(),
-                block_ordinal: row.block_ordinal_hint as usize,
-                // Derived from the stored extent rather than persisted: how many
-                // blocks a paragraph comment covers is a *fact about the stored
-                // range*, so re-deriving it costs one lookup, needs no schema
-                // field, and cannot drift out of step with the range it describes.
-                block_span: span_of(block_starts, row.range_start as usize, {
-                    (row.range_start + row.range_length) as usize
-                }),
-            };
-            let resolution = anchor::resolve(text, &a, is_paragraph, block_starts);
-
-            // Only write back when the verdict actually changed something. A
-            // no-op update would bump `updated_at`, dirty the project and trigger
-            // a backup on every single open.
-            let changed = match &resolution {
-                Resolution::Anchored { start, length } => {
-                    row.orphaned
-                        || *start as u64 != row.range_start
-                        || *length as u64 != row.range_length
-                }
-                Resolution::Orphan(reason) => !row.orphaned || *reason != row.orphan_reason,
-            };
-            if changed {
+            // The rule itself is `skribisto_model::comment_anchor::reanchor`, shared with
+            // `prose_management::set_prose`, which makes the same pass after storing prose
+            // written elsewhere. Only a changed verdict is written back: a no-op update
+            // would bump `updated_at`, dirty the project and trigger a backup on every
+            // single open.
+            let verdict =
+                skribisto_model::comment_anchor::reanchor(&stored_anchor(&row), text, block_starts);
+            let resolution = verdict.resolution;
+            if verdict.changed {
                 self.model.set_anchor(row.id, &resolution, stack_id);
             }
 
@@ -1034,15 +1013,7 @@ impl CommentsViewModel {
             let Some(row) = rows.iter().find(|r| r.id == a.comment_id) else {
                 continue; // deleted under the tracker — nothing to write to
             };
-            let changed = match &resolution {
-                Resolution::Anchored { start, length } => {
-                    row.orphaned
-                        || *start as u64 != row.range_start
-                        || *length as u64 != row.range_length
-                }
-                Resolution::Orphan(reason) => !row.orphaned || *reason != row.orphan_reason,
-            };
-            if changed {
+            if skribisto_model::comment_anchor::verdict_changes(&resolution, &stored_anchor(row)) {
                 self.model.set_anchor(a.comment_id, &resolution, stack_id);
             }
         }
@@ -1076,14 +1047,20 @@ impl CommentsViewModel {
     }
 }
 
-/// How many blocks the extent `[start, end)` touches — at least one.
-fn span_of(block_starts: &[usize], start: usize, end: usize) -> usize {
-    if block_starts.is_empty() || end <= start {
-        return 1;
+/// A row's stored anchor, as `skribisto_model::comment_anchor` reads it.
+fn stored_anchor(row: &CommentRow) -> skribisto_model::comment_anchor::StoredAnchor<'_> {
+    skribisto_model::comment_anchor::StoredAnchor {
+        is_paragraph: row.kind == CommentAnchorKind::Paragraph,
+        range_start: row.range_start,
+        range_length: row.range_length,
+        quote_prefix: &row.quote_prefix,
+        quote_exact: &row.quote_exact,
+        quote_exact_truncated: row.quote_exact_truncated,
+        quote_suffix: &row.quote_suffix,
+        block_ordinal_hint: row.block_ordinal_hint,
+        orphaned: row.orphaned,
+        orphan_reason: &row.orphan_reason,
     }
-    let first = anchor::block_of(block_starts, start);
-    let last = anchor::block_of(block_starts, end.saturating_sub(1));
-    (last.saturating_sub(first)) + 1
 }
 
 #[cfg(test)]
