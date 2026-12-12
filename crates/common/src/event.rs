@@ -113,6 +113,7 @@ pub enum ProgressManagementEvent {
     RecordProgressSnapshot,
     RecordOpeningSnapshot,
     MeasureItem,
+    GetProgressHistory,
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]

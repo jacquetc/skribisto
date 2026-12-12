@@ -2049,6 +2049,105 @@ features:
         type: integer
       - name: descendant_goal_items
         type: integer
+  # The progress history of one series (the project's totals, or one Book's counts) over
+  # a range of days, read as the window reads it (`progress_management::figures`): each
+  # day that has a row, read from its row written last, with what it shows as written,
+  # and the count taken last. A caller that draws a writer's history reads it here and
+  # never works out the rule itself: the difference of two days' counts is not a day's
+  # words when a day has several rows, a row carries no baseline, the counting rule
+  # changed, the clock went back, or two copies were brought together.
+  #
+  # A day, here as in record_progress_snapshot, is the writer's calendar day, carried as
+  # its midnight UTC: 3 November is 2026-11-03T00:00:00Z wherever the writer is. The
+  # instant is only how the date travels. A caller gives the calendar days it means as
+  # such values, never a local instant (3 November at UTC+9 begins at
+  # 2026-11-02T15:00:00Z, whose UTC date is 2 November), and reads each day back as a
+  # date, never converted through a time zone (2026-11-03T00:00:00Z shown at UTC-5 is
+  # 2 November). An instant that is not a midnight is taken for its UTC date.
+  #
+  # Read-only and synchronous: one pass over the project's rows, no text counted. Its
+  # event marks a read, as the other use cases of this feature announce themselves, and
+  # carries no change: a change to the history is announced by the entity events of the
+  # rows it touched.
+  - name: get_progress_history
+    entities:
+    - WorkInfo
+    - ProgressSnapshot
+    undoable: false
+    read_only: true
+    dto_in:
+      name: GetProgressHistoryDto
+      fields:
+      # Which open Work -- see work_management's SaveWorkDto.work_id.
+      - name: work_id
+        type: uinteger
+      # Which series: the totals of the whole project, or the counts of the Book
+      # `book_item_id` (a Book no row holds has no day).
+      - name: series
+        type: enum
+        enum_name: ProgressSeries
+        enum_values:
+        - Total
+        - Book
+      # The Book read when `series` is Book; not read otherwise.
+      - name: book_item_id
+        type: uinteger
+      # The range, both days included: calendar days as midnight UTC (see above). A
+      # first day after the last is a range with no day in it; a range of any length
+      # answers at most one entry per day recorded.
+      - name: first_day
+        type: datetime
+      - name: last_day
+        type: datetime
+    dto_out:
+      name: ProgressHistoryDto
+      fields:
+      # One entry per day recorded within the range, in the order of the days, as
+      # parallel lists (the way this feature returns a list of records). A day with no
+      # row has no entry: none is made up.
+      #
+      # The day: a calendar day as midnight UTC (see above).
+      - name: days
+        type: datetime
+        is_list: true
+      # The words the day shows as written, the window's bar for it: its count less its
+      # baseline, never less than nothing; a row with no baseline is measured from the
+      # count of the day recorded before it, inside the range or not, whatever the rule
+      # of either (a history saved by an older build shows the change of rule there, in
+      # the window as here). 0 when there is nothing to measure it from: the window then
+      # draws no bar, which reads the same as a bar of 0 and counts in no streak.
+      - name: day_words
+        type: integer
+        is_list: true
+      # The count of the row the day is read from: the series' total as of that row, the
+      # window's line of counts. The window draws that line up to `day_taken_last` and
+      # no further (every day when there is none): a day after it holds a count taken
+      # before the current one (its row was written earlier, under a later day, by a
+      # calendar ahead of the writer's or before the clock was set back), and drawn it
+      # would end the line on an older count.
+      - name: day_counts
+        type: integer
+        is_list: true
+      # The counting rule that row was counted by. The window draws no difference: its
+      # line joins counts of different rules, and a change of rule shows as a step in it.
+      # Kept so that a caller can say where the counting changed, the one thing a step
+      # in the line cannot tell from writing.
+      - name: day_counting_rules
+        type: integer
+        is_list: true
+      # The count taken last, over the whole history and not only the range: the
+      # series' current count, the one the next record goes on from. Absent when no row
+      # holds the series, and also when every row that holds it is stamped beyond any
+      # clock (such rows still answer their days; the line is then drawn through every
+      # day, there being no count to end it on). It is not the latest day's when a row
+      # was filed under a later day (see `day_counts`).
+      - name: count_taken_last
+        type: integer
+        optional: true
+      # The day of the count taken last, where the window's line of counts ends.
+      - name: day_taken_last
+        type: datetime
+        optional: true
 - name: trash_management
   use_cases:
   - name: trash_binder_items

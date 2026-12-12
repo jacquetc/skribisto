@@ -35,7 +35,7 @@ use crate::RecordOpeningSnapshotDto;
 use crate::RecordProgressSnapshotDto;
 use crate::use_cases::count_words_uc::count_from;
 use crate::use_cases::record_progress_snapshot_uc::{
-    SnapshotRows, counts_by_another_rule, history, record,
+    SnapshotReads, SnapshotRows, counts_by_another_rule, history, record,
 };
 use anyhow::Result;
 use common::database::CommandUnitOfWork;
@@ -140,7 +140,7 @@ impl<'a> TreeReader for dyn RecordOpeningSnapshotUnitOfWorkTrait + 'a {
 }
 
 // The history as a record reads and writes it (`record_progress_snapshot_uc::record`).
-impl<'a> SnapshotRows for dyn RecordOpeningSnapshotUnitOfWorkTrait + 'a {
+impl<'a> SnapshotReads for dyn RecordOpeningSnapshotUnitOfWorkTrait + 'a {
     fn all_work_info(&self) -> Result<Vec<WorkInfo>> {
         self.get_all_work_info()
     }
@@ -150,6 +150,9 @@ impl<'a> SnapshotRows for dyn RecordOpeningSnapshotUnitOfWorkTrait + 'a {
     fn snapshots(&self, ids: &[EntityId]) -> Result<Vec<Option<ProgressSnapshot>>> {
         self.get_progress_snapshot_multi(ids)
     }
+}
+
+impl<'a> SnapshotRows for dyn RecordOpeningSnapshotUnitOfWorkTrait + 'a {
     fn create_snapshot(&self, row: &ProgressSnapshot) -> Result<ProgressSnapshot> {
         self.create_orphan_progress_snapshot(row)
     }

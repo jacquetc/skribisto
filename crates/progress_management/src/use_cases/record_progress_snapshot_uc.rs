@@ -69,7 +69,7 @@ pub trait RecordProgressSnapshotUnitOfWorkTrait: CommandUnitOfWork {
 }
 
 /// Midnight-UTC of the given instant — the stable per-day key.
-fn truncate_to_day(dt: DateTime<Utc>) -> DateTime<Utc> {
+pub(crate) fn truncate_to_day(dt: DateTime<Utc>) -> DateTime<Utc> {
     dt.date_naive()
         .and_hms_opt(0, 0, 0)
         .expect("midnight is a valid time")
@@ -113,20 +113,26 @@ impl RecordProgressSnapshotUseCase {
     }
 }
 
-/// The store as a record reads and writes it: what [`record`] asks of a unit of work,
-/// so that the use case that records as a project opens makes the same record inside
-/// its own transaction.
-pub(crate) trait SnapshotRows {
+/// The store as the history is read from it: what [`history`] asks of a unit of work,
+/// so that every use case reads a project's rows the same way, a read-only one
+/// included.
+pub(crate) trait SnapshotReads {
     fn all_work_info(&self) -> Result<Vec<WorkInfo>>;
     fn snapshot_ids(&self, work_info: &EntityId) -> Result<Vec<EntityId>>;
     fn snapshots(&self, ids: &[EntityId]) -> Result<Vec<Option<ProgressSnapshot>>>;
+}
+
+/// The store as a record reads and writes it: what [`record`] asks of a unit of work,
+/// so that the use case that records as a project opens makes the same record inside
+/// its own transaction.
+pub(crate) trait SnapshotRows: SnapshotReads {
     fn create_snapshot(&self, row: &ProgressSnapshot) -> Result<ProgressSnapshot>;
     fn set_snapshot_ids(&self, work_info: &EntityId, ids: &[EntityId]) -> Result<()>;
     fn remove_snapshots(&self, ids: &[EntityId]) -> Result<()>;
     fn update_snapshot(&self, row: &ProgressSnapshot) -> Result<()>;
 }
 
-impl<'a> SnapshotRows for dyn RecordProgressSnapshotUnitOfWorkTrait + 'a {
+impl<'a> SnapshotReads for dyn RecordProgressSnapshotUnitOfWorkTrait + 'a {
     fn all_work_info(&self) -> Result<Vec<WorkInfo>> {
         self.get_all_work_info()
     }
@@ -136,6 +142,9 @@ impl<'a> SnapshotRows for dyn RecordProgressSnapshotUnitOfWorkTrait + 'a {
     fn snapshots(&self, ids: &[EntityId]) -> Result<Vec<Option<ProgressSnapshot>>> {
         self.get_progress_snapshot_multi(ids)
     }
+}
+
+impl<'a> SnapshotRows for dyn RecordProgressSnapshotUnitOfWorkTrait + 'a {
     fn create_snapshot(&self, row: &ProgressSnapshot) -> Result<ProgressSnapshot> {
         self.create_orphan_progress_snapshot(row)
     }
@@ -155,7 +164,7 @@ impl<'a> SnapshotRows for dyn RecordProgressSnapshotUnitOfWorkTrait + 'a {
 }
 
 /// The rows of the history of the Work `work_id`, with the WorkInfo that holds them.
-pub(crate) fn history<R: SnapshotRows + ?Sized>(
+pub(crate) fn history<R: SnapshotReads + ?Sized>(
     rows: &R,
     work_id: EntityId,
 ) -> Result<(WorkInfo, Vec<ProgressSnapshot>)> {
@@ -301,13 +310,13 @@ pub fn counts_by_another_rule(
 
 /// One series of the history: the totals, or one Book's counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Series {
+pub(crate) enum Series {
     Total,
     Book(u64),
 }
 
 /// What `row` holds for `s`: its count and its baseline, when it holds that series.
-fn entry(row: &ProgressSnapshot, s: Series) -> Option<DayCount> {
+pub(crate) fn entry(row: &ProgressSnapshot, s: Series) -> Option<DayCount> {
     let (words, baseline) = match s {
         Series::Total => (row.total_word_count, row.baseline_word_count),
         Series::Book(id) => {
@@ -342,7 +351,7 @@ fn days_of<'a>(
 /// The count taken last of `s` in `rows`, with its row. Of rows equal in the order rows
 /// are taken as written, the larger rule's, as [`counts_by_another_rule`] takes it: the
 /// order the rows are stored in never decides which rule the count taken last is by.
-fn last_of(
+pub(crate) fn last_of(
     rows: &[ProgressSnapshot],
     s: Series,
     now: DateTime<Utc>,

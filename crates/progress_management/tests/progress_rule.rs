@@ -39,6 +39,11 @@
 //!    words raises the day by k unless the text was below the day's start.
 //! G. Saved and opened again through the real save and load, every day of every series
 //!    shows what it showed.
+//! H. After every operation `get_progress_history` answers, for every series and a Book
+//!    no row holds, over the whole history and over a range of days, each day this file
+//!    reads, from the row it reads it from, with what this file shows of it, and the
+//!    count this file takes as taken last; of rows equal in the order rows are taken as
+//!    written, the rule answered is the larger.
 //!
 //! Not drawn: Book counts that do not run beside their Book list, a Book listed twice
 //! on a row, a total that is not the sum of its row's Books, a counting rule other than
@@ -60,9 +65,11 @@ use direct_access::progress_snapshot::dtos::CreateProgressSnapshotDto;
 use direct_access::progress_snapshot::progress_snapshot_controller;
 use direct_access::work::work_controller;
 use progress_management::progress_management_controller::{
-    record_opening_snapshot, record_progress_snapshot,
+    get_progress_history, record_opening_snapshot, record_progress_snapshot,
 };
-use progress_management::{RecordOpeningSnapshotDto, RecordProgressSnapshotDto};
+use progress_management::{
+    GetProgressHistoryDto, ProgressSeries, RecordOpeningSnapshotDto, RecordProgressSnapshotDto,
+};
 use proptest::prelude::*;
 use skribisto_model::counting::{RULE, written_order};
 use work_management::work_management_controller;
@@ -269,6 +276,82 @@ fn check_window(rows: &[ProgressSnapshotDto], now: DateTime<Utc>) -> Result<(), 
             "{:?}: the window takes another count as taken last",
             s
         );
+    }
+    Ok(())
+}
+
+/// The largest rule among the rows of `s` equal to `e` in the order rows are taken as
+/// written, on its day.
+fn rule_of(rows: &[ProgressSnapshotDto], s: S, e: &E) -> i64 {
+    entries(rows, s)
+        .iter()
+        .filter(|o| key(o) == key(e))
+        .map(|o| o.rule)
+        .max()
+        .unwrap_or(e.rule)
+}
+
+/// H: `get_progress_history` answers as this file reads.
+fn check_history(p: &Project, now: DateTime<Utc>) -> Result<(), TestCaseError> {
+    let rows = p.rows();
+    let midnight = |d: NaiveDate| d.and_hms_opt(0, 0, 0).unwrap().and_utc();
+    let mut series: Vec<S> = series_of(&rows).into_iter().collect();
+    series.push(S::Book(u64::MAX));
+    let ranges = [
+        (date(-30), date(30)),
+        (date(-1), date(2)),
+        (date(2), date(-1)),
+    ];
+    for s in series {
+        let (kind, book) = match s {
+            S::Total => (ProgressSeries::Total, 0),
+            S::Book(id) => (ProgressSeries::Book, id),
+        };
+        let figures = shows(&rows, s);
+        for (first, last_day) in ranges {
+            let h = get_progress_history(
+                &p.db,
+                &p.hub,
+                &GetProgressHistoryDto {
+                    work_id: p.work_id,
+                    series: kind.clone(),
+                    book_item_id: book,
+                    first_day: midnight(first) + TimeDelta::hours(13),
+                    last_day: midnight(last_day) + TimeDelta::hours(2),
+                },
+            )
+            .unwrap();
+            let ours: Vec<E> = read(&rows, s)
+                .into_values()
+                .filter(|e| first <= e.day && e.day <= last_day)
+                .collect();
+            prop_assert_eq!(
+                &h.days,
+                &ours.iter().map(|e| midnight(e.day)).collect::<Vec<_>>(),
+                "{:?}: other days",
+                s
+            );
+            for (n, e) in ours.iter().enumerate() {
+                prop_assert_eq!(h.day_counts[n], e.count, "{:?} {}: count", s, e.day);
+                prop_assert_eq!(
+                    h.day_counting_rules[n],
+                    rule_of(&rows, s, e),
+                    "{:?} {}: rule",
+                    s,
+                    e.day
+                );
+                prop_assert_eq!(
+                    h.day_words[n],
+                    figures.get(&e.day).copied().unwrap_or(0),
+                    "{:?} {}: words",
+                    s,
+                    e.day
+                );
+            }
+            let taken = last(&rows, s, now);
+            prop_assert_eq!(h.count_taken_last, taken.map(|e| e.count), "{:?}", s);
+            prop_assert_eq!(h.day_taken_last, taken.map(|e| midnight(e.day)));
+        }
     }
     Ok(())
 }
@@ -664,6 +747,7 @@ fn case(
                 follows = None;
                 p.shift(-TimeDelta::minutes(*minutes));
                 check_window(&p.rows(), Utc::now())?;
+                check_history(&p, Utc::now())?;
                 continue;
             }
             Op::Pass => {
@@ -678,6 +762,7 @@ fn case(
                     p.shift(-(ahead - now + TimeDelta::seconds(1)));
                 }
                 check_window(&p.rows(), Utc::now())?;
+                check_history(&p, Utc::now())?;
                 continue;
             }
             Op::Open(offset) => {
@@ -701,6 +786,7 @@ fn case(
                 if !answer.due {
                     prop_assert_eq!(&p.rows(), &before, "an opening not due changed the store");
                     check_window(&before, now)?;
+                    check_history(&p, now)?;
                     continue;
                 }
                 (
@@ -729,6 +815,7 @@ fn case(
         };
         let after = p.rows();
         check_window(&after, now)?;
+        check_history(&p, now)?;
         let counts = recorded(&dto);
         records.push(counts.clone());
         if !written {

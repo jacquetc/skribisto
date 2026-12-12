@@ -75,3 +75,27 @@ pub enum MeasureUnit {
     Words,
     Characters,
 }
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct GetProgressHistoryDto {
+    pub work_id: u64,
+    pub series: ProgressSeries,
+    pub book_item_id: u64,
+    pub first_day: chrono::DateTime<chrono::Utc>,
+    pub last_day: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum ProgressSeries {
+    #[default]
+    Total,
+    Book,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ProgressHistoryDto {
+    pub days: Vec<chrono::DateTime<chrono::Utc>>,
+    pub day_words: Vec<i64>,
+    pub day_counts: Vec<i64>,
+    pub day_counting_rules: Vec<i64>,
+    pub count_taken_last: Option<i64>,
+    pub day_taken_last: Option<chrono::DateTime<chrono::Utc>>,
+}
