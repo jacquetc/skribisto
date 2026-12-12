@@ -48,29 +48,7 @@ pub use render::{
     PlannedRow, RenderRequest, RenderStats, reading_plan, render_to_file, render_to_string,
 };
 
-use skrib_format::Gathered;
-use skribisto_model::compile::ItemMeta;
-
-/// The flat, ordered `ItemMeta` stream from a gathered tree — the input both
-/// [`skribisto_model::compile::resolve_scope`] and [`render::render_to_file`]'s scope
-/// filter walk. Shared by the backend `export_work` use case and the UI so the two
-/// resolve byte-identical scopes from the same tree.
-pub fn item_metas(g: &Gathered) -> Vec<ItemMeta> {
-    let mut v = Vec::new();
-    for bwi in &g.binders {
-        for iwc in &bwi.items {
-            let it = &iwc.item;
-            v.push(ItemMeta {
-                id: it.id,
-                binder_id: bwi.binder.id,
-                role: it.role.clone(),
-                sub_role: it.sub_role.clone(),
-                indent: it.indent as i32,
-                activated: it.activated,
-                is_exportable: it.is_exportable,
-                exclude_from_numbering: it.exclude_from_numbering,
-            });
-        }
-    }
-    v
-}
+/// The flat, ordered `ItemMeta` stream from a gathered tree: see
+/// [`skrib_format::item_metas`], which moved there so that the counting use cases need
+/// not link the compiler.
+pub use skrib_format::item_metas;

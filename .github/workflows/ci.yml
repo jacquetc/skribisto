@@ -175,6 +175,12 @@ jobs:
           # forwards to text-document's Typst exporter (heavier compile).
           - name: pdf
             cmd: cargo check -p teksilo_ui --features pdf --all-targets
+          # The frontend crate also builds without its default `export` feature,
+          # which leaves the compiler, its renderers and the bundled fonts out.
+          # Nothing in the workspace builds it that way, so only this leg sees a
+          # use of the export code that is not behind the feature.
+          - name: no-export
+            cmd: cargo check -p skribisto-frontend --no-default-features --tests
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

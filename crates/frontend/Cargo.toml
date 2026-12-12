@@ -31,7 +31,10 @@ flume = { workspace = true }
 common = { workspace = true }
 direct_access = { workspace = true }
 work_management = { workspace = true }
-export_management = { workspace = true }
+# Optional behind `export` (on by default): the export pulls in the compiler, its
+# renderers and the bundled fonts, which a build that never exports
+# would otherwise carry. Hand-added, like the feature table below.
+export_management = { workspace = true, optional = true }
 mention_management = { workspace = true }
 analysis_management = { workspace = true }
 progress_management = { workspace = true }
@@ -43,6 +46,15 @@ binder_item_management = { workspace = true }
 handling_app_lifecycle = { workspace = true }
 import_management = { workspace = true }
 search_management = { workspace = true }
+
+[features]
+# Every feature crate is linked by default, as the application needs. Building without
+# `export` leaves `export_management` out, and with it `skribisto_compiler`,
+# `skribisto-fonts` and `teksilo-text`; `commands::export_management_commands` and the
+# `export_management` re-export go with it. Export events still exist (they are
+# `common`'s), they are simply never emitted.
+default = ["export"]
+export = ["dep:export_management"]
 
 [dev-dependencies]
 # Throwaway project folders for the resources integration test.

@@ -193,7 +193,7 @@ pub use slug::{
     prose_kind, prose_relpath, short_id, slugify,
 };
 pub use sniff::{BackupSniff, sniff_backup, sniff_backup_filename};
-pub use tree_read::{Gathered, TreeReader, gather};
+pub use tree_read::{Gathered, TreeReader, gather, item_metas};
 pub use writer::{
     Written, mark_existing_as_backup, temp_file_in, verify_backup_at, write_bundle,
     write_bundle_checked, write_bundle_guarded,

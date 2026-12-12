@@ -219,6 +219,34 @@ pub struct Gathered {
     pub work_info: Option<WorkInfo>,
 }
 
+/// The flat, ordered `ItemMeta` stream from a gathered tree: the input both
+/// [`skribisto_model::compile::resolve_scope`] and the exporter's scope filter walk, and
+/// the stream `count_words` and `analyze_book` count over. Shared so they all resolve
+/// byte-identical scopes from the same tree.
+///
+/// Here rather than in `skribisto_compiler`, which re-exports it: the two counting use
+/// cases need the stream and nothing else of the compiler, which carries the export's
+/// fonts and renderers into every build that links them.
+pub fn item_metas(g: &Gathered) -> Vec<skribisto_model::compile::ItemMeta> {
+    let mut v = Vec::new();
+    for bwi in &g.binders {
+        for iwc in &bwi.items {
+            let it = &iwc.item;
+            v.push(skribisto_model::compile::ItemMeta {
+                id: it.id,
+                binder_id: bwi.binder.id,
+                role: it.role.clone(),
+                sub_role: it.sub_role.clone(),
+                indent: it.indent as i32,
+                activated: it.activated,
+                is_exportable: it.is_exportable,
+                exclude_from_numbering: it.exclude_from_numbering,
+            });
+        }
+    }
+    v
+}
+
 /// Read one open Work (its tags/dict-words/trash, and every binder → item →
 /// content in order), hydrating each entity's relationship id vectors (which `get` does not
 /// populate). Honours `cancel`; reports `progress`.

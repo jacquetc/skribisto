@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
+// Exports, so it needs the `export` feature (on by default).
+#![cfg(feature = "export")]
+
 //! End-to-end test for the `export_work` long operation: load a real project into the
 //! store, export the whole thing through the frozen-read → gather → compile → render path,
 //! and assert a non-empty file lands on disk.

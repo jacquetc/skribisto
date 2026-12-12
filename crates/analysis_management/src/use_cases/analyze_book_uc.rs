@@ -229,7 +229,7 @@ fn run_analysis(
         .map(|sp: SmartPunctuation| sp.quote_style)
         .unwrap_or_default();
 
-    let metas = skribisto_compiler::item_metas(&g);
+    let metas = skrib_format::item_metas(&g);
     let scope_id = dto.scope_item_id as EntityId;
 
     // The container we are mounted on decides how far the subtree runs: a Book's scope ends

@@ -33,7 +33,6 @@ uuid = { workspace = true }
 # the ordered item stream, the measurements themselves, and Djot-to-plain-text.
 skrib_format = { workspace = true }
 skribisto_model = { workspace = true }
-skribisto_compiler = { workspace = true }
 text-document = { workspace = true }
 
 [lints]

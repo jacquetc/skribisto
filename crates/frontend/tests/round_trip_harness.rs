@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
+// Exports, so it needs the `export` feature (on by default).
+#![cfg(feature = "export")]
+
 //! A hand-run harness for the editor round trip: export a real project to `.docx`/`.odt`
 //! from the command line, so the file can be opened in a real Word or LibreOffice, marked
 //! up by a real person, and read back — then read the marked-up file back against the project

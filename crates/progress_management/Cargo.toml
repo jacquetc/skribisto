@@ -32,7 +32,6 @@ uuid = { workspace = true }
 # counting policy/cache — count_words counts exactly what export would emit.
 skrib_format = { workspace = true }
 skribisto_model = { workspace = true }
-skribisto_compiler = { workspace = true }
 
 [dev-dependencies]
 # Test setup only: build a real store (new_work) and read snapshots back.
