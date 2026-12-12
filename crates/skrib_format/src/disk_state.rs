@@ -51,7 +51,7 @@ const OFFLINE: u32 = 0x0000_1000;
 #[cfg(target_vendor = "apple")]
 pub fn is_placeholder(md: &std::fs::Metadata) -> bool {
     use std::os::darwin::fs::MetadataExt;
-    md.st_flags() & SF_DATALESS != 0
+    md.st_flags() & SF_DATALESS != 0 || seam::pretended(md)
 }
 
 /// Whether `md` describes a cloud placeholder: listed, but its data is not on
@@ -67,8 +67,71 @@ pub fn is_placeholder(md: &std::fs::Metadata) -> bool {
 /// files, so the project's own name is simply absent, and FUSE mounts are
 /// transparent.
 #[cfg(not(any(target_vendor = "apple", windows)))]
-pub fn is_placeholder(_md: &std::fs::Metadata) -> bool {
-    false
+pub fn is_placeholder(md: &std::fs::Metadata) -> bool {
+    seam::pretended(md)
+}
+
+#[cfg(all(unix, feature = "test-placeholders"))]
+pub use seam::{Pretended, pretend_placeholder};
+
+/// Files a test makes read as placeholders (feature `test-placeholders`): by
+/// device and inode, the only identity a `Metadata` carries. Without the
+/// feature nothing is pretended, and nothing is looked up.
+mod seam {
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    fn pretended_set() -> &'static std::sync::Mutex<std::collections::BTreeSet<(u64, u64)>> {
+        static SET: std::sync::OnceLock<std::sync::Mutex<std::collections::BTreeSet<(u64, u64)>>> =
+            std::sync::OnceLock::new();
+        SET.get_or_init(Default::default)
+    }
+
+    /// Make the file or folder at `path` (not followed when it is a link) read
+    /// as a cloud placeholder, in this process, until the guard returned is
+    /// dropped: a file system reuses an inode once its file is gone, and a
+    /// mark kept past its test would make another test's file read as one.
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    pub fn pretend_placeholder(path: &std::path::Path) -> std::io::Result<Pretended> {
+        use std::os::unix::fs::MetadataExt;
+        let md = std::fs::symlink_metadata(path)?;
+        let key = (md.dev(), md.ino());
+        pretended_set()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(key);
+        Ok(Pretended { key })
+    }
+
+    /// A file read as a placeholder while this lives ([`pretend_placeholder`]).
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    #[must_use = "the file reads as a placeholder only while the guard lives"]
+    pub struct Pretended {
+        key: (u64, u64),
+    }
+
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    impl Drop for Pretended {
+        fn drop(&mut self) {
+            pretended_set()
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .remove(&self.key);
+        }
+    }
+
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    pub(super) fn pretended(md: &std::fs::Metadata) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        pretended_set()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .contains(&(md.dev(), md.ino()))
+    }
+
+    #[cfg(not(all(unix, feature = "test-placeholders")))]
+    #[allow(dead_code)]
+    pub(super) fn pretended(_md: &std::fs::Metadata) -> bool {
+        false
+    }
 }
 
 /// [`is_placeholder`] for a file that is about to be **written over**, where a wrong
@@ -118,6 +181,12 @@ impl DiskState {
 /// What is at `path`. An error is a file that is there and cannot be read, which a
 /// caller must treat as "do not write over this".
 pub fn probe(path: &Path) -> io::Result<DiskState> {
+    probe_until(path, &|| false)
+}
+
+/// [`probe`], looking at `stop` every [`READ_STEP`] bytes of the file it hashes:
+/// once `stop` says so, it ends with an error carrying [`Stopped`].
+pub fn probe_until(path: &Path, stop: &dyn Fn() -> bool) -> io::Result<DiskState> {
     let md = match std::fs::metadata(path) {
         Ok(md) => md,
         // A path running through something that is no folder names nothing
@@ -144,16 +213,55 @@ pub fn probe(path: &Path) -> io::Result<DiskState> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(DiskState::Missing),
         Err(e) => return Err(e),
     };
-    let (digest, len) = digest_reader(file)?;
+    let (digest, len) = digest_reader_until(file, stop)?;
     Ok(DiskState::File { digest, len })
 }
 
+/// How many bytes a read that may be stopped reads between two looks at what
+/// stops it.
+pub const READ_STEP: usize = 1 << 16;
+
+/// What a read ends with when its caller said to stop it: carried by the
+/// `io::Error` (`io::Error::other`), told by [`is_stopped`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stopped;
+
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("stopped by its caller")
+    }
+}
+
+impl std::error::Error for Stopped {}
+
+/// The error a read stopped by its caller ends with.
+pub fn stopped() -> io::Error {
+    io::Error::other(Stopped)
+}
+
+/// Whether `e` is a read stopped by its caller.
+pub fn is_stopped(e: &io::Error) -> bool {
+    e.get_ref().is_some_and(|inner| inner.is::<Stopped>())
+}
+
 /// The blake3 of everything `reader` yields, in hex, and how many bytes that was.
-pub fn digest_reader(mut reader: impl Read) -> io::Result<(String, u64)> {
+pub fn digest_reader(reader: impl Read) -> io::Result<(String, u64)> {
+    digest_reader_until(reader, &|| false)
+}
+
+/// [`digest_reader`], looking at `stop` before each [`READ_STEP`] bytes read:
+/// once `stop` says so, it ends with [`stopped`].
+pub fn digest_reader_until(
+    mut reader: impl Read,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<(String, u64)> {
     let mut hasher = blake3::Hasher::new();
-    let mut buf = vec![0u8; 1 << 16];
+    let mut buf = vec![0u8; READ_STEP];
     let mut len: u64 = 0;
     loop {
+        if stop() {
+            return Err(stopped());
+        }
         let n = match reader.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => n,
@@ -225,5 +333,46 @@ mod tests {
         std::fs::write(&a, vec![7u8; 200_000]).unwrap();
         std::fs::write(&b, vec![7u8; 200_000]).unwrap();
         assert_eq!(probe(&a).unwrap(), probe(&b).unwrap());
+    }
+
+    #[test]
+    fn a_read_told_to_stop_stops_and_says_so() {
+        let bytes = vec![7u8; READ_STEP * 3];
+        let looks = std::cell::Cell::new(0);
+        let stop = || {
+            looks.set(looks.get() + 1);
+            looks.get() > 2
+        };
+        let e = digest_reader_until(&bytes[..], &stop).unwrap_err();
+        assert!(is_stopped(&e), "{e}");
+        assert_eq!(looks.get(), 3, "looked at before each step");
+        assert!(!is_stopped(&io::Error::other("a disk error")));
+        assert_eq!(
+            digest_reader_until(&bytes[..], &|| false).unwrap(),
+            digest_reader(&bytes[..]).unwrap()
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(is_stopped(&probe_until(&path, &|| true).unwrap_err()));
+        assert_eq!(
+            probe_until(&path, &|| false).unwrap(),
+            probe(&path).unwrap()
+        );
+    }
+
+    /// A file reads as a placeholder while its guard lives, and never after:
+    /// the inode a later test gets may be this one.
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    #[test]
+    fn a_pretended_placeholder_is_one_only_while_its_guard_lives() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        std::fs::write(&path, b"one").unwrap();
+        let guard = pretend_placeholder(&path).unwrap();
+        assert_eq!(probe(&path).unwrap(), DiskState::NotDownloaded);
+        drop(guard);
+        assert!(matches!(probe(&path).unwrap(), DiskState::File { .. }));
     }
 }

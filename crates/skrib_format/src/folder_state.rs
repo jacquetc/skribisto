@@ -51,6 +51,10 @@ pub const BY_NAME: &str = "@name";
 /// The digest of a file whose data is not on this computer.
 pub const NOT_DOWNLOADED: &str = "@cloud";
 
+/// What [`Listing::scan_every_file`] hands each file to: its path as the disk
+/// spells it, its length, and the digest of its bytes (`None` for a placeholder).
+pub type EveryFile<'a> = dyn FnMut(&[u8], u64, Option<&str>) + 'a;
+
 /// One file of a listing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
@@ -331,6 +335,110 @@ impl Listing {
         Ok(Listing { files, stored })
     }
 
+    /// [`Self::scan`], reading each file once for the listing and for `every`,
+    /// and looking at `stop` before each file and every
+    /// [`crate::disk_state::READ_STEP`] bytes: once `stop` says so, it ends with
+    /// an error [`crate::disk_state::is_stopped`] tells.
+    ///
+    /// `every` is handed each regular file under `root`, at any depth, whatever
+    /// its name and whether or not a listing holds it (hidden, litter, the seal,
+    /// what is inside a stored file's folder), in no set order: its path under
+    /// `root`, its components joined by `/` as the disk spells them
+    /// (`OsStr::as_encoded_bytes`), its length, and the blake3 of its bytes in
+    /// hex, or `None` for a file or a folder whose data is not on this computer,
+    /// which is neither read nor entered. Symbolic links are neither followed
+    /// nor handed over.
+    ///
+    /// The listing is the one [`Self::scan`] gives: a file a listing tells by
+    /// its name is read for `every` and still listed by its name.
+    pub fn scan_every_file(
+        root: &Path,
+        stop: &dyn Fn() -> bool,
+        every: &mut EveryFile<'_>,
+    ) -> io::Result<Listing> {
+        let mut files = BTreeMap::new();
+        let mut stored = BTreeSet::new();
+        // A folder, its path as a listing spells it, and as the disk does.
+        let mut pending = vec![(root.to_path_buf(), String::new(), Vec::new())];
+        while let Some((dir, prefix, raw)) = pending.pop() {
+            if stop() {
+                return Err(crate::disk_state::stopped());
+            }
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(entries) => entries,
+                // A folder removed while the walk was on its way to it.
+                Err(e) if e.kind() == io::ErrorKind::NotFound && !prefix.is_empty() => continue,
+                Err(e) => return Err(e),
+            };
+            for entry in entries {
+                let entry = entry?;
+                let name = entry.file_name();
+                let rel = if prefix.is_empty() {
+                    name.to_string_lossy().into_owned()
+                } else {
+                    format!("{prefix}/{}", name.to_string_lossy())
+                };
+                let mut raw_rel = raw.clone();
+                if !raw_rel.is_empty() {
+                    raw_rel.push(b'/');
+                }
+                raw_rel.extend_from_slice(name.as_encoded_bytes());
+                // Not followed: a link is neither a file nor a folder here.
+                let md = match entry.metadata() {
+                    Ok(md) => md,
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                    Err(e) => return Err(e),
+                };
+                let listed = is_listed(&rel);
+                if md.is_dir() {
+                    if listed && prefix == RESOURCES_DIR {
+                        stored.insert(rel.clone());
+                    }
+                    if crate::disk_state::is_dataless(&md) {
+                        every(&raw_rel, 0, None);
+                        continue;
+                    }
+                    pending.push((entry.path(), rel, raw_rel));
+                } else if md.is_file() {
+                    if stop() {
+                        return Err(crate::disk_state::stopped());
+                    }
+                    if crate::disk_state::is_dataless(&md) {
+                        every(&raw_rel, md.len(), None);
+                        if listed {
+                            files.insert(
+                                rel,
+                                Entry {
+                                    len: md.len(),
+                                    digest: NOT_DOWNLOADED.to_string(),
+                                },
+                            );
+                        }
+                        continue;
+                    }
+                    let read = std::fs::File::open(entry.path())
+                        .and_then(|file| crate::disk_state::digest_reader_until(file, stop));
+                    let (digest, len) = match read {
+                        Ok(read) => read,
+                        // Gone since it was listed: the same answer as never there.
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                        Err(e) => return Err(e),
+                    };
+                    every(&raw_rel, len, Some(&digest));
+                    if listed {
+                        let digest = if told_by_name(&rel) {
+                            BY_NAME.to_string()
+                        } else {
+                            digest
+                        };
+                        files.insert(rel, Entry { len, digest });
+                    }
+                }
+            }
+        }
+        Ok(Listing { files, stored })
+    }
+
     /// [`Self::scan`] for a project that is being **opened**: a file whose data
     /// is still in the cloud is read, which brings it down, and is listed as
     /// not downloaded only when that fails.
@@ -557,6 +665,65 @@ mod tests {
             b"%PDF",
         );
         dir
+    }
+
+    /// One pass gives the listing a scan gives, and every file under the
+    /// folder, whatever a listing leaves out, each with the digest of its bytes.
+    #[test]
+    fn one_pass_lists_the_project_and_hands_over_every_file() {
+        let dir = folder();
+        put(dir.path(), ".git/HEAD", b"ref");
+        put(dir.path(), ".DS_Store", b"x");
+        put(dir.path(), "seal.ron", b"seal");
+        put(dir.path(), "resources/.tmp/partial", b"p");
+        let mut every = Vec::new();
+        let listing = Listing::scan_every_file(dir.path(), &|| false, &mut |rel, len, digest| {
+            every.push((
+                String::from_utf8(rel.to_vec()).unwrap(),
+                len,
+                digest.map(str::to_string),
+            ))
+        })
+        .unwrap();
+        assert_eq!(listing, Listing::scan(dir.path()).unwrap());
+        every.sort();
+        let names: Vec<&str> = every.iter().map(|(rel, _, _)| rel.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                ".DS_Store",
+                ".git/HEAD",
+                "assets/abcdef.png",
+                "binders/00-book/items.ron",
+                "binders/00-book/text/1-one.djot",
+                "project.skrib",
+                "resources/.tmp/partial",
+                "resources/11111111-1111-1111-1111-111111111111/report.pdf",
+                "seal.ron",
+            ]
+        );
+        let png = every
+            .iter()
+            .find(|(rel, _, _)| rel == "assets/abcdef.png")
+            .unwrap();
+        assert_eq!(
+            png.2.as_deref(),
+            Some(blake3::hash(b"\x89PNG....").to_hex().as_str()),
+            "read for every file, though listed by its name"
+        );
+        assert_eq!(png.1, 8);
+
+        let looks = std::cell::Cell::new(0);
+        let e = Listing::scan_every_file(
+            dir.path(),
+            &|| {
+                looks.set(looks.get() + 1);
+                looks.get() > 3
+            },
+            &mut |_, _, _| {},
+        )
+        .unwrap_err();
+        assert!(crate::disk_state::is_stopped(&e), "{e}");
     }
 
     #[test]

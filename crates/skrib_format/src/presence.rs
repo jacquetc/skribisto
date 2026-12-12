@@ -36,7 +36,7 @@ pub const VERSION: u32 = 1;
 /// How many hex digits name the device.
 pub const DEVICE_LEN: usize = 8;
 /// A presence file larger than this is not one of ours and is not read.
-const MAX_LEN: u64 = 16 * 1024;
+pub const MAX_LEN: u64 = 16 * 1024;
 
 /// What a presence file holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,32 +107,21 @@ pub fn is_device_id(device: &str) -> bool {
 /// the project's own name: the file of a single-file project, the root folder of
 /// a folder project (whatever inside it `project` names).
 ///
-/// A file named like a folder project's manifest is one only when it lies in a
-/// folder and is not itself a single-file project: a writer may well have
-/// called a single file `project.skrib`.
-fn anchor(project: &Path) -> PathBuf {
+/// A path named like a folder project's manifest (`project.skrib`) names the
+/// folder it is in, whatever is at it, as everywhere else in the program
+/// (`crate::canonical_project_path`): a single file a writer called
+/// `project.skrib` is that folder's manifest, one that does not read. Nothing
+/// at the path is read, so the place is the same whether anything is there yet
+/// or not, and finding it never waits on a file a provider holds back.
+pub fn anchor(project: &Path) -> PathBuf {
     if project.is_dir() {
         return project.to_path_buf();
     }
-    let text = project.to_string_lossy();
-    let is_manifest = project.file_name().and_then(|n| n.to_str())
-        == Some(crate::shape::MANIFEST_NAME)
-        && !starts_like_a_zip(project);
-    if is_manifest {
-        crate::folder_root(&text)
+    if project.file_name().and_then(|n| n.to_str()) == Some(crate::shape::MANIFEST_NAME) {
+        crate::folder_root(&project.to_string_lossy())
     } else {
         project.to_path_buf()
     }
-}
-
-/// Whether the file at `path` opens with a zip's signature.
-fn starts_like_a_zip(path: &Path) -> bool {
-    use std::io::Read;
-    let mut magic = [0u8; 4];
-    std::fs::File::open(path)
-        .and_then(|mut f| f.read_exact(&mut magic))
-        .is_ok()
-        && (magic == *b"PK\x03\x04" || magic == *b"PK\x05\x06")
 }
 
 /// Where the presence file of `device` for the project at `project` lies.
@@ -240,10 +229,12 @@ fn standing(project: &Path, device: &str) -> Standing {
 
 /// Read the presence file at `path`. `None` for anything that is not one: too
 /// large, not JSON, no device id, or a device id that is not the one its name
-/// bears (a sync service's conflict copy of a presence file is nobody's).
+/// bears (a sync service's conflict copy of a presence file is nobody's). A
+/// placeholder whose data is not on this computer is not read (reading it makes
+/// the system fetch it), and is none either.
 pub fn read(path: &Path) -> Option<Presence> {
     let md = std::fs::symlink_metadata(path).ok()?;
-    if !md.is_file() || md.len() > MAX_LEN {
+    if !md.is_file() || md.len() > MAX_LEN || crate::disk_state::is_dataless(&md) {
         return None;
     }
     let presence: Presence = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
@@ -495,5 +486,61 @@ mod tests {
         let unread = presence("99999999", "yesterday");
         assert_eq!(liveness(&unread, None, now), Liveness::LeftOpen);
         assert_eq!(fresh.display_name(), "Atelier");
+    }
+
+    /// A project named like a folder's manifest names the folder, whatever is
+    /// at it: nothing yet, a manifest, or an archive a writer named so.
+    #[test]
+    fn a_manifest_name_always_names_its_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(crate::shape::MANIFEST_NAME);
+        let beside = dir.path().with_file_name(format!(
+            "{}.1a2b3c4d.presence",
+            dir.path().file_name().unwrap().to_string_lossy()
+        ));
+        assert_eq!(anchor(&path), dir.path(), "nothing there");
+        assert_eq!(path_for(&path, "1a2b3c4d").unwrap(), beside);
+        let bundle = crate::tests::build_bundle_with_bytes(
+            crate::bundle::ShapeTag::Zip,
+            std::collections::BTreeMap::new(),
+            |_| {},
+        );
+        crate::zip_io::write_zip(&path, &bundle, &mut || Ok(())).unwrap();
+        assert_eq!(anchor(&path), dir.path(), "an archive named so");
+        assert_eq!(path_for(&path, "1a2b3c4d").unwrap(), beside);
+    }
+
+    /// A presence file whose data is not on this computer is not read, and so
+    /// is nobody's; one named like a manifest is not read to place one.
+    #[cfg(all(unix, feature = "test-placeholders"))]
+    #[test]
+    fn a_placeholder_is_never_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("Novel.skrib");
+        let theirs = presence("99999999", "2026-12-07T13:06:00Z");
+        let path = write(&project, &theirs).unwrap();
+        assert_eq!(list(&project), vec![theirs]);
+        let _placeholder = crate::disk_state::pretend_placeholder(&path).unwrap();
+        assert_eq!(read(&path), None);
+        assert_eq!(list(&project), Vec::new());
+
+        let manifest = dir.path().join("Kept").join(crate::shape::MANIFEST_NAME);
+        std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(&manifest)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let _manifest_placeholder = crate::disk_state::pretend_placeholder(&manifest).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let looked = manifest.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send((anchor(&looked), list(&looked)));
+        });
+        let (at, listed) = rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the placeholder was read");
+        assert_eq!(at, dir.path().join("Kept"));
+        assert!(listed.is_empty());
     }
 }

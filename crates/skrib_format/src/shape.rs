@@ -127,4 +127,29 @@ mod tests {
         let once = canonical_project_path("/x/Novel/project.skrib");
         assert_eq!(canonical_project_path(&once), once);
     }
+
+    /// A path named `project.skrib` is a folder's manifest by its name alone:
+    /// nothing at it is read, so a pipe nobody writes to (as a file a slow
+    /// provider holds back would) blocks neither the shape nor the folder.
+    #[cfg(unix)]
+    #[test]
+    fn a_manifest_is_told_by_its_name_and_never_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(MANIFEST_NAME);
+        let made = std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let looked = path.to_string_lossy().into_owned();
+        std::thread::spawn(move || {
+            let _ = tx.send((detect_shape(&looked).ok(), folder_root(&looked)));
+        });
+        let (shape, root) = rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the manifest was read");
+        assert_eq!(shape, Some(SkribShape::ExplodedFolder));
+        assert_eq!(root, dir.path());
+    }
 }

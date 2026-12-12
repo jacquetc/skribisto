@@ -534,7 +534,7 @@ fn load_zip(path: &std::path::Path) -> Result<HistoryLog, HistoryUnreadable> {
     let file =
         std::fs::File::open(path).map_err(|e| unreadable(format!("{}: {e}", path.display())))?;
     // The blobs are Djot from an untrusted bundle, read the same as the live prose,
-    // so they are bounded by the same guard `read_zip` uses on the rest of the file.
+    // so they are bounded by the same guard `read_zip_until` uses on the rest of the file.
     let (mut archive, mut guard) = crate::zip_guard::ZipGuard::open(crate::zip_io::LIMITS, file)
         .map_err(|e| unreadable(format!("{}: {e:#}", path.display())))?;
     let text = match guard.read_named(&mut archive, HISTORY_INDEX) {

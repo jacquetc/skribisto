@@ -417,7 +417,7 @@ fn read_entry(bundle: &Path, rel: &str) -> Result<String> {
             let file = std::fs::File::open(bundle)
                 .with_context(|| format!("opening {}", bundle.display()))?;
             // A backup is a bundle like any other, so its blob inflates under the
-            // same guard `read_zip` uses.
+            // same guard `read_zip_until` uses.
             let (mut archive, mut guard) =
                 crate::zip_guard::ZipGuard::open(crate::zip_io::LIMITS, file)
                     .with_context(|| format!("reading zip {}", bundle.display()))?;

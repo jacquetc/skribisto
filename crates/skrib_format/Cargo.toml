@@ -25,6 +25,11 @@ name = "skrib_format"
 # with. Off by default; each reader's crate turns it on in its own
 # dev-dependencies, so the fixtures never reach a release build.
 hostile-fixtures = []
+# A seam for the tests of every reader that must never read a cloud placeholder:
+# `disk_state::pretend_placeholder` makes a file on a system without placeholder
+# flags read as one, so a test can show that nothing opens it. Never in a build
+# the program ships.
+test-placeholders = []
 
 [dependencies]
 anyhow = { workspace = true }

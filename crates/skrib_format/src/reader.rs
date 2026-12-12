@@ -24,6 +24,23 @@ use super::{folder_io, zip_io};
 /// has been extracted to a tempdir. Gating up front replaces both with one specific,
 /// actionable [`SkribFormatError::TooNew`], at the cost of reading one small file twice.
 pub fn read_bundle(path: &str) -> Result<WorkBundle, SkribFormatError> {
+    read_bundle_until(path, &|| false)
+}
+
+/// [`read_bundle`], looking at `stop` while it reads: before each member of an
+/// archive it extracts and every [`crate::disk_state::READ_STEP`] bytes it writes,
+/// and before and after reading a folder, whose reading reads its text and
+/// points at its pictures and stored files without reading them. Once `stop`
+/// says so it ends with an error whose cause [`crate::disk_state::is_stopped`]
+/// tells.
+pub fn read_bundle_until(
+    path: &str,
+    stop: &dyn Fn() -> bool,
+) -> Result<WorkBundle, SkribFormatError> {
+    let stopped = || SkribFormatError::Unreadable(crate::disk_state::stopped().into());
+    if stop() {
+        return Err(stopped());
+    }
     let shape = detect_shape(path).map_err(SkribFormatError::Unreadable)?;
 
     let mut bundle = match shape {
@@ -33,7 +50,7 @@ pub fn read_bundle(path: &str) -> Result<WorkBundle, SkribFormatError> {
         }
         SkribShape::ZipFile => {
             version_gate::check_version_gate(path, shape)?;
-            zip_io::read_zip(Path::new(path)).map_err(SkribFormatError::Unreadable)?
+            zip_io::read_zip_until(Path::new(path), stop).map_err(SkribFormatError::Unreadable)?
         }
         SkribShape::LegacySqlite => {
             return Err(SkribFormatError::Unreadable(anyhow::anyhow!(
@@ -42,8 +59,43 @@ pub fn read_bundle(path: &str) -> Result<WorkBundle, SkribFormatError> {
         }
     };
 
+    if stop() {
+        return Err(stopped());
+    }
     migrate_bundle(&mut bundle).map_err(SkribFormatError::Unreadable)?;
     Ok(bundle)
+}
+
+/// Whether the file at `path` is an archive of something else: its directory
+/// reads, within the limits every project archive is read under (the number
+/// of entries above all), and names no `project.skrib`. One whose directory
+/// does not read, or is over those limits, is not (an archive cut short, or one
+/// refused). `stop` is looked at first: once it says so, the answer is `false`
+/// and nothing is read.
+///
+/// Only the directory is read, as a project archive's read reads it first.
+pub fn is_archive_of_something_else(path: &str, stop: &dyn Fn() -> bool) -> bool {
+    archive_without_manifest(Path::new(path), zip_io::LIMITS, stop)
+}
+
+fn archive_without_manifest(
+    path: &Path,
+    limits: crate::zip_guard::ZipLimits,
+    stop: &dyn Fn() -> bool,
+) -> bool {
+    if stop() {
+        return false;
+    }
+    let Ok(file) = File::open(path) else {
+        return false;
+    };
+    let Ok((mut archive, guard)) = crate::zip_guard::ZipGuard::open(limits, file) else {
+        return false;
+    };
+    guard
+        .check_directory(&mut archive, |name| name == MANIFEST_NAME)
+        .is_ok()
+        && archive.index_for_name(MANIFEST_NAME).is_none()
 }
 
 /// Read **only** the `project.skrib` manifest from a bundle, without extracting
@@ -80,5 +132,58 @@ pub fn peek_manifest(path: &str) -> Result<ProjectManifest> {
         SkribShape::LegacySqlite => {
             anyhow::bail!("'{path}' is a legacy SQLite file; it has no manifest")
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn archive(path: &Path, names: &[&str]) {
+        let mut zip = zip::ZipWriter::new(File::create(path).unwrap());
+        for name in names {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut zip, b"x").unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    /// An archive of something else is one whose directory reads within the
+    /// limits and names no manifest; one over the limits, or cut short, or
+    /// holding a manifest, is not; a stop reads nothing.
+    #[test]
+    fn an_archive_of_something_else_is_told_within_the_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let photos = dir.path().join("photos.skrib");
+        archive(&photos, &["a.txt", "b.txt", "c.txt"]);
+        let limits = |max_entries| crate::zip_guard::ZipLimits {
+            max_entries,
+            ..zip_io::LIMITS
+        };
+        assert!(archive_without_manifest(&photos, limits(3), &|| false));
+        assert!(
+            !archive_without_manifest(&photos, limits(2), &|| false),
+            "over the entry cap: refused, as the read refuses it"
+        );
+        assert!(!archive_without_manifest(&photos, limits(3), &|| true));
+        assert!(is_archive_of_something_else(
+            &photos.to_string_lossy(),
+            &|| false
+        ));
+
+        let project = dir.path().join("Novel.skrib");
+        archive(&project, &[MANIFEST_NAME, "tags.ron"]);
+        assert!(!is_archive_of_something_else(
+            &project.to_string_lossy(),
+            &|| false
+        ));
+
+        let bytes = std::fs::read(&photos).unwrap();
+        std::fs::write(&photos, &bytes[..bytes.len() / 2]).unwrap();
+        assert!(!is_archive_of_something_else(
+            &photos.to_string_lossy(),
+            &|| false
+        ));
     }
 }

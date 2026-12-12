@@ -153,13 +153,21 @@ pub(crate) const LIMITS: crate::zip_guard::ZipLimits = crate::zip_guard::ZipLimi
     max_ratio: MAX_RATIO,
 };
 
-pub fn read_zip(path: &Path) -> Result<WorkBundle> {
+/// Read the project archive at `path`, looking at `stop` before each member it
+/// extracts and every [`crate::disk_state::READ_STEP`] bytes it writes: once
+/// `stop` says so, it ends with an error whose cause
+/// [`crate::disk_state::is_stopped`] tells, and what it extracted goes with its
+/// scratch folder.
+pub fn read_zip_until(path: &Path, stop: &dyn Fn() -> bool) -> Result<WorkBundle> {
     let dir = crate::scratch::tempdir().context("creating extract dir")?;
     let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let (mut archive, mut guard) = crate::zip_guard::ZipGuard::open(LIMITS, file)
         .with_context(|| format!("reading zip {}", path.display()))?;
-    extract_guarded(&mut archive, &mut guard, dir.path())
+    extract_guarded(&mut archive, &mut guard, dir.path(), stop)
         .with_context(|| format!("extracting zip {}", path.display()))?;
+    if stop() {
+        return Err(crate::disk_state::stopped().into());
+    }
     // The pictures and files stay in the extraction: the bundle's blobs point at
     // them, and the folder is removed once the last of those is dropped.
     let dir = std::sync::Arc::new(dir);
@@ -190,12 +198,16 @@ fn extract_guarded<R: std::io::Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     guard: &mut crate::zip_guard::ZipGuard,
     dest: &Path,
+    stop: &dyn Fn() -> bool,
 ) -> Result<()> {
     // Refuse the entry count and any member declaring more than it may before a byte
     // is inflated. Every member is extracted, so every one is weighed.
     guard.check_directory(archive, |_| true)?;
 
     for i in 0..archive.len() {
+        if stop() {
+            return Err(crate::disk_state::stopped().into());
+        }
         let mut entry = archive.by_index(i)?;
 
         // `enclosed_name` is the zip crate's own "is this name safe to join"
@@ -244,8 +256,11 @@ fn extract_guarded<R: std::io::Read + std::io::Seek>(
         // what is left of the archive's ceiling, so a single ~8 MB deflate stream
         // expanding to 8 GiB is refused mid-write rather than filling `$TMPDIR`
         // (commonly tmpfs, i.e. RAM) first.
-        let mut out =
-            File::create(&target).with_context(|| format!("creating {}", target.display()))?;
+        let mut out = Stopping {
+            inner: File::create(&target)
+                .with_context(|| format!("creating {}", target.display()))?,
+            stop,
+        };
         if let Err(e) = guard.copy(&mut entry, &mut out) {
             // Remove the partial file rather than leaving it for `read_folder`
             // to meet as a truncated manifest.
@@ -256,6 +271,27 @@ fn extract_guarded<R: std::io::Read + std::io::Seek>(
     }
 
     Ok(())
+}
+
+/// A writer that fails with [`crate::disk_state::stopped`] once `stop` says so,
+/// looked at before every write: an inflating member is written in steps no
+/// larger than the copy's buffer, so a stop is seen within one of them.
+struct Stopping<'a, W> {
+    inner: W,
+    stop: &'a dyn Fn() -> bool,
+}
+
+impl<W: std::io::Write> std::io::Write for Stopping<'_, W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if (self.stop)() {
+            return Err(crate::disk_state::stopped());
+        }
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
 }
 
 /// Pack `src_dir`'s tree into a fresh zip, written through `target` (an
@@ -389,7 +425,7 @@ mod tests {
             .insert("h".into(), vec![0x89, b'P', b'N', b'G'].into());
         write_zip(&path, &bundle, &mut || Ok(())).unwrap();
 
-        let back = read_zip(&path).unwrap();
+        let back = read_zip_until(&path, &|| false).unwrap();
         let blob = back.asset_blobs.get("h").unwrap();
         // Not in memory: a file in the extraction, which the blob keeps alive.
         let file = blob.path().unwrap().to_path_buf();
@@ -397,5 +433,66 @@ mod tests {
         assert_eq!(blob.read().unwrap(), vec![0x89, b'P', b'N', b'G']);
         drop(back);
         assert!(!file.exists());
+    }
+
+    /// A read told to stop stops inside the extraction: within the member it is
+    /// writing, a large picture included, never only at its end.
+    #[test]
+    fn a_zip_read_told_to_stop_stops_within_a_member() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        let picture = vec![7u8; 4 << 20];
+        let mut bundle = crate::tests::build_bundle_with_bytes(
+            crate::bundle::ShapeTag::Zip,
+            std::collections::BTreeMap::new(),
+            |_| {},
+        );
+        bundle.assets = vec![crate::bundle::AssetFile {
+            file_id: 1,
+            created_at: String::new(),
+            updated_at: String::new(),
+            content_hash: "h".into(),
+            file_name: "a.png".into(),
+            mime_type: "image/png".into(),
+            width: 1,
+            height: 1,
+            byte_size: picture.len() as u64,
+            alt: String::new(),
+            path: crate::media::asset_relpath("h", "png"),
+        }];
+        bundle
+            .asset_blobs
+            .insert("h".into(), picture.clone().into());
+        write_zip(&path, &bundle, &mut || Ok(())).unwrap();
+        assert!(read_zip_until(&path, &|| false).is_ok());
+
+        // Count the looks a whole read takes, then stop at each one of them:
+        // every stop ends the read, said as stopped.
+        let looks = std::cell::Cell::new(0usize);
+        read_zip_until(&path, &|| {
+            looks.set(looks.get() + 1);
+            false
+        })
+        .unwrap();
+        let total = looks.get();
+        assert!(
+            total > (4 << 20) / crate::disk_state::READ_STEP,
+            "looked at within the picture, not once per member: {total}"
+        );
+        for at in [1, total / 2, total] {
+            let seen = std::cell::Cell::new(0usize);
+            let e = read_zip_until(&path, &|| {
+                seen.set(seen.get() + 1);
+                seen.get() >= at
+            })
+            .unwrap_err();
+            assert!(
+                e.chain().any(|c| c
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(crate::disk_state::is_stopped)
+                    || c.is::<crate::disk_state::Stopped>()),
+                "{e:#}"
+            );
+        }
     }
 }

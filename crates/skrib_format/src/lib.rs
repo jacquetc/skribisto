@@ -196,9 +196,9 @@ pub use markup_depth::{
     MARKUP_QUOTE_LEVELS_KEPT, MAX_HTML_DEPTH, MAX_MARKDOWN_DEPTH, MarkupTooDeep,
 };
 pub use place::{SourceChanged, place_file_as_the_project_checked, rewrite_record_checked};
-pub use reader::{peek_manifest, read_bundle};
+pub use reader::{is_archive_of_something_else, peek_manifest, read_bundle, read_bundle_until};
 pub use safe_path::{UnsafePath, bundle_relative};
-pub use shape::{SkribShape, canonical_project_path, detect_shape, folder_root};
+pub use shape::{MANIFEST_NAME, SkribShape, canonical_project_path, detect_shape, folder_root};
 pub use slug::{
     binder_dir_name, nearest_titled_ancestor, nearest_titled_ancestors, prose_file_name,
     prose_kind, prose_relpath, short_id, slugify,
