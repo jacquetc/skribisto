@@ -53,7 +53,7 @@ use crate::shared::import_destination::{OpenRefusal, refuse_if_open_saying};
 use frontend::AppContext;
 use frontend::commands::work_management_commands;
 use frontend::common::entities::GoalUnit;
-use frontend::work_management::{NewWorkDto, NewWorkTemplate};
+use frontend::work_management::{NewWorkDto, NewWorkTemplate, StatusLadder};
 
 use crate::app::PendingAction;
 use crate::shell::windows::ProjectWindowFactory;
@@ -85,6 +85,7 @@ pub(crate) fn new_work_dto(
     paratexts: ParatextPlanDto,
     author_name: String,
     goal_unit: GoalUnit,
+    ladder: crate::statuses::Preset,
 ) -> NewWorkDto {
     NewWorkDto {
         file_name,
@@ -126,6 +127,14 @@ pub(crate) fn new_work_dto(
         paratext_front: paratexts.front,
         paratext_back: paratexts.back,
         goal_unit,
+        // The ladder is seeded by the backend, as part of the project it creates: the
+        // names resolved here in the interface's locale, the categories the ladder's own.
+        status_names: ladder.resolved_names(),
+        status_ladder: match ladder {
+            crate::statuses::Preset::Drafting => StatusLadder::Drafting,
+            crate::statuses::Preset::Passes => StatusLadder::Passes,
+            crate::statuses::Preset::Plume => StatusLadder::Plume,
+        },
     }
 }
 
@@ -862,6 +871,11 @@ impl NewWorkViewModel {
             // than putting whitespace on the title page.
             self.author.get().trim().to_string(),
             self.goal_unit.get(),
+            // An untouched picker is the default ladder, never none: see
+            // `ProjectStarters::statuses`.
+            self.status_preset
+                .get()
+                .unwrap_or(crate::statuses::Preset::DEFAULT),
         )
     }
 
@@ -1099,8 +1113,15 @@ mod tests {
             ParatextPlanDto::default(),
             "A. Writer".into(),
             GoalUnit::default(),
+            crate::statuses::Preset::Passes,
         );
         assert_eq!(dto.author_name, "A. Writer");
+        // The chosen ladder travels too, named in the interface's locale.
+        assert_eq!(dto.status_ladder, StatusLadder::Passes);
+        assert_eq!(
+            dto.status_names,
+            crate::statuses::Preset::Passes.resolved_names()
+        );
     }
 
     /// The name is optional. Left blank — or filled with only spaces, which the
@@ -1119,6 +1140,7 @@ mod tests {
                 ParatextPlanDto::default(),
                 typed.trim().to_string(),
                 GoalUnit::default(),
+                crate::statuses::Preset::DEFAULT,
             );
             assert_eq!(dto.author_name, "", "{typed:?} must arrive as unset");
         }

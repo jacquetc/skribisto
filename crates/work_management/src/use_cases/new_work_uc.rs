@@ -21,9 +21,9 @@ use common::direct_access::work::WorkRelationshipField;
 use common::direct_access::work_info::WorkInfoRelationshipField;
 #[allow(unused_imports)]
 use common::entities::{
-    Binder, BinderItem, BinderTag, ChapterMode, Content, DictWord, Holiday, Milestone, Pace,
-    ProgressSnapshot, RecentWork, Root, Search, SmartPunctuation, System, TextReplacementRule,
-    TrashInfo, Work, WorkInfo, WorkShape,
+    Binder, BinderItem, BinderStatus, BinderTag, ChapterMode, Content, DictWord, Holiday,
+    Milestone, Pace, ProgressSnapshot, RecentWork, Root, Search, SmartPunctuation, System,
+    TextReplacementRule, TrashInfo, Work, WorkInfo, WorkShape,
 };
 use common::types::EntityId;
 use std::path::Path;
@@ -61,6 +61,8 @@ pub trait NewWorkUnitOfWorkFactoryTrait: Send + Sync {
 // `Root.works` is an append, not a replace (below) — read-modify-write needs the
 // current list first.
 #[macros::uow_action(entity = "Root", action = "GetRelationship")]
+// The status ladder the caller named (`NewWorkDto.status_names`).
+#[macros::uow_action(entity = "BinderStatus", action = "CreateOrphan")]
 pub trait NewWorkUnitOfWorkTrait: CommandUnitOfWork {
     /// This open Work's in-process key: what the extension seam's in-memory
     /// state is keyed by. See [`common::open_work`].
@@ -107,6 +109,16 @@ fn work_title(dto: &NewWorkDto) -> String {
     }
 }
 
+/// The shared ladder a DTO's choice names.
+fn ladder_of(ladder: &crate::StatusLadder) -> skribisto_model::status_ladders::StatusLadder {
+    use skribisto_model::status_ladders::StatusLadder as L;
+    match ladder {
+        crate::StatusLadder::Drafting => L::Drafting,
+        crate::StatusLadder::Passes => L::Passes,
+        crate::StatusLadder::Plume => L::Plume,
+    }
+}
+
 impl NewWorkUseCase {
     pub fn new(uow_factory: Box<dyn NewWorkUnitOfWorkFactoryTrait>) -> Self {
         NewWorkUseCase { uow_factory }
@@ -121,6 +133,21 @@ impl NewWorkUseCase {
         if dto.file_name.trim().is_empty() {
             anyhow::bail!("new work has no file name — choose a name and location");
         }
+
+        // Checked before anything is written: names from another ladder would put every
+        // rung in the wrong bucket.
+        let ladder = ladder_of(&dto.status_ladder);
+        let rungs = if dto.status_names.is_empty() {
+            Vec::new()
+        } else {
+            ladder.rungs(&dto.status_names).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "the {ladder:?} status ladder has {} rungs, and {} names were given",
+                    ladder.categories().len(),
+                    dto.status_names.len()
+                )
+            })?
+        };
 
         let mut uow = self.uow_factory.create();
         uow.begin_transaction()?;
@@ -200,6 +227,28 @@ impl NewWorkUseCase {
             smart_punctuation: smart_punctuation.id,
             ..Default::default()
         })?;
+
+        // The status ladder, rung by rung, when the caller named one: it used to be
+        // seeded from a `NewWork` subscriber, after the fact and on the project's undo
+        // stack. Here it is part of the project as created, like the template's rows.
+        let mut status_ids: Vec<EntityId> = Vec::with_capacity(rungs.len());
+        for (name, category) in rungs {
+            let status = uow.create_orphan_binder_status(&BinderStatus {
+                created_at: now,
+                updated_at: now,
+                // Minted here: a rung outlives the session, and every `EntityId` is
+                // re-minted on the next `load_work`.
+                uid: common::uid::new_uid(),
+                name: name.to_string(),
+                category,
+                details: String::new(),
+                ..Default::default()
+            })?;
+            status_ids.push(status.id);
+        }
+        if !status_ids.is_empty() {
+            uow.set_work_relationship(&work.id, &WorkRelationshipField::Statuses, &status_ids)?;
+        }
 
         // Template subtree: binders → items → content (already model-valid).
         let mut binder_ids: Vec<EntityId> = Vec::new();

@@ -45,6 +45,8 @@ fn new_work_dto(name: &str) -> NewWorkDto {
         paratext_front: Vec::new(),
         paratext_back: Vec::new(),
         author_name: String::new(),
+        status_names: Vec::new(),
+        status_ladder: Default::default(),
     }
 }
 

@@ -64,7 +64,7 @@ pub(crate) const SEEDING_SITES: &[SeedingSite] = &[
     // The status-ladder presets, stored as `BinderStatus` names.
     SeedingSite {
         file: "statuses/presets.rs",
-        markers: &["pub fn rows(self)"],
+        markers: &["fn names(self)"],
         keys: &[
             "status-done",
             "status-draft",

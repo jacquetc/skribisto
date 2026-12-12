@@ -115,16 +115,17 @@ pub struct NewWorkDto {
     pub language: Vec<String>,
     pub chapter_scene_mode: bool,
     pub author_name: String,
-    /// Which unit this project's word/character targets are expressed in. Hand-added, like
-    /// the two paratext lists below — re-add it if this file is ever regenerated.
+    /// Which unit this project's word/character targets are expressed in. Declared in the
+    /// manifest with the two paratext lists below, but the generator gives this field a
+    /// `GoalUnit` enum of the feature's own: it is the entity enum, and a regeneration
+    /// must put that back.
     ///
     /// Chosen in the New Work panel, seeded from `language` by
     /// `skribisto_model::goal_unit::default_unit_for_language` and overridable there.
     #[serde(default)]
     pub goal_unit: common::entities::GoalUnit,
-    // Hand-added, and dropped by regeneration if not restored — the same hazard
-    // `ImportDjotDto.options` documents in `document_io`. Re-add these two (or
-    // declare them in the manifest) whenever this file is regenerated.
+    // Declared in the manifest, so that it describes the code; the `#[serde(default)]`
+    // on each is hand-added and dropped by a regeneration.
     /// Paratext titles to create before the manuscript, verbatim from the chosen preset.
     /// Empty means the writer chose no structure, which is a first-class answer.
     ///
@@ -136,6 +137,25 @@ pub struct NewWorkDto {
     /// The same, created after the manuscript.
     #[serde(default)]
     pub paratext_back: Vec<String>,
+    /// The project's status ladder, rung by rung, in ladder order: the names as the caller
+    /// resolved them (the New Work form passes its localised preset names, a rung's name
+    /// being project data stored literally from then on). Empty seeds no ladder.
+    #[serde(default)]
+    pub status_names: Vec<String>,
+    /// Which ladder [`Self::status_names`] are, which decides each rung's category
+    /// (`skribisto_model::status_ladders`). Read only when the names are given.
+    #[serde(default)]
+    pub status_ladder: StatusLadder,
+}
+
+/// The status ladders a project can start from. The names are the caller's; the
+/// categories each ladder gives its rungs are `skribisto_model::status_ladders`'.
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum StatusLadder {
+    #[default]
+    Drafting,
+    Passes,
+    Plume,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]

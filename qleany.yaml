@@ -1562,6 +1562,7 @@ features:
     - Binder
     - BinderItem
     - Content
+    - BinderStatus
     undoable: false
     dto_in:
       name: NewWorkDto
@@ -1594,6 +1595,37 @@ features:
         type: boolean
       - name: author_name
         type: string
+      # Which unit the project's word/character targets are in. In the code this is the
+      # entity enum `common::entities::GoalUnit`, not an enum of this feature: dtos.rs
+      # keeps that type (see its note), and a regeneration must keep it too.
+      - name: goal_unit
+        type: enum
+        enum_name: GoalUnit
+        enum_values:
+        - Words
+        - Characters
+      # Paratext titles to create before and after the manuscript, verbatim from the
+      # chosen preset, resolved by the caller. Empty is a first-class answer.
+      - name: paratext_front
+        type: string
+        is_list: true
+      - name: paratext_back
+        type: string
+        is_list: true
+      # The project's status ladder, seeded by the backend in order: the rung names as the
+      # caller resolved them (the desktop passes its localised preset names), and which
+      # ladder they are, which decides each rung's category
+      # (`skribisto_model::status_ladders`). Empty seeds no ladder, as before.
+      - name: status_names
+        type: string
+        is_list: true
+      - name: status_ladder
+        type: enum
+        enum_name: StatusLadder
+        enum_values:
+        - Drafting
+        - Passes
+        - Plume
 - name: export_management
   use_cases:
   - name: export_work
@@ -1632,6 +1664,9 @@ features:
         - Html
         - Latex
         - Docx
+        # OpenDocument Text: the format a LibreOffice-using editor works in, and the
+        # second half (with DOCX) of the editorial comment round trip.
+        - Odt
         - Epub
         - Pdf
       - name: scope_kind
@@ -1658,6 +1693,12 @@ features:
         type: integer
       - name: output_path
         type: string
+      # Comments written into the file; 0 for every format that does not carry them.
+      - name: comments_written
+        type: integer
+      # Comments that belonged in this export and could not be placed, so were left out.
+      - name: comments_orphaned
+        type: integer
 - name: mention_management
   use_cases:
   # Read-only pass over the open Work: match every discoverable item's title and

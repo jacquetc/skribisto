@@ -1063,6 +1063,8 @@ fn a_real_analysis_lands_a_plan_on_the_review_step() {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .unwrap();
@@ -1170,6 +1172,8 @@ fn a_failed_analysis_keeps_its_reason() {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .unwrap();
@@ -1271,6 +1275,8 @@ fn a_docx_import_saved_as_a_project() {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .unwrap();
@@ -1963,6 +1969,8 @@ fn analysed_with_a_picture() -> Analysed {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .unwrap();

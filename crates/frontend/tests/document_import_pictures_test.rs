@@ -199,6 +199,8 @@ fn new_project(project: &Path, media_root: &Path, is_folder: bool) -> AppContext
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new work");
@@ -367,6 +369,8 @@ fn an_imported_picture_is_saved_with_the_project_and_opens_with_it() {
                 chapter_scene_mode: false,
                 paratext_front: Vec::new(),
                 paratext_back: Vec::new(),
+                status_names: Vec::new(),
+                status_ladder: Default::default(),
             },
         )
         .expect("new work");

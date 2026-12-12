@@ -40,6 +40,8 @@ fn a_loaded_project_keeps_the_dates_of_its_file_and_an_empty_date_stays_empty() 
                 chapter_scene_mode: false,
                 paratext_front: Vec::new(),
                 paratext_back: Vec::new(),
+                status_names: Vec::new(),
+                status_ladder: Default::default(),
             },
         )
         .expect("new_work seeds the store");

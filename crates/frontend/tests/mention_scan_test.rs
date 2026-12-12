@@ -254,6 +254,8 @@ fn work_management_new(ctx: &AppContext, dir: &std::path::Path) {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new_work");

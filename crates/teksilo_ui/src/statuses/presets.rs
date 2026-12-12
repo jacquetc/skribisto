@@ -23,13 +23,15 @@
 //! created. An empty tag palette is a project that simply has no tags yet; an empty ladder
 //! is a project with no status feature at all.
 //!
-//! # Why the categories are assigned here and not derived
+//! # Why the categories are assigned per ladder and not derived
 //!
 //! [`StatusCategory`] owns the glyph and the per-theme colour, and the app owns the
 //! category. A preset therefore has to say which bucket each rung sits in, and it is a
 //! judgement per ladder — "1st Edit" is drafting in an eight-rung pass-counting ladder and
 //! would be revision in a four-rung one. Deriving it from position would get the short
-//! ladders right and the long ones wrong.
+//! ladders right and the long ones wrong. The judgement is
+//! [`skribisto_model::status_ladders`], one table the backend reads too: a new project's
+//! ladder is seeded by `work_management::new_work` from the names resolved here.
 
 use common::entities::StatusCategory;
 use teksilo::i18n::LocalizedString;
@@ -76,37 +78,57 @@ impl Preset {
         }
     }
 
-    /// The rungs, in ladder order, resolved in the active locale.
-    pub fn rows(self) -> Vec<StatusRow> {
-        use StatusCategory as C;
+    /// The ladder this preset is, in the backend's vocabulary: what decides each rung's
+    /// category, and what `work_management::new_work` is told when it seeds one.
+    pub fn ladder(self) -> skribisto_model::status_ladders::StatusLadder {
+        use skribisto_model::status_ladders::StatusLadder as L;
+        match self {
+            Preset::Drafting => L::Drafting,
+            Preset::Passes => L::Passes,
+            Preset::Plume => L::Plume,
+        }
+    }
+
+    /// The rung names, in ladder order, unresolved.
+    fn names(self) -> Vec<LocalizedString> {
         match self {
             Preset::Drafting => vec![
-                rung(tr!(status_todo()), C::Planned),
-                rung(tr!(status_draft()), C::Drafting),
-                rung(tr!(status_revised()), C::Revised),
-                rung(tr!(status_final()), C::Final),
+                tr!(status_todo()),
+                tr!(status_draft()),
+                tr!(status_revised()),
+                tr!(status_final()),
             ],
             Preset::Passes => vec![
-                rung(tr!(status_outline()), C::Planned),
-                rung(tr!(status_draft()), C::Drafting),
-                rung(tr!(status_first_edit()), C::Drafting),
-                rung(tr!(status_second_edit()), C::Revised),
-                rung(tr!(status_done()), C::Final),
+                tr!(status_outline()),
+                tr!(status_draft()),
+                tr!(status_first_edit()),
+                tr!(status_second_edit()),
+                tr!(status_done()),
             ],
             // Plume's ladder verbatim, in its own order, because a Plume project stores an
             // *index* into exactly this list. Reordering or collapsing it would silently
             // re-point every imported scene.
             Preset::Plume => vec![
-                rung(tr!(status_plume_draft_1()), C::Planned),
-                rung(tr!(status_plume_draft_2()), C::Drafting),
-                rung(tr!(status_plume_draft_3()), C::Drafting),
-                rung(tr!(status_plume_edit_1()), C::Drafting),
-                rung(tr!(status_plume_edit_2()), C::Drafting),
-                rung(tr!(status_plume_edit_3()), C::Revised),
-                rung(tr!(status_plume_proofread()), C::Revised),
-                rung(tr!(status_plume_finished()), C::Final),
+                tr!(status_plume_draft_1()),
+                tr!(status_plume_draft_2()),
+                tr!(status_plume_draft_3()),
+                tr!(status_plume_edit_1()),
+                tr!(status_plume_edit_2()),
+                tr!(status_plume_edit_3()),
+                tr!(status_plume_proofread()),
+                tr!(status_plume_finished()),
             ],
         }
+    }
+
+    /// The rungs, in ladder order, resolved in the active locale. The category of each is
+    /// [`skribisto_model::status_ladders`]' judgement, shared with the backend.
+    pub fn rows(self) -> Vec<StatusRow> {
+        self.names()
+            .into_iter()
+            .zip(self.ladder().categories().iter().cloned())
+            .map(|(name, category)| rung(name, category))
+            .collect()
     }
 
     /// The rung names alone, resolved — what the Plume importer needs, since a `.plume`
@@ -138,6 +160,15 @@ mod tests {
                 Some(&StatusCategory::Final),
                 "{p:?} should close on a finished rung"
             );
+        }
+    }
+
+    /// Every rung of the shared ladder has a name here, and no name is left without a
+    /// rung: `rows` pairs the two, and the backend refuses a count that differs.
+    #[test]
+    fn every_preset_names_every_rung_of_its_ladder() {
+        for p in Preset::ALL {
+            assert_eq!(p.names().len(), p.ladder().categories().len(), "{p:?}");
         }
     }
 

@@ -476,8 +476,7 @@ pub struct ProjectStarters {
 
 impl ProjectStarters {
     /// Nothing *optional* to lay down. Deliberately does not consider `statuses`: the
-    /// ladder is seeded on every new project, so the caller runs the status step before
-    /// asking this.
+    /// ladder is seeded on every new project, by `new_work` itself.
     fn is_empty(&self) -> bool {
         self.tags.is_none() && self.templates.is_none()
     }
@@ -797,7 +796,7 @@ pub(in crate::app) fn install_lifecycle(
     // reading "unsaved changes" — the same "open-driven unconditional write" failure
     // `mutation_origins`' own doc warns a new whitelisted kind about.
     //
-    // Seeding therefore belongs to `NewWork` (below), which every project goes
+    // Seeding therefore belongs to `new_work` itself, which every project goes
     // through, and to Settings ▸ Work ▸ Statuses ▸ Apply preset for one that somehow
     // has none. A load-time heal would have to move inside `load_work` to be silent.
     {
@@ -812,15 +811,10 @@ pub(in crate::app) fn install_lifecycle(
                 }
                 let starters = pending.take();
 
-                // The ladder first, and unconditionally — see `ProjectStarters::statuses`.
-                // `seed` refuses to run over a project that already has one, so a replayed
-                // event cannot duplicate it.
-                let ladder = starters
-                    .statuses
-                    .unwrap_or(crate::statuses::Preset::DEFAULT);
-                if session.statuses.seed(ladder) == 0 {
-                    eprintln!("skribisto: new work: the {ladder:?} status ladder seeded nothing");
-                }
+                // The ladder is not seeded here any more: `new_work` lays it down as part
+                // of the project it creates, from the names the New Work form put in its
+                // DTO (`new_work_vm::new_work_dto`), so a project starts with one however
+                // `new_work` was called. `ProjectStarters::statuses` still says which.
 
                 if starters.is_empty() {
                     return;

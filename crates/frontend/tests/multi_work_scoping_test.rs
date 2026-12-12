@@ -77,6 +77,8 @@ fn ctx_with_work_a() -> (AppContext, EntityId) {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new_work A");
@@ -1860,6 +1862,8 @@ fn new_work_leaves_every_other_open_work_intact() {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new_work B");

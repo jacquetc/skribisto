@@ -96,6 +96,8 @@ pub mod replacement;
 /// is a round trip that silently never matches.
 pub mod round_trip;
 pub mod scene_break;
+/// The status ladders a project can start from, as the category of each rung.
+pub mod status_ladders;
 /// Which binder items are story bible entries: one definition for the mention scan, the
 /// note page and every row icon.
 pub mod story_bible;

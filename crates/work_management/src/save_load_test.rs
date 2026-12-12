@@ -1444,6 +1444,8 @@ fn new_work(db: &DbContext, hub: &Arc<EventHub>, path: &str, is_folder: bool, t:
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new_work");
@@ -1479,6 +1481,8 @@ fn new_work_persists_the_author_to_the_manifest() {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new_work");
@@ -1712,6 +1716,8 @@ fn new_work_titles_the_project_and_the_book_from_the_typed_name() {
             chapter_scene_mode: false,
             paratext_front: Vec::new(),
             paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
         },
     )
     .expect("new_work");

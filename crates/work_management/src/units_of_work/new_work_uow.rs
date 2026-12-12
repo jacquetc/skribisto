@@ -18,9 +18,9 @@ use common::database::write_guard::WriteTransactionGuard;
 use common::database::{db_context::DbContext, transactions::Transaction};
 #[allow(unused_imports)]
 use common::entities::{
-    Binder, BinderItem, BinderTag, Content, DictWord, Holiday, Milestone, Pace, ProgressSnapshot,
-    RecentWork, Root, Search, SmartPunctuation, System, TextReplacementRule, TrashInfo, Work,
-    WorkInfo,
+    Binder, BinderItem, BinderStatus, BinderTag, Content, DictWord, Holiday, Milestone, Pace,
+    ProgressSnapshot, RecentWork, Root, Search, SmartPunctuation, System, TextReplacementRule,
+    TrashInfo, Work, WorkInfo,
 };
 use common::event::WorkManagementEvent::NewWork;
 use common::event::{AllEvent, DirectAccessEntity, Event, EventBuffer, EventHub, Origin};
@@ -156,6 +156,7 @@ impl CommandUnitOfWork for NewWorkUnitOfWork {
 #[macros::uow_action(entity = "System", action = "GetRelationship")]
 #[macros::uow_action(entity = "Root", action = "GetAll")]
 #[macros::uow_action(entity = "Root", action = "GetRelationship")]
+#[macros::uow_action(entity = "BinderStatus", action = "CreateOrphan")]
 impl NewWorkUnitOfWorkTrait for NewWorkUnitOfWork {
     fn open_work(&self, work_id: EntityId) -> common::open_work::OpenWork {
         common::open_work::OpenWork::of(&self.context, work_id)
