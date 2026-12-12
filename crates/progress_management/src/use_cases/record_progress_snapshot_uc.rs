@@ -8,6 +8,15 @@
 // pile up rows). Short synchronous command, `undoable: false` (telemetry, not authored
 // content — never enters the undo history).
 // A row filed up to two days after `day` is replaced as well: see `CALENDAR_REACH`.
+//
+// Recording what the day's row already holds writes nothing: no row, no relationship,
+// no event, and `written` is false in the result. A snapshot is saved with the project,
+// so a row written is a change to save, and a caller that records after each save (the
+// desktop's `ProgressRecorder` does, a minute apart at most) would otherwise change the
+// project by saving it: save, record, save again, for as long as it stays open. The
+// desktop never met the loop because its unsaved mark does not listen to snapshots;
+// the protection belongs here, where every caller gets it.
+use crate::ProgressSnapshotRecordedDto;
 use crate::RecordProgressSnapshotDto;
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, Utc};
@@ -69,16 +78,25 @@ impl RecordProgressSnapshotUseCase {
         RecordProgressSnapshotUseCase { uow_factory }
     }
 
-    pub fn execute(&mut self, dto: &RecordProgressSnapshotDto) -> Result<()> {
+    pub fn execute(
+        &mut self,
+        dto: &RecordProgressSnapshotDto,
+    ) -> Result<ProgressSnapshotRecordedDto> {
         let mut uow = self.uow_factory.create();
         uow.begin_transaction()?;
 
         let result = self.run(&*uow, dto);
         match result {
-            Ok(work_info_id) => {
+            Ok(Some(work_info_id)) => {
                 uow.commit()?;
                 uow.publish_record_progress_snapshot_event(vec![work_info_id], None);
-                Ok(())
+                Ok(ProgressSnapshotRecordedDto { written: true })
+            }
+            // Nothing was written, so there is nothing to commit and nothing to
+            // announce: an event here would tell a listener the history changed.
+            Ok(None) => {
+                uow.rollback()?;
+                Ok(ProgressSnapshotRecordedDto { written: false })
             }
             Err(e) => {
                 let _ = uow.rollback();
@@ -87,11 +105,13 @@ impl RecordProgressSnapshotUseCase {
         }
     }
 
+    /// The WorkInfo written to, or `None` when the day's row already held these totals
+    /// and nothing was written.
     fn run(
         &self,
         uow: &dyn RecordProgressSnapshotUnitOfWorkTrait,
         dto: &RecordProgressSnapshotDto,
-    ) -> Result<EntityId> {
+    ) -> Result<Option<EntityId>> {
         // Record onto the caller-named Work's own WorkInfo, found via its
         // `WorkInfo.work` back-pointer.
         let work_id = dto.work_id as EntityId;
@@ -127,6 +147,17 @@ impl RecordProgressSnapshotUseCase {
             }
         }
 
+        // The history already says exactly this: one row for the day, holding these
+        // totals, and no later row to give way. Leave the store as it is.
+        if let [only] = replaced.as_slice()
+            && existing
+                .iter()
+                .find(|s| s.id == *only)
+                .is_some_and(|s| holds(s, day_key, dto))
+        {
+            return Ok(None);
+        }
+
         // `created_at`/`updated_at` must be set explicitly: `DateTime<Utc>::default()` is
         // the Unix epoch, not "now", so letting `..Default::default()` cover them would
         // stamp every snapshot 1970-01-01 — and both fields are persisted into the bundle
@@ -155,8 +186,18 @@ impl RecordProgressSnapshotUseCase {
             uow.remove_progress_snapshot_multi(&replaced)?;
         }
 
-        Ok(work_info.id)
+        Ok(Some(work_info.id))
     }
+}
+
+/// Whether `row` is the row recording `dto` on `day` would write: the same day and the
+/// same totals, book by book. Its bookkeeping stamps are not what it records.
+fn holds(row: &ProgressSnapshot, day: DateTime<Utc>, dto: &RecordProgressSnapshotDto) -> bool {
+    truncate_to_day(row.day) == day
+        && row.total_word_count == dto.total_word_count
+        && row.total_char_count == Some(dto.total_char_count)
+        && row.book_item_ids == dto.book_item_ids
+        && row.book_word_counts == dto.book_word_counts
 }
 
 #[cfg(test)]

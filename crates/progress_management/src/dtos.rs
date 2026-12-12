@@ -28,6 +28,10 @@ pub struct RecordProgressSnapshotDto {
     pub book_word_counts: Vec<i64>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ProgressSnapshotRecordedDto {
+    pub written: bool,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct MeasureItemDto {
     pub work_id: u64,
     pub item_id: u64,

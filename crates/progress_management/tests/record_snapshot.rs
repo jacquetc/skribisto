@@ -174,3 +174,107 @@ fn a_row_filed_under_a_later_day_gives_way_to_todays_total() {
         "the WorkInfo lists exactly the rows that are left",
     );
 }
+
+/// Recording what the day's row already holds changes nothing, and says so.
+///
+/// A snapshot is saved with the project, so each row written is a change to save. A
+/// caller that records after every save, and saves after every change, then saved for
+/// ever: save, record, save. The use case wrote a new row at every call, the totals
+/// unchanged or not.
+#[test]
+fn recording_the_same_totals_again_writes_nothing() {
+    use common::event::{DirectAccessEntity, Origin};
+
+    let dir = tempfile::tempdir().unwrap();
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    let work_id = new_project(dir.path(), &db, &hub);
+    let morning = day("2020-05-01T10:00:00+00:00");
+    let with_books = |words: i64| RecordProgressSnapshotDto {
+        book_item_ids: vec![7, 9],
+        book_word_counts: vec![words - 10, 10],
+        ..rec(work_id, morning, words)
+    };
+
+    let first = record_progress_snapshot(&db, &hub, &with_books(100)).unwrap();
+    assert!(first.written, "the first record of the day writes its row");
+    let row = snapshots(&db).pop().expect("the row");
+
+    // What is announced from here on: everything before is the first record's.
+    let events = hub.subscribe_receiver();
+    assert!(
+        events.drain().count() > 0,
+        "the first record was announced, so the channel is the one to watch"
+    );
+    let again = record_progress_snapshot(
+        &db,
+        &hub,
+        &RecordProgressSnapshotDto {
+            // Later the same day: the hour is not part of what is recorded.
+            day: day("2020-05-01T22:00:00+00:00"),
+            ..with_books(100)
+        },
+    )
+    .unwrap();
+    assert!(!again.written, "the same totals on the same day: nothing to write");
+    let after = snapshots(&db);
+    assert_eq!(after.len(), 1);
+    assert_eq!(
+        (after[0].id, after[0].updated_at),
+        (row.id, row.updated_at),
+        "the row is the one that was there, untouched"
+    );
+    let raised: Vec<Origin> = events.try_iter().map(|e| e.origin).collect();
+    assert!(
+        !raised.iter().any(|o| matches!(
+            o,
+            Origin::DirectAccess(
+                DirectAccessEntity::ProgressSnapshot(_) | DirectAccessEntity::WorkInfo(_)
+            ) | Origin::ProgressManagement(_)
+        )),
+        "nothing changed, so nothing is announced: {raised:?}"
+    );
+
+    // Any difference is written: a total, or how it divides between the books.
+    assert!(record_progress_snapshot(&db, &hub, &with_books(101)).unwrap().written);
+    let moved = RecordProgressSnapshotDto {
+        book_word_counts: vec![80, 21],
+        ..with_books(101)
+    };
+    assert!(record_progress_snapshot(&db, &hub, &moved).unwrap().written);
+    assert!(!record_progress_snapshot(&db, &hub, &moved).unwrap().written);
+    assert_eq!(snapshots(&db).len(), 1, "still one row for the day");
+
+    // The same totals on another day are another row.
+    let next = RecordProgressSnapshotDto {
+        day: day("2020-05-02T09:00:00+00:00"),
+        ..moved.clone()
+    };
+    assert!(record_progress_snapshot(&db, &hub, &next).unwrap().written);
+    assert_eq!(snapshots(&db).len(), 2);
+}
+
+/// The same totals are still written when a row filed under a later day has to give
+/// way to them (see `a_row_filed_under_a_later_day_gives_way_to_todays_total`).
+#[test]
+fn the_same_totals_still_replace_a_row_filed_under_a_later_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    let work_id = new_project(dir.path(), &db, &hub);
+
+    let today = rec(work_id, day("2026-09-27T00:00:00+00:00"), 4500);
+    assert!(record_progress_snapshot(&db, &hub, &today).unwrap().written);
+    // A row under the next day, as another zone's calendar filed it.
+    let ahead = rec(work_id, day("2026-09-28T01:00:00+00:00"), 4000);
+    assert!(record_progress_snapshot(&db, &hub, &ahead).unwrap().written);
+    assert_eq!(snapshots(&db).len(), 2, "today's row, and the one filed ahead");
+
+    assert!(
+        record_progress_snapshot(&db, &hub, &today).unwrap().written,
+        "today's row holds these totals already, but the later one has to give way"
+    );
+    let rows = snapshots(&db);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].total_word_count, 4500);
+}

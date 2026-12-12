@@ -1888,7 +1888,9 @@ features:
         type: integer
         is_list: true
   # Short synchronous command: upsert today's ProgressSnapshot on the open
-  # WorkInfo (find by day -> update, else create + append).
+  # WorkInfo (find by day -> update, else create + append). Recording the totals the
+  # day's row already holds writes nothing and raises no event, so a caller that records
+  # after each save does not change the project by doing so.
   - name: record_progress_snapshot
     entities:
     - WorkInfo
@@ -1914,6 +1916,13 @@ features:
       - name: book_word_counts
         type: integer
         is_list: true
+    dto_out:
+      name: ProgressSnapshotRecordedDto
+      fields:
+      # Whether a row was written. False when the day's row already held exactly these
+      # totals: the store is then as it was, and nothing needs saving for this call.
+      - name: written
+        type: boolean
   # What one item and its subtree measure against a goal, by the desktop's rules
   # (`skribisto_model::goal_measure`, the walk the Inspector's readout, the milestones and
   # the target distribution use): prose counted per item, by its language or the Work's

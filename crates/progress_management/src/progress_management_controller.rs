@@ -6,6 +6,7 @@
 use crate::CountWordsDto;
 use crate::MeasureItemDto;
 use crate::MeasuredItemDto;
+use crate::ProgressSnapshotRecordedDto;
 use crate::RecordProgressSnapshotDto;
 use crate::WordCountResultDto;
 use crate::units_of_work::count_words_uow::CountWordsUnitOfWorkFactory;
@@ -60,11 +61,11 @@ pub fn record_progress_snapshot(
     db_context: &DbContext,
     event_hub: &Arc<EventHub>,
     dto: &RecordProgressSnapshotDto,
-) -> Result<()> {
+) -> Result<ProgressSnapshotRecordedDto> {
     let uow_context = RecordProgressSnapshotUnitOfWorkFactory::new(db_context, event_hub);
     let mut uc = RecordProgressSnapshotUseCase::new(Box::new(uow_context));
-    uc.execute(dto)?;
-    Ok(())
+    let return_dto = uc.execute(dto)?;
+    Ok(return_dto)
 }
 
 pub fn measure_item(

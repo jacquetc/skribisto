@@ -8,7 +8,9 @@
 //! orchestration service wired once in `App::build`. On each `save_work` it fires
 //! the read-only `count_words` long operation (throttled, and never overlapping
 //! itself), and when that operation completes it records one `ProgressSnapshot`
-//! for today - upserted by day, so many saves in a day just refresh today's row.
+//! for today - upserted by day, so many saves in a day just refresh today's row,
+//! and a save that changed no total leaves it as it is (`record_progress_snapshot`
+//! writes nothing then).
 //!
 //! Triggering only on `SaveWork` (never directly on `LoadWork`/`NewWork`) means
 //! the recount always runs *after* the project's ids are seeded, so the
