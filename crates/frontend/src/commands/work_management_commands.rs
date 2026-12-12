@@ -37,7 +37,11 @@ pub fn get_save_work_progress(ctx: &AppContext, operation_id: &str) -> Option<Op
     )
 }
 
-/// Get the result of a save_work operation
+/// Get the result of a save_work operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_save_work_result(ctx: &AppContext, operation_id: &str) -> Result<Option<SaveResultDto>> {
     work_management_controller::get_save_work_result(
         &common::long_operation::lock_or_recover(&ctx.long_operation_manager),
@@ -65,7 +69,11 @@ pub fn get_save_as_progress(ctx: &AppContext, operation_id: &str) -> Option<Oper
     )
 }
 
-/// Get the result of a save_as operation
+/// Get the result of a save_as operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_save_as_result(ctx: &AppContext, operation_id: &str) -> Result<Option<SaveAsResultDto>> {
     work_management_controller::get_save_as_result(
         &common::long_operation::lock_or_recover(&ctx.long_operation_manager),
@@ -93,7 +101,11 @@ pub fn get_backup_now_progress(ctx: &AppContext, operation_id: &str) -> Option<O
     )
 }
 
-/// Get the result of a backup_now operation
+/// Get the result of a backup_now operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_backup_now_result(
     ctx: &AppContext,
     operation_id: &str,

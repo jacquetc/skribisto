@@ -7,7 +7,9 @@
 
 use common::database::db_context::DbContext;
 use common::event::EventHub;
-use common::long_operation::{LongOperationManager, OperationProgress, OperationStatus};
+use common::long_operation::{
+    LongOperationManager, OperationError, OperationProgress, OperationStatus,
+};
 use copy_management::copies::{
     CANCELLED_TAG, INSIDE_TAG, NO_PLACE_TAG, NOT_A_DEVICE_TAG, PHASE_READING,
 };
@@ -625,10 +627,26 @@ fn inspect_cancelled_at(
         dto: ask(path),
     });
     assert!(mgr.wait_for_operation(&id, Some(Duration::from_secs(120))));
-    (
-        mgr.get_operation_status(&id).unwrap(),
-        copies::get_inspect_staged_copy_result(&mgr, &id).unwrap(),
-    )
+    let status = mgr.get_operation_status(&id).unwrap();
+    // A completed operation gives its result; a failed or cancelled one has none,
+    // and its error says how it ended, as its status does.
+    let result = match copies::get_inspect_staged_copy_result(&mgr, &id) {
+        Ok(result) => {
+            assert_eq!(status, OperationStatus::Completed);
+            result
+        }
+        Err(e) => {
+            match (&status, e.downcast_ref::<OperationError>()) {
+                (OperationStatus::Cancelled, Some(OperationError::Cancelled)) => {}
+                (OperationStatus::Failed(text), Some(OperationError::Failed { reason, .. })) => {
+                    assert_eq!(reason, text)
+                }
+                other => panic!("the error does not say how it ended: {other:?}: {e:#}"),
+            }
+            None
+        }
+    };
+    (status, result)
 }
 
 #[test]

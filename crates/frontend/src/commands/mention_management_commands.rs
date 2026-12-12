@@ -33,7 +33,11 @@ pub fn get_scan_mentions_progress(
     )
 }
 
-/// Get the result of a scan_mentions operation
+/// Get the result of a scan_mentions operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_scan_mentions_result(
     ctx: &AppContext,
     operation_id: &str,

@@ -34,7 +34,11 @@ pub fn get_count_words_progress(ctx: &AppContext, operation_id: &str) -> Option<
     )
 }
 
-/// Get the result of a count_words operation
+/// Get the result of a count_words operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_count_words_result(
     ctx: &AppContext,
     operation_id: &str,

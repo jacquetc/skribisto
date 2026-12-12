@@ -42,7 +42,11 @@ pub fn get_write_shared_copy_progress(
     )
 }
 
-/// Get the result of a write_shared_copy operation
+/// Get the result of a write_shared_copy operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_write_shared_copy_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -76,7 +80,11 @@ pub fn get_compare_copies_progress(
     )
 }
 
-/// Get the result of a compare_copies operation
+/// Get the result of a compare_copies operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_compare_copies_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -110,7 +118,11 @@ pub fn get_replace_with_copy_progress(
     )
 }
 
-/// Get the result of a replace_with_copy operation
+/// Get the result of a replace_with_copy operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_replace_with_copy_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -144,7 +156,11 @@ pub fn get_analyze_copy_merge_progress(
     )
 }
 
-/// Get the result of a analyze_copy_merge operation
+/// Get the result of a analyze_copy_merge operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_analyze_copy_merge_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -178,7 +194,11 @@ pub fn get_merge_row_texts_progress(
     )
 }
 
-/// Get the result of a merge_row_texts operation
+/// Get the result of a merge_row_texts operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_merge_row_texts_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -212,7 +232,11 @@ pub fn get_apply_copy_merge_progress(
     )
 }
 
-/// Get the result of a apply_copy_merge operation
+/// Get the result of a apply_copy_merge operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_apply_copy_merge_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -246,7 +270,11 @@ pub fn get_inspect_staged_copy_progress(
     )
 }
 
-/// Get the result of a inspect_staged_copy operation
+/// Get the result of a inspect_staged_copy operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_inspect_staged_copy_result(
     ctx: &AppContext,
     operation_id: &str,

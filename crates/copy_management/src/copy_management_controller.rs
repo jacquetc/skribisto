@@ -64,19 +64,24 @@ pub fn get_write_shared_copy_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a write_shared_copy operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_write_shared_copy_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<SharedCopyDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a SharedCopyDto
-    let result_dto: SharedCopyDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: SharedCopyDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }
@@ -100,19 +105,24 @@ pub fn get_compare_copies_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a compare_copies operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_compare_copies_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<CopyComparisonDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a CopyComparisonDto
-    let result_dto: CopyComparisonDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: CopyComparisonDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }
@@ -136,19 +146,24 @@ pub fn get_replace_with_copy_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a replace_with_copy operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_replace_with_copy_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<ReplaceWithCopyResultDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a ReplaceWithCopyResultDto
-    let result_dto: ReplaceWithCopyResultDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: ReplaceWithCopyResultDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }
@@ -172,19 +187,24 @@ pub fn get_analyze_copy_merge_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a analyze_copy_merge operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_analyze_copy_merge_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<CopyMergePlanDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a CopyMergePlanDto
-    let result_dto: CopyMergePlanDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: CopyMergePlanDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }
@@ -208,19 +228,24 @@ pub fn get_merge_row_texts_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a merge_row_texts operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_merge_row_texts_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<MergeRowTextsResultDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a MergeRowTextsResultDto
-    let result_dto: MergeRowTextsResultDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: MergeRowTextsResultDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }
@@ -244,19 +269,24 @@ pub fn get_apply_copy_merge_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a apply_copy_merge operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_apply_copy_merge_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<CopyMergeResultDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a CopyMergeResultDto
-    let result_dto: CopyMergeResultDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: CopyMergeResultDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }
@@ -280,19 +310,24 @@ pub fn get_inspect_staged_copy_progress(
     long_operation_manager.get_operation_progress(operation_id)
 }
 
+/// The result of a inspect_staged_copy operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
 pub fn get_inspect_staged_copy_result(
     long_operation_manager: &LongOperationManager,
     operation_id: &str,
 ) -> Result<Option<StagedCopyDto>> {
-    // Get the operation result as a JSON string
-    let result_json = long_operation_manager.get_operation_result(operation_id);
-
-    // If there's no result, return None
-    if result_json.is_none() {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
         return Ok(None);
-    }
+    };
     // Parse the JSON string into a StagedCopyDto
-    let result_dto: StagedCopyDto = serde_json::from_str(&result_json.unwrap())?;
+    let result_dto: StagedCopyDto = serde_json::from_str(&result_json)?;
 
     Ok(Some(result_dto))
 }

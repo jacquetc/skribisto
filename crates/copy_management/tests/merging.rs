@@ -10,7 +10,7 @@
 use common::database::db_context::DbContext;
 use common::entities::ContentRole;
 use common::event::EventHub;
-use common::long_operation::{LongOperationManager, OperationStatus};
+use common::long_operation::{LongOperationManager, OperationError, OperationStatus};
 use copy_management::copy_management_controller as copies;
 use copy_management::{
     AnalyzeCopyMergeDto, ApplyCopyMergeDto, CompareCopiesDto, CopyMergeAnalysis, CopyMergeBase,
@@ -2294,10 +2294,26 @@ fn merge_cancelled_at(
         },
     });
     assert!(mgr.wait_for_operation(&id, Some(Duration::from_secs(120))));
-    (
-        mgr.get_operation_status(&id).unwrap(),
-        copies::get_apply_copy_merge_result(&mgr, &id).unwrap(),
-    )
+    let status = mgr.get_operation_status(&id).unwrap();
+    // A completed operation gives its result; a failed or cancelled one has none,
+    // and its error says how it ended, as its status does.
+    let result = match copies::get_apply_copy_merge_result(&mgr, &id) {
+        Ok(result) => {
+            assert_eq!(status, OperationStatus::Completed);
+            result
+        }
+        Err(e) => {
+            match (&status, e.downcast_ref::<OperationError>()) {
+                (OperationStatus::Cancelled, Some(OperationError::Cancelled)) => {}
+                (OperationStatus::Failed(text), Some(OperationError::Failed { reason, .. })) => {
+                    assert_eq!(reason, text)
+                }
+                other => panic!("the error does not say how it ended: {other:?}: {e:#}"),
+            }
+            None
+        }
+    };
+    (status, result)
 }
 
 /// Every file under `root`, with its bytes.

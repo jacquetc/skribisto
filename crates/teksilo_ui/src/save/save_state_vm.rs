@@ -1908,6 +1908,28 @@ mod tests {
         );
     }
 
+    /// The same for a save whose end the manager no longer remembers when its
+    /// completion is handled: its outcome is not known, so it is not credited.
+    #[test]
+    fn a_completed_save_whose_end_is_forgotten_is_not_credited() {
+        let vm = vm();
+        vm.bump_dirty();
+        let op = seed_running(&vm, 1);
+        let manager = &vm.inner.app_ctx.long_operation_manager;
+        lock_or_recover(manager).set_finished_retention(1);
+        let other = lock_or_recover(manager).start_operation(Ends(0_u8));
+        let completion = lock_or_recover(manager).completion_signal();
+        assert!(completion.wait_for(&other, Some(Duration::from_secs(60))));
+
+        let landed = vm
+            .on_save_completed(&completed_event(&op), || true)
+            .expect("our save");
+        let why = landed.unread.expect("its outcome is not known");
+        assert!(why.contains("forgotten"), "{why}");
+        assert_eq!(vm.saved_seq().get(), 0, "nothing is credited");
+        assert!(vm.is_unsaved());
+    }
+
     // ── Monotonicity ─────────────────────────────────────────────────────────
 
     #[test]

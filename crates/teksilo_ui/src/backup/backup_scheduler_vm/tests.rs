@@ -783,16 +783,43 @@ fn a_close_attached_to_a_running_backup_asks_for_a_fresh_copy_on_completion() {
 // the story instead. These mount a real toast host, so what they find in the
 // tree is what the writer sees.
 
-/// The long-operation id every test below gives its backup.
-const BACKUP_OP: &str = "backup-op";
+/// A backup run on the long-operation manager, as the engine's is: it waits for
+/// what the test has the engine report ([`engine_reports`]), and returns it. A
+/// backup never given a report fails, once the test drops its sender.
+struct ReportedBackup(std::sync::mpsc::Receiver<BackupResultDto>);
 
-/// A long-operation event of `kind` about [`BACKUP_OP`], carrying `extra`
+impl frontend::common::long_operation::LongOperation for ReportedBackup {
+    type Output = BackupResultDto;
+
+    fn execute(
+        &self,
+        _progress: Box<dyn Fn(frontend::common::long_operation::OperationProgress) + Send>,
+        _cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> anyhow::Result<BackupResultDto> {
+        Ok(self.0.recv()?)
+    }
+}
+
+thread_local! {
+    /// The test's backup in flight: its operation id, and where its report goes.
+    static BACKUP: std::cell::RefCell<Option<(String, std::sync::mpsc::Sender<BackupResultDto>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The long-operation id of the backup [`backing_up`] started on this thread.
+fn backup_op() -> String {
+    BACKUP
+        .with(|b| b.borrow().as_ref().map(|(id, _)| id.clone()))
+        .expect("a backup is in flight")
+}
+
+/// A long-operation event of `kind` about [`backup_op`], carrying `extra`
 /// beside its id.
 fn backup_event(
     kind: frontend::common::event::LongOperationEvent,
     extra: serde_json::Value,
 ) -> Event {
-    let mut payload = serde_json::json!({ "id": BACKUP_OP });
+    let mut payload = serde_json::json!({ "id": backup_op() });
     if let (Some(payload), serde_json::Value::Object(extra)) = (payload.as_object_mut(), extra) {
         payload.extend(extra);
     }
@@ -816,8 +843,12 @@ fn backing_up(
     use frontend::common::event::LongOperationEvent;
 
     let s = opened("ne6qxlag");
+    let (report, reported) = std::sync::mpsc::channel();
+    let op = frontend::common::long_operation::lock_or_recover(&s.app_ctx.long_operation_manager)
+        .start_operation(ReportedBackup(reported));
+    BACKUP.with(|b| *b.borrow_mut() = Some((op.clone(), report)));
     s.pending.set(Some(Pending {
-        tracked: TrackedOp::start(&s.ids, BACKUP_OP.to_string()),
+        tracked: TrackedOp::start(&s.ids, op),
         uid: "ne6qxlag".to_string(),
         path: "/tmp/novel.skrib".to_string(),
         dirs: vec!["/tmp/backups".to_string()],
@@ -858,8 +889,9 @@ fn backing_up(
     (s, tree, toasts)
 }
 
-/// What the engine reports for [`BACKUP_OP`]: `written` copies, `failed`
-/// destinations, and a prune that could not delete `delete_errors`.
+/// What the engine reports for [`backup_op`]: `written` copies, `failed`
+/// destinations, and a prune that could not delete `delete_errors`. The backup
+/// then completes with it, as the engine's does.
 fn engine_reports(
     s: &BackupSchedulerViewModel,
     written: usize,
@@ -879,12 +911,20 @@ fn engine_reports(
             .map(|_| "permission denied".to_string())
             .collect(),
     };
-    frontend::common::long_operation::lock_or_recover(&s.app_ctx.long_operation_manager)
-        .store_operation_result(BACKUP_OP, result)
-        .expect("a backup result serializes");
+    let (op, report) = BACKUP
+        .with(|b| b.borrow_mut().take())
+        .expect("a backup is in flight");
+    BACKUP.with(|b| *b.borrow_mut() = Some((op.clone(), std::sync::mpsc::channel().0)));
+    report
+        .send(result)
+        .expect("the backup waits for its report");
+    let completion =
+        frontend::common::long_operation::lock_or_recover(&s.app_ctx.long_operation_manager)
+            .completion_signal();
+    assert!(completion.wait_for(&op, Some(std::time::Duration::from_secs(30))));
 }
 
-/// Send the completion of [`BACKUP_OP`] through a real `EventContext`.
+/// Send the completion of [`backup_op`] through a real `EventContext`.
 fn complete(s: &BackupSchedulerViewModel, tree: &mut teksilo::core::widget_tree::WidgetTree) {
     let done = backup_event(
         frontend::common::event::LongOperationEvent::Completed,
@@ -894,7 +934,7 @@ fn complete(s: &BackupSchedulerViewModel, tree: &mut teksilo::core::widget_tree:
     crate::test_support::press(tree, move |c| s.on_long_op_completed(c, &done));
 }
 
-/// Send the outright failure of [`BACKUP_OP`] through a real `EventContext`.
+/// Send the outright failure of [`backup_op`] through a real `EventContext`.
 fn fail(s: &BackupSchedulerViewModel, tree: &mut teksilo::core::widget_tree::WidgetTree) {
     fail_with(
         s,

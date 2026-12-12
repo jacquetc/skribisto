@@ -34,7 +34,11 @@ pub fn get_store_resource_files_progress(
     )
 }
 
-/// Get the result of a store_resource_files operation
+/// Get the result of a store_resource_files operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_store_resource_files_result(
     ctx: &AppContext,
     operation_id: &str,

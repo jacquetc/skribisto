@@ -42,7 +42,11 @@ pub fn get_import_plume_creator_file_progress(
     )
 }
 
-/// Get the result of a import_plume_creator_file operation
+/// Get the result of a import_plume_creator_file operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_import_plume_creator_file_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -79,7 +83,11 @@ pub fn get_import_manuskript_project_progress(
     )
 }
 
-/// Get the result of a import_manuskript_project operation
+/// Get the result of a import_manuskript_project operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_import_manuskript_project_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -116,7 +124,11 @@ pub fn get_analyze_scrivener_project_progress(
     )
 }
 
-/// Get the result of a analyze_scrivener_project operation
+/// Get the result of a analyze_scrivener_project operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_analyze_scrivener_project_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -153,7 +165,11 @@ pub fn get_import_scrivener_project_progress(
     )
 }
 
-/// Get the result of a import_scrivener_project operation
+/// Get the result of a import_scrivener_project operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_import_scrivener_project_result(
     ctx: &AppContext,
     operation_id: &str,
@@ -187,7 +203,11 @@ pub fn get_analyze_document_import_progress(
     )
 }
 
-/// Get the result of a analyze_document_import operation
+/// Get the result of a analyze_document_import operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_analyze_document_import_result(
     ctx: &AppContext,
     operation_id: &str,

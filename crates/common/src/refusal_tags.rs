@@ -22,12 +22,21 @@
 //! Two kinds of tag are read differently, by where they are said. The tags of the
 //! binder and of prose are said by an error that callers name on the way
 //! (`rename: [nothing-to-do] …`), so they are read where a cause starts. The tags of
-//! the copies are the error's own text, by construction (`copy_management::copies`):
-//! a failed operation reports that text first, with its causes after it at most, and
-//! nothing in front of it; a synchronous use case of the copies is called through
-//! `frontend::commands` with no name written in front of its error either. They are read at the very start of the text and nowhere
-//! else ([`opens`], [`path_after`]), so no words quoted after them, nor in front of
-//! them by a caller, are ever taken for one.
+//! the copies are the error's own text, by construction (`copy_management::copies`),
+//! and a synchronous use case of the copies is called through `frontend::commands`
+//! with no name written in front of its error. They are read at the very start of the
+//! text and nowhere else ([`opens`], [`path_after`]), so no words quoted after them,
+//! nor in front of them by a caller, are ever taken for one.
+//!
+//! A long operation that fails reports that text, with nothing in front of it, in
+//! three places, and only there: the `error` of its final event (its `detail` is the
+//! same text with the causes after it, `{error:#}`), the text of
+//! `OperationStatus::Failed`, and the `reason` of `OperationError::Failed`
+//! (`crate::long_operation`; its `detail` is the text with the causes). The error a
+//! typed `get_<use_case>_result` returns is not one of them: a caller names it on the
+//! way (`getting replace_with_copy result: operation failed: [copies-no-place]`), and
+//! no tag opens its text. A caller that polls downcasts that error to
+//! `OperationError` and, for `Failed`, reads the tag from `reason`.
 //!
 //! A refusal about a path says the tag, a space, then the path written as a JSON
 //! string: in double quotes, with `"`, `\` and control characters escaped

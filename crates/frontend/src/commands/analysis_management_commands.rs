@@ -33,7 +33,11 @@ pub fn get_analyze_book_progress(
     )
 }
 
-/// Get the result of a analyze_book operation
+/// Get the result of a analyze_book operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_analyze_book_result(
     ctx: &AppContext,
     operation_id: &str,

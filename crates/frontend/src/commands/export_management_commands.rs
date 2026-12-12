@@ -30,7 +30,11 @@ pub fn get_export_work_progress(ctx: &AppContext, operation_id: &str) -> Option<
     )
 }
 
-/// Get the result of a export_work operation
+/// Get the result of a export_work operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
 pub fn get_export_work_result(
     ctx: &AppContext,
     operation_id: &str,

@@ -402,7 +402,14 @@ impl AnalysisViewModel {
                             self.state.set(AnalysisState::Ready(Rc::new(dto)));
                         }
                         Ok(None) => self.state.set(AnalysisState::Failed(String::new())),
-                        Err(e) => self.state.set(AnalysisState::Failed(e.to_string())),
+                        // On its own completion the getter fails only for a result the
+                        // manager no longer holds or cannot read back: nothing the writer
+                        // can act on, so the pane says what it says for no result, in its
+                        // own words, and the error goes to standard error.
+                        Err(e) => {
+                            eprintln!("skribisto: the analysis {op_id} left no result: {e:#}");
+                            self.state.set(AnalysisState::Failed(String::new()))
+                        }
                     }
                     *self.pending.borrow_mut() = None;
                 }
@@ -639,6 +646,28 @@ mod tests {
             AnalysisState::Failed(msg) => assert_eq!(msg, "the scope vanished"),
             other => panic!("expected a stated failure, got {other:?}"),
         }
+    }
+
+    /// A completion whose result the manager cannot give (here an operation it never
+    /// started; in the window, one it no longer remembers) is a failure in the pane's
+    /// own words, with no text of the backend's under it.
+    #[test]
+    fn a_completion_with_no_result_to_read_is_a_failure_in_the_panes_words() {
+        let vm = vm(Signal::new(0));
+        vm.state.set(AnalysisState::Running);
+        *vm.pending.borrow_mut() = Some(TrackedOp::given(
+            "op-3".into(),
+            crate::shared::long_op::CapturedWork::for_test(Some(1)),
+        ));
+
+        let completed = Event {
+            origin: Origin::LongOperation(frontend::common::event::LongOperationEvent::Completed),
+            ids: vec![],
+            data: Some(r#"{"id":"op-3"}"#.to_string()),
+        };
+        vm.on_long_op_event(&completed);
+        assert_eq!(vm.state().get(), AnalysisState::Failed(String::new()));
+        assert!(vm.pending.borrow().is_none());
     }
 
     // ── the footnote-word companion operation ──────────────────────────────────

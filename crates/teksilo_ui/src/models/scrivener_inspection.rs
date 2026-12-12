@@ -252,6 +252,8 @@ mod imp {
             ) {
                 Ok(Some(analysis)) => InspectState::Read(Rc::new(analysis)),
                 Ok(None) => InspectState::Failed(Rc::from("the analysis returned no result")),
+                // The page says the reading failed in the window's own words; this
+                // text is only its technical details, as for every other failure.
                 Err(e) => InspectState::Failed(Rc::from(format!("{e:#}"))),
             };
             self.inner.state.set(state);
