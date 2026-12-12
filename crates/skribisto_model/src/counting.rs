@@ -21,6 +21,32 @@ use serde::{Deserialize, Serialize};
 use text_document::count_djot;
 pub use text_document::{CountMethod, WordCharCounts, count};
 
+/// The number of the rule the project's recorded totals are counted by: which method an
+/// item is counted with ([`item_method`]) and which languages count per character
+/// ([`resolve_method`]). **Raise it whenever a change makes the same text count
+/// differently**, here or in what `count_words` sums.
+///
+/// A recorded day's words are its total less the count it is measured from, which only
+/// means something between two totals counted alike. Each recorded total carries this
+/// number, and the first day recorded after a total of another rule adds nothing from
+/// it (see `record_progress_snapshot`): a total the new rule did not count is never
+/// subtracted from one it did.
+///
+/// - 0: a total recorded before rules were numbered. Every item by the project's
+///   language, and a language written with a region or a script (`ja-JP`) by words.
+/// - 2: each item by its own language, or the project's when it names none; the
+///   language subtag alone decides, so `ja-JP` and `zh-Hans-CN` count per character.
+///   Every text is counted in its composed form (`count_prose`, `text_form`).
+///   An item holding several rows of scene prose is counted by one, the first
+///   (`goal_measure::prose_row`); rule 0 summed them.
+///
+/// Counting the composed form did not raise the number: no total was ever recorded by
+/// rule 2 on a text that was not composed. Rule 2 and the composed form reached
+/// writers in the same version, and from that version on every text is stored
+/// composed; a text stored before it, decomposed, was only ever recorded by rule 0,
+/// and its first total by rule 2 takes a baseline like any other.
+pub const RULE: i64 = 2;
+
 /// The writer's counting-method preference — a global user setting (like typography). `Auto`
 /// resolves per scene from its effective language; the others force one method everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -216,6 +242,21 @@ pub fn heap_size() -> usize {
 #[cfg(test)]
 pub(crate) static GLOBAL_CACHE_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// Where a row of the progress history stands in the order rows are taken as written:
+/// later instant first, then the larger count, then the larger baseline (none before
+/// any), compared as the returned key. One order for every reader of the history (the
+/// window, a record, two files brought together), so they all read a day from the same
+/// row and take the same count as the one taken last.
+///
+/// `at` is the instant the row was last written, in whatever form the reader holds it,
+/// as long as it orders as instants do; a reader that cannot read a row's instant passes
+/// one that orders before every instant it can read. Two rows equal on all three show
+/// the same figure, whichever is taken; a reader that keeps one whole row of several
+/// breaks that tie on the rest of the row.
+pub fn written_order<I: Ord>(at: I, count: i64, baseline: Option<i64>) -> (I, i64, Option<i64>) {
+    (at, count, baseline)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,7 +339,11 @@ mod tests {
         }
         // A language that merely starts with the same letters is another language.
         for tag in ["jam", "zhx-Latn", "ko-KR", "en-JP", ""] {
-            assert_eq!(resolve_method(CountingMethodSetting::Auto, f, tag), f, "{tag}");
+            assert_eq!(
+                resolve_method(CountingMethodSetting::Auto, f, tag),
+                f,
+                "{tag}"
+            );
         }
         let japanese = vec!["ja-JP".to_string()];
         assert_eq!(

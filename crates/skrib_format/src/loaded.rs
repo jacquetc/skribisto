@@ -212,4 +212,8 @@ pub struct LoadedProgressSnapshot {
     /// with `book_word_counts`.
     pub book_item_ids: Vec<u64>,
     pub book_word_counts: Vec<i64>,
+    pub counting_rule: i64,
+    pub baseline_word_count: Option<i64>,
+    /// Index-paired with `book_item_ids`, or empty.
+    pub baseline_book_word_counts: Vec<i64>,
 }

@@ -5,4 +5,5 @@
 
 pub(crate) mod count_words_uow;
 pub(crate) mod measure_item_uow;
+pub(crate) mod record_opening_snapshot_uow;
 pub(crate) mod record_progress_snapshot_uow;

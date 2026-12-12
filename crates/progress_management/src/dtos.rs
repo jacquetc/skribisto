@@ -32,6 +32,16 @@ pub struct ProgressSnapshotRecordedDto {
     pub written: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct RecordOpeningSnapshotDto {
+    pub work_id: u64,
+    pub day: chrono::DateTime<chrono::Utc>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct OpeningSnapshotDto {
+    pub due: bool,
+    pub written: bool,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct MeasureItemDto {
     pub work_id: u64,
     pub item_id: u64,

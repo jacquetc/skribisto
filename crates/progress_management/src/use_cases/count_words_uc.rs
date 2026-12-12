@@ -162,8 +162,19 @@ fn run_count(
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
 ) -> Result<(EntityId, WordCountResultDto)> {
+    count_from(uow, dto.work_id as EntityId, progress, cancel)
+}
+
+/// The count itself, of the Work as `reader` reads it now: what the long operation
+/// runs, and what `record_opening_snapshot` runs inside its own transaction.
+pub(crate) fn count_from<R: TreeReader + ?Sized>(
+    reader: &R,
+    work_id: EntityId,
+    progress: &(dyn Fn(OperationProgress) + Send),
+    cancel: &AtomicBool,
+) -> Result<(EntityId, WordCountResultDto)> {
     // Count exactly the Work the caller named — `gather` requires it explicitly.
-    let g = gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    let g = gather(reader, work_id, progress, cancel)?;
     let work_id = g.work.id;
 
     // Each item is counted by its own language, or by the Work's when it names none:
@@ -437,12 +448,9 @@ mod tests {
         prose.insert(14, vec!["skip me too".into()]); // excluded (non-exportable)
         prose.insert(15, vec!["a note here".into()]); // excluded (Note not prose-bearing)
 
-        let out = fold_counts(
-            &stream,
-            &prose,
-            &HashMap::new(),
-            &|_| CountMethod::WhitespaceSplit,
-        );
+        let out = fold_counts(&stream, &prose, &HashMap::new(), &|_| {
+            CountMethod::WhitespaceSplit
+        });
         assert_eq!(
             out.total_word_count, 7,
             "only the head (3) + the live scene (4)"
@@ -459,12 +467,9 @@ mod tests {
         let stream = vec![meta(20, Item, SR::Scene)];
         let mut prose: HashMap<EntityId, Vec<String>> = HashMap::new();
         prose.insert(20, vec!["one two three".into()]);
-        let out = fold_counts(
-            &stream,
-            &prose,
-            &HashMap::new(),
-            &|_| CountMethod::WhitespaceSplit,
-        );
+        let out = fold_counts(&stream, &prose, &HashMap::new(), &|_| {
+            CountMethod::WhitespaceSplit
+        });
         assert_eq!(out.total_word_count, 3);
         assert!(out.book_item_ids.is_empty(), "no Book → no per-book bucket");
     }
@@ -496,12 +501,9 @@ mod tests {
         prose.insert(12, vec!["a b c d".into()]); // 4
         prose.insert(30, vec!["one two three four five six".into()]); // 6
 
-        let out = fold_counts(
-            &stream,
-            &prose,
-            &HashMap::new(),
-            &|_| CountMethod::WhitespaceSplit,
-        );
+        let out = fold_counts(&stream, &prose, &HashMap::new(), &|_| {
+            CountMethod::WhitespaceSplit
+        });
         assert_eq!(
             out.total_word_count, 10,
             "every activated exportable scene still counts toward the work's total"
@@ -578,12 +580,9 @@ mod tests {
         let mut prose = HashMap::new();
         prose.insert(1u64, vec!["one two three".to_string()]);
 
-        let without = fold_counts(
-            &stream,
-            &prose,
-            &HashMap::new(),
-            &|_| CountMethod::WhitespaceSplit,
-        );
+        let without = fold_counts(&stream, &prose, &HashMap::new(), &|_| {
+            CountMethod::WhitespaceSplit
+        });
         let mut notes = HashMap::new();
         notes.insert(1u64, vec!["several extra words here".to_string()]);
         let with = fold_counts(&stream, &prose, &notes, &|_| CountMethod::WhitespaceSplit);
@@ -613,12 +612,9 @@ mod tests {
         let mut notes = HashMap::new();
         notes.insert(10u64, vec!["a book synopsis note".to_string()]);
 
-        let out = fold_counts(
-            &stream,
-            &HashMap::new(),
-            &notes,
-            &|_| CountMethod::WhitespaceSplit,
-        );
+        let out = fold_counts(&stream, &HashMap::new(), &notes, &|_| {
+            CountMethod::WhitespaceSplit
+        });
 
         assert_eq!(
             out.total_word_count, 0,

@@ -122,6 +122,7 @@ pub enum FlatEventKind {
 
     ProgressManagementCountWords,
     ProgressManagementRecordProgressSnapshot,
+    ProgressManagementRecordOpeningSnapshot,
     ProgressManagementMeasureItem,
 
     TrashManagementTrashBinderItems,
@@ -403,6 +404,9 @@ impl From<Event> for FlatEvent {
                 ProgressManagementEvent::CountWords => FlatEventKind::ProgressManagementCountWords,
                 ProgressManagementEvent::RecordProgressSnapshot => {
                     FlatEventKind::ProgressManagementRecordProgressSnapshot
+                }
+                ProgressManagementEvent::RecordOpeningSnapshot => {
+                    FlatEventKind::ProgressManagementRecordOpeningSnapshot
                 }
                 ProgressManagementEvent::MeasureItem => {
                     FlatEventKind::ProgressManagementMeasureItem

@@ -6,24 +6,49 @@
 // ProgressSnapshot on the open WorkInfo. `day` is truncated to UTC midnight, so a day
 // already recorded is replaced (idempotent — a save and an app-open on the same day don't
 // pile up rows). Short synchronous command, `undoable: false` (telemetry, not authored
-// content — never enters the undo history).
-// A row filed up to two days after `day` is replaced as well: see `CALENDAR_REACH`.
+// content — never enters the undo history). Only the day's own rows are replaced: see
+// `day_start` for the rule the day's row is written by.
 //
-// Recording what the day's row already holds writes nothing: no row, no relationship,
-// no event, and `written` is false in the result. A snapshot is saved with the project,
-// so a row written is a change to save, and a caller that records after each save (the
-// desktop's `ProgressRecorder` does, a minute apart at most) would otherwise change the
-// project by saving it: save, record, save again, for as long as it stays open. The
-// desktop never met the loop because its unsaved mark does not listen to snapshots;
-// the protection belongs here, where every caller gets it.
+// Recording what the day's row already holds, when that row is the one written last,
+// writes nothing: no row, no relationship, no event, and `written` is false in the
+// result. A snapshot is saved with the project, so a row written is a change to save,
+// and a caller that records after each save would otherwise change the project by
+// saving it: save, record, save again, for as long as it stays open.
+//
+// Every row carries the counting rule its totals were counted by (`counting::RULE`),
+// and every row this recorder writes carries the baseline its day is measured from, for
+// the totals and for each Book: a day's words are its count less its baseline. Two
+// totals counted by different rules are never subtracted from one another: a project
+// whose totals a new rule changes would read as thousands of words written, or lost, on
+// the day it is first counted again.
+//
+// What a caller owes: the first record after a row of another rule is made on the text
+// as the project was opened, before any edit. `record_opening_snapshot` is that record,
+// asked once as a project opens: it decides whether one is due
+// (`counts_by_another_rule`), counts and records. Made later, it still gives the day a
+// baseline, but the words typed between the opening and that record are in the baseline
+// and not in the day.
+//
+// A project saved by a build that knows neither field loses them: every row then
+// reads as rule 0 with no baseline. The next record by this build is measured as after
+// any row of another rule, so no later day shows the change of rule as writing. Two
+// things cannot be recovered from such a file. The day this build first counted by its
+// rule has lost its baseline and shows, in the history, the one step between the two
+// rules. And if that older build recorded a row of its own for today, the rise of that
+// row over the one before is taken for the day's writing so far, as for any day begun
+// by an older rule, though the two totals may not have been counted alike.
 use crate::ProgressSnapshotRecordedDto;
 use crate::RecordProgressSnapshotDto;
+use crate::figures::{
+    DayCount, horizon, one_per_day_of, start, taken_last, taken_last_by, written, written_key,
+};
 use anyhow::{Result, anyhow};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use common::database::CommandUnitOfWork;
 use common::direct_access::work_info::WorkInfoRelationshipField;
 use common::entities::{ProgressSnapshot, WorkInfo};
 use common::types::EntityId;
+use skribisto_model::counting;
 
 pub trait RecordProgressSnapshotUnitOfWorkFactoryTrait: Send + Sync {
     fn create(&self) -> Box<dyn RecordProgressSnapshotUnitOfWorkTrait>;
@@ -38,28 +63,10 @@ pub trait RecordProgressSnapshotUnitOfWorkFactoryTrait: Send + Sync {
 #[macros::uow_action(entity = "ProgressSnapshot", action = "GetMulti")]
 #[macros::uow_action(entity = "ProgressSnapshot", action = "CreateOrphan")]
 #[macros::uow_action(entity = "ProgressSnapshot", action = "RemoveMulti")]
+#[macros::uow_action(entity = "ProgressSnapshot", action = "Update")]
 pub trait RecordProgressSnapshotUnitOfWorkTrait: CommandUnitOfWork {
     fn publish_record_progress_snapshot_event(&self, ids: Vec<EntityId>, data: Option<String>);
 }
-
-/// How far after today a row can be filed while still holding a total counted
-/// before today's: two days.
-///
-/// The day a snapshot is recorded under is the writer's today, and which day
-/// that is depends on their time zone. A row filed under a later day than
-/// today is therefore not from the future. It was counted earlier, on a
-/// calendar that had already turned: before the snapshot moved from UTC's day
-/// to the writer's (a Los Angeles evening was filed under the next day), or
-/// before the writer moved west. The total recorded now is newer than that
-/// row's, so it supersedes it. Kept, it stood as the newest day of the history:
-/// the Pace planner read its older total as the current one until the writer's
-/// calendar reached that day, and counted the same words again the day after.
-///
-/// Two days because that is as far apart as two time zones' calendars can be
-/// (UTC−12 to UTC+14 is 26 hours). A row filed further ahead than that was not
-/// filed by a zone change but by a wrong clock, and a wrong clock is no reason
-/// to delete a stretch of the writer's history.
-const CALENDAR_REACH: chrono::TimeDelta = chrono::TimeDelta::days(2);
 
 /// Midnight-UTC of the given instant — the stable per-day key.
 fn truncate_to_day(dt: DateTime<Utc>) -> DateTime<Utc> {
@@ -85,7 +92,7 @@ impl RecordProgressSnapshotUseCase {
         let mut uow = self.uow_factory.create();
         uow.begin_transaction()?;
 
-        let result = self.run(&*uow, dto);
+        let result = record(&*uow, dto);
         match result {
             Ok(Some(work_info_id)) => {
                 uow.commit()?;
@@ -104,100 +111,421 @@ impl RecordProgressSnapshotUseCase {
             }
         }
     }
+}
 
-    /// The WorkInfo written to, or `None` when the day's row already held these totals
-    /// and nothing was written.
-    fn run(
-        &self,
-        uow: &dyn RecordProgressSnapshotUnitOfWorkTrait,
-        dto: &RecordProgressSnapshotDto,
-    ) -> Result<Option<EntityId>> {
-        // Record onto the caller-named Work's own WorkInfo, found via its
-        // `WorkInfo.work` back-pointer.
-        let work_id = dto.work_id as EntityId;
-        let work_info: WorkInfo = uow
-            .get_all_work_info()?
-            .into_iter()
-            .find(|wi| wi.work == Some(work_id))
-            .ok_or_else(|| anyhow!("work {work_id} is not open"))?;
+/// The store as a record reads and writes it: what [`record`] asks of a unit of work,
+/// so that the use case that records as a project opens makes the same record inside
+/// its own transaction.
+pub(crate) trait SnapshotRows {
+    fn all_work_info(&self) -> Result<Vec<WorkInfo>>;
+    fn snapshot_ids(&self, work_info: &EntityId) -> Result<Vec<EntityId>>;
+    fn snapshots(&self, ids: &[EntityId]) -> Result<Vec<Option<ProgressSnapshot>>>;
+    fn create_snapshot(&self, row: &ProgressSnapshot) -> Result<ProgressSnapshot>;
+    fn set_snapshot_ids(&self, work_info: &EntityId, ids: &[EntityId]) -> Result<()>;
+    fn remove_snapshots(&self, ids: &[EntityId]) -> Result<()>;
+    fn update_snapshot(&self, row: &ProgressSnapshot) -> Result<()>;
+}
 
-        let existing_ids = uow.get_work_info_relationship(
-            &work_info.id,
+impl<'a> SnapshotRows for dyn RecordProgressSnapshotUnitOfWorkTrait + 'a {
+    fn all_work_info(&self) -> Result<Vec<WorkInfo>> {
+        self.get_all_work_info()
+    }
+    fn snapshot_ids(&self, work_info: &EntityId) -> Result<Vec<EntityId>> {
+        self.get_work_info_relationship(work_info, &WorkInfoRelationshipField::ProgressSnapshots)
+    }
+    fn snapshots(&self, ids: &[EntityId]) -> Result<Vec<Option<ProgressSnapshot>>> {
+        self.get_progress_snapshot_multi(ids)
+    }
+    fn create_snapshot(&self, row: &ProgressSnapshot) -> Result<ProgressSnapshot> {
+        self.create_orphan_progress_snapshot(row)
+    }
+    fn set_snapshot_ids(&self, work_info: &EntityId, ids: &[EntityId]) -> Result<()> {
+        self.set_work_info_relationship(
+            work_info,
             &WorkInfoRelationshipField::ProgressSnapshots,
-        )?;
-        let existing: Vec<ProgressSnapshot> = uow
-            .get_progress_snapshot_multi(&existing_ids)?
-            .into_iter()
-            .flatten()
-            .collect();
-
-        let day_key = truncate_to_day(dto.day);
-
-        // Keep every other day; every row for today (there should be one, but a corrupted
-        // or hand-edited history could hold several) is replaced by the fresh one, and
-        // so is every row a zone change filed after today (see `CALENDAR_REACH`).
-        let mut kept_ids: Vec<EntityId> = Vec::new();
-        let mut replaced: Vec<EntityId> = Vec::new();
-        for s in &existing {
-            let day = truncate_to_day(s.day);
-            if day >= day_key && day <= day_key + CALENDAR_REACH {
-                replaced.push(s.id);
-            } else {
-                kept_ids.push(s.id);
-            }
-        }
-
-        // The history already says exactly this: one row for the day, holding these
-        // totals, and no later row to give way. Leave the store as it is.
-        if let [only] = replaced.as_slice()
-            && existing
-                .iter()
-                .find(|s| s.id == *only)
-                .is_some_and(|s| holds(s, day_key, dto))
-        {
-            return Ok(None);
-        }
-
-        // `created_at`/`updated_at` must be set explicitly: `DateTime<Utc>::default()` is
-        // the Unix epoch, not "now", so letting `..Default::default()` cover them would
-        // stamp every snapshot 1970-01-01 — and both fields are persisted into the bundle
-        // by `ProgressSnapshotFile`.
-        let now = chrono::Utc::now();
-        let created = uow.create_orphan_progress_snapshot(&ProgressSnapshot {
-            created_at: now,
-            updated_at: now,
-            day: day_key,
-            total_word_count: dto.total_word_count,
-            total_char_count: Some(dto.total_char_count),
-            book_item_ids: dto.book_item_ids.clone(),
-            book_word_counts: dto.book_word_counts.clone(),
-            ..Default::default()
-        })?;
-        kept_ids.push(created.id);
-
-        // Point WorkInfo at the new set FIRST (drops the old rows from the junction), then
-        // free the replaced entities so no dangling id or orphan remains.
-        uow.set_work_info_relationship(
-            &work_info.id,
-            &WorkInfoRelationshipField::ProgressSnapshots,
-            &kept_ids,
-        )?;
-        if !replaced.is_empty() {
-            uow.remove_progress_snapshot_multi(&replaced)?;
-        }
-
-        Ok(Some(work_info.id))
+            ids,
+        )
+    }
+    fn remove_snapshots(&self, ids: &[EntityId]) -> Result<()> {
+        self.remove_progress_snapshot_multi(ids)
+    }
+    fn update_snapshot(&self, row: &ProgressSnapshot) -> Result<()> {
+        self.update_progress_snapshot(row).map(|_| ())
     }
 }
 
-/// Whether `row` is the row recording `dto` on `day` would write: the same day and the
-/// same totals, book by book. Its bookkeeping stamps are not what it records.
-fn holds(row: &ProgressSnapshot, day: DateTime<Utc>, dto: &RecordProgressSnapshotDto) -> bool {
-    truncate_to_day(row.day) == day
-        && row.total_word_count == dto.total_word_count
-        && row.total_char_count == Some(dto.total_char_count)
-        && row.book_item_ids == dto.book_item_ids
-        && row.book_word_counts == dto.book_word_counts
+/// The rows of the history of the Work `work_id`, with the WorkInfo that holds them.
+pub(crate) fn history<R: SnapshotRows + ?Sized>(
+    rows: &R,
+    work_id: EntityId,
+) -> Result<(WorkInfo, Vec<ProgressSnapshot>)> {
+    // The caller-named Work's own WorkInfo, found via its `WorkInfo.work`
+    // back-pointer.
+    let work_info: WorkInfo = rows
+        .all_work_info()?
+        .into_iter()
+        .find(|wi| wi.work == Some(work_id))
+        .ok_or_else(|| anyhow!("work {work_id} is not open"))?;
+    let existing_ids = rows.snapshot_ids(&work_info.id)?;
+    let existing: Vec<ProgressSnapshot> = rows
+        .snapshots(&existing_ids)?
+        .into_iter()
+        .flatten()
+        .collect();
+    Ok((work_info, existing))
+}
+
+/// Record `dto`: the WorkInfo written to, or `None` when nothing was written: the
+/// day's row already held these totals, and was the row written last, with nothing
+/// else to change.
+pub(crate) fn record<R: SnapshotRows + ?Sized>(
+    uow: &R,
+    dto: &RecordProgressSnapshotDto,
+) -> Result<Option<EntityId>> {
+    let (work_info, existing) = history(uow, dto.work_id as EntityId)?;
+    let day_key = truncate_to_day(dto.day);
+    let now = chrono::Utc::now();
+    // Only the day's own rows: no row of another day is deleted.
+    let replaced: Vec<EntityId> = existing
+        .iter()
+        .filter(|s| truncate_to_day(s.day) == day_key)
+        .map(|s| s.id)
+        .collect();
+    let kept: Vec<&ProgressSnapshot> = existing
+        .iter()
+        .filter(|s| !replaced.contains(&s.id))
+        .collect();
+
+    let baseline_word_count =
+        day_start(&existing, day_key, Series::Total, dto.total_word_count, now);
+    let baseline_book_word_counts: Vec<i64> = dto
+        .book_item_ids
+        .iter()
+        .zip(&dto.book_word_counts)
+        .map(|(&id, &count)| day_start(&existing, day_key, Series::Book(id), count, now))
+        .collect();
+    // Written after every row of the history, even by a clock behind the one that
+    // wrote one of them: the count taken last is the row written last. A row stamped
+    // beyond any clock does not move it (`figures::BEYOND_ANY_CLOCK`). One millisecond
+    // after, the coarsest an instant is kept to anywhere (the entity's own serialized
+    // form), so the order holds whatever an instant goes through.
+    let horizon = horizon(existing.iter().map(|s| s.day.date_naive()), now);
+    let written_at = existing
+        .iter()
+        .filter(|s| horizon.is_none_or(|h| s.updated_at <= h))
+        .filter_map(|s| s.updated_at.checked_add_signed(TimeDelta::milliseconds(1)))
+        .fold(now, DateTime::max);
+    let row = ProgressSnapshot {
+        created_at: now,
+        updated_at: written_at,
+        day: day_key,
+        total_word_count: dto.total_word_count,
+        total_char_count: Some(dto.total_char_count),
+        book_item_ids: dto.book_item_ids.clone(),
+        book_word_counts: dto.book_word_counts.clone(),
+        counting_rule: counting::RULE,
+        baseline_word_count: Some(baseline_word_count),
+        baseline_book_word_counts,
+        ..Default::default()
+    };
+    let pinned = kept_as_shown(&existing, &kept, &row);
+
+    // The history already says exactly this: one row for the day, holding these
+    // totals by this rule from this baseline, written last, so the next record counts
+    // from it as from the row it would write; and nothing else to change.
+    let last = last_of(&existing, Series::Total, now).map(|(_, row)| row.id);
+    if pinned.is_empty()
+        && let [only] = replaced.as_slice()
+        && last == Some(*only)
+        && existing
+            .iter()
+            .find(|s| s.id == *only)
+            .is_some_and(|s| same_record(s, &row))
+    {
+        return Ok(None);
+    }
+
+    // `created_at`/`updated_at` must be set explicitly: `DateTime<Utc>::default()` is
+    // the Unix epoch, not "now", so letting `..Default::default()` cover them would
+    // stamp every snapshot 1970-01-01 — and both fields are persisted into the bundle
+    // by `ProgressSnapshotFile`.
+    let created = uow.create_snapshot(&row)?;
+    let mut kept_ids: Vec<EntityId> = kept.iter().map(|s| s.id).collect();
+    kept_ids.push(created.id);
+    // Point WorkInfo at the new set FIRST (drops the old rows from the junction), then
+    // free the replaced entities so no dangling id or orphan remains.
+    uow.set_snapshot_ids(&work_info.id, &kept_ids)?;
+    if !replaced.is_empty() {
+        uow.remove_snapshots(&replaced)?;
+    }
+    for row in &pinned {
+        uow.update_snapshot(row)?;
+    }
+    Ok(Some(work_info.id))
+}
+
+/// Whether a record made now would be the first by today's counting rule after a row
+/// counted by another: the record that takes the day's baseline.
+///
+/// That record is to be made on the text as the project was opened, before any edit:
+/// what is typed before it cannot be told from the change of rule, and is not counted
+/// as written (see [`day_start`]). A caller reads this when a project opens and, if it
+/// is so, counts and records then; afterwards it records as it always did.
+///
+/// It is so when the count taken last (`figures::taken_last`), from which today's words
+/// would be counted, was counted by another rule. Once that record is filed, its row is
+/// the one written last, and none is due again. `snapshots` are the rows of the
+/// project's history, each as the instant it was last written (`updated_at`), its
+/// counting rule, its total, its baseline and its day: the same order every reader
+/// takes the count taken last by, a full tie between rows of different rules broken on
+/// the rule's number, so no storage order ever decides.
+pub fn counts_by_another_rule(
+    snapshots: impl IntoIterator<Item = (DateTime<Utc>, i64, i64, Option<i64>, NaiveDate)>,
+) -> bool {
+    taken_last_by(
+        snapshots
+            .into_iter()
+            .map(|(at, rule, total, baseline, date)| {
+                let count = DayCount {
+                    date,
+                    words: total,
+                    baseline,
+                };
+                (count, at, rule)
+            }),
+        Utc::now(),
+        |rule| *rule,
+    )
+    .is_some_and(|(_, _, rule)| rule != counting::RULE)
+}
+
+/// One series of the history: the totals, or one Book's counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Series {
+    Total,
+    Book(u64),
+}
+
+/// What `row` holds for `s`: its count and its baseline, when it holds that series.
+fn entry(row: &ProgressSnapshot, s: Series) -> Option<DayCount> {
+    let (words, baseline) = match s {
+        Series::Total => (row.total_word_count, row.baseline_word_count),
+        Series::Book(id) => {
+            let at = row.book_item_ids.iter().position(|&b| b == id)?;
+            (
+                *row.book_word_counts.get(at)?,
+                row.baseline_book_word_counts.get(at).copied(),
+            )
+        }
+    };
+    Some(DayCount {
+        date: row.day.date_naive(),
+        words,
+        baseline,
+    })
+}
+
+/// The rows holding `s`, each with its entry and the identity it has in the history
+/// (`None` for a row not yet stored), read as the window reads them: one per day, in
+/// order, the one written last.
+fn days_of<'a>(
+    rows: impl IntoIterator<Item = (&'a ProgressSnapshot, Option<EntityId>)>,
+    s: Series,
+) -> Vec<(DayCount, Option<EntityId>)> {
+    one_per_day_of(
+        rows.into_iter()
+            .filter_map(|(row, id)| Some((entry(row, s)?, row.updated_at, id)))
+            .collect(),
+    )
+}
+
+/// The count taken last of `s` in `rows`, with its row.
+fn last_of(
+    rows: &[ProgressSnapshot],
+    s: Series,
+    now: DateTime<Utc>,
+) -> Option<(DayCount, &ProgressSnapshot)> {
+    taken_last(
+        rows.iter()
+            .filter_map(|row| Some((entry(row, s)?, row.updated_at, row))),
+        now,
+    )
+    .map(|(e, _, row)| (e, row))
+}
+
+/// The baseline of day `day`'s row for `s`, recorded at `count`: where the day starts.
+///
+/// # The rule
+///
+/// Every series is read alone: the totals, or one Book's counts. A day is read from its
+/// row written last, and shows its count less its baseline, never less than nothing; a
+/// row with no baseline (one recorded before every row carried one) is measured from the
+/// count of the day before, and shows nothing when there is none (`crate::figures`, which
+/// the window reads the history by).
+///
+/// A record of a day replaces that day's rows and no other. What the day showed before
+/// it (nothing when it had no row) is kept, and the words since the count taken last
+/// are added: the count taken last is the row of the whole history, of whatever day,
+/// written last (`figures::taken_last`).
+///
+/// - The count taken last is the day's own row, by today's rule: the day goes on from
+///   where it started, its baseline unchanged. Its words are net of its deletions: a
+///   text cut below the day's start shows nothing that day, and words typed back count
+///   from that start.
+/// - Another day's row was written last, by today's rule (a row filed ahead by a
+///   calendar ahead of the writer's, or another day recorded since): the baseline is
+///   that count, lowered by what the day showed. The day keeps what it showed and adds
+///   the change since that count.
+/// - The count taken last was counted by another rule, or there is none: the baseline is
+///   the new count lowered by what the day showed. The day keeps what it had gained and
+///   adds nothing: the rise from a total of another rule is the change of rule, not
+///   words written. The record made as a project opens takes that baseline before
+///   anything is typed (`record_opening_snapshot`).
+///
+/// The baseline is stored as it falls, below zero or above the count included. A row
+/// this recorder writes is stamped written after every row of the history, so the count
+/// taken last is the one its records took last even by a clock set back; and since no
+/// record changes another day's figure, a history it writes alone shows each word typed
+/// exactly once.
+///
+/// **Rows that stay** ([`kept_as_shown`]): a row of a later day with no baseline for a
+/// series, measured from the count of the day before, is given that count as its
+/// baseline when today's row changes it, so that it shows what it showed.
+///
+/// What this cannot tell:
+/// - Two copies brought together: their rows were counted on two texts. The first
+///   record after counts the words since the count taken last, which may be the other
+///   copy's, and so shows as today's the words that copy did not hold.
+/// - A Book left out of a record of the day (no prose to count) and back later the same
+///   day: the replaced row held where its day started, and no row holds it any more. It
+///   starts again from the count taken last of it on another day, or from its own count
+///   when no other day holds it.
+/// - Two rows of different days whose ranges overlap (a hand-edited history, or two
+///   copies brought together) both show.
+fn day_start(
+    existing: &[ProgressSnapshot],
+    day: DateTime<Utc>,
+    s: Series,
+    count: i64,
+    now: DateTime<Utc>,
+) -> i64 {
+    let history = days_of(existing.iter().map(|row| (row, Some(row.id))), s);
+    let date = day.date_naive();
+    // What the day showed, and where it started, read as the window reads it.
+    let own = history.iter().position(|(e, _)| e.date == date).map(|n| {
+        let (e, id) = history[n];
+        let before = n.checked_sub(1).map(|b| &history[b].0);
+        let at = existing
+            .iter()
+            .find(|row| Some(row.id) == id)
+            .map(|row| row.updated_at);
+        let showed = written(&e, before).unwrap_or(0);
+        (
+            at.map(|at| written_key(&e, at)),
+            start(&e, before).unwrap_or(e.words),
+            showed,
+        )
+    });
+    let showed = i128::from(own.map_or(0, |(_, _, showed)| showed));
+    let baseline = match last_of(existing, s, now) {
+        Some((e, row)) if row.counting_rule == counting::RULE => match own {
+            // The count taken last is the row the day is read from (two rows equal in
+            // the order show the same): the day goes on.
+            Some((Some(key), start, _))
+                if e.date == date && key == written_key(&e, row.updated_at) =>
+            {
+                i128::from(start)
+            }
+            _ => i128::from(e.words) - showed,
+        },
+        _ => i128::from(count) - showed,
+    };
+    i64::try_from(baseline).unwrap_or(if baseline < 0 { i64::MIN } else { i64::MAX })
+}
+
+/// The rows of `kept` after today's `row` that would show otherwise once it stands
+/// among them, each with the baselines that keep what it shows (see [`day_start`]).
+///
+/// A row is given a baseline for a series it holds without one, whose count of the day
+/// before changes: the count it was measured from, or its own when it was the series'
+/// first and showed nothing. When one of its Books is given one, every Book is: a
+/// Book's baselines run beside its Book list, and a list shorter than the list of Books
+/// does not survive the project being saved and opened again. A Book that needs none is
+/// given the count it is measured from already, which changes nothing it shows.
+fn kept_as_shown(
+    existing: &[ProgressSnapshot],
+    kept: &[&ProgressSnapshot],
+    row: &ProgressSnapshot,
+) -> Vec<ProgressSnapshot> {
+    let before_rows = || existing.iter().map(|r| (r, Some(r.id)));
+    let after_rows = || {
+        kept.iter()
+            .map(|r| (*r, Some(r.id)))
+            .chain(std::iter::once((row, None)))
+    };
+    // The count `stays` is measured from in `history`: `None` when the window does not
+    // read `stays` for its day, `Some(None)` when it is its series' first.
+    let measured_from = |history: &[(DayCount, Option<EntityId>)], stays: EntityId| {
+        let at = history.iter().position(|(_, id)| *id == Some(stays))?;
+        Some(at.checked_sub(1).map(|b| history[b].0.words))
+    };
+    let mut pinned = Vec::new();
+    for stays in kept.iter().filter(|s| truncate_to_day(s.day) > row.day) {
+        // For a series it holds with no baseline: the count it shows its day from, and
+        // whether that changes.
+        let keep = |s: Series| -> Option<(i64, bool)> {
+            let own = entry(stays, s)?;
+            if own.baseline.is_some() {
+                return None;
+            }
+            let was = measured_from(&days_of(before_rows(), s), stays.id);
+            let is = measured_from(&days_of(after_rows(), s), stays.id);
+            let from = was.flatten().unwrap_or(own.words);
+            Some((from, was.is_some() && was != is))
+        };
+        let mut pin = (*stays).clone();
+        let mut changes = false;
+        if let Some((from, true)) = keep(Series::Total) {
+            pin.baseline_word_count = Some(from);
+            changes = true;
+        }
+        let books: Vec<Option<(i64, bool)>> = stays
+            .book_item_ids
+            .iter()
+            .map(|&id| keep(Series::Book(id)))
+            .collect();
+        if books.iter().any(|b| matches!(b, Some((_, true)))) {
+            for (n, book) in books
+                .iter()
+                .enumerate()
+                .skip(pin.baseline_book_word_counts.len())
+            {
+                let from = book.map_or_else(
+                    || stays.book_word_counts.get(n).copied().unwrap_or(0),
+                    |(from, _)| from,
+                );
+                pin.baseline_book_word_counts.push(from);
+            }
+            changes = true;
+        }
+        if changes {
+            pinned.push(pin);
+        }
+    }
+    pinned
+}
+
+/// Whether `row` already records what `new` would: the same day, totals, rule and
+/// baseline. Its bookkeeping stamps are not what it records.
+fn same_record(row: &ProgressSnapshot, new: &ProgressSnapshot) -> bool {
+    truncate_to_day(row.day) == new.day
+        && row.total_word_count == new.total_word_count
+        && row.total_char_count == new.total_char_count
+        && row.book_item_ids == new.book_item_ids
+        && row.book_word_counts == new.book_word_counts
+        && row.counting_rule == new.counting_rule
+        && row.baseline_word_count == new.baseline_word_count
+        && row.baseline_book_word_counts == new.baseline_book_word_counts
 }
 
 #[cfg(test)]

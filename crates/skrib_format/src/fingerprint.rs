@@ -567,6 +567,9 @@ fn canonicalise_ids(b: &mut WorkBundle) {
             total_char_count: _,
             // Parallel to `book_item_ids`: see below.
             book_word_counts: _,
+            counting_rule: _,
+            baseline_word_count: _,
+            baseline_book_word_counts: _,
         } = snapshot;
         *file_id = 0;
         // Not `restate_all`: `book_word_counts` runs parallel to this list, so a Book
@@ -803,7 +806,10 @@ mod tests {
         let all = |ids: &mut Vec<u64>, kind: u64| ids.iter_mut().for_each(|id| *id = f(kind, *id));
         let opt = |id: &mut Option<u64>, kind: u64| *id = id.map(|id| f(kind, id));
         fn keys<V>(m: &mut BTreeMap<u64, V>, f: impl Fn(u64) -> u64) {
-            *m = std::mem::take(m).into_iter().map(|(k, v)| (f(k), v)).collect();
+            *m = std::mem::take(m)
+                .into_iter()
+                .map(|(k, v)| (f(k), v))
+                .collect();
         }
         let comment = |c: &mut CommentFile| {
             one(&mut c.file_id, COMMENT);
@@ -822,7 +828,9 @@ mod tests {
             opt(&mut t.creates_in, ITEM);
             opt(&mut t.note_template, TEMPLATE);
         }
-        b.dict_words.iter_mut().for_each(|d| one(&mut d.file_id, WORD));
+        b.dict_words
+            .iter_mut()
+            .for_each(|d| one(&mut d.file_id, WORD));
         b.text_replacement_rules
             .iter_mut()
             .for_each(|r| one(&mut r.file_id, RULE));
@@ -830,7 +838,9 @@ mod tests {
             .iter_mut()
             .for_each(|t| one(&mut t.file_id, TEMPLATE));
         keys(&mut b.note_template_bodies, |k| f(TEMPLATE, k));
-        b.statuses.iter_mut().for_each(|s| one(&mut s.file_id, STATUS));
+        b.statuses
+            .iter_mut()
+            .for_each(|s| one(&mut s.file_id, STATUS));
         b.assets.iter_mut().for_each(|a| one(&mut a.file_id, ASSET));
         b.resources
             .iter_mut()
@@ -1039,6 +1049,9 @@ mod tests {
             total_char_count: Some(50),
             book_item_ids: vec![first, second],
             book_word_counts: vec![4, 6],
+            counting_rule: 2,
+            baseline_word_count: Some(9),
+            baseline_book_word_counts: vec![3, 6],
         }];
         b.orphan_comments = vec![comment(4501)];
         b.orphan_footnotes = vec![footnote(4601)];
@@ -1073,48 +1086,170 @@ mod tests {
         b
     }
 
-    /// Every field of the bundle that holds a `file_id` holds one: the proof that
-    /// [`bundle_with_every_id`] leaves none of them for the renumbering to skip.
+    /// What each field of the bundle holds, by the field's path (names only: a list's
+    /// positions and a map's keys are left out, a map's keys being filed under
+    /// `path{}`): every value met under it, as written in JSON.
+    ///
+    /// Read from the bundle as serialised, so a field added to any of its structs is
+    /// here without a line of this module naming it.
+    fn leaves(b: &WorkBundle) -> BTreeMap<String, Vec<String>> {
+        fn walk(v: &serde_json::Value, path: &str, out: &mut BTreeMap<String, Vec<String>>) {
+            use serde_json::Value;
+            let mut leaf = |path: &str, text: String| {
+                out.entry(path.to_string()).or_default().push(text);
+            };
+            match v {
+                Value::Array(items) if items.is_empty() => leaf(path, "[]".into()),
+                Value::Array(items) => items.iter().for_each(|item| walk(item, path, out)),
+                Value::Object(fields) if fields.is_empty() => leaf(path, "{}".into()),
+                Value::Object(fields) if fields.keys().all(|k| k.parse::<u64>().is_ok()) => {
+                    for (key, value) in fields {
+                        out.entry(format!("{path}{{}}"))
+                            .or_default()
+                            .push(key.clone());
+                        walk(value, path, out);
+                    }
+                }
+                Value::Object(fields) => {
+                    for (name, value) in fields {
+                        let below = if path.is_empty() {
+                            name.clone()
+                        } else {
+                            format!("{path}.{name}")
+                        };
+                        walk(value, &below, out);
+                    }
+                }
+                other => leaf(path, other.to_string()),
+            }
+        }
+        let mut out = BTreeMap::new();
+        let json = serde_json::to_value(b).expect("a bundle is written as JSON");
+        walk(&json, "", &mut out);
+        out.values_mut().for_each(|values| values.sort());
+        out
+    }
+
+    /// Whether a value written in JSON could be a `file_id`, or the place of one left
+    /// empty: a whole number, `null`, an empty list or an empty map.
+    fn could_hold_an_id(text: &str) -> bool {
+        matches!(text, "null" | "[]" | "{}") || text.parse::<i128>().is_ok()
+    }
+
+    /// Every field that could hold a `file_id` and holds none, by its path in
+    /// [`leaves`]. A field added to the bundle that is a whole number, an `Option` or
+    /// a list, and is not an id, is named here; one that is an id is restated by
+    /// `canonicalise_ids` and sent through [`renumber`] instead. Named in neither, it
+    /// fails `every_field_that_could_hold_an_id_is_accounted_for`, which is what keeps
+    /// a new id from being bound as `_` in `canonicalise_ids` with every test green.
+    const HOLDS_NO_ID: &[&str] = &[
+        "assets.byte_size",
+        "assets.height",
+        "assets.width",
+        "binders.items.comments.block_ordinal_hint",
+        "binders.items.comments.range_length",
+        "binders.items.comments.range_start",
+        "binders.items.item.aliases",
+        "binders.items.item.char_count_goal",
+        "binders.items.item.indent",
+        "binders.items.item.word_count_goal",
+        "carried",
+        "manifest.backup_created_at",
+        "manifest.backup_of",
+        "manifest.format_min_read_version",
+        "manifest.format_version",
+        "orphan_comments.block_ordinal_hint",
+        "orphan_comments.range_length",
+        "orphan_comments.range_start",
+        "paces.holidays.end_date",
+        "paces.milestones.target_word_count",
+        "paces.weekday_mask",
+        "progress_snapshots.baseline_book_word_counts",
+        "progress_snapshots.baseline_word_count",
+        "progress_snapshots.book_word_counts",
+        "progress_snapshots.counting_rule",
+        "progress_snapshots.total_char_count",
+        "progress_snapshots.total_word_count",
+        "resources.byte_size",
+        "resources.height",
+        "resources.width",
+        // Lists and maps of rows, empty for some item of the fixture: the ids are in
+        // the rows, and a map's keys under `path{}`.
+        "binders.items.comments",
+        "binders.items.comments.replies",
+        "binders.items.footnotes",
+        "binders.items.item.inline_contents",
+        "binders.items.item.prose_refs",
+        "binders.items.prose",
+    ];
+
+    /// The fields [`renumber`] changes and no other: read off the bundle, not listed.
+    fn renumbered_fields() -> Vec<String> {
+        let a = bundle_with_every_id();
+        let mut b = a.clone();
+        renumber(&mut b, |kind, id| 1_000_000 * kind - id);
+        let (before, after) = (leaves(&a), leaves(&b));
+        assert_eq!(
+            before.keys().collect::<Vec<_>>(),
+            after.keys().collect::<Vec<_>>(),
+            "a renumbering adds and removes no field"
+        );
+        before
+            .iter()
+            .filter(|(path, values)| after[*path] != **values)
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+
+    /// A field that could hold a `file_id` is either one [`renumber`] changes, and so
+    /// one the test below proves `canonicalise_ids` restates, or one named in
+    /// [`HOLDS_NO_ID`]. A field added to a struct of the bundle and bound as `_` in
+    /// `canonicalise_ids` therefore fails here until somebody says which it is.
+    #[test]
+    fn every_field_that_could_hold_an_id_is_accounted_for() {
+        let renumbered = renumbered_fields();
+        let unaccounted: Vec<String> = leaves(&bundle_with_every_id())
+            .into_iter()
+            .filter(|(_, values)| values.iter().any(|v| could_hold_an_id(v)))
+            .map(|(path, _)| path)
+            .filter(|path| !renumbered.contains(path) && !HOLDS_NO_ID.contains(&path.as_str()))
+            .collect();
+        assert!(
+            unaccounted.is_empty(),
+            "neither renumbered as an id nor named in HOLDS_NO_ID: {unaccounted:#?}"
+        );
+        let stale: Vec<&&str> = HOLDS_NO_ID
+            .iter()
+            .filter(|path| !leaves(&bundle_with_every_id()).contains_key(**path))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "HOLDS_NO_ID names fields the bundle lacks: {stale:#?}"
+        );
+        let both: Vec<&String> = renumbered
+            .iter()
+            .filter(|path| HOLDS_NO_ID.contains(&path.as_str()))
+            .collect();
+        assert!(
+            both.is_empty(),
+            "renumbered, yet named as holding no id: {both:#?}"
+        );
+    }
+
+    /// Every field [`renumber`] changes holds an id somewhere in the fixture: a
+    /// `None` or an empty list would let the line of `canonicalise_ids` that restates
+    /// that place be removed unnoticed.
     fn assert_every_id_field_is_set(b: &WorkBundle) {
-        let w = &b.manifest.work;
-        assert!(w.file_id != 0 && !b.manifest.binder_order.is_empty());
-        assert!(!w.tag_ids.is_empty() && !w.dict_word_ids.is_empty());
-        assert!(!w.text_replacement_rule_ids.is_empty());
-        assert!(b.tags.len() > 1 && b.tags.iter().all(|t| t.file_id != 0));
-        assert!(b.tags.iter().any(|t| t.creates_in.is_some()));
-        assert!(b.tags.iter().any(|t| t.note_template.is_some()));
-        assert!(!b.dict_words.is_empty() && b.dict_words.iter().all(|d| d.file_id != 0));
-        assert!(b.text_replacement_rules.iter().any(|r| r.file_id != 0));
-        assert!(!b.note_templates.is_empty() && !b.note_template_bodies.is_empty());
-        assert!(!b.statuses.is_empty() && !b.assets.is_empty() && !b.resources.is_empty());
-        let trash = b.trash_infos.first().expect("a trash record");
-        assert!(trash.file_id != 0 && trash.origin_binder_id != 0);
-        assert!(trash.trashed_binder.is_some() && trash.trashed_binder_item.is_some());
-        let pace = b.paces.first().expect("a pace");
-        assert!(pace.file_id != 0 && pace.book_item.is_some());
-        assert!(pace.holidays.iter().any(|h| h.file_id != 0));
-        assert!(pace.milestones.iter().any(|m| m.file_id != 0 && m.target_item.is_some()));
-        let snapshot = b.progress_snapshots.first().expect("a snapshot");
-        assert!(snapshot.file_id != 0 && !snapshot.book_item_ids.is_empty());
-        let with_replies =
-            |c: &CommentFile| c.file_id != 0 && c.replies.iter().any(|r| r.file_id != 0);
-        assert!(b.orphan_comments.iter().any(with_replies));
-        assert!(b.orphan_footnotes.iter().any(|f| f.file_id != 0));
-        assert!(b.binders.iter().all(|bb| bb.binder.file_id != 0));
-        assert!(b.binders.iter().any(|bb| bb.binder.item_order.len() > 1));
-        let items = || b.binders.iter().flat_map(|bb| bb.items.iter());
-        assert!(items().all(|it| it.item.file_id != 0));
-        assert!(items().any(|it| it.item.status_id.is_some()));
-        assert!(items().any(|it| it.item.cover_id.is_some()));
-        assert!(items().any(|it| !it.item.resource_ids.is_empty()));
-        assert!(items().any(|it| !it.item.reference_ids.is_empty()));
-        assert!(items().any(|it| !it.item.point_of_view_ids.is_empty()));
-        assert!(items().any(|it| !it.item.book_ids.is_empty()));
-        assert!(items().any(|it| !it.item.tag_ids.is_empty()));
-        assert!(items().any(|it| !it.item.inline_contents.is_empty()));
-        assert!(items().any(|it| it.item.prose_refs.len() > 1 && it.prose.len() > 1));
-        assert!(items().any(|it| it.comments.values().flatten().any(with_replies)));
-        assert!(items().any(|it| it.footnotes.values().flatten().any(|f| f.file_id != 0)));
+        let leaves = leaves(b);
+        for path in renumbered_fields() {
+            let values = &leaves[&path];
+            assert!(
+                values
+                    .iter()
+                    .any(|v| v.parse::<u64>().is_ok_and(|id| id != 0)),
+                "`{path}` holds no id in the fixture: {values:?}"
+            );
+        }
     }
 
     /// A project gathered from the store before a close and after the reopen carries
@@ -1193,7 +1328,11 @@ mod tests {
             .map(|t| t.file_id)
             .find(|id| *id != worn)
             .expect("another tag");
-        assert_ne!(content_fingerprint(&retagged), base, "another tag is an edit");
+        assert_ne!(
+            content_fingerprint(&retagged),
+            base,
+            "another tag is an edit"
+        );
 
         // Two prose rows of one item trade their text.
         let mut swapped = a.clone();
@@ -1211,7 +1350,11 @@ mod tests {
         let second = item.prose[&keys[1]].clone();
         item.prose.insert(keys[0], second);
         item.prose.insert(keys[1], first);
-        assert_ne!(content_fingerprint(&swapped), base, "traded prose is an edit");
+        assert_ne!(
+            content_fingerprint(&swapped),
+            base,
+            "traded prose is an edit"
+        );
     }
 
     #[test]

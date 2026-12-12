@@ -103,6 +103,22 @@ entities:
   - name: book_word_counts
     type: integer
     is_list: true
+  # Which counting rule the totals were counted by (`skribisto_model::counting::RULE`);
+  # 0 on a row written before rules were numbered. Totals counted by two rules are not
+  # two points of one series, so a day's words are never the difference between them.
+  - name: counting_rule
+    type: integer
+  # The totals the day's words are measured from, by this row's own rule: the day shows
+  # its count less its baseline. `baseline_book_word_counts` is index-paired with
+  # `book_item_ids`, and runs its whole length or is empty (a shorter list is dropped as
+  # the project loads). Every row record_progress_snapshot writes carries them; absent on
+  # a row written before that, whose day is measured from the row before it.
+  - name: baseline_word_count
+    type: integer
+    optional: true
+  - name: baseline_book_word_counts
+    type: integer
+    is_list: true
   undoable: false
 # The live search surface. It hangs off WorkInfo (not Work) and is `undoable: false`
 # deliberately: WorkInfo has no per-instance undo stack the way Work does, and a
@@ -1894,9 +1910,10 @@ features:
         type: integer
         is_list: true
   # Short synchronous command: upsert today's ProgressSnapshot on the open
-  # WorkInfo (find by day -> update, else create + append). Recording the totals the
-  # day's row already holds writes nothing and raises no event, so a caller that records
-  # after each save does not change the project by doing so.
+  # WorkInfo (the day's own rows are replaced; no row of another day is deleted).
+  # Recording the totals the day's row already holds, when it is the row written last,
+  # writes nothing and raises no event, so a caller that records after each save does
+  # not change the project by doing so.
   - name: record_progress_snapshot
     entities:
     - WorkInfo
@@ -1926,7 +1943,50 @@ features:
       name: ProgressSnapshotRecordedDto
       fields:
       # Whether a row was written. False when the day's row already held exactly these
-      # totals: the store is then as it was, and nothing needs saving for this call.
+      # totals and was the row written last: the store is then as it was, and nothing
+      # needs saving for this call. Every other day keeps what it shows; the day keeps
+      # what it showed and adds the words since the count taken last, wherever it was
+      # filed (see the use case's day_start).
+      - name: written
+        type: boolean
+  # The record made as a project opens, on the text as loaded, when the row of the
+  # history written last holds totals counted by another rule than today's: that record
+  # gives the day its baseline (see record_progress_snapshot): its totals less what the
+  # day already showed, so what is typed afterwards is all the day's. Synchronous, on the
+  # calling thread: it decides whether such a record is due, and when it is, counts the
+  # Work as count_words does and records it as record_progress_snapshot does, in one
+  # transaction: a due record is always filed. Does nothing when none is due. A caller
+  # asks it once, as a project opens, before anything can be typed.
+  - name: record_opening_snapshot
+    entities:
+    - Work
+    - Binder
+    - BinderItem
+    - BinderTag
+    - Content
+    - Footnote
+    - WorkInfo
+    - ProgressSnapshot
+    undoable: false
+    dto_in:
+      name: RecordOpeningSnapshotDto
+      fields:
+      # Which open Work -- see work_management's SaveWorkDto.work_id.
+      - name: work_id
+        type: uinteger
+      # Today on the writer's calendar, as record_progress_snapshot takes it.
+      - name: day
+        type: datetime
+    dto_out:
+      name: OpeningSnapshotDto
+      fields:
+      # Whether the row of the history written last, the one the day's words would be
+      # counted from, was counted by another rule, so that this record was the one to
+      # make. A due record is filed (`written`), and its row is then the one written
+      # last: none is due again.
+      - name: due
+        type: boolean
+      # Whether a row was written (see ProgressSnapshotRecordedDto.written).
       - name: written
         type: boolean
   # What one item and its subtree measure against a goal, by the one set of rules

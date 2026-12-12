@@ -111,6 +111,7 @@ pub enum AnalysisManagementEvent {
 pub enum ProgressManagementEvent {
     CountWords,
     RecordProgressSnapshot,
+    RecordOpeningSnapshot,
     MeasureItem,
 }
 

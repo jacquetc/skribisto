@@ -1,0 +1,11 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc bad285d4c95b3958fc3f5d6171693d8d7c1247fbe5eaf150d321ee0b802cfcd4 # shrinks to two_books = false, drawn = [Drawn { offset: 3, after_now: false, by_todays_rule: false, gained: [1, 0], baseline: None }, Drawn { offset: 0, after_now: false, by_todays_rule: false, gained: [0, 0], baseline: None }], extra = [0, 0], ops = [Open]
+cc b61bf69725bb5651e1b8b50fa7bdc4cf2d65f8417f6bdabc4168134386c8d806 # shrinks to two_books = false, drawn = [Drawn { offset: 0, after_now: false, by_todays_rule: false, gained: [0, 0], baseline: None }], extra = [0, 0], ops = [Open, Type([1, 0])]
+cc 0220f4ca6995fed45265e5c82c8676e95faee370e7db0b3b1f0e38934295b424 # shrinks to two_books = false, drawn = [Drawn { offset: 1, after_now: false, by_todays_rule: false, gained: [50, 0], baseline: None }, Drawn { offset: 3, after_now: false, by_todays_rule: false, gained: [1, 0], baseline: None }, Drawn { offset: 0, after_now: false, by_todays_rule: true, gained: [0, 0], baseline: None }, Drawn { offset: -1, after_now: false, by_todays_rule: false, gained: [0, 0], baseline: None }], extra = [0, 0], ops = [Type([0, 0])]
+cc 490cb99b89a809e8111e82843a09870c8ffabfda3488ca4c3f1804df7a7ff9ab # shrinks to two_books = false, drawn = [Drawn { offset: 1, after_now: true, by_todays_rule: false, gained: [1, 0], baseline: Some([0, 0]) }], extra = [0, 0], ops = [Type([0, 0])]
+cc c5f7514ca174ec920502b417d930dc7f66270ec2173d77d211897dfd248bd0d2 # shrinks to two_books = false, drawn = [Drawn { offset: 1, after_now: false, by_todays_rule: false, gained: [1, 0], baseline: None }, Drawn { offset: 0, after_now: false, by_todays_rule: true, gained: [0, 0], baseline: None }], extra = [0, 0], ops = [Open]

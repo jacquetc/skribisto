@@ -60,13 +60,11 @@ pub struct MilestoneRow {
 }
 
 /// One recorded day's **cumulative** Book word count, taken from a
-/// `ProgressSnapshot`'s per-book entry. The delta actually written on a day is
-/// derived from consecutive entries by the view-model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DailyCount {
-    pub date: NaiveDate,
-    pub words: i64,
-}
+/// `ProgressSnapshot`'s per-book entry, with the baseline the day is measured from
+/// when it has one. The delta actually written on a day is derived from consecutive
+/// entries by the rule the records keep the history to
+/// (`progress_management::figures`), which owns this type.
+pub use frontend::progress_management::figures::DayCount as DailyCount;
 
 /// A full snapshot of a Book's pace state, loaded in one shot. `pace_id` is
 /// `None` until the Pace entity is first created - creation is lazy, on the
@@ -84,6 +82,10 @@ pub struct PaceState {
     pub milestones: Vec<MilestoneRow>,
     /// Ascending by date, one entry per day.
     pub history: Vec<DailyCount>,
+    /// The count taken last (`progress_management::figures::taken_last`): the Book's
+    /// current count, which is not the newest day's when a row is filed under a later
+    /// day by a calendar ahead of the writer's.
+    pub last: Option<DailyCount>,
 }
 
 /// Mon–Fri, the default counted-weekday mask for a freshly created Pace.
@@ -146,10 +148,9 @@ mod imp {
 
             // The recorded history is every ProgressSnapshot in the store (one
             // Work per process → all belong to this Work's WorkInfo), projected
-            // onto this Book's per-book count. Sorted + de-duped by day
-            // defensively: the writer upserts one row per day, but we must not
-            // depend on relationship order being chronological.
-            let mut history: Vec<DailyCount> =
+            // onto this Book's per-book count, each with the instant its row was
+            // last written.
+            let history: Vec<(DailyCount, DateTime<Utc>)> =
                 progress_snapshot_commands::get_all_progress_snapshot(ctx)
                     .unwrap_or_default()
                     .into_iter()
@@ -158,27 +159,25 @@ mod imp {
                             .book_item_ids
                             .iter()
                             .position(|&id| id == self.book_item_id)?;
-                        Some(DailyCount {
+                        let count = DailyCount {
                             date: s.day.date_naive(),
                             words: *s.book_word_counts.get(pos)?,
-                        })
+                            baseline: s.baseline_book_word_counts.get(pos).copied(),
+                        };
+                        Some((count, s.updated_at))
                     })
                     .collect();
-            history.sort_by_key(|d| d.date);
-            // Collapse same-day duplicates deterministically. `get_all_progress_snapshot`
-            // returns rows in the store's arbitrary `HashMap` order, so a first-wins
-            // `dedup_by_key` could keep a stale count (and even flip between app runs);
-            // a cumulative count only grows, so keep the largest per day. The normal
-            // single-writer upsert never produces duplicates - a hand-edited or
-            // merge-conflicted `snapshots.ron` can.
-            history.dedup_by(|a, b| {
-                if a.date == b.date {
-                    b.words = b.words.max(a.words);
-                    true
-                } else {
-                    false
-                }
-            });
+            // One entry per day, in order, as the history is read everywhere
+            // (`progress_management::figures::one_per_day`): `get_all_progress_snapshot`
+            // returns rows in the store's arbitrary order, and two copies brought
+            // together or a hand-edited `snapshots.ron` can hold a day twice, read from
+            // the row written last, as a record reads it.
+            let last = frontend::progress_management::figures::taken_last(
+                history.iter().map(|(count, at)| (*count, *at, ())),
+                Utc::now(),
+            )
+            .map(|(count, _, ())| count);
+            let history = frontend::progress_management::figures::one_per_day(history);
 
             let Some(pace) = self.find_pace() else {
                 // No Pace yet: still surface the goal + history so the view can
@@ -186,6 +185,7 @@ mod imp {
                 return PaceState {
                     goal_words,
                     history,
+                    last,
                     ..Default::default()
                 };
             };
@@ -246,6 +246,7 @@ mod imp {
                 holidays,
                 milestones,
                 history,
+                last,
             }
         }
 
@@ -516,7 +517,11 @@ mod imp {
                 }
                 let delta = if i == 7 { 0 } else { 700 + (i % 5) * 130 };
                 words += delta;
-                history.push(DailyCount { date, words });
+                history.push(DailyCount {
+                    date,
+                    words,
+                    baseline: None,
+                });
             }
 
             let state = PaceState {
@@ -551,6 +556,7 @@ mod imp {
                         target_gone: false,
                     },
                 ],
+                last: history.last().copied(),
                 history,
             };
             Self {

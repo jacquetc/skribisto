@@ -289,6 +289,16 @@ pub(in crate::app) fn install_backup_sniff(ctx: &mut BuildContext, deps: BackupS
                         // a project opened and never saved used to leave a hole
                         // in the streak and the chart. The panel is presented on
                         // that count's completion, below.
+                        //
+                        // Before it, when the history's row written last was
+                        // counted by another rule: the record that gives today its baseline
+                        // is made here, before this handler returns, on the text
+                        // as loaded. The count fired below runs on a thread of
+                        // its own, and words typed while it ran were taken into
+                        // the baseline, never to be shown as written.
+                        // The backend decides whether it is due, and does
+                        // nothing when it is not.
+                        recorder.record_as_loaded();
                         if !pace_shown.get()
                             && summary_enabled.get()
                             && crate::pace::panel::has_active_plan(&app_ctx, &ids)

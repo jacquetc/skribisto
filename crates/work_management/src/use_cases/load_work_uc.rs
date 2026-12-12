@@ -1058,6 +1058,19 @@ pub(crate) fn materialize(
             .zip(&s.book_word_counts)
             .filter_map(|(fid, wc)| item_map.get(fid).copied().map(|id| (id, *wc)))
             .unzip();
+        // The baselines run parallel to the same ids, so they lose the same places. A
+        // list that is not as long as the ids (a hand-edited file) pairs with nothing
+        // and is dropped: the day is then measured from the row before it.
+        let baselines: Vec<i64> = if s.baseline_book_word_counts.len() == s.book_item_ids.len() {
+            s.book_item_ids
+                .iter()
+                .zip(&s.baseline_book_word_counts)
+                .filter(|(fid, _)| item_map.contains_key(fid))
+                .map(|(_, wc)| *wc)
+                .collect()
+        } else {
+            Vec::new()
+        };
         let created = uow.create_orphan_progress_snapshot(&ProgressSnapshot {
             created_at: s.created_at,
             updated_at: s.updated_at,
@@ -1067,6 +1080,9 @@ pub(crate) fn materialize(
             id: 0,
             book_item_ids: book_ids,
             book_word_counts: book_counts,
+            counting_rule: s.counting_rule,
+            baseline_word_count: s.baseline_word_count,
+            baseline_book_word_counts: baselines,
         })?;
         progress_snapshot_ids.push(created.id);
     }

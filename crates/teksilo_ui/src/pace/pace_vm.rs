@@ -30,8 +30,8 @@ use crate::models::{DailyCount, HolidayRow, MilestoneRow, PaceModel, StreamLevel
 
 // ─────────────────────────── pure stats core ───────────────────────────────
 
-/// Words actually written on a day = the rise in the cumulative count since the
-/// previously recorded day (never negative - a shrink counts as zero written).
+/// Words actually written on a day = the cumulative count less the day's baseline
+/// (never negative - a shrink counts as zero written).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DailyDelta {
     pub date: NaiveDate,
@@ -45,18 +45,30 @@ pub struct HolidayRange {
     pub end: NaiveDate,
 }
 
-/// Per-day words written, derived from consecutive cumulative counts.
+/// Per-day words written, by the rule the records keep the history to
+/// (`progress_management::figures`).
 ///
-/// The first recorded day has no prior baseline, so it yields no delta:
-/// `output.len() == history.len().saturating_sub(1)`. Precondition: `history` is
-/// sorted ascending with at most one entry per date (the model guarantees both).
+/// A day is measured from its baseline. A day recorded before every row carried one
+/// is measured from the day before; such a day that is the first recorded has nothing
+/// to be measured from and yields no delta. Precondition: `history` is sorted ascending
+/// with at most one entry per date (the model guarantees both).
 pub fn daily_deltas(history: &[DailyCount]) -> Vec<DailyDelta> {
-    history
-        .windows(2)
-        .map(|w| DailyDelta {
-            date: w[1].date,
-            words_written: (w[1].words - w[0].words).max(0),
+    frontend::progress_management::figures::days_written(history)
+        .into_iter()
+        .map(|(date, words_written)| DailyDelta {
+            date,
+            words_written,
         })
+        .collect()
+}
+
+/// The progression line of `history`: each day's count, up to `last`, the day of the
+/// count taken last (every day when there is none).
+pub fn actual_series(history: &[DailyCount], last: Option<NaiveDate>) -> Vec<(NaiveDate, i64)> {
+    history
+        .iter()
+        .filter(|d| last.is_none_or(|last| d.date <= last))
+        .map(|d| (d.date, d.words))
         .collect()
 }
 
@@ -216,10 +228,12 @@ struct Inner {
     holidays: Signal<Vec<HolidayRow>>,
     milestones: Signal<Vec<MilestoneRow>>,
     history: Signal<Vec<DailyCount>>,
-    /// The last recorded cumulative Book word count - cached from `history` on
-    /// each reload so the hot stats accessors read one `i64` instead of cloning
+    /// The count taken last, the Book's current count (`PaceState::last`) - cached
+    /// on each reload so the hot stats accessors read one `i64` instead of cloning
     /// the whole history `Vec` on every call.
     current_words: Signal<i64>,
+    /// The day of the count taken last: the progression line ends there.
+    current_day: Signal<Option<NaiveDate>>,
     /// Bumped on every reload - a single "something changed" trigger the pane's
     /// derived stat text binds to, so the statistics (which combine several
     /// signals plus `today`) recompute on any change without zipping them all.
@@ -264,6 +278,7 @@ impl PaceViewModel {
                 milestones: Signal::new(Vec::new()),
                 history: Signal::new(Vec::new()),
                 current_words: Signal::new(0),
+                current_day: Signal::new(None),
                 version: Signal::new(0),
             }),
         };
@@ -320,7 +335,8 @@ impl PaceViewModel {
     /// repaints on an unrelated event.
     fn reload(&self) {
         let s = self.inner.model.load();
-        let current = s.history.last().map(|d| d.words).unwrap_or(0);
+        let current = s.last.map(|d| d.words).unwrap_or(0);
+        set_changed(&self.inner.current_day, s.last.map(|d| d.date));
         set_changed(&self.inner.pace_id, s.pace_id);
         set_changed(&self.inner.start, s.start);
         set_changed(&self.inner.end, s.end);
@@ -373,7 +389,8 @@ impl PaceViewModel {
 
     // ── derived statistics (inject `today` - the pane passes the real date) ──
 
-    /// The last recorded cumulative Book word count (0 with no history) - read
+    /// The count taken last (0 with no history), not the newest day's: a row filed
+    /// under a later day by a calendar ahead of the writer's holds an older count. Read
     /// from the cached `Signal`, not by re-scanning `history`.
     pub fn current_words(&self) -> i64 {
         self.inner.current_words.get()
@@ -436,18 +453,15 @@ impl PaceViewModel {
     }
 
     /// The recorded cumulative Book word count per day - the progression chart's
-    /// "actual" line, ascending by date.
+    /// "actual" line, ascending by date, up to the day of the count taken last: a day
+    /// after it holds an older count, filed ahead by a calendar ahead of the writer's,
+    /// and drawn it would end the line on that older count.
     pub fn actual_series(&self) -> Vec<(NaiveDate, i64)> {
-        self.inner
-            .history
-            .get()
-            .iter()
-            .map(|d| (d.date, d.words))
-            .collect()
+        actual_series(&self.inner.history.get(), self.inner.current_day.get())
     }
 
-    /// Words actually written each day (the rise since the previous recorded day)
-    /// - the words-per-day bar chart. Drops the first (baseline) day.
+    /// Words actually written each day (the count less the day's baseline) - the
+    /// words-per-day bar chart. A first day with no baseline has none.
     pub fn words_per_day(&self) -> Vec<(NaiveDate, i64)> {
         daily_deltas(&self.inner.history.get())
             .into_iter()
@@ -565,8 +579,67 @@ mod tests {
 
     fn counts(days: &[(NaiveDate, i64)]) -> Vec<DailyCount> {
         days.iter()
-            .map(|&(date, words)| DailyCount { date, words })
+            .map(|&(date, words)| DailyCount {
+                date,
+                words,
+                baseline: None,
+            })
             .collect()
+    }
+
+    /// A day counted by another rule than the day before is measured from its own
+    /// baseline: the difference between the two totals is not words written.
+    #[test]
+    fn a_day_with_a_baseline_is_measured_from_it() {
+        let mut h = counts(&[
+            (d(2026, 12, 1), 300),
+            (d(2026, 12, 2), 4350),
+            (d(2026, 12, 3), 4900),
+        ]);
+        assert_eq!(
+            daily_deltas(&h)[0].words_written,
+            4050,
+            "as the totals read"
+        );
+        h[1].baseline = Some(4200);
+        let deltas = daily_deltas(&h);
+        assert_eq!(deltas[0].words_written, 150);
+        assert_eq!(deltas[1].words_written, 550);
+    }
+
+    /// A Book's first recorded day is measured from its baseline, as any day: what it
+    /// shows does not wait for a day before it. With no baseline it has nothing to be
+    /// measured from, and showing nothing it is left out, as it always was: no bar.
+    #[test]
+    fn a_books_first_recorded_day_shows_what_its_baseline_gives() {
+        for (baseline, first) in [(None, None), (Some(0), Some(500)), (Some(500), None)] {
+            let mut h = counts(&[(d(2026, 12, 2), 500)]);
+            h[0].baseline = baseline;
+            let figures: Vec<i64> = daily_deltas(&h).iter().map(|d| d.words_written).collect();
+            assert_eq!(
+                figures,
+                first.into_iter().collect::<Vec<_>>(),
+                "{baseline:?}"
+            );
+            // The day after is measured from the first, as ever.
+            h.extend(counts(&[(d(2026, 12, 3), 650)]));
+            let deltas = daily_deltas(&h);
+            assert_eq!(deltas.last().unwrap().words_written, 150, "{baseline:?}");
+        }
+    }
+
+    /// Totals no text can have, as a damaged file may hold, do not overflow.
+    #[test]
+    fn daily_deltas_do_not_overflow_on_absurd_totals() {
+        let mut h = counts(&[
+            (d(2026, 12, 1), i64::MIN),
+            (d(2026, 12, 2), i64::MAX),
+            (d(2026, 12, 3), i64::MIN),
+        ]);
+        h[2].baseline = Some(i64::MAX);
+        let deltas = daily_deltas(&h);
+        assert_eq!(deltas[0].words_written, i64::MAX);
+        assert_eq!(deltas[1].words_written, 0);
     }
 
     #[test]
@@ -579,7 +652,11 @@ mod tests {
             (d(2026, 7, 17), 2200),
         ]);
         let deltas = daily_deltas(&h);
-        assert_eq!(deltas.len(), 4, "the first day is the baseline, no delta");
+        assert_eq!(
+            deltas.len(),
+            4,
+            "the first day, with no baseline, has nothing to be measured from"
+        );
         assert_eq!(deltas[0].words_written, 700);
         assert_eq!(deltas[1].words_written, 0);
         assert_eq!(
@@ -587,6 +664,22 @@ mod tests {
             "a shrink counts as zero written"
         );
         assert_eq!(deltas[3].words_written, 700);
+    }
+
+    /// A day filed ahead of the count taken last holds an older count: the line ends on
+    /// the count taken last, not on it.
+    #[test]
+    fn the_progression_line_ends_on_the_count_taken_last() {
+        let h = counts(&[
+            (d(2026, 9, 26), 3000),
+            (d(2026, 9, 27), 4500),
+            (d(2026, 9, 28), 4000),
+        ]);
+        assert_eq!(
+            actual_series(&h, Some(d(2026, 9, 27))),
+            vec![(d(2026, 9, 26), 3000), (d(2026, 9, 27), 4500)]
+        );
+        assert_eq!(actual_series(&h, None).len(), 3);
     }
 
     #[test]

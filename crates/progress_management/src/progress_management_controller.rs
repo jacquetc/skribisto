@@ -6,14 +6,18 @@
 use crate::CountWordsDto;
 use crate::MeasureItemDto;
 use crate::MeasuredItemDto;
+use crate::OpeningSnapshotDto;
 use crate::ProgressSnapshotRecordedDto;
+use crate::RecordOpeningSnapshotDto;
 use crate::RecordProgressSnapshotDto;
 use crate::WordCountResultDto;
 use crate::units_of_work::count_words_uow::CountWordsUnitOfWorkFactory;
 use crate::units_of_work::measure_item_uow::MeasureItemUnitOfWorkFactory;
+use crate::units_of_work::record_opening_snapshot_uow::RecordOpeningSnapshotUnitOfWorkFactory;
 use crate::units_of_work::record_progress_snapshot_uow::RecordProgressSnapshotUnitOfWorkFactory;
 use crate::use_cases::count_words_uc::CountWordsUseCase;
 use crate::use_cases::measure_item_uc::MeasureItemUseCase;
+use crate::use_cases::record_opening_snapshot_uc::RecordOpeningSnapshotUseCase;
 use crate::use_cases::record_progress_snapshot_uc::RecordProgressSnapshotUseCase;
 use anyhow::Result;
 
@@ -64,6 +68,17 @@ pub fn record_progress_snapshot(
 ) -> Result<ProgressSnapshotRecordedDto> {
     let uow_context = RecordProgressSnapshotUnitOfWorkFactory::new(db_context, event_hub);
     let mut uc = RecordProgressSnapshotUseCase::new(Box::new(uow_context));
+    let return_dto = uc.execute(dto)?;
+    Ok(return_dto)
+}
+
+pub fn record_opening_snapshot(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    dto: &RecordOpeningSnapshotDto,
+) -> Result<OpeningSnapshotDto> {
+    let uow_context = RecordOpeningSnapshotUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = RecordOpeningSnapshotUseCase::new(Box::new(uow_context));
     let return_dto = uc.execute(dto)?;
     Ok(return_dto)
 }

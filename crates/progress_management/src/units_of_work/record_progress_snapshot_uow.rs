@@ -141,6 +141,7 @@ impl CommandUnitOfWork for RecordProgressSnapshotUnitOfWork {
 #[macros::uow_action(entity = "ProgressSnapshot", action = "GetMulti")]
 #[macros::uow_action(entity = "ProgressSnapshot", action = "CreateOrphan")]
 #[macros::uow_action(entity = "ProgressSnapshot", action = "RemoveMulti")]
+#[macros::uow_action(entity = "ProgressSnapshot", action = "Update")]
 impl RecordProgressSnapshotUnitOfWorkTrait for RecordProgressSnapshotUnitOfWork {
     fn publish_record_progress_snapshot_event(&self, ids: Vec<EntityId>, data: Option<String>) {
         self.event_hub.send_event(Event {

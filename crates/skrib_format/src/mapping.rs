@@ -547,6 +547,9 @@ pub fn from_entities(
                 total_char_count: s.total_char_count,
                 book_item_ids: s.book_item_ids.clone(),
                 book_word_counts: s.book_word_counts.clone(),
+                counting_rule: s.counting_rule,
+                baseline_word_count: s.baseline_word_count,
+                baseline_book_word_counts: s.baseline_book_word_counts.clone(),
             })
             .collect(),
         orphan_comments,
@@ -1021,6 +1024,9 @@ pub fn bundle_to_loaded(bundle: WorkBundle, absolute_path: &str) -> Result<Loade
                 total_char_count: s.total_char_count,
                 book_item_ids: s.book_item_ids.clone(),
                 book_word_counts: s.book_word_counts.clone(),
+                counting_rule: s.counting_rule,
+                baseline_word_count: s.baseline_word_count,
+                baseline_book_word_counts: s.baseline_book_word_counts.clone(),
             })
         })
         .collect::<Result<Vec<_>>>()?;

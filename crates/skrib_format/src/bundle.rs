@@ -794,6 +794,18 @@ pub struct ProgressSnapshotFile {
     pub total_char_count: Option<i64>,
     pub book_item_ids: Vec<u64>,
     pub book_word_counts: Vec<i64>,
+    /// The counting rule the totals were counted by. Additive, so no `FORMAT_VERSION`
+    /// bump: a row written before it reads as 0, "before rules were numbered", which is
+    /// what it is.
+    #[serde(default)]
+    pub counting_rule: i64,
+    /// The totals the day is measured from; `baseline_book_word_counts` is index-paired
+    /// with `book_item_ids`. Additive: absent on an older row, measured from the row
+    /// before it.
+    #[serde(default)]
+    pub baseline_word_count: Option<i64>,
+    #[serde(default)]
+    pub baseline_book_word_counts: Vec<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

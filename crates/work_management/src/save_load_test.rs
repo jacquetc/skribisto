@@ -1302,6 +1302,10 @@ fn progress_snapshots_survive_a_double_round_trip() {
             total_char_count: Some(6800),
             book_item_ids: vec![300], // the "The Lighthouse" Book folder
             book_word_counts: vec![1200],
+            // A row measured from a baseline of its own.
+            counting_rule: 2,
+            baseline_word_count: Some(1100),
+            baseline_book_word_counts: vec![1100],
         },
         skrib::ProgressSnapshotFile {
             file_id: 501,
@@ -1310,8 +1314,13 @@ fn progress_snapshots_survive_a_double_round_trip() {
             day: "2020-05-02T00:00:00+00:00".into(),
             total_word_count: 1850,
             total_char_count: None,
-            book_item_ids: vec![],
-            book_word_counts: vec![],
+            // A Book the project no longer holds (999): its count and its baseline leave
+            // together.
+            book_item_ids: vec![999, 300],
+            book_word_counts: vec![7, 1850],
+            counting_rule: 0,
+            baseline_word_count: None,
+            baseline_book_word_counts: vec![5, 1800],
         },
     ];
 
@@ -1372,6 +1381,15 @@ fn progress_snapshots_survive_a_double_round_trip() {
     assert!(days[1].day.starts_with("2020-05-02"));
     assert_eq!(days[1].total_word_count, 1850);
     assert_eq!(days[1].total_char_count, None);
+    // The rule a total was counted by and the baseline its day is measured from are
+    // part of the history, and stay paired with the Books that remain.
+    assert_eq!(days[0].counting_rule, 2);
+    assert_eq!(days[0].baseline_word_count, Some(1100));
+    assert_eq!(days[0].baseline_book_word_counts, vec![1100]);
+    assert_eq!(days[1].counting_rule, 0);
+    assert_eq!(days[1].baseline_word_count, None);
+    assert_eq!(days[1].book_word_counts, vec![1850]);
+    assert_eq!(days[1].baseline_book_word_counts, vec![1800]);
 }
 
 /// A pre-v2 bundle whose `project.skrib` lacks `unique_id` must still load
@@ -4070,7 +4088,12 @@ fn the_fingerprint_survives_a_close_and_a_reopen() {
 }
 
 /// The hash `backup_now` returns for one open project.
-fn backup_hash(db: &DbContext, hub: &Arc<EventHub>, work_id: u64, into: &std::path::Path) -> String {
+fn backup_hash(
+    db: &DbContext,
+    hub: &Arc<EventHub>,
+    work_id: u64,
+    into: &std::path::Path,
+) -> String {
     std::fs::create_dir_all(into).unwrap();
     BackupNowUseCase::new(
         Box::new(BackupNowUnitOfWorkFactory::new(db, hub)),
@@ -4123,7 +4146,10 @@ fn a_backups_hash_is_the_same_whatever_ids_the_store_handed_out() {
     assert!(titles.iter().any(|t| t == "Another Title"));
     let a2 = backup_hash(&db, &hub, first, &dir.path().join("backups-a2"));
     let b2 = backup_hash(&db, &hub, second, &dir.path().join("backups-b2"));
-    assert_ne!(a2, b2, "one of the two was retitled, so they no longer hash alike");
+    assert_ne!(
+        a2, b2,
+        "one of the two was retitled, so they no longer hash alike"
+    );
 }
 
 /// **The same number, asked of the file instead of the store.**

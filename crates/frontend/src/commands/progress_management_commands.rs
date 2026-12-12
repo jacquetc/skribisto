@@ -8,8 +8,9 @@
 use crate::app_context::AppContext;
 use anyhow::{Context, Result};
 use progress_management::{
-    CountWordsDto, MeasureItemDto, MeasuredItemDto, ProgressSnapshotRecordedDto,
-    RecordProgressSnapshotDto, WordCountResultDto, progress_management_controller,
+    CountWordsDto, MeasureItemDto, MeasuredItemDto, OpeningSnapshotDto,
+    ProgressSnapshotRecordedDto, RecordOpeningSnapshotDto, RecordProgressSnapshotDto,
+    WordCountResultDto, progress_management_controller,
 };
 
 use common::long_operation::OperationProgress;
@@ -51,6 +52,14 @@ pub fn record_progress_snapshot(
 ) -> Result<ProgressSnapshotRecordedDto> {
     progress_management_controller::record_progress_snapshot(&ctx.db_context, &ctx.event_hub, dto)
         .context("record_progress_snapshot")
+}
+
+pub fn record_opening_snapshot(
+    ctx: &AppContext,
+    dto: &RecordOpeningSnapshotDto,
+) -> Result<OpeningSnapshotDto> {
+    progress_management_controller::record_opening_snapshot(&ctx.db_context, &ctx.event_hub, dto)
+        .context("record_opening_snapshot")
 }
 
 pub fn measure_item(ctx: &AppContext, dto: &MeasureItemDto) -> Result<MeasuredItemDto> {

@@ -5847,6 +5847,7 @@ version = "3.6.2"
 dependencies = [
  "anyhow",
  "chrono",
+ "proptest",
  "serde",
  "serde_json",
  "skribisto-common",
