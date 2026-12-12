@@ -83,8 +83,7 @@ fn plume_form(job: &ProjectImportJob, dir: &Path, name: &str) -> ImportPlumeView
 }
 
 /// Wait for the operation `op` to finish in the backend: its worker has
-/// returned. Not `is_operation_finished`, which answers `true` the moment a
-/// cancel is requested, while the converter may still be writing.
+/// returned.
 fn wait_for(app_ctx: &Rc<AppContext>, op: &str) {
     let completion =
         frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
@@ -578,6 +577,107 @@ static STILL_WRITING: Importer<String> = Importer {
     open_now: |path| crate::intents::AppIntent::OpenWorkPath { path },
 };
 
+/// A conversion that writes the whole project at `target`, looks at no cancel
+/// flag, and returns once `<target>.release` exists: what a converter in its
+/// writing phase does when the cancel reaches it too late.
+struct WritesItAll {
+    target: PathBuf,
+    release: PathBuf,
+}
+
+impl frontend::common::long_operation::LongOperation for WritesItAll {
+    type Output = i64;
+
+    fn execute(
+        &self,
+        _progress: Box<dyn Fn(frontend::common::long_operation::OperationProgress) + Send>,
+        _cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> anyhow::Result<i64> {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while !self.release.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        std::fs::write(&self.target, b"a whole project")?;
+        Ok(1)
+    }
+}
+
+/// An importer whose conversion is [`WritesItAll`].
+static WRITES_IT_ALL: Importer<String> = Importer {
+    toast_id: "import.test.all",
+    notice: &crate::shared::import_warnings::PLUME,
+    progress_title: || lit!("Importing"),
+    own_words: |_| None,
+    target: |request| request.clone(),
+    allow_overwrite: |request| request,
+    launch: |app_ctx, target| {
+        let release = PathBuf::from(format!("{target}.release"));
+        Ok(
+            frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
+                .start_operation(WritesItAll {
+                    target: PathBuf::from(target),
+                    release,
+                }),
+        )
+    },
+    outcome: |_, op| {
+        Some(ImportOutcome {
+            output_path: op.to_string(),
+            result: lit!("Imported"),
+            headline: None,
+            report: Vec::new(),
+            persistent: false,
+            see_report: None,
+        })
+    },
+    source: |request| request.clone(),
+    review_again: None,
+    open_now: |path| crate::intents::AppIntent::OpenWorkPath { path },
+};
+
+/// A cancel that reaches the converter too late: the project is written, and
+/// the writer is told it was imported, with **Open now**, never that it was
+/// cancelled. Before, the cancel turned the converter's end into "cancelled"
+/// over a project written on disk.
+#[test]
+fn an_import_the_cancel_reached_too_late_is_said_as_imported() {
+    let _registry = IsolatedOpenRegistry::new();
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir
+        .path()
+        .join("novel.skrib")
+        .to_string_lossy()
+        .into_owned();
+    let app_ctx = Rc::new(AppContext::new());
+    let sent = app_ctx.event_hub.subscribe_receiver();
+    let job = ProjectImportJob::new(app_ctx.clone());
+    let (mut tree, archive) = tree_with_archive(&app_ctx);
+
+    let starting = job.clone();
+    let request = target.clone();
+    press(&mut tree, move |c| {
+        starting.start(c, &WRITES_IT_ALL, request.clone())
+    });
+    let op = job.active_operation().expect("started");
+    let cancelling = job.clone();
+    press(&mut tree, move |c| cancelling.cancel(c));
+    deliver_sent(&mut tree, &job, sent.try_iter().collect());
+    assert!(job.is_running(), "a cancel asked for is not the end");
+
+    std::fs::write(format!("{target}.release"), b"").unwrap();
+    wait_for(&app_ctx, &op);
+    deliver_sent(&mut tree, &job, sent.try_iter().collect());
+
+    assert!(!job.is_running());
+    assert_eq!(std::fs::read(&target).unwrap(), b"a whole project");
+    let said = archived(&archive)
+        .into_iter()
+        .find(|e| e.dedup_id.as_deref() == Some("import.test.all"))
+        .map(|e| e.title)
+        .unwrap_or_default();
+    assert_eq!(said, "Imported");
+}
+
 /// Start [`STILL_WRITING`] into `target` on `job`, and wait until its staged
 /// file is on disk. Returns the operation's id.
 fn start_still_writing(tree: &mut WidgetTree, job: &ProjectImportJob, target: &str) -> String {
@@ -596,10 +696,9 @@ fn start_still_writing(tree: &mut WidgetTree, job: &ProjectImportJob, target: &s
     op
 }
 
-/// The manager announces a cancellation the moment it is asked for, while the
-/// converter may still be writing: in its writing phase it looks at no cancel
-/// flag until the whole file is written. The job must not take that notice for
-/// the end. A quit waiting on it would let the process exit under a converter
+/// A cancel is only asked for while the converter may still be writing: in its
+/// writing phase it looks at no cancel flag until the whole file is written.
+/// The job must not take the asking for the end. A quit waiting on it would let the process exit under a converter
 /// still writing, leaving its half-written file behind; and the target, let go
 /// of, could be opened, or imported into again, while the first converter
 /// still means to write it.

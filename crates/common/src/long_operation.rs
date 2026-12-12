@@ -82,6 +82,15 @@
 //! - `Cancelled`: Operation was cancelled by the user.
 //! - `Failed(String)`: Operation failed with an error message.
 //!
+//! A cancel is a request (hand change): it changes no status, sends no event and
+//! does not make the operation finished. Only the worker's end does, once:
+//! status and result first, then the one final event, then the completion
+//! signal, which is also what "finished" means to every reader. Which final
+//! status an operation that was asked to cancel gets is decided by what it
+//! returned (see [`PastNoReturn`]): a result is `Completed`, an error is
+//! `Cancelled` unless the operation said it came after the point from which a
+//! cancel no longer stops it.
+//!
 //! ## `OperationProgress`
 //! Describes the progress of an operation, including:
 //! - `percentage` (0.0 to 100.0): Indicates completion progress.
@@ -157,6 +166,57 @@ pub trait LongOperation: Send + 'static {
         progress_callback: Box<dyn Fn(OperationProgress) + Send>,
         cancel_flag: Arc<AtomicBool>,
     ) -> Result<Self::Output>;
+}
+
+// HAND CHANGE, not in `long_operation.tera`: from here to the end of
+// `is_past_no_return`; `OperationHandle` (its `id` and `completion` fields,
+// `cancel`, `is_finished`); in `start_operation`, the `final_status` match, the
+// status written before the final event, and the handle built with its id and
+// completion; `cancel_operation`; the module note on cancelling. Regenerating
+// this file drops them; put them back, or carry them into the template.
+
+/// An error an operation returns once it has gone past its point of no return:
+/// from there a cancel no longer stops it, so what it returns is what happened,
+/// and a cancel asked for meanwhile does not make it `Cancelled`.
+///
+/// An operation that may be cancelled marks with it ([`past_no_return`]) only
+/// the errors of the work it does after that point. Its text, `{e}` and
+/// `{e:#}` alike, is the text of the error it carries, and its causes are that
+/// error's causes: a caller reading the error sees nothing of the mark.
+pub struct PastNoReturn(anyhow::Error);
+
+impl std::fmt::Display for PastNoReturn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The error's own message only: `{:#}` of the error that holds this
+        // one walks the causes below, which are the carried error's causes.
+        std::fmt::Display::fmt(&*self.0, f)
+    }
+}
+
+impl std::fmt::Debug for PastNoReturn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.0, f)
+    }
+}
+
+impl std::error::Error for PastNoReturn {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.0.source()
+    }
+}
+
+/// `e`, marked as an error of the work an operation does past its point of no
+/// return ([`PastNoReturn`]). Marking an error twice changes nothing.
+pub fn past_no_return(e: anyhow::Error) -> anyhow::Error {
+    if is_past_no_return(&e) {
+        return e;
+    }
+    anyhow::Error::new(PastNoReturn(e))
+}
+
+/// Whether `e` was marked by [`past_no_return`].
+pub fn is_past_no_return(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<PastNoReturn>().is_some()
 }
 
 // Trait for operation handles (type-erased)
@@ -362,6 +422,10 @@ struct OperationHandle {
     status: Arc<Mutex<OperationStatus>>,
     progress: Arc<Mutex<OperationProgress>>,
     cancel_flag: Arc<AtomicBool>,
+    // HAND CHANGE: whether the operation has finished is read from the
+    // completion signal, the one fact every reader shares (see `cancel`).
+    id: String,
+    completion: Arc<OperationCompletion>,
     _join_handle: thread::JoinHandle<()>,
 }
 
@@ -374,19 +438,19 @@ impl OperationHandleTrait for OperationHandle {
         lock_or_recover(&self.progress).clone()
     }
 
+    // HAND CHANGE: a cancel is a request to the operation, nothing more. The
+    // status stays `Running` until the worker ends and says what happened: a
+    // request answered with a final-looking status let a caller conclude
+    // nothing was done while an operation past its point of no return went on.
     fn cancel(&self) {
         self.cancel_flag.store(true, Ordering::Relaxed);
-        let mut status = lock_or_recover(&self.status);
-        if matches!(*status, OperationStatus::Running) {
-            *status = OperationStatus::Cancelled;
-        }
     }
 
+    // HAND CHANGE: finished once the worker has published its end, after its
+    // status, its result and its final event: never before, so nothing that
+    // sweeps finished operations can drop a result about to be read.
     fn is_finished(&self) -> bool {
-        matches!(
-            self.get_status(),
-            OperationStatus::Completed | OperationStatus::Cancelled | OperationStatus::Failed(_)
-        )
+        self.completion.is_finished(&self.id)
     }
 }
 
@@ -531,21 +595,43 @@ impl LongOperationManager {
                     }
                 };
 
-            let final_status = if cancel_flag_clone.load(Ordering::Relaxed) {
-                OperationStatus::Cancelled
-            } else {
-                match &operation_result {
-                    Ok(result) => {
-                        // Store the result
-                        if let Ok(serialized) = serde_json::to_string(result) {
-                            let mut results = lock_or_recover(&results_clone);
-                            results.insert(id_clone.clone(), serialized);
-                        }
-                        OperationStatus::Completed
+            // HAND CHANGE (see `PastNoReturn`): the operation's own return
+            // decides. A result is what was done, whatever was asked of it
+            // meanwhile: a cancel that came too late to stop it must not tell
+            // the caller nothing happened. An error is a cancellation when a
+            // cancel was asked for, unless the operation marked it as coming
+            // after its point of no return.
+            let final_status = match &operation_result {
+                Ok(result) => {
+                    // Store the result
+                    if let Ok(serialized) = serde_json::to_string(result) {
+                        let mut results = lock_or_recover(&results_clone);
+                        results.insert(id_clone.clone(), serialized);
                     }
-                    Err(e) => OperationStatus::Failed(e.to_string()),
+                    OperationStatus::Completed
                 }
+                Err(e) if cancel_flag_clone.load(Ordering::Relaxed) && !is_past_no_return(e) => {
+                    OperationStatus::Cancelled
+                }
+                Err(e) => OperationStatus::Failed(e.to_string()),
             };
+            // HAND CHANGE: a failure's whole account, its causes included, said
+            // once here, and sent with the final event (`detail`): the status
+            // keeps the error's own text, which is what callers read a tag from,
+            // and nothing else would ever tell why.
+            let detail = match (&final_status, &operation_result) {
+                (OperationStatus::Failed(_), Err(e)) => {
+                    let detail = format!("{e:#}");
+                    eprintln!("skrib: the long operation {id_clone} failed: {detail}");
+                    Some(detail)
+                }
+                _ => None,
+            };
+
+            // HAND CHANGE: the status and the result are in place before the
+            // final event goes out, so a handler that reads either while
+            // answering the event reads the end it announces.
+            *lock_or_recover(&status_clone) = final_status.clone();
 
             // Emit final status event
             if let Some(event_hub) = &event_hub_opt {
@@ -560,7 +646,8 @@ impl LongOperationManager {
                     ),
                     OperationStatus::Failed(err) => (
                         LongOperationEvent::Failed,
-                        serde_json::json!({"id": id_clone, "error": err}).to_string(),
+                        serde_json::json!({"id": id_clone, "error": err, "detail": detail})
+                            .to_string(),
                     ),
                     OperationStatus::Running => (
                         LongOperationEvent::Progress,
@@ -573,8 +660,6 @@ impl LongOperationManager {
                     data: Some(data),
                 });
             }
-
-            *lock_or_recover(&status_clone) = final_status;
 
             // Record the finish position before publishing, so a woken caller
             // that immediately starts another operation cannot prune a window
@@ -592,6 +677,8 @@ impl LongOperationManager {
             status,
             progress,
             cancel_flag,
+            id: id.clone(),
+            completion: self.completion.clone(),
             _join_handle: join_handle,
         };
 
@@ -612,31 +699,25 @@ impl LongOperationManager {
         operations.get(id).map(|handle| handle.get_progress())
     }
 
-    /// Cancel an operation.
+    /// Ask an operation to stop. Returns whether the manager knows it.
     ///
-    /// A `Cancelled` event goes out at once, marked `"requested": true`, so a
-    /// caller can show the cancellation straight away. The operation itself may
-    /// still be running until it next looks at its cancel flag, and some stretches
-    /// of work look at none (a whole file being written): when it does stop, its
-    /// worker sends a second `Cancelled`, unmarked. A caller that must know the
-    /// work has really stopped (the files it was writing cleaned up, say) waits
-    /// for that one, or for [`OperationCompletion::is_finished`].
+    /// Only a request (hand change): the operation stops at its next look at
+    /// its cancel flag, and some stretches of work look at none (a whole file
+    /// being written), or are past the point after which it no longer stops
+    /// ([`PastNoReturn`]). Nothing is announced and nothing changes in its
+    /// status until its worker ends; it then sends one final event, as for any
+    /// operation: `Cancelled` when it stopped, `Completed` with its result when
+    /// the cancel reached it too late, `Failed` for an error past its point of
+    /// no return. A caller that must know the work has stopped waits for that
+    /// event, or for [`OperationCompletion::is_finished`].
     pub fn cancel_operation(&self, id: &str) -> bool {
         let operations = lock_or_recover(&self.operations);
-        if let Some(handle) = operations.get(id) {
-            handle.cancel();
-            // Emit cancelled event immediately
-            if let Some(event_hub) = &self.event_hub {
-                let payload = serde_json::json!({"id": id, "requested": true}).to_string();
-                event_hub.send_event(Event {
-                    origin: Origin::LongOperation(LongOperationEvent::Cancelled),
-                    ids: vec![],
-                    data: Some(payload),
-                });
+        match operations.get(id) {
+            Some(handle) => {
+                handle.cancel();
+                true
             }
-            true
-        } else {
-            false
+            None => false,
         }
     }
 
@@ -837,6 +918,39 @@ mod tests {
             _cancel_flag: Arc<AtomicBool>,
         ) -> Result<Self::Output> {
             self.gate.wait_for(&self.id, Some(Duration::from_secs(30)));
+            Ok(7)
+        }
+    }
+
+    /// An operation that runs until the test lets it go, then does what a
+    /// cancellable operation does at its next look at the flag: stops with an
+    /// error when a cancel was asked for (marked as past its point of no return
+    /// when `past` says so), and returns its value otherwise.
+    pub struct GatedCancellable {
+        pub gate: Arc<OperationCompletion>,
+        pub past: bool,
+    }
+
+    impl GatedCancellable {
+        pub fn gated(past: bool) -> (Arc<OperationCompletion>, Self) {
+            let gate = Arc::new(OperationCompletion::new());
+            (gate.clone(), Self { gate, past })
+        }
+    }
+
+    impl LongOperation for GatedCancellable {
+        type Output = u32;
+
+        fn execute(
+            &self,
+            _progress_callback: Box<dyn Fn(OperationProgress) + Send>,
+            cancel_flag: Arc<AtomicBool>,
+        ) -> Result<Self::Output> {
+            self.gate.wait_for("release", Some(Duration::from_secs(30)));
+            if cancel_flag.load(Ordering::Relaxed) {
+                let e = anyhow!("the disk is full").context("[tag] \"/a/path\"");
+                return Err(if self.past { past_no_return(e) } else { e });
+            }
             Ok(7)
         }
     }
@@ -1065,13 +1179,14 @@ mod tests {
         );
     }
 
-    /// The `Cancelled` a cancel sends at once says it was only requested, and the
-    /// worker's own, sent once it has really stopped, does not. An operation busy
-    /// in a stretch that polls no cancel flag is still running between the two,
-    /// and a caller waiting to know its files are cleaned up needs to tell them
-    /// apart.
+    /// A cancel is only a request: until the worker ends, nothing says the
+    /// operation is over. No event, a status still `Running`, not finished,
+    /// nothing a sweep of finished operations removes. Before, the request set
+    /// `Cancelled` at once and counted as finished, so a caller polling then
+    /// read "cancelled, finished, no result" of an operation that went on and
+    /// completed.
     #[test]
-    fn a_requested_cancel_is_told_from_the_operation_stopping() {
+    fn a_cancel_request_says_nothing_until_the_operation_ends() {
         let hub = Arc::new(EventHub::new());
         let sent = hub.subscribe_receiver();
         let mut manager = LongOperationManager::new();
@@ -1079,22 +1194,48 @@ mod tests {
         let completion = manager.completion_signal();
         let (gate, operation) = SlowOperation::gated();
         let op_id = manager.start_operation(operation);
+        let _ = sent.try_iter().count();
 
         assert!(manager.cancel_operation(&op_id));
-        let requested: Vec<serde_json::Value> = sent
-            .try_iter()
-            .filter_map(|e| serde_json::from_str(e.data.as_deref()?).ok())
-            .collect();
+        assert_eq!(sent.try_iter().count(), 0, "a request announces nothing");
         assert_eq!(
-            requested,
-            vec![serde_json::json!({"id": op_id, "requested": true})],
-            "the request is announced at once, and marked as a request"
+            manager.get_operation_status(&op_id),
+            Some(OperationStatus::Running)
         );
-        assert!(
-            !completion.is_finished(&op_id),
-            "the operation is still running"
-        );
+        assert_eq!(manager.is_operation_finished(&op_id), Some(false));
+        manager.cleanup_finished_operations();
+        assert!(manager.list_operations().contains(&op_id), "not swept");
 
+        gate.mark_finished("release");
+        let ended = sent.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            ended.origin,
+            Origin::LongOperation(LongOperationEvent::Completed)
+        );
+        // Read while the event is being answered: the end it announces.
+        assert_eq!(
+            manager.get_operation_status(&op_id),
+            Some(OperationStatus::Completed)
+        );
+        assert_eq!(manager.get_operation_result(&op_id).as_deref(), Some("7"));
+        assert!(completion.wait_for(&op_id, Some(Duration::from_secs(5))));
+        assert_eq!(manager.is_operation_finished(&op_id), Some(true));
+    }
+
+    /// An operation that stops at a cancel says so once, when it has stopped.
+    #[test]
+    fn a_stopped_operation_says_it_was_cancelled_once_it_has_stopped() {
+        let hub = Arc::new(EventHub::new());
+        let sent = hub.subscribe_receiver();
+        let mut manager = LongOperationManager::new();
+        manager.set_event_hub(&hub);
+        let completion = manager.completion_signal();
+        let (gate, operation) = GatedCancellable::gated(false);
+        let op_id = manager.start_operation(operation);
+        let _ = sent.try_iter().count();
+
+        assert!(manager.cancel_operation(&op_id));
+        assert!(!completion.is_finished(&op_id));
         gate.mark_finished("release");
         assert!(completion.wait_for(&op_id, Some(Duration::from_secs(5))));
         let stopped: Vec<(Origin, serde_json::Value)> = sent
@@ -1106,9 +1247,107 @@ mod tests {
             vec![(
                 Origin::LongOperation(LongOperationEvent::Cancelled),
                 serde_json::json!({"id": op_id})
-            )],
-            "the worker says it has stopped, unmarked"
+            )]
         );
+    }
+
+    /// The events the worker of `op_id` sent once it ended, after a cancel was
+    /// asked for while it ran, and its final status.
+    fn ended_after_a_cancel(
+        operation: impl LongOperation,
+        gate: Arc<OperationCompletion>,
+    ) -> (
+        LongOperationManager,
+        String,
+        Vec<(Origin, serde_json::Value)>,
+    ) {
+        let hub = Arc::new(EventHub::new());
+        let sent = hub.subscribe_receiver();
+        let mut manager = LongOperationManager::new();
+        manager.set_event_hub(&hub);
+        let completion = manager.completion_signal();
+        let op_id = manager.start_operation(operation);
+        assert!(manager.cancel_operation(&op_id));
+        gate.mark_finished("release");
+        assert!(completion.wait_for(&op_id, Some(Duration::from_secs(5))));
+        let ended = sent
+            .try_iter()
+            .filter_map(|e| Some((e.origin, serde_json::from_str(e.data.as_deref()?).ok()?)))
+            .filter(|(origin, _)| *origin != Origin::LongOperation(LongOperationEvent::Started))
+            .collect();
+        (manager, op_id, ended)
+    }
+
+    /// A cancel that came too late to stop the work: the operation returned
+    /// its result, and that is what the caller is told. Before, the cancel
+    /// alone made it `Cancelled` and its result was dropped, while what it did
+    /// was done.
+    #[test]
+    fn an_operation_that_finished_despite_a_cancel_is_completed_with_its_result() {
+        let (gate, operation) = SlowOperation::gated();
+        let (manager, op_id, ended) = ended_after_a_cancel(operation, gate);
+        assert_eq!(
+            ended,
+            vec![(
+                Origin::LongOperation(LongOperationEvent::Completed),
+                serde_json::json!({"id": op_id})
+            )]
+        );
+        assert_eq!(
+            manager.get_operation_status(&op_id),
+            Some(OperationStatus::Completed)
+        );
+        assert_eq!(manager.get_operation_result(&op_id).as_deref(), Some("7"));
+    }
+
+    /// An error past the operation's point of no return is what happened, and
+    /// is told as a failure with its own text, cancel or not; one before it is
+    /// the cancellation.
+    #[test]
+    fn an_error_past_the_point_of_no_return_is_a_failure_even_after_a_cancel() {
+        let (gate, operation) = GatedCancellable::gated(true);
+        let (manager, op_id, ended) = ended_after_a_cancel(operation, gate);
+        assert_eq!(
+            ended,
+            vec![(
+                Origin::LongOperation(LongOperationEvent::Failed),
+                serde_json::json!({
+                    "id": op_id,
+                    "error": "[tag] \"/a/path\"",
+                    "detail": "[tag] \"/a/path\": the disk is full"
+                })
+            )]
+        );
+        assert_eq!(
+            manager.get_operation_status(&op_id),
+            Some(OperationStatus::Failed("[tag] \"/a/path\"".to_string()))
+        );
+
+        let (gate, operation) = GatedCancellable::gated(false);
+        let (manager, op_id, _) = ended_after_a_cancel(operation, gate);
+        assert_eq!(
+            manager.get_operation_status(&op_id),
+            Some(OperationStatus::Cancelled)
+        );
+    }
+
+    /// The mark changes nothing a reader of the error sees: its text, its
+    /// causes, `{e}` and `{e:#}` alike. Marking twice is marking once.
+    #[test]
+    fn an_error_marked_past_the_point_of_no_return_reads_as_it_did() {
+        let e = || {
+            anyhow!("no space left")
+                .context("writing")
+                .context("[t] \"/p\"")
+        };
+        let marked = past_no_return(e());
+        assert_eq!(marked.to_string(), e().to_string());
+        assert_eq!(format!("{marked:#}"), format!("{:#}", e()));
+        assert!(is_past_no_return(&marked));
+        assert!(!is_past_no_return(&e()));
+        let twice = past_no_return(marked);
+        assert_eq!(format!("{twice:#}"), format!("{:#}", e()));
+        assert_eq!(twice.chain().count(), e().chain().count());
     }
 
     #[test]
@@ -1133,9 +1372,10 @@ mod tests {
         let progress = manager.get_operation_progress(&op_id);
         assert!(progress.is_some());
 
-        // Test cancellation
+        // Test cancellation: the operation looks at its flag before each file
+        // and stops there.
         assert!(manager.cancel_operation(&op_id));
-        thread::sleep(Duration::from_millis(100));
+        assert!(manager.wait_for_operation(&op_id, Some(Duration::from_secs(5))));
         assert_eq!(
             manager.get_operation_status(&op_id),
             Some(OperationStatus::Cancelled)

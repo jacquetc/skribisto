@@ -2223,3 +2223,87 @@ fn a_picture_left_behind_is_named_in_both_locales() {
         });
     }
 }
+
+/// An analysis the writer asked to stop that finished anyway (the request came
+/// too late) is dropped as they asked: the wizard goes back to the files, not
+/// on to a review they cancelled. It wrote nothing into the project.
+#[test]
+fn an_analysis_cancelled_too_late_is_dropped_as_asked() {
+    use frontend::commands::{handling_app_lifecycle_commands, work_management_commands};
+    use frontend::work_management::{NewWorkDto, NewWorkTemplate};
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(
+        dir.path().join("01-one.md"),
+        "# The Book\n\n## Chapter One\n\nIt began.\n\n* * *\n\nAnd continued.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("02-two.md"),
+        "## Chapter Two\n\nIt ended.\n",
+    )
+    .unwrap();
+
+    let app_ctx = Rc::new(AppContext::new());
+    handling_app_lifecycle_commands::initialize_app(&app_ctx).unwrap();
+    work_management_commands::new_work(
+        &app_ctx,
+        &NewWorkDto {
+            goal_unit: Default::default(),
+            file_name: dir.path().join("p.skrib").to_string_lossy().into_owned(),
+            title: String::new(),
+            is_folder: false,
+            template_kind: NewWorkTemplate::Novel,
+            labels: vec![],
+            language: vec!["en".to_string()],
+            author_name: String::new(),
+            chapter_scene_mode: false,
+            paratext_front: Vec::new(),
+            paratext_back: Vec::new(),
+            status_names: Vec::new(),
+            status_ladder: Default::default(),
+        },
+    )
+    .unwrap();
+    let work_id = frontend::commands::work_commands::get_all_work(&app_ctx)
+        .unwrap()
+        .first()
+        .map(|w| w.id)
+        .expect("the work the test just created");
+
+    let ids = AppIds::default();
+    ids.work_id.set(Some(work_id));
+    let vm = ImportDocumentViewModel::new(app_ctx.clone(), ids);
+    vm.add_files([dir.path().join("01-one.md"), dir.path().join("02-two.md")]);
+
+    let op = vm.start_analysis().expect("the analysis starts");
+    vm.controller().next();
+    vm.cancel_analysis();
+    let completion =
+        frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
+            .completion_signal();
+    assert!(completion.wait_for(&op, Some(Duration::from_secs(20))));
+    let ended =
+        match frontend::commands::long_operation_commands::get_operation_status(&app_ctx, &op) {
+            Some(frontend::common::long_operation::OperationStatus::Completed) => {
+                long_op_event(&op)
+            }
+            _ => Event {
+                origin: frontend::common::event::Origin::LongOperation(
+                    frontend::common::event::LongOperationEvent::Cancelled,
+                ),
+                ids: Vec::new(),
+                data: Some(format!(r#"{{"id":"{op}"}}"#)),
+            },
+        };
+
+    let mut tree = crate::test_support::tree_with_events(&app_ctx);
+    tree.run_with_event_context(&mut teksilo::core::NoopWindowOps, |ctx| {
+        vm.on_long_op_completed(ctx, &ended);
+        vm.on_long_op_cancelled(ctx, &ended);
+    });
+    assert_eq!(vm.step().get(), STEP_FILES, "back to the files");
+    assert!(!vm.busy().get());
+    assert_eq!(vm.active_op_id(), None);
+    assert!(vm.plan().is_empty(), "no plan of a cancelled analysis");
+}

@@ -1266,9 +1266,8 @@ mod tests {
         assert!(q.is_active(), "the quit is under way");
         assert!(job.is_running(), "and waits for the import to end");
 
-        // The worker's own end, not `is_operation_finished`: that answers `true`
-        // the moment the cancel is requested, while the converter may still be
-        // writing, and the event built below stands for the one its worker sends.
+        // The worker's own end; the event built below stands for the one its
+        // worker sends.
         let completion =
             frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
                 .completion_signal();

@@ -26,10 +26,11 @@
 //! * **Failure**: the typed reason worded by `shared::import_failure`, the
 //!   technical chain behind **Details**.
 //! * **Cancel is over when the converter has stopped**, not when it was asked
-//!   to. The backend announces a cancellation the moment it is requested, while
-//!   a converter writing its file looks at no cancel flag until the file is
+//!   to. A converter writing its file looks at no cancel flag until the file is
 //!   written; the notice says *Stopping*, and the target stays held, until the
-//!   converter's own end is heard.
+//!   converter's own end is heard: `Cancelled` when it stopped, or `Completed`
+//!   when the cancel reached it too late and the project was written, which is
+//!   then said as any finished import is.
 //! * **Stopping for a quit** ([`ProjectImportJob::stop_then`]): the quit sequence
 //!   cancels the import and waits until the converter has stopped, so no
 //!   half-written file is left when the process exits (the converters themselves
@@ -420,18 +421,6 @@ impl ProjectImportJob {
         }
     }
 
-    /// Whether the running import's converter has stopped for good: its worker
-    /// has returned, having cleaned up whatever it wrote. `true` with nothing
-    /// running.
-    fn converter_stopped(&self) -> bool {
-        let Some(op_id) = self.inner.active.get() else {
-            return true;
-        };
-        lock_or_recover(&self.inner.app_ctx.long_operation_manager)
-            .completion_signal()
-            .is_finished(&op_id)
-    }
-
     /// Stop the running import, and call `then` once it has ended: cancelled,
     /// failed, or finished before the cancel reached it. With nothing running,
     /// `then` runs now.
@@ -634,25 +623,12 @@ impl ProjectImportJob {
 
     /// The import was cancelled: a neutral notice that goes by itself.
     ///
-    /// Only once the converter has stopped. The manager also sends `Cancelled`
-    /// the moment a cancel is requested (marked `requested`), while a converter
-    /// in its writing phase goes on until its file is written. Taking that for
-    /// the end let a quit exit under a converter still writing, and let go of the
-    /// target while it still meant to write there. The converter's own
-    /// `Cancelled` follows when it stops. A request heard after the converter
-    /// has stopped is the end: the converter's own event, if it ever comes,
-    /// then finds nothing left to close.
+    /// Sent by the converter's worker once it has stopped: a cancel request is
+    /// announced by nothing, so this is always the end.
     pub(crate) fn on_long_op_cancelled(&self, ctx: &mut EventContext, event: &Event) {
         let Some(payload) = parse_payload(event) else {
             return;
         };
-        let requested = payload
-            .get("requested")
-            .and_then(|r| r.as_bool())
-            .unwrap_or(false);
-        if requested && !self.converter_stopped() {
-            return;
-        }
         let Some(running) = self.end(payload_id(&payload)) else {
             return;
         };

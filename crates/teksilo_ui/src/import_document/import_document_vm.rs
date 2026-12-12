@@ -412,6 +412,10 @@ pub struct ImportDocumentViewModel {
     /// window mid-analysis cannot make the completion toast address the wrong
     /// project. See that type's doc for the four times this was hand-fixed.
     active: Rc<RefCell<Option<TrackedOp>>>,
+    /// The writer asked the running analysis to stop. It writes nothing into the
+    /// project, so an analysis that finished anyway is still dropped, as they
+    /// asked: its end is answered as a cancellation.
+    cancel_asked: Rc<std::cell::Cell<bool>>,
     busy: Signal<bool>,
     /// 0.0–1.0, for the analysing step's bar.
     progress: Signal<f32>,
@@ -580,6 +584,7 @@ impl ImportDocumentViewModel {
             row_levels: Signal::new(Vec::new()),
             destination,
             active: Rc::new(RefCell::new(None)),
+            cancel_asked: Rc::new(std::cell::Cell::new(false)),
             busy: Signal::new(false),
             progress: Signal::new(0.0),
             progress_message: Signal::new(String::new()),
@@ -1053,6 +1058,7 @@ impl ImportDocumentViewModel {
             &dto,
         )?;
         *self.active.borrow_mut() = Some(TrackedOp::start(&self.ids, op.clone()));
+        self.cancel_asked.set(false);
         self.busy.set(true);
         self.progress.set(0.0);
         self.progress_message.set(String::new());
@@ -1064,9 +1070,11 @@ impl ImportDocumentViewModel {
 
     /// Ask the running analysis to stop. The backend halts at its next
     /// checkpoint and emits `Cancelled`, which [`Self::on_long_op_cancelled`]
-    /// turns back into the file step.
+    /// turns back into the file step; an analysis the request reached too late
+    /// ends `Completed`, and is turned back the same way (it wrote nothing).
     pub fn cancel_analysis(&self) {
         if let Some(op) = self.active.borrow().as_ref() {
+            self.cancel_asked.set(true);
             long_operation_commands::cancel_operation(&self.app_ctx, op.op_id());
         }
     }
@@ -1120,6 +1128,10 @@ impl ImportDocumentViewModel {
     /// move the wizard to the review step.
     pub fn on_long_op_completed(&self, ctx: &mut EventContext, event: &Event) {
         if !self.is_mine(event) {
+            return;
+        }
+        if self.cancel_asked.get() {
+            self.on_long_op_cancelled(ctx, event);
             return;
         }
         let op_id = self.active_op_id().unwrap_or_default();

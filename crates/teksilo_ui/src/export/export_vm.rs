@@ -1420,6 +1420,108 @@ mod tests {
         (vm, tree, toasts)
     }
 
+    /// An export the cancel reached too late (the file was written) is said as
+    /// exported, never as cancelled: a cancel asked for announces nothing, and the
+    /// export's own end is `Completed` with its result. Before, the request ended
+    /// the export as "cancelled" over a file on disk.
+    #[test]
+    fn an_export_the_cancel_reached_too_late_is_said_as_exported() {
+        use frontend::common::event::{LongOperationEvent, Origin};
+        use frontend::common::long_operation::{LongOperation, OperationProgress, lock_or_recover};
+        use std::sync::{Arc, atomic::AtomicBool};
+        use teksilo::widgets::{NotificationArchiveModel, ToastInstallOptions, ToastRegistry};
+
+        /// Waits for its release file, looks at no cancel flag, returns a result.
+        struct WrittenAnyway(std::path::PathBuf);
+        impl LongOperation for WrittenAnyway {
+            type Output = frontend::export_management::ExportResultDto;
+            fn execute(
+                &self,
+                _progress: Box<dyn Fn(OperationProgress) + Send>,
+                _cancel: Arc<AtomicBool>,
+            ) -> anyhow::Result<Self::Output> {
+                let deadline = std::time::Instant::now() + Duration::from_secs(30);
+                while !self.0.exists() && std::time::Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Ok(frontend::export_management::ExportResultDto {
+                    exported_count: 3,
+                    output_path: "/books/Novel.pdf".into(),
+                    ..Default::default()
+                })
+            }
+        }
+
+        let app_ctx = Rc::new(AppContext::new());
+        let sent = app_ctx.event_hub.subscribe_receiver();
+        let archive = Rc::new(NotificationArchiveModel::in_memory());
+        let toasts = ToastRegistry::with_archive(
+            ToastInstallOptions {
+                archive: None,
+                ..ToastInstallOptions::default()
+            },
+            archive.clone(),
+        );
+        let state: std::collections::HashMap<std::any::TypeId, Box<dyn std::any::Any>> = [(
+            std::any::TypeId::of::<ToastRegistry>(),
+            Box::new(toasts) as Box<dyn std::any::Any>,
+        )]
+        .into();
+        let mut tree = crate::test_support::tree_with_app_state(&app_ctx, state);
+
+        let dir = tempfile::tempdir().unwrap();
+        let release = dir.path().join("release");
+        let op = lock_or_recover(&app_ctx.long_operation_manager)
+            .start_operation(WrittenAnyway(release.clone()));
+        let vm = ExportViewModel::new(app_ctx.clone(), AppIds::new());
+        vm.active.set(Some(TrackedOp::given(
+            op.clone(),
+            CapturedWork::for_test(None),
+        )));
+        let deliver = |tree: &mut teksilo::core::widget_tree::WidgetTree, vm: &ExportViewModel| {
+            for event in sent.try_iter().collect::<Vec<_>>() {
+                let vm = vm.clone();
+                crate::test_support::press(tree, move |c| match &event.origin {
+                    Origin::LongOperation(LongOperationEvent::Completed) => {
+                        vm.on_long_op_completed(c, &event)
+                    }
+                    Origin::LongOperation(LongOperationEvent::Cancelled) => {
+                        vm.on_long_op_cancelled(c, &event)
+                    }
+                    Origin::LongOperation(LongOperationEvent::Failed) => {
+                        vm.on_long_op_failed(c, &event)
+                    }
+                    _ => {}
+                });
+            }
+        };
+
+        let cancelling = vm.clone();
+        crate::test_support::press(&mut tree, move |c| cancelling.cancel(c));
+        deliver(&mut tree, &vm);
+        assert!(
+            vm.active.get().is_some(),
+            "a cancel asked for is not the end"
+        );
+
+        std::fs::write(&release, b"").unwrap();
+        let completion = lock_or_recover(&app_ctx.long_operation_manager).completion_signal();
+        assert!(completion.wait_for(&op, Some(Duration::from_secs(30))));
+        deliver(&mut tree, &vm);
+        assert!(vm.active.get().is_none());
+        let titles: Vec<String> = (0..archive.entries().len())
+            .filter_map(|i| archive.entries().with_item(i, |e| e.title.clone()))
+            .collect();
+        assert!(
+            !titles.contains(&tr!(export_cancelled()).resolve_now()),
+            "{titles:?}"
+        );
+        assert!(
+            titles.contains(&tr!(export_done(count = 3)).resolve_now()),
+            "{titles:?}"
+        );
+    }
+
     /// The notice that says an export was cancelled has no spinner.
     #[test]
     fn the_cancelled_export_notice_stops_spinning() {

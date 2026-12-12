@@ -125,6 +125,7 @@ impl LongOperation for StoreResourceFilesUseCase {
             }
         }
 
+        let out = kept_unless_cancelled(out, &made, &cancel_flag)?;
         self.uow_factory
             .create()
             .publish_store_resource_files_event(vec![], None);
@@ -134,6 +135,26 @@ impl LongOperation for StoreResourceFilesUseCase {
         ));
         Ok(out)
     }
+}
+
+/// The end of a run that stored `out` into the folders `made`: a cancel asked
+/// for while the last file was being copied still stops it, and what it stored
+/// is removed. Nothing names these files yet (their rows are made by the caller
+/// from the result), so until the run returns they can still all go, and a
+/// cancel is then never answered with files the writer said to drop.
+fn kept_unless_cancelled(
+    out: StoredResourceFilesDto,
+    made: &[PathBuf],
+    cancel: &AtomicBool,
+) -> Result<StoredResourceFilesDto> {
+    if cancel.load(Ordering::Relaxed) {
+        for dir in made {
+            let _ = std::fs::remove_dir_all(dir);
+            skrib_format::folder_state::forget_own_write(dir);
+        }
+        return Err(anyhow!("operation cancelled"));
+    }
+    Ok(out)
 }
 
 /// Copy `source` into a fresh uid folder under `dest_dir`, hashing it on the way.
@@ -360,6 +381,32 @@ mod tests {
         assert!(uc.execute(progress, cancel).is_err());
         let left = std::fs::read_dir(&dest).map(|d| d.count()).unwrap_or(0);
         assert_eq!(left, 0, "the first file's folder must be removed too");
+    }
+
+    /// A cancel that arrives while the last file is copied, after the last look
+    /// at the flag inside the copy: the run still ends cancelled, and what it
+    /// stored goes. Before, it returned the files as stored, and a caller told
+    /// "cancelled" left them on disk with no row naming them.
+    #[test]
+    fn a_cancel_after_the_last_file_still_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("a.pdf");
+        std::fs::write(&src, b"x").unwrap();
+        let dest = dir.path().join("resources");
+        let stored = run(&dest, vec![src.to_string_lossy().into_owned()], false).unwrap();
+        let made: Vec<PathBuf> = stored.uids.iter().map(|u| dest.join(u)).collect();
+        assert!(made.iter().all(|m| m.is_dir()));
+
+        let cancelled = kept_unless_cancelled(stored.clone(), &made, &AtomicBool::new(true));
+        assert!(cancelled.is_err());
+        assert!(
+            made.iter().all(|m| !m.exists()),
+            "what it stored is removed"
+        );
+        assert_eq!(
+            kept_unless_cancelled(stored.clone(), &[], &AtomicBool::new(false)).unwrap(),
+            stored
+        );
     }
 
     #[cfg(unix)]
