@@ -816,6 +816,20 @@ impl CommentsViewModel {
         self.offer_undo(ctx, tr!(comments_reply_deleted_toast()), stack);
     }
 
+    /// Store what a card's body editor holds: called on every change of its document.
+    ///
+    /// Recorded on no undo stack, like a row's prose (`ProseField::flush`). The body's
+    /// document has its own history, at the granularity of typing; recorded here, each
+    /// keystroke was one more whole copy of the body on the stack no window undoes,
+    /// kept until the app closed.
+    pub fn commit_body(&self, entry: ThreadEntry, djot: &str) {
+        let untracked = Some(common::undo_redo::UNTRACKED_STACK_ID);
+        match entry {
+            ThreadEntry::Comment(id) => self.set_body(id, djot, untracked),
+            ThreadEntry::Reply(id) => self.set_reply_body(id, djot, untracked),
+        }
+    }
+
     /// Replace a thread's body — what the margin card's editor commits.
     ///
     /// This is the feature's only composer: `add_*_comment` creates a thread with
@@ -851,6 +865,14 @@ impl CommentsViewModel {
         }
         self.model.delete(comment_id, stack_id);
         self.forget_body_doc(ThreadEntry::Comment(comment_id));
+    }
+
+    /// The undo stack of the window this view-model serves: where a writer's act on a
+    /// comment is recorded (a new thread, a reply, resolving, deleting), so that the
+    /// window's Undo takes it back. Passing no stack instead records the act on the
+    /// stack no window undoes, where it stays until the app closes.
+    pub fn stack(&self) -> Option<u64> {
+        self.stack.get()
     }
 
     /// Delete one thread and offer a few seconds to take it back.
@@ -987,35 +1009,78 @@ impl CommentsViewModel {
         live
     }
 
-    /// Write tracked live offsets back to storage.
+    /// Write tracked live offsets back to storage, each with the quote of the text
+    /// that is there now.
+    ///
+    /// `text` and `block_starts` are the document the anchors were tracked in, as it
+    /// reads now. The quote is what a comment is found by the next time its anchors
+    /// are derived from storage (a margin rebuilt, the project opened again): a range
+    /// that followed a correction inside the commented words, stored beside the quote
+    /// of the words as they were, was lost at that next reading.
     ///
     /// Called at flush, not per keystroke: the backend only observes prose at
     /// flush granularity anyway, and a write per keystroke would flood the undo
     /// stack with anchor updates.
     ///
-    /// Only anchors that actually moved are written — the same guard
-    /// [`Self::reanchor`] carries, and here it is load-bearing beyond tidiness:
-    /// `Comment(Updated)` is one of `app::mutation_origins`'s dirty-marking
-    /// events, so an unconditional write on every flush would mark the project
-    /// unsaved *during its own save*, re-arm the autosave debounce, and loop —
-    /// the exact failure mode `Content` events are excluded from that list for.
-    pub fn persist_live_anchors(&self, live: &[LiveAnchor], stack_id: Option<u64>) {
+    /// Only anchors that actually moved, or whose text changed, are written — the
+    /// same guard [`Self::reanchor`] carries, and here it is load-bearing beyond
+    /// tidiness: `Comment(Updated)` is one of `app::mutation_origins`'s
+    /// dirty-marking events, so an unconditional write on every flush would mark the
+    /// project unsaved *during its own save*, re-arm the autosave debounce, and loop
+    /// — the exact failure mode `Content` events are excluded from that list for.
+    pub fn persist_live_anchors(
+        &self,
+        live: &[LiveAnchor],
+        text: &str,
+        block_starts: &[usize],
+        stack_id: Option<u64>,
+    ) {
         let rows = self.model.rows();
+        let mut written = false;
         for a in live {
-            let resolution = if a.end > a.start {
-                Resolution::Anchored {
-                    start: a.start,
-                    length: a.end - a.start,
-                }
-            } else {
-                Resolution::Orphan(CommentOrphanReason::TextNotFound)
-            };
             let Some(row) = rows.iter().find(|r| r.id == a.comment_id) else {
                 continue; // deleted under the tracker — nothing to write to
             };
-            if skribisto_model::comment_anchor::verdict_changes(&resolution, &stored_anchor(row)) {
-                self.model.set_anchor(a.comment_id, &resolution, stack_id);
+            let stored = stored_anchor(row);
+            if a.end <= a.start {
+                let lost = Resolution::Orphan(CommentOrphanReason::TextNotFound);
+                if skribisto_model::comment_anchor::verdict_changes(&lost, &stored) {
+                    self.model.set_anchor(a.comment_id, &lost, stack_id);
+                    written = true;
+                }
+                continue;
             }
+            let resolution = Resolution::Anchored {
+                start: a.start,
+                length: a.end - a.start,
+            };
+            let quote = anchor::capture(
+                text,
+                a.start,
+                a.end,
+                skribisto_model::comment_anchor::block_of(block_starts, a.start),
+            );
+            // The words themselves; the text beside them changing is what a quote's
+            // context is there to survive, and no reason to write the row.
+            let says_the_same = quote.exact == row.quote_exact
+                && quote.exact_truncated == row.quote_exact_truncated;
+            if skribisto_model::comment_anchor::verdict_changes(&resolution, &stored)
+                || !says_the_same
+            {
+                self.model.set_place(
+                    a.comment_id,
+                    &resolution,
+                    (!says_the_same).then_some(&quote),
+                    stack_id,
+                );
+                written = true;
+            }
+        }
+        // The rows are read again on the events these writes send, on a later turn
+        // of the loop. A caller that derives the anchors from the rows next (a margin
+        // being rebuilt) would read the quotes just replaced.
+        if written {
+            self.model.reread();
         }
     }
 
@@ -1725,6 +1790,8 @@ mod persist_tests {
                 is_paragraph: false,
                 resolved: false,
             }],
+            "The lamp guttered.",
+            &[0],
             None,
         );
 
@@ -1753,6 +1820,8 @@ mod persist_tests {
                 is_paragraph: false,
                 resolved: false,
             }],
+            "A The lamp guttered.",
+            &[0],
             None,
         );
 

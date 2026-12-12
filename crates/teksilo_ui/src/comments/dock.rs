@@ -686,20 +686,20 @@ fn card_menu(
         let vm = vm.clone();
         menu = menu.item(
             MenuItem::new(tr!(comments_menu_reopen()))
-                .on_activate_fn(move |_ctx| vm.reopen(id, None)),
+                .on_activate_fn(move |_ctx| vm.reopen(id, vm.stack())),
         );
     } else if !orphaned {
         let vm = vm.clone();
         menu = menu.item(
             MenuItem::new(tr!(comments_menu_resolve()))
-                .on_activate_fn(move |_ctx| vm.resolve(id, None)),
+                .on_activate_fn(move |_ctx| vm.resolve(id, vm.stack())),
         );
     }
 
     let del_vm = vm.clone();
     menu.item(
         MenuItem::new(tr!(comments_menu_delete()))
-            .on_activate_fn(move |_ctx| del_vm.delete(id, None)),
+            .on_activate_fn(move |_ctx| del_vm.delete(id, del_vm.stack())),
     )
 }
 

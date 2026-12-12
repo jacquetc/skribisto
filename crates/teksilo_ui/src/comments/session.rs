@@ -295,6 +295,29 @@ impl CommentHighlightSession {
         true
     }
 
+    /// Bring the anchors up to the document as it now reads, without painting:
+    /// `true` when they are where their comments are in the current text.
+    ///
+    /// `false` when the document was replaced since the anchors were derived: they
+    /// then name places in a text that is gone, and are to be derived again, not
+    /// stored. Works while the layer is hidden too. What the edits orphaned is kept
+    /// for the next [`tick`](Self::tick) to report.
+    pub fn caught_up(&self) -> bool {
+        if self.reset.load(Ordering::Relaxed) {
+            return false;
+        }
+        let edits: Vec<(usize, usize, usize)> = match self.pending.lock() {
+            Ok(mut q) => std::mem::take(&mut *q),
+            Err(_) => Vec::new(),
+        };
+        if !edits.is_empty() {
+            self.apply_edits(&edits);
+            // The paint is still owed.
+            self.dirty.store(true, Ordering::Relaxed);
+        }
+        true
+    }
+
     /// Returns the ids of comments whose text was deleted outright by those edits,
     /// so the caller can flag them orphaned on the spot — the live half of the
     /// orphan contract, which otherwise would not surface until the next load.

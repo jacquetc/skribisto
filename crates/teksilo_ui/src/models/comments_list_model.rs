@@ -218,7 +218,7 @@ mod imp {
     use frontend::AppContext;
     use frontend::commands::{
         binder_commands, binder_item_commands, comment_commands, comment_reply_commands,
-        work_commands,
+        undo_redo_commands, work_commands,
     };
     use frontend::common::direct_access::binder::BinderRelationshipField;
     use frontend::common::direct_access::binder_item::BinderItemRelationshipField;
@@ -228,9 +228,10 @@ mod imp {
     use frontend::common::event::{
         DirectAccessEntity, EntityEvent, Event, Origin, WorkManagementEvent,
     };
+    use frontend::common::undo_redo::UndoLabel;
     use frontend::direct_access::{
         CommentRelationshipDto, CreateCommentDto, CreateCommentReplyDto, UpdateCommentDto,
-        UpdateCommentReplyDto, WorkRelationshipDto,
+        UpdateCommentReplyDto,
     };
 
     use crate::app_ids::AppIds;
@@ -426,7 +427,20 @@ mod imp {
             let work_id = self.inner.ids.work_id.get()?;
             let body = crate::shared::storable::body("comments", body)?;
             let now = chrono::Utc::now();
-            let created = comment_commands::create_orphan_comment(
+            // The row and its links are one act of the writer's, and one step to undo.
+            // Three steps undid it in three presses, of which two showed nothing.
+            //
+            // The row is created under the Work, not on its own and linked after: a
+            // row created under its owner is brought back by a redo as it was when it
+            // was taken away, with the body typed into it since, where one created on
+            // its own is created again as it was first made, empty.
+            let grouped = undo_redo_commands::begin_composite_labeled(
+                &self.inner.ctx,
+                stack_id,
+                Some(UndoLabel::new("comment", "create")),
+            )
+            .is_ok();
+            let created = comment_commands::create_comment(
                 &self.inner.ctx,
                 stack_id,
                 &CreateCommentDto {
@@ -460,12 +474,18 @@ mod imp {
                     block_ordinal_hint: anchor.block_ordinal as u64,
                     replies: Vec::new(),
                 },
+                work_id,
+                -1,
             )
-            .map_err(|e| eprintln!("comments: create failed: {e}"))
-            .ok()?;
+            .map_err(|e| eprintln!("comments: create failed: {e}"));
+            let Ok(created) = created else {
+                if grouped {
+                    undo_redo_commands::cancel_composite(&self.inner.ctx);
+                }
+                return None;
+            };
 
-            // `create_orphan_*` leaves the row unparented; both links are wired
-            // explicitly, exactly as the load materialiser does.
+            // The text it is on is linked explicitly, as the load materialiser does.
             if let Err(e) = comment_commands::set_comment_relationship(
                 &self.inner.ctx,
                 stack_id,
@@ -477,18 +497,8 @@ mod imp {
             ) {
                 eprintln!("comments: anchor wiring failed: {e}");
             }
-            let mut ids = work_comment_ids(&self.inner.ctx, work_id);
-            ids.push(created.id);
-            if let Err(e) = work_commands::set_work_relationship(
-                &self.inner.ctx,
-                stack_id,
-                &WorkRelationshipDto {
-                    id: work_id,
-                    field: WorkRelationshipField::Comments,
-                    right_ids: ids,
-                },
-            ) {
-                eprintln!("comments: work wiring failed: {e}");
+            if grouped {
+                undo_redo_commands::end_composite(&self.inner.ctx);
             }
             // Re-read now rather than waiting for the backend event to come back
             // round. The caller's very next act is to re-anchor and paint, and the
@@ -509,7 +519,9 @@ mod imp {
         ) -> Option<u64> {
             let body = crate::shared::storable::body("comments", body)?;
             let now = chrono::Utc::now();
-            let created = comment_reply_commands::create_orphan_comment_reply(
+            // Created under its thread, in one step to undo, which a redo brings back
+            // with the body typed into it since (see `create`).
+            let created = comment_reply_commands::create_comment_reply(
                 &self.inner.ctx,
                 stack_id,
                 &CreateCommentReplyDto {
@@ -527,28 +539,11 @@ mod imp {
                     author_initials: signature.initials.clone(),
                     body: body.to_string(),
                 },
+                comment_id,
+                -1,
             )
             .map_err(|e| eprintln!("comments: reply failed: {e}"))
             .ok()?;
-
-            let mut ids = comment_commands::get_comment_relationship(
-                &self.inner.ctx,
-                &comment_id,
-                &CommentRelationshipField::Replies,
-            )
-            .unwrap_or_default();
-            ids.push(created.id);
-            if let Err(e) = comment_commands::set_comment_relationship(
-                &self.inner.ctx,
-                stack_id,
-                &CommentRelationshipDto {
-                    id: comment_id,
-                    field: CommentRelationshipField::Replies,
-                    right_ids: ids,
-                },
-            ) {
-                eprintln!("comments: reply wiring failed: {e}");
-            }
             // Same reason `create` refreshes: the relationship write does not
             // emit a `Comment` event, so without this the new turn would not
             // appear until something unrelated forced a reload.
@@ -602,8 +597,33 @@ mod imp {
         }
 
         /// Set (or clear) a thread's resolved flag.
+        ///
+        /// Recorded as that flag and nothing else. A thread's body is stored as it
+        /// is typed, on no stack: a step that put the whole row back as it was
+        /// before the flag changed would take with it every word typed in the
+        /// thread since.
         pub fn set_resolved(&self, comment_id: u64, resolved: bool, stack_id: Option<u64>) {
-            self.update_with(comment_id, stack_id, |dto| dto.resolved = resolved);
+            let mut step = Resolved {
+                db: self.inner.ctx.db_context.clone(),
+                hub: self.inner.ctx.event_hub.clone(),
+                comment_id,
+                resolved,
+            };
+            match step.write(resolved) {
+                Ok(true) => {}
+                // No such thread, or the flag is already so: nothing to record.
+                Ok(false) => return,
+                Err(e) => {
+                    eprintln!("comments: update failed: {e}");
+                    return;
+                }
+            }
+            let mut undo =
+                common::long_operation::lock_or_recover(&self.inner.ctx.undo_redo_manager);
+            undo.set_event_hub(&self.inner.ctx.event_hub);
+            if let Err(e) = undo.add_command_to_stack(Box::new(step), stack_id) {
+                eprintln!("comments: the change is not on the undo stack: {e}");
+            }
         }
 
         /// Replace a thread's body text.
@@ -622,17 +642,40 @@ mod imp {
             resolution: &crate::comments::anchor::Resolution,
             stack_id: Option<u64>,
         ) {
+            self.set_place(comment_id, resolution, None, stack_id);
+        }
+
+        /// [`Self::set_anchor`], with the quote of what is at the place now when
+        /// `quote` is given: the text a comment is found by at the next reading. A
+        /// range stored with the quote of the text as it was before an edit inside
+        /// it names a place the quote no longer leads to.
+        pub fn set_place(
+            &self,
+            comment_id: u64,
+            resolution: &crate::comments::anchor::Resolution,
+            quote: Option<&crate::comments::anchor::Anchor>,
+            stack_id: Option<u64>,
+        ) {
             use crate::comments::anchor::Resolution;
-            self.update_with(comment_id, stack_id, |dto| match resolution {
-                Resolution::Anchored { start, length } => {
-                    dto.range_start = *start as u64;
-                    dto.range_length = *length as u64;
-                    dto.orphaned = false;
-                    dto.orphan_reason = CommentOrphanReason::NotOrphaned;
+            self.update_with(comment_id, stack_id, |dto| {
+                match resolution {
+                    Resolution::Anchored { start, length } => {
+                        dto.range_start = *start as u64;
+                        dto.range_length = *length as u64;
+                        dto.orphaned = false;
+                        dto.orphan_reason = CommentOrphanReason::NotOrphaned;
+                    }
+                    Resolution::Orphan(reason) => {
+                        dto.orphaned = true;
+                        dto.orphan_reason = reason.clone();
+                    }
                 }
-                Resolution::Orphan(reason) => {
-                    dto.orphaned = true;
-                    dto.orphan_reason = reason.clone();
+                if let Some(quote) = quote {
+                    dto.quote_prefix = quote.prefix.clone();
+                    dto.quote_exact = quote.exact.clone();
+                    dto.quote_exact_truncated = quote.exact_truncated;
+                    dto.quote_suffix = quote.suffix.clone();
+                    dto.block_ordinal_hint = quote.block_ordinal as u64;
                 }
             });
         }
@@ -884,17 +927,64 @@ mod imp {
         rows
     }
 
-    /// This Work's current comment id list — read before an append so wiring a new
-    /// thread never drops the existing ones.
-    fn work_comment_ids(ctx: &AppContext, work_id: u64) -> Vec<u64> {
-        work_commands::get_work_relationship(ctx, &work_id, &WorkRelationshipField::Comments)
-            .unwrap_or_default()
-    }
-
     fn snapshot(model: &ListModel<CommentRow>) -> Vec<CommentRow> {
         (0..model.len())
             .filter_map(|i| model.with_item(i, |r| r.clone()))
             .collect()
+    }
+
+    /// A thread resolved or reopened, as a step of the undo stack: the flag alone,
+    /// written into the row as it is when the step is undone or redone.
+    struct Resolved {
+        db: frontend::common::database::db_context::DbContext,
+        hub: std::sync::Arc<frontend::common::event::EventHub>,
+        comment_id: u64,
+        resolved: bool,
+    }
+
+    impl Resolved {
+        /// Set the flag in the row as it now is. `false` when there is nothing to
+        /// change: the thread is gone, or already so.
+        fn write(&mut self, resolved: bool) -> anyhow::Result<bool> {
+            use frontend::direct_access::comment::comment_controller;
+            let Some(row) = comment_controller::get(&self.db, &self.comment_id)? else {
+                return Ok(false);
+            };
+            if row.resolved == resolved {
+                return Ok(false);
+            }
+            let mut dto: UpdateCommentDto = row.into();
+            dto.resolved = resolved;
+            dto.updated_at = chrono::Utc::now();
+            // This write is the step itself: it is recorded nowhere else.
+            let mut none = frontend::common::undo_redo::UndoRedoManager::new();
+            comment_controller::update(
+                &self.db,
+                &self.hub,
+                &mut none,
+                Some(frontend::common::undo_redo::UNTRACKED_STACK_ID),
+                &dto,
+            )?;
+            Ok(true)
+        }
+    }
+
+    impl frontend::common::undo_redo::UndoRedoCommand for Resolved {
+        fn undo(&mut self) -> anyhow::Result<()> {
+            self.write(!self.resolved).map(|_| ())
+        }
+
+        fn redo(&mut self) -> anyhow::Result<()> {
+            self.write(self.resolved).map(|_| ())
+        }
+
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
+        fn label(&self) -> Option<UndoLabel> {
+            Some(UndoLabel::new("comment", "update"))
+        }
     }
 }
 
@@ -1083,6 +1173,25 @@ mod imp {
                 r.body = body.to_string();
             }
             self.replace(rows);
+        }
+
+        pub fn set_place(
+            &self,
+            comment_id: u64,
+            resolution: &crate::comments::anchor::Resolution,
+            quote: Option<&crate::comments::anchor::Anchor>,
+            stack_id: Option<u64>,
+        ) {
+            self.set_anchor(comment_id, resolution, stack_id);
+            let mut rows = self.rows();
+            if let (Some(quote), Some(r)) = (quote, rows.iter_mut().find(|r| r.id == comment_id)) {
+                r.quote_prefix = quote.prefix.clone();
+                r.quote_exact = quote.exact.clone();
+                r.quote_exact_truncated = quote.exact_truncated;
+                r.quote_suffix = quote.suffix.clone();
+                r.block_ordinal_hint = quote.block_ordinal as u64;
+                self.replace(rows);
+            }
         }
 
         pub fn set_anchor(

@@ -303,10 +303,7 @@ impl Turn {
                     // keeps the row — and therefore both docks and the
                     // screen-reader summary — in step with it.
                     let text = doc.to_djot().unwrap_or_default();
-                    match entry {
-                        ThreadEntry::Comment(id) => vm.set_body(id, &text, None),
-                        ThreadEntry::Reply(id) => vm.set_reply_body(id, &text, None),
-                    }
+                    vm.commit_body(entry, &text);
                 })
                 .content_language(self.language.clone())
         };
@@ -323,7 +320,7 @@ impl Turn {
                         // Empty body, focused editor — the same act as creating the
                         // comment itself, and deliberately the same code path.
                         .on_activate_fn(move |_c| {
-                            v.reply(comment_id, "", None);
+                            v.reply(comment_id, "", v.stack());
                         }),
                 );
             }
@@ -336,10 +333,10 @@ impl Turn {
                 let v = vm.clone();
                 list = list.item(if resolved {
                     MenuItem::new(tr!(comments_menu_reopen()))
-                        .on_activate_fn(move |_c| v.reopen(comment_id, None))
+                        .on_activate_fn(move |_c| v.reopen(comment_id, v.stack()))
                 } else {
                     MenuItem::new(tr!(comments_menu_resolve()))
-                        .on_activate_fn(move |_c| v.resolve(comment_id, None))
+                        .on_activate_fn(move |_c| v.resolve(comment_id, v.stack()))
                 });
             }
             {

@@ -448,6 +448,14 @@ impl OpenDoc {
             }
         }
         self.note_stored_plain();
+        // The comments go with the text they are on: where each is now, and what it
+        // is on now, as the fields were just stored.
+        if let Some(binding) = self.comment_binding_main() {
+            binding.persist();
+        }
+        if let Some(binding) = self.comment_binding_synopsis() {
+            binding.persist();
+        }
         match first_error {
             None => {
                 self.dirty.set(false);
