@@ -1638,6 +1638,8 @@ impl Widget for App {
         let docs = session.open_docs.clone();
         let footnotes =
             wiring::footnotes::install(ctx, &mut self.footnotes, &self.app_ctx, &ids, &docs);
+        // A text stored otherwise than written, in a place with no banner to say so.
+        wiring::stored_plain::install(ctx, &ids);
 
         // Record every marked copy that leaves. Tier 1 service, per-project rows
         // keyed by the payload's own `Work.unique_id` — the title is display

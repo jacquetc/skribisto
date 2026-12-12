@@ -266,6 +266,9 @@ mod imp {
 
         /// Create one template at the end of the list. `None` when no project is open or
         /// the write failed. The backend's `Created` event drives the refresh.
+        ///
+        /// The body is stored as a project can hold it (`storable::body`), whoever
+        /// wrote it, and a body that rule cannot store creates nothing.
         pub fn create(
             &self,
             name: &str,
@@ -275,6 +278,7 @@ mod imp {
             stack_id: Option<u64>,
         ) -> Option<u64> {
             let owner = owner_id?;
+            let body = crate::shared::storable::body("templates", body)?;
             let now = chrono::Utc::now();
             let dto = CreateNoteTemplateDto {
                 // Left nil on purpose: `note_template_controller::with_identity` mints one
@@ -285,7 +289,7 @@ mod imp {
                 created_at: now,
                 updated_at: now,
                 name: crate::shared::storable::typed(name.trim()),
-                body: body.to_string(),
+                body,
                 starred,
             };
             // `-1` appends, matching the tag pane's own create.
@@ -311,6 +315,11 @@ mod imp {
         /// carries no `created_at`, and inventing one here would reset the template's
         /// creation time on every rename — the silent-wrong-timestamp bug the tag model
         /// documents.
+        ///
+        /// A body that changes is stored as a project can hold it (`storable::body`):
+        /// stored as given, one a load refuses kept the whole project from opening.
+        /// A body that rule cannot store at all refuses the whole write, and the
+        /// template keeps what it held. A body left as it is goes back as it is held.
         pub fn update(
             &self,
             id: u64,
@@ -327,6 +336,14 @@ mod imp {
                     return;
                 }
             };
+            let body = if body == existing.body {
+                existing.body
+            } else {
+                match crate::shared::storable::body("templates", body) {
+                    Some(body) => body,
+                    None => return,
+                }
+            };
             let dto = UpdateNoteTemplateDto {
                 id,
                 // Carried from the live entity, for the same reason `created_at` is: an
@@ -337,7 +354,7 @@ mod imp {
                 created_at: existing.created_at,
                 updated_at: chrono::Utc::now(),
                 name: crate::shared::storable::typed(name.trim()),
-                body: body.to_string(),
+                body,
                 starred,
             };
             if let Err(e) =

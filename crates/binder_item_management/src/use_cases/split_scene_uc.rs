@@ -117,14 +117,14 @@ impl SplitSceneUseCase {
         let (binder, _) = groups
             .into_iter()
             .next()
-            .ok_or_else(|| anyhow!("split_scene: source is in no binder"))?;
+            .ok_or_else(|| anyhow!("source is in no binder"))?;
 
         let src = uow
             .get_binder_item_multi(&[source])?
             .into_iter()
             .next()
             .flatten()
-            .ok_or_else(|| anyhow!("split_scene: source vanished"))?;
+            .ok_or_else(|| anyhow!("source vanished"))?;
         // Any prose-bearing row can be split — the constraint matrix decides which those
         // are, not a hardcoded sub_role list. That is what makes a chapter *folder*
         // splittable: `Folder/ChapterScene` carries a `SceneText` exactly like the flat
@@ -133,10 +133,29 @@ impl SplitSceneUseCase {
         // rejected here.
         if !skribisto_model::content_allowed(&src.role, &src.sub_role, &ContentRole::SceneText) {
             return Err(anyhow!(
-                "split_scene: {:?}/{:?} carries no scene prose",
+                "{:?}/{:?} carries no scene prose",
                 src.role,
                 src.sub_role
             ));
+        }
+
+        // Each text is stored as given, so each has to be one a load accepts: a row
+        // holding any other stops the project from opening. A caller cuts the text of
+        // an editor, which can hold more than that, and is expected to send each half
+        // as a project stores it; this is the store's own check, before anything is
+        // written.
+        for text in [
+            &dto.before_text,
+            &dto.after_text,
+            &dto.before_synopsis,
+            &dto.after_synopsis,
+        ] {
+            if let Err(refused) = skrib_format::djot_depth::check(text) {
+                return Err(anyhow::Error::new(crate::TextNotStorable).context(format!(
+                    "a text given is not one a project can hold, so nothing \
+                     is split: {refused}"
+                )));
+            }
         }
 
         // Scoped snapshot of the source's binder subtree, before the first mutation.
@@ -278,7 +297,7 @@ impl SplitSceneUseCase {
         let pos = order
             .iter()
             .position(|&id| id == source)
-            .ok_or_else(|| anyhow!("split_scene: source not in binder order"))?;
+            .ok_or_else(|| anyhow!("source not in binder order"))?;
         let mut new_order = Vec::with_capacity(order.len() + 1);
         new_order.extend_from_slice(&order[..=pos]);
         new_order.push(new_item.id);

@@ -38,6 +38,9 @@ pub struct AppContext {
 
 impl AppContext {
     pub fn new() -> Self {
+        // A text joined on an undo or a redo is stored by the rule a load reads by.
+        skrib_format::convert::hold_joins_to_the_load_rule();
+
         let db_context = DbContext::new().expect("Failed to create database context");
 
         let event_hub = Arc::new(EventHub::new());

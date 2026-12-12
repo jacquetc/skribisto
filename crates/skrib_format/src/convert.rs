@@ -94,6 +94,35 @@ pub struct StorableDjot {
     pub flattened: bool,
 }
 
+/// `djot` as a project can hold it, whatever it holds: [`storable_djot`], and for the
+/// one text that rule cannot store (nested past a thousand levels), its characters as
+/// plain paragraphs, every marker written as the character it is. Never a text a load
+/// refuses, and never a word dropped. For a text made by joining two stored ones on
+/// an undo or a redo, where there is nobody to hand a refusal to.
+pub fn stored_whatever_it_holds(djot: String) -> StorableDjot {
+    if crate::djot_depth::check(&djot).is_ok() {
+        return StorableDjot {
+            djot,
+            flattened: false,
+        };
+    }
+    match storable_djot(djot.clone()) {
+        Ok(stored) => stored,
+        Err(_) => stored_as_words(plain_text_to_djot_verbatim(&djot)),
+    }
+}
+
+/// Have every text joined on an undo or a redo stored by the rule a load reads by
+/// (`common::prose_keep::store_joins_as`), and reported when part of it is stored as
+/// its words alone (`common::prose_keep::take_flattened_join`). Called once as the
+/// application starts.
+pub fn hold_joins_to_the_load_rule() {
+    common::prose_keep::store_joins_as(|joined| {
+        let stored = stored_whatever_it_holds(joined);
+        (stored.djot, stored.flattened)
+    });
+}
+
 /// `djot`, written by an editor from a document whose plain text `words` gives, as
 /// prose the next load of the project accepts.
 ///
@@ -135,19 +164,35 @@ pub fn djot_for_storing(
         Err(refused) => refused,
     };
     if let Some(djot) = stored_by_block(&djot) {
-        return Ok(StorableDjot {
-            djot,
-            flattened: true,
-        });
+        return Ok(stored_as_words(djot));
     }
-    let djot = plain_text_to_djot_verbatim(&skribisto_model::text_form::into_composed(words()?));
+    let djot = plain_text_to_djot_verbatim(&words()?.replace(OBJECT_ANCHOR, ""));
     crate::djot_depth::check(&djot).map_err(|e| {
         anyhow::anyhow!("the prose is refused ({refused}), and so are its words alone: {e}")
     })?;
-    Ok(StorableDjot {
-        djot,
+    Ok(stored_as_words(djot))
+}
+
+/// The character a document's plain text holds in place of a picture. It is no word:
+/// a text stored as its words alone leaves it out, or it would be stored as a
+/// character of the text.
+pub(crate) const OBJECT_ANCHOR: char = '\u{FFFC}';
+
+/// `djot`, which a load accepts and which holds words written afresh in place of what
+/// a load refused, as it is stored: its typed text in the one form typed text is
+/// stored in. The text given for storing was refused, so it was never read and its
+/// words came through in the form they were typed in; without this the row was
+/// rewritten, composed, the next time the same text was stored.
+fn stored_as_words(djot: String) -> StorableDjot {
+    let composed = typed_text_in_nfc(djot.clone());
+    StorableDjot {
+        djot: if crate::djot_depth::check(&composed).is_ok() {
+            composed
+        } else {
+            djot
+        },
         flattened: true,
-    })
+    }
 }
 
 /// [`djot_for_storing`] for a caller with no document to ask the words of: a body
@@ -167,10 +212,7 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
         Err(refused) => refused,
     };
     if let Some(djot) = stored_by_block(&djot) {
-        return Ok(StorableDjot {
-            djot,
-            flattened: true,
-        });
+        return Ok(stored_as_words(djot));
     }
     let words = crate::djot_words::block_words(&djot)
         .ok_or_else(|| anyhow::anyhow!("the text cannot be stored: {refused}"))?;
@@ -178,10 +220,7 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
     crate::djot_depth::check(&djot).map_err(|e| {
         anyhow::anyhow!("the text is refused ({refused}), and so are its words alone: {e}")
     })?;
-    Ok(StorableDjot {
-        djot,
-        flattened: true,
-    })
+    Ok(stored_as_words(djot))
 }
 
 /// `djot` with the text a writer typed in it in NFC, the one form typed text is stored
@@ -390,14 +429,18 @@ fn admitted(djot: String) -> std::result::Result<StorableDjot, (String, crate::D
 fn stored_by_block(djot: &str) -> Option<String> {
     let mut out = String::with_capacity(djot.len());
     let mut kept = false;
+    // Whether the text so far ends with the blank line put after a block's words.
+    let mut ends_with_words = false;
     for range in crate::djot_words::top_blocks(djot) {
         let block = &djot[range];
         if crate::djot_depth::check(block).is_ok() {
             kept |= !trim_djot_whitespace(block).is_empty();
             out.push_str(block);
+            ends_with_words = false;
         } else if let Ok(joined) = crate::djot_depth::admit(block.to_string()) {
             kept = true;
             out.push_str(&joined);
+            ends_with_words = false;
         } else {
             // A blank line on each side, so that the paragraphs join neither what
             // stands before them (a list item goes on through a paragraph's line) nor
@@ -408,16 +451,21 @@ fn stored_by_block(djot: &str) -> Option<String> {
             for line in crate::djot_words::block_words(block)? {
                 out.push_str(&plain_text_to_djot_verbatim(&line));
                 out.push_str("\n\n");
+                ends_with_words = true;
             }
         }
     }
     if !kept {
         return None;
     }
-    // The text ends as it ended: with a line break, or without.
-    out.truncate(out.trim_end_matches(['\n', ' ', '\t']).len());
-    if djot.ends_with('\n') {
-        out.push('\n');
+    // Words at the end are followed by the blank line put after them: the text ends
+    // as it ended, with a line ending or without. A kept block at the end is the
+    // text's own end already, to its last character (an escaped space is one).
+    if ends_with_words {
+        out.truncate(out.len() - 2);
+        if djot.ends_with('\n') {
+            out.push('\n');
+        }
     }
     crate::djot_depth::check(&out).ok()?;
     Some(out)
@@ -1443,6 +1491,9 @@ pub fn djot_as_the_editor_writes_it(djot: &str) -> Result<String> {
 mod escape_tests;
 
 #[cfg(test)]
+mod storing_property_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2018,5 +2069,88 @@ mod tests {
             stored.djot
         );
         assert!(stored.djot.contains("\u{e9}t\u{e9}"));
+    }
+
+    /// The words of one refused block, read off a text that was never parsed, are
+    /// composed as they are stored. Left as typed, they were composed by the next
+    /// store of the same text, which rewrote a row nobody had edited.
+    #[test]
+    fn the_words_of_a_refused_block_are_stored_composed_and_stay_as_stored() {
+        let typed = "e\u{301}te\u{301}";
+        for djot in [
+            deep_quote(&format!("lamp {typed}\n")),
+            format!(
+                "kept _as it is_\n\n{}",
+                deep_quote(&format!("lamp {typed}\n"))
+            ),
+        ] {
+            let stored = storable_djot(djot.clone()).expect("stored");
+            assert!(stored.flattened);
+            assert!(
+                stored.djot.contains("lamp \u{e9}t\u{e9}"),
+                "{:?}",
+                stored.djot
+            );
+            let again = storable_djot(stored.djot.clone()).expect("stored again");
+            assert_eq!((again.djot, again.flattened), (stored.djot.clone(), false));
+            assert_eq!(stored_whatever_it_holds(djot).djot, stored.djot);
+        }
+    }
+
+    /// A kept block is stored byte for byte to its end. One ending with an escaped
+    /// space (`word\ `) used to lose the space with the line ending, and the backslash
+    /// left before the new one read as a line break.
+    #[test]
+    fn a_kept_block_that_ends_the_text_keeps_its_last_characters() {
+        for ending in [
+            "word\\ \n",
+            "word\\ ",
+            "word  \n",
+            "word\t\n",
+            "word\n\n\n",
+            "word",
+        ] {
+            let djot = format!("{}\n\n{ending}", deep_quote("the deepest words"));
+            let stored = storable_djot(djot).expect("stored");
+            assert!(stored.flattened);
+            assert_eq!(
+                stored.djot,
+                format!("the deepest words\n\n{ending}"),
+                "{ending:?}"
+            );
+        }
+        // Ending with the words of a refused block: as the text ended, with a line
+        // ending or without, and none of the blank lines put after the words.
+        for ending in ["\n", "", "\n\n"] {
+            let djot = format!("kept\n\n{}{ending}", deep_quote("the deepest words"));
+            let stored = storable_djot(djot).expect("stored");
+            let end = if ending.is_empty() { "" } else { "\n" };
+            assert_eq!(
+                stored.djot,
+                format!("kept\n\nthe deepest words{end}"),
+                "{ending:?}"
+            );
+        }
+    }
+
+    /// A picture in a block stored as its words is left out with the formatting. The
+    /// character a document's plain text holds in its place was stored as a character
+    /// of the text.
+    #[test]
+    fn a_picture_in_a_refused_block_leaves_no_character_in_the_words() {
+        let djot = deep_quote("lamp ![a view](view.png) night\n");
+        let stored = storable_djot(djot.clone()).expect("stored");
+        assert!(stored.flattened);
+        assert!(!stored.djot.contains(OBJECT_ANCHOR), "{:?}", stored.djot);
+        assert!(stored.djot.contains("lamp") && stored.djot.contains("night"));
+
+        // The whole text as its words, which the document gives with that character.
+        let refused = format!(
+            "{} lamp",
+            "#".repeat(crate::djot_depth::MAX_HEADING_LEVEL + 1)
+        );
+        let stored =
+            djot_for_storing(refused, || Ok(format!("lamp {OBJECT_ANCHOR} night"))).expect("store");
+        assert!(!stored.djot.contains(OBJECT_ANCHOR), "{:?}", stored.djot);
     }
 }

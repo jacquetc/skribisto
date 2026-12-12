@@ -2253,6 +2253,7 @@ trash-banner-description = 復元するまで、アウトラインやエクス�
 trash-banner-restore = 復元…
 stored-plain-banner-title = このテキストの一部は書式なしで保存されています
 stored-plain-banner-description = このテキストには、入れ子が深すぎるか長すぎるために、プロジェクトがそのままでは保持できない箇所があります。その箇所の言葉はすべて通常の段落として保存され、それ以外の部分はそのまま保存されます。その箇所を簡素にすると、再び書式付きで保存されます。
+stored-not-at-all = 何も変更されませんでした。そこにあるテキストは入れ子が深すぎて、プロジェクトに保存できません。簡潔にしてからもう一度お試しください。
 trash-tab-tooltip = ごみ箱内
 
 settings-styles-sheet-yes = はい

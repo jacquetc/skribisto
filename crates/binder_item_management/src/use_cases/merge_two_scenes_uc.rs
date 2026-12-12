@@ -96,11 +96,13 @@ impl MergeTwoScenesUseCase {
         }
     }
 
+    // Its errors are named by the command that calls it (`merge_two_scenes: …`), so
+    // they do not name it again; an undo or a redo, named by nobody, does.
     pub fn execute(&mut self, dto: &MergeTwoScenesDto) -> Result<()> {
         let target = dto.target_id as EntityId; // A — survives
         let source = dto.source_id as EntityId; // B — absorbed then trashed
         if target == source {
-            return Err(anyhow!("merge_two_scenes: target and source are the same"));
+            return Err(anyhow!("target and source are the same"));
         }
 
         let mut uow = self.uow_factory.create();
@@ -112,15 +114,12 @@ impl MergeTwoScenesUseCase {
             &[target, source],
         )?;
         if groups.len() != 1 {
-            return Err(anyhow!(
-                "merge_two_scenes: scenes span {} binders",
-                groups.len()
-            ));
+            return Err(anyhow!("scenes span {} binders", groups.len()));
         }
         let (binder, found) = groups.into_iter().next().unwrap();
         let found: HashSet<EntityId> = found.into_iter().collect();
         if !found.contains(&target) || !found.contains(&source) {
-            return Err(anyhow!("merge_two_scenes: a scene is not in the binder"));
+            return Err(anyhow!("a scene is not in the binder"));
         }
 
         // Load both items (in [target, source] order) and validate them.
@@ -129,12 +128,12 @@ impl MergeTwoScenesUseCase {
             .first()
             .cloned()
             .flatten()
-            .ok_or_else(|| anyhow!("merge_two_scenes: target vanished"))?;
+            .ok_or_else(|| anyhow!("target vanished"))?;
         let b = items
             .get(1)
             .cloned()
             .flatten()
-            .ok_or_else(|| anyhow!("merge_two_scenes: source vanished"))?;
+            .ok_or_else(|| anyhow!("source vanished"))?;
 
         // The **target** absorbs prose, so it need only be a prose-bearing row per the
         // constraint matrix — which includes a chapter folder (it carries its own
@@ -142,7 +141,7 @@ impl MergeTwoScenesUseCase {
         // chapter folder can be merged straight back into it.
         if !skribisto_model::content_allowed(&a.role, &a.sub_role, &ContentRole::SceneText) {
             return Err(anyhow!(
-                "merge_two_scenes: target {:?}/{:?} carries no scene prose",
+                "target {:?}/{:?} carries no scene prose",
                 a.role,
                 a.sub_role
             ));
@@ -156,14 +155,14 @@ impl MergeTwoScenesUseCase {
         // chapters, so a stale row list must not be able to corrupt the structure.
         if !skribisto_model::content_allowed(&b.role, &b.sub_role, &ContentRole::SceneText) {
             return Err(anyhow!(
-                "merge_two_scenes: source {:?}/{:?} carries no scene prose",
+                "source {:?}/{:?} carries no scene prose",
                 b.role,
                 b.sub_role
             ));
         }
         if b.sub_role.opens_chapter() || b.sub_role.opens_part() || b.sub_role.opens_book() {
             return Err(anyhow!(
-                "merge_two_scenes: source {:?}/{:?} opens a structural section and cannot be merged away",
+                "source {:?}/{:?} opens a structural section and cannot be merged away",
                 b.role,
                 b.sub_role
             ));
@@ -180,12 +179,10 @@ impl MergeTwoScenesUseCase {
             order
                 .iter()
                 .position(|&x| x == id)
-                .ok_or_else(|| anyhow!("merge_two_scenes: scene {id} not in the binder order"))
+                .ok_or_else(|| anyhow!("scene {id} not in the binder order"))
         };
         if pos_of(target)?.abs_diff(pos_of(source)?) != 1 {
-            return Err(anyhow!(
-                "merge_two_scenes: target and source are not adjacent"
-            ));
+            return Err(anyhow!("target and source are not adjacent"));
         }
 
         // Read A's content rows (keep their ids) and B's rows (source text).
@@ -204,6 +201,34 @@ impl MergeTwoScenesUseCase {
             .flatten()
             .collect();
 
+        // Two texts a load accepts can join into one it refuses: what the first
+        // leaves open holds the second, one level deeper. Stored, such a row would
+        // stop the project from opening, so the merge is refused before anything is
+        // written, and both scenes stay as they are.
+        for role in [
+            ContentRole::SceneText,
+            ContentRole::SynopsisText,
+            ContentRole::ScratchpadText,
+        ] {
+            let (Some(a_row), Some(b_row)) = (
+                a_rows.iter().find(|c| c.role == role),
+                b_rows.iter().find(|c| c.role == role),
+            ) else {
+                continue;
+            };
+            if b_row.data.trim().is_empty() {
+                continue;
+            }
+            if let Err(refused) =
+                skrib_format::djot_depth::check(&join_text(&a_row.data, &b_row.data))
+            {
+                return Err(anyhow::Error::new(crate::TextNotStorable).context(format!(
+                    "the two texts joined are not text a project can \
+                     hold, so nothing is merged: {refused}"
+                )));
+            }
+        }
+
         // Work-scoped snapshot, after the read-only validation above and before
         // the first mutation below.
         let work_id = work_id(uow.as_ref(), dto.work_id as EntityId)?;
@@ -218,9 +243,7 @@ impl MergeTwoScenesUseCase {
             .get_work_relationship(&work_id, &WorkRelationshipField::Binders)?
             .contains(&binder)
         {
-            return Err(anyhow!(
-                "merge_two_scenes: binder {binder} does not belong to work {work_id}"
-            ));
+            return Err(anyhow!("binder {binder} does not belong to work {work_id}"));
         }
 
         let snap_before = uow.snapshot_work(&[work_id])?;

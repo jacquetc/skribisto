@@ -1018,7 +1018,7 @@ impl StreamViewModel {
         let _ = cur.flush(stack);
         // The comments on the absorbed row's text go with it, and the model the reload
         // below re-anchors from knows where they went.
-        let _ = binder_ops::merge_scenes_carrying_comments(
+        let merged = binder_ops::merge_scenes_carrying_comments(
             &self.inner.app_ctx,
             stack,
             &MergeTwoScenesDto {
@@ -1026,7 +1026,14 @@ impl StreamViewModel {
                 target_id: prev_id,
                 source_id: id,
             },
-        );
+        )
+        .map_err(crate::shared::storable::note_refusal);
+        if merged.is_err() {
+            // Nothing was merged: both rows stay as they are, and the writer is told
+            // when the reason is the text the merge would have stored.
+            crate::shared::storable::show_waiting(&self.inner.ids, ctx);
+            return;
+        }
         self.reread_comments();
         // `prev` absorbed `id`'s prose *and* synopsis — reflect both in the (reused)
         // editors. `set_djot` only queues a document event, so pump a frame for the
@@ -1059,10 +1066,13 @@ impl StreamViewModel {
             match which {
                 SplitFlavour::Prose => {
                     let Some(m) = prose else { return };
-                    let Ok(split) = split_djot(&m.doc, caret) else {
+                    let (Ok(split), Some(whole)) = (
+                        split_djot(&m.doc, caret),
+                        synopsis.map_or(Some(String::new()), |s| s.djot()),
+                    ) else {
+                        crate::shared::storable::show_waiting(&self.inner.ids, ctx);
                         return;
                     };
-                    let whole = synopsis.map(|s| s.djot()).unwrap_or_default();
                     let comments = moved(doc.comment_binding_main(), split.moved_from);
                     (
                         split.before.clone(),
@@ -1076,10 +1086,13 @@ impl StreamViewModel {
                 }
                 SplitFlavour::Synopsis => {
                     let Some(s) = synopsis else { return };
-                    let Ok(split) = split_djot(&s.doc, caret) else {
+                    let (Ok(split), Some(whole)) = (
+                        split_djot(&s.doc, caret),
+                        prose.map_or(Some(String::new()), |m| m.djot()),
+                    ) else {
+                        crate::shared::storable::show_waiting(&self.inner.ids, ctx);
                         return;
                     };
-                    let whole = prose.map(|m| m.djot()).unwrap_or_default();
                     let comments = moved(doc.comment_binding_synopsis(), split.moved_from);
                     (
                         whole,
@@ -1093,7 +1106,7 @@ impl StreamViewModel {
                 }
             };
 
-        let _ = binder_ops::split_scene_carrying_comments(
+        let done = binder_ops::split_scene_carrying_comments(
             &self.inner.app_ctx,
             &self.inner.ids,
             stack,
@@ -1109,7 +1122,13 @@ impl StreamViewModel {
             role,
             &comments,
             &split,
-        );
+        )
+        .map_err(crate::shared::storable::note_refusal);
+        if done.is_err() {
+            // Nothing was split, so the editors keep the text they hold.
+            crate::shared::storable::show_waiting(&self.inner.ids, ctx);
+            return;
+        }
         if !comments.is_empty() {
             self.reread_comments();
         }

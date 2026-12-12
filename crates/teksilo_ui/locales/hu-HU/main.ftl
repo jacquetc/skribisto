@@ -2997,6 +2997,7 @@ trash-banner-description = Amíg vissza nem állítja, nem jelenik meg a vázlat
 trash-banner-restore = Visszaállítás…
 stored-plain-banner-title = A szöveg egy része formázás nélkül kerül mentésre
 stored-plain-banner-description = A szöveg egyik része túl mélyen van egymásba ágyazva, vagy túl hosszú ahhoz, hogy a projekt változatlanul megőrizze. Minden szava mentésre kerül, egyszerű bekezdésekként, a szöveg többi része pedig változatlanul. Egyszerűsítse ezt a részt, és ismét a formázásával együtt kerül mentésre.
+stored-not-at-all = Semmi sem változott: az ottani szöveg túl mélyen ágyazott ahhoz, hogy a projekt megőrizhesse. Egyszerűsítse, majd próbálja újra.
 trash-tab-tooltip = A kukában
 settings-styles-sheet-yes = Igen
 settings-styles-sheet-no = Nem

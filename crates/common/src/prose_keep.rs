@@ -44,7 +44,7 @@
 //!
 //! Use it around the restore, inside the same write transaction:
 //!
-//! ```ignore
+//! ```text
 //! let kept = uow.keep_prose(target, other)?;
 //! uow.restore_binder(target)?;
 //! uow.put_back_prose(kept)?;
@@ -145,7 +145,7 @@ pub fn keep(
             (Some(t), None) => {
                 if row.data != t.data && !row.data.trim().is_empty() {
                     let mut back = row.clone();
-                    back.data = join_text(&t.data, &row.data);
+                    back.data = join_as_stored(&t.data, &row.data);
                     rows.push(back);
                 }
             }
@@ -242,7 +242,7 @@ fn put_back_created(
                 }
                 if let Some(current) = live.get(&existing) {
                     let mut back = current.clone();
-                    back.data = join_text(&current.data, &row.data);
+                    back.data = join_as_stored(&current.data, &row.data);
                     back.updated_at = row.updated_at;
                     live.insert(existing, back);
                     if !joined.contains(&existing) {
@@ -311,6 +311,59 @@ fn typed_after(made: &str, now: &str) -> Option<String> {
 /// bare there is text. `str::trim` knew none of that and took those last two, so merging a
 /// scene whose first paragraph opened with an ideographic-space indent lost the indent.
 pub fn join_text(a: &str, b: &str) -> String {
+    join_as_written(a, b)
+}
+
+/// The rule a joined text is stored by, given once by the crate that knows what a load
+/// accepts: see [`store_joins_as`].
+static JOINED_AS: std::sync::OnceLock<fn(String) -> (String, bool)> = std::sync::OnceLock::new();
+
+thread_local! {
+    /// Whether a join made on this thread since the last [`take_flattened_join`] was
+    /// stored with part of it as its words alone.
+    static FLATTENED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a text joined on an undo or a redo, on this thread, since the last call,
+/// had to be stored with part of it as its words alone: the two texts together were
+/// past what a load accepts as formatted text. Taken by the one that tells the writer,
+/// on the change the join publishes (the row is reported updated). An undo and a
+/// redo run on the thread that asks for them, and that is where this is read.
+pub fn take_flattened_join() -> bool {
+    FLATTENED.with(|flag| flag.replace(false))
+}
+
+/// Give the rule the texts joined here are stored by.
+///
+/// Two texts a load accepts can join into one it refuses: what the first leaves open
+/// holds the second, one level deeper. A row stored that way stops the project from
+/// opening, so the join made on an undo or a redo goes through `rule` before it is
+/// written. The rule is `skrib_format`'s, which this crate cannot name: the
+/// application gives it once, as it starts (`AppContext::new`). Where none was given
+/// (a test of one use case on its own), the join is stored as written.
+///
+/// The rule answers the text to store and whether part of it is stored as its words
+/// alone, which [`take_flattened_join`] then reports.
+pub fn store_joins_as(rule: fn(String) -> (String, bool)) {
+    let _ = JOINED_AS.set(rule);
+}
+
+/// [`join_text`], as the store may hold it: see [`store_joins_as`].
+fn join_as_stored(a: &str, b: &str) -> String {
+    let joined = join_as_written(a, b);
+    match JOINED_AS.get() {
+        Some(rule) => {
+            let (stored, flattened) = rule(joined);
+            if flattened {
+                FLATTENED.with(|flag| flag.set(true));
+            }
+            stored
+        }
+        None => joined,
+    }
+}
+
+fn join_as_written(a: &str, b: &str) -> String {
     let line_break = |c: char| matches!(c, '\n' | '\r');
     let b = b.trim_start_matches(line_break);
     if a.trim().is_empty() {

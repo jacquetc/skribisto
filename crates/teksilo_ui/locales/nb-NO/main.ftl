@@ -2966,6 +2966,7 @@ trash-banner-description = Det vises ikke i disposisjonen eller i eksport før d
 trash-banner-restore = Gjenopprett…
 stored-plain-banner-title = En del av denne teksten lagres uten formatering
 stored-plain-banner-description = En passasje i teksten er nestet for dypt, eller er for lang, til at et prosjekt kan romme den slik den er. Alle ordene lagres som vanlige avsnitt, og resten av teksten lagres uendret. Forenkle passasjen, så lagres den igjen med formateringen.
+stored-not-at-all = Ingenting ble endret: en tekst der er nestet for dypt til at et prosjekt kan romme den. Forenkle den og prøv igjen.
 trash-tab-tooltip = I papirkurven
 
 settings-styles-sheet-yes = Ja

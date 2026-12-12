@@ -3649,6 +3649,7 @@ trash-banner-description = Nie pojawi się w konspekcie ani w eksportach, dopók
 trash-banner-restore = Przywróć…
 stored-plain-banner-title = Część tego tekstu jest zapisywana bez formatowania
 stored-plain-banner-description = Jeden z fragmentów tego tekstu jest zbyt głęboko zagnieżdżony albo zbyt długi, by projekt mógł go przechować bez zmian. Wszystkie jego słowa są zapisywane jako zwykłe akapity, a reszta tekstu jest zapisywana bez zmian. Uprość ten fragment, a znów będzie zapisywany z formatowaniem.
+stored-not-at-all = Niczego nie zmieniono: tekst jest tam zagnieżdżony zbyt głęboko, aby projekt mógł go przechować. Uprość go i spróbuj ponownie.
 trash-tab-tooltip = W koszu
 
 settings-styles-sheet-yes = Tak

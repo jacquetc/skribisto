@@ -811,7 +811,11 @@ impl CorkboardViewModel {
         let Some(syn) = doc.synopsis.as_ref() else {
             return;
         };
-        let Ok(split) = split_djot(&syn.doc, caret) else {
+        let (Ok(split), Some(whole_prose)) = (
+            split_djot(&syn.doc, caret),
+            doc.main.as_ref().map_or(Some(String::new()), |m| m.djot()),
+        ) else {
+            crate::shared::storable::show_waiting(&self.inner.ids, ctx);
             return;
         };
         // The comments on the moved words go with them, as the stream's split does.
@@ -819,8 +823,7 @@ impl CorkboardViewModel {
             .comment_binding_synopsis()
             .map(|b| binder_ops::comments_moved_by_split(&b.live(), split.moved_from))
             .unwrap_or_default();
-        let whole_prose = doc.main.as_ref().map(|m| m.djot()).unwrap_or_default();
-        let _ = binder_ops::split_scene_carrying_comments(
+        let done = binder_ops::split_scene_carrying_comments(
             &self.inner.app_ctx,
             &self.inner.ids,
             stack,
@@ -836,7 +839,13 @@ impl CorkboardViewModel {
             ContentRole::SynopsisText,
             &comments,
             &split,
-        );
+        )
+        .map_err(crate::shared::storable::note_refusal);
+        if done.is_err() {
+            // Nothing was split, so the editors keep the text they hold.
+            crate::shared::storable::show_waiting(&self.inner.ids, ctx);
+            return;
+        }
         if !comments.is_empty() {
             self.reread_comments();
         }
@@ -1202,8 +1211,12 @@ impl CorkboardViewModel {
                 source_id: id,
             },
         )
+        .map_err(crate::shared::storable::note_refusal)
         .is_ok();
         if !merged {
+            // The writer is told when the reason is the text the merge would have
+            // stored.
+            crate::shared::storable::show_waiting(&self.inner.ids, ctx);
             return;
         }
         self.reread_comments();

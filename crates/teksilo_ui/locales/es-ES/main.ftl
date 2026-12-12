@@ -3046,6 +3046,7 @@ trash-banner-description = No aparecerá en el esquema ni en las exportaciones h
 trash-banner-restore = Restaurar…
 stored-plain-banner-title = Parte de este texto se guarda sin su formato
 stored-plain-banner-description = Un pasaje de este texto está demasiado anidado, o es demasiado largo, para que un proyecto lo conserve tal cual. Todas sus palabras se guardan, como párrafos simples, y el resto del texto se guarda sin cambios. Simplifique ese pasaje y volverá a guardarse con su formato.
+stored-not-at-all = No se ha cambiado nada: un texto está ahí demasiado anidado para que un proyecto lo conserve. Simplifíquelo e inténtelo de nuevo.
 trash-tab-tooltip = En la papelera
 
 settings-styles-sheet-yes = Sí

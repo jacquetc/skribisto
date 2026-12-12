@@ -184,7 +184,11 @@ mod imp {
                     // first leaves open holds the second), so the joined text is
                     // stored by the rule every text is.
                     let joined = joined_onto(&row.data, &data);
-                    data = crate::shared::storable::body("prose", &joined).unwrap_or(joined);
+                    // What that rule cannot store is not written as it is either:
+                    // the row keeps what it holds, and this handle its unsaved text.
+                    data = crate::shared::storable::body("prose", &joined).ok_or_else(|| {
+                        anyhow::anyhow!("the joined text cannot be stored, so nothing is written")
+                    })?;
                     self.inner.id.set(Some(row.id));
                     self.inner.created_at.set(row.created_at);
                     self.inner.uid.set(row.uid);

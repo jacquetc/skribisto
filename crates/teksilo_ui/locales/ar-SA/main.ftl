@@ -4211,6 +4211,7 @@ trash-banner-description = لن يظهر في المخطط ولا في عملي�
 trash-banner-restore = استعادة…
 stored-plain-banner-title = يُحفظ جزء من هذا النص بلا تنسيقه
 stored-plain-banner-description = في هذا النص مقطع متداخل بعمق أكبر، أو أطول، مما يستطيع المشروع حفظه كما هو. تُحفظ كل كلماته في فقرات بسيطة، ويُحفظ باقي النص دون تغيير. بسّط ذلك المقطع فيُحفظ من جديد بتنسيقه.
+stored-not-at-all = لم يتغيّر شيء: هناك نص متداخل بعمق يفوق ما يستطيع المشروع حفظه. بسّطه ثم حاول مرة أخرى.
 trash-tab-tooltip = في سلة المهملات
 settings-styles-sheet-yes = نعم
 settings-styles-sheet-no = لا

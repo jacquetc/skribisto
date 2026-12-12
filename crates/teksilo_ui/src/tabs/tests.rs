@@ -5099,7 +5099,7 @@ fn typed_prose_comes_back_from_a_save_and_a_reload_as_typed() {
         stored.data
     );
     assert_eq!(
-        reopened.djot(),
+        reopened.djot().expect("storable"),
         stored.data,
         "saving the reopened scene would write something else"
     );
@@ -5147,7 +5147,7 @@ fn a_footnote_marker_after_an_exclamation_mark_survives_a_save_and_a_reload() {
         stored.data
     );
     assert_eq!(reopened.doc.to_plain_text().unwrap(), typed);
-    assert_eq!(reopened.djot(), stored.data);
+    assert_eq!(reopened.djot().expect("storable"), stored.data);
 }
 
 /// `is_stale` distinguishes "flushed and quiet" from "flushed, then edited
@@ -5323,7 +5323,11 @@ fn a_formatting_change_reaches_the_store_with_no_text_changing() {
         Some(&row()),
     );
     assert!(!reopened.is_stale(), "a load is not an edit");
-    assert_eq!(reopened.djot(), row().data, "and it reads back as stored");
+    assert_eq!(
+        reopened.djot().expect("storable"),
+        row().data,
+        "and it reads back as stored"
+    );
 }
 
 /// Autosaving prose must not put anything on the project's undo history.
@@ -5500,6 +5504,36 @@ fn only_the_passage_a_load_would_refuse_is_stored_as_its_words() {
         "the editor keeps its document as the writer made it"
     );
     assert!(field.stored_plain().get(), "and the window is to say so");
+}
+
+/// While the banner is up the document still has its formatting. A merge, a split or an
+/// undo reads the row back into the document: the formatting is gone from it too, and
+/// the banner with it. That is not left unsaid: a notice waits for the window to show.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn a_document_read_back_from_a_row_stored_plain_tells_the_writer() {
+    use crate::shared::storable::{Notice, take_notice};
+    let (_ctx, field) = scene_prose_field();
+    let deep = skrib_format::MAX_DJOT_DEPTH + 4;
+    field
+        .doc
+        .cursor_at(0)
+        .insert_djot(&format!("{}the deepest words", "> ".repeat(deep)))
+        .expect("the editor takes the quotes");
+    field.flush().expect("flush");
+    assert!(field.stored_plain().get());
+    let _ = take_notice();
+
+    field.reload();
+
+    assert!(
+        !field.stored_plain().get(),
+        "the document is what the row holds"
+    );
+    assert_eq!(take_notice(), Some(Notice::StoredPlain));
+    // And a document read back while no banner was up says nothing.
+    field.reload();
+    assert_eq!(take_notice(), None);
 }
 
 /// The window says that part of a text is stored without its formatting for as long as
@@ -6661,7 +6695,7 @@ fn deep_prose_the_editor_writes_reopens_in_a_tab_as_its_structure() {
     handle.insert_block();
     handle.insert_text(&format!("{}Indented paragraph.", " ".repeat(194)));
     spaced.flush(stack).expect("the first scene is written");
-    let spaced_djot = prose.djot();
+    let spaced_djot = prose.djot().expect("storable");
     assert!(
         spaced_djot.contains(&" ".repeat(194)),
         "the editor saves the spaces as typed: {spaced_djot:?}"
@@ -6696,7 +6730,7 @@ fn deep_prose_the_editor_writes_reopens_in_a_tab_as_its_structure() {
         }
     }
     listed.flush(stack).expect("the second scene is written");
-    let listed_djot = prose.djot();
+    let listed_djot = prose.djot().expect("storable");
 
     project.save();
     for (uid, djot) in [(spaced_uid, &spaced_djot), (listed_uid, &listed_djot)] {
@@ -6762,7 +6796,7 @@ fn deep_prose_the_editor_writes_reopens_in_a_tab_as_its_structure() {
         "the tab shows every item at its own level"
     );
     assert_eq!(
-        tab.main().expect("prose").djot(),
+        tab.main().expect("prose").djot().expect("storable"),
         listed_djot,
         "and saving the tab again writes the list back as it was"
     );

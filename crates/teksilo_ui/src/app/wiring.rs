@@ -48,5 +48,6 @@ pub(super) mod save_and_exit;
 pub(super) mod scratchpad;
 pub(super) mod shared_view_models;
 pub(super) mod spellcheck;
+pub(super) mod stored_plain;
 pub(super) mod sync_watch;
 pub(super) mod window_bind;

@@ -3254,6 +3254,7 @@ trash-banner-description = Det vises ikke i dispositionen eller i eksporter, fø
 trash-banner-restore = Gendan…
 stored-plain-banner-title = En del af denne tekst gemmes uden formatering
 stored-plain-banner-description = En passage i teksten er indlejret for dybt, eller er for lang, til at et projekt kan rumme den, som den er. Alle dens ord gemmes som almindelige afsnit, og resten af teksten gemmes uændret. Forenkl passagen, så gemmes den igen med sin formatering.
+stored-not-at-all = Intet blev ændret: en tekst dér er indlejret for dybt til, at et projekt kan rumme den. Forenkl den, og prøv igen.
 trash-tab-tooltip = I papirkurven
 
 # Composite tooltip: the full parameter sheet shown on an export-style row.

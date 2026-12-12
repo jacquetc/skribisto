@@ -3341,7 +3341,8 @@ trash-banner-title = Cet élément est dans la corbeille
 trash-banner-description = Il n’apparaîtra ni dans le plan ni dans les exports tant que vous ne l’aurez pas restauré.
 trash-banner-restore = Restaurer…
 stored-plain-banner-title = Une partie de ce texte est enregistrée sans sa mise en forme
-stored-plain-banner-description = Un passage est ici trop imbriqué, ou trop long, pour qu’un projet le conserve tel quel. Tous ses mots sont enregistrés, en paragraphes simples, et le reste du texte est enregistré sans changement. Simplifiez ce passage et il sera de nouveau enregistré avec sa mise en forme.
+stored-plain-banner-description = Un passage de ce texte comporte trop de niveaux d’imbrication, ou est trop long, pour qu’un projet le conserve tel quel. Tous ses mots sont enregistrés, en paragraphes simples, et le reste du texte est enregistré sans changement. Simplifiez ce passage : il sera de nouveau enregistré avec sa mise en forme.
+stored-not-at-all = Rien n’a été modifié : un texte comporte à cet endroit trop de niveaux d’imbrication pour qu’un projet le conserve. Simplifiez-le, puis réessayez.
 trash-tab-tooltip = Dans la corbeille
 
 # Infobulle composite : la fiche complète des paramètres d'un style d'export.

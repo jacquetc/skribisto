@@ -736,8 +736,11 @@ pub(crate) fn split_djot(doc: &TextDocument, caret: usize) -> anyhow::Result<Sce
         .count();
     // Each half goes into the store as a scene's text: by the rule every text is
     // stored by, so that a passage a load would refuse does not reach a row as written.
-    let before = crate::shared::storable::body("split", &before).unwrap_or(before);
-    let after = crate::shared::storable::body("split", &after).unwrap_or(after);
+    // A half that rule cannot store is not stored as written either: the split is
+    // refused, and the writer told (`storable::body` leaves the notice).
+    let unstorable = || anyhow::anyhow!("split: a half of the text cannot be stored");
+    let before = crate::shared::storable::body("split", &before).ok_or_else(unstorable)?;
+    let after = crate::shared::storable::body("split", &after).ok_or_else(unstorable)?;
     Ok(SceneSplit {
         before,
         after,
@@ -1166,6 +1169,85 @@ fn table_anchor(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The refusals a caller can tell by a tag in the error's text are worded for the
+    /// writer by the window's own messages: a create refused shows the one sentence
+    /// it always showed, and a split refused for its text the notice of a text not
+    /// stored. Neither shows the tag, nor any of the error's text.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_typed_refusal_is_shown_to_the_writer_in_the_windows_own_words() {
+        use frontend::binder_item_management::{
+            CreateItemDto, CreateItemType, CreateRelation, Refusal, SplitSceneDto, tag_of,
+        };
+        use teksilo::prelude::tr;
+        use teksilo::widgets::EventContextToastExt;
+
+        crate::test_support::with_real_messages(|| {
+            let (ctx, work_id, scene) =
+                crate::test_support::scene_in_a_work(&["en-US"], "One. Two.");
+            // No book is open in this binder: an End of Book has nothing to end.
+            let no_book = frontend::commands::binder_item_management_commands::create_item(
+                &ctx,
+                None,
+                &CreateItemDto {
+                    work_id,
+                    anchor_id: Some(scene),
+                    anchor_is_binder: false,
+                    create_type: CreateItemType::EndOfBook,
+                    relation: CreateRelation::Sibling,
+                    title: String::new(),
+                },
+            )
+            .expect_err("no book to end");
+            assert_eq!(tag_of(&format!("{no_book:#}")), Some(Refusal::NoBookToEnd));
+            let for_its_text = frontend::commands::binder_item_management_commands::split_scene(
+                &ctx,
+                None,
+                &SplitSceneDto {
+                    source_id: scene,
+                    before_text: format!("{}Lost?\n", "> ".repeat(1200)),
+                    after_text: "After.".into(),
+                    before_synopsis: String::new(),
+                    after_synopsis: String::new(),
+                    new_title: "Second half".into(),
+                },
+            )
+            .expect_err("refused for its text");
+            assert_eq!(
+                tag_of(&format!("{for_its_text:#}")),
+                Some(Refusal::TextNotStorable)
+            );
+
+            let (mut tree, toasts) = crate::test_support::tree_with_toast_host(&ctx);
+            let _ = crate::shared::storable::take_notice();
+            let for_its_text = crate::shared::storable::note_refusal(for_its_text);
+            let ids = crate::app_ids::AppIds::new();
+            crate::test_support::press(&mut tree, move |c| {
+                c.show_toast(create_refused_toast(&no_book));
+                crate::shared::storable::show_waiting(&ids, c);
+            });
+            drop(for_its_text);
+            assert_eq!(toasts.live_count(), 2);
+            let shown = [
+                tr!(binder_create_refused()).resolve_now(),
+                tr!(stored_not_at_all()).resolve_now(),
+            ];
+            for words in shown {
+                assert!(!words.contains('['), "{words}");
+                assert!(
+                    tree.find_by_label(&words).is_some(),
+                    "the writer reads: {words}"
+                );
+            }
+            for tag in [
+                frontend::binder_item_management::NO_BOOK_TO_END_TAG,
+                frontend::binder_item_management::TEXT_NOT_STORABLE_TAG,
+            ] {
+                assert!(tree.find_by_label(tag).is_none());
+            }
+        });
+    }
     use frontend::common::entities::BinderItemRole::{Folder, Item};
     use frontend::common::entities::BinderItemSubRole::{
         Book, ChapterScene, Note, Part, Scene, Text,

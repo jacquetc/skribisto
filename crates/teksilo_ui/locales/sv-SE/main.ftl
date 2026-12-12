@@ -2910,6 +2910,7 @@ trash-banner-description = Det visas inte i dispositionen eller i exporter förr
 trash-banner-restore = Återställ…
 stored-plain-banner-title = En del av den här texten sparas utan formatering
 stored-plain-banner-description = Ett stycke i texten är för djupt nästlat, eller för långt, för att ett projekt ska kunna rymma det som det är. Alla dess ord sparas som vanliga stycken, och resten av texten sparas oförändrad. Förenkla det stycket så sparas det med sin formatering igen.
+stored-not-at-all = Inget ändrades: en text där är för djupt nästlad för att ett projekt ska kunna spara den. Förenkla den och försök igen.
 trash-tab-tooltip = I papperskorgen
 settings-styles-sheet-yes = Ja
 settings-styles-sheet-no = Nej

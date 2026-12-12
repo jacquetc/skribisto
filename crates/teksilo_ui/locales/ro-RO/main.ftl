@@ -3566,6 +3566,7 @@ trash-banner-description = Nu va apărea în structură sau în exporturi până
 trash-banner-restore = Restaurează…
 stored-plain-banner-title = O parte din acest text este salvată fără formatare
 stored-plain-banner-description = Un pasaj din acest text este imbricat prea adânc sau este prea lung pentru ca un proiect să îl păstreze așa cum este. Toate cuvintele lui sunt salvate, ca paragrafe simple, iar restul textului este salvat neschimbat. Simplificați acel pasaj și va fi salvat din nou cu formatarea lui.
+stored-not-at-all = Nu s-a modificat nimic: un text de acolo este imbricat prea adânc pentru ca un proiect să îl poată păstra. Simplificați-l și încercați din nou.
 trash-tab-tooltip = În coșul de gunoi
 
 # Composite tooltip: the full parameter sheet shown on an export-style row.

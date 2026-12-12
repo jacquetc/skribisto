@@ -2910,6 +2910,7 @@ trash-banner-description = Ĝi ne aperos en la skizo aŭ eksportoj ĝis vi resta
 trash-banner-restore = Restarigi…
 stored-plain-banner-title = Parto de ĉi tiu teksto estas konservata sen sia formatado
 stored-plain-banner-description = Iu peco de ĉi tiu teksto estas tro profunde ingita, aŭ tro longa, por ke projekto tenu ĝin tia, kia ĝi estas. Ĉiuj ĝiaj vortoj estas konservataj, kiel simplaj alineoj, kaj la cetero de la teksto estas konservata senŝanĝe. Simpligu tiun pecon, kaj ĝi estos denove konservata kun sia formatado.
+stored-not-at-all = Nenio estis ŝanĝita: teksto tie estas tro profunde ingita por ke projekto povu konservi ĝin. Simpligu ĝin kaj reprovu.
 trash-tab-tooltip = En la Rubujo
 settings-styles-sheet-yes = Jes
 settings-styles-sheet-no = Ne

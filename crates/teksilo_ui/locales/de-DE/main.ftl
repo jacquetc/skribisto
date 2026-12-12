@@ -3100,6 +3100,7 @@ trash-banner-description = Er erscheint erst nach dem Wiederherstellen wieder in
 trash-banner-restore = Wiederherstellen…
 stored-plain-banner-title = Ein Teil dieses Textes wird ohne Formatierung gespeichert
 stored-plain-banner-description = Eine Passage ist hier zu tief verschachtelt oder zu lang, als dass ein Projekt sie unverändert aufnehmen könnte. Alle ihre Wörter werden als einfache Absätze gespeichert, der übrige Text unverändert. Vereinfachen Sie die Passage, dann wird sie wieder mit ihrer Formatierung gespeichert.
+stored-not-at-all = Es wurde nichts geändert: Ein Text ist dort zu tief verschachtelt, als dass ein Projekt ihn aufnehmen könnte. Vereinfachen Sie ihn und versuchen Sie es erneut.
 trash-tab-tooltip = Im Papierkorb
 settings-styles-sheet-yes = Ja
 settings-styles-sheet-no = Nein

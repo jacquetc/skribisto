@@ -2969,6 +2969,7 @@ trash-banner-description = Non apparirà nella struttura o nelle esportazioni fi
 trash-banner-restore = Ripristina…
 stored-plain-banner-title = Parte di questo testo viene salvata senza formattazione
 stored-plain-banner-description = Un passaggio di questo testo è annidato troppo in profondità, o è troppo lungo, perché un progetto possa conservarlo così com’è. Tutte le sue parole vengono salvate, come paragrafi semplici, e il resto del testo viene salvato senza modifiche. Semplifichi quel passaggio e verrà di nuovo salvato con la sua formattazione.
+stored-not-at-all = Non è stato modificato nulla: lì un testo è annidato troppo in profondità perché un progetto possa conservarlo. Semplificatelo e riprovate.
 trash-tab-tooltip = Nel cestino
 settings-styles-sheet-yes = Sì
 settings-styles-sheet-no = No

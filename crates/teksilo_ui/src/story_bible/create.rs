@@ -67,7 +67,10 @@ pub struct CreatedEntry {
 /// own doc), so this never takes them as parameters; a caller cannot accidentally
 /// create anything else through this door.
 ///
-/// Returns `None` only when the item itself could not be created: nothing has
+/// Returns `None` when the body is a text no project can hold (`storable::body`
+/// leaves the notice that says so): nothing is created then, since an entry made
+/// without the body its writer typed, and reported as made, loses that body with
+/// the draft. And when the item itself could not be created: nothing has
 /// been written yet at that point, so the composite is safely *cancelled*
 /// (never ended empty-handed). Once the item exists, the composite is always
 /// *ended*, even if the body write that follows fails: leaving the row
@@ -84,6 +87,7 @@ pub fn create_entry(
     indent: i64,
     draft: &EntryDraft,
 ) -> Option<CreatedEntry> {
+    let body = storable_body(&draft.body)?;
     let _ = undo_redo_commands::begin_composite(ctx, stack);
     let now = chrono::Utc::now();
     let dto = CreateBinderItemDto {
@@ -119,8 +123,8 @@ pub fn create_entry(
             }
         };
 
-    if !draft.body.is_empty()
-        && let Err(e) = write_body(ctx, stack, created.id, &draft.body)
+    if let Some(body) = body
+        && let Err(e) = write_body(ctx, stack, created.id, body)
     {
         eprintln!("story_bible: writing the new entry's body failed: {e}");
     }
@@ -144,7 +148,9 @@ pub fn create_entry(
 /// item (as opposed to a binder): an emptied title is a legitimate instruction,
 /// not a refusal to type one.
 ///
-/// Returns `false` only when the very first write (the title) fails: nothing has
+/// Returns `false` when the body is a text no project can hold, before anything is
+/// written (`storable::body` leaves the notice that says so, and the draft stays
+/// with its writer), and when the very first write (the title) fails: nothing has
 /// changed yet, so the composite is cancelled outright. Every write that follows
 /// is best-effort: once anything has landed, the composite always ends as one
 /// undo entry, for the same reason [`create_entry`] never cancels after its item
@@ -155,6 +161,9 @@ pub fn configure_entry(
     item_id: u64,
     draft: &EntryDraft,
 ) -> bool {
+    let Some(body) = storable_body(&draft.body) else {
+        return false;
+    };
     let probe = SingleBinderItem::new(ctx.clone());
     probe.set_id(Some(item_id));
     let _ = undo_redo_commands::begin_composite(ctx, stack);
@@ -172,8 +181,8 @@ pub fn configure_entry(
     if let Err(e) = probe.set_books(&draft.books, stack) {
         eprintln!("story_bible: filing the entry failed: {e}");
     }
-    if !draft.body.is_empty()
-        && let Err(e) = write_body(ctx, stack, item_id, &draft.body)
+    if let Some(body) = body
+        && let Err(e) = write_body(ctx, stack, item_id, body)
     {
         eprintln!("story_bible: writing the entry's body failed: {e}");
     }
@@ -181,16 +190,23 @@ pub fn configure_entry(
     true
 }
 
+/// A draft's body as the project can hold it, asked before anything is written:
+/// the modal's editor wrote it, and an editor can hold more than a load accepts.
+/// `Some(None)` for an entry with no body, and `None` for a body that cannot be
+/// stored at all, which the caller answers by writing nothing.
+fn storable_body(body: &str) -> Option<Option<String>> {
+    if body.is_empty() {
+        return Some(None);
+    }
+    crate::shared::storable::body("story bible", body).map(Some)
+}
+
 /// One `Content` row of `ContentRole::NoteText`, created fresh under `item_id`.
 /// Always a create, never an update: both callers above only ever reach this for
 /// an item that cannot already carry a `NoteText` row, one just minted, in
 /// `create_entry`'s case, or one just minted by the ＋ Create vocabulary and
 /// never yet opened in an editor, in `configure_entry`'s.
-fn write_body(ctx: &AppContext, stack: Option<u64>, item_id: u64, body: &str) -> Result<()> {
-    // The modal's editor wrote it, and an editor can hold more than a load accepts.
-    let Some(body) = crate::shared::storable::body("story bible", body) else {
-        anyhow::bail!("this text is nested too deeply to be stored");
-    };
+fn write_body(ctx: &AppContext, stack: Option<u64>, item_id: u64, body: String) -> Result<()> {
     let now = chrono::Utc::now();
     content_commands::create_content(
         ctx,
@@ -544,6 +560,41 @@ mod tests {
                 "one more undo entry remains: the row's own creation"
             );
         }
+    }
+
+    /// A body no project can hold is refused before anything is written: no entry is
+    /// made without it, an entry being configured keeps what it had, no undo step is
+    /// recorded, and the notice that says so is left.
+    #[test]
+    fn an_entry_whose_body_cannot_be_stored_is_not_made_without_it() {
+        use crate::shared::storable::{Notice, take_notice};
+        let (ctx, work_id, binder_id) = seed();
+        let stack = frontend::commands::undo_redo_commands::create_new_stack(&ctx);
+        let rows = || crate::models::binder_stream::ordered_binder_items(&ctx, work_id).len();
+        let mut d = draft("Marta");
+        d.body = format!("{}Lost?\n", "> ".repeat(1200));
+        let _ = take_notice();
+
+        let before = rows();
+        assert!(create_entry(&ctx, Some(stack), binder_id, 0, 0, &d).is_none());
+        assert_eq!(rows(), before, "no entry without its body");
+        assert_eq!(take_notice(), Some(Notice::NotStored));
+
+        let mut plain = draft("Marta");
+        plain.body = "Keeps the lighthouse.".to_string();
+        let made = create_entry(&ctx, Some(stack), binder_id, 0, 0, &plain).expect("created");
+        let steps = frontend::commands::undo_redo_commands::get_stack_size(&ctx, stack);
+        d.title = "Renamed".to_string();
+        assert!(!configure_entry(&ctx, Some(stack), made.item_id, &d));
+        assert_eq!(take_notice(), Some(Notice::NotStored));
+        let item = binder_item_commands::get_binder_item(&ctx, &made.item_id)
+            .expect("read")
+            .expect("item");
+        assert_eq!(item.title, "Marta", "nothing of the draft is written");
+        assert_eq!(
+            frontend::commands::undo_redo_commands::get_stack_size(&ctx, stack),
+            steps
+        );
     }
 
     /// A name and the other names an entry answers to are stored in NFC whichever

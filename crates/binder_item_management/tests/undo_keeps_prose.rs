@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use binder_item_management::binder_item_management_controller as feature;
-use binder_item_management::{MergeTwoScenesDto, MoveDto, MovePlace};
+use binder_item_management::{MergeTwoScenesDto, MoveDto, MovePlace, SplitSceneDto};
 use common::database::db_context::DbContext;
 use common::direct_access::binder::BinderRelationshipField;
 use common::direct_access::binder_item::BinderItemRelationshipField;
@@ -632,4 +632,144 @@ fn undoing_a_merge_keeps_what_was_added_to_the_end_of_the_merged_note() {
         None,
         "a change inside the folded note is the merge's own text, undone with it"
     );
+}
+
+/// Sixty lists, one inside the other, the last one holding `word`: a text a load
+/// accepts. `inside` spaces in front put it, after a blank line, inside the item a
+/// text before it left open.
+fn sixty_lists(inside: usize, word: &str) -> String {
+    format!("{}{}{word}", " ".repeat(inside), "- ".repeat(60))
+}
+
+/// Two texts a load accepts can join into one it refuses, since what the first leaves
+/// open holds the second. A row stored that way stops the project from opening: the
+/// merge is refused before anything is written, and both scenes stay as they are.
+#[test]
+fn a_merge_whose_joined_text_a_load_refuses_changes_nothing() {
+    let first_text = sixty_lists(0, "first");
+    let second_text = sixty_lists(120, "second");
+    for text in [&first_text, &second_text] {
+        skrib_format::djot_depth::check(text).expect("each text is one a load accepts");
+    }
+    let joined = common::prose_keep::join_text(&first_text, &second_text);
+    assert!(
+        skrib_format::djot_depth::check(&joined).is_err(),
+        "and their join is not"
+    );
+
+    let mut ctx = Ctx::new();
+    let first = ctx.scene(&first_text);
+    let second = ctx.scene(&second_text);
+    let order = ctx.order();
+    let stack = Some(ctx.stack);
+    let refused = feature::merge_two_scenes(
+        &ctx.db,
+        &ctx.hub,
+        &mut ctx.undo,
+        stack,
+        &MergeTwoScenesDto {
+            work_id: ctx.work_id,
+            target_id: first,
+            source_id: second,
+        },
+    );
+    let refused = refused.expect_err("refused");
+    assert!(
+        refused
+            .downcast_ref::<binder_item_management::TextNotStorable>()
+            .is_some(),
+        "and the error says it is the text: {refused:#}"
+    );
+    assert_eq!(ctx.prose(first), first_text);
+    assert_eq!(ctx.prose(second), second_text);
+    assert_eq!(ctx.order(), order);
+    assert!(!ctx.undo.can_undo(stack), "and nothing to undo");
+}
+
+/// A split stores each text as given, so each has to be one a load accepts: any other
+/// is refused before anything is written.
+#[test]
+fn a_split_given_a_text_a_load_refuses_changes_nothing() {
+    let mut ctx = Ctx::new();
+    let scene = ctx.scene("Before. After.");
+    let order = ctx.order();
+    let stack = Some(ctx.stack);
+    let too_deep = format!("{}After.", "> ".repeat(150));
+    for (before, after, before_synopsis, after_synopsis) in [
+        ("Before.", too_deep.as_str(), "", ""),
+        (too_deep.as_str(), "After.", "", ""),
+        ("Before.", "After.", too_deep.as_str(), ""),
+        ("Before.", "After.", "", too_deep.as_str()),
+    ] {
+        let refused = feature::split_scene(
+            &ctx.db,
+            &ctx.hub,
+            &mut ctx.undo,
+            stack,
+            &SplitSceneDto {
+                source_id: scene,
+                before_text: before.to_string(),
+                after_text: after.to_string(),
+                before_synopsis: before_synopsis.to_string(),
+                after_synopsis: after_synopsis.to_string(),
+                new_title: "Second half".to_string(),
+            },
+        );
+        let refused = refused.expect_err("refused");
+        assert!(
+            refused
+                .downcast_ref::<binder_item_management::TextNotStorable>()
+                .is_some()
+        );
+        assert_eq!(ctx.prose(scene), "Before. After.");
+        assert_eq!(ctx.order(), order);
+    }
+    assert!(!ctx.undo.can_undo(stack));
+}
+
+/// A text typed since a command is joined onto the row the command's redo brings
+/// back. That join is stored by the rule a load reads by, once the application has
+/// given it: never as a text that would stop the project from opening.
+#[test]
+fn a_join_made_by_a_redo_is_stored_as_a_load_accepts() {
+    skrib_format::convert::hold_joins_to_the_load_rule();
+    let brought_back = sixty_lists(0, "pad");
+    let typed_since = sixty_lists(120, "since");
+    let mut ctx = Ctx::new();
+    let first = ctx.scene("First.");
+    let second = ctx.scene("Second.");
+    ctx.first_scratchpad_flush(second, &brought_back);
+    let stack = Some(ctx.stack);
+    feature::merge_two_scenes(
+        &ctx.db,
+        &ctx.hub,
+        &mut ctx.undo,
+        stack,
+        &MergeTwoScenesDto {
+            work_id: ctx.work_id,
+            target_id: first,
+            source_id: second,
+        },
+    )
+    .expect("merge");
+    assert_eq!(
+        ctx.scratchpad(first).as_deref(),
+        Some(brought_back.as_str())
+    );
+    ctx.undo.undo(stack).expect("undo");
+    assert_eq!(ctx.scratchpad(first), None);
+    // Typed into the first scene's own scratchpad while the merge is undone.
+    ctx.first_scratchpad_flush(first, &typed_since);
+    assert!(!common::prose_keep::take_flattened_join(), "no join yet");
+    ctx.undo.redo(stack).expect("redo");
+
+    let stored = ctx.scratchpad(first).expect("one scratchpad");
+    skrib_format::djot_depth::check(&stored).expect("a load accepts what the redo stored");
+    assert!(
+        stored.contains("pad") && stored.contains("since"),
+        "{stored}"
+    );
+    // Part of it is stored as its words alone, and the redo says so, once.
+    assert!(common::prose_keep::take_flattened_join());
+    assert!(!common::prose_keep::take_flattened_join());
 }

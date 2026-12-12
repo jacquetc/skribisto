@@ -2949,6 +2949,7 @@ trash-banner-description = Siz geri yükleyene kadar ana hatta ve dışa aktarma
 trash-banner-restore = Geri yükle…
 stored-plain-banner-title = Bu metnin bir bölümü biçimlendirmesi olmadan kaydediliyor
 stored-plain-banner-description = Bu metindeki bir bölüm, bir projenin olduğu gibi tutamayacağı kadar derin iç içe geçmiş ya da çok uzun. Bütün sözcükleri düz paragraflar olarak kaydediliyor, metnin geri kalanı ise değişmeden kaydediliyor. O bölümü sadeleştirin; yeniden biçimlendirmesiyle kaydedilir.
+stored-not-at-all = Hiçbir şey değiştirilmedi: oradaki bir metin, bir projenin saklayamayacağı kadar derin iç içe geçmiş. Metni sadeleştirip yeniden deneyin.
 trash-tab-tooltip = Çöp kutusunda
 
 settings-styles-sheet-yes = Evet

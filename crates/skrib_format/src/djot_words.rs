@@ -72,7 +72,9 @@ enum Found<'a> {
 ///
 /// A line break inside a paragraph ends an entry, so a paragraph written over three
 /// lines is three entries. A table's rows keep their `|`. Lines that hold no words are
-/// left out: fences, attributes, a table's ruler, a link's definition.
+/// left out: fences, attributes, a table's ruler, a link's definition. A picture is no
+/// word either: the character a document stands for one by is left out, so that it is
+/// never stored as a character of the text.
 pub(crate) fn block_words(block: &str) -> Option<Vec<String>> {
     let mut nesting = Nesting::default();
     let mut found = Vec::new();
@@ -151,7 +153,11 @@ fn shown(found: &[Found<'_>]) -> Option<Vec<String>> {
     let mut out = Vec::with_capacity(found.len());
     for line in found {
         match line {
-            Found::Inline(_) => out.push(read.next()?.strip_prefix(PROBE)?.to_string()),
+            Found::Inline(_) => out.push(
+                read.next()?
+                    .strip_prefix(PROBE)?
+                    .replace(crate::convert::OBJECT_ANCHOR, ""),
+            ),
             Found::Raw(_) => out.push(String::new()),
         }
     }

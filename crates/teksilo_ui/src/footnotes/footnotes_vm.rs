@@ -760,6 +760,24 @@ mod tests {
             .body;
         assert_eq!(stored, "See _Ferrand_, p. 12.\n\nthe deepest words");
         assert_eq!(skrib_format::djot_depth::check(&stored), Ok(()));
+
+        // A body no project can hold is not stored, the note keeps what it held, and
+        // the writer is told at once: nothing was written, so no change of the store
+        // would come to tell them on.
+        use teksilo::widgets::{ToastInstallOptions, ToastRegistry};
+        let _ = crate::shared::storable::take_notice();
+        let toasts = ToastRegistry::new(ToastInstallOptions {
+            archive: None,
+            ..ToastInstallOptions::default()
+        });
+        let _shown = crate::shared::storable::show_refusals_in(toasts.clone(), ids.clone());
+        vm.set_body(note, &format!("{}Lost?\n", "> ".repeat(1200)));
+        let kept = footnote_commands::get_footnote(&app_ctx, &note)
+            .expect("read")
+            .expect("the note")
+            .body;
+        assert_eq!(kept, stored);
+        assert_eq!(toasts.live_count(), 1);
     }
 
     /// A real project's scene holding `Hello world.`, after a paragraph `before`
@@ -839,7 +857,12 @@ mod tests {
             self.doc
                 .flush(self.project.ids.stack_id.get())
                 .expect("the scene is written");
-            self.doc.main.as_ref().expect("a scene has prose").djot()
+            self.doc
+                .main
+                .as_ref()
+                .expect("a scene has prose")
+                .djot()
+                .expect("a text a project can hold")
         }
 
         /// Save the project, and assert the file holds `expected` as the scene's text

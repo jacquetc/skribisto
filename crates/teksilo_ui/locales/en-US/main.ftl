@@ -3377,6 +3377,7 @@ trash-banner-description = It won't appear in the outline or exports until you r
 trash-banner-restore = Restore…
 stored-plain-banner-title = Part of this text is saved without its formatting
 stored-plain-banner-description = A passage here is nested too deeply, or is too long, for a project to hold as it is. All its words are saved, as plain paragraphs, and the rest of the text is saved unchanged. Simplify that passage and it is saved with its formatting again.
+stored-not-at-all = Nothing was changed: a text there is nested too deeply for a project to hold. Simplify it and try again.
 trash-tab-tooltip = In Trash
 
 # Composite tooltip: the full parameter sheet shown on an export-style row.

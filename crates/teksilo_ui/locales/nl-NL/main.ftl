@@ -2994,6 +2994,7 @@ trash-banner-description = Het verschijnt niet in de ordner of in exports totdat
 trash-banner-restore = Terugzetten…
 stored-plain-banner-title = Een deel van deze tekst wordt zonder opmaak opgeslagen
 stored-plain-banner-description = Een passage in deze tekst is te diep genest, of te lang, om ongewijzigd in een project te worden bewaard. Al haar woorden worden opgeslagen, als gewone alinea’s, en de rest van de tekst wordt ongewijzigd opgeslagen. Vereenvoudig die passage en ze wordt weer met haar opmaak opgeslagen.
+stored-not-at-all = Er is niets gewijzigd: een tekst is daar te diep genest om in een project te bewaren. Vereenvoudig de tekst en probeer het opnieuw.
 trash-tab-tooltip = In de prullenbak
 
 settings-styles-sheet-yes = Ja

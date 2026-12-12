@@ -2180,6 +2180,7 @@ trash-banner-description = 복원하기 전에는 구조 보기와 내보내기�
 trash-banner-restore = 복원…
 stored-plain-banner-title = 이 텍스트의 일부가 서식 없이 저장됩니다
 stored-plain-banner-description = 이 텍스트의 한 대목이 너무 깊게 중첩되었거나 너무 길어서 프로젝트가 그대로 보관할 수 없습니다. 그 대목의 낱말은 모두 일반 단락으로 저장되고, 나머지 텍스트는 그대로 저장됩니다. 그 대목을 단순하게 고치면 다시 서식과 함께 저장됩니다.
+stored-not-at-all = 아무것도 변경되지 않았습니다. 그곳의 텍스트는 중첩이 너무 깊어 프로젝트에 저장할 수 없습니다. 단순하게 정리한 뒤 다시 시도하세요.
 trash-tab-tooltip = 휴지통에 있음
 
 settings-styles-sheet-yes = 예

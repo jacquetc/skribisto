@@ -1875,9 +1875,15 @@ impl ProseField {
 
     /// The document now holds what the row holds, so nothing of it is stored any
     /// other way than it is shown.
+    ///
+    /// When the banner was up, the formatting it warned about has just left the
+    /// document as well (a merge, a split or an undo read the row back into it):
+    /// the banner does not go without a word, the writer is told once more
+    /// (`storable::formatting_lost`).
     fn settle_stored_plain(&self) {
         if self.stored_plain.get() {
             self.stored_plain.set(false);
+            crate::shared::storable::formatting_lost();
         }
     }
 
@@ -1961,9 +1967,12 @@ impl ProseField {
     ///
     /// As [`flush`](Self::flush) would store it, since the split writes it to the row:
     /// the document's own Djot can hold a passage a load refuses.
-    pub(crate) fn djot(&self) -> String {
+    ///
+    /// `None` for the one text that rule cannot store. The caller then stores
+    /// nothing: written as it is, the text would stop the project from opening.
+    pub(crate) fn djot(&self) -> Option<String> {
         let djot = self.doc.to_djot().unwrap_or_default();
-        crate::shared::storable::body("prose", &djot).unwrap_or(djot)
+        crate::shared::storable::body("prose", &djot)
     }
 }
 

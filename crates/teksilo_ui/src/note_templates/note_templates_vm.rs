@@ -624,6 +624,83 @@ mod tests {
         assert_eq!(skrib_format::djot_depth::check(&stored), Ok(()));
     }
 
+    /// Every write of a template's body goes through the same rule, whoever asks: a
+    /// body changed afterwards, and one created through the list itself. A body no
+    /// project can hold is refused, and the template keeps what it held.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_template_body_changed_afterwards_is_stored_as_a_load_accepts() {
+        use frontend::commands::{note_template_commands, work_commands, work_management_commands};
+        use frontend::work_management::LoadWorkDto;
+
+        let app_ctx = std::rc::Rc::new(frontend::AppContext::new());
+        let ids = crate::app_ids::AppIds::new();
+        work_management_commands::load_work(
+            &app_ctx,
+            &LoadWorkDto {
+                media_root: crate::media_paths::media_root_string(),
+                file_name: format!(
+                    "{}/../../resources/test/skribisto_test_project.skrib",
+                    env!("CARGO_MANIFEST_DIR")
+                ),
+            },
+        )
+        .expect("load fixture");
+        let work_id = work_commands::get_all_work(&app_ctx)
+            .expect("work")
+            .first()
+            .expect("one work")
+            .id;
+        ids.seed(&app_ctx, work_id);
+        ids.open_stack(&app_ctx);
+        let list = crate::models::WorkNoteTemplatesListModel::new(app_ctx.clone(), ids.clone());
+        let body_of = |id: u64| {
+            note_template_commands::get_note_template(&app_ctx, &id)
+                .expect("read")
+                .expect("the template")
+                .body
+        };
+        let id = list
+            .create("Sheet", "# Sheet", false, Some(work_id), None)
+            .expect("created");
+
+        let deep = format!(
+            "# Sheet\n\n- Goal:\n\n{}the deepest words",
+            "> ".repeat(skrib_format::MAX_DJOT_DEPTH + 4)
+        );
+        list.update(id, "Sheet", &deep, false, None);
+        assert_eq!(body_of(id), "# Sheet\n\n- Goal:\n\nthe deepest words");
+        assert_eq!(skrib_format::djot_depth::check(&body_of(id)), Ok(()));
+
+        let past_any_rule = format!("{}Lost?\n", "> ".repeat(1200));
+        let _ = crate::shared::storable::take_notice();
+        list.update(id, "Renamed", &past_any_rule, true, None);
+        let kept = note_template_commands::get_note_template(&app_ctx, &id)
+            .expect("read")
+            .expect("the template");
+        assert_eq!(
+            (kept.name.as_str(), kept.body.as_str(), kept.starred),
+            ("Sheet", "# Sheet\n\n- Goal:\n\nthe deepest words", false),
+            "nothing of a refused write is stored"
+        );
+        assert_eq!(
+            crate::shared::storable::take_notice(),
+            Some(crate::shared::storable::Notice::NotStored)
+        );
+        assert_eq!(
+            list.create("Other", &past_any_rule, false, Some(work_id), None),
+            None
+        );
+
+        // A change that leaves the body alone writes it back as it is held.
+        list.update(id, "Renamed", &body_of(id), true, None);
+        let renamed = note_template_commands::get_note_template(&app_ctx, &id)
+            .expect("read")
+            .expect("the template");
+        assert_eq!((renamed.name.as_str(), renamed.starred), ("Renamed", true));
+        assert_eq!(renamed.body, "# Sheet\n\n- Goal:\n\nthe deepest words");
+    }
+
     /// `.djot` input is stored verbatim — no conversion, no normalisation.
     #[test]
     fn a_djot_file_is_read_verbatim() {
