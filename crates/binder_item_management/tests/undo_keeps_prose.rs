@@ -773,3 +773,188 @@ fn a_join_made_by_a_redo_is_stored_as_a_load_accepts() {
     assert!(common::prose_keep::take_flattened_join());
     assert!(!common::prose_keep::take_flattened_join());
 }
+
+/// What is typed beside the prose is stored the way the prose is, on no stack: the
+/// body of a comment, of a reply and of a footnote, and the place a comment has
+/// followed its words to. A merge's undo restores every row of the Work, those
+/// included, and used to put them back as they were when the merge ran. What the merge
+/// left alone and was written since stays as it is, through the undo and the redo; a
+/// place in a text the merge rewrote goes back with that text.
+#[test]
+fn what_is_typed_in_comments_and_footnotes_after_a_merge_survives_its_undo_and_redo() {
+    use direct_access::comment::comment_controller;
+    use direct_access::comment::dtos::{CreateCommentDto, UpdateCommentDto};
+    use direct_access::comment_reply::comment_reply_controller;
+    use direct_access::comment_reply::dtos::{CreateCommentReplyDto, UpdateCommentReplyDto};
+    use direct_access::footnote::dtos::{CreateFootnoteDto, UpdateFootnoteDto};
+    use direct_access::footnote::footnote_controller;
+
+    let mut ctx = Ctx::new();
+    let first = ctx.scene("First.");
+    let second = ctx.scene("Second.");
+    let aside = ctx.scene("A scene the merge leaves alone.");
+    let stack = Some(ctx.stack);
+    let work_id = ctx.work_id;
+    let comment_on = |ctx: &mut Ctx, item: EntityId| {
+        let text = ctx.prose_row(item).expect("a row").id;
+        comment_controller::create(
+            &ctx.db,
+            &ctx.hub,
+            &mut ctx.undo,
+            None,
+            &CreateCommentDto {
+                content: Some(text),
+                body: "as made".into(),
+                range_start: 0,
+                range_length: 1,
+                quote_exact: "x".into(),
+                ..Default::default()
+            },
+            work_id,
+            -1,
+        )
+        .expect("comment")
+        .id
+    };
+    let in_merged = comment_on(&mut ctx, first);
+    let elsewhere = comment_on(&mut ctx, aside);
+    let reply = comment_reply_controller::create(
+        &ctx.db,
+        &ctx.hub,
+        &mut ctx.undo,
+        None,
+        &CreateCommentReplyDto {
+            body: "as made".into(),
+            ..Default::default()
+        },
+        in_merged,
+        -1,
+    )
+    .expect("reply")
+    .id;
+    let first_text = ctx.prose_row(first).map(|row| row.id);
+    let footnote = footnote_controller::create(
+        &ctx.db,
+        &ctx.hub,
+        &mut ctx.undo,
+        None,
+        &CreateFootnoteDto {
+            content: first_text,
+            body: "as made".into(),
+            ..Default::default()
+        },
+        work_id,
+        -1,
+    )
+    .expect("footnote")
+    .id;
+
+    feature::merge_two_scenes(
+        &ctx.db,
+        &ctx.hub,
+        &mut ctx.undo,
+        stack,
+        &MergeTwoScenesDto {
+            work_id,
+            target_id: first,
+            source_id: second,
+        },
+    )
+    .expect("merge");
+
+    // Typed, and followed, as an editor and a comment card store them: on no stack.
+    let type_all = |ctx: &mut Ctx, body: &str, start: u64| {
+        for id in [in_merged, elsewhere] {
+            let row = comment_controller::get(&ctx.db, &id)
+                .expect("read")
+                .expect("comment");
+            let mut dto: UpdateCommentDto = row.into();
+            dto.body = body.into();
+            dto.range_start = start;
+            dto.quote_exact = format!("quote at {start}");
+            comment_controller::update(
+                &ctx.db,
+                &ctx.hub,
+                &mut ctx.undo,
+                Some(UNTRACKED_STACK_ID),
+                &dto,
+            )
+            .expect("comment body");
+        }
+        let row = comment_reply_controller::get(&ctx.db, &reply)
+            .expect("read")
+            .expect("reply");
+        let mut dto: UpdateCommentReplyDto = row.into();
+        dto.body = body.into();
+        comment_reply_controller::update(
+            &ctx.db,
+            &ctx.hub,
+            &mut ctx.undo,
+            Some(UNTRACKED_STACK_ID),
+            &dto,
+        )
+        .expect("reply body");
+        let row = footnote_controller::get(&ctx.db, &footnote)
+            .expect("read")
+            .expect("footnote");
+        let mut dto: UpdateFootnoteDto = row.into();
+        dto.body = body.into();
+        footnote_controller::update(
+            &ctx.db,
+            &ctx.hub,
+            &mut ctx.undo,
+            Some(UNTRACKED_STACK_ID),
+            &dto,
+        )
+        .expect("footnote body");
+    };
+    let held = |ctx: &Ctx| {
+        let comment = |id: EntityId| {
+            let row = comment_controller::get(&ctx.db, &id)
+                .expect("read")
+                .expect("comment");
+            (row.body, row.range_start, row.quote_exact)
+        };
+        (
+            comment(in_merged),
+            comment(elsewhere),
+            comment_reply_controller::get(&ctx.db, &reply)
+                .expect("read")
+                .expect("reply")
+                .body,
+            footnote_controller::get(&ctx.db, &footnote)
+                .expect("read")
+                .expect("footnote")
+                .body,
+        )
+    };
+
+    type_all(&mut ctx, "typed since", 4);
+    ctx.undo.undo(stack).expect("undo");
+    assert_eq!(ctx.prose(first), "First.", "the merge itself is undone");
+    let typed = |body: &str| body.to_string();
+    assert_eq!(
+        held(&ctx),
+        (
+            // Its text went back to what it was: so did its place in it.
+            (typed("typed since"), 0, typed("x")),
+            // Its text was left alone: it is where it followed its words to.
+            (typed("typed since"), 4, typed("quote at 4")),
+            typed("typed since"),
+            typed("typed since"),
+        )
+    );
+
+    type_all(&mut ctx, "typed after the undo", 6);
+    ctx.undo.redo(stack).expect("redo");
+    assert_eq!(ctx.prose(first), "First.\n\nSecond.");
+    assert_eq!(
+        held(&ctx),
+        (
+            (typed("typed after the undo"), 0, typed("x")),
+            (typed("typed after the undo"), 6, typed("quote at 6")),
+            typed("typed after the undo"),
+            typed("typed after the undo"),
+        )
+    );
+}

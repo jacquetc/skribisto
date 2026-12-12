@@ -889,6 +889,85 @@ fn a_rename_under_a_reindent_is_undone_and_redone_to_one_title_row() {
 // ── a call that changes nothing ──────────────────────────────────────────────────
 
 /// An id named twice is one row to move, by one level.
+/// A reindent restores a snapshot of the binder, and a rename made since, on another
+/// undo stack, is not in it. Undoing and redoing the reindent leaves the name as the
+/// rename wrote it, in both of its homes: the item's title and its title row.
+#[test]
+fn a_name_given_since_a_reindent_outlives_its_undo_and_redo_in_both_homes() {
+    // With a title row already, with none (the rename makes it), and with one that
+    // was switched off (the rename shows it again).
+    for had_a_title_row in ["shown", "none", "switched off"] {
+        let mut ctx = Ctx::new(ChapterMode::Folder);
+        let _above = ctx.row(BinderItemRole::Folder, BinderItemSubRole::Part, 0);
+        let chapter = ctx.row(BinderItemRole::Folder, BinderItemSubRole::ChapterScene, 0);
+        match had_a_title_row {
+            "shown" => ctx.rename(chapter, "Old").expect("first name"),
+            "switched off" => {
+                content_controller::create(
+                    &ctx.db,
+                    &ctx.hub,
+                    &mut ctx.undo,
+                    None,
+                    &CreateContentDto {
+                        role: ContentRole::ChapterTitle,
+                        activated: false,
+                        data: "Old".into(),
+                        uid: common::uid::new_uid(),
+                        ..Default::default()
+                    },
+                    chapter,
+                    -1,
+                )
+                .expect("title row");
+            }
+            _ => {}
+        }
+        let named = |ctx: &Ctx| {
+            let rows: Vec<(String, bool)> = ctx
+                .rows_of(chapter)
+                .into_iter()
+                .filter(|row| row.role == ContentRole::ChapterTitle)
+                .map(|row| (row.data, row.activated))
+                .collect();
+            (ctx.item(chapter).title, rows)
+        };
+        let old = named(&ctx);
+        let new = ("New".to_string(), vec![("New".to_string(), true)]);
+
+        // The reindent is recorded on a stack of its own, the rename on the usual one.
+        let aside = ctx.undo.create_new_stack();
+        feature::reindent(
+            &ctx.db,
+            &ctx.hub,
+            &mut ctx.undo,
+            Some(aside),
+            &ReindentDto {
+                item_ids: vec![chapter],
+                delta: 1,
+            },
+        )
+        .expect("indent");
+        assert_eq!(ctx.item(chapter).indent, 1);
+        ctx.rename(chapter, "New").expect("rename");
+        assert_eq!(named(&ctx), new);
+
+        ctx.undo.undo(Some(aside)).expect("undo the indent");
+        assert_eq!(ctx.item(chapter).indent, 0);
+        assert_eq!(named(&ctx), new, "had a title row: {had_a_title_row}");
+        ctx.undo.redo(Some(aside)).expect("redo the indent");
+        assert_eq!(ctx.item(chapter).indent, 1);
+        assert_eq!(named(&ctx), new, "had a title row: {had_a_title_row}");
+
+        // The rename's own undo still takes the name back, and its redo gives it again.
+        ctx.undo();
+        assert_eq!(named(&ctx), old, "had a title row: {had_a_title_row}");
+        ctx.redo();
+        assert_eq!(named(&ctx), new, "had a title row: {had_a_title_row}");
+        ctx.undo.undo(Some(aside)).expect("undo the indent");
+        assert_eq!(named(&ctx), new, "had a title row: {had_a_title_row}");
+    }
+}
+
 #[test]
 fn an_item_named_twice_is_reindented_once() {
     let mut ctx = Ctx::new(ChapterMode::Folder);

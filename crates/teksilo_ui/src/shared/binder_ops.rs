@@ -941,16 +941,109 @@ fn carry_comments(
     blocks: i64,
 ) -> anyhow::Result<()> {
     for id in comments {
-        let Some(mut comment) = comment_commands::get_comment(app_ctx, id)? else {
+        let Some(comment) = comment_commands::get_comment(app_ctx, id)? else {
             continue;
         };
-        comment.content = Some(content);
-        comment.range_start = comment.range_start.saturating_add_signed(chars);
-        comment.block_ordinal_hint = comment.block_ordinal_hint.saturating_add_signed(blocks);
-        comment.updated_at = chrono::Utc::now();
-        comment_commands::update_comment_with_relationships(app_ctx, stack, &comment)?;
+        let mut step = Carried {
+            db: app_ctx.db_context.clone(),
+            hub: app_ctx.event_hub.clone(),
+            comment_id: *id,
+            from: comment.content,
+            to: content,
+            chars,
+            blocks,
+            moved: (0, 0),
+        };
+        step.write(true)?;
+        let mut undo = common::long_operation::lock_or_recover(&app_ctx.undo_redo_manager);
+        undo.set_event_hub(&app_ctx.event_hub);
+        undo.add_command_to_stack(Box::new(step), stack)?;
     }
     Ok(())
+}
+
+/// A comment carried to another text, as a step of the undo stack: the text it is on
+/// and how far its place moved, and nothing else of the row.
+///
+/// A comment's body is stored as it is typed, on no stack, and its place follows the
+/// writer's typing the same way. A step that put the whole row back as it was would
+/// take with it every word typed in the comment since, so the place is moved in the
+/// row as it is when the step is undone or redone.
+struct Carried {
+    db: frontend::common::database::db_context::DbContext,
+    hub: std::sync::Arc<frontend::common::event::EventHub>,
+    comment_id: u64,
+    /// The text the comment was on, and the one it is carried to.
+    from: Option<u64>,
+    to: u64,
+    /// How far its place moves, in positions and in paragraphs, on the way there.
+    chars: i64,
+    blocks: i64,
+    /// How far it did move the last time it was carried there: a place cannot go
+    /// before the start of a text, and is taken back by as much as it went.
+    moved: (u64, u64),
+}
+
+impl Carried {
+    /// Carry the comment as it now is: there (`forward`), or back.
+    fn write(&mut self, forward: bool) -> anyhow::Result<()> {
+        use frontend::direct_access::comment::comment_controller;
+        // Gone since: there is nothing to move.
+        let Some(mut row) = comment_controller::get(&self.db, &self.comment_id)? else {
+            return Ok(());
+        };
+        let (start, hint) = (row.range_start, row.block_ordinal_hint);
+        if forward {
+            row.content = Some(self.to);
+            row.range_start = start.saturating_add_signed(self.chars);
+            row.block_ordinal_hint = hint.saturating_add_signed(self.blocks);
+            self.moved = (
+                row.range_start.abs_diff(start),
+                row.block_ordinal_hint.abs_diff(hint),
+            );
+        } else {
+            // The other way, by as much.
+            let back = |at: u64, by: u64, was_added: bool| {
+                if was_added {
+                    at.saturating_sub(by)
+                } else {
+                    at.saturating_add(by)
+                }
+            };
+            row.content = self.from;
+            row.range_start = back(start, self.moved.0, self.chars >= 0);
+            row.block_ordinal_hint = back(hint, self.moved.1, self.blocks >= 0);
+        }
+        row.updated_at = chrono::Utc::now();
+        // This write is the step itself: it is recorded nowhere else.
+        let mut none = frontend::common::undo_redo::UndoRedoManager::new();
+        comment_controller::update_with_relationships(
+            &self.db,
+            &self.hub,
+            &mut none,
+            Some(frontend::common::undo_redo::UNTRACKED_STACK_ID),
+            &row,
+        )?;
+        Ok(())
+    }
+}
+
+impl frontend::common::undo_redo::UndoRedoCommand for Carried {
+    fn undo(&mut self) -> anyhow::Result<()> {
+        self.write(false)
+    }
+
+    fn redo(&mut self) -> anyhow::Result<()> {
+        self.write(true)
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn label(&self) -> Option<UndoLabel> {
+        Some(UndoLabel::new("comment", "update"))
+    }
 }
 
 /// The cursor position at the end of `doc`'s main text. `character_count()` is not that
@@ -1780,6 +1873,127 @@ mod tests {
             .data;
         assert_eq!(words_at(&merged, on_lamp).as_deref(), Some("lamp"));
         assert_eq!(words_at(&merged, on_house).as_deref(), Some("house"));
+    }
+
+    /// A comment's body is stored as it is typed, on no stack. Taking a split or a
+    /// merge back, and making it again, moves the comments it carried and leaves what
+    /// was typed in them since: the carry is recorded as the place alone, written into
+    /// the row as it then is. It was recorded as the whole row, so an undo put back
+    /// the body the comment had when it was carried, and a redo the one it had when
+    /// the carry was undone.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_body_typed_after_a_split_or_a_merge_outlives_its_undo_and_redo() {
+        use frontend::binder_item_management::{MergeTwoScenesDto, SplitSceneDto};
+        use frontend::common::undo_redo::UNTRACKED_STACK_ID;
+        use teksilo::widgets::rich_text::RichTextEditor;
+
+        let project = crate::test_support::RealProject::empty_novel();
+        let ctx = project.app_ctx.clone();
+        let ids = project.ids.clone();
+        let stack = ids.stack_id.get();
+        let docs = crate::models::OpenDocsStore::new(ctx.clone());
+        docs.set_comments(crate::comments::CommentsViewModel::new(
+            crate::models::CommentsListModel::new(ctx.clone(), ids.clone()),
+            ctx.clone(),
+            ids.stack_id.clone(),
+        ));
+        let (scene, _) = project.scenes()[0];
+        let open = docs.open(scene).expect("the scene opens");
+        let prose = open.main.as_ref().expect("a scene has prose");
+        let handle = RichTextEditor::editor(prose.doc.clone()).handle();
+        handle.insert_text("The house was quiet.");
+        handle.insert_block();
+        handle.insert_text("Then the lamp went out.");
+        open.flush(stack).expect("the scene is written");
+        let old_text = row_of(&ctx, scene, &ContentRole::SceneText).expect("its text");
+        let text = prose.doc.to_addressable_text().expect("addressable text");
+        let at = |word: &str| {
+            let byte = text.find(word).expect("the word is in the scene");
+            text[..byte].chars().count()
+        };
+        let binding = open
+            .comment_binding_main()
+            .expect("comments reach the scene");
+        let on_lamp = binding
+            .add_range(at("lamp"), at("lamp") + 4)
+            .expect("a comment on the second paragraph");
+        let comment = |id| {
+            comment_commands::get_comment(&ctx, &id)
+                .expect("reading a comment")
+                .expect("the comment exists")
+        };
+        // As the comment card stores a body: as it is typed, on no stack.
+        let type_body = |body: &str| {
+            let mut row = comment(on_lamp);
+            row.body = body.to_string();
+            comment_commands::update_comment(&ctx, Some(UNTRACKED_STACK_ID), &row.into())
+                .expect("the body is stored");
+        };
+        let place = |id| {
+            let row = comment(id);
+            (row.content, row.range_start, row.block_ordinal_hint)
+        };
+        type_body("secret");
+        let home = place(on_lamp);
+
+        let split = super::split_djot(&prose.doc, at("Then")).expect("split");
+        split_scene_carrying_comments(
+            &ctx,
+            &ids,
+            stack,
+            &SplitSceneDto {
+                source_id: scene,
+                before_text: split.before.clone(),
+                after_text: split.after.clone(),
+                before_synopsis: String::new(),
+                after_synopsis: String::new(),
+                new_title: "Second".to_string(),
+            },
+            ContentRole::SceneText,
+            &[on_lamp],
+            &split,
+        )
+        .expect("the split");
+        let (second, _) = project.scenes()[1];
+        let away = place(on_lamp);
+        assert_ne!(away, home);
+
+        type_body("secret, more");
+        undo_redo_commands::undo(&ctx, stack).expect("undo");
+        assert_eq!(place(on_lamp), home, "the comment is taken back");
+        assert_eq!(
+            comment(on_lamp).body,
+            "secret, more",
+            "with what was typed since"
+        );
+
+        type_body("secret, more, still");
+        undo_redo_commands::redo(&ctx, stack).expect("redo");
+        assert_eq!(place(on_lamp), away);
+        assert_eq!(comment(on_lamp).body, "secret, more, still");
+
+        // The same through a merge.
+        merge_scenes_carrying_comments(
+            &ctx,
+            stack,
+            &MergeTwoScenesDto {
+                work_id: project.work_id,
+                target_id: scene,
+                source_id: second,
+            },
+        )
+        .expect("the merge");
+        let merged = place(on_lamp);
+        assert_eq!(merged.0, Some(old_text));
+        type_body("merged");
+        undo_redo_commands::undo(&ctx, stack).expect("undo");
+        assert_eq!(place(on_lamp), away);
+        assert_eq!(comment(on_lamp).body, "merged");
+        type_body("merged, more");
+        undo_redo_commands::redo(&ctx, stack).expect("redo");
+        assert_eq!(place(on_lamp), merged);
+        assert_eq!(comment(on_lamp).body, "merged, more");
     }
 
     /// "Add new chapter" at the end of a Full Book makes a chapter, after the last one,

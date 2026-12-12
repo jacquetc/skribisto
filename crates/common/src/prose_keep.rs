@@ -42,6 +42,29 @@
 //! command wrote is that command's rewrite, and goes back to the snapshot like any
 //! other.
 //!
+//! # What is typed beside the prose
+//!
+//! A comment's body, a reply's and a footnote's are stored as they are typed, on no
+//! stack, and so is the place a comment has followed its words to (its range and its
+//! quote, stored when its text is flushed). A restore whose scope holds those rows
+//! reverts them with the rest. The same rule keeps them: what the command left as it
+//! was (the same in both snapshots) and has been written since stays as it is now.
+//! What the command changed goes back to the snapshot.
+//!
+//! # An item's name
+//!
+//! A title is one name with two homes: the item's `title`, which the outline shows,
+//! and its title row, which the manuscript compiles (a subtitle likewise). Whoever
+//! names an item writes both in one step, and that step is not always under the
+//! command being undone: it may be recorded on another undo stack, which is undone on
+//! its own. The title row was kept by the rule above while the restore put the item's
+//! `title` back, and the two then said different names.
+//!
+//! Neither home is the source: the last write is, and both homes follow it. A name the
+//! command left alone in both homes (the same in both snapshots) and that was given
+//! since stays as it is now in both, with whether its row is shown. A name the command
+//! wrote in either home goes back to the snapshot in both.
+//!
 //! Use it around the restore, inside the same write transaction:
 //!
 //! ```text
@@ -55,7 +78,7 @@
 
 use crate::database::hashmap_store::{HashMapStoreSnapshot, read_or_recover, write_or_recover};
 use crate::database::transactions::Transaction;
-use crate::entities::Content;
+use crate::entities::{BinderItem, Comment, CommentReply, Content, ContentRole, Footnote};
 use crate::event::{DirectAccessEntity, EntityEvent, Event, EventBuffer, Origin};
 use crate::snapshot::EntityTreeSnapshot;
 use crate::types::EntityId;
@@ -70,18 +93,106 @@ pub struct KeptProse {
     /// Rows created since the command, each with the item that owned it: in neither
     /// snapshot, so the restore may remove them.
     created: Vec<(EntityId, Content)>,
+    /// Comments as they now are, each with what of it was written since the command:
+    /// its body, the place it has followed its words to, or both.
+    comments: Vec<(Comment, bool, bool)>,
+    /// Replies and footnotes whose body was typed since the command, as they now are.
+    replies: Vec<CommentReply>,
+    footnotes: Vec<Footnote>,
+    /// Items named since the command, as they now are, each with which of its names
+    /// was given since: its title, its subtitle, or both.
+    names: Vec<(BinderItem, bool, bool)>,
+    /// The name rows among `rows` whose activation is kept with their text: a name
+    /// given is a name shown.
+    shown: Vec<EntityId>,
+}
+
+/// Which of an item's two names a row holds, when it holds one.
+#[derive(Clone, Copy, PartialEq)]
+enum Name {
+    Title,
+    SubTitle,
+}
+
+fn name_of(role: &ContentRole) -> Option<Name> {
+    match role {
+        ContentRole::BookTitle | ContentRole::PartTitle | ContentRole::ChapterTitle => {
+            Some(Name::Title)
+        }
+        ContentRole::BookSubtitle => Some(Name::SubTitle),
+        _ => None,
+    }
+}
+
+/// What a snapshot says of one of an item's names, in both of its homes: the item's
+/// field, and its row's text and activation when it has such a row. `None` when the
+/// snapshot does not hold the item.
+fn name_in(
+    snap: &HashMapStoreSnapshot,
+    item: &EntityId,
+    name: Name,
+) -> Option<(String, Option<(String, bool)>)> {
+    let held = snap.binder_items.get(item)?;
+    let field = match name {
+        Name::Title => held.title.clone(),
+        Name::SubTitle => held.sub_title.clone(),
+    };
+    let row = snap
+        .jn_content_from_binder_item_contents
+        .get(item)
+        .into_iter()
+        .flatten()
+        .filter_map(|id| snap.contents.get(id))
+        .find(|row| name_of(&row.role) == Some(name))
+        .map(|row| (row.data.clone(), row.activated));
+    Some((field, row))
+}
+
+/// Whether the command left this name of the item alone, in both of its homes: the
+/// two snapshots hold the item and say the same of it.
+fn name_left_alone(
+    target: &HashMapStoreSnapshot,
+    other: &HashMapStoreSnapshot,
+    item: &EntityId,
+    name: Name,
+) -> bool {
+    match (name_in(target, item, name), name_in(other, item, name)) {
+        (Some(t), Some(o)) => t == o,
+        _ => false,
+    }
 }
 
 impl KeptProse {
     /// How many rows will be put back.
     pub fn len(&self) -> usize {
-        self.rows.len() + self.created.len()
+        self.rows.len()
+            + self.created.len()
+            + self.comments.len()
+            + self.replies.len()
+            + self.footnotes.len()
+            + self.names.len()
     }
 
     /// Whether nothing was written since the command, so the restore loses nothing.
     pub fn is_empty(&self) -> bool {
-        self.rows.is_empty() && self.created.is_empty()
+        self.len() == 0
     }
+}
+
+/// Where a comment is and what it quotes: what a flush stores as the comment follows
+/// its words.
+fn place_of(comment: &Comment) -> impl PartialEq + '_ {
+    (
+        comment.range_start,
+        comment.range_length,
+        &comment.quote_prefix,
+        &comment.quote_exact,
+        comment.quote_exact_truncated,
+        &comment.quote_suffix,
+        comment.block_ordinal_hint,
+        comment.orphaned,
+        &comment.orphan_reason,
+    )
 }
 
 fn open(transaction: Option<&Transaction>) -> Result<&Transaction> {
@@ -115,17 +226,33 @@ pub fn keep(
     other: &EntityTreeSnapshot,
 ) -> Result<KeptProse> {
     let store = open(transaction)?.get_store();
-    let target = &snapshot_store(target)?.contents;
-    let other = &snapshot_store(other)?.contents;
+    let (target_store, other_store) = (snapshot_store(target)?, snapshot_store(other)?);
+    let target = &target_store.contents;
+    let other = &other_store.contents;
     let live = read_or_recover(&store.contents);
     let owners = read_or_recover(&store.jn_content_from_binder_item_contents);
     let mut rows = Vec::new();
     let mut created = Vec::new();
+    let mut shown = Vec::new();
     for (id, row) in live.iter() {
+        // A name row follows its item's name: where the command wrote that name, in
+        // either home, the row goes back to the snapshot with the item's field.
+        let name = name_of(&row.role);
+        if let Some(name) = name
+            && let Some(owner) = owners.sources_of(id).first()
+            && target_store.binder_items.contains_key(owner)
+            && other_store.binder_items.contains_key(owner)
+            && !name_left_alone(target_store, other_store, owner, name)
+        {
+            continue;
+        }
         match (target.get(id), other.get(id)) {
             (Some(t), Some(o)) => {
                 if t.data == o.data && row.data != t.data {
                     rows.push(row.clone());
+                    if name.is_some() && t.activated == o.activated {
+                        shown.push(*id);
+                    }
                 }
             }
             (None, None) => {
@@ -151,7 +278,79 @@ pub fn keep(
             }
         }
     }
-    Ok(KeptProse { rows, created })
+    // What is typed beside the prose, in the rows both snapshots hold.
+    let mut comments = Vec::new();
+    // The text a comment is on is a link of the comment, kept beside the row.
+    let texts = read_or_recover(&store.jn_content_from_comment_content);
+    let text_of = |links: &crate::database::hashmap_store::HashMapJunction, id: &EntityId| {
+        links.get(id).and_then(|texts| texts.first().copied())
+    };
+    for (id, row) in read_or_recover(&store.comments).iter() {
+        if let (Some(t), Some(o)) = (target_store.comments.get(id), other_store.comments.get(id)) {
+            let body = t.body == o.body && row.body != t.body;
+            // A place is one in a text: where the command rewrote that text, the place
+            // goes back with it.
+            let on = text_of(&texts, id);
+            let text_left_alone = on.is_some_and(|text| {
+                matches!(
+                    (target.get(&text), other.get(&text)),
+                    (Some(t), Some(o)) if t.data == o.data
+                )
+            });
+            let place = text_left_alone
+                && text_of(&target_store.jn_content_from_comment_content, id) == on
+                && text_of(&other_store.jn_content_from_comment_content, id) == on
+                && place_of(t) == place_of(o)
+                && place_of(row) != place_of(t);
+            if body || place {
+                comments.push((row.clone(), body, place));
+            }
+        }
+    }
+    let mut replies = Vec::new();
+    for (id, row) in read_or_recover(&store.comment_replies).iter() {
+        if let (Some(t), Some(o)) = (
+            target_store.comment_replies.get(id),
+            other_store.comment_replies.get(id),
+        ) && t.body == o.body
+            && row.body != t.body
+        {
+            replies.push(row.clone());
+        }
+    }
+    let mut footnotes = Vec::new();
+    for (id, row) in read_or_recover(&store.footnotes).iter() {
+        if let (Some(t), Some(o)) = (
+            target_store.footnotes.get(id),
+            other_store.footnotes.get(id),
+        ) && t.body == o.body
+            && row.body != t.body
+        {
+            footnotes.push(row.clone());
+        }
+    }
+    // The names given since, in the items both snapshots hold.
+    let mut names = Vec::new();
+    for (id, item) in read_or_recover(&store.binder_items).iter() {
+        if let Some(t) = target_store.binder_items.get(id) {
+            let title = item.title != t.title
+                && name_left_alone(target_store, other_store, id, Name::Title);
+            let sub_title = item.sub_title != t.sub_title
+                && name_left_alone(target_store, other_store, id, Name::SubTitle);
+            if title || sub_title {
+                names.push((item.clone(), title, sub_title));
+            }
+        }
+    }
+    Ok(KeptProse {
+        rows,
+        created,
+        comments,
+        replies,
+        footnotes,
+        names,
+        shown,
+    })
 }
 
 /// Write the kept prose back over what the restore put there, and say so.
@@ -171,6 +370,8 @@ pub fn put_back(
     if kept.is_empty() {
         return Ok(());
     }
+    put_back_beside(store, events, kept.comments, kept.replies, kept.footnotes);
+    put_back_names(store, events, kept.names);
     put_back_created(store, events, kept.created);
     if kept.rows.is_empty() {
         return Ok(());
@@ -179,11 +380,15 @@ pub fn put_back(
     {
         let mut live = write_or_recover(&store.contents);
         for row in kept.rows {
+            let shown = kept.shown.contains(&row.id).then_some(row.activated);
             if let Some(restored) = live.get(&row.id)
-                && restored.data != row.data
+                && (restored.data != row.data || shown.is_some_and(|s| s != restored.activated))
             {
                 let mut back = restored.clone();
                 back.data = row.data;
+                if let Some(shown) = shown {
+                    back.activated = shown;
+                }
                 back.updated_at = row.updated_at;
                 written.push(back.id);
                 live.insert(back.id, back);
@@ -198,6 +403,133 @@ pub fn put_back(
         });
     }
     Ok(())
+}
+
+/// Put back what was typed beside the prose since the command: into the rows the
+/// restore left, the bodies and the places kept, and nothing else of them. A row the
+/// restore removed stays removed.
+fn put_back_beside(
+    store: &crate::database::hashmap_store::HashMapStore,
+    events: &RefCell<EventBuffer>,
+    comments: Vec<(Comment, bool, bool)>,
+    replies: Vec<CommentReply>,
+    footnotes: Vec<Footnote>,
+) {
+    let mut written: Vec<(DirectAccessEntity, Vec<EntityId>)> = Vec::new();
+    {
+        let mut live = write_or_recover(&store.comments);
+        let mut ids = Vec::new();
+        for (now, body, place) in comments {
+            let Some(restored) = live.get(&now.id) else {
+                continue;
+            };
+            let mut back = restored.clone();
+            if body {
+                back.body = now.body;
+            }
+            if place {
+                back.range_start = now.range_start;
+                back.range_length = now.range_length;
+                back.quote_prefix = now.quote_prefix;
+                back.quote_exact = now.quote_exact;
+                back.quote_exact_truncated = now.quote_exact_truncated;
+                back.quote_suffix = now.quote_suffix;
+                back.block_ordinal_hint = now.block_ordinal_hint;
+                back.orphaned = now.orphaned;
+                back.orphan_reason = now.orphan_reason;
+            }
+            if back != *restored {
+                back.updated_at = now.updated_at;
+                ids.push(back.id);
+                live.insert(back.id, back);
+            }
+        }
+        if !ids.is_empty() {
+            written.push((DirectAccessEntity::Comment(EntityEvent::Updated), ids));
+        }
+    }
+    {
+        let mut live = write_or_recover(&store.comment_replies);
+        let mut ids = Vec::new();
+        for now in replies {
+            if let Some(restored) = live.get(&now.id)
+                && restored.body != now.body
+            {
+                let mut back = restored.clone();
+                back.body = now.body;
+                back.updated_at = now.updated_at;
+                ids.push(back.id);
+                live.insert(back.id, back);
+            }
+        }
+        if !ids.is_empty() {
+            written.push((DirectAccessEntity::CommentReply(EntityEvent::Updated), ids));
+        }
+    }
+    {
+        let mut live = write_or_recover(&store.footnotes);
+        let mut ids = Vec::new();
+        for now in footnotes {
+            if let Some(restored) = live.get(&now.id)
+                && restored.body != now.body
+            {
+                let mut back = restored.clone();
+                back.body = now.body;
+                back.updated_at = now.updated_at;
+                ids.push(back.id);
+                live.insert(back.id, back);
+            }
+        }
+        if !ids.is_empty() {
+            written.push((DirectAccessEntity::Footnote(EntityEvent::Updated), ids));
+        }
+    }
+    let mut buffer = events.borrow_mut();
+    for (entity, ids) in written {
+        buffer.push(Event {
+            origin: Origin::DirectAccess(entity),
+            ids,
+            data: None,
+        });
+    }
+}
+
+/// Put back the names given since the command, into the items the restore left: the
+/// title, the subtitle, and nothing else of the item. Their rows go back with the
+/// prose, by the same rule.
+fn put_back_names(
+    store: &crate::database::hashmap_store::HashMapStore,
+    events: &RefCell<EventBuffer>,
+    names: Vec<(BinderItem, bool, bool)>,
+) {
+    let mut ids = Vec::new();
+    {
+        let mut live = write_or_recover(&store.binder_items);
+        for (now, title, sub_title) in names {
+            let Some(restored) = live.get(&now.id) else {
+                continue;
+            };
+            let mut back = restored.clone();
+            if title {
+                back.title = now.title;
+            }
+            if sub_title {
+                back.sub_title = now.sub_title;
+            }
+            if back != *restored {
+                back.updated_at = now.updated_at;
+                ids.push(back.id);
+                live.insert(back.id, back);
+            }
+        }
+    }
+    if !ids.is_empty() {
+        events.borrow_mut().push(Event {
+            origin: Origin::DirectAccess(DirectAccessEntity::BinderItem(EntityEvent::Updated)),
+            ids,
+            data: None,
+        });
+    }
 }
 
 /// Put back the rows created since the command that the restore removed.
