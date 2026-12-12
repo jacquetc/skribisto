@@ -3054,6 +3054,8 @@ trash-restore-picker-empty = Mappeja ei ole vielä. Luo ensin mappi.
 trash-banner-title = Tämä kohde on roskakorissa
 trash-banner-description = Se ei näy jäsennyksessä eikä vienneissä, ennen kuin palautat sen.
 trash-banner-restore = Palauta…
+stored-plain-banner-title = Osa tästä tekstistä tallennetaan ilman muotoiluja
+stored-plain-banner-description = Jokin tekstin kohta on liian syvälle sisäkkäinen tai liian pitkä, jotta projekti voisi säilyttää sen sellaisenaan. Kaikki sen sanat tallennetaan tavallisina kappaleina, ja muu teksti tallennetaan muuttumattomana. Yksinkertaista kohtaa, niin se tallennetaan taas muotoiluineen.
 trash-tab-tooltip = Roskakorissa
 
 settings-styles-sheet-yes = Kyllä

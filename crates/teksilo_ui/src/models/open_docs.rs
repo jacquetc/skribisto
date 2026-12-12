@@ -89,6 +89,10 @@ pub struct OpenDoc {
     /// is trashed/restored — drives the tab's warning accent + the in-editor
     /// "this item is in the Trash" banner. Shared, so both split panes react.
     pub trashed: Signal<bool>,
+    /// `true` while one of this item's texts is stored in part as its words alone
+    /// ([`ProseField::stored_plain`]): any of them, since the tab's banner is one for
+    /// the item. Brought up to date by [`flush`](Self::flush) and by a reload.
+    pub stored_plain: Signal<bool>,
     /// The item's tag ids — the editor subtitle's dot row. Lives on the doc rather than in
     /// a per-pane probe because `panes.rs` builds from `&ContentTab` with no context of its
     /// own, and `items_updated` already fetches the DTO this reads.
@@ -279,6 +283,7 @@ impl OpenDoc {
             scratchpad: RefCell::new(None),
             dirty: Signal::new(false),
             trashed: Signal::new(false),
+            stored_plain: Signal::new(false),
             tags: Signal::new(Vec::new()),
             tag_probe: {
                 let p = SingleBinderItem::new(ctx.clone());
@@ -442,12 +447,24 @@ impl OpenDoc {
                 first_error.get_or_insert(e);
             }
         }
+        self.note_stored_plain();
         match first_error {
             None => {
                 self.dirty.set(false);
                 Ok(())
             }
             Some(e) => Err(e),
+        }
+    }
+
+    /// Bring [`stored_plain`](Self::stored_plain) up to date with the fields.
+    fn note_stored_plain(&self) {
+        let any = self
+            .prose_fields()
+            .into_iter()
+            .any(|f| f.stored_plain().get());
+        if any != self.stored_plain.get() {
+            self.stored_plain.set(any);
         }
     }
 
@@ -525,6 +542,7 @@ impl OpenDoc {
                 any |= f.reload_if_diverged();
             }
         }
+        self.note_stored_plain();
         any
     }
 
@@ -540,6 +558,7 @@ impl OpenDoc {
                 any |= f.reload_if_diverged();
             }
         }
+        self.note_stored_plain();
         any
     }
 
@@ -573,6 +592,7 @@ impl OpenDoc {
         for f in self.prose_fields() {
             any |= f.reload_if_diverged();
         }
+        self.note_stored_plain();
         any
     }
 
@@ -600,6 +620,7 @@ impl OpenDoc {
         if let Some(f) = self.scratchpad() {
             f.reload_if_diverged();
         }
+        self.note_stored_plain();
         self.dirty.set(false);
     }
 

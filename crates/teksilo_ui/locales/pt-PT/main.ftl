@@ -2993,6 +2993,8 @@ trash-restore-picker-empty = Ainda não há arquivadores. Crie um primeiro.
 trash-banner-title = Este item está no lixo
 trash-banner-description = Não aparecerá na estrutura nem nas exportações até o restaurar.
 trash-banner-restore = Restaurar…
+stored-plain-banner-title = Parte deste texto é guardada sem a formatação
+stored-plain-banner-description = Uma passagem deste texto está demasiado aninhada, ou é demasiado longa, para um projeto a conservar tal como está. Todas as suas palavras são guardadas, como parágrafos simples, e o resto do texto é guardado sem alterações. Simplifique essa passagem e ela voltará a ser guardada com a formatação.
 trash-tab-tooltip = No lixo
 
 settings-styles-sheet-yes = Sim

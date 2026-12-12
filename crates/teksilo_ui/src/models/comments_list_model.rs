@@ -424,6 +424,7 @@ mod imp {
             stack_id: Option<u64>,
         ) -> Option<u64> {
             let work_id = self.inner.ids.work_id.get()?;
+            let body = crate::shared::storable::body("comments", body)?;
             let now = chrono::Utc::now();
             let created = comment_commands::create_orphan_comment(
                 &self.inner.ctx,
@@ -506,6 +507,7 @@ mod imp {
             body: &str,
             stack_id: Option<u64>,
         ) -> Option<u64> {
+            let body = crate::shared::storable::body("comments", body)?;
             let now = chrono::Utc::now();
             let created = comment_reply_commands::create_orphan_comment_reply(
                 &self.inner.ctx,
@@ -561,6 +563,9 @@ mod imp {
             else {
                 return;
             };
+            let Some(body) = crate::shared::storable::body("comments", body) else {
+                return;
+            };
             if let Err(e) = comment_reply_commands::update_comment_reply(
                 &self.inner.ctx,
                 stack_id,
@@ -574,7 +579,7 @@ mod imp {
                     updated_at: chrono::Utc::now(),
                     author_name: cur.author_name,
                     author_initials: cur.author_initials,
-                    body: body.to_string(),
+                    body,
                 },
             ) {
                 eprintln!("comments: reply edit failed: {e}");
@@ -603,7 +608,10 @@ mod imp {
 
         /// Replace a thread's body text.
         pub fn set_body(&self, comment_id: u64, body: &str, stack_id: Option<u64>) {
-            self.update_with(comment_id, stack_id, |dto| dto.body = body.to_string());
+            let Some(body) = crate::shared::storable::body("comments", body) else {
+                return;
+            };
+            self.update_with(comment_id, stack_id, |dto| dto.body = body);
         }
 
         /// Write back a re-anchored position, and the orphan verdict that came with

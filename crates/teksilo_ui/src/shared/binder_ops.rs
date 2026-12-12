@@ -733,6 +733,10 @@ pub(crate) fn split_djot(doc: &TextDocument, caret: usize) -> anyhow::Result<Sce
         .iter()
         .filter(|block| block.position() < first_moved)
         .count();
+    // Each half goes into the store as a scene's text: by the rule every text is
+    // stored by, so that a passage a load would refuse does not reach a row as written.
+    let before = crate::shared::storable::body("split", &before).unwrap_or(before);
+    let after = crate::shared::storable::body("split", &after).unwrap_or(after);
     Ok(SceneSplit {
         before,
         after,

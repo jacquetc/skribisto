@@ -52,6 +52,7 @@ mod djot_inline;
 /// past its ceiling, and the fences that close what a text leaves open
 /// ([`closing_fences`]).
 mod djot_nesting;
+mod djot_words;
 mod errors;
 mod fingerprint;
 #[cfg(test)]

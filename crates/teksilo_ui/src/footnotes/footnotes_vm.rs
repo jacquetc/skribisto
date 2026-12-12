@@ -695,6 +695,73 @@ mod tests {
         );
     }
 
+    /// A note's body is stored on every change of its editor, which can hold more than
+    /// a load accepts. Stored as written, one footnote kept the whole project from
+    /// opening: it is stored as a body the next load accepts, the part within what a
+    /// load accepts as written.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_note_body_a_load_would_refuse_is_stored_as_one_it_accepts() {
+        use frontend::commands::{footnote_commands, work_commands, work_management_commands};
+        use frontend::direct_access::CreateFootnoteDto;
+        use frontend::work_management::LoadWorkDto;
+
+        let app_ctx = Rc::new(frontend::AppContext::new());
+        let ids = crate::app_ids::AppIds::new();
+        work_management_commands::load_work(
+            &app_ctx,
+            &LoadWorkDto {
+                media_root: crate::media_paths::media_root_string(),
+                file_name: format!(
+                    "{}/../../resources/test/skribisto_test_project.skrib",
+                    env!("CARGO_MANIFEST_DIR")
+                ),
+            },
+        )
+        .expect("load fixture");
+        let work_id = work_commands::get_all_work(&app_ctx)
+            .expect("work")
+            .first()
+            .expect("one work")
+            .id;
+        ids.seed(&app_ctx, work_id);
+        ids.open_stack(&app_ctx);
+        let now = chrono::Utc::now();
+        let note = footnote_commands::create_footnote(
+            &app_ctx,
+            ids.stack_id.get(),
+            &CreateFootnoteDto {
+                uid: Default::default(),
+                created_at: now,
+                updated_at: now,
+                content: None,
+                label: "fn9".into(),
+                body: "A note.".into(),
+            },
+            work_id,
+            -1,
+        )
+        .expect("create footnote")
+        .id;
+        let docs = OpenDocsStore::new(app_ctx.clone());
+        let model = FootnotesListModel::new(app_ctx.clone(), ids.clone(), docs.clone());
+        let vm = FootnotesViewModel::new(model, docs, ids.stack_id.clone());
+
+        let deep = format!(
+            "See _Ferrand_, p. 12.\n\n{}the deepest words",
+            "> ".repeat(skrib_format::MAX_DJOT_DEPTH + 4)
+        );
+        assert!(skrib_format::djot_depth::check(&deep).is_err());
+        vm.set_body(note, &deep);
+
+        let stored = footnote_commands::get_footnote(&app_ctx, &note)
+            .expect("read")
+            .expect("the note")
+            .body;
+        assert_eq!(stored, "See _Ferrand_, p. 12.\n\nthe deepest words");
+        assert_eq!(skrib_format::djot_depth::check(&stored), Ok(()));
+    }
+
     /// A real project's scene holding `Hello world.`, after a paragraph `before`
     /// when there is one, a note put in after `Hello` through
     /// [`FootnotesViewModel::insert_at`] with an editor's own handle (the way Insert

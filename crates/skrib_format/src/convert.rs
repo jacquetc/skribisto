@@ -82,6 +82,156 @@ fn within_depth(djot: String, text: String) -> Result<ConvertedDjot> {
     words_alone(&text)
 }
 
+/// What [`djot_for_storing`] and [`storable_djot`] return.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StorableDjot {
+    /// The Djot to store. A load accepts it ([`crate::djot_depth::admit`] returns it
+    /// unchanged).
+    pub djot: String,
+    /// Whether a load would have refused the Djot as it was written, so part of it,
+    /// or all of it, is stored as its words alone: plain text, one paragraph per line.
+    /// A caller that can tell the writer should.
+    pub flattened: bool,
+}
+
+/// `djot`, written by an editor from a document whose plain text `words` gives, as
+/// prose the next load of the project accepts.
+///
+/// The rule a load applies is [`crate::djot_depth::admit`], and a text is stored by it:
+///
+/// 1. as it is when the check accepts it, with the lines of a paragraph past
+///    [`crate::djot_depth::MAX_HELD_LINES`] joined when that brings it within the check;
+/// 2. otherwise block by block. Each block outside every container that a load accepts
+///    on its own is stored as it is written, byte for byte, and each that it refuses
+///    (a quotation nested past [`crate::MAX_DJOT_DEPTH`], a paragraph the parser cannot
+///    be given) as its words alone, a plain paragraph for each of its lines, with a
+///    blank line before and after. One item of a list is such a block, so the items
+///    around a refused one stay a list each;
+/// 3. otherwise as the words of the whole text alone, the rule a conversion from
+///    another markup follows (`within_depth`). This is what is left for a text refused
+///    for what its blocks add up to (the sections its headings open), or one with no
+///    block a load accepts.
+///
+/// A text stored as the editor wrote it regardless would make the next load refuse the
+/// whole project, every other row with it, while the words stored as plain text are all
+/// there when it opens. The formatting of the refused blocks is what is given up, and
+/// only in the store: the editor keeps its document, and stores it whole again once it
+/// is back within what a load accepts.
+///
+/// `words` is asked only for the third case. An error is its own, or says that even the
+/// words could not be written as prose a load accepts, which no text is known to cause;
+/// nothing is to be stored then.
+pub fn djot_for_storing(
+    djot: String,
+    words: impl FnOnce() -> Result<String>,
+) -> Result<StorableDjot> {
+    let (djot, refused) = match admitted(djot) {
+        Ok(stored) => return Ok(stored),
+        Err(refused) => refused,
+    };
+    if let Some(djot) = stored_by_block(&djot) {
+        return Ok(StorableDjot {
+            djot,
+            flattened: true,
+        });
+    }
+    let djot = plain_text_to_djot_verbatim(&words()?);
+    crate::djot_depth::check(&djot).map_err(|e| {
+        anyhow::anyhow!("the prose is refused ({refused}), and so are its words alone: {e}")
+    })?;
+    Ok(StorableDjot {
+        djot,
+        flattened: true,
+    })
+}
+
+/// [`djot_for_storing`] for a caller with no document to ask the words of: a body
+/// handed over as Djot (a comment's, a note's, a template's), or a text put together
+/// from stored ones. The third case then reads the words off the Djot itself, line by
+/// line, as the second does for one block.
+///
+/// An error only for a text nested deeper than its words can be told from its markers,
+/// past a thousand levels, which is refused as a load would refuse it.
+pub fn storable_djot(djot: String) -> Result<StorableDjot> {
+    let (djot, refused) = match admitted(djot) {
+        Ok(stored) => return Ok(stored),
+        Err(refused) => refused,
+    };
+    if let Some(djot) = stored_by_block(&djot) {
+        return Ok(StorableDjot {
+            djot,
+            flattened: true,
+        });
+    }
+    let words = crate::djot_words::block_words(&djot)
+        .ok_or_else(|| anyhow::anyhow!("the text cannot be stored: {refused}"))?;
+    let djot = plain_text_to_djot_verbatim(&words.join("\n"));
+    crate::djot_depth::check(&djot).map_err(|e| {
+        anyhow::anyhow!("the text is refused ({refused}), and so are its words alone: {e}")
+    })?;
+    Ok(StorableDjot {
+        djot,
+        flattened: true,
+    })
+}
+
+/// `djot` as a load accepts it whole, or itself and the refusal.
+fn admitted(djot: String) -> std::result::Result<StorableDjot, (String, crate::DjotRefusal)> {
+    if crate::djot_depth::check(&djot).is_ok() {
+        return Ok(StorableDjot {
+            djot,
+            flattened: false,
+        });
+    }
+    match crate::djot_depth::admit(djot.clone()) {
+        Ok(djot) => Ok(StorableDjot {
+            djot,
+            flattened: false,
+        }),
+        Err(refused) => Err((djot, refused)),
+    }
+}
+
+/// `djot`, which a load refuses, with each block a load accepts as it is written and
+/// each other one as its words: the second case of [`djot_for_storing`]. `None` when
+/// that keeps no block, when a refused block's words cannot be read, or when the result
+/// is still refused.
+fn stored_by_block(djot: &str) -> Option<String> {
+    let mut out = String::with_capacity(djot.len());
+    let mut kept = false;
+    for range in crate::djot_words::top_blocks(djot) {
+        let block = &djot[range];
+        if crate::djot_depth::check(block).is_ok() {
+            kept |= !trim_djot_whitespace(block).is_empty();
+            out.push_str(block);
+        } else if let Ok(joined) = crate::djot_depth::admit(block.to_string()) {
+            kept = true;
+            out.push_str(&joined);
+        } else {
+            // A blank line on each side, so that the paragraphs join neither what
+            // stands before them (a list item goes on through a paragraph's line) nor
+            // what follows.
+            if !out.is_empty() && !out.ends_with("\n\n") {
+                out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
+            }
+            for line in crate::djot_words::block_words(block)? {
+                out.push_str(&plain_text_to_djot_verbatim(&line));
+                out.push_str("\n\n");
+            }
+        }
+    }
+    if !kept {
+        return None;
+    }
+    // The text ends as it ended: with a line break, or without.
+    out.truncate(out.trim_end_matches(['\n', ' ', '\t']).len());
+    if djot.ends_with('\n') {
+        out.push('\n');
+    }
+    crate::djot_depth::check(&out).ok()?;
+    Some(out)
+}
+
 /// `text` stored as its words alone: plain text, one paragraph per line, which a load
 /// always accepts, and reported as such.
 fn words_alone(text: &str) -> Result<ConvertedDjot> {
@@ -1104,6 +1254,120 @@ mod escape_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What an editor stores is what a load accepts: as written when it is accepted (the
+    /// words are not even asked for), and as its words alone when it would be refused.
+    #[test]
+    fn djot_for_storing_is_always_what_a_load_accepts() {
+        let fine = "A _fine_ line.".to_string();
+        let stored = djot_for_storing(fine.clone(), || panic!("not asked")).expect("stored");
+        assert_eq!((stored.djot, stored.flattened), (fine, false));
+
+        let deep = "> ".repeat(crate::MAX_DJOT_DEPTH + 1) + "deep *words*";
+        assert!(crate::djot_depth::admit(deep.clone()).is_err());
+        let stored = djot_for_storing(deep, || Ok("deep words\n# not a heading".to_string()))
+            .expect("stored");
+        assert!(stored.flattened);
+        assert_eq!(stored.djot, "deep words\n\n\\# not a heading");
+        assert_eq!(
+            crate::djot_depth::admit(stored.djot.clone()),
+            Ok(stored.djot)
+        );
+
+        // The words could not be read: nothing is stored, and the caller is told.
+        let deep = "> ".repeat(crate::MAX_DJOT_DEPTH + 1) + "x";
+        assert!(djot_for_storing(deep, || Err(anyhow::anyhow!("no text"))).is_err());
+    }
+
+    fn deep_quote(words: &str) -> String {
+        "> ".repeat(crate::MAX_DJOT_DEPTH + 4) + words
+    }
+
+    /// Only the block a load refuses is stored as its words. Every other block of the
+    /// text keeps its bytes, formatting and all, and the document is not asked for its
+    /// words. It used to be the whole row that lost its formatting.
+    #[test]
+    fn only_the_refused_block_is_stored_as_its_words() {
+        let djot = format!(
+            "An ordinary _opening_ line.\n\n{}\n\n\n1. a *list*\n2. of two\n\n| a | b |\n|---|---|\n| c | d |\n",
+            deep_quote("the _deepest_ words\n> and their second line")
+        );
+        let stored =
+            djot_for_storing(djot, || panic!("the whole text is not flattened")).expect("stored");
+        assert!(stored.flattened);
+        assert_eq!(
+            stored.djot,
+            "An ordinary _opening_ line.\n\nthe deepest words\n\nand their second line\n\n\
+             1. a *list*\n2. of two\n\n| a | b |\n|---|---|\n| c | d |\n"
+        );
+        assert_eq!(crate::djot_depth::check(&stored.djot), Ok(()));
+        // And it is settled: stored again, it is stored as it is.
+        let again = djot_for_storing(stored.djot.clone(), || panic!("not asked")).expect("stored");
+        assert_eq!((again.djot, again.flattened), (stored.djot, false));
+    }
+
+    /// One item of a list is a block: refused, it becomes paragraphs between the items
+    /// before it and the items after it, each side still a list, with the blank lines
+    /// that keep the paragraphs out of the item before.
+    #[test]
+    fn a_refused_item_leaves_the_items_around_it_a_list_each() {
+        let djot = format!("- one\n- {}\n- three\n- four", deep_quote("two"));
+        let stored = djot_for_storing(djot, || panic!("not asked")).expect("stored");
+        assert_eq!(stored.djot, "- one\n\ntwo\n\n- three\n- four");
+        let (text, _) = djot_plain_text(&stored.djot).expect("reads");
+        assert_eq!(text, "one\ntwo\nthree\nfour");
+    }
+
+    /// Each way a load refuses a block is stored the same way: the block alone as its
+    /// words, the paragraph beside it as it is.
+    #[test]
+    fn every_refusal_of_one_block_keeps_the_others() {
+        let kept = "A _kept_ line.";
+        let refused = [
+            deep_quote("nested"),
+            format!(
+                "{} heading",
+                "#".repeat(crate::djot_depth::MAX_HEADING_LEVEL + 1)
+            ),
+            "[".repeat(400_000),
+        ];
+        for block in refused {
+            assert!(crate::djot_depth::admit(block.clone()).is_err());
+            let stored = djot_for_storing(format!("{kept}\n\n{block}\n\n{kept}\n"), || {
+                panic!("not asked")
+            })
+            .expect("stored");
+            assert!(stored.flattened);
+            assert!(stored.djot.starts_with("A _kept_ line.\n\n"));
+            assert!(stored.djot.ends_with("\n\nA _kept_ line.\n"));
+            assert_eq!(crate::djot_depth::check(&stored.djot), Ok(()));
+        }
+    }
+
+    /// With no document to ask, the words are read off the Djot itself.
+    #[test]
+    fn a_body_with_no_document_is_stored_by_the_same_rule() {
+        let fine = storable_djot("A _fine_ body.".to_string()).expect("stored");
+        assert_eq!(
+            (fine.djot.as_str(), fine.flattened),
+            ("A _fine_ body.", false)
+        );
+
+        let whole = storable_djot(deep_quote("only _these_ words")).expect("stored");
+        assert_eq!(
+            (whole.djot.as_str(), whole.flattened),
+            ("only these words", true)
+        );
+
+        let part = storable_djot(format!("_Kept._\n\n{}", deep_quote("flat"))).expect("stored");
+        assert_eq!(
+            (part.djot.as_str(), part.flattened),
+            ("_Kept._\n\nflat", true)
+        );
+
+        // Too deep for its words to be told from its markers: refused, as a load would.
+        assert!(storable_djot("> ".repeat(5_000) + "x").is_err());
+    }
 
     /// A line break inside a paragraph stays one. Plume Creator's Qt HTML writes Shift+Enter
     /// as `<br />` inside a `<p>`, and an older Skribisto's Markdown as a hard break: each

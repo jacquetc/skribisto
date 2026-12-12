@@ -5448,6 +5448,140 @@ fn a_formatted_pasted_passage_is_stored_as_its_lines() {
     );
 }
 
+/// A row is stored by the rule the next load reads it by. The editor holds containers
+/// nested deeper than a load accepts (its own ceiling is higher), and the Djot it writes
+/// for them, stored as written, reached the file at the next save: the load after that
+/// refused the whole project. The block a load refuses is stored as its words alone, all
+/// of them, and every other block of the row as the editor wrote it: the row used to
+/// lose the formatting of all its text for one passage.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn only_the_passage_a_load_would_refuse_is_stored_as_its_words() {
+    let (ctx, field) = scene_prose_field();
+    let deep = skrib_format::MAX_DJOT_DEPTH + 4;
+    field
+        .doc
+        .cursor_at(0)
+        .insert_djot(&format!(
+            "An ordinary _opening_ line.\n\n{}the deepest words",
+            "> ".repeat(deep)
+        ))
+        .expect("the editor takes the quotes");
+    let written = field.doc.to_djot().expect("the editor writes Djot");
+    assert!(
+        skrib_format::djot_depth::admit(written.clone()).is_err(),
+        "the editor must really write what a load refuses, or this proves nothing: {written}"
+    );
+    assert!(!field.stored_plain().get());
+
+    field.flush().expect("flush");
+
+    let id = field.content_id().expect("the row exists");
+    let stored = frontend::commands::content_commands::get_content(&ctx, &id)
+        .unwrap()
+        .unwrap()
+        .data;
+    assert_eq!(
+        skrib_format::djot_depth::admit(stored.clone()).as_ref(),
+        Ok(&stored),
+        "what is stored is what the next load accepts, as it is"
+    );
+    assert_eq!(
+        stored.trim_end(),
+        "An ordinary _opening_ line.\n\nthe deepest words",
+        "every word, and the formatting of the passage a load accepts"
+    );
+    assert!(
+        !field.is_stale(),
+        "and the field is not flushed again for it"
+    );
+    assert!(
+        skrib_format::djot_depth::admit(field.doc.to_djot().expect("Djot")).is_err(),
+        "the editor keeps its document as the writer made it"
+    );
+    assert!(field.stored_plain().get(), "and the window is to say so");
+}
+
+/// The window says that part of a text is stored without its formatting for as long as
+/// it is, and no longer: a banner over the tab, raised by the flush that stored it so,
+/// still one banner after the flushes that follow, and gone with the flush that stores
+/// the text whole again.
+#[cfg(not(feature = "mocks"))]
+#[test]
+fn a_text_stored_without_part_of_its_formatting_says_so_while_it_lasts() {
+    use BinderItemRole::*;
+    use BinderItemSubRole::*;
+    let (ctx, item_id, _field) = scene_item_and_prose_field();
+    let tab = tab_for(
+        &ctx,
+        item_id,
+        &Item,
+        &Scene,
+        &[],
+        Signal::new(700.0),
+        Signal::new(true),
+        test_typography(),
+        crate::settings::EditorViewMemory::detached(),
+        &AppIds::new(),
+    );
+    let banners = |tab: &ContentTab| {
+        let mut tree = WidgetTree::new();
+        let id = tree.add_boxed(tab_pane(tab));
+        tree.layout(teksilo::prelude::SizeProposal::exact(1000.0, 700.0));
+        // The Trash banner is in the tree too, at no height: the scene is not trashed.
+        let mut all = Vec::new();
+        all_of_type(&tree, id, "Banner", &mut all);
+        all.into_iter()
+            .any(|banner| tree.bounds(banner).height > 0.0)
+    };
+    let main = tab.open_doc.main.as_ref().expect("a scene has its text");
+    main.doc
+        .cursor_at(0)
+        .insert_text("Plain words. ")
+        .expect("typed");
+    tab.open_doc.flush(Option::None).expect("flush");
+    assert!(!tab.open_doc.stored_plain.get());
+    assert!(!banners(&tab), "a text stored whole says nothing");
+
+    let deep = skrib_format::MAX_DJOT_DEPTH + 4;
+    main.doc
+        .cursor_at(0)
+        .insert_djot(&format!("{}deep words\n\n", "> ".repeat(deep)))
+        .expect("the editor takes the quotes");
+    tab.open_doc.flush(Option::None).expect("flush");
+    assert!(tab.open_doc.stored_plain.get());
+    assert!(
+        banners(&tab),
+        "the tab says part of the text is stored plain"
+    );
+
+    // More typing, more flushes: the same state, set once.
+    let sets = Rc::new(std::cell::Cell::new(0));
+    let _watch = {
+        let sets = sets.clone();
+        tab.open_doc
+            .stored_plain
+            .observe(move |_| sets.set(sets.get() + 1))
+    };
+    for _ in 0..3 {
+        main.doc.cursor().insert_text("more ").expect("typed");
+        tab.open_doc.flush(Option::None).expect("flush");
+    }
+    assert_eq!(
+        sets.get(),
+        0,
+        "the notice is not raised again at each flush"
+    );
+    assert!(tab.open_doc.stored_plain.get());
+
+    // The passage brought back within what a project holds: stored whole, said no more.
+    main.doc.set_djot_sync("_Simple_ again.").expect("set");
+    main.doc.set_modified(true);
+    tab.open_doc.flush(Option::None).expect("flush");
+    assert!(!tab.open_doc.stored_plain.get());
+    assert!(!banners(&tab));
+}
+
 // ── The epigraph's attribution line ─────────────────────────────────────────
 //
 // Every writer keys the attribution off `Alignment::Right` inside a

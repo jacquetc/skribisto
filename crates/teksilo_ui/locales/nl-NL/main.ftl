@@ -2992,6 +2992,8 @@ trash-restore-picker-empty = Nog geen ordners. Maak er eerst een aan.
 trash-banner-title = Dit item staat in de prullenbak
 trash-banner-description = Het verschijnt niet in de ordner of in exports totdat u het terugzet.
 trash-banner-restore = Terugzetten…
+stored-plain-banner-title = Een deel van deze tekst wordt zonder opmaak opgeslagen
+stored-plain-banner-description = Een passage in deze tekst is te diep genest, of te lang, om ongewijzigd in een project te worden bewaard. Al haar woorden worden opgeslagen, als gewone alinea’s, en de rest van de tekst wordt ongewijzigd opgeslagen. Vereenvoudig die passage en ze wordt weer met haar opmaak opgeslagen.
 trash-tab-tooltip = In de prullenbak
 
 settings-styles-sheet-yes = Ja

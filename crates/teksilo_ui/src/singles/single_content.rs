@@ -180,7 +180,11 @@ mod imp {
             if self.inner.id.get().is_none() || gone {
                 self.inner.id.set(None);
                 if let Some(row) = self.row_of_role(&role) {
-                    data = joined_onto(&row.data, &data);
+                    // Two texts a load accepts can join into one it refuses (what the
+                    // first leaves open holds the second), so the joined text is
+                    // stored by the rule every text is.
+                    let joined = joined_onto(&row.data, &data);
+                    data = crate::shared::storable::body("prose", &joined).unwrap_or(joined);
                     self.inner.id.set(Some(row.id));
                     self.inner.created_at.set(row.created_at);
                     self.inner.uid.set(row.uid);

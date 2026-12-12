@@ -3337,6 +3337,8 @@ trash-restore-picker-empty = אין עדיין קלסרים. יש ליצור א�
 trash-banner-title = הפריט הזה נמצא באשפה
 trash-banner-description = הוא לא יופיע במתווה או בייצוא עד שתשחזרו אותו.
 trash-banner-restore = שחזור…
+stored-plain-banner-title = חלק מהטקסט הזה נשמר ללא העיצוב שלו
+stored-plain-banner-description = קטע בטקסט הזה מקונן עמוק מדי, או ארוך מדי, מכדי שפרויקט יוכל להחזיק אותו כמות שהוא. כל המילים שלו נשמרות, כפסקאות פשוטות, ושאר הטקסט נשמר ללא שינוי. פשטו את הקטע הזה והוא יישמר שוב עם העיצוב שלו.
 trash-tab-tooltip = באשפה
 
 settings-styles-sheet-yes = כן

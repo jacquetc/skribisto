@@ -462,6 +462,9 @@ mod imp {
             let Ok(Some(dto)) = footnote_commands::get_footnote(&self.inner.ctx, &id) else {
                 return;
             };
+            let Some(body) = crate::shared::storable::body("footnotes", body) else {
+                return;
+            };
             if dto.body == body {
                 return;
             }
@@ -476,7 +479,7 @@ mod imp {
                     created_at: dto.created_at,
                     updated_at: chrono::Utc::now(),
                     label: dto.label,
-                    body: body.to_string(),
+                    body,
                 },
             ) {
                 eprintln!("footnotes: body update failed: {e}");
@@ -519,6 +522,11 @@ mod imp {
             let touched = self.contents_referencing(&dto.label);
             let _ = undo_redo_commands::begin_composite(&self.inner.ctx, stack_id);
             for (_, content_id, stripped) in &touched {
+                // Taking a reference out can leave what follows it at the start of its
+                // line, where it reads as a marker: stored by the rule every text is.
+                let Some(stripped) = crate::shared::storable::body("footnotes", stripped) else {
+                    continue;
+                };
                 if let Ok(Some(c)) = content_commands::get_content(&self.inner.ctx, content_id)
                     && let Err(e) = content_commands::update_content(
                         &self.inner.ctx,
@@ -531,7 +539,7 @@ mod imp {
                             created_at: c.created_at,
                             updated_at: chrono::Utc::now(),
                             role: c.role,
-                            data: stripped.clone(),
+                            data: stripped,
                             activated: c.activated,
                         },
                     )

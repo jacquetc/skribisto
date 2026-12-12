@@ -183,6 +183,10 @@ pub fn configure_entry(
 /// `create_entry`'s case, or one just minted by the ＋ Create vocabulary and
 /// never yet opened in an editor, in `configure_entry`'s.
 fn write_body(ctx: &AppContext, stack: Option<u64>, item_id: u64, body: &str) -> Result<()> {
+    // The modal's editor wrote it, and an editor can hold more than a load accepts.
+    let Some(body) = crate::shared::storable::body("story bible", body) else {
+        anyhow::bail!("this text is nested too deeply to be stored");
+    };
     let now = chrono::Utc::now();
     content_commands::create_content(
         ctx,
@@ -193,7 +197,7 @@ fn write_body(ctx: &AppContext, stack: Option<u64>, item_id: u64, body: &str) ->
             updated_at: now,
             activated: true,
             role: ContentRole::NoteText,
-            data: body.to_string(),
+            data: body,
         },
         item_id,
         0,

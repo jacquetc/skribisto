@@ -3306,6 +3306,8 @@ trash-restore-picker-empty = Zatím žádné pořadače. Nejprve nějaký vytvo�
 trash-banner-title = Tato položka je v koši
 trash-banner-description = Dokud ji neobnovíte, nezobrazí se v osnově ani v exportech.
 trash-banner-restore = Obnovit…
+stored-plain-banner-title = Část tohoto textu se ukládá bez formátování
+stored-plain-banner-description = Některá pasáž tohoto textu je příliš hluboko vnořená nebo příliš dlouhá na to, aby ji projekt uchoval tak, jak je. Všechna její slova se ukládají jako obyčejné odstavce a zbytek textu se ukládá beze změny. Zjednodušte tuto pasáž a bude se znovu ukládat s formátováním.
 trash-tab-tooltip = V koši
 
 settings-styles-sheet-yes = Ano

@@ -152,7 +152,12 @@ impl NoteTemplatesViewModel {
         if body.len() > MAX_TEMPLATE_BYTES {
             bail!("this note is too large to save as a template");
         }
-        self.create(name, body, false)
+        // The editor's own text, which can hold more than a load accepts: a template
+        // stored as written then kept the whole project from opening.
+        let Some(body) = crate::shared::storable::body("templates", body) else {
+            bail!("this note is nested too deeply for a template");
+        };
+        self.create(name, &body, false)
             .ok_or_else(|| anyhow::anyhow!("no project is open"))
     }
 
@@ -554,6 +559,55 @@ mod tests {
         assert!(body.contains("Deep words."), "{body:.200}");
         let listed = format!("{}Deep words.\n", "- ".repeat(skrib_format::MAX_DJOT_DEPTH));
         read_on_a_long_operation_stack("listed.djot", listed).expect("at the ceiling");
+    }
+
+    /// Save as template takes the editor's own text, which can hold more than a load
+    /// accepts. Stored as written, the template kept the whole project from opening: it
+    /// is stored as a body the next load accepts.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_text_a_load_would_refuse_is_saved_as_a_template_it_accepts() {
+        use frontend::commands::{work_commands, work_management_commands};
+        use frontend::work_management::LoadWorkDto;
+
+        let app_ctx = std::rc::Rc::new(frontend::AppContext::new());
+        let ids = crate::app_ids::AppIds::new();
+        work_management_commands::load_work(
+            &app_ctx,
+            &LoadWorkDto {
+                media_root: crate::media_paths::media_root_string(),
+                file_name: format!(
+                    "{}/../../resources/test/skribisto_test_project.skrib",
+                    env!("CARGO_MANIFEST_DIR")
+                ),
+            },
+        )
+        .expect("load fixture");
+        let work_id = work_commands::get_all_work(&app_ctx)
+            .expect("work")
+            .first()
+            .expect("one work")
+            .id;
+        ids.seed(&app_ctx, work_id);
+        ids.open_stack(&app_ctx);
+        let vm = NoteTemplatesViewModel::new(
+            crate::models::WorkNoteTemplatesListModel::new(app_ctx.clone(), ids.clone()),
+            ids,
+        );
+
+        let deep = format!(
+            "# Sheet\n\n- Goal:\n\n{}the deepest words",
+            "> ".repeat(skrib_format::MAX_DJOT_DEPTH + 4)
+        );
+        assert!(skrib_format::djot_depth::check(&deep).is_err());
+        let id = vm.save_as_template("Deep sheet", &deep).expect("saved");
+
+        let stored = frontend::commands::note_template_commands::get_note_template(&app_ctx, &id)
+            .expect("read")
+            .expect("the template")
+            .body;
+        assert_eq!(stored, "# Sheet\n\n- Goal:\n\nthe deepest words");
+        assert_eq!(skrib_format::djot_depth::check(&stored), Ok(()));
     }
 
     /// `.djot` input is stored verbatim — no conversion, no normalisation.

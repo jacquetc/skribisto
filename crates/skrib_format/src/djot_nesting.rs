@@ -566,6 +566,16 @@ pub(crate) struct LineRead {
     pub(crate) sections: usize,
     /// The words the line holds for the inline parser.
     pub(crate) inline: Inline,
+    /// Whether the line starts a block outside every container: the first line of a
+    /// paragraph, a heading, a table, a code block, a quotation, a div, a definition,
+    /// or of one item of a list at the top level. Every container open before it has
+    /// closed, so what stands before it reads the same whatever this line and the
+    /// lines after it hold.
+    pub(crate) top: bool,
+    /// Where the line's text starts when it is a line of an open code block, past
+    /// the markers of the containers around the block: raw text, which `inline` does
+    /// not report. Neither of the block's fences is one.
+    pub(crate) raw: Option<usize>,
 }
 
 /// The containers open at the line being read, outermost first, and the block last
@@ -581,6 +591,10 @@ pub(crate) struct Nesting {
     heading: Option<usize>,
     /// The words the line being read holds, noted as it is read.
     inline: Inline,
+    /// Whether the line being read starts a block outside every container.
+    top: bool,
+    /// Where the line being read holds a code block's text.
+    raw: Option<usize>,
 }
 
 /// Where `view`, a part of `line`, starts in it.
@@ -603,12 +617,16 @@ impl Nesting {
     pub(crate) fn read_line(&mut self, line: &str, limit: usize) -> LineRead {
         self.heading = None;
         self.inline = Inline::None;
+        self.top = false;
+        self.raw = None;
         let depth = self.scan(line.as_bytes(), limit);
         LineRead {
             depth,
             heading: self.heading,
             sections: self.sections.len(),
             inline: self.inline,
+            top: self.top,
+            raw: self.raw,
         }
     }
 
@@ -619,6 +637,7 @@ impl Nesting {
             if !frame.continues(view) {
                 // It ends before this line, and all it held with it.
                 self.frames.truncate(level);
+                self.top = level == 0 && !is_blank(view);
                 return self.open(line, view, limit);
             }
             if matches!(frame, Frame::Div { closed: true, .. }) {
@@ -632,9 +651,15 @@ impl Nesting {
         }
         let caption_before = matches!(self.leaf, Leaf::Table { caption: true, .. });
         if self.leaf.continues(view) {
+            // Still open after the line: the line is the block's text, not the fence
+            // that closes it.
+            if matches!(self.leaf, Leaf::Code { closed: false, .. }) {
+                self.raw = Some(offset_in(line, view));
+            }
             self.note_continuation(line, view, caption_before);
             return self.depth();
         }
+        self.top = self.frames.is_empty() && !is_blank(view);
         self.open(line, view, limit)
     }
 

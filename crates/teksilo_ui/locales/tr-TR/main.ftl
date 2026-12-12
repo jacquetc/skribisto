@@ -2947,6 +2947,8 @@ trash-restore-picker-empty = Henüz dizin yok. Önce bir tane oluşturun.
 trash-banner-title = Bu öğe çöp kutusunda
 trash-banner-description = Siz geri yükleyene kadar ana hatta ve dışa aktarmalarda görünmez.
 trash-banner-restore = Geri yükle…
+stored-plain-banner-title = Bu metnin bir bölümü biçimlendirmesi olmadan kaydediliyor
+stored-plain-banner-description = Bu metindeki bir bölüm, bir projenin olduğu gibi tutamayacağı kadar derin iç içe geçmiş ya da çok uzun. Bütün sözcükleri düz paragraflar olarak kaydediliyor, metnin geri kalanı ise değişmeden kaydediliyor. O bölümü sadeleştirin; yeniden biçimlendirmesiyle kaydedilir.
 trash-tab-tooltip = Çöp kutusunda
 
 settings-styles-sheet-yes = Evet

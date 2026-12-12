@@ -3252,6 +3252,8 @@ trash-restore-picker-empty = Ingen ringbind endnu. Opret et først.
 trash-banner-title = Dette element ligger i papirkurven
 trash-banner-description = Det vises ikke i dispositionen eller i eksporter, før du gendanner det.
 trash-banner-restore = Gendan…
+stored-plain-banner-title = En del af denne tekst gemmes uden formatering
+stored-plain-banner-description = En passage i teksten er indlejret for dybt, eller er for lang, til at et projekt kan rumme den, som den er. Alle dens ord gemmes som almindelige afsnit, og resten af teksten gemmes uændret. Forenkl passagen, så gemmes den igen med sin formatering.
 trash-tab-tooltip = I papirkurven
 
 # Composite tooltip: the full parameter sheet shown on an export-style row.

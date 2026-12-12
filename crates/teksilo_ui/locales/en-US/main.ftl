@@ -3375,6 +3375,8 @@ trash-restore-picker-empty = No binders yet. Create one first.
 trash-banner-title = This item is in the Trash
 trash-banner-description = It won't appear in the outline or exports until you restore it.
 trash-banner-restore = Restore…
+stored-plain-banner-title = Part of this text is saved without its formatting
+stored-plain-banner-description = A passage here is nested too deeply, or is too long, for a project to hold as it is. All its words are saved, as plain paragraphs, and the rest of the text is saved unchanged. Simplify that passage and it is saved with its formatting again.
 trash-tab-tooltip = In Trash
 
 # Composite tooltip: the full parameter sheet shown on an export-style row.

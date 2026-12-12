@@ -133,6 +133,12 @@ pub struct ProseField {
     /// history — so the writer's typing history would be deleted on every
     /// autosave.
     last_written: RefCell<String>,
+    /// `true` while the row holds part of this text as its words alone, because a
+    /// load would refuse that part as the document writes it (see
+    /// [`flush`](Self::flush)). Set by a flush and cleared by the flush that stores
+    /// the text whole again, or by a reload: the window says so for as long as it is
+    /// true, once, and not at each flush.
+    stored_plain: Signal<bool>,
 }
 
 /// The dynamic-tab payload: a thin per-tab **view** over a shared [`OpenDoc`]
@@ -491,6 +497,7 @@ pub(crate) fn prose_field(
         content,
         flushed_revision,
         last_written: RefCell::new(loaded),
+        stored_plain: Signal::new(false),
     }
 }
 
@@ -648,12 +655,19 @@ pub fn tab_pane(tab: &ContentTab) -> Box<dyn Widget> {
     // same item is open in both split panes, each shows its own.
     let trashed = tab.open_doc.trashed.clone();
     let item_id = tab.item_id();
+    // The same shape for a text part of which is stored without its formatting: said
+    // here for as long as it lasts, and not in a notice at each save of the text.
+    let stored_plain = tab.open_doc.stored_plain.clone();
     Box::new(
         VStack::new()
             .spacing(0.0)
             .child(crate::tabs::shared::editor::VisibleWhen::new(
                 trashed,
                 trash_banner(item_id),
+            ))
+            .child(crate::tabs::shared::editor::VisibleWhen::new(
+                stored_plain,
+                stored_plain_banner(),
             ))
             .child(Expand::new().child({
                 let ports = tab.view_state_ports();
@@ -677,6 +691,15 @@ fn trash_banner(item_id: u64) -> impl Widget {
                     c.send_intent(crate::intents::AppIntent::RestoreTrashedItem { item_id })
                 }),
         )
+}
+
+/// The warning shown above a text while part of it is stored as its words alone
+/// ([`ProseField::stored_plain`]). No action and no `on_dismiss`: it goes when the
+/// writer has brought the passage back within what a project holds, and the next save
+/// of the text stores it whole.
+fn stored_plain_banner() -> impl Widget {
+    Banner::warning(tr!(stored_plain_banner_title()))
+        .description(tr!(stored_plain_banner_description()))
 }
 
 /// Wraps an already-boxed widget as an `impl Widget` that fills its bounds — so a
@@ -1790,15 +1813,40 @@ impl ProseField {
             return Ok(());
         }
         let djot = self.doc.to_djot()?;
+        // Stored by the rule the next load reads it by (`skrib_format::djot_depth::admit`),
+        // so nothing in this session parses another form either: an export, a search,
+        // the row opened again.
+        //
         // A paragraph holding more lines than a load accepts is stored with its lines
-        // joined, as the next load would join them (`skrib_format::djot_depth::admit`),
-        // so nothing in this session parses the held form either: an export, a search,
-        // the row opened again. `text-document` 1.12.2 wrote one for a preformatted
-        // passage pasted and formatted from end to end; from 1.12.3 a paste goes in one
-        // paragraph per line, and the join stays for any other way a paragraph comes to
-        // hold its lines. Anything else a load would refuse is stored as the editor
-        // wrote it.
-        let djot = skrib_format::djot_depth::admit(djot.clone()).unwrap_or(djot);
+        // joined, as the load would join them. `text-document` 1.12.2 wrote one for a
+        // preformatted passage pasted and formatted from end to end; from 1.12.3 a paste
+        // goes in one paragraph per line, and the join stays for any other way a
+        // paragraph comes to hold its lines.
+        //
+        // Anything else a load would refuse (containers nested past its limit, as a
+        // paste can bring) is stored block by block: each block a load accepts as it
+        // is written, and each it refuses as its words alone. Stored as the editor
+        // wrote it, the text reached the file at the next save, and the load after that
+        // refused the whole project. Refusing the flush instead would keep every word
+        // typed in this row from then on out of the store, to be lost with the window.
+        // The words are what cannot be written again, so they are what is always
+        // stored; the document here keeps its formatting and is stored whole once it
+        // is within the limit.
+        let stored =
+            skrib_format::convert::djot_for_storing(djot, || Ok(self.doc.to_plain_text()?))?;
+        // Said in the window for as long as it lasts (`OpenDoc::stored_plain`), and
+        // here once, when it starts.
+        if stored.flattened != self.stored_plain.get() {
+            if stored.flattened {
+                eprintln!(
+                    "prose: part of the text of content {:?} is past what a project can \
+                     hold as formatted prose, so that part is stored as its words alone",
+                    self.content.id()
+                );
+            }
+            self.stored_plain.set(stored.flattened);
+        }
+        let djot = stored.djot;
         self.content.set_data(djot.clone());
         self.content.save_untracked()?;
         self.doc.set_modified(false);
@@ -1817,6 +1865,20 @@ impl ProseField {
         self.doc.set_modified(false);
         self.flushed_revision.set(self.doc.content_revision());
         *self.last_written.borrow_mut() = data;
+        self.settle_stored_plain();
+    }
+
+    /// Whether the row holds part of this text as its words alone: see the field.
+    pub(crate) fn stored_plain(&self) -> &Signal<bool> {
+        &self.stored_plain
+    }
+
+    /// The document now holds what the row holds, so nothing of it is stored any
+    /// other way than it is shown.
+    fn settle_stored_plain(&self) {
+        if self.stored_plain.get() {
+            self.stored_plain.set(false);
+        }
     }
 
     /// Does the stored row still hold exactly what this field last wrote?
@@ -1862,6 +1924,7 @@ impl ProseField {
         self.doc.set_modified(false);
         self.flushed_revision.set(self.doc.content_revision());
         *self.last_written.borrow_mut() = stored;
+        self.settle_stored_plain();
         true
     }
 
@@ -1895,8 +1958,12 @@ impl ProseField {
 
     /// This field's current text as Djot (empty on a serialisation error) — the
     /// "pass the untouched role whole to the source" half of a split.
+    ///
+    /// As [`flush`](Self::flush) would store it, since the split writes it to the row:
+    /// the document's own Djot can hold a passage a load refuses.
     pub(crate) fn djot(&self) -> String {
-        self.doc.to_djot().unwrap_or_default()
+        let djot = self.doc.to_djot().unwrap_or_default();
+        crate::shared::storable::body("prose", &djot).unwrap_or(djot)
     }
 }
 

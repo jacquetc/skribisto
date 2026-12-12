@@ -2251,6 +2251,8 @@ trash-restore-picker-empty = バインダーがありません。先に作成し
 trash-banner-title = この項目はごみ箱にあります
 trash-banner-description = 復元するまで、アウトラインやエクスポートには含まれません。
 trash-banner-restore = 復元…
+stored-plain-banner-title = このテキストの一部は書式なしで保存されています
+stored-plain-banner-description = このテキストには、入れ子が深すぎるか長すぎるために、プロジェクトがそのままでは保持できない箇所があります。その箇所の言葉はすべて通常の段落として保存され、それ以外の部分はそのまま保存されます。その箇所を簡素にすると、再び書式付きで保存されます。
 trash-tab-tooltip = ごみ箱内
 
 settings-styles-sheet-yes = はい

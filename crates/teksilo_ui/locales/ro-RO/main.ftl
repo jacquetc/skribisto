@@ -3564,6 +3564,8 @@ trash-restore-picker-empty = Încă nu există clasoare. Creați mai întâi unu
 trash-banner-title = Acest element se află în coșul de gunoi
 trash-banner-description = Nu va apărea în structură sau în exporturi până nu îl restaurați.
 trash-banner-restore = Restaurează…
+stored-plain-banner-title = O parte din acest text este salvată fără formatare
+stored-plain-banner-description = Un pasaj din acest text este imbricat prea adânc sau este prea lung pentru ca un proiect să îl păstreze așa cum este. Toate cuvintele lui sunt salvate, ca paragrafe simple, iar restul textului este salvat neschimbat. Simplificați acel pasaj și va fi salvat din nou cu formatarea lui.
 trash-tab-tooltip = În coșul de gunoi
 
 # Composite tooltip: the full parameter sheet shown on an export-style row.

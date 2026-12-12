@@ -96,6 +96,7 @@ pub(crate) mod seeded_strings;
 pub(crate) mod shortcut_group;
 pub mod slug;
 pub mod stamps;
+pub(crate) mod storable;
 mod synopsis_ink;
 mod synopsis_placement;
 mod tab_limit;
