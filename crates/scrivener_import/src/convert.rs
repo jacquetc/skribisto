@@ -1152,6 +1152,7 @@ impl<'c, 't, 'i, 'd> Converter<'c, 't, 'i, 'd> {
             orphan_footnotes: Vec::new(),
             // Snapshots are not imported (decision 7): the history starts with the import.
             history: Default::default(),
+            lineage: Default::default(),
             binders,
             carried: Default::default(),
         };

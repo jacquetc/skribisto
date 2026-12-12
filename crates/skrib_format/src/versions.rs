@@ -633,17 +633,22 @@ impl LogVersions {
     /// Compares timestamps rather than trusting `entries` to be in order: it is
     /// append-only in normal operation, but a log carried through a restore has no
     /// such guarantee, and "last one wins" would then pick an older state.
+    ///
+    /// `own_line_only` leaves out the versions recorded on another line
+    /// ([`super::history::HistoryEntry::another_line`]): this project as it was at
+    /// one of its own moments never held them.
     fn newest_for(
         &self,
         key: (uuid::Uuid, &'static str),
         at: DateTime<Utc>,
+        own_line_only: bool,
     ) -> Option<&super::history::HistoryEntry> {
         let mut newest: Option<(DateTime<Utc>, &super::history::HistoryEntry)> = None;
         for &i in self.by_key.get(&key)? {
             let Some(stamp) = self.stamps[i] else {
                 continue;
             };
-            if stamp > at {
+            if stamp > at || (own_line_only && self.log.entries[i].another_line) {
                 continue;
             }
             // `>=` so an equal stamp lets the later entry win, which is what the
@@ -723,8 +728,17 @@ impl VersionSource for LogVersions {
         // project as of then" means for an append-only log.
         let mut by_uid: BTreeMap<uuid::Uuid, Vec<(ContentRole, String, BlobStamp)>> =
             BTreeMap::new();
+        // A moment of this project's own saves is the project as this line
+        // had it: another line's versions from before it are not part of it. A
+        // moment of another line's saves is shown as that line's versions over
+        // the past the two share.
+        let own_moment = !self
+            .stamps
+            .iter()
+            .zip(&self.log.entries)
+            .any(|(stamp, e)| *stamp == Some(v.taken_at) && e.another_line);
         for &key in self.by_key.keys() {
-            if let Some(e) = self.newest_for(key, v.taken_at) {
+            if let Some(e) = self.newest_for(key, v.taken_at, own_moment) {
                 by_uid.entry(key.0).or_default().push(prose_of(e));
             }
         }
@@ -818,6 +832,80 @@ mod tests {
         assert!(
             err.to_string().contains("no uid"),
             "the refusal must say why, got: {err}",
+        );
+    }
+
+    /// The project as it was at one of its own moments holds none of the
+    /// versions another line recorded before it; at a moment of that line, its
+    /// versions are shown.
+    #[test]
+    fn the_project_at_its_own_moment_holds_no_version_of_another_line() {
+        let scene = uuid::Uuid::from_u128(1);
+        let note = uuid::Uuid::from_u128(2);
+        let entry = |at: &str, uid, hash: &str, another_line| crate::history::HistoryEntry {
+            at: at.to_string(),
+            item_uid: uid,
+            role: ContentRole::SceneText,
+            hash: hash.to_string(),
+            bytes: 1,
+            thinned_away: 0,
+            another_line,
+        };
+        let mut log = HistoryLog {
+            entries: vec![
+                entry("2026-08-07T09:00:00Z", scene, "mine", false),
+                entry("2026-08-07T10:00:00Z", scene, "theirs", true),
+                entry("2026-08-07T11:00:00Z", note, "later", false),
+            ],
+            blobs: BTreeMap::new(),
+        };
+        for hash in ["mine", "theirs", "later"] {
+            log.blobs.insert(hash.to_string(), hash.to_string());
+        }
+        let stamps = log
+            .entries
+            .iter()
+            .map(|e| {
+                DateTime::parse_from_rfc3339(&e.at)
+                    .ok()
+                    .map(|d| d.with_timezone(&Utc))
+            })
+            .collect();
+        let mut by_key: BTreeMap<(uuid::Uuid, &'static str), Vec<usize>> = BTreeMap::new();
+        for (i, e) in log.entries.iter().enumerate() {
+            by_key
+                .entry((e.item_uid, kind_of(&e.role)))
+                .or_default()
+                .push(i);
+        }
+        let versions = LogVersions {
+            log,
+            project_path: String::new(),
+            stamps,
+            by_key,
+        };
+        let scene_at = |at: &str| {
+            let v = VersionRef {
+                path: PathBuf::new(),
+                taken_at: DateTime::parse_from_rfc3339(at)
+                    .unwrap()
+                    .with_timezone(&Utc),
+                source: SourceKind::Log,
+            };
+            let index = versions.index(&v).unwrap();
+            index
+                .rows
+                .iter()
+                .find(|r| r.uid == scene)
+                .map(|r| r.prose[0].1.clone())
+        };
+        assert_eq!(
+            scene_at("2026-08-07T11:00:00Z"),
+            Some(history::blob_relpath("mine"))
+        );
+        assert_eq!(
+            scene_at("2026-08-07T10:00:00Z"),
+            Some(history::blob_relpath("theirs"))
         );
     }
 }

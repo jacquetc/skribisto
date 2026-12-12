@@ -83,6 +83,7 @@ pub fn migrate_bundle(bundle: &mut WorkBundle) -> Result<()> {
             16 => step_v16_to_v17(bundle),
             17 => step_v17_to_v18(bundle),
             18 => step_v18_to_v19(bundle),
+            19 => step_v19_to_v20(bundle),
             other => anyhow::bail!("no migration step from .skrib format_version {other}"),
         }
         bundle.manifest.format_version += 1;
@@ -349,6 +350,11 @@ fn step_v17_to_v18(_bundle: &mut WorkBundle) {}
 /// stamp says a build that seals wrote the folder last. See `FORMAT_VERSION` and
 /// [`crate::seal::SEALED_FROM`].
 fn step_v18_to_v19(_bundle: &mut WorkBundle) {}
+
+/// v19 → v20 added the lineage record (`lineage.ron`, `lineage/`), which is beside
+/// the lists and not in them. Nothing to heal, and no floor: a project with no record
+/// gets one at its next save. See `FORMAT_VERSION` and [`crate::lineage`].
+fn step_v19_to_v20(_bundle: &mut WorkBundle) {}
 
 /// v7 → v8 added binary assets. Nothing to heal: a v7 bundle has no `assets.ron`
 /// and no `assets/` tree, and `#[serde(default)]` already reads that as an empty

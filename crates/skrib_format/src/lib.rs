@@ -29,6 +29,7 @@ mod bundle;
 /// Preserving bundle files this build does not model, so a save never destroys
 /// what it cannot read. `pub` because every write path has to fetch the carry
 /// set off the bundle it derives from — exactly like [`history`].
+mod canon;
 pub mod carry;
 #[cfg(test)]
 mod carry_tests;
@@ -75,6 +76,10 @@ pub mod import_notice;
 /// either the finished project or nothing, and the slot a caller's title pattern
 /// holds. `pub` because each converter crate writes its `.skrib` through it.
 pub mod importing;
+/// Which states a project file went through, so that two copies of one project
+/// can be compared. `pub` because the save use cases carry it across a write and
+/// the comparison of two copies reads it.
+pub mod lineage;
 /// Symbolic links in a folder project: what the reader refuses or leaves out, and
 /// that a save never writes through one.
 #[cfg(test)]

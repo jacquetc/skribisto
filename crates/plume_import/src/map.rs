@@ -228,6 +228,7 @@ pub fn build_bundle(
         // A freshly imported project has no past to show: its history starts at
         // the moment of import, and the first save records that state.
         history: Default::default(),
+        lineage: Default::default(),
         binders,
         // A `.plume` archive is a foreign format read field by field, not a
         // `.skrib` bundle with unmodelled files in it, so there is nothing to

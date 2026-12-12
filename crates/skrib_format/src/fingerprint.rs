@@ -35,14 +35,28 @@ use super::bundle::*;
 /// kept from before that change matches nothing, so the next backup of each project is
 /// written whether or not the project was edited.
 pub fn content_fingerprint(bundle: &WorkBundle) -> String {
-    let mut b = bundle.clone();
-    strip_volatile(&mut b);
-    canonicalise_ids(&mut b);
+    fingerprint_with(bundle, |_| {})
+}
+
+/// [`content_fingerprint`] of `bundle` as `also` leaves it: what else a caller
+/// holds to be no part of the content (see [`crate::lineage::state_fingerprint`]).
+pub(crate) fn fingerprint_with(bundle: &WorkBundle, also: impl FnOnce(&mut WorkBundle)) -> String {
+    let b = content_of(bundle, also);
     // In-memory serialization of our own types does not realistically fail; the
     // Debug fallback stays deterministic (same stripped content) if it ever does,
     // so this never panics and never conflates different content.
     let repr = ron::ser::to_string(&b).unwrap_or_else(|_| format!("{b:?}"));
     blake3::hash(repr.as_bytes()).to_hex().to_string()
+}
+
+/// `bundle` as `also` leaves it, with everything that is no part of the content
+/// taken out and every `file_id` restated: what a fingerprint is taken of.
+pub(crate) fn content_of(bundle: &WorkBundle, also: impl FnOnce(&mut WorkBundle)) -> WorkBundle {
+    let mut b = bundle.clone();
+    also(&mut b);
+    strip_volatile(&mut b);
+    canonicalise_ids(&mut b);
+    b
 }
 
 /// Zero every timestamp and backup marker so only content participates in the hash.
@@ -356,6 +370,9 @@ fn canonicalise_ids(b: &mut WorkBundle) {
         asset_blobs: _,
         resource_blobs: _,
         history: _,
+        // The record of states, out of the fingerprint as the history is: a
+        // record that moves at every save would make every save a new content.
+        lineage: _,
         carried: _,
     } = b;
 
@@ -740,6 +757,7 @@ mod tests {
             orphan_comments: vec![],
             orphan_footnotes: Vec::new(),
             history: Default::default(),
+            lineage: Default::default(),
             binders: vec![],
             carried: Default::default(),
         }
@@ -769,6 +787,7 @@ mod tests {
                 hash: "deadbeef".into(),
                 bytes: 8,
                 thinned_away: 0,
+                another_line: false,
             }],
             blobs: [("deadbeef".to_string(), "some past prose".to_string())]
                 .into_iter()

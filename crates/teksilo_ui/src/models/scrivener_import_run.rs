@@ -485,6 +485,7 @@ mod imp {
             history: Default::default(),
             binders,
             carried: Default::default(),
+            lineage: Default::default(),
         }
     }
 

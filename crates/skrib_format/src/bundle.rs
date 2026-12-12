@@ -243,7 +243,22 @@ use std::collections::BTreeMap;
 /// below 19 is void ([`crate::seal::SEALED_FROM`]), and `format_version`, until now
 /// informational, says which build wrote the folder last. `step_v18_to_v19` has
 /// nothing to do.
-pub const FORMAT_VERSION: u32 = 19;
+///
+/// # v19 → v20: lineage
+///
+/// A save writes `lineage.ron` at the root of the project, and a copy written for
+/// another computer also holds `lineage/<state>.ron` (see [`crate::lineage`]): which
+/// states the file went through, so that two copies of one project can be compared.
+/// Nothing in a bundle changes.
+///
+/// **No floor is claimed**: an older build opens a v20 project as it always did. It
+/// does not know these files, so it carries them along unchanged while it changes
+/// the project beside them. The record's head then names another content than the
+/// file holds, which a build that knows lineage reads as what it is: a later state
+/// than the head. The older build's thinning of the history may drop a text a
+/// snapshot names; that text then has nothing to be compared against, and only
+/// that. `step_v19_to_v20` has nothing to do.
+pub const FORMAT_VERSION: u32 = 20;
 
 /// Read `dict_language` as a list, accepting the pre-v4 space-separated string.
 ///
@@ -1170,6 +1185,14 @@ pub struct WorkBundle {
     /// nobody edited. The blobs are real files; the index is its own `.ron`.
     #[serde(skip)]
     pub history: crate::history::HistoryLog,
+    /// Which states this file went through: `lineage.ron` and `lineage/` at the
+    /// bundle root. See [`crate::lineage`].
+    ///
+    /// `#[serde(skip)]` for the reason [`Self::history`] is: the record moves at
+    /// every save that changes the content, and hashed, it would make the content
+    /// it names another one.
+    #[serde(skip)]
+    pub lineage: crate::lineage::Lineage,
     pub binders: Vec<BundledBinder>,
     /// Files found in the bundle that **this build does not model**, preserved
     /// verbatim across a load→save cycle. Keyed by path relative to the bundle

@@ -1202,6 +1202,18 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
     // The prune is the blob GC: `history::thin` drops index entries, and the blobs
     // they referenced have to follow, or the directory only ever grows.
     let history_dir = root.join(HISTORY_DIR);
+    // The texts the lineage's snapshots name are `history/` blobs too, which the
+    // log does not reference: written here and kept by both prunes below, or the
+    // thinning of the log would take a snapshot's texts with it.
+    let mut pinned_blobs: BTreeSet<String> = BTreeSet::new();
+    if !bundle.lineage.texts.is_empty() {
+        own_dir(root, &history_dir)?;
+        for (hash, text) in &bundle.lineage.texts {
+            write_if_changed(root, &root.join(blob_relpath(hash)), text.as_bytes())?;
+            pinned_blobs.insert(format!("{hash}.djot"));
+        }
+    }
+    write_lineage(root, bundle, &carried)?;
     if bundle.history.is_empty() {
         // Nothing to keep — remove any index left from a previous save so the
         // on-disk state matches the bundle rather than resurrecting a stale log.
@@ -1209,10 +1221,10 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         if !crate::media::passes_through_link(root, &root.join(HISTORY_INDEX)) {
             remove_owned(root, &root.join(HISTORY_INDEX))?;
         }
-        prune_dir(&history_dir, &BTreeSet::new(), "djot", &carried)?;
+        prune_dir(&history_dir, &pinned_blobs, "djot", &carried)?;
     } else {
         own_dir(root, &history_dir)?;
-        let mut expected_blobs: BTreeSet<String> = BTreeSet::new();
+        let mut expected_blobs: BTreeSet<String> = pinned_blobs;
         for hash in bundle.history.referenced_hashes() {
             let text = bundle.history.blobs.get(&hash).ok_or_else(|| {
                 anyhow::anyhow!("history index references blob {hash} with no bytes in the bundle")
@@ -1376,6 +1388,7 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
             root.join(TEMPLATES_DIR),
             assets_dir,
             history_dir,
+            root.join(crate::lineage::LINEAGE_DIR),
             binders_dir,
         ]
         .into_iter()
@@ -2230,9 +2243,68 @@ pub(crate) fn read_folder_kept(
         orphan_comments,
         orphan_footnotes,
         history,
+        lineage: crate::lineage::load_folder(root),
         binders,
         carried,
     })
+}
+
+/// Write the lineage record and its snapshots, and remove what is left of an
+/// earlier one: `lineage.ron` when the bundle has none, every snapshot file the
+/// bundle does not hold.
+fn write_lineage(root: &Path, bundle: &WorkBundle, carried: &Carried) -> Result<()> {
+    use crate::lineage::{LINEAGE_DIR, LINEAGE_FILE, snapshot_relpath};
+    let lineage = &bundle.lineage;
+    let record_path = root.join(LINEAGE_FILE);
+    let record = match (&lineage.record, &lineage.unread_record) {
+        (Some(record), _) => {
+            let cfg = ron::ser::PrettyConfig::new();
+            let mut text = ron::ser::to_string_pretty(record, cfg)?;
+            text.push('\n');
+            Some(text)
+        }
+        (None, Some(text)) => Some(text.clone()),
+        (None, None) => None,
+    };
+    match record {
+        Some(text) => {
+            write_if_changed(root, &record_path, text.as_bytes())?;
+        }
+        // Not through a link: the file it would remove is elsewhere.
+        None if !crate::media::passes_through_link(root, &record_path) => {
+            remove_owned(root, &record_path)?;
+        }
+        None => {}
+    }
+    let dir = root.join(LINEAGE_DIR);
+    let mut expected: BTreeSet<String> = BTreeSet::new();
+    if !lineage.snapshots.is_empty() {
+        own_dir(root, &dir)?;
+    }
+    for (fp, text) in &lineage.snapshots {
+        if !crate::lineage::is_fp(fp) {
+            continue;
+        }
+        write_if_changed(root, &root.join(snapshot_relpath(fp)), text.as_bytes())?;
+        expected.insert(format!("{fp}.ron"));
+        // The texts it names, beside it: what the next save reads to know what
+        // to keep of `history/`.
+        if let Some(named) = lineage.pins.get(fp) {
+            let mut list = String::with_capacity(named.len() * 65);
+            for hash in named {
+                list.push_str(hash);
+                list.push('\n');
+            }
+            write_if_changed(
+                root,
+                &root.join(crate::lineage::pins_relpath(fp)),
+                list.as_bytes(),
+            )?;
+            expected.insert(format!("{fp}.texts"));
+        }
+    }
+    prune_dir(&dir, &expected, "ron", carried)?;
+    prune_dir(&dir, &expected, "texts", carried)
 }
 
 /// Leave every binder item in one binder's list only, for `lists` read in manifest order.

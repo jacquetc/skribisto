@@ -70,7 +70,8 @@ const ROOT_MANIFESTS: &[&str] = &[
 /// asking to write a modelled path is refused, so an extension can add to a
 /// project but never rewrite the manuscript inside it.
 pub fn is_modelled(rel: &str) -> bool {
-    if rel == MANIFEST_NAME || ROOT_MANIFESTS.contains(&rel) {
+    if rel == MANIFEST_NAME || ROOT_MANIFESTS.contains(&rel) || rel == crate::lineage::LINEAGE_FILE
+    {
         return true;
     }
     let segments: Vec<&str> = rel.split('/').collect();
@@ -83,6 +84,11 @@ pub fn is_modelled(rel: &str) -> bool {
         [dir, uid, _name] if *dir == RESOURCES_DIR => crate::media::resource_dir_uid(uid).is_some(),
         // history/index.ron plus one content-addressed blob per recorded state.
         [dir, name] if *dir == HISTORY_DIR => rel == HISTORY_INDEX || name.ends_with(".djot"),
+        // lineage/<state>.ron — one past state each — and lineage/<state>.texts, the
+        // texts it names. See `crate::lineage`.
+        [dir, name] if *dir == crate::lineage::LINEAGE_DIR => {
+            name.ends_with(".ron") || name.ends_with(".texts")
+        }
         // binders/<dir>/items.ron
         ["binders", _bdir, "items.ron"] => true,
         // binders/<dir>/text/<name>.djot and its two sidecar kinds.

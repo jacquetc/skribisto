@@ -371,6 +371,8 @@ pub fn build_bundle(
         paces: Vec::new(),
         progress_snapshots: Vec::new(),
         history,
+        // The first save of the imported project starts its record.
+        lineage: Default::default(),
         binders,
         // A Manuskript project is a foreign format read field by field, not a
         // `.skrib` with unmodelled files in it, so there is nothing to carry:
@@ -1545,6 +1547,7 @@ impl Builder<'_> {
                 hash: hash.clone(),
                 bytes: djot.len() as u64,
                 thinned_away: 0,
+                another_line: false,
             });
             log.blobs.entry(hash).or_insert(djot);
         }

@@ -431,3 +431,144 @@ fn history_load_drops_a_blob_nested_past_the_djot_ceiling_in_both_shapes() {
         }
     }
 }
+
+// ── Versions of another line ─────────────────────────────────────────────────
+
+/// A version another line recorded is not what a save compares the text
+/// with: when this line's own newest version of a text is another one, the
+/// text as it is now is recorded as this line's, even if the other line
+/// recorded the very same words.
+#[test]
+fn a_save_compares_a_text_with_its_own_lines_newest_version_only() {
+    let mut b = bundle();
+    history::record(&mut b, now());
+    let item = b
+        .binders
+        .iter_mut()
+        .flat_map(|bb| &mut bb.items)
+        .find(|i| !i.item.prose_refs.is_empty())
+        .expect("a row with prose");
+    let (uid, role, file_id) = (
+        item.item.uid,
+        item.item.prose_refs[0].role.clone(),
+        item.item.prose_refs[0].file_id,
+    );
+    item.prose.insert(file_id, "Written there.".to_string());
+    // Another computer's save recorded these words, and this file keeps that
+    // version as its line's.
+    history::record(&mut b, now() + chrono::Duration::hours(1));
+    let theirs = b.history.entries.len() - 1;
+    b.history.entries[theirs].another_line = true;
+    let before = b.history.entries.len();
+
+    history::record(&mut b, now() + chrono::Duration::hours(2));
+
+    assert_eq!(b.history.entries.len(), before + 1);
+    let own = b.history.entries.last().expect("an entry");
+    assert_eq!((own.item_uid, &own.role), (uid, &role));
+    assert!(!own.another_line);
+    assert_eq!(own.hash, b.history.entries[theirs].hash);
+}
+
+/// Thinning never lets a busy other line push this line's own versions out:
+/// each keeps its own newest whatever their age.
+#[test]
+fn versions_of_another_line_are_thinned_apart_from_this_lines() {
+    let mut b = bundle();
+    history::record(&mut b, now());
+    let item = b
+        .binders
+        .iter_mut()
+        .flat_map(|bb| &mut bb.items)
+        .find(|i| !i.item.prose_refs.is_empty())
+        .expect("a row with prose");
+    let file_id = item.item.prose_refs[0].file_id;
+    let uid = item.item.uid;
+    let mut own_drafts = Vec::new();
+    // Two drafts of this line, then many of another line's, in one hour.
+    for (minute, other) in [
+        (1, false),
+        (2, false),
+        (3, true),
+        (4, true),
+        (5, true),
+        (6, true),
+    ] {
+        let text = format!("Draft at minute {minute}.");
+        let item = b
+            .binders
+            .iter_mut()
+            .flat_map(|bb| &mut bb.items)
+            .find(|i| i.item.uid == uid)
+            .expect("the row");
+        item.prose.insert(file_id, text.clone());
+        history::record(&mut b, now() + chrono::Duration::minutes(minute));
+        if let Some(last) = b.history.entries.last_mut() {
+            last.another_line = other;
+        }
+        if !other {
+            own_drafts.push(text);
+        }
+    }
+
+    history::thin(
+        &mut b.history,
+        &history::DEFAULT_POLICY,
+        history::DEFAULT_MIN_KEEP,
+        now() + chrono::Duration::minutes(10),
+    );
+
+    let kept: Vec<&str> = b
+        .history
+        .entries
+        .iter()
+        .filter(|e| e.item_uid == uid && !e.another_line)
+        .filter_map(|e| b.history.blobs.get(&e.hash).map(String::as_str))
+        .collect();
+    for draft in &own_drafts {
+        assert!(
+            kept.contains(&draft.as_str()),
+            "{draft} was thinned: {kept:?}"
+        );
+    }
+    assert!(
+        b.history
+            .entries
+            .iter()
+            .filter(|e| e.item_uid == uid && e.another_line)
+            .count()
+            <= history::DEFAULT_MIN_KEEP as usize + 1,
+        "the other line's versions are thinned too"
+    );
+}
+
+/// The mark survives a write in both shapes, and a log whose versions carry
+/// none is written as before.
+#[test]
+fn the_mark_of_another_line_survives_a_write() {
+    for shape in [SkribShape::ZipFile, SkribShape::ExplodedFolder] {
+        let mut b = bundle();
+        if shape == SkribShape::ExplodedFolder {
+            b.manifest.shape = ShapeTag::Folder;
+        }
+        history::record(&mut b, now());
+        b.history.entries[0].another_line = true;
+        let (_dir, _path, back) = round_trip(&b, shape);
+        assert_eq!(
+            back.history
+                .entries
+                .iter()
+                .map(|e| e.another_line)
+                .collect::<Vec<_>>(),
+            b.history
+                .entries
+                .iter()
+                .map(|e| e.another_line)
+                .collect::<Vec<_>>()
+        );
+    }
+    let mut plain = bundle();
+    history::record(&mut plain, now());
+    let text = ron::ser::to_string(&plain.history.entries).expect("ron");
+    assert!(!text.contains("another_line"), "{text}");
+}

@@ -125,6 +125,23 @@ pub struct HistoryEntry {
     /// `BinderItemFile::aliases` needed none.
     #[serde(default)]
     pub thinned_away: u32,
+    /// Recorded by the saves of another line than this file's own: a file of
+    /// this project that another computer wrote, found where the project lives
+    /// and written over by this one.
+    ///
+    /// The version is kept, and can be put back like any other: it is text a
+    /// writer wrote. It is never read as a version this project held: not as
+    /// the newest version of its text when a save decides what changed
+    /// ([`record`]), and not as a version two copies share when they are
+    /// compared ([`crate::lineage::text_bases`]). Its own saves' versions are
+    /// thinned apart from this line's ([`thin`]), so that keeping them never
+    /// pushes out one of this line's own.
+    ///
+    /// Left out of the file when false, so a log without such versions is
+    /// written as before, and a build that does not know the field reads them
+    /// as ordinary versions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub another_line: bool,
     //
     // There was a `pinned: bool` here, exempting one entry from `thin`, and it was
     // never set to `true` by anything: the shipped answer to "keep this version
@@ -177,13 +194,14 @@ impl HistoryLog {
         self.entries.is_empty()
     }
 
-    /// The newest recorded hash for each `(uid, role)`.
+    /// The newest recorded hash for each `(uid, role)`, among this line's own
+    /// versions ([`HistoryEntry::another_line`]).
     ///
     /// `entries` is oldest-first, so a later insert legitimately overwrites an
     /// earlier one and the last write wins.
     fn newest_by_key(&self) -> HashMap<Key, &str> {
         let mut out = HashMap::new();
-        for e in &self.entries {
+        for e in self.entries.iter().filter(|e| !e.another_line) {
             out.insert(role_key(e.item_uid, &e.role), e.hash.as_str());
         }
         out
@@ -254,6 +272,7 @@ pub fn record(bundle: &mut WorkBundle, now: DateTime<Utc>) {
                         // the key's running total onto whichever entry it leaves
                         // oldest, and a just-appended one is the newest.
                         thinned_away: 0,
+                        another_line: false,
                     },
                     text.clone(),
                 ));
@@ -289,10 +308,14 @@ pub fn record(bundle: &mut WorkBundle, now: DateTime<Utc>) {
 /// that had never had more — which left every surface downstream unable to say
 /// how far back its own record really reached.
 pub fn thin(log: &mut HistoryLog, policy: &RetentionPolicy, min_keep: u32, now: DateTime<Utc>) {
-    let mut by_key: HashMap<Key, Vec<usize>> = HashMap::new();
+    // A text's versions recorded on another line ([`HistoryEntry::another_line`])
+    // are thinned as a text of their own. Swept together with this line's, the
+    // newest of them would fill the places kept whatever their age, and the
+    // drafts this project wrote itself in the same hour would be the ones to go.
+    let mut by_key: HashMap<(Key, bool), Vec<usize>> = HashMap::new();
     for (i, e) in log.entries.iter().enumerate() {
         by_key
-            .entry(role_key(e.item_uid, &e.role))
+            .entry((role_key(e.item_uid, &e.role), e.another_line))
             .or_default()
             .push(i);
     }
@@ -303,7 +326,7 @@ pub fn thin(log: &mut HistoryLog, policy: &RetentionPolicy, min_keep: u32, now: 
     // needs an all-zero policy *and* `min_keep == 0`, under which the log holds
     // nothing to hang a count on and has nothing to say either.
     let mut lost: HashMap<Key, u32> = HashMap::new();
-    for (key, indices) in &by_key {
+    for ((key, _), indices) in &by_key {
         // `policy_keep_indices` speaks newest-first, and requires it: its bucket
         // walk keeps the **first** entry it meets in each of the most recent N
         // buckets, so a list that is not in that order keeps the wrong state and
@@ -331,16 +354,16 @@ pub fn thin(log: &mut HistoryLog, policy: &RetentionPolicy, min_keep: u32, now: 
         // Carried forward rather than recomputed: an entry an earlier sweep
         // dropped left no other trace of itself, so the only surviving record of
         // it is the running total on whichever entry outlived it. `max` because
-        // that entry may itself be among today's casualties.
+        // that entry may itself be among today's casualties. Added up over the
+        // text's two lines: only one entry of the text carries a tally, so only
+        // one of the two brings one.
         let carried = indices
             .iter()
             .map(|&i| log.entries[i].thinned_away)
             .max()
             .unwrap_or(0);
-        lost.insert(
-            *key,
-            carried + indices.len().saturating_sub(survivors.len()) as u32,
-        );
+        *lost.entry(*key).or_insert(0) +=
+            carried + indices.len().saturating_sub(survivors.len()) as u32;
         for k in survivors {
             keep.insert(newest_first[k].0);
         }
@@ -570,6 +593,7 @@ mod tests {
             hash: hash.to_string(),
             bytes: hash.len() as u64,
             thinned_away: 0,
+            another_line: false,
         }
     }
 

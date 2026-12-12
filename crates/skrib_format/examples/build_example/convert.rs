@@ -356,6 +356,7 @@ fn build(spec: &Spec, chapters: &[RawChapter]) -> Result<WorkBundle> {
         orphan_comments: Vec::new(),
         orphan_footnotes: Vec::new(),
         history: Default::default(),
+        lineage: Default::default(),
         binders: vec![BundledBinder { binder, items }],
         carried: BTreeMap::new(),
     })

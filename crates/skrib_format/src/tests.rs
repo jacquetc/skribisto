@@ -3542,6 +3542,7 @@ fn a_history_entry_alone_holds_its_roles_floor() {
         hash: hash.clone(),
         bytes: text.len() as u64,
         thinned_away: 0,
+        another_line: false,
     };
     bundle.history.blobs.insert(hash.clone(), text.clone());
 

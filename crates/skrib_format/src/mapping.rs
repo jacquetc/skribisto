@@ -561,6 +561,9 @@ pub fn from_entities(
         // records into it, `save_as`/`backup_now` carry the source's log unchanged.
         // See `crate::history::load`.
         history: crate::history::HistoryLog::default(),
+        // Empty for the same reason: it lives in the file, and each write path
+        // reads it off the project it derives from. See `crate::lineage::load`.
+        lineage: crate::lineage::Lineage::default(),
         binders: bundled_binders,
         // Empty here for the same reason as `history`, and with the same
         // obligation on the caller. Carried files exist only on disk — no store
