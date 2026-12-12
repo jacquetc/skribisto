@@ -17,6 +17,9 @@ pub mod dtos;
 /// seam, and the one that keeps a Close prompt honest about state the UI never
 /// saw change.
 pub mod external_changes;
+/// A project kept as a folder, replaced as a whole by two renames, and what an
+/// interruption of that leaves put right.
+pub mod folder_swap;
 /// Project opened / closed / saved, for code outside this workspace. The third
 /// part of the backend seam, beside `bundle_contributors` and `project_store`.
 pub mod lifecycle;

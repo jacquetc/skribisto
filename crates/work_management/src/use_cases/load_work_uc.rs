@@ -115,6 +115,9 @@ impl LoadWorkUseCase {
         // used to be two projects: opened twice, backed up inside itself. See
         // `skrib_format::canonical_project_path`.
         let file_name = skrib::canonical_project_path(&dto.file_name);
+        // A replacement of the whole folder that was interrupted is finished or
+        // undone before anything is looked at.
+        crate::folder_swap::recover_quietly(std::path::Path::new(&file_name));
 
         // What the file is **before** it is read. Taken first on purpose: should it
         // change while it is being read, the baseline is the older file, the next
