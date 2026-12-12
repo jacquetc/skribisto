@@ -6,6 +6,39 @@
 // it to its `.skrib` (zip or folder, per WorkInfo / the existing target) through
 // the `skrib` serializer. Read-only long operation — it never mutates the store
 // (a "Save As" path/shape change is applied by the UI via update_work_info).
+//
+// What a save keeps of the project's past (`history/` in the file), since it is the
+// only write that adds to it:
+//
+// - It adds one state per `(item, text role)` whose text differs from the newest state
+//   on record for it (`skrib_format::history::record`). A save that changed no prose
+//   adds nothing, however often it runs.
+// - It then thins what it carries, on every save and before writing
+//   (`skrib_format::history::thin`, called from `work_io::serialize_and_write` under
+//   `HistoryAction::Record`), by `history::DEFAULT_POLICY` and
+//   `history::DEFAULT_MIN_KEEP`, for each `(item, text role)` on its own: the three
+//   newest states whatever their age, the newest of each of the 24 most recent hours
+//   holding one (among states less than 24 hours old), of the 7 most recent days (less
+//   than 7 days old), of the 4 most recent weeks (less than 4 weeks old), and of the 12
+//   most recent months holding one, of any age. Hours, days and weeks are counted from
+//   the Unix epoch in UTC (a week runs Thursday to Wednesday), months are UTC calendar
+//   months, and ages are measured at the save. The five sets name 50 states and share
+//   the newest one, so that is 46 states at most for one text
+//   (`retention::tests::the_default_policy_keeps_46_states_of_one_text_at_most`), and
+//   far fewer once it rests:
+//   the size follows the number of texts, never the number of saves. A text whose row
+//   was deleted keeps what the same rule leaves it. Texts are stored once per distinct
+//   content, and a text no state names any more is dropped in the same pass.
+// - What it removes it counts, on the oldest state left for that text
+//   (`HistoryEntry::thinned_away`), so a reader can tell a thinned past from a short one.
+//   No state can be named or kept on purpose by a writer: that promise is made on
+//   backup files only (see `HistoryEntry`), so thinning drops nothing anyone asked for.
+// - `SaveWorkDto::without_history` does not skip any of this. It is the answer to one
+//   refusal, a history that is there and cannot be read: the save then starts a new
+//   history instead of stopping (`work_io::UnreadablePast`).
+//
+// A caller therefore has no retention to run of its own, and saving often (an autosave)
+// costs one hash per text and no growth.
 use crate::SaveResultDto;
 use crate::SaveWorkDto;
 use crate::work_io::{self, TreeReader};

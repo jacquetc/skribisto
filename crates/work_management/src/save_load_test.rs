@@ -2057,6 +2057,98 @@ fn a_new_work_saved_over_another_project_keeps_nothing_of_it() {
     );
 }
 
+/// A save thins the history it adds to, so saving often does not grow the project:
+/// one text rewritten and saved many times in a row keeps its newest states, counts
+/// the others as removed, and a save that changed nothing adds none.
+#[test]
+fn saving_a_text_many_times_keeps_a_bounded_history_of_it() {
+    const SAVES: usize = 12;
+    let (dir, db, hub) = load_sample();
+    let path = dir.path().join("Original");
+    let save = || {
+        SaveWorkUseCase::new(
+            Box::new(SaveWorkUnitOfWorkFactory::new(&db, &hub)),
+            &SaveWorkDto {
+                media_root: String::new(),
+                work_id: live_work_id(&db),
+                file_name: String::new(),
+                replace: String::new(),
+                without_history: false,
+            },
+        )
+        .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+        .expect("save")
+    };
+    // One scene text of the sample, rewritten before each save.
+    let scene = {
+        let store = db.get_store();
+        let contents = store.contents.read().unwrap();
+        *contents
+            .iter()
+            .filter(|(_, c)| c.role == ContentRole::SceneText)
+            .map(|(id, _)| id)
+            .min()
+            .expect("the sample has a scene text")
+    };
+    let rewrite = |n: usize| {
+        let store = db.get_store();
+        let mut contents = store.contents.write().unwrap();
+        let mut c = contents.get(&scene).cloned().unwrap();
+        c.data = format!("The tide came in {n} times.\n");
+        contents.insert(scene, c);
+    };
+    let texts_on_record = |log: &skrib::history::HistoryLog| {
+        log.entries
+            .iter()
+            .map(|e| (e.item_uid, skrib::slug::prose_kind(&e.role)))
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
+
+    for n in 0..SAVES {
+        rewrite(n);
+        save();
+    }
+    let log = skrib::read_bundle(path.to_str().unwrap()).unwrap().history;
+    let newest = blake3::hash(format!("The tide came in {} times.\n", SAVES - 1).as_bytes())
+        .to_hex()
+        .to_string();
+    let row = log
+        .entries
+        .iter()
+        .find(|e| e.hash == newest)
+        .map(|e| (e.item_uid, e.role.clone()))
+        .expect("the last text saved is on record");
+    let kept = log
+        .entries
+        .iter()
+        .filter(|e| (e.item_uid, e.role.clone()) == row)
+        .count();
+    // The three newest, and one more when the clock passed an hour while saving.
+    let floor = skrib::history::DEFAULT_MIN_KEEP as usize;
+    assert!(
+        (floor..=floor + 1).contains(&kept),
+        "{SAVES} saves of one text left {kept} states of it"
+    );
+    assert_eq!(
+        kept + log.thinned_away(row.0, &row.1) as usize,
+        SAVES,
+        "what was removed is counted"
+    );
+    assert_eq!(
+        log.blobs.len(),
+        log.referenced_hashes().len(),
+        "no text is kept that no state names"
+    );
+    // The texts never rewritten have their one state each, untouched by the busy one.
+    assert_eq!(log.entries.len(), kept + texts_on_record(&log) - 1);
+
+    // A save that changed no text adds nothing.
+    save();
+    let again = skrib::read_bundle(path.to_str().unwrap()).unwrap().history;
+    assert_eq!(again.entries, log.entries);
+}
+
 // ── Concurrency / robustness regression tests (save-system review F1–F4) ─────
 
 /// Materialise the sample project (folder shape) on disk and load it into a
@@ -4022,7 +4114,6 @@ fn a_backups_hash_is_the_same_whatever_ids_the_store_handed_out() {
         .values()
         .map(|w| w.title.clone())
         .collect();
-    drop(store);
     assert!(titles.iter().any(|t| t == "Another Title"));
     let a2 = backup_hash(&db, &hub, first, &dir.path().join("backups-a2"));
     let b2 = backup_hash(&db, &hub, second, &dir.path().join("backups-b2"));

@@ -436,6 +436,37 @@ pub fn apply_retention(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a text saved without pause keeps of its past by the save's own policy:
+    /// 3 newest + 24 hours + 7 days + 4 weeks + 12 months name 50 states, and the
+    /// newest state is one of each of the five sets, which leaves 46. Reached when no
+    /// other state is in two sets: at the last minute of a day that ends both a week
+    /// of the policy's (a Wednesday) and a month.
+    #[test]
+    fn the_default_policy_keeps_46_states_of_one_text_at_most() {
+        use crate::history::{DEFAULT_MIN_KEEP, DEFAULT_POLICY};
+
+        let at = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+        // One state every twenty minutes for fourteen months, newest first.
+        let dense = |now: DateTime<Utc>| -> Vec<DateTime<Utc>> {
+            (0..14 * 31 * 72)
+                .map(|i| now - Duration::minutes(20 * i64::from(i) + 9))
+                .collect()
+        };
+        let kept = |now: DateTime<Utc>| {
+            policy_keep_indices(&dense(now), &DEFAULT_POLICY, DEFAULT_MIN_KEEP, now).len()
+        };
+
+        // Wednesday 30 December 2026, 23:59 UTC.
+        assert_eq!(kept(at("2026-12-30T23:59:00+00:00")), 46);
+        // No other moment keeps more: four times a day for five weeks.
+        let start = at("2026-11-25T05:59:00+00:00");
+        let most = (0..5 * 7 * 4)
+            .map(|h| kept(start + Duration::hours(6 * h)))
+            .max()
+            .unwrap();
+        assert!(most <= 46, "{most} states kept");
+    }
     use crate::bundle::{FORMAT_VERSION, ProjectManifest, ShapeTag, WorkFile};
     use std::io::Write;
 
