@@ -409,6 +409,54 @@ pub fn reanchor(stored: &StoredAnchor<'_>, text: &str, block_starts: &[usize]) -
     }
 }
 
+/// Whether a range comment's stored place in `text` holds its quote: the text it was
+/// made on, or one it was kept in step with. A comment on a paragraph, a detached one
+/// or one of no length sits on nothing.
+pub fn sits_on_its_quote(stored: &StoredAnchor<'_>, text: &str, block_starts: &[usize]) -> bool {
+    if stored.is_paragraph || stored.orphaned {
+        return false;
+    }
+    let anchor = anchor_of(stored, block_starts);
+    let chars: Vec<char> = text.chars().collect();
+    anchor.length > 0 && matches_at(&chars, &anchor, anchor.start)
+}
+
+/// How many characters of a range comment's stored context agree with `text` around
+/// its stored place: those of its prefix that match, read back from the place, and
+/// those of its suffix that match, read on from its end. Of two texts whose place
+/// spells the quote, the one with more is the one the comment was made in, or kept in
+/// step with; a stale place that happens to spell the same words has other words
+/// around it.
+pub fn context_agreement(stored: &StoredAnchor<'_>, text: &str) -> usize {
+    let chars: Vec<char> = text.chars().collect();
+    let Ok(start) = usize::try_from(stored.range_start) else {
+        return 0;
+    };
+    let Some(end) = usize::try_from(stored.range_length)
+        .ok()
+        .and_then(|length| start.checked_add(length))
+    else {
+        return 0;
+    };
+    if end > chars.len() {
+        return 0;
+    }
+    let before = stored
+        .quote_prefix
+        .chars()
+        .rev()
+        .zip(chars[..start].iter().rev())
+        .take_while(|(a, b)| a == *b)
+        .count();
+    let after = stored
+        .quote_suffix
+        .chars()
+        .zip(chars[end..].iter())
+        .take_while(|(a, b)| a == *b)
+        .count();
+    before + after
+}
+
 /// `anchor` with its quote in NFC and its length counted there, when that is another
 /// quote than the one it holds. A quote stored as its two ends is left alone: its ends
 /// are cut by a count of characters that the other form does not keep.

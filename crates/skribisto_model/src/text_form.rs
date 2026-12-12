@@ -509,9 +509,42 @@ pub fn caseless_key(name: &str) -> String {
     composed(&composed(name.trim()).to_lowercase()).into_owned()
 }
 
+/// What two names are compared under where taking them for one name cannot be undone
+/// (two copies of a project brought together keep one row for both): as
+/// [`caseless_key`], except that `I`, `İ`, `ı` and `i` keep the case they were typed
+/// in. Turkish and Azeri tell those four apart (`I` is the capital of `ı`, `İ` of `i`,
+/// see `crate::casing`) where the default lowercase makes `I` and `i` one letter, so
+/// a key that folds them would make two names of those languages one. Two names
+/// that differ only there stay two: a pair of rows the writer can see and remove,
+/// where one row made of two could never be parted again.
+pub fn pairing_key(name: &str) -> String {
+    let mut folded = String::new();
+    for c in composed(name.trim()).chars() {
+        match c {
+            'I' | '\u{130}' | '\u{131}' | 'i' => folded.push(c),
+            other => folded.extend(other.to_lowercase()),
+        }
+    }
+    composed(&folded).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The letters Turkish tells apart stay apart; every other letter is one whatever
+    /// its case or the way it was typed.
+    #[test]
+    fn a_pairing_key_never_makes_two_turkish_names_one() {
+        assert_eq!(pairing_key(" Cl\u{e9}ment "), pairing_key("cle\u{301}MENT"));
+        assert_ne!(pairing_key("II"), pairing_key("ii"));
+        assert_ne!(
+            pairing_key("I\u{15f}\u{131}k"),
+            pairing_key("i\u{15f}\u{131}k")
+        );
+        assert_ne!(pairing_key("\u{130}stanbul"), pairing_key("Istanbul"));
+        assert_eq!(pairing_key("\u{130}STANBUL"), pairing_key("\u{130}stanbul"));
+    }
 
     /// The spellings the rule is for, each decomposed and composed.
     pub(crate) const PAIRS: &[(&str, &str)] = &[

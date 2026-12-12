@@ -31,6 +31,7 @@ members = [
     "crates/spellcheck_engine",
     "crates/search_management",
     "crates/prose_management",
+    "crates/project_merge",
     "crates/frontend",
     "crates/skribisto_model",
     "crates/skrib_format",
@@ -94,6 +95,7 @@ handling_app_lifecycle = { package = "skribisto-handling-app-lifecycle", version
 import_management = { package = "skribisto-import-management", version = "3.6.2", path = "crates/import_management" }
 search_management = { package = "skribisto-search-management", version = "3.6.2", path = "crates/search_management" }
 prose_management = { package = "skribisto-prose-management", version = "3.6.2", path = "crates/prose_management" }
+project_merge = { package = "skribisto-project-merge", version = "3.6.2", path = "crates/project_merge" }
 skribisto_model = { package = "skribisto-model", version = "3.6.2", path = "crates/skribisto_model" }
 skrib_format = { package = "skribisto-skrib-format", version = "3.6.2", path = "crates/skrib_format" }
 document_ingest = { package = "skribisto-document-ingest", version = "3.6.2", path = "crates/document_ingest" }

@@ -5861,6 +5861,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "skribisto-project-merge"
+version = "3.6.2"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "chrono",
+ "proptest",
+ "serde",
+ "serde_json",
+ "skribisto-binder-ordering",
+ "skribisto-common",
+ "skribisto-model",
+ "skribisto-skrib-format",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "skribisto-prose-management"
 version = "3.6.2"
 dependencies = [

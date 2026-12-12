@@ -1115,3 +1115,30 @@ fn only_a_range_comment_on_its_quote_is_followed() {
     };
     assert_eq!(rewrite.reanchor(&drifted), reanchor(&drifted, new, &[0]));
 }
+
+/// Two texts whose stored place spells the quote: the one with the comment's own
+/// words around it agrees more, the stale one less, and a place out of the text
+/// agrees with nothing.
+#[test]
+fn the_context_around_a_place_tells_the_text_the_comment_was_made_in() {
+    let reason = CommentOrphanReason::NotOrphaned;
+    let stored = StoredAnchor {
+        is_paragraph: false,
+        range_start: 13,
+        range_length: 3,
+        quote_prefix: "The key. The ",
+        quote_exact: "key",
+        quote_exact_truncated: false,
+        quote_suffix: ".",
+        block_ordinal_hint: 0,
+        orphaned: false,
+        orphan_reason: &reason,
+    };
+    let made_in = "The key. The key.";
+    let stale = "Morning. The key. The key.";
+    assert!(sits_on_its_quote(&stored, made_in, &[0]));
+    assert!(sits_on_its_quote(&stored, stale, &[0]));
+    assert_eq!(context_agreement(&stored, made_in), 14);
+    assert!(context_agreement(&stored, stale) < 14);
+    assert_eq!(context_agreement(&stored, "key"), 0);
+}
