@@ -1006,8 +1006,26 @@ pub fn last_touched(path: &Path) -> Option<std::time::SystemTime> {
 /// save that would have followed is stopped by the check anyway).
 ///
 /// Never writes over anything: the name is taken exclusively, and a clash gets
-/// a number.
+/// a number. Its note ([`origin_sidecar`]) names `project`.
 pub fn set_aside(project: &Path, dir: &Path, expected_digest: &str) -> anyhow::Result<PathBuf> {
+    set_aside_noted(project, dir, expected_digest, project)
+}
+
+/// [`set_aside`], the note naming `origin` as the project the copy is a version
+/// of: the copy of a file that is not the project's own (the copy brought into a
+/// merge) is still a version of that project.
+///
+/// The copy is written under a hidden name of its own ([`partial_of`]), synced,
+/// checked against `expected_digest`, given its note, and only then renamed to
+/// the name it is kept under ([`finish_set_aside`]). Whenever it stops, nothing
+/// under that name is a partial copy or one with no note; what a stop leaves
+/// under the hidden name is removed later ([`clean_set_aside_leftovers`]).
+pub fn set_aside_noted(
+    project: &Path,
+    dir: &Path,
+    expected_digest: &str,
+    origin: &Path,
+) -> anyhow::Result<PathBuf> {
     use anyhow::Context;
     use std::io::Write;
 
@@ -1025,29 +1043,24 @@ pub fn set_aside(project: &Path, dir: &Path, expected_digest: &str) -> anyhow::R
 
     let mut source =
         std::fs::File::open(project).with_context(|| format!("opening {}", project.display()))?;
-    let (target, mut out) = (0u32..1000)
-        .find_map(|n| {
-            let name = if n == 0 {
-                format!("{stem} (set aside {stamp}).{ext}")
-            } else {
-                format!("{stem} (set aside {stamp}) {n}.{ext}")
-            };
-            let target = dir.join(name);
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&target)
-            {
-                Ok(file) => Some(Ok((target, file))),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
-                Err(e) => Some(Err(e)),
-            }
-        })
-        .unwrap_or_else(|| Err(std::io::Error::other("no free name")))
-        .with_context(|| format!("creating a copy in {}", dir.display()))?;
+    let (target, partial, _hold) = claim_set_aside(
+        dir,
+        &format!("{stem} (set aside {stamp})"),
+        Some(ext),
+        false,
+    )
+    .with_context(|| format!("creating a copy in {}", dir.display()))?;
+    let forget = || {
+        let _ = std::fs::remove_file(&partial);
+    };
 
     // Hashed as it is copied: the digest is of the bytes that reached the copy.
     let copied = (|| -> anyhow::Result<String> {
+        let mut out = std::fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(&partial)
+            .context("opening the copy")?;
         let mut hasher = HashingWriter {
             inner: &mut out,
             hasher: Default::default(),
@@ -1058,35 +1071,378 @@ pub fn set_aside(project: &Path, dir: &Path, expected_digest: &str) -> anyhow::R
         out.sync_all().context("syncing the copy")?;
         Ok(digest)
     })();
-    drop(out);
     match copied {
         Ok(digest) if digest == expected_digest => {
             // Which project it is a version of: the copy is raw and says nothing
             // of where it came from. Without the note the copy would be kept and
             // never shown, so a note that cannot be written is a copy not taken.
-            if let Err(e) = write_origin(&target, project) {
-                let _ = std::fs::remove_file(&target);
-                return Err(e)
-                    .with_context(|| format!("noting where {} came from", target.display()));
+            // The copy's name must survive a power cut as surely as the save
+            // that is about to replace what it copies: `finish_set_aside` syncs
+            // the folder.
+            if let Err(e) = finish_set_aside(&partial, &target, origin) {
+                forget();
+                return Err(e).with_context(|| {
+                    format!("keeping {} as {}", project.display(), target.display())
+                });
             }
-            // The copy's name must survive a power cut as surely as the save that
-            // is about to replace what it copies.
-            sync_folder(dir).with_context(|| format!("syncing {}", dir.display()))?;
             Ok(target)
         }
         Ok(_) => {
             // Best effort: a copy of a file nobody asked about is not left behind.
-            let _ = std::fs::remove_file(&target);
+            forget();
             anyhow::bail!(
                 "{} changed again before it could be set aside",
                 project.display()
             )
         }
         Err(e) => {
-            let _ = std::fs::remove_file(&target);
+            forget();
             Err(e)
         }
     }
+}
+
+/// How the hidden name a version is written under, before it is kept, starts
+/// and ends: [`partial_of`]. Spelt as the temporary files of a save are, which
+/// sync services leave alone.
+pub const PARTIAL_PREFIX: &str = ".~skrib-set-aside-";
+/// See [`PARTIAL_PREFIX`].
+pub const PARTIAL_SUFFIX: &str = ".part";
+
+/// How long a version being written under its hidden name may go without a
+/// write before it is taken for one a stop left behind: no copy still running
+/// leaves its file this long untouched.
+pub const PARTIAL_LEFTOVER_AGE: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+/// The hidden name, beside it, that the version to be kept at `kept` is written
+/// under until it is whole and noted: `.~skrib-set-aside-<its name>.part`.
+pub fn partial_of(kept: &Path) -> PathBuf {
+    let name = kept
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    kept.with_file_name(format!("{PARTIAL_PREFIX}{name}{PARTIAL_SUFFIX}"))
+}
+
+/// The name of the version a hidden name of [`partial_of`] is written for, or
+/// `None` for a name that is not one.
+pub fn partial_for(name: &str) -> Option<&str> {
+    name.strip_prefix(PARTIAL_PREFIX)?
+        .strip_suffix(PARTIAL_SUFFIX)
+        .filter(|kept| !kept.is_empty())
+}
+
+/// The lock file beside a hidden name ([`partial_of`]): `<hidden name>.lock`. Held
+/// locked by the keep writing under that name for as long as it writes, so the
+/// operating system says whether that keep is alive.
+fn partial_lock(partial: &Path) -> PathBuf {
+    let mut name = partial
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(".lock");
+    partial.with_file_name(name)
+}
+
+/// The hidden names this process is writing under, whatever its locks say.
+fn keeping_here() -> &'static Mutex<std::collections::HashSet<PathBuf>> {
+    static HERE: std::sync::OnceLock<Mutex<std::collections::HashSet<PathBuf>>> =
+        std::sync::OnceLock::new();
+    HERE.get_or_init(Default::default)
+}
+
+/// What says a name taken by [`claim_set_aside`] is being kept: the lock held on
+/// its lock file, and its hidden name registered in this process. Hold it until
+/// the version is named ([`finish_set_aside`]) or given up; dropping it lets go
+/// of both and removes the lock file.
+#[derive(Debug)]
+pub struct KeepHold {
+    partial: PathBuf,
+    lock: Option<(std::fs::File, PathBuf)>,
+}
+
+impl Drop for KeepHold {
+    fn drop(&mut self) {
+        if let Some((file, path)) = self.lock.take() {
+            let _ = file.unlock();
+            drop(file);
+            let _ = std::fs::remove_file(path);
+        }
+        held(keeping_here()).remove(&self.partial);
+    }
+}
+
+/// Take a name in `dir` for a version to keep, `base` then `base 1`, `base 2`…,
+/// with `ext` after it when given: one under which nothing is kept, with no note,
+/// and whose hidden name ([`partial_of`]) this call creates, empty, as a file or
+/// as a folder (`folder`). Returns the name it is to be kept under, the hidden
+/// one, and the [`KeepHold`] that says it is being kept. Taking the hidden name
+/// exclusively is what keeps two processes off one name. What stops left behind
+/// in `dir` is removed first ([`clean_set_aside_leftovers`]).
+pub fn claim_set_aside(
+    dir: &Path,
+    base: &str,
+    ext: Option<&str>,
+    folder: bool,
+) -> std::io::Result<(PathBuf, PathBuf, KeepHold)> {
+    clean_set_aside_leftovers(dir);
+    for n in 0u32..1000 {
+        let stem = if n == 0 {
+            base.to_string()
+        } else {
+            format!("{base} {n}")
+        };
+        let kept = dir.join(match ext {
+            Some(ext) => format!("{stem}.{ext}"),
+            None => stem,
+        });
+        if std::fs::symlink_metadata(&kept).is_ok() || origin_sidecar(&kept).exists() {
+            continue;
+        }
+        let partial = partial_of(&kept);
+        // Registered before it exists: no look of this process at the folder
+        // ever finds it unclaimed.
+        if !held(keeping_here()).insert(partial.clone()) {
+            continue;
+        }
+        let made = if folder {
+            std::fs::create_dir(&partial)
+        } else {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&partial)
+                .map(drop)
+        };
+        let mut hold = KeepHold {
+            partial: partial.clone(),
+            lock: None,
+        };
+        match made {
+            Ok(()) => {
+                // Locked for the whole keep. A file system that locks no file
+                // keeps no lock: the cleaner then removes nothing there. A lock
+                // another holds (a cleaner about to remove this name's old lock
+                // file, or a keep of another process) is no such file system:
+                // the name is given up and another taken.
+                let lock = partial_lock(&partial);
+                let file = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .open(&lock);
+                match file.as_ref().map(|f| f.try_lock()) {
+                    Ok(Ok(())) => {
+                        hold.lock = file.ok().map(|f| (f, lock));
+                    }
+                    Ok(Err(std::fs::TryLockError::WouldBlock)) => {
+                        drop(hold);
+                        let _ = if folder {
+                            std::fs::remove_dir(&partial)
+                        } else {
+                            std::fs::remove_file(&partial)
+                        };
+                        continue;
+                    }
+                    // Locks are not kept here, or the lock file cannot be made.
+                    Ok(Err(std::fs::TryLockError::Error(_))) | Err(_) => {}
+                }
+                return Ok((kept, partial, hold));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("no free name"))
+}
+
+/// Keep the version written, whole, under its hidden name `partial` as `kept`:
+/// its note ([`origin_sidecar`]) naming `origin` is written first and the folder
+/// synced, then the one rename, then the folder synced again. A failure leaves
+/// nothing of this run under `kept` and no note of its own; a name or a note
+/// another keep put there is never touched. `partial` is the caller's to remove.
+pub fn finish_set_aside(partial: &Path, kept: &Path, origin: &Path) -> anyhow::Result<()> {
+    use anyhow::Context;
+    let dir = kept.parent().unwrap_or(Path::new("."));
+    // Whether this run wrote the note: only a note of its own is ever removed.
+    let mut wrote = false;
+    let mut noted = || -> anyhow::Result<()> {
+        // Taken exclusively: a note already there is another keep's.
+        let mut note = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(origin_sidecar(kept))
+            .with_context(|| format!("noting where {} came from", kept.display()))?;
+        wrote = true;
+        std::io::Write::write_all(&mut note, origin.to_string_lossy().as_bytes())
+            .and_then(|()| note.sync_all())
+            .with_context(|| format!("noting where {} came from", kept.display()))?;
+        sync_folder(dir).with_context(|| format!("syncing {}", dir.display()))?;
+        // Nothing takes a name whose hidden one is held: anything there now is
+        // nobody's of this, and is never written over.
+        anyhow::ensure!(
+            std::fs::symlink_metadata(kept).is_err(),
+            "{} appeared while it was being kept",
+            kept.display()
+        );
+        std::fs::rename(partial, kept).with_context(|| format!("naming {}", kept.display()))?;
+        Ok(())
+    };
+    if let Err(e) = noted() {
+        if wrote {
+            let _ = std::fs::remove_file(origin_sidecar(kept));
+        }
+        return Err(e);
+    }
+    sync_folder(dir).with_context(|| format!("syncing {}", dir.display()))
+}
+
+/// Remove from `dir` what a version being kept left when it was stopped before
+/// it was named ([`set_aside_noted`], [`finish_set_aside`]): a file or a folder
+/// under a hidden name of [`partial_of`], with the note written for its version
+/// and its lock file. Best effort.
+///
+/// Only what is provably a leftover: of that exact shape, whose version is not
+/// kept (nothing under its name), that no keep of this process is writing, whose
+/// lock this call can take (the keep that held it has ended, however it ended:
+/// the operating system lets go of a lock with its process), and in which
+/// nothing was written for [`PARTIAL_LEFTOVER_AGE`]. A file system that cannot
+/// say whether a file is locked, or a lock that cannot be tried, leaves
+/// everything as it is: nothing is removed there. Not protected: a keep by a
+/// program that takes no such lock (none of this one's), or a file system whose
+/// locks do not reach other computers sharing it, where only the age protects a
+/// keep under way.
+pub fn clean_set_aside_leftovers(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let now = std::time::SystemTime::now();
+    let old = |path: &Path| {
+        latest_write(path)
+            .and_then(|at| now.duration_since(at).ok())
+            .is_some_and(|age| age > PARTIAL_LEFTOVER_AGE)
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        // A lock file whose hidden name is gone: the keep ended after naming
+        // its version, before removing its lock file.
+        if let Some(partial_name) = name.strip_suffix(".lock")
+            && partial_for(partial_name).is_some()
+        {
+            let partial = dir.join(partial_name);
+            let lock = entry.path();
+            if std::fs::symlink_metadata(&partial).is_err()
+                && !held(keeping_here()).contains(&partial)
+                && old(&lock)
+                && let Some(taken) = take_lock_of(&partial)
+            {
+                // A keep that took this name meanwhile found its lock held and
+                // gave the name up: nothing of it is here to keep.
+                taken.done();
+            }
+            continue;
+        }
+        let Some(kept) = partial_for(name) else {
+            continue;
+        };
+        let kept = dir.join(kept);
+        let partial = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_symlink()
+            || std::fs::symlink_metadata(&kept).is_ok()
+            || held(keeping_here()).contains(&partial)
+            || !old(&partial)
+        {
+            continue;
+        }
+        let Some(taken) = take_lock_of(&partial) else {
+            continue;
+        };
+        // Looked at again under the lock: nothing named it meanwhile.
+        if std::fs::symlink_metadata(&kept).is_ok() || !old(&partial) {
+            taken.back_off();
+            continue;
+        }
+        // The note first: a stop between the two leaves the hidden file, which
+        // the next look removes, never a note with no copy being made.
+        let _ = std::fs::remove_file(origin_sidecar(&kept));
+        let _ = if kind.is_dir() {
+            std::fs::remove_dir_all(&partial)
+        } else {
+            std::fs::remove_file(&partial)
+        };
+        taken.done();
+    }
+}
+
+/// The lock of the hidden name `partial`, taken: `None` when another holds it,
+/// or when the lock cannot be tried at all (a file system that locks nothing).
+fn take_lock_of(partial: &Path) -> Option<TakenLock> {
+    let path = partial_lock(partial);
+    let made = std::fs::symlink_metadata(&path).is_err();
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .ok()?;
+    if file.try_lock().is_err() {
+        drop(file);
+        if made {
+            let _ = std::fs::remove_file(&path);
+        }
+        return None;
+    }
+    Some(TakenLock { file, path, made })
+}
+
+/// A lock the cleaner took. Let go of as it backs off, it removes the lock file
+/// it made itself; one that was there stays as it was found.
+struct TakenLock {
+    file: std::fs::File,
+    path: PathBuf,
+    made: bool,
+}
+
+impl TakenLock {
+    /// Let go, removing the lock file whatever made it: what it guarded is gone.
+    fn done(self) {
+        let TakenLock { file, path, .. } = self;
+        drop(file);
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// Let go, leaving the lock file only when it was there before.
+    fn back_off(self) {
+        let TakenLock { file, path, made } = self;
+        drop(file);
+        if made {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// When anything under `path` was last written: the file's own time, or the
+/// latest of a folder's and everything in it. Links are not followed.
+fn latest_write(path: &Path) -> Option<std::time::SystemTime> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    let own = meta.modified().ok();
+    if !meta.is_dir() {
+        return own;
+    }
+    std::fs::read_dir(path)
+        .ok()?
+        .flatten()
+        .filter_map(|e| latest_write(&e.path()))
+        .chain(own)
+        .max()
 }
 
 /// Run `replace`, which puts a finished project in place at `path`, only if what
@@ -1182,31 +1538,32 @@ pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAs
         .filter(|s| !s.is_empty())
         .unwrap_or("project");
     let stamp = chrono::Local::now().format("%Y-%m-%d %H%M%S");
-    let target = (0u32..1000)
-        .map(|n| {
-            if n == 0 {
-                dir.join(format!("{stem} history (set aside {stamp})"))
-            } else {
-                dir.join(format!("{stem} history (set aside {stamp}) {n}"))
-            }
-        })
-        .find_map(|target| match std::fs::create_dir(&target) {
-            Ok(()) => Some(Ok(target)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
-            Err(e) => Some(Err(e)),
-        })
-        .unwrap_or_else(|| Err(std::io::Error::other("no free name")))
-        .with_context(|| format!("creating a folder in {}", dir.display()))?;
+    // Copied under a hidden name, and named once whole and noted
+    // (`finish_set_aside`): a stop never leaves half of it under its name.
+    let (target, partial, _hold) = claim_set_aside(
+        dir,
+        &format!("{stem} history (set aside {stamp})"),
+        None,
+        true,
+    )
+    .with_context(|| format!("creating a folder in {}", dir.display()))?;
     // One level: the history folder holds an index and one file per version.
     let entries = match std::fs::read_dir(&history) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if let Err(e) = finish_set_aside(&partial, &target, &root) {
+                let _ = std::fs::remove_dir_all(&partial);
+                return Err(e);
+            }
             return Ok(HistoryAside {
                 path: target,
                 replaces: None,
             });
         }
-        Err(e) => return Err(e).with_context(|| format!("listing {}", history.display())),
+        Err(e) => {
+            let _ = std::fs::remove_dir(&partial);
+            return Err(e).with_context(|| format!("listing {}", history.display()));
+        }
     };
     // From here on a failure removes what was copied so far: half a copy called
     // "kept" would let the save that follows write over the only whole one.
@@ -1222,7 +1579,7 @@ pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAs
             let Ok(mut from) = std::fs::File::open(entry.path()) else {
                 continue;
             };
-            let to_path = target.join(entry.file_name());
+            let to_path = partial.join(entry.file_name());
             let mut to = std::fs::File::create(&to_path)
                 .with_context(|| format!("creating {}", to_path.display()))?;
             let mut buf = vec![0u8; 1 << 16];
@@ -1247,14 +1604,11 @@ pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAs
                     .with_context(|| format!("syncing {}", to_path.display()))?;
             }
         }
-        write_origin(&target, &root)
-            .with_context(|| format!("noting where {} came from", target.display()))?;
-        sync_folder(&target).with_context(|| format!("syncing {}", target.display()))?;
-        Ok(())
+        sync_folder(&partial).with_context(|| format!("syncing {}", partial.display()))?;
+        finish_set_aside(&partial, &target, &root)
     })();
     if let Err(e) = copied {
-        let _ = std::fs::remove_dir_all(&target);
-        let _ = std::fs::remove_file(origin_sidecar(&target));
+        let _ = std::fs::remove_dir_all(&partial);
         return Err(e);
     }
     Ok(HistoryAside {
@@ -1846,6 +2200,227 @@ mod tests {
         let again = set_aside(&path, &aside, &digest(b"not even a zip")).unwrap();
         assert_ne!(kept, again);
         assert!(kept.exists());
+    }
+
+    /// A version kept is named only once whole and noted: nothing is left under
+    /// its hidden name, and its note names the project it was kept for.
+    #[test]
+    fn a_version_is_named_only_once_whole_and_noted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("copy.skrib");
+        std::fs::write(&path, b"the copy brought in").unwrap();
+        let project = dir.path().join("Novel.skrib");
+        let aside = dir.path().join("aside");
+        let kept =
+            set_aside_noted(&path, &aside, &digest(b"the copy brought in"), &project).unwrap();
+        assert_eq!(
+            read_origin(&kept),
+            Some(project.to_string_lossy().into_owned())
+        );
+        let mut names: Vec<String> = std::fs::read_dir(&aside)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        let name = kept.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(names, vec![name.clone(), format!("{name}.origin")]);
+        assert_eq!(
+            partial_for(&format!(".~skrib-set-aside-{name}.part")),
+            Some(name.as_str())
+        );
+        assert_eq!(partial_for(".~skrib-set-aside-.part"), None);
+        assert_eq!(partial_for("Novel (set aside x).skrib"), None);
+    }
+
+    /// A keep still under way is never removed, however old its files look (a
+    /// long stretch with nothing written, a clock set forward): the lock it
+    /// holds says it is alive, and a keep of this very process is known as
+    /// such. Once it has ended, its leftovers go.
+    #[test]
+    fn a_keep_under_way_is_never_taken_for_a_leftover() {
+        let dir = tempfile::tempdir().unwrap();
+        let aside = dir.path();
+        let old = std::time::SystemTime::now() - PARTIAL_LEFTOVER_AGE * 4;
+        let age = |path: &Path| {
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        };
+
+        // A keep of another process: its lock held, its file old.
+        let other = partial_of(&aside.join("Novel (set aside a).skrib"));
+        std::fs::write(&other, b"being written").unwrap();
+        age(&other);
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(partial_lock(&other))
+            .unwrap();
+        if lock.try_lock().is_err() {
+            // A file system that locks nothing: no look at it is made here.
+            return;
+        }
+        // A keep of this process, its file old too.
+        let (_, own, hold) =
+            claim_set_aside(aside, "Novel (set aside b)", Some("skrib"), false).unwrap();
+        std::fs::write(&own, b"being written here").unwrap();
+        age(&own);
+
+        clean_set_aside_leftovers(aside);
+        assert!(other.exists(), "its keep holds its lock");
+        assert!(own.exists(), "a keep of this process");
+
+        // Both end without naming their version, as a stop would.
+        drop(lock);
+        drop(hold);
+        clean_set_aside_leftovers(aside);
+        assert!(!other.exists());
+        assert!(!partial_lock(&other).exists());
+        assert!(!own.exists(), "its keep let go of it unnamed");
+    }
+
+    /// Another process holds the lock of a hidden name (its cleaner, about to
+    /// remove that name's leftover lock file): a keep never takes that name
+    /// without its lock, it takes another, locked. Only a file system that locks
+    /// nothing lets a keep go on unlocked.
+    #[test]
+    fn a_name_whose_lock_another_holds_is_not_taken_unlocked() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("Novel (set aside x).skrib");
+        // The other process: its handle on the lock file of that name, locked.
+        let other = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(partial_lock(&partial_of(&first)))
+            .unwrap();
+        if other.try_lock().is_err() {
+            return; // A file system that locks nothing.
+        }
+        let (kept, partial, hold) =
+            claim_set_aside(dir.path(), "Novel (set aside x)", Some("skrib"), false).unwrap();
+        assert_ne!(kept, first, "the name whose lock is held is not taken");
+        assert!(hold.lock.is_some(), "the name taken is locked");
+        let probe = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(partial_lock(&partial))
+            .unwrap();
+        assert!(probe.try_lock().is_err(), "held by the keep");
+        assert!(
+            !partial_of(&first).exists(),
+            "nothing is left under the other name"
+        );
+        drop(other);
+    }
+
+    /// The cleaner leaves no lock file of its own beside a hidden name it does
+    /// not remove.
+    #[test]
+    fn a_cleaner_that_backs_off_leaves_no_lock_file_of_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = dir.path().join("Novel (set aside a).skrib");
+        let partial = partial_of(&kept);
+        std::fs::write(&partial, b"half").unwrap();
+        // Old by its time, but its version is there: no leftover.
+        std::fs::File::options()
+            .write(true)
+            .open(&partial)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - PARTIAL_LEFTOVER_AGE * 2)
+            .unwrap();
+        std::fs::write(&kept, b"named").unwrap();
+        clean_set_aside_leftovers(dir.path());
+        assert!(partial.exists());
+        assert!(!partial_lock(&partial).exists());
+    }
+
+    /// A keep that finds its name, or that name's note, taken by another keep
+    /// fails, and leaves the other's note and version as they are.
+    #[test]
+    fn a_keep_never_removes_a_note_it_did_not_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = Path::new("/books/Novel");
+        let (kept, partial, _hold) =
+            claim_set_aside(dir.path(), "Novel (set aside x)", None, true).unwrap();
+        // Another program put a version and its note under that name meanwhile.
+        std::fs::create_dir(&kept).unwrap();
+        std::fs::write(kept.join("a"), b"theirs").unwrap();
+        write_origin(&kept, Path::new("/books/Other")).unwrap();
+        assert!(finish_set_aside(&partial, &kept, project).is_err());
+        assert_eq!(read_origin(&kept).as_deref(), Some("/books/Other"));
+        assert_eq!(std::fs::read(kept.join("a")).unwrap(), b"theirs");
+
+        // Only the note there: the same.
+        let (kept, partial, _hold) =
+            claim_set_aside(dir.path(), "Novel (set aside y)", None, true).unwrap();
+        write_origin(&kept, Path::new("/books/Other")).unwrap();
+        assert!(finish_set_aside(&partial, &kept, project).is_err());
+        assert_eq!(read_origin(&kept).as_deref(), Some("/books/Other"));
+        assert!(!kept.exists());
+    }
+
+    /// What a stop leaves under a hidden name (a file or a folder, and the note
+    /// written for its version) is removed once nothing was written in it for a
+    /// while and its version is not there; nothing else is.
+    #[test]
+    fn only_what_a_stopped_keeping_left_is_cleaned_and_only_once_it_is_stale() {
+        let dir = tempfile::tempdir().unwrap();
+        let aside = dir.path();
+        let old = std::time::SystemTime::now() - PARTIAL_LEFTOVER_AGE * 2;
+        let age = |path: &Path| {
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        };
+        let project = Path::new("/books/Novel.skrib");
+        // Stopped after its note, before its rename: half a copy, and a note.
+        let stopped = aside.join("Novel (set aside a).skrib");
+        let stopped_partial = partial_of(&stopped);
+        std::fs::write(&stopped_partial, b"half a cop").unwrap();
+        write_origin(&stopped, project).unwrap();
+        age(&stopped_partial);
+        // A folder stopped while it was copied.
+        let folder = aside.join("Novel (set aside b)");
+        let folder_partial = partial_of(&folder);
+        std::fs::create_dir_all(folder_partial.join("texts")).unwrap();
+        std::fs::write(folder_partial.join("texts").join("1.txt"), b"a").unwrap();
+        age(&folder_partial.join("texts").join("1.txt"));
+        let texts = std::fs::File::open(folder_partial.join("texts")).unwrap();
+        let _ = texts.set_modified(old);
+        let _ = std::fs::File::open(&folder_partial)
+            .unwrap()
+            .set_modified(old);
+        // One still being written.
+        let running = partial_of(&aside.join("Novel (set aside c).skrib"));
+        std::fs::write(&running, b"being written").unwrap();
+        // One whose version is there: not provably a leftover.
+        let there = aside.join("Novel (set aside d).skrib");
+        std::fs::write(&there, b"kept").unwrap();
+        std::fs::write(partial_of(&there), b"?").unwrap();
+        age(&partial_of(&there));
+        // Names of another shape, however old.
+        let other = aside.join(".~skrib-something-else.part");
+        std::fs::write(&other, b"x").unwrap();
+        age(&other);
+
+        clean_set_aside_leftovers(aside);
+        assert!(!stopped_partial.exists());
+        assert!(!origin_sidecar(&stopped).exists(), "its note goes with it");
+        #[cfg(unix)]
+        assert!(!folder_partial.exists(), "a folder stopped half copied");
+        assert!(running.exists(), "still being written");
+        assert!(partial_of(&there).exists() && there.exists());
+        assert!(other.exists());
     }
 
     #[test]
