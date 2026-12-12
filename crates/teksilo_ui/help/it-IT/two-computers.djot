@@ -49,6 +49,9 @@ rispondi. Per un progetto salvato come un solo file, le risposte sono:
   nei tuoi backup, quindi non si perde nulla.
 - *Usa la versione sul disco* riapre il progetto com'è sul disco. Ciò che avevi scritto qui viene
   prima messo in una copia di soccorso.
+- *Unisci i due…* tiene la tua versione come progetto e la versione che era sul disco con i tuoi
+  backup, poi mostra che cosa ha cambiato ciascuna delle due (vedi *Unire due versioni modificate*
+  sotto). Non viene unito nulla prima che tu sia d'accordo.
 - *Apri l'altra versione* apre la versione sul disco in una finestra a parte, così puoi leggerle
   una accanto all'altra prima di decidere.
 - *Salva la mia come copia…* salva ciò che hai qui con un altro nome e lascia il progetto sul disco
@@ -71,12 +74,93 @@ sincronizzazione tiene entrambe le versioni e dà a una di esse un nome più lun
 te lo dice con un avviso:
 
 - *Aprila* apre quella versione in una finestra a parte, da leggere accanto alla tua.
+- *Uniscila a quest’opera…* salva il tuo progetto, poi ti dice quale delle due è più recente e, se
+  sono state modificate entrambe, mostra che cosa ha cambiato ciascuna (vedi *Unire due versioni
+  modificate* sotto). Non viene unito nulla prima che tu sia d'accordo, e l'altra versione resta
+  dov'è.
 - *Spostala nei miei backup* la toglie dalla cartella sincronizzata e la conserva con i tuoi
   backup.
 - *Lasciala* chiude l'avviso. Il file resta dov'è.
 
-Skribisto non unisce mai due versioni. Per portare del testo da una all'altra, apri entrambe e
-copia ciò che ti serve.
+## Portare con sé una copia
+
+Senza un servizio di sincronizzazione, puoi portare il progetto con te, su una chiavetta USB o
+con qualsiasi altro mezzo.
+
+1. Scegli *Progetto ▸ Salva una copia per un altro dispositivo…* e salva la copia dove puoi
+   portarla con te. Il tuo progetto viene prima salvato, così la copia contiene tutto ciò che
+   vedi. Resta dov'è, e puoi continuare a lavorarci se vuoi.
+2. Apri la copia sull'altro dispositivo e lavora lì.
+3. Tornato a questo computer, apri il tuo progetto, scegli *Progetto ▸ Riporta una copia…* e
+   seleziona la copia che hai riportato.
+
+Skribisto confronta allora i due. Ogni file di progetto tiene traccia degli stati per cui è
+passato, e la risposta viene da queste tracce, non dalle date dei file. Quindi è giusta anche
+quando l'orologio di uno dei dispositivi è sbagliato.
+
+- *Nulla da riportare*: i due contengono la stessa cosa.
+- *La copia è più recente*: la copia è partita da ciò che il tuo progetto contiene ed è stata
+  modificata in seguito. *Sostituisci questo progetto* mette la copia al posto del tuo progetto.
+  Il file sostituito viene prima conservato con i tuoi backup, in *Progetto ▸ Backup…*.
+- *Questo progetto è più recente*: la copia è uno stato precedente del tuo progetto. Non c'è
+  nulla da riportare.
+- *Sono stati modificati entrambi*: hai lavorato su entrambi da quando è stata fatta la copia.
+  Nulla viene ancora sostituito. *Unisci…* mostra che cosa darebbe mantenere le modifiche di
+  entrambi, e ti chiede dove entrambi hanno modificato la stessa cosa (vedi sotto). *Apri la
+  copia* la apre invece come progetto separato.
+- *Non si può dire quale sia più recente*: i due sono lo stesso progetto, ma nessuno dei due file
+  registra uno stato per cui l'altro è passato. Succede con una copia fatta copiando il file a
+  mano con una versione di Skribisto che non teneva questa traccia. Nulla viene sostituito.
+  *Unisci…* è proposto anche qui, ma senza nulla con cui misurare i due, ogni differenza diventa
+  una domanda.
+- *Un altro progetto*: il file che hai selezionato non è una copia di questo progetto.
+
+Prima di qualsiasi confronto, salva il tuo progetto: il confronto avviene tra i due file. Un
+progetto conservato come cartella viene confrontato e sostituito allo stesso modo: la sua cartella
+viene sostituita per intero, e la cartella di prima è conservata con i tuoi backup.
+
+Se invece apri una copia con *Progetto ▸ Apri progetto…*, Skribisto riconosce un progetto che hai
+già e ti chiede prima se confrontare i due o aprire la copia così com'è. Una copia aperta così
+com'è diventa un secondo progetto accanto al primo.
+
+## Unire due versioni modificate
+
+Quando il tuo progetto e una copia sono stati modificati entrambi, *Unisci…* legge i due file e
+mostra che cosa farebbe. Nulla viene scritto finché non scegli *Unisci*.
+
+- *Da decidere* elenca ciò che entrambi hanno modificato nello stesso punto: lo stesso paragrafo
+  riscritto due volte, o una scena rimossa in uno e riscritta nell'altro. Per ciascuno scegli
+  *Quello di questo progetto* o *Quello della copia*. Per un testo puoi scegliere anche
+  *Entrambi*, che mantiene i tuoi paragrafi e mette quelli della copia subito dopo, senza
+  contrassegni. *Confronta i testi…* mostra i due affiancati, con la versione da cui entrambi sono
+  partiti e ciò che verrebbe mantenuto. *Mantieni entrambi per tutti* risponde a tutti i testi
+  ancora in sospeso.
+- Ciò che entrambi hanno modificato in punti diversi viene unito senza domande: per esempio un
+  testo in cui ciascuno ha modificato paragrafi diversi.
+- Ciò che solo la copia ha modificato viene preso, e ciò che solo il tuo progetto ha modificato
+  resta.
+
+Ogni domanda su un testo attende la tua risposta. Le altre ne hanno già una: ciò che contiene il
+tuo progetto oppure, quando uno dei due ha rimosso qualcosa che l'altro ha modificato, mantenerlo.
+Cambiala se vuoi.
+
+Sotto ogni domanda sono mostrati i due valori a parole: ciò che ha il tuo progetto e ciò che ha la
+copia.
+
+I due file vengono prima conservati così come sono con i tuoi backup, in *Progetto ▸ Backup…*. Poi
+il tuo progetto viene sostituito da quello unito e riaperto. I commenti seguono il loro testo; un
+commento le cui parole non ci sono più viene conservato, senza una posizione. Se il risultato non
+è quello che volevi, *Rimetti il mio…* apre la tua versione di prima, e *Ripristina…* la rimette
+al suo posto.
+
+Un progetto tenuto come cartella viene unito a una copia allo stesso modo. La sua cartella viene
+sostituita per intero da quella unita, e la cartella di prima è conservata con i tuoi backup. Se la
+cartella non è completa su questo computer, perché il salvataggio di un altro computer sta ancora
+arrivando, non viene scritto nulla: aspetta che sia completa, poi riporta di nuovo la copia. Se
+Skribisto viene fermato mentre la cartella viene sostituita, alla prossima apertura del progetto c'è
+o la cartella di prima o quella unita, mai un miscuglio delle due.
+
+A volte la cartella di prima resta invece accanto al progetto, con il nome del progetto seguito da `(set aside` e dalla data. Succede quando i backup sono su un altro disco e la cartella non è stata copiata lì per intero. Il messaggio alla fine della sostituzione dice dove si trova. Skribisto non elimina mai quella cartella: spostala o eliminala tu quando non ti serve più. Una cartella il cui nome contiene `(not finished` e una data è stata lasciata da una sostituzione interrotta; viene conservata allo stesso modo.
 
 ## Quando il file è nel cloud, non su questo computer
 

@@ -48,6 +48,9 @@ Dla projektu zapisanego jako jeden plik odpowiedzi są następujące:
   skopiowana do kopii zapasowych, więc nic nie ginie.
 - *Użyj wersji z dysku* otwiera projekt ponownie w takim stanie, w jakim jest na dysku. To, co
   tutaj napisałeś, trafia najpierw do kopii ratunkowej.
+- *Połącz oba…* zachowuje Twoją wersję jako projekt, a wersję, która była na dysku, wśród kopii
+  zapasowych, po czym pokazuje, co zmieniła każda z nich (zobacz *Łączenie dwóch zmienionych wersji*
+  niżej). Nic nie zostanie połączone, zanim się zgodzisz.
 - *Otwórz drugą wersję* otwiera wersję z dysku we własnym oknie, abyś mógł przeczytać obie obok
   siebie, zanim zdecydujesz.
 - *Zapisz moją jako kopię…* zapisuje to, co masz tutaj, pod inną nazwą, a projekt na dysku
@@ -69,12 +72,90 @@ i jednej z nich nadaje dłuższą nazwę, na przykład *Novel (conflicted copy 2
 Skribisto znajduje taki plik obok Twojego projektu i informuje o tym w powiadomieniu:
 
 - *Otwórz ją* otwiera tę wersję we własnym oknie, abyś mógł ją czytać obok swojej.
+- *Połącz z tym dziełem…* zapisuje Twój projekt, po czym mówi, która z dwóch wersji jest nowsza, a
+  gdy zmieniono obie, pokazuje, co zmieniła każda (zobacz *Łączenie dwóch zmienionych wersji*
+  niżej). Nic nie zostanie połączone, zanim się zgodzisz, a druga wersja zostaje tam, gdzie jest.
 - *Przenieś ją do moich kopii zapasowych* zabiera ją z synchronizowanego folderu i trzyma razem
   z Twoimi kopiami zapasowymi.
 - *Zostaw ją* zamyka powiadomienie. Plik zostaje tam, gdzie jest.
 
-Skribisto nigdy nie łączy dwóch wersji. Aby przenieść tekst z jednej do drugiej, otwórz obie
-i skopiuj to, czego potrzebujesz.
+## Samodzielne przenoszenie kopii
+
+Bez usługi synchronizacji możesz przenosić projekt samodzielnie, na pamięci USB lub w dowolny inny
+sposób.
+
+1. Wybierz *Projekt ▸ Zapisz kopię dla innego urządzenia…* i zapisz kopię tam, skąd możesz ją
+   zabrać ze sobą. Twój projekt jest najpierw zapisywany, więc kopia zawiera wszystko, co
+   widzisz. Zostaje tam, gdzie jest, i możesz dalej w nim pracować, jeśli chcesz.
+2. Otwórz kopię na innym urządzeniu i pracuj tam.
+3. Po powrocie do tego komputera otwórz swój projekt, wybierz *Projekt ▸ Wczytaj kopię…* i wskaż
+   kopię przyniesioną z powrotem.
+
+Skribisto porównuje wtedy jedno z drugim. Każdy plik projektu przechowuje zapis stanów, przez
+które przeszedł, a odpowiedź wynika z tych zapisów, nie z dat plików. Jest więc poprawna nawet
+wtedy, gdy zegar jednego z urządzeń źle chodzi.
+
+- *Nie ma czego wczytywać*: jedno i drugie zawiera to samo.
+- *Kopia jest nowsza*: kopia powstała z tego, co zawiera Twój projekt, i została potem zmieniona.
+  *Zastąp ten projekt* umieszcza kopię w miejscu Twojego projektu. Zastępowany plik trafia
+  najpierw do Twoich kopii zapasowych, w *Projekt ▸ Kopie zapasowe…*.
+- *Ten projekt jest nowszy*: kopia to wcześniejszy stan Twojego projektu. Nie ma czego wczytywać.
+- *Obie wersje zostały zmienione*: od czasu zrobienia kopii pracowano i nad projektem, i nad
+  kopią. Nic nie zostaje jeszcze zastąpione. *Połącz je…* pokazuje, co dałoby zachowanie zmian z
+  obu, i pyta tam, gdzie w obu zmieniono to samo (zobacz niżej). *Otwórz kopię* otwiera ją
+  natomiast jako osobny projekt.
+- *Nie da się ustalić, co jest nowsze*: to ten sam projekt, ale żaden z dwóch plików nie zawiera
+  zapisu stanu, przez który przeszedł drugi. Tak bywa z kopią zrobioną przez ręczne skopiowanie
+  pliku w wersji Skribisto, która nie prowadziła takiego zapisu. Nic nie zostaje zastąpione.
+  *Połącz je…* jest dostępne także tutaj, ale skoro nie ma do czego porównać obu wersji, każda
+  różnica staje się pytaniem.
+- *Inny projekt*: wybrany plik nie jest kopią tego projektu.
+
+Zanim cokolwiek zostanie porównane, zapisz swój projekt: porównywane są dwa pliki. Projekt trzymany
+w folderze jest porównywany i zastępowany tak samo: jego folder zostaje zastąpiony w całości, a
+poprzedni folder trafia do Twoich kopii zapasowych.
+
+Jeśli zamiast tego otworzysz kopię przez *Projekt ▸ Otwórz projekt…*, Skribisto rozpozna projekt,
+który już masz, i najpierw zapyta, czy porównać jedno z drugim, czy otworzyć kopię w obecnej
+postaci. Kopia otwarta w obecnej postaci staje się drugim projektem obok pierwszego.
+
+## Łączenie dwóch zmienionych wersji
+
+Gdy zmieniono i Twój projekt, i kopię, *Połącz je…* odczytuje oba pliki i pokazuje, co zostałoby
+zrobione. Nic nie jest zapisywane, dopóki nie wybierzesz *Połącz*.
+
+- *Do rozstrzygnięcia* wymienia to, co w obu zmieniono w tym samym miejscu: ten sam akapit
+  napisany na nowo dwa razy albo scenę usuniętą w jednej wersji i napisaną na nowo w drugiej. Dla
+  każdej pozycji wybierasz *Z tego projektu* albo *Z kopii*. Dla tekstu możesz też wybrać *Oba*:
+  Twoje akapity zostają, a akapity z kopii trafiają zaraz za nimi, bez oznaczenia. *Porównaj
+  teksty…* pokazuje oba obok siebie, razem z wersją, od której oba wyszły, i z tym, co zostałoby
+  zachowane. *Zachowaj oba dla wszystkich* odpowiada na wszystkie teksty, które jeszcze czekają.
+- To, co w obu zmieniono w różnych miejscach, jest łączone bez pytania: na przykład tekst, w
+  którym po każdej stronie zmieniono inne akapity.
+- To, co zmieniono tylko w kopii, zostaje przejęte, a to, co zmieniono tylko w Twoim projekcie,
+  zostaje.
+
+Każde pytanie o tekst wymaga Twojej odpowiedzi. Pozostałe mają już odpowiedź: to, co jest w Twoim
+projekcie, albo – gdy po jednej stronie usunięto coś, co po drugiej zmieniono – zachowanie tego.
+Zmień ją, jeśli chcesz.
+
+Pod każdym pytaniem widać obie wartości, opisane słowami: to, co ma Twój projekt, i to, co ma
+kopia.
+
+Oba pliki są najpierw zachowywane bez zmian wśród Twoich kopii zapasowych, w *Projekt ▸ Kopie
+zapasowe…*. Potem Twój projekt zostaje zastąpiony połączonym i otwarty ponownie. Komentarze idą za
+swoim tekstem; komentarz, którego słów już nie ma, zostaje zachowany, bez miejsca. Jeśli wynik nie
+jest taki, jak trzeba, *Przywróć moją…* otwiera Twoją wcześniejszą wersję, a *Przywróć…* przywraca
+ją tam na miejsce.
+
+Projekt trzymany w folderze jest łączony z kopią tak samo. Jego folder zostaje w całości zastąpiony
+połączonym, a poprzedni folder trafia do Twoich kopii zapasowych. Jeśli folder nie jest kompletny na
+tym komputerze, bo zapis z innego komputera jeszcze dociera, nic nie zostaje zapisane: poczekaj, aż
+będzie kompletny, a potem wczytaj kopię jeszcze raz. Jeśli Skribisto zostanie zatrzymane w trakcie
+zastępowania folderu, przy następnym otwarciu projektu będzie to albo poprzedni folder, albo
+połączony, nigdy mieszanka obu.
+
+Czasem poprzedni folder zostaje zamiast tego obok projektu, pod nazwą projektu z dopiskiem `(set aside` i datą. Dzieje się tak, gdy kopie zapasowe są na innym dysku i folderu nie udało się tam skopiować w całości. Komunikat na końcu zastępowania mówi, gdzie się znajduje. Skribisto nigdy nie usuwa tego folderu: przenieś go lub usuń samodzielnie, gdy nie będzie już potrzebny. Folder z dopiskiem `(not finished` i datą zostawiło przerwane zastępowanie; jest przechowywany tak samo.
 
 ## Gdy plik jest w chmurze, a nie na tym komputerze
 

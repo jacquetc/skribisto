@@ -48,6 +48,9 @@ usted responda. Para un proyecto guardado como un solo archivo, las respuestas s
   antes a sus copias de seguridad, de modo que no se pierde nada.
 - *Usar la versión del disco* vuelve a abrir el proyecto tal como está en el disco. Lo que había
   escrito aquí se guarda antes en una copia de rescate.
+- *Combinar los dos…* conserva su versión como el proyecto y la versión que estaba en el disco con
+  sus copias de seguridad, y luego muestra lo que cambió cada una de las dos (véase *Combinar dos
+  versiones modificadas* más abajo). No se combina nada antes de que usted lo acepte.
 - *Abrir la otra versión* abre la versión del disco en una ventana propia, para que pueda leer
   las dos una junto a otra antes de decidir.
 - *Guardar la mía como copia…* guarda lo que tiene aquí con otro nombre, y deja el proyecto del
@@ -70,12 +73,92 @@ conservan ambos y dan a uno de ellos un nombre más largo, como *Novel (conflict
 aviso:
 
 - *Abrirla* abre esa versión en una ventana propia, para leerla junto a la suya.
+- *Combinarla con esta obra…* guarda su proyecto, le dice cuál de las dos es más reciente y, cuando
+  se cambiaron las dos, muestra lo que cambió cada una (véase *Combinar dos versiones modificadas*
+  más abajo). No se combina nada antes de que usted lo acepte, y la otra versión se queda donde
+  está.
 - *Moverla a mis copias de seguridad* la saca de la carpeta sincronizada y la guarda con sus
   copias de seguridad.
 - *Dejarla* cierra el aviso. El archivo se queda donde está.
 
-Skribisto nunca fusiona dos versiones. Para llevar texto de una a la otra, abra ambas y copie lo
-que necesite.
+## Llevar una copia usted mismo
+
+Sin un servicio de sincronización, puede llevar el proyecto usted mismo, en una memoria USB o por
+cualquier otro medio.
+
+1. Elija *Proyecto ▸ Guardar una copia para otro dispositivo…* y guarde la copia donde pueda
+   llevársela. Su proyecto se guarda primero, de modo que la copia contiene todo lo que usted ve.
+   Se queda donde está, y puede seguir trabajando en él si lo desea.
+2. Abra la copia en el otro dispositivo y trabaje allí.
+3. De vuelta en este ordenador, abra su proyecto, elija *Proyecto ▸ Traer una copia…* y
+   seleccione la copia que ha traído de vuelta.
+
+Skribisto compara entonces los dos. Cada archivo de proyecto lleva un registro de los estados por
+los que ha pasado, y la respuesta sale de esos registros, no de las fechas de los archivos. Por
+eso es correcta incluso cuando el reloj de uno de los dispositivos está mal.
+
+- *Nada que traer*: los dos contienen lo mismo.
+- *La copia es más reciente*: la copia partió de lo que contiene su proyecto y se modificó
+  después. *Reemplazar este proyecto* pone la copia en el lugar de su proyecto. El archivo
+  reemplazado se conserva antes con sus copias de seguridad, en
+  *Proyecto ▸ Copias de seguridad…*.
+- *Este proyecto es más reciente*: la copia es un estado anterior de su proyecto. No hay nada
+  que traer.
+- *Los dos han cambiado*: ha trabajado en los dos desde que se hizo la copia. Todavía no se
+  reemplaza nada. *Combinar…* muestra qué resultaría de conservar los cambios de ambos, y le
+  pregunta allí donde los dos cambiaron lo mismo (véase más abajo). *Abrir la copia* la abre, en
+  cambio, como un proyecto aparte.
+- *No se puede saber cuál es más reciente*: los dos son el mismo proyecto, pero ninguno de los dos
+  archivos registra un estado por el que haya pasado el otro. Esto ocurre con una copia hecha
+  copiando el archivo a mano con una versión de Skribisto que no llevaba ese registro. No se
+  reemplaza nada. *Combinar…* se ofrece también aquí, pero sin nada con que medir los dos, cada
+  diferencia es una pregunta.
+- *Otro proyecto*: el archivo que ha seleccionado no es una copia de este proyecto.
+
+Antes de comparar nada, guarde su proyecto: la comparación se hace entre los dos archivos. Un
+proyecto guardado como carpeta se compara y se reemplaza de la misma manera: su carpeta se reemplaza
+entera, y la carpeta de antes se conserva con sus copias de seguridad.
+
+Si en cambio abre una copia con *Proyecto ▸ Abrir proyecto…*, Skribisto reconoce un proyecto que
+ya tiene y le pregunta primero si quiere comparar los dos o abrir la copia tal cual. Una copia
+abierta tal cual pasa a ser un segundo proyecto junto al primero.
+
+## Combinar dos versiones modificadas
+
+Cuando su proyecto y una copia han cambiado los dos, *Combinar…* lee los dos archivos y muestra lo
+que haría. No se escribe nada hasta que elija *Combinar*.
+
+- *Por decidir* enumera lo que ambos cambiaron en el mismo lugar: el mismo párrafo reescrito dos
+  veces, o una escena eliminada en uno y reescrita en el otro. Para cada caso, elija *El de este
+  proyecto* o *El de la copia*. Para un texto también puede elegir *Ambos*, que conserva sus
+  párrafos y pone los de la copia a continuación, sin marca. *Comparar los textos…* muestra los
+  dos lado a lado, con la versión de la que ambos partieron y lo que se conservaría. *Conservar
+  ambos en todos* responde a todos los textos aún pendientes.
+- Lo que ambos cambiaron en lugares distintos se combina sin preguntar: por ejemplo, un texto en
+  el que cada uno cambió párrafos diferentes.
+- Lo que solo cambió la copia se toma, y lo que solo cambió su proyecto se queda.
+
+Cada pregunta sobre un texto necesita su respuesta. Las demás ya tienen una: lo que contiene su
+proyecto o, cuando uno de los dos eliminó algo que el otro cambió, conservarlo. Cámbiela si lo
+desea.
+
+Bajo cada pregunta se muestran los dos valores en palabras: lo que tiene su proyecto y lo que tiene
+la copia.
+
+Los dos archivos se guardan primero tal como estaban con sus copias de seguridad, en *Proyecto ▸
+Copias de seguridad…*. Después su proyecto se reemplaza por el combinado y se vuelve a abrir. Los
+comentarios siguen a su texto; un comentario cuyas palabras ya no están se conserva, sin lugar. Si
+el resultado no es el que quería, *Volver a poner el mío…* abre su versión anterior, y
+*Restaurar…* la vuelve a poner allí.
+
+Un proyecto guardado como carpeta se combina con una copia de la misma manera. Su carpeta se
+reemplaza entera por la combinada, y la carpeta de antes se conserva con sus copias de seguridad. Si
+la carpeta no está completa en este ordenador, porque todavía está llegando el guardado de otro
+ordenador, no se escribe nada: espere a que esté completa y luego vuelva a traer la copia. Si
+Skribisto se detiene mientras se reemplaza la carpeta, la próxima vez que se abra el proyecto será
+la carpeta de antes o la combinada, nunca una mezcla de las dos.
+
+A veces la carpeta de antes queda en cambio junto a su proyecto, con el nombre del proyecto seguido de `(set aside` y la fecha. Ocurre cuando sus copias de seguridad están en otro disco y la carpeta no pudo copiarse allí entera. El mensaje al final del reemplazo dice dónde está. Skribisto nunca borra esa carpeta: muévala o bórrela usted cuando ya no la necesite. Una carpeta cuyo nombre lleva `(not finished` y una fecha la dejó un reemplazo interrumpido; se conserva de la misma manera.
 
 ## Cuando el archivo está en la nube, no en este ordenador
 

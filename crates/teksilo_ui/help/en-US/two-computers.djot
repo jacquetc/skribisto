@@ -47,6 +47,9 @@ saved as one file, the answers are:
   your backups, so nothing is lost.
 - *Use the version on disk* reopens the project as it is on disk. What you had typed here is
   first put in a rescue copy.
+- *Bring the two together…* keeps your version as the project and the version that was on disk
+  with your backups, then shows what each of the two changed (see *Bringing two changed versions
+  together* below). Nothing is merged before you agree.
 - *Open the other version* opens the version on disk in a window of its own, so you can read the
   two side by side before you decide.
 - *Save mine as a copy…* saves what you have here under another name, and leaves the project on
@@ -67,11 +70,84 @@ longer name, such as *Novel (conflicted copy 2026-12-07).skrib*. Skribisto finds
 beside your project and says so in a notice:
 
 - *Open it* opens that version in a window of its own, to read beside yours.
+- *Bring it together with this work…* saves your project, then tells you which of the two is
+  newer and, when both were changed, shows what each changed (see *Bringing two changed versions
+  together* below). Nothing is merged before you agree, and the other version stays where it is.
 - *Move it to my backups* takes it out of the synced folder and keeps it with your backups.
 - *Leave it* closes the notice. The file stays where it is.
 
-Skribisto never merges two versions. To bring text from one into the other, open both and copy
-what you need.
+## Carrying a copy yourself
+
+Without a sync service, you can carry the project yourself, on a USB key or by any other means.
+
+1. Choose *Work ▸ Save a copy for another device…* and save the copy where you can take it with
+   you. Your project is saved first, so the copy holds everything you see. It stays where it is,
+   and you go on working in it if you wish.
+2. Open the copy on the other device and work there.
+3. Back on this computer, open your project, choose *Work ▸ Bring in a copy…* and pick the copy
+   you brought back.
+
+Skribisto then compares the two. Every project file keeps a record of the states it went
+through, and the answer comes from these records, not from the dates of the files. So it is
+right even when the clock of one device is wrong.
+
+- *Nothing to bring in*: the two hold the same thing.
+- *The copy is newer*: the copy started from what your project holds and was changed after.
+  *Replace this project* puts the copy in place of your project. The file it replaces is first
+  kept with your backups, in *Work ▸ Backups…*.
+- *This project is newer*: the copy is an earlier state of your project. There is nothing to
+  bring in.
+- *Both were changed*: you worked on both since the copy was made. Nothing is replaced yet. *Bring
+  them together…* shows what keeping the changes of both would do, and asks you where both changed
+  the same thing (see below). *Open the copy* opens it as a separate project instead.
+- *Which is newer cannot be told*: the two are the same project, but neither file records a state
+  the other went through. This happens with a copy made by copying the file by hand with a version
+  of Skribisto that kept no record. Nothing is replaced. *Bring them together…* is offered here
+  too, but with nothing to measure the two against, every difference is a question.
+- *Another project*: the file you picked is not a copy of this project.
+
+Before anything is compared, save your project: the comparison is between the two files. A
+project kept as a folder is compared and replaced in the same way: its folder is replaced as a
+whole, and the folder from before is kept with your backups.
+
+If you open a copy with *Work ▸ Open Work…* instead, Skribisto recognises a project you already have
+and asks first whether to compare the two or to open the copy as it is. A copy opened as it is
+becomes a second project beside the first.
+
+## Bringing two changed versions together
+
+When your project and a copy were both changed, *Bring them together…* reads the two files and
+shows what it would do. Nothing is written until you choose *Bring together*.
+
+- *To decide* lists what both changed in ways that meet: the same paragraph rewritten twice, or a
+  scene removed in one and rewritten in the other. For each, you choose *This project's* or *The
+  copy's*. For a text you can also choose *Both*, which keeps your paragraphs and puts the copy's
+  after them, unmarked. *Compare the texts…* shows the two side by side, with the version both
+  started from and what would be kept. *Keep both for all* answers every text still open.
+- What both changed without meeting is merged without a question: for example a text in which each
+  of you changed different paragraphs.
+- What only the copy changed is taken, and what only your project changed stays.
+
+Every question about a text needs your answer. The other questions already have one: what your
+project has, or, when one of the two removed something the other changed, keeping it. Change it if
+you wish.
+
+Under each question, the two values are shown in words: what your project has, and what the copy
+has.
+
+Both files are first kept as they were with your backups, in *Work ▸ Backups…*. Your project is
+then replaced by the merged one and opened again. Comments follow their text; a comment whose
+words are no longer there is kept, without a place. If the result is not what you wanted, *Put
+back mine…* opens your version from before, and *Restore…* there puts it back.
+
+A project kept as a folder is brought together with a copy in the same way. Its folder is
+replaced as a whole by the merged one, and the folder from before is kept with your backups. If
+the folder is not whole on this computer, because another computer's save is still arriving,
+nothing is written: wait until it is whole, then bring the copy in again. If Skribisto is stopped
+while the folder is being replaced, the next time the project is opened it is either the folder
+from before or the merged one, never a mix of the two.
+
+Sometimes the folder from before stays beside your project instead, under the project's name followed by `(set aside` and the date. This happens when your backups are on another drive and the folder could not be copied there whole. The message at the end of the replacement says where it is. Skribisto never deletes that folder: move it or remove it yourself when you no longer need it. A folder named with `(not finished` and a date is one a replacement cut off left behind; it is kept the same way.
 
 ## When the file is in the cloud, not on this computer
 

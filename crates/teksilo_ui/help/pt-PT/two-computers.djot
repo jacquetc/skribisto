@@ -48,6 +48,9 @@ num único ficheiro, as respostas são:
   para as suas cópias de segurança, por isso nada se perde.
 - *Usar a versão do disco* abre de novo o projeto tal como está no disco. O que escreveu aqui é
   primeiro posto numa cópia de salvamento.
+- *Juntar os dois…* mantém a sua versão como o projeto e a versão que estava no disco com as suas
+  cópias de segurança, e depois mostra o que cada uma das duas alterou (ver *Juntar duas versões
+  alteradas* abaixo). Nada é junto antes de concordar.
 - *Abrir a outra versão* abre a versão do disco numa janela própria, para poder ler as duas lado a
   lado antes de decidir.
 - *Guardar a minha como cópia…* guarda o que tem aqui com outro nome e deixa o projeto no disco
@@ -70,12 +73,89 @@ mantém as duas e dá a uma delas um nome mais comprido, como
 projeto e di-lo num aviso:
 
 - *Abrir* abre essa versão numa janela própria, para a ler ao lado da sua.
+- *Juntá-la a esta obra…* guarda o seu projeto, diz-lhe qual das duas é a mais recente e, quando as
+  duas foram alteradas, mostra o que cada uma alterou (ver *Juntar duas versões alteradas* abaixo).
+  Nada é junto antes de concordar, e a outra versão fica onde está.
 - *Mover para as minhas cópias de segurança* tira-a da pasta sincronizada e guarda-a com as suas
   cópias de segurança.
 - *Deixar como está* fecha o aviso. O ficheiro fica onde está.
 
-O Skribisto nunca junta duas versões. Para trazer texto de uma para a outra, abra as duas e copie o
-que precisar.
+## Levar uma cópia consigo
+
+Sem um serviço de sincronização, pode levar o projeto consigo, numa pen USB ou por qualquer outro
+meio.
+
+1. Escolha *Projeto ▸ Guardar uma cópia para outro dispositivo…* e guarde a cópia onde a possa
+   levar consigo. O seu projeto é guardado primeiro, pelo que a cópia contém tudo o que vê. Fica
+   onde está, e pode continuar a trabalhar nele se quiser.
+2. Abra a cópia no outro dispositivo e trabalhe aí.
+3. De volta a este computador, abra o seu projeto, escolha *Projeto ▸ Trazer uma cópia…* e
+   selecione a cópia que trouxe de volta.
+
+O Skribisto compara então os dois. Cada ficheiro de projeto mantém um registo dos estados por que
+passou, e a resposta vem desses registos, não das datas dos ficheiros. Por isso está certa mesmo
+quando o relógio de um dos dispositivos está errado.
+
+- *Nada para trazer*: os dois contêm o mesmo.
+- *A cópia é mais recente*: a cópia partiu do que o seu projeto contém e foi alterada depois.
+  *Substituir este projeto* põe a cópia no lugar do seu projeto. O ficheiro substituído é
+  primeiro guardado com as suas cópias de segurança, em *Projeto ▸ Cópias de segurança…*.
+- *Este projeto é mais recente*: a cópia é um estado anterior do seu projeto. Não há nada para
+  trazer.
+- *Ambos foram alterados*: trabalhou nos dois desde que a cópia foi feita. Ainda nada é
+  substituído. *Juntar…* mostra o que resultaria de manter as alterações de ambos, e pergunta-lhe
+  onde ambos alteraram a mesma coisa (ver abaixo). *Abrir a cópia* abre-a, em vez disso, como um
+  projeto separado.
+- *Não é possível saber qual é mais recente*: os dois são o mesmo projeto, mas nenhum dos dois
+  ficheiros regista um estado por que o outro tenha passado. Isto acontece com uma cópia feita
+  copiando o ficheiro à mão com uma versão do Skribisto que não mantinha esse registo. Nada é
+  substituído. *Juntar…* também é oferecido aqui, mas sem nada com que medir os dois, cada
+  diferença é uma pergunta.
+- *Outro projeto*: o ficheiro que selecionou não é uma cópia deste projeto.
+
+Antes de qualquer comparação, guarde o seu projeto: a comparação é feita entre os dois ficheiros. Um
+projeto guardado como pasta é comparado e substituído da mesma forma: a sua pasta é substituída por
+inteiro, e a pasta de antes fica guardada com as suas cópias de segurança.
+
+Se, em vez disso, abrir uma cópia com *Projeto ▸ Abrir projeto…*, o Skribisto reconhece um projeto
+que já tem e pergunta primeiro se quer comparar os dois ou abrir a cópia tal como está. Uma cópia
+aberta tal como está torna-se um segundo projeto ao lado do primeiro.
+
+## Juntar duas versões alteradas
+
+Quando o seu projeto e uma cópia foram ambos alterados, *Juntar…* lê os dois ficheiros e mostra o
+que faria. Nada é escrito enquanto não escolher *Juntar*.
+
+- *A decidir* lista o que ambos alteraram no mesmo sítio: o mesmo parágrafo reescrito duas vezes,
+  ou uma cena removida num e reescrita no outro. Para cada caso, escolha *O deste projeto* ou *O
+  da cópia*. Para um texto pode também escolher *Ambos*, que mantém os seus parágrafos e põe os da
+  cópia a seguir, sem marca. *Comparar os textos…* mostra os dois lado a lado, com a versão de que
+  ambos partiram e o que seria mantido. *Guardar ambos em todos* responde a todos os textos ainda
+  por decidir.
+- O que ambos alteraram em sítios diferentes é junto sem perguntas: por exemplo, um texto em que
+  cada um alterou parágrafos diferentes.
+- O que só a cópia alterou é aproveitado, e o que só o seu projeto alterou fica.
+
+Cada pergunta sobre um texto precisa da sua resposta. As outras já têm uma: o que o seu projeto
+contém ou, quando um dos dois removeu algo que o outro alterou, mantê-lo. Altere-a se quiser.
+
+Por baixo de cada pergunta são mostrados os dois valores por extenso: o que o seu projeto tem e o
+que a cópia tem.
+
+Os dois ficheiros são primeiro guardados tal como estavam com as suas cópias de segurança, em
+*Projeto ▸ Cópias de segurança…*. Depois o seu projeto é substituído pelo que resulta da junção e
+reaberto. Os comentários seguem o seu texto; um comentário cujas palavras já não existem é
+mantido, sem lugar. Se o resultado não for o que queria, *Repor o meu…* abre a sua versão
+anterior, e *Restaurar…* repõe-na aí.
+
+Um projeto guardado como pasta é junto com uma cópia da mesma forma. A sua pasta é substituída por
+inteiro pela que resulta da junção, e a pasta de antes fica guardada com as suas cópias de
+segurança. Se a pasta não estiver completa neste computador, porque a gravação de outro computador
+ainda está a chegar, nada é escrito: espere que esteja completa e traga a cópia de novo. Se o
+Skribisto for parado enquanto a pasta é substituída, da próxima vez que o projeto for aberto será a
+pasta de antes ou a que resulta da junção, nunca uma mistura das duas.
+
+Por vezes a pasta de antes fica antes ao lado do projeto, com o nome do projeto seguido de `(set aside` e da data. Isso acontece quando as cópias de segurança estão noutro disco e a pasta não pôde ser copiada para lá por inteiro. A mensagem no fim da substituição diz onde está. O Skribisto nunca apaga essa pasta: mova-a ou apague-a quando já não precisar dela. Uma pasta cujo nome tem `(not finished` e uma data foi deixada por uma substituição interrompida; é guardada da mesma forma.
 
 ## Quando o ficheiro está na nuvem e não neste computador
 

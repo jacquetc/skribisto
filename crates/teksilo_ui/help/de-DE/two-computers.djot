@@ -51,6 +51,10 @@ lauten die Antworten:
   wird zuvor in Ihre Sicherungen kopiert, sodass nichts verloren geht.
 - *Version auf dem Datenträger verwenden* öffnet das Projekt neu, so wie es auf dem Datenträger
   liegt. Was Sie hier getippt hatten, wird zuvor in einer Rettungskopie abgelegt.
+- *Die beiden zusammenführen…* behält Ihre Version als das Projekt und die Version, die auf dem
+  Datenträger lag, bei Ihren Sicherungen und zeigt dann, was jede der beiden geändert hat (siehe
+  *Zwei geänderte Versionen zusammenführen* unten). Es wird nichts zusammengeführt, bevor Sie
+  zustimmen.
 - *Andere Version öffnen* öffnet die Version auf dem Datenträger in einem eigenen Fenster, damit
   Sie beide nebeneinander lesen können, bevor Sie sich entscheiden.
 - *Meine als Kopie speichern …* speichert, was Sie hier haben, unter einem anderen Namen und lässt
@@ -74,12 +78,94 @@ beide und geben einer von ihnen einen längeren Namen, etwa
 und meldet es in einem Hinweis:
 
 - *Öffnen* öffnet diese Version in einem eigenen Fenster, zum Lesen neben Ihrer.
+- *Mit diesem Werk zusammenführen…* speichert Ihr Projekt, sagt Ihnen dann, welche der beiden neuer
+  ist, und zeigt, wenn beide geändert wurden, was jede geändert hat (siehe *Zwei geänderte Versionen
+  zusammenführen* unten). Es wird nichts zusammengeführt, bevor Sie zustimmen, und die andere
+  Version bleibt, wo sie ist.
 - *In meine Sicherungen verschieben* nimmt sie aus dem synchronisierten Ordner heraus und legt sie
   bei Ihren Sicherungen ab.
 - *Belassen* schließt den Hinweis. Die Datei bleibt, wo sie ist.
 
-Skribisto führt zwei Versionen nie zusammen. Um Text aus einer in die andere zu übernehmen, öffnen
-Sie beide und kopieren Sie, was Sie brauchen.
+## Eine Kopie selbst mitnehmen
+
+Ohne Synchronisierungsdienst können Sie das Projekt selbst mitnehmen, auf einem USB-Stick oder auf
+jedem anderen Weg.
+
+1. Wählen Sie *Projekt ▸ Kopie für ein anderes Gerät speichern…* und speichern Sie die Kopie dort,
+   wo Sie sie mitnehmen können. Ihr Projekt wird zuerst gespeichert, sodass die Kopie alles
+   enthält, was Sie sehen. Es bleibt, wo es ist, und Sie arbeiten darin weiter, wenn Sie möchten.
+2. Öffnen Sie die Kopie auf dem anderen Gerät und arbeiten Sie dort.
+3. Zurück an diesem Computer öffnen Sie Ihr Projekt, wählen *Projekt ▸ Kopie übernehmen…* und
+   wählen die Kopie aus, die Sie zurückgebracht haben.
+
+Skribisto vergleicht dann die beiden. Jede Projektdatei verzeichnet die Stände, die sie
+durchlaufen hat, und die Antwort ergibt sich aus diesen Aufzeichnungen, nicht aus dem Datum der
+Dateien. Sie stimmt also auch dann, wenn die Uhr eines Geräts falsch geht.
+
+- *Nichts zu übernehmen*: Beide enthalten dasselbe.
+- *Die Kopie ist neuer*: Die Kopie ging von dem aus, was Ihr Projekt enthält, und wurde danach
+  geändert. *Dieses Projekt ersetzen* setzt die Kopie an die Stelle Ihres Projekts. Die ersetzte
+  Datei wird zuvor bei Ihren Sicherungen aufbewahrt, unter *Projekt ▸ Sicherungen…*.
+- *Dieses Projekt ist neuer*: Die Kopie ist ein früherer Stand Ihres Projekts. Es gibt nichts zu
+  übernehmen.
+- *Beide wurden geändert*: Sie haben an beiden gearbeitet, seit die Kopie erstellt wurde. Es wird
+  noch nichts ersetzt. *Zusammenführen…* zeigt, was es ergäbe, die Änderungen beider zu behalten,
+  und fragt Sie dort, wo beide dasselbe geändert haben (siehe unten). *Kopie öffnen* öffnet sie
+  stattdessen als eigenes Projekt.
+- *Was neuer ist, lässt sich nicht feststellen*: Beide sind dasselbe Projekt, aber keine der
+  beiden Dateien verzeichnet einen Stand, den die andere durchlaufen hat. Das kommt vor, wenn die
+  Kopie durch Kopieren der Datei von Hand entstand, mit einer Version von Skribisto, die nichts
+  aufzeichnete. Es wird nichts ersetzt. *Zusammenführen…* wird auch hier angeboten; da es aber
+  nichts gibt, woran sich die beiden messen ließen, wird jeder Unterschied zu einer Frage.
+- *Ein anderes Projekt*: Die ausgewählte Datei ist keine Kopie dieses Projekts.
+
+Speichern Sie Ihr Projekt, bevor verglichen wird: Verglichen werden die beiden Dateien. Ein Projekt,
+das als Ordner gespeichert ist, wird auf dieselbe Weise verglichen und ersetzt: Sein Ordner wird als
+Ganzes ersetzt, und der Ordner von vorher wird bei Ihren Sicherungen aufbewahrt.
+
+Öffnen Sie eine Kopie stattdessen mit *Projekt ▸ Projekt öffnen…*, erkennt Skribisto ein Projekt,
+das Sie bereits haben, und fragt zuerst, ob die beiden verglichen werden sollen oder ob die Kopie
+so geöffnet werden soll, wie sie ist. Eine Kopie, die so geöffnet wird, wie sie ist, wird zu einem
+zweiten Projekt neben dem ersten.
+
+## Zwei geänderte Versionen zusammenführen
+
+Wurden Ihr Projekt und eine Kopie beide geändert, liest *Zusammenführen…* die beiden Dateien und
+zeigt, was geschehen würde. Es wird nichts geschrieben, bevor Sie *Zusammenführen* wählen.
+
+- *Zu entscheiden* führt auf, was beide an derselben Stelle geändert haben: denselben Absatz
+  zweimal umgeschrieben oder eine Szene, die in der einen entfernt und in der anderen
+  umgeschrieben wurde. Für jede Frage wählen Sie *Dieses Projekt* oder *Die Kopie*. Bei einem Text
+  können Sie auch *Beide* wählen: Ihre Absätze bleiben, und die der Kopie werden ohne
+  Kennzeichnung dahinter gesetzt. *Die Texte vergleichen…* zeigt beide nebeneinander, dazu die
+  Version, von der beide ausgingen, und was behalten würde. *Für alle beide behalten* beantwortet
+  alle noch offenen Texte.
+- Was beide an verschiedenen Stellen geändert haben, wird ohne Frage zusammengeführt: zum Beispiel
+  ein Text, in dem jede Seite andere Absätze geändert hat.
+- Was nur die Kopie geändert hat, wird übernommen, und was nur Ihr Projekt geändert hat, bleibt.
+
+Jede Frage zu einem Text braucht Ihre Antwort. Die anderen Fragen haben schon eine: das, was Ihr
+Projekt enthält, oder, wenn eine Seite etwas entfernt hat, das die andere geändert hat, es zu
+behalten. Ändern Sie sie, wenn Sie möchten.
+
+Unter jeder Frage stehen die beiden Werte in Worten: was Ihr Projekt enthält und was die Kopie
+enthält.
+
+Beide Dateien werden zuerst unverändert bei Ihren Sicherungen aufbewahrt, unter *Projekt ▸
+Sicherungen…*. Dann wird Ihr Projekt durch das zusammengeführte ersetzt und neu geöffnet.
+Kommentare folgen ihrem Text; ein Kommentar, dessen Wörter nicht mehr vorhanden sind, bleibt ohne
+Stelle erhalten. Ist das Ergebnis nicht das gewünschte, öffnet *Meine zurückholen…* Ihre vorherige
+Version, und *Wiederherstellen…* setzt sie dort wieder ein.
+
+Ein Projekt, das als Ordner gespeichert ist, wird auf dieselbe Weise mit einer Kopie
+zusammengeführt. Sein Ordner wird als Ganzes durch den zusammengeführten ersetzt, und der Ordner von
+vorher wird bei Ihren Sicherungen aufbewahrt. Ist der Ordner auf diesem Computer nicht vollständig,
+weil die Speicherung eines anderen Computers noch ankommt, wird nichts geschrieben: Warten Sie, bis
+er vollständig ist, und übernehmen Sie die Kopie dann erneut. Wird Skribisto angehalten, während der
+Ordner ersetzt wird, ist beim nächsten Öffnen des Projekts entweder der Ordner von vorher oder der
+zusammengeführte da, nie eine Mischung aus beiden.
+
+Manchmal bleibt der vorherige Ordner stattdessen neben Ihrem Projekt, unter dem Namen des Projekts, gefolgt von `(set aside` und dem Datum. Das geschieht, wenn Ihre Sicherungen auf einem anderen Laufwerk liegen und der Ordner dort nicht vollständig kopiert werden konnte. Die Meldung am Ende des Ersetzens sagt, wo er liegt. Skribisto löscht diesen Ordner nie: Verschieben oder löschen Sie ihn selbst, wenn Sie ihn nicht mehr brauchen. Ein Ordner mit `(not finished` und einem Datum im Namen stammt von einem unterbrochenen Ersetzen; er wird ebenso aufbewahrt.
 
 ## Wenn die Datei in der Cloud liegt, nicht auf diesem Computer
 

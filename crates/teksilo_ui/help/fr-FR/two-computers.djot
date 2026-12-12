@@ -51,6 +51,9 @@ réponses sont :
   d’abord copiée dans vos copies de secours, de sorte que rien n’est perdu.
 - *Utiliser la version sur le disque* rouvre le projet tel qu’il est sur le disque. Ce que vous
   aviez tapé ici est d’abord placé dans une copie de sauvetage.
+- *Fusionner les deux…* garde votre version comme projet et la version qui était sur le disque avec
+  vos copies de secours, puis montre ce que chacune des deux a modifié (voir *Fusionner deux
+  versions modifiées* plus bas). Rien n’est fusionné avant que vous ne l’acceptiez.
 - *Ouvrir l’autre version* ouvre la version du disque dans une fenêtre séparée, pour que vous
   puissiez lire les deux côte à côte avant de décider.
 - *Enregistrer la mienne comme copie…* enregistre ce que vous avez ici sous un autre nom, et
@@ -73,12 +76,92 @@ gardent les deux et donnent à l’une un nom plus long, par exemple *Novel (con
 dans un avis :
 
 - *L’ouvrir* ouvre cette version dans une fenêtre séparée, à lire à côté de la vôtre.
+- *La fusionner avec cette œuvre…* enregistre votre projet, puis vous dit laquelle des deux est la
+  plus récente et, quand les deux ont été modifiées, montre ce que chacune a modifié (voir
+  *Fusionner deux versions modifiées* plus bas). Rien n’est fusionné avant que vous ne l’acceptiez,
+  et l’autre version reste où elle est.
 - *La déplacer dans mes sauvegardes* la sort du dossier synchronisé et la garde avec vos copies
   de secours.
 - *La laisser* ferme l’avis. Le fichier reste où il est.
 
-Skribisto ne fusionne jamais deux versions. Pour reprendre du texte de l’une dans l’autre,
-ouvrez les deux et copiez ce dont vous avez besoin.
+## Emporter soi-même une copie
+
+Sans service de synchronisation, vous pouvez emporter le projet vous-même, sur une clé USB ou par
+tout autre moyen.
+
+1. Choisissez *Œuvre ▸ Enregistrer une copie pour un autre appareil…* et enregistrez la copie là
+   où vous pourrez l’emporter. Votre projet est d’abord enregistré, si bien que la copie contient
+   tout ce que vous voyez. Il reste où il est, et vous continuez à y travailler si vous le
+   souhaitez.
+2. Ouvrez la copie sur l’autre appareil et travaillez-y.
+3. De retour sur cet ordinateur, ouvrez votre projet, choisissez *Œuvre ▸ Rapporter une copie…*
+   et sélectionnez la copie que vous avez rapportée.
+
+Skribisto compare alors les deux. Chaque fichier de projet garde la trace des états par lesquels
+il est passé, et la réponse vient de ces traces, pas des dates des fichiers. Elle est donc juste
+même quand l’horloge d’un des appareils est fausse.
+
+- *Rien à rapporter* : les deux contiennent la même chose.
+- *La copie est plus récente* : la copie est partie de ce que contient votre projet, puis a été
+  modifiée. *Remplacer ce projet* met la copie à la place de votre projet. Le fichier remplacé
+  est d’abord conservé avec vos copies de secours, dans *Œuvre ▸ Liste des copies de secours…*.
+- *Ce projet est plus récent* : la copie est un état antérieur de votre projet. Il n’y a rien à
+  rapporter.
+- *Les deux ont été modifiés* : vous avez travaillé sur les deux depuis que la copie a été faite.
+  Rien n’est encore remplacé. *Fusionner…* montre ce que donnerait le fait de garder les
+  modifications des deux, et vous interroge là où les deux ont modifié la même chose (voir plus
+  bas). *Ouvrir la copie* l’ouvre plutôt comme un projet distinct.
+- *Impossible de dire lequel est le plus récent* : les deux sont le même projet, mais aucun des
+  deux fichiers ne garde la trace d’un état par lequel l’autre est passé. Cela arrive avec une
+  copie faite en copiant le fichier à la main, avec une version de Skribisto qui ne gardait pas
+  cette trace. Rien n’est remplacé. *Fusionner…* est proposé ici aussi, mais sans rien à quoi
+  mesurer les deux, chaque différence devient une question.
+- *Un autre projet* : le fichier que vous avez sélectionné n’est pas une copie de ce projet.
+
+Avant toute comparaison, enregistrez votre projet : la comparaison porte sur les deux fichiers. Un
+projet gardé en dossier est comparé et remplacé de la même façon : son dossier est remplacé en
+entier, et le dossier d’avant est conservé avec vos copies de secours.
+
+Si vous ouvrez plutôt une copie avec *Œuvre ▸ Ouvrir une œuvre…*, Skribisto reconnaît un projet
+que vous avez déjà et vous demande d’abord s’il faut comparer les deux ou ouvrir la copie telle
+quelle. Une copie ouverte telle quelle devient un second projet à côté du premier.
+
+## Fusionner deux versions modifiées
+
+Quand votre projet et une copie ont tous deux été modifiés, *Fusionner…* lit les deux fichiers et
+montre ce qu’il ferait. Rien n’est écrit tant que vous n’avez pas choisi *Fusionner*.
+
+- *À décider* liste ce que les deux ont modifié au même endroit : le même paragraphe réécrit deux
+  fois, ou une scène supprimée dans l’un et réécrite dans l’autre. Pour chacun, vous choisissez
+  *Celui de ce projet* ou *Celui de la copie*. Pour un texte, vous pouvez aussi choisir *Les
+  deux*, qui garde vos paragraphes et place ceux de la copie à la suite, sans marque. *Comparer
+  les textes…* montre les deux côte à côte, avec la version dont les deux sont partis et ce qui
+  serait gardé. *Garder les deux pour tous* répond à tous les textes encore en attente.
+- Ce que les deux ont modifié à des endroits différents est fusionné sans question : par exemple
+  un texte dont chacun a modifié des paragraphes différents.
+- Ce que seule la copie a modifié est repris, et ce que seul votre projet a modifié reste.
+
+Chaque question portant sur un texte attend votre réponse. Les autres en ont déjà une : ce que
+contient votre projet ou, quand l’un des deux a supprimé ce que l’autre a modifié, le fait de le
+garder. Changez-la si vous le souhaitez.
+
+Sous chaque question, les deux valeurs sont écrites en toutes lettres : ce que contient votre
+projet, et ce que contient la copie.
+
+Les deux fichiers sont d’abord gardés tels quels avec vos copies de secours, dans *Œuvre ▸ Liste
+des copies de secours…*. Votre projet est ensuite remplacé par le projet fusionné, puis rouvert.
+Les commentaires suivent leur texte ; un commentaire dont les mots ont disparu est gardé, sans
+emplacement. Si le résultat ne vous convient pas, *Remettre le mien…* ouvre votre version d’avant,
+et *Restaurer…* la remet en place.
+
+Un projet gardé en dossier est fusionné avec une copie de la même façon. Son dossier est remplacé en
+entier par le dossier fusionné, et le dossier d’avant est conservé avec vos copies de secours. Si le
+dossier n’est pas complet sur cet ordinateur, parce que l’enregistrement d’un autre ordinateur est
+encore en train d’arriver, rien n’est écrit : attendez qu’il soit complet, puis rapportez de nouveau
+la copie. Si Skribisto est arrêté pendant le remplacement du dossier, à la prochaine ouverture du
+projet c’est soit le dossier d’avant, soit le dossier fusionné, jamais un mélange des deux.
+
+Il arrive que le dossier d’avant reste plutôt à côté de votre projet, sous le nom du projet suivi de `(set aside` et de la date. C’est le cas quand vos sauvegardes sont sur un autre disque et que le dossier n’a pas pu y être copié en entier. Le message qui termine le remplacement dit où il se trouve. Skribisto ne supprime jamais ce dossier : déplacez-le ou supprimez-le vous-même quand vous n’en avez plus besoin. Un dossier nommé avec `(not finished` et une date a été laissé par un remplacement interrompu ; il est gardé de la même façon.
 
 ## Quand le fichier est dans le nuage, pas sur cet ordinateur
 
