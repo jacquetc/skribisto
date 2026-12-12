@@ -654,20 +654,88 @@ impl Project {
             },
         )
         .expect("the project opens again");
-        let mut rows = progress_snapshot_controller::get_all(&db).unwrap();
-        rows.sort_by_key(|r| (r.day, r.updated_at, r.total_word_count));
-        let mut here = self.rows();
-        here.sort_by_key(|r| (r.day, r.updated_at, r.total_word_count));
-        assert_eq!(rows.len(), here.len(), "every row is saved and read back");
-        let mut books = BTreeMap::new();
-        for (a, b) in here.iter().zip(&rows) {
-            for (x, y) in a.book_item_ids.iter().zip(&b.book_item_ids) {
-                books.insert(*x, *y);
-            }
-        }
+        let rows = progress_snapshot_controller::get_all(&db).unwrap();
+        // The Books there, by the ids they have here: the reopened binder's Books, in
+        // its order, which is the order they were made in here. Not paired through the
+        // rows: two rows can tie on every key a sort could take and hold other Books,
+        // and the reopened rows come back in no set order.
+        let books: BTreeMap<u64, u64> = self.books.iter().copied().zip(books_of(&db)).collect();
+        assert_eq!(books.len(), self.books.len(), "every Book is read back");
+        // Every row, field by field, with its Books named as there.
+        let here: Vec<Row> = self.rows().iter().map(|r| stored(r, &books)).collect();
+        let there: Vec<Row> = rows.iter().map(|r| stored(r, &BTreeMap::new())).collect();
+        assert_eq!(
+            sorted(here),
+            sorted(there),
+            "every row is saved and read back"
+        );
         (rows, books)
     }
 }
+
+/// A row as stored, its Books named through `books` (as they are when absent), its
+/// instants to the millisecond the project file keeps them to.
+type Row = (
+    DateTime<Utc>,
+    DateTime<Utc>,
+    DateTime<Utc>,
+    i64,
+    Option<i64>,
+    Vec<u64>,
+    Vec<i64>,
+    i64,
+    Option<i64>,
+    Vec<i64>,
+);
+
+fn stored(r: &ProgressSnapshotDto, books: &BTreeMap<u64, u64>) -> Row {
+    use chrono::DurationRound;
+    let ms = |t: DateTime<Utc>| t.duration_trunc(TimeDelta::milliseconds(1)).unwrap_or(t);
+    (
+        r.day,
+        ms(r.created_at),
+        ms(r.updated_at),
+        r.total_word_count,
+        r.total_char_count,
+        r.book_item_ids
+            .iter()
+            .map(|id| books.get(id).copied().unwrap_or(*id))
+            .collect(),
+        r.book_word_counts.clone(),
+        r.counting_rule,
+        r.baseline_word_count,
+        r.baseline_book_word_counts.clone(),
+    )
+}
+
+fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
+    rows.sort();
+    rows
+}
+
+/// The Books of the open Work of `db`, in its binder's order.
+fn books_of(db: &DbContext) -> Vec<u64> {
+    use common::direct_access::binder::BinderRelationshipField;
+    use common::direct_access::work::WorkRelationshipField;
+    use common::entities::BinderItemSubRole;
+    use direct_access::binder::binder_controller;
+    use direct_access::binder_item::binder_item_controller;
+    let work = work_controller::get_all(db).unwrap().pop().unwrap().id;
+    let binder =
+        work_controller::get_relationship(db, &work, &WorkRelationshipField::Binders).unwrap()[0];
+    let items =
+        binder_controller::get_relationship(db, &binder, &BinderRelationshipField::BinderItems)
+            .unwrap();
+    binder_item_controller::get_multi(db, &items)
+        .unwrap()
+        .into_iter()
+        .flatten()
+        .filter(|item| item.sub_role == BinderItemSubRole::Book)
+        .map(|item| item.id)
+        .collect()
+}
+
+impl Project {}
 
 /// The counts a record holds, series by series.
 fn recorded(dto: &RecordProgressSnapshotDto) -> BTreeMap<S, i64> {
@@ -1223,6 +1291,35 @@ fn row_on(out: &Outcome, offset: i64) -> &ProgressSnapshotDto {
         .filter(|r| r.day == today() + TimeDelta::days(offset))
         .max_by_key(|r| r.updated_at)
         .expect("the day's row")
+}
+
+/// Two rows of one day written at one instant with the same total, one holding the
+/// first Book and the other the third, then a third row: saved and opened again, every
+/// row reads back with its own Books, and every series shows what it showed. The test
+/// used to pair the Books here and there through rows sorted on day, instant and
+/// total, which these two rows tie on, and the reopened rows come back in no set
+/// order: it compared one Book here with another there, about half the time.
+#[test]
+fn rows_tied_on_day_instant_and_total_reopen_with_their_own_books() {
+    let only = |offset, counts| Drawn {
+        offset,
+        when: When::Before(7),
+        by_todays_rule: false,
+        counts,
+        baseline: None,
+        book_baselines: None,
+    };
+    case(
+        vec![
+            only(1, [Some(99), None, None]),
+            only(3, [Some(120), None, None]),
+            only(3, [None, None, Some(120)]),
+        ],
+        [0, 0, 0],
+        vec![type_first(0, 0)],
+        true,
+    )
+    .unwrap();
 }
 
 /// The day before at 900 and the next day at 1000, both by the older rule, the next
