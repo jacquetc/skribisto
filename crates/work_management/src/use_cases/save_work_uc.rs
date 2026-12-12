@@ -264,128 +264,18 @@ fn run_save(
     cancel: &AtomicBool,
 ) -> Result<(EntityId, SaveResultDto)> {
     let g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
-    let (target, shape, tag) = work_io::resolve_target(&dto.file_name, g.work_info.as_ref(), None)?;
     let work_id = g.work.id;
-    // The per-project media directory, resolved from the caller's root: at this
-    // point the Work is in hand, so its `unique_id` is known and the fallback
-    // key is never needed.
-    let dirs = work_io::ProjectDirs::of(
-        std::path::Path::new(&target),
-        &g.work.unique_id,
-        std::path::Path::new(&dto.media_root),
-    );
-    // A save overwrites the project in place, so the file we are about to replace
-    // is also the file whose history we carry forward: read it, append this state,
-    // thin, write. This is the *only* write path that records — see `HistoryAction`.
-    let history = work_io::HistoryAction::Record {
-        source: target.clone(),
-        policy: skrib_format::history::DEFAULT_POLICY,
-        min_keep: skrib_format::history::DEFAULT_MIN_KEEP,
-        unreadable: if dto.without_history {
-            work_io::UnreadablePast::LeaveBehind
-        } else {
-            work_io::UnreadablePast::Stop
-        },
-    };
-    // One write at a time into this path, held across the check and the write.
-    let path = std::path::Path::new(&target).to_path_buf();
-    let lock = crate::disk_baseline::lock(&path);
-    let _writing = crate::disk_baseline::guard(&lock);
-    let work = uow.open_work(work_id);
-    // Before anything is read from the project on disk (its history, the files
-    // it carries): a project that is not the one this session knows is not read
-    // as if it were, and a cloud placeholder is not pulled down by the read.
-    //
-    // What must be there is decided once and used for both looks: a close that
-    // forgets the baseline while this save runs does not turn the second look into
-    // no look. A save that names no path is into the project's own.
-    let own_path = dto.file_name.is_empty();
-    let expect = crate::disk_baseline::expectation(work, &path, own_path);
-    let look = |replace: &str| match &expect {
-        Some(expect) => crate::disk_baseline::check_against(expect, &path, replace),
-        None => Ok(()),
-    };
-    if let Err(refused) = look(&dto.replace) {
-        return Ok((work_id, refused_result(target, &refused)));
-    }
-    // A folder is written under what the session knows of it, file by file
-    // (`skrib_format::write_folder_checked`). A project never written, or a
-    // copy written elsewhere, expects nothing: it is created, never merged
-    // into what is there.
-    let mut folder = match (&expect, shape) {
-        (Some(expect), skrib_format::SkribShape::ExplodedFolder) => Some(
-            crate::disk_baseline::folder_terms(expect, &path, &dto.replace),
-        ),
-        _ => None,
-    };
-    let tracked = own_path || crate::disk_baseline::get(work, &path).is_some();
-    let written = work_io::serialize_and_write(
+    let result = crate::save_in_place::run(
         &g,
-        work,
-        target.clone(),
-        shape,
-        tag,
-        &dirs,
-        history,
-        crate::lifecycle::SaveKind::Save,
-        // And once more with the new file ready beside the old one, immediately
-        // before the rename: what is left between check and replacement is the
-        // rename itself.
-        &mut || look(&dto.replace).map_err(anyhow::Error::new),
-        folder.as_mut(),
-    );
-    // A folder's baseline moves whether the save finished or not: it is the
-    // folder as the save left it, and a save stopped half way has written
-    // some of its files. Taken for unchanged, they would be this session's
-    // own writes mistaken for another computer's at the next save.
-    let folder_after = folder.map(crate::disk_baseline::folder_after);
-    if tracked
-        && written.is_err()
-        && let Some(after) = folder_after.clone()
-    {
-        crate::disk_baseline::moved(work, &path, after);
-    }
-    let (output_path, written) = match written {
-        Ok(done) => done,
-        Err(e) => match e.downcast_ref::<crate::disk_baseline::Refused>() {
-            Some(refused) => return Ok((work_id, refused_result(target, refused))),
-            None => return Err(e),
+        uow.open_work(work_id),
+        &crate::save_in_place::Terms {
+            file_name: &dto.file_name,
+            media_root: &dto.media_root,
+            replace: &dto.replace,
+            without_history: dto.without_history,
+            copied_out: None,
+            over: None,
         },
-    };
-    // The baseline moves to what this save put there, and only now. Only for
-    // the project's own path: a save told to write somewhere else (a rescue
-    // copy) leaves the project's baseline where it is, or the next real save
-    // would find no baseline for its path and go ahead unchecked.
-    if tracked {
-        let after = match (written.digest, folder_after) {
-            (Some(digest), _) => Some(crate::disk_baseline::Expect::File(digest)),
-            (None, Some(after)) => Some(after),
-            // A folder written with no baseline to write it under (a store
-            // filled by hand): taken as it now is.
-            (None, None) => skrib_format::disk_state::probe(&path)
-                .ok()
-                .map(|state| crate::disk_baseline::Expect::from_state(&path, &state)),
-        };
-        if let Some(after) = after {
-            crate::disk_baseline::moved(work, std::path::Path::new(&output_path), after);
-        }
-    }
-    Ok((
-        work_id,
-        SaveResultDto {
-            output_path,
-            outcome: crate::disk_baseline::OUTCOME_SAVED.to_string(),
-            detail: String::new(),
-        },
-    ))
-}
-
-/// The result of a save the check stopped: nothing was written.
-fn refused_result(target: String, refused: &crate::disk_baseline::Refused) -> SaveResultDto {
-    let detail = refused.detail_json();
-    SaveResultDto {
-        output_path: target,
-        outcome: refused.refusal.code().to_string(),
-        detail,
-    }
+    )?;
+    Ok((work_id, result))
 }

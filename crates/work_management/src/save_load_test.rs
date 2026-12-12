@@ -116,6 +116,11 @@ fn item(
 /// fingerprint a manuscript that actually has one, rather than growing a second
 /// fixture that would drift away from this one.
 pub(crate) fn sample_bundle() -> WorkBundle {
+    sample_bundle_with(Vec::new())
+}
+
+/// [`sample_bundle`], with `more` items in the manuscript after its own.
+pub(crate) fn sample_bundle_with(more: Vec<ItemWithContents>) -> WorkBundle {
     use BinderItemRole::*;
     use BinderItemSubRole::*;
     use ContentRole::*;
@@ -259,6 +264,7 @@ pub(crate) fn sample_bundle() -> WorkBundle {
     // `gather` (`tree_read.rs`) exactly as it already does for `references` and
     // `point_of_view`.
     manuscript_items[2].item.books = vec![300];
+    manuscript_items.extend(more);
     let manuscript = BinderWithItems {
         binder: Binder {
             uid: common::uid::fixture_uid(2),
@@ -6183,3 +6189,11 @@ fn a_single_file_s_unreadable_history_is_kept_as_the_whole_file() {
         std::fs::read(&path).unwrap()
     );
 }
+
+/// The record of states through the real write paths.
+#[path = "lineage_save_test.rs"]
+mod lineage_save;
+
+/// What a save of a large project costs: a measurement, run by hand.
+#[path = "save_cost_test.rs"]
+mod save_cost;

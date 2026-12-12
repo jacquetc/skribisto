@@ -24,9 +24,10 @@ pub mod lifecycle;
 /// half of an extension's own state, and the structural cure for the singleton
 /// that evicted one project's data when a second opened. Also part of the seam.
 pub mod project_store;
+pub mod save_in_place;
 mod units_of_work;
 pub(crate) mod use_cases;
-mod work_io;
+pub mod work_io;
 pub mod work_management_controller;
 
 #[cfg(test)]
@@ -37,4 +38,5 @@ pub use dtos::*;
 /// instead of the backend refusing after the fact.
 pub use use_cases::save_as_uc::{
     SAVE_AS_FOLDER_HOLDS_TAG, SAVE_AS_REFUSED_TAG, folder_holds_another_project,
+    save_as_putting_back,
 };

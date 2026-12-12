@@ -66,6 +66,9 @@ pub enum SaveKind {
     /// `backup_now` — a copy to a backup destination. Fires **once per
     /// destination**, and the project's own file is untouched.
     Backup,
+    /// `write_shared_copy` — a copy written to be taken to another computer. The
+    /// project's own file is untouched and the window stays on it.
+    Copy,
 }
 
 /// Something that happened to a whole project.

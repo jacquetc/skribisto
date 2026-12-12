@@ -688,6 +688,13 @@ pub fn get(work: OpenWork, path: &Path) -> Option<Expect> {
         .map(|b| b.expect.clone())
 }
 
+/// Where `work`'s project is, and what the session expects there.
+pub fn baseline_of(work: OpenWork) -> Option<(PathBuf, Expect)> {
+    held(baselines())
+        .get(&work)
+        .map(|b| (b.path.clone(), b.expect.clone()))
+}
+
 /// Drop `work`'s baseline: the project is closed.
 pub fn forget(work: OpenWork) {
     let gone = held(baselines()).remove(&work);

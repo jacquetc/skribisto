@@ -193,6 +193,10 @@ impl<'a> TreeReader for dyn SaveAsUnitOfWorkTrait + 'a {
 pub struct SaveAsUseCase {
     uow_factory: Box<dyn SaveAsUnitOfWorkFactoryTrait>,
     dto: SaveAsDto,
+    /// Hand-maintained: what is written is a version put back in the project's
+    /// place ([`save_as_putting_back`]). Held by this one operation, never by
+    /// the session: no other Save As can take it.
+    putting_back: bool,
 }
 
 impl SaveAsUseCase {
@@ -200,8 +204,27 @@ impl SaveAsUseCase {
         SaveAsUseCase {
             uow_factory,
             dto: dto.clone(),
+            putting_back: false,
         }
     }
+}
+
+/// Start the Save As `dto` of a version being put back in the project's place as
+/// the project (the restore of a version kept aside): its record says the file is
+/// the project (`work_io::serialize_and_write_putting_back`). The intent goes
+/// with this operation and ends with it, however it ends. Returns the long
+/// operation's id, as `work_management_controller::save_as` does.
+pub fn save_as_putting_back(
+    db_context: &common::database::db_context::DbContext,
+    event_hub: &Arc<common::event::EventHub>,
+    long_operation_manager: &mut common::long_operation::LongOperationManager,
+    dto: &SaveAsDto,
+) -> Result<String> {
+    let uow =
+        crate::units_of_work::save_as_uow::SaveAsUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = SaveAsUseCase::new(Box::new(uow), dto);
+    uc.putting_back = true;
+    Ok(long_operation_manager.start_operation(uc))
 }
 
 impl LongOperation for SaveAsUseCase {
@@ -219,7 +242,13 @@ impl LongOperation for SaveAsUseCase {
 
         let uow = self.uow_factory.create();
         uow.begin_transaction()?;
-        let outcome = run_save_as(&*uow, &self.dto, &progress_callback, &cancel_flag);
+        let outcome = run_save_as(
+            &*uow,
+            &self.dto,
+            &progress_callback,
+            &cancel_flag,
+            self.putting_back,
+        );
         uow.end_transaction()?;
 
         let (work_id, result) = outcome?;
@@ -246,6 +275,7 @@ fn run_save_as(
     dto: &SaveAsDto,
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
+    putting_back: bool,
 ) -> Result<(EntityId, SaveAsResultDto)> {
     let forced = if dto.as_folder {
         SkribShape::ExplodedFolder
@@ -342,7 +372,12 @@ fn run_save_as(
     // the write, finished or not (see `save_work_uc`).
     let own_folder = shape == SkribShape::ExplodedFolder
         && crate::disk_baseline::get(work, &path).is_some_and(|own| own.folder().is_some());
-    let written = work_io::serialize_and_write(
+    let write = if putting_back {
+        work_io::serialize_and_write_putting_back
+    } else {
+        work_io::serialize_and_write
+    };
+    let written = write(
         &g,
         work,
         target,

@@ -354,6 +354,23 @@ fn run_backup(
     // and since the fingerprint above is computed *before* this line (and the log is
     // `#[serde(skip)]` besides), carrying it cannot perturb skip-if-unchanged.
     bundle.history = skrib::history::load(&source);
+    // And its lineage, with the head on the state the backup holds: the store may
+    // be ahead of the project's file, and a backup restored later must say which
+    // state it is.
+    bundle.lineage = skrib::lineage::load(&source);
+    // The file on disk may be another computer's, put there by a sync service
+    // while this window holds the writer's own version: the backup is a state
+    // of this session's line, and the other computer's versions in the history
+    // are marked as of its line (`work_io::own_line`).
+    crate::work_io::own_line(&mut bundle.lineage, work, &unique_id).apply(&mut bundle.history);
+    let state = skrib::lineage::state_fingerprint(&bundle);
+    crate::work_io::stamp_lineage(
+        &mut bundle.lineage,
+        work,
+        &unique_id,
+        &state,
+        &chrono::Utc::now().to_rfc3339(),
+    );
     skrib::mark_as_backup(&mut bundle, source.clone(), chrono::Utc::now());
 
     // Empty destination list ⇒ one backup next to the project (back-compat).

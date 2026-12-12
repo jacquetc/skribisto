@@ -20,6 +20,620 @@ use skrib_format::{self as skrib, ShapeTag, SkribShape};
 // Relocated to `skrib_format::tree_read`; re-exported so existing callers are unchanged.
 pub use skrib_format::tree_read::{Gathered, TreeReader, gather};
 
+/// What a session knows of the state its project was read at.
+#[derive(Debug, Clone)]
+struct Opened {
+    /// The project's `unique_id`.
+    unique_id: String,
+    /// The state (`skrib::lineage::state_fingerprint`) the file held.
+    state: String,
+    /// Whether a write of this session has put the project's file past that
+    /// state, with the state on its record. From then on the record needs no
+    /// help: asked again a thousand saves later, when the ancestry has forgotten
+    /// the state, the answer must not be to put it on record a second time as
+    /// the state before the present one.
+    on_record: bool,
+}
+
+/// The line of states a session's work stands on. See [`own_line`].
+#[derive(Debug, Clone, Default)]
+struct OwnLine {
+    /// The project's `unique_id`.
+    unique_id: String,
+    /// The lineage of the project's file as this session last read or wrote
+    /// it, whole: the record, the snapshots, the texts they pin.
+    lineage: Option<skrib::lineage::Lineage>,
+    /// The lineage the last write of this session put down, wherever it went.
+    /// It becomes [`Self::lineage`] when that write turns out to have been of
+    /// the project's own file ([`opened_is_on_record`]).
+    written: Option<skrib::lineage::Lineage>,
+    /// The records of this session's writes since the last one known to have
+    /// put down the project's own file, as each was about to be written. A
+    /// folder save stopped half way may already have put its record and its
+    /// history down: what the next write finds there is this session's own.
+    attempts: Vec<skrib::lineage::Record>,
+    /// The moment of every write of this session that recorded versions in a
+    /// history. A save whose content is the state its record already names
+    /// records versions without moving the head (a history left behind and
+    /// started again), so the record alone does not hold every moment of this
+    /// session's own versions.
+    recorded: std::collections::BTreeSet<String>,
+}
+
+/// How many [`OwnLine::attempts`] are remembered: writes that each stopped
+/// before the next one landed.
+const ATTEMPTS_KEPT: usize = 16;
+
+/// The line each open project stands on. Kept apart from [`opened_states`]: a
+/// project just created was opened on no state, and has a line from its first
+/// save on.
+fn own_lines()
+-> &'static std::sync::Mutex<std::collections::HashMap<common::open_work::OpenWork, OwnLine>> {
+    static LINES: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<common::open_work::OpenWork, OwnLine>>,
+    > = std::sync::OnceLock::new();
+    LINES.get_or_init(Default::default)
+}
+
+/// The state each open project was read at.
+fn opened_states()
+-> &'static std::sync::Mutex<std::collections::HashMap<common::open_work::OpenWork, Opened>> {
+    static OPENED: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<common::open_work::OpenWork, Opened>>,
+    > = std::sync::OnceLock::new();
+    OPENED.get_or_init(Default::default)
+}
+
+/// Note the state (`skrib::lineage::state_fingerprint`) the project `work` was
+/// read at, when it was opened.
+///
+/// A file last written by a build that keeps no record holds a state its record
+/// does not name, or has no record at all. The session that opens it is the only
+/// one that ever sees that state: its first write would otherwise record the
+/// state it writes as following whatever the record stopped at, and a copy taken
+/// of the file as it was would compare as changed on both sides when it is simply
+/// an earlier state. [`stamp_lineage`] puts it on record first.
+pub(crate) fn opened_on(work: common::open_work::OpenWork, unique_id: &str, state: String) {
+    opened_states()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            work,
+            Opened {
+                unique_id: unique_id.to_string(),
+                state,
+                on_record: false,
+            },
+        );
+}
+
+/// Note the lineage the project `work` was read with.
+pub(crate) fn opened_with_lineage(
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+    lineage: skrib::lineage::Lineage,
+) {
+    own_lines()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            work,
+            OwnLine {
+                unique_id: unique_id.to_string(),
+                lineage: Some(lineage),
+                written: None,
+                attempts: Vec::new(),
+                recorded: Default::default(),
+            },
+        );
+}
+
+/// Forget the state `work` was opened on: the project is closed, or was read
+/// from a file that names no state (a project of the first Skribisto). The key
+/// is used again by the next project opened in its place.
+pub(crate) fn forget_opened(work: common::open_work::OpenWork) {
+    pending_marks()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&work);
+    opened_states()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&work);
+    own_lines()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&work);
+}
+
+/// A copy written of a state of a project whose own file does not say so yet:
+/// the mark its next save puts down ([`mark_when_saved`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PendingMark {
+    unique_id: String,
+    fp: String,
+    label: String,
+    at: String,
+}
+
+/// The marks each open project's next save puts down.
+fn pending_marks() -> &'static std::sync::Mutex<
+    std::collections::HashMap<common::open_work::OpenWork, Vec<PendingMark>>,
+> {
+    static PENDING: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<common::open_work::OpenWork, Vec<PendingMark>>>,
+    > = std::sync::OnceLock::new();
+    PENDING.get_or_init(Default::default)
+}
+
+/// A copy was written, for another computer, of the state `fp` of the project
+/// `unique_id`, open as `work`, as `label`, at `at`, and the project's own file
+/// could not be marked then (a save of it came in between). Every write of the
+/// project's file from now on puts the mark down
+/// (`skrib::lineage::Lineage::mark_copied_out_of`), whichever save it is, until
+/// one that wrote the project's own file has it on record.
+///
+/// Kept in this process, for this session of the project: one that ends before
+/// any later save of the project loses it (closing saves what is unsaved, and a
+/// project with nothing unsaved is not written again).
+pub fn mark_when_saved(
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+    fp: &str,
+    label: &str,
+    at: &str,
+) {
+    let mut pending = pending_marks().lock().unwrap_or_else(|e| e.into_inner());
+    let marks = pending.entry(work).or_default();
+    let mark = PendingMark {
+        unique_id: unique_id.to_string(),
+        fp: fp.to_string(),
+        label: label.to_string(),
+        at: at.to_string(),
+    };
+    if !marks.contains(&mark) {
+        marks.push(mark);
+    }
+}
+
+/// The project open as `work` is closing: every mark still waiting for its next
+/// save ([`mark_when_saved`]) is put down now, in its file's record alone
+/// (`skrib::rewrite_record_checked`), under the project's lock and only over the
+/// very file or folder this session left there. A session closing with nothing
+/// unsaved writes nothing else, and its key is not the one the project gets when
+/// it opens again: without this the mark would be lost with the session.
+///
+/// Call before the session's baseline is forgotten. What cannot be put down (the
+/// project changed outside, the record no longer names the state) is said in
+/// the log, never dropped in silence.
+pub(crate) fn put_down_pending_marks_at_close(work: common::open_work::OpenWork) {
+    let marks = pending_marks()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&work)
+        .unwrap_or_default();
+    if marks.is_empty() {
+        return;
+    }
+    let labels = || {
+        marks
+            .iter()
+            .map(|m| m.label.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let Some((path, expect)) = crate::disk_baseline::baseline_of(work) else {
+        eprintln!(
+            "skrib: the copies {} of a project closing could not be marked: the session knows no file",
+            labels()
+        );
+        return;
+    };
+    let lock = crate::disk_baseline::lock(&path);
+    let _writing = crate::disk_baseline::guard(&lock);
+    let look =
+        || crate::disk_baseline::check_against(&expect, &path, "").map_err(anyhow::Error::new);
+    let written = look().and_then(|()| {
+        skrib::rewrite_record_checked(
+            &path,
+            &mut |record| {
+                let mut changed = false;
+                for mark in &marks {
+                    let had = record.shared_mark(&mark.fp).is_some();
+                    if record.mark_copied_out_of(&mark.fp, &mark.label, &mark.at) {
+                        changed |= !had;
+                    } else {
+                        eprintln!(
+                            "skrib: the copy '{}' could not be marked: the record no longer names its state",
+                            mark.label
+                        );
+                    }
+                }
+                changed
+            },
+            &mut look.clone(),
+        )
+    });
+    if let Err(e) = written {
+        eprintln!(
+            "skrib: the copies {} could not be marked in '{}' as the project closed: {e:#}",
+            labels(),
+            path.display()
+        );
+    }
+}
+
+/// The marks still waiting for the project open as `work`, for tests.
+#[doc(hidden)]
+pub fn pending_marks_of(work: common::open_work::OpenWork) -> usize {
+    pending_marks()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&work)
+        .map_or(0, Vec::len)
+}
+
+/// Put down, in `lineage` about to be written for the project `unique_id` open
+/// as `work`, every mark still waiting for it ([`mark_when_saved`]).
+fn put_down_pending_marks(
+    lineage: &mut skrib::lineage::Lineage,
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+) {
+    let pending = pending_marks().lock().unwrap_or_else(|e| e.into_inner());
+    for mark in pending.get(&work).into_iter().flatten() {
+        if mark.unique_id == unique_id
+            && !lineage.mark_copied_out_of(&mark.fp, &mark.label, &mark.at)
+        {
+            eprintln!(
+                "skrib: the copy '{}' of a state of this project could not be marked: the record no longer names that state",
+                mark.label
+            );
+        }
+    }
+}
+
+/// The marks waiting for the project open as `work` that its own file, whose
+/// lineage is now `lineage`, has on record: they wait no more.
+fn pending_marks_on_record(
+    work: common::open_work::OpenWork,
+    lineage: Option<&skrib::lineage::Lineage>,
+) {
+    let mut pending = pending_marks().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(marks) = pending.get_mut(&work) else {
+        return;
+    };
+    let record = lineage.and_then(|l| l.record.as_ref());
+    marks.retain(|mark| {
+        record.is_none_or(|r| r.shared_mark(&mark.fp).is_none())
+            // A state the record no longer names can never be marked.
+            && record.is_none_or(|r| r.generation_of(&mark.fp).is_some())
+    });
+    if marks.is_empty() {
+        pending.remove(&work);
+    }
+}
+
+/// A write of `work` put down the file the project lives in: the state the session was
+/// opened on is on its record now, or was the state written.
+pub(crate) fn opened_is_on_record(work: common::open_work::OpenWork) {
+    if let Some(opened) = opened_states()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(&work)
+    {
+        opened.on_record = true;
+    }
+    if let Some(line) = own_lines()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(&work)
+        && let Some(written) = line.written.take()
+    {
+        pending_marks_on_record(work, Some(&written));
+        line.lineage = Some(written);
+        line.attempts.clear();
+    }
+}
+
+/// The line of the project `unique_id`, open as `work`, as a write of it is
+/// about to touch it: a line of another project open earlier under this key
+/// is not this one's.
+fn line_of<'a>(
+    lines: &'a mut std::collections::HashMap<common::open_work::OpenWork, OwnLine>,
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+) -> &'a mut OwnLine {
+    let line = lines.entry(work).or_default();
+    if line.unique_id != unique_id {
+        *line = OwnLine {
+            unique_id: unique_id.to_string(),
+            ..Default::default()
+        };
+    }
+    line
+}
+
+/// A write of the project `unique_id`, open as `work`, is about to put
+/// `record` down, in the project's file or in a copy, with the versions it
+/// recorded at `recorded`, if it recorded any.
+fn attempting(
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+    record: Option<&skrib::lineage::Record>,
+    recorded: Option<&str>,
+) {
+    let mut lines = own_lines().lock().unwrap_or_else(|e| e.into_inner());
+    let line = line_of(&mut lines, work, unique_id);
+    if let Some(at) = recorded {
+        line.recorded.insert(at.to_string());
+    }
+    let Some(record) = record else {
+        return;
+    };
+    line.attempts.push(record.clone());
+    if line.attempts.len() > ATTEMPTS_KEPT {
+        let over = line.attempts.len() - ATTEMPTS_KEPT;
+        line.attempts.drain(..over);
+    }
+}
+
+/// A write of the project `unique_id`, open as `work`, put `lineage` down, in
+/// the project's file or in a copy.
+fn wrote_lineage(
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+    lineage: &skrib::lineage::Lineage,
+) {
+    let mut lines = own_lines().lock().unwrap_or_else(|e| e.into_inner());
+    line_of(&mut lines, work, unique_id).written = Some(lineage.clone());
+}
+
+/// Which versions of a history are this project's own, and which another
+/// line's ([`skrib::history::HistoryEntry::another_line`]), as [`own_line`]
+/// finds them. Nothing is ever taken out of a history: a version is only
+/// marked, or its mark taken off.
+#[derive(Debug, Default)]
+pub(crate) struct Marks {
+    /// The moments of the saves of this session's own line: their versions
+    /// are this project's, whoever marked them.
+    ours: std::collections::BTreeSet<String>,
+    /// The moments of the saves of states this session never held.
+    theirs: std::collections::BTreeSet<String>,
+    /// The first moment this session's own line still names. Every version of
+    /// this line from then on is one of [`Self::ours`]: a save stamps its
+    /// state and its versions with one moment, and the record forgets only its
+    /// oldest states. So a version from later than it that is not one of them
+    /// was recorded by another line, whether or not that line's record still
+    /// names its save: a record forgets a state after
+    /// [`skrib::lineage::ANCESTRY_CAP`] later ones, another computer can come
+    /// back to a state this one knows, and a file can have lost its record.
+    /// Versions from before it are the past this line had before its record
+    /// began, and are left as they are. Read as a time only to mark, never to
+    /// unmark: a clock that was wrong can at most leave a version unmarked.
+    after: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+impl Marks {
+    /// Mark the versions of `log` as these marks say.
+    pub(crate) fn apply(&self, log: &mut skrib::history::HistoryLog) {
+        for entry in &mut log.entries {
+            if self.ours.contains(&entry.at) {
+                entry.another_line = false;
+            } else if self.theirs.contains(&entry.at)
+                || self
+                    .after
+                    .is_some_and(|after| instant(&entry.at).is_some_and(|at| at > after))
+            {
+                entry.another_line = true;
+            }
+        }
+    }
+}
+
+fn instant(at: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    chrono::DateTime::parse_from_rfc3339(at)
+        .ok()
+        .map(|t| t.with_timezone(&chrono::Utc))
+}
+
+/// The moments a record names: of its own states and of those it took in.
+fn moments_of(record: &skrib::lineage::Record) -> impl Iterator<Item = (&str, &str)> {
+    std::iter::once((record.head.fp.as_str(), record.head.at.as_str()))
+        .chain(
+            record
+                .ancestry
+                .iter()
+                .map(|a| (a.fp.as_str(), a.at.as_str())),
+        )
+        .chain(record.merged.iter().map(|m| (m.fp.as_str(), m.at.as_str())))
+        .filter(|(_, at)| !at.is_empty())
+}
+
+/// Put `lineage`, read off the file a write of `work` goes on from, on this
+/// session's own line. Returns which versions of the history read off that
+/// file are this project's own and which another line's.
+///
+/// A write reads the record and the history off the project's file, because
+/// that is where they live. A project kept where a sync service puts another
+/// computer's saves can hold, by then, a file this session never read: saving
+/// is stopped on it, and what the writer then has written (their version over
+/// it, a copy of theirs beside it, a rescue copy, a backup) is their work,
+/// which does not come after the states that file went through. Recorded as
+/// following them, it would read as a later state of the other computer's
+/// file, and bringing that file in afterwards would find nothing to bring: its
+/// changes would pass for ones already taken.
+///
+/// So the write goes on from the lineage this session last read or wrote,
+/// whole (record, snapshots, the texts they pin), taking from the file only
+/// what is of states that lineage knows. It does so whenever the file is not
+/// exactly what this session left: a file naming states this session never
+/// held, a file that lost its record, an earlier state put back (whose record
+/// would step the generation back and drop the marks of copies written
+/// since). A file whose record is the one this session last wrote, or one a
+/// write of this session stopped half way left, is gone on from as it is.
+///
+/// The versions of texts the other line's saves recorded are kept in the
+/// history and marked as that line's ([`Marks`]): they are text a writer
+/// wrote, and can be put back, but in this project's history they must not
+/// say it once held those texts and left them. This session's own versions,
+/// which the other computer's write marked the same way, are this project's
+/// again.
+///
+/// A session opened on a file with no record stands on the state it was opened
+/// on: a file found naming any other state is of another line.
+///
+/// Nothing is done for a file whose record this build does not read.
+pub(crate) fn own_line(
+    lineage: &mut skrib::lineage::Lineage,
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+) -> Marks {
+    if lineage.unread_record.is_some() || unique_id.is_empty() {
+        return Marks::default();
+    }
+    let Some(line) = own_lines()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&work)
+        .filter(|o| o.unique_id == unique_id)
+        .cloned()
+    else {
+        return Marks::default();
+    };
+    let opened = opened_states()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&work)
+        .filter(|o| o.unique_id == unique_id)
+        .map(|o| o.state.clone());
+    let read = line.lineage.as_ref().filter(|l| l.record.is_some());
+    let own = match (read, opened) {
+        (Some(read), _) => read.clone(),
+        // Read from a file with no record: the line starts at the state it was
+        // opened on, at the generation the file found gives it if it knows it.
+        (None, Some(state)) => {
+            let mut begun = line.lineage.clone().unwrap_or_default();
+            begun.record = None;
+            begun.stamp(&state, "");
+            // Never below the generation the file's own snapshots gave it.
+            if let (Some(record), Some(generation)) = (
+                begun.record.as_mut(),
+                lineage
+                    .record
+                    .as_ref()
+                    .and_then(|found| found.generation_of(&state)),
+            ) {
+                record.head.generation = record.head.generation.max(generation);
+            }
+            begun
+        }
+        (None, None) => return Marks::default(),
+    };
+    let Some(own_record) = own.record.as_ref() else {
+        return Marks::default();
+    };
+    let known: std::collections::BTreeSet<&str> = own_record
+        .occurrences()
+        .map(|(fp, _)| fp)
+        .chain(
+            line.attempts
+                .iter()
+                .flat_map(|r| r.occurrences().map(|(fp, _)| fp)),
+        )
+        .collect();
+    let ours: std::collections::BTreeSet<String> = moments_of(own_record)
+        .chain(line.attempts.iter().flat_map(moments_of))
+        .map(|(_, at)| at.to_string())
+        .chain(line.recorded.iter().cloned())
+        .collect();
+    let first_own = std::iter::once(own_record.head.at.as_str())
+        .chain(own_record.ancestry.iter().map(|a| a.at.as_str()))
+        .chain(line.attempts.iter().map(|r| r.head.at.as_str()))
+        .chain(line.recorded.iter().map(String::as_str))
+        .filter_map(instant)
+        .min();
+    let Some(found) = lineage.record.as_ref() else {
+        // The file has lost its record: this session's is the one it had, and
+        // a version that is not one of this line's is another's.
+        *lineage = skrib::lineage::Lineage::on_own_line(&own, lineage);
+        return Marks {
+            ours,
+            theirs: Default::default(),
+            after: first_own,
+        };
+    };
+    let strange: std::collections::BTreeSet<&str> = found
+        .occurrences()
+        .map(|(fp, _)| fp)
+        .filter(|fp| !known.contains(fp))
+        .collect();
+    if strange.is_empty() {
+        let as_left = read.is_some_and(|read| read.record.as_ref() == Some(found))
+            || line.attempts.iter().any(|attempt| attempt == found);
+        if as_left {
+            return Marks {
+                ours,
+                theirs: Default::default(),
+                after: None,
+            };
+        }
+        // Every state the file names is one this session knows, and yet the
+        // file is not what it left: an earlier state put back, or another
+        // computer's saves that came back to a state known here and whose
+        // own states its record has since forgotten. Their versions are
+        // another line's all the same.
+        *lineage = skrib::lineage::Lineage::on_own_line(&own, lineage);
+        return Marks {
+            ours,
+            theirs: Default::default(),
+            after: first_own,
+        };
+    }
+    let theirs = moments_of(found)
+        .filter(|(fp, _)| strange.contains(fp))
+        .map(|(_, at)| at.to_string())
+        .collect();
+    *lineage = skrib::lineage::Lineage::on_own_line(&own, lineage);
+    Marks {
+        ours,
+        theirs,
+        after: first_own,
+    }
+}
+
+/// Name, in `lineage`, the state `state` a write of the project `work` is about
+/// to put down: the head moves to it when it is another state than the head's.
+///
+/// Before that, the state the session was opened on is put on record when the
+/// record does not know it (see [`opened_on`]), until a write of the project's
+/// own file has done so. Its moment is left empty: nobody knows when a build
+/// that kept no record wrote it.
+pub(crate) fn stamp_lineage(
+    lineage: &mut skrib::lineage::Lineage,
+    work: common::open_work::OpenWork,
+    unique_id: &str,
+    state: &str,
+    at: &str,
+) {
+    let opened = opened_states()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&work)
+        .filter(|o| !o.on_record && !o.unique_id.is_empty() && o.unique_id == unique_id)
+        .map(|o| o.state.clone());
+    if let Some(opened) = opened
+        && opened != state
+        && lineage
+            .record
+            .as_ref()
+            .is_none_or(|record| record.generation_of(&opened).is_none())
+    {
+        lineage.stamp(&opened, "");
+    }
+    lineage.stamp(state, at);
+}
+
 /// The write surface needed to clear ONE work from the store. Implemented per use
 /// case's `dyn …UnitOfWorkTrait` (the generated method names are identical), so
 /// [`close_current_work`] lives **once** and is reused by `close_work` AND inline
@@ -484,6 +1098,165 @@ pub fn serialize_and_write(
     before_replace: &mut dyn FnMut() -> Result<()>,
     folder: Option<&mut skrib::FolderTerms>,
 ) -> Result<(String, skrib::Written)> {
+    write_project(
+        g,
+        work,
+        target,
+        shape,
+        shape_tag,
+        dirs,
+        history,
+        kind,
+        before_replace,
+        folder,
+        Mark::Nothing,
+    )
+    .map(|(target, written, _)| (target, written))
+}
+
+/// [`serialize_and_write`] of a version being put back in the project's place, as
+/// the project (a version kept aside, restored): the same write, its record saying
+/// the file is the project. A version kept of a copy brought in says it was written
+/// as the copy; at the project's place it is the project. A Save As that is not
+/// this (a copy saved under another name) still says what the file is.
+#[allow(clippy::too_many_arguments)]
+pub fn serialize_and_write_putting_back(
+    g: &Gathered,
+    work: common::open_work::OpenWork,
+    target: String,
+    shape: SkribShape,
+    shape_tag: ShapeTag,
+    dirs: &ProjectDirs,
+    history: HistoryAction,
+    kind: crate::lifecycle::SaveKind,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+    folder: Option<&mut skrib::FolderTerms>,
+) -> Result<(String, skrib::Written)> {
+    write_project(
+        g,
+        work,
+        target,
+        shape,
+        shape_tag,
+        dirs,
+        history,
+        kind,
+        before_replace,
+        folder,
+        Mark::PutBack,
+    )
+    .map(|(target, written, _)| (target, written))
+}
+
+/// [`serialize_and_write`] of the project's own file when a copy of it is about
+/// to be written for another computer: the same save, with the state it puts
+/// down marked, in the project's own record, as existing elsewhere under
+/// `copied_out`.
+///
+/// The copy holds the same mark and the snapshot. This one is what lets the
+/// project still say, after its ancestry has moved on, that the copy brought
+/// back started from one of its states.
+#[allow(clippy::too_many_arguments)]
+pub fn serialize_and_write_copied_out(
+    g: &Gathered,
+    work: common::open_work::OpenWork,
+    target: String,
+    shape: SkribShape,
+    shape_tag: ShapeTag,
+    dirs: &ProjectDirs,
+    history: HistoryAction,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+    folder: Option<&mut skrib::FolderTerms>,
+    copied_out: &str,
+) -> Result<(String, skrib::Written)> {
+    write_project(
+        g,
+        work,
+        target,
+        shape,
+        shape_tag,
+        dirs,
+        history,
+        crate::lifecycle::SaveKind::Save,
+        before_replace,
+        folder,
+        Mark::CopiedOut(copied_out),
+    )
+    .map(|(target, written, _)| (target, written))
+}
+
+/// What a write adds to the record beside the state it names.
+#[derive(Clone, Copy)]
+enum Mark<'a> {
+    Nothing,
+    /// A version written back in the project's place, as the project: its
+    /// record stops saying it was written as a copy
+    /// (`skrib::lineage::Record::settle_as_the_project`).
+    PutBack,
+    /// The project's own file, a copy of which is about to be written.
+    CopiedOut(&'a str),
+    /// The copy.
+    Copy(&'a SharedCopy),
+}
+
+/// What a copy written for another computer adds to an ordinary write.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SharedCopy {
+    /// What the writer calls the copy, kept in its lineage. May be empty.
+    pub label: String,
+    /// The folder the project's linked files are stored relative to: the project's
+    /// own, not the copy's. The copy then holds the very content the project does,
+    /// so the two compare as identical until one of them changes, and a copy brought
+    /// back to where the project lives finds its linked files again. `None` (a
+    /// project never saved) takes the folder the copy goes to.
+    pub link_base: Option<std::path::PathBuf>,
+}
+
+/// [`serialize_and_write`] for a copy meant for another computer: the same write,
+/// with the copy's state marked as existing elsewhere and kept as a snapshot in
+/// the copy (`skrib_format::lineage::Lineage::share`). Also returns the name of
+/// the state the copy holds.
+#[allow(clippy::too_many_arguments)]
+pub fn serialize_and_write_shared(
+    g: &Gathered,
+    work: common::open_work::OpenWork,
+    target: String,
+    shape: SkribShape,
+    shape_tag: ShapeTag,
+    dirs: &ProjectDirs,
+    history: HistoryAction,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+    shared: &SharedCopy,
+) -> Result<(String, skrib::Written, String)> {
+    write_project(
+        g,
+        work,
+        target,
+        shape,
+        shape_tag,
+        dirs,
+        history,
+        crate::lifecycle::SaveKind::Copy,
+        before_replace,
+        None,
+        Mark::Copy(shared),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_project(
+    g: &Gathered,
+    work: common::open_work::OpenWork,
+    target: String,
+    shape: SkribShape,
+    shape_tag: ShapeTag,
+    dirs: &ProjectDirs,
+    history: HistoryAction,
+    kind: crate::lifecycle::SaveKind,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+    folder: Option<&mut skrib::FolderTerms>,
+    mark: Mark<'_>,
+) -> Result<(String, skrib::Written, String)> {
     let mut bundle = skrib::from_entities(
         &g.work,
         &g.tags,
@@ -507,10 +1280,12 @@ pub fn serialize_and_write(
     // A linked file's path is stored relative to the folder holding the project, so the
     // link moves with the project and its research. Made relative to where THIS bundle
     // goes: a Save As elsewhere stores the paths as seen from there.
-    skrib::media::relativise_links(
-        &mut bundle,
-        skrib::media::link_base(std::path::Path::new(&target)).as_deref(),
-    );
+    let link_base = match mark {
+        Mark::Copy(shared) => shared.link_base.clone(),
+        _ => None,
+    }
+    .or_else(|| skrib::media::link_base(std::path::Path::new(&target)));
+    skrib::media::relativise_links(&mut bundle, link_base.as_deref());
     // Asked here, merged below. The gap is only an economy: `collect` clones the
     // bundle to fingerprint it, and doing that before `carry::load` means not
     // copying a project's unmodelled files for nothing. Correctness does not
@@ -562,6 +1337,27 @@ pub fn serialize_and_write(
             ))
         })
     };
+    // The lineage is read off the same source, for the same reason the history is:
+    // it lives in the file. It cannot stop a write: one that cannot be read is
+    // one this write starts again.
+    let mut lineage = if foreign {
+        skrib::lineage::Lineage::default()
+    } else {
+        skrib::lineage::load(history.source())
+    };
+    // The file may be one this session never held: see `own_line`.
+    let marks = if foreign {
+        Marks::default()
+    } else {
+        own_line(&mut lineage, work, &g.work.unique_id)
+    };
+    // One moment for the whole write: the versions the history records and the
+    // state the record names are of the same save, and a comparison later tells
+    // a version from before a copy was written from one after it by this moment
+    // (`skrib::lineage::text_bases`).
+    let now = chrono::Utc::now();
+    let stamped_at = now.to_rfc3339();
+    let records = matches!(history, HistoryAction::Record { .. });
     match history {
         HistoryAction::Carry { source } => {
             bundle.history = if foreign {
@@ -569,6 +1365,7 @@ pub fn serialize_and_write(
             } else {
                 skrib::history::load(&source)
             };
+            marks.apply(&mut bundle.history);
         }
         HistoryAction::Record {
             source,
@@ -576,16 +1373,52 @@ pub fn serialize_and_write(
             min_keep,
             unreadable,
         } => {
-            let now = chrono::Utc::now();
             bundle.history = if foreign || unreadable == UnreadablePast::LeaveBehind {
                 Default::default()
             } else {
                 strict(&source)?
             };
+            marks.apply(&mut bundle.history);
             skrib::history::record(&mut bundle, now);
             skrib::history::thin(&mut bundle.history, &policy, min_keep, now);
         }
     }
+    // Every write names the state it puts down, and moves the head to it when it
+    // is another one. Named last, with the carried and contributed files in place:
+    // they are part of the content. A copy of the state the source already holds (a
+    // Save As, a backup of a saved project) names the same state and changes nothing.
+    let state = skrib::lineage::state_fingerprint(&bundle);
+    // A source holding another project gave no record, and the session of a
+    // project just created was opened on no state: nothing of the file replaced
+    // is put on record.
+    stamp_lineage(&mut lineage, work, &g.work.unique_id, &state, &stamped_at);
+    // A version put back in the project's place is the project.
+    if matches!(mark, Mark::PutBack)
+        && let Some(record) = &mut lineage.record
+    {
+        record.settle_as_the_project();
+    }
+    // A copy written earlier whose mark is still waiting: a write of the
+    // project, not of a copy of it, puts it down.
+    if !foreign && !matches!(mark, Mark::Copy(_)) {
+        put_down_pending_marks(&mut lineage, work, &g.work.unique_id);
+    }
+    match mark {
+        Mark::Nothing | Mark::PutBack => {}
+        Mark::CopiedOut(label) => {
+            lineage.mark_copied_out(label, &stamped_at);
+        }
+        Mark::Copy(shared) => lineage.share(&bundle, &shared.label, &stamped_at),
+    }
+    bundle.lineage = lineage;
+    // A write stopped half way may have put this record down already: the next
+    // one finds it this session's own (`own_line`).
+    attempting(
+        work,
+        &g.work.unique_id,
+        bundle.lineage.record.as_ref(),
+        records.then_some(stamped_at.as_str()),
+    );
     let written = skrib::write_bundle_guarded(&target, shape, &bundle, before_replace, folder)
         .map_err(|e| {
             // Neither is a failure to word: the caller turns it into an outcome.
@@ -597,6 +1430,13 @@ pub fn serialize_and_write(
             }
             anyhow!("writing '{target}': {e:#}")
         })?;
+    wrote_lineage(work, &g.work.unique_id, &bundle.lineage);
+    // The file the project now lives in names the state the session was opened
+    // on. A save says so itself (`save_in_place`), once it knows it wrote the
+    // project's own file and not a copy somewhere else.
+    if matches!(kind, crate::lifecycle::SaveKind::SaveAs) {
+        opened_is_on_record(work);
+    }
     // The backend seam's "a write landed" hook, beside the contributor call it
     // mirrors: same function, same `unique_id`, same once-per-write cardinality
     // that both get here for free.
@@ -609,7 +1449,7 @@ pub fn serialize_and_write(
             live_binder_item_uids: live_binder_item_uids(g),
         });
     }
-    Ok((target, written))
+    Ok((target, written, state))
 }
 
 #[cfg(test)]

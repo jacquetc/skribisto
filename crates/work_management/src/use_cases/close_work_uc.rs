@@ -79,6 +79,9 @@ impl CloseWorkUseCase {
             .get_work(&work_id)?
             .map(|w| w.unique_id)
             .unwrap_or_default();
+        // A copy's mark still waiting for a save is put down before the
+        // session forgets the file it left (`work_io::put_down_pending_marks_at_close`).
+        work_io::put_down_pending_marks_at_close(uow.open_work(work_id));
         match work_io::close_current_work(&*uow, work_id) {
             Ok(()) => {
                 uow.commit()?;
@@ -93,6 +96,7 @@ impl CloseWorkUseCase {
                 // own, so another copy of the project open under the same
                 // `unique_id` keeps its state.
                 crate::disk_baseline::forget(uow.open_work(work_id));
+                crate::work_io::forget_opened(uow.open_work(work_id));
                 crate::lifecycle::notify(crate::lifecycle::LifecycleEvent::Closed {
                     work: uow.open_work(work_id),
                     unique_id,

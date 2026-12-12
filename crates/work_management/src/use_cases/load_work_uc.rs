@@ -139,6 +139,8 @@ impl LoadWorkUseCase {
         let shape =
             skrib::detect_shape(&file_name).with_context(|| format!("inspecting '{file_name}'"))?;
         let mut folder_known = None;
+        let mut opened_state = None;
+        let mut opened_lineage = skrib::lineage::Lineage::default();
         let loaded = match shape {
             SkribShape::LegacySqlite => {
                 let project = legacy::read_project(&file_name)
@@ -175,6 +177,10 @@ impl LoadWorkUseCase {
                 };
                 let mut bundle = skrib::read_bundle(&file_name)
                     .with_context(|| format!("reading project '{file_name}'"))?;
+                // The state the file holds, named before anything is healed: see
+                // `work_io::opened_on`.
+                opened_state = Some(skrib::lineage::state_fingerprint(&bundle));
+                opened_lineage = bundle.lineage.clone();
                 // A folder is judged before anything is trusted or touched:
                 // is it whole, and what would a save remove from it.
                 if let (Some(stamped), crate::disk_baseline::Expect::Folder(known)) =
@@ -274,6 +280,23 @@ impl LoadWorkUseCase {
             std::path::Path::new(&file_name),
             on_disk,
         );
+        match opened_state {
+            Some(state) => {
+                crate::work_io::opened_on(
+                    uow.open_work(mat.work_id),
+                    &loaded.work.unique_id,
+                    state,
+                );
+                crate::work_io::opened_with_lineage(
+                    uow.open_work(mat.work_id),
+                    &loaded.work.unique_id,
+                    opened_lineage,
+                );
+            }
+            // A project of the first Skribisto names no state. Whatever an
+            // earlier project left under this key is not this one's.
+            None => crate::work_io::forget_opened(uow.open_work(mat.work_id)),
+        }
         uow.publish_load_work_event(vec![mat.work_id], None);
         // The backend seam's "a project is open" hook, after the commit so a
         // listener that reads the store sees the whole subtree. Built from
