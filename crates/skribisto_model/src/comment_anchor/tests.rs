@@ -426,3 +426,67 @@ fn a_span_running_past_the_last_block_clamps_instead_of_panicking() {
     assert_eq!(block_extent(&starts, 20, 0, 9), (0, 20));
     assert_eq!(block_extent(&starts, 20, 5, 9), (10, 20));
 }
+
+// ── stored values that make no sense ────────────────────────────────────
+
+/// A row's numbers come from a file, which a hand or another program may have written:
+/// the largest values a row can hold are re-anchored without overflowing. The sums
+/// used to be plain additions, which stop a debug build and wrap in a release one.
+#[test]
+fn absurd_stored_values_are_reanchored_without_overflow() {
+    let text = "The lamp guttered.\nIt did not go out.";
+    let starts = [0usize, 19];
+    let reason = CommentOrphanReason::NotOrphaned;
+    for (range_start, range_length, block_ordinal_hint) in [
+        (u64::MAX, u64::MAX, u64::MAX),
+        (u64::MAX, 1, 0),
+        (1, u64::MAX, 0),
+        (u64::MAX - 1, 2, u64::MAX),
+        (4, 4, u64::MAX),
+    ] {
+        for is_paragraph in [false, true] {
+            let stored = StoredAnchor {
+                is_paragraph,
+                range_start,
+                range_length,
+                quote_prefix: "The ",
+                quote_exact: "lamp",
+                quote_exact_truncated: false,
+                quote_suffix: " guttered.",
+                block_ordinal_hint,
+                orphaned: false,
+                orphan_reason: &reason,
+            };
+            let verdict = reanchor(&stored, text, &starts);
+            if let Resolution::Anchored { start, length } = verdict.resolution {
+                assert!(
+                    start
+                        .checked_add(length)
+                        .is_some_and(|end| end <= text.chars().count()),
+                    "{range_start} {range_length}: anchored outside the text"
+                );
+            }
+            // Without blocks, a paragraph comment keeps what it can of its range.
+            let _ = reanchor(&stored, text, &[]);
+            let _ = reanchor(&stored, "", &[]);
+        }
+    }
+    // A truncated quote with a length the text cannot hold.
+    let long: String = "x".repeat(TRUNCATED_SIDE * 2 + 1);
+    let stored = StoredAnchor {
+        is_paragraph: false,
+        range_start: u64::MAX,
+        range_length: u64::MAX,
+        quote_prefix: "",
+        quote_exact: &long,
+        quote_exact_truncated: true,
+        quote_suffix: "",
+        block_ordinal_hint: 0,
+        orphaned: false,
+        orphan_reason: &reason,
+    };
+    assert_eq!(
+        reanchor(&stored, text, &starts).resolution,
+        Resolution::Orphan(CommentOrphanReason::TextNotFound)
+    );
+}

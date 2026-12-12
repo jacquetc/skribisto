@@ -476,7 +476,8 @@ fn seek_target(row: &CommentRow) -> Option<(u64, usize, usize)> {
         Some((
             content_id,
             row.range_start as usize,
-            (row.range_start + row.range_length) as usize,
+            // A stored range is not known to be sane: the sum saturates.
+            row.range_start.saturating_add(row.range_length) as usize,
         ))
     } else {
         None

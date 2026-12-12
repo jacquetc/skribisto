@@ -295,7 +295,7 @@ pub fn resolve(
                 length: anchor.length.min(chars.len() - start),
             };
         }
-        let last = first + anchor.block_span.saturating_sub(1);
+        let last = first.saturating_add(anchor.block_span.saturating_sub(1));
         let (s, e) = block_extent(block_starts, chars.len(), first, last);
         return Resolution::Anchored {
             start: s,
@@ -369,16 +369,19 @@ pub fn span_of(block_starts: &[usize], start: usize, end: usize) -> usize {
 /// than persisted: it is a fact about the stored range, so re-deriving it costs one
 /// lookup, needs no schema field, and cannot drift out of step with the range.
 pub fn reanchor(stored: &StoredAnchor<'_>, text: &str, block_starts: &[usize]) -> Reanchored {
-    let start = stored.range_start as usize;
-    let end = (stored.range_start + stored.range_length) as usize;
+    // What a row stores is not trusted to be sane: a file edited by hand, or written by
+    // another program, can hold any number. Nothing below may overflow on one.
+    let start = usize::try_from(stored.range_start).unwrap_or(usize::MAX);
+    let length = usize::try_from(stored.range_length).unwrap_or(usize::MAX);
+    let end = start.saturating_add(length);
     let anchor = Anchor {
         start,
-        length: stored.range_length as usize,
+        length,
         prefix: stored.quote_prefix.to_string(),
         exact: stored.quote_exact.to_string(),
         exact_truncated: stored.quote_exact_truncated,
         suffix: stored.quote_suffix.to_string(),
-        block_ordinal: stored.block_ordinal_hint as usize,
+        block_ordinal: usize::try_from(stored.block_ordinal_hint).unwrap_or(usize::MAX),
         block_span: span_of(block_starts, start, end),
     };
     let resolution = resolve(text, &anchor, stored.is_paragraph, block_starts);
@@ -409,7 +412,10 @@ enum Found {
 
 /// Does the anchored text sit at `at`?
 fn matches_at(chars: &[char], anchor: &Anchor, at: usize) -> bool {
-    let end = at + anchor.length;
+    // `at` and the length come from a stored row: their sum is not known to fit.
+    let Some(end) = at.checked_add(anchor.length) else {
+        return false;
+    };
     if end > chars.len() {
         return false;
     }

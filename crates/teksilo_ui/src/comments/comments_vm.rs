@@ -1282,14 +1282,17 @@ fn agreement_in(rows: &[CommentRow], row: &CommentRow) -> Vec<String> {
         return Vec::new();
     };
     let start = row.range_start;
-    let end = row.range_start + row.range_length;
+    // Stored ranges are not known to be sane: the sums saturate.
+    let end = row.range_start.saturating_add(row.range_length);
     let mut names: Vec<String> = rows
         .iter()
         .filter(|other| other.content_id == Some(content_id) && other.is_anchored())
         // Half-open: two threads that merely touch end to start are about different
         // words, and a writer reading "2 readers" on a pair that shares no character
         // at all would stop trusting the number.
-        .filter(|other| other.range_start < end && start < other.range_start + other.range_length)
+        .filter(|other| {
+            other.range_start < end && start < other.range_start.saturating_add(other.range_length)
+        })
         .map(|other| other.author_name.clone())
         .collect();
     names.sort();
@@ -1343,6 +1346,22 @@ mod tests {
                 row.id
             );
         }
+    }
+
+    /// A range a file stores is not known to be sane: the largest one is compared
+    /// without overflowing.
+    #[test]
+    fn agreement_survives_an_absurd_stored_range() {
+        let rows = vec![
+            ranged(1, "Jane", u64::MAX - 1, u64::MAX),
+            ranged(2, "Marc", u64::MAX - 1, 5),
+            ranged(3, "Ada", 12, 4),
+        ];
+        assert_eq!(
+            agreement_in(&rows, &rows[0]),
+            vec!["Jane".to_string(), "Marc".to_string()]
+        );
+        assert_eq!(agreement_in(&rows, &rows[2]), vec!["Ada".to_string()]);
     }
 
     /// Overlap does not chain, and the count must not pretend it does.
