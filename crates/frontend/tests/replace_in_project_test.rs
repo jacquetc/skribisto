@@ -1370,3 +1370,216 @@ fn typed_punctuation_is_found_and_replaced_as_typed() {
         "stored as {stored:?}"
     );
 }
+
+/// One hit of `query` replaced in a scene holding `text`: the second one, by a
+/// replacement typed with a combining mark. Returns the rows skipped and the prose.
+fn replace_the_second(
+    tag: &str,
+    text: &str,
+    query: &str,
+    diacritic_sensitive: bool,
+) -> (Vec<u64>, usize, String) {
+    let (ctx, content) = one_scene(tag, text);
+    let stack = Some(undo_redo_commands::create_new_stack(&ctx));
+    let mut dto = search(&ctx, query);
+    dto.diacritic_sensitive = diacritic_sensitive;
+    dto.search_titles = false;
+    search_management_commands::run_search(&ctx, &dto).expect("run_search");
+    let rows = result_ids(&ctx);
+    assert_eq!(
+        rows.len(),
+        1,
+        "{text:?} by {query:?}, marks {diacritic_sensitive}"
+    );
+    let at = offsets(&ctx, rows[0]);
+    let out = search_management_commands::replace_in_project(
+        &ctx,
+        stack,
+        &ReplaceInProjectDto {
+            work_id: work_id(&ctx),
+            replacement: "printemps tre\u{300}s".to_string(),
+            preserve_case: false,
+            excluded_result_ids: vec![],
+            excluded_occurrence_rows: vec![],
+            excluded_occurrence_starts: vec![],
+            only_occurrence_rows: vec![rows[0]],
+            only_occurrence_starts: vec![at[1]],
+            search_scratchpad: false,
+        },
+    )
+    .expect("replace_in_project");
+    (out.skipped_stale, at.len(), prose(&ctx, content))
+}
+
+/// **A text stored in another form than the query is found and replaced, and what is
+/// stored is in NFC.**
+///
+/// `été` typed as `e` and a combining acute is the same word as the one typed with
+/// the single character. Telling marks apart, the search was literal about the form
+/// as well and found neither from the other; a replace then had nothing to rewrite.
+#[test]
+fn a_word_in_another_form_than_the_query_is_found_and_replaced() {
+    let typed = "e\u{301}te\u{301}";
+    let composed = "\u{e9}t\u{e9}";
+    for (tag, stored, query) in [
+        ("nfc-a", typed, composed),
+        ("nfc-b", composed, typed),
+        ("nfc-c", typed, typed),
+    ] {
+        for diacritic_sensitive in [false, true] {
+            let (stale, hits, prose) = replace_the_second(
+                &format!("{tag}-{diacritic_sensitive}"),
+                &format!("Un {stored} sans fin. Cet {stored}-la\u{300}."),
+                query,
+                diacritic_sensitive,
+            );
+            let case = format!("{stored:?} by {query:?}, marks {diacritic_sensitive}");
+            assert_eq!(hits, 2, "{case}");
+            assert!(stale.is_empty(), "{case}");
+            assert_eq!(
+                prose,
+                format!("Un {composed} sans fin. Cet printemps tr\u{e8}s-l\u{e0}."),
+                "{case}: the second one, and the text stored in NFC"
+            );
+        }
+    }
+}
+
+/// Code keeps its bytes when the prose around it is stored composed, so a word in it
+/// may be spelled with combining marks where the prose has the composed letter. The
+/// search finds it either way, and the replace rewrites the occurrence the search
+/// named, whether marks are told apart or not: never a row reported as moved for it.
+#[test]
+fn a_hit_inside_code_in_another_form_is_replaced_like_any_other() {
+    let typed = "e\u{301}te\u{301}";
+    let composed = "\u{e9}t\u{e9}";
+    let text = format!("Un {typed}, `{typed}`, un {typed}.");
+    for diacritic_sensitive in [false, true] {
+        for (n, query) in [composed, typed].into_iter().enumerate() {
+            let (stale, hits, prose) = replace_the_second(
+                &format!("nfc-code-{n}-{diacritic_sensitive}"),
+                &text,
+                query,
+                diacritic_sensitive,
+            );
+            assert_eq!(hits, 3);
+            assert!(stale.is_empty(), "marks {diacritic_sensitive}: {stale:?}");
+            assert_eq!(
+                prose,
+                format!("Un {composed}, `printemps tr\u{e8}s`, un {composed}."),
+                "marks {diacritic_sensitive}: the hit named, which is the one in the code"
+            );
+        }
+    }
+}
+
+/// The same where the only occurrence is in code, the reviewer's case: the search
+/// finds one and the replace rewrites one.
+#[test]
+fn a_lone_hit_inside_code_spelled_with_a_combining_mark_is_replaced() {
+    for diacritic_sensitive in [false, true] {
+        let (ctx, content) = one_scene(
+            &format!("nfc-code-lone-{diacritic_sensitive}"),
+            "Un `cafe\u{301}` noir.",
+        );
+        let mut dto = search(&ctx, "caf\u{e9}");
+        dto.diacritic_sensitive = diacritic_sensitive;
+        dto.search_titles = false;
+        search_management_commands::run_search(&ctx, &dto).expect("run_search");
+        let rows = result_ids(&ctx);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(offsets(&ctx, rows[0]).len(), 1);
+        let out = search_management_commands::replace_in_project(
+            &ctx,
+            None,
+            &ReplaceInProjectDto {
+                work_id: work_id(&ctx),
+                replacement: "th\u{e9}".to_string(),
+                preserve_case: false,
+                excluded_result_ids: vec![],
+                excluded_occurrence_rows: vec![],
+                excluded_occurrence_starts: vec![],
+                only_occurrence_rows: vec![],
+                only_occurrence_starts: vec![],
+                search_scratchpad: false,
+            },
+        )
+        .expect("replace_in_project");
+        assert!(out.skipped_stale.is_empty(), "marks {diacritic_sensitive}");
+        assert_eq!(out.occurrences_replaced, 1);
+        assert_eq!(prose(&ctx, content), "Un `th\u{e9}` noir.");
+    }
+}
+
+/// A letter spelled with a mark that does not compose standing before the accent that
+/// does (`e`, a comma below, an acute, the order the marks are stored in), inside code,
+/// which keeps its bytes. Telling marks apart, the `é` is the first and the third
+/// character: replacing it writes the comma back and leaves no bare accent, and
+/// replacing the comma leaves the `é`. The map back to the stored text used to name
+/// the first two characters for the letter, and the accent for the comma.
+#[test]
+fn a_letter_whose_accent_stands_after_another_mark_is_replaced_whole() {
+    let replace = |case: &str, query: &str, replacement: &str| -> String {
+        let (ctx, content) = one_scene(
+            &format!("nfc-order-{case}"),
+            "Un `cafe\u{326}\u{301}` noir.",
+        );
+        let mut dto = search(&ctx, query);
+        dto.diacritic_sensitive = true;
+        dto.search_titles = false;
+        search_management_commands::run_search(&ctx, &dto).expect("run_search");
+        let rows = result_ids(&ctx);
+        assert_eq!(rows.len(), 1, "{case}");
+        assert_eq!(offsets(&ctx, rows[0]).len(), 1, "{case}");
+        let out = search_management_commands::replace_in_project(
+            &ctx,
+            None,
+            &ReplaceInProjectDto {
+                work_id: work_id(&ctx),
+                replacement: replacement.to_string(),
+                preserve_case: false,
+                excluded_result_ids: vec![],
+                excluded_occurrence_rows: vec![],
+                excluded_occurrence_starts: vec![],
+                only_occurrence_rows: vec![],
+                only_occurrence_starts: vec![],
+                search_scratchpad: false,
+            },
+        )
+        .expect("replace_in_project");
+        assert!(out.skipped_stale.is_empty(), "{case}");
+        assert_eq!(out.occurrences_replaced, 1, "{case}");
+        prose(&ctx, content)
+    };
+    assert_eq!(replace("letter", "\u{e9}", "o"), "Un `cafo\u{326}` noir.");
+    assert_eq!(
+        replace("word", "caf\u{e9}", "th\u{e9}"),
+        "Un `th\u{e9}\u{326}` noir."
+    );
+    assert_eq!(replace("mark", "\u{326}", "x"), "Un `caf\u{e9}x` noir.");
+}
+
+/// A word spelled three ways in one text, one of them a mix of forms and one inside
+/// code: the search counts them all and the replace rewrites the one named.
+#[test]
+fn a_word_in_a_mix_of_forms_is_replaced_where_the_search_found_it() {
+    let mix = "Vi\u{ea}\u{323}t";
+    let composed = "Vi\u{1ec7}t";
+    let marks = "Vie\u{323}\u{302}t";
+    let text = format!("Le {composed}, `{mix}`, le `{marks}`, le {mix}.");
+    for diacritic_sensitive in [false, true] {
+        let (stale, hits, prose) = replace_the_second(
+            &format!("nfc-mix-{diacritic_sensitive}"),
+            &text,
+            marks,
+            diacritic_sensitive,
+        );
+        assert_eq!(hits, 4, "marks {diacritic_sensitive}");
+        assert!(stale.is_empty(), "marks {diacritic_sensitive}");
+        assert_eq!(
+            prose,
+            format!("Le {composed}, `printemps tr\u{e8}s`, le `{marks}`, le {composed}."),
+            "marks {diacritic_sensitive}"
+        );
+    }
+}

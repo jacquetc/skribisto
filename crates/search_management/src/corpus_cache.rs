@@ -154,6 +154,13 @@ pub fn corpus_for(djot: &str, spec: &FoldSpec) -> Arc<Corpus> {
     corpus
 }
 
+/// The corpus of `djot`, built without the shared cache: for a test elsewhere in the
+/// crate, which would otherwise race the one test that empties that cache.
+#[cfg(test)]
+pub(crate) fn uncached(djot: &str, spec: &FoldSpec) -> Arc<Corpus> {
+    Store::build(djot, spec)
+}
+
 /// Drop everything.
 ///
 /// Called when a project closes — **not** for correctness (the cache is content-addressed and

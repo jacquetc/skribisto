@@ -295,11 +295,15 @@ impl ReplaceInProjectUseCase {
 
             // How each individual occurrence is rewritten. With `preserve_case`, a rename
             // keeps the case it found (AURÉLIEN → AURÉLIAN, not aurélian).
+            //
+            // The replacement is text the writer typed, and is stored in NFC like any
+            // other (`skribisto_model::text_form`).
+            let replacement = skribisto_model::text_form::composed(&dto.replacement);
             let case_of = |matched: &str| -> String {
                 if dto.preserve_case {
-                    text_document::matching::preserve_case(matched, &dto.replacement, locale)
+                    text_document::matching::preserve_case(matched, &replacement, locale)
                 } else {
-                    dto.replacement.clone()
+                    replacement.to_string()
                 }
             };
 
@@ -328,10 +332,14 @@ impl ReplaceInProjectUseCase {
                         spent_rows.push(row.id);
                         continue;
                     };
+                    // The occurrences are rewritten in the field as it is held, at the
+                    // places the search named, whichever form each is in; what is
+                    // stored is then composed like any other typed text.
                     let (rewritten, replaced) =
                         crate::matching::replace_matches(&current, &search.query, opts, |m, i| {
                             (!skip.contains(&i)).then(|| case_of(m))
                         });
+                    let rewritten = skribisto_model::text_form::into_composed(rewritten);
                     if replaced == 0 {
                         // Every hit in this row was refused. The field is untouched,
                         // so its row still describes it and stays as it is.
@@ -660,58 +668,107 @@ impl ReplaceInProjectUseCase {
         pick: &Picked,
         case_of: &dyn Fn(&str) -> String,
     ) -> Result<Option<(String, usize)>> {
-        let batch = BatchDocument::new()?;
-        batch.set_djot(djot, &DjotImportOptions::default())?;
+        // The field is stored anew by this, so in the form typed text is stored in
+        // (`skribisto_model::text_form`): composed, except inside code, raw markup
+        // and addresses, which keep their bytes.
+        let stored = skrib_format::convert::typed_text_in_nfc(djot.to_string());
 
-        // Re-derive the matches inside the document. Never trust a position captured
-        // at review time — if the count no longer matches what the writer reviewed,
-        // the field moved under us and we refuse it.
-        let found = batch.find_all(query, find_opts)?;
-        if found.len() as u64 != reviewed {
+        // What the search finds in the field, by the matcher the search itself uses
+        // (`FieldText::hits`): the occurrences the writer reviewed. If their number
+        // is no longer what was reviewed, the field moved under us and we refuse it.
+        // Never trust a position captured at review time.
+        let text = FieldText::Prose(corpus_cache::corpus_for(&stored, &opts.fold_spec()));
+        let hits = text.hits(query, opts);
+        if hits.len() as u64 != reviewed {
             return Ok(None);
         }
-        if found.is_empty() {
+        if hits.is_empty() {
             return Ok(Some((djot.to_string(), 0)));
         }
 
-        // The caller names hits by their offset in the field's PLAIN TEXT, because
-        // that is the text `FieldText::hits` searched, the text the tree quoted and
-        // the text the writer was looking at. The splice below happens at the
-        // DOCUMENT's own positions. The bridge between the two coordinate systems is
-        // the ordinal — the nth hit is the nth hit — and it is sound only while both
-        // scans agree on how many there are. So that is checked, rather than
-        // assumed: an ordinal resolved against a list of a different length is an
-        // offset pointing at the wrong word, which this use case would then rewrite
-        // with complete confidence.
+        // The splice happens in the DOCUMENT, by its own matcher, which is literal
+        // about the form of a text when marks are told apart, where the search is
+        // not: an occurrence inside code may be spelled with combining marks, and
+        // the search found it. So the document is asked for each spelling the
+        // search found, as the text holds it. With marks folded away there is one,
+        // the query: the document's matcher then takes every form for the same text.
+        let spellings = Self::spellings_found(text.as_str(), &hits, query, opts);
+        let batch = BatchDocument::new()?;
+        batch.set_djot(&stored, &DjotImportOptions::default())?;
+
+        // Where the document has each of them: (position, spelling, its ordinal
+        // among that spelling's occurrences). In the order of the text, the nth is
+        // the search's nth, which is sound only while both scans agree on how many
+        // there are. That is checked, rather than assumed: an ordinal resolved
+        // against a list of a different length is an offset pointing at the wrong
+        // word, which this use case would then rewrite with complete confidence.
+        let mut found: Vec<(usize, usize, usize)> = Vec::with_capacity(hits.len());
+        for (which, spelling) in spellings.iter().enumerate() {
+            for (nth, m) in batch.find_all(spelling, find_opts)?.iter().enumerate() {
+                found.push((m.position, which, nth));
+            }
+        }
+        if found.len() != hits.len() {
+            return Ok(None);
+        }
+        found.sort_unstable();
+        let mut index_of: Vec<Vec<usize>> = vec![Vec::new(); spellings.len()];
+        for (index, (_, which, nth)) in found.iter().enumerate() {
+            debug_assert_eq!(index_of[*which].len(), *nth);
+            index_of[*which].push(index);
+        }
+
+        // The caller names hits by their offset in the field's PLAIN TEXT as it is
+        // held, because that is the text the tree quoted and the writer was looking
+        // at. Composing the field moves offsets and not the order, so the offsets
+        // are resolved against the hits of the field as it is held.
         //
         // Skipped entirely when nothing was picked, which is the Replace All case:
-        // there is no offset to resolve, so there is no reason to fold the field a
-        // second time to resolve it against.
+        // there is no offset to resolve, so there is no reason to fold the field
+        // again to resolve it against.
         let skip = if matches!(pick, Picked::All) {
             HashSet::new()
         } else {
-            let text = FieldText::Prose(corpus_cache::corpus_for(djot, &opts.fold_spec()));
-            let hits = text.hits(query, opts);
-            if hits.len() != found.len() {
+            let held = FieldText::Prose(corpus_cache::corpus_for(djot, &opts.fold_spec()));
+            let named = held.hits(query, opts);
+            if named.len() != hits.len() {
                 return Ok(None);
             }
-            match Self::skipped_indices(pick, &hits, reviewed) {
+            match Self::skipped_indices(pick, &named, reviewed) {
                 Some(skip) => skip,
                 None => return Ok(None),
             }
         };
 
-        // The splice happens in the DOCUMENT, at the offsets the parser itself
-        // reports (see the module doc for why this isn't a string rewrite), and the
-        // result is re-serialised by the exporter. `PreserveIfFullyCovered` keeps the
-        // styling of a name that was wholly styled, falling back to the previous
-        // behaviour when the range is only partly styled rather than guessing.
-        let replaced = batch.find_and_replace(
-            query,
-            &ReplaceOptions::new(find_opts.clone())
-                .with_format_policy(ReplaceFormatPolicy::PreserveIfFullyCovered),
-            |matched, i| (!skip.contains(&i)).then(|| case_of(matched)),
-        )?;
+        // One pass for each spelling, at the offsets the parser itself reports (see
+        // the module doc for why this isn't a string rewrite), and the result is
+        // re-serialised by the exporter. `PreserveIfFullyCovered` keeps the styling
+        // of a name that was wholly styled, falling back to the previous behaviour
+        // when the range is only partly styled rather than guessing.
+        //
+        // A pass leaves the occurrences of the other spellings where they were in
+        // order: what it writes is composed text, which holds no spelling the later
+        // passes look for (the composed one, if there is one, goes first). That is
+        // checked too, before each pass.
+        let mut replaced = 0;
+        for (which, spelling) in spellings.iter().enumerate() {
+            if which > 0 && batch.find_all(spelling, find_opts)?.len() != index_of[which].len() {
+                return Ok(None);
+            }
+            let index_of = &index_of[which];
+            // What the spelling holds besides the occurrence (a mark standing between
+            // a letter and the accent it is composed with) is written back.
+            let (before, after) = crate::matching::kept_around(spelling, query, &opts);
+            replaced += batch.find_and_replace(
+                spelling,
+                &ReplaceOptions::new(find_opts.clone())
+                    .with_format_policy(ReplaceFormatPolicy::PreserveIfFullyCovered),
+                |matched, nth| {
+                    let index = *index_of.get(nth)?;
+                    (!skip.contains(&index)).then(|| format!("{before}{}{after}", case_of(matched)))
+                },
+            )?;
+        }
         if replaced == 0 {
             return Ok(Some((djot.to_string(), 0)));
         }
@@ -719,6 +776,44 @@ impl ReplaceInProjectUseCase {
             batch.to_djot(&DjotExportOptions::default())?,
             replaced,
         )))
+    }
+
+    /// The spellings under which the document is asked for the occurrences `hits` of
+    /// `query` in `text`.
+    ///
+    /// With marks folded away, the query alone. With marks told apart, each distinct
+    /// text the occurrences are written as, the composed one first: the same word
+    /// with a composed letter, with a letter and its mark, or a mix. Two that the
+    /// document's matcher takes for one another (they differ by case, and case is
+    /// not told apart) count once.
+    fn spellings_found(
+        text: &str,
+        hits: &[(usize, usize)],
+        query: &str,
+        opts: MatchOptions,
+    ) -> Vec<String> {
+        if !opts.diacritic_sensitive {
+            return vec![query.to_string()];
+        }
+        let chars: Vec<char> = text.chars().collect();
+        let literal = |a: &str, b: &str| {
+            text_document::matching::find_all(a, b, &opts)
+                .first()
+                .is_some_and(|m| m.char_start == 0 && m.char_len == a.chars().count())
+        };
+        let mut spellings: Vec<String> = Vec::new();
+        for (start, len) in hits {
+            let end = start.saturating_add(*len).min(chars.len());
+            let written: String = chars[(*start).min(end)..end].iter().collect();
+            if !spellings
+                .iter()
+                .any(|s| literal(&written, s) && literal(s, &written))
+            {
+                spellings.push(written);
+            }
+        }
+        spellings.sort_by_key(|s| !skribisto_model::text_form::is_composed(s));
+        spellings
     }
 
     /// [`Self::restate`] for a field that is Djot, from the Djot it now holds.

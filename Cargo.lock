@@ -5927,6 +5927,7 @@ dependencies = [
  "skribisto-common",
  "skribisto-macros",
  "skribisto-model",
+ "skribisto-skrib-format",
  "text-document",
  "uuid",
 ]
@@ -5938,6 +5939,7 @@ dependencies = [
  "anyhow",
  "blake3",
  "chrono",
+ "jotdown",
  "libc",
  "proptest",
  "ron",

@@ -62,8 +62,11 @@ use unicode_normalization::UnicodeNormalization;
 
 /// `s` in Unicode Normalization Form C — the form [`crate::slug::slugify`] emits and
 /// the key every file-name comparison in this crate uses.
+///
+/// One implementation with the form typed text is stored in:
+/// [`skribisto_model::text_form::nfc`].
 pub fn nfc(s: &str) -> String {
-    s.nfc().collect()
+    skribisto_model::text_form::nfc(s).into_owned()
 }
 
 /// `s` in Unicode Normalization Form D: the decomposed form HFS+ stores names in and

@@ -158,8 +158,14 @@ impl Store {
 /// author placed, not three words they wrote. This is the single funnel every
 /// raw-Djot counter goes through — the persisted pace/progress history and the
 /// corkboard cards both land here — so they cannot disagree about it.
+///
+/// The text is counted in NFC ([`crate::text_form`]): typed text is stored in that
+/// form, and a text stored before that rule is counted as if it were, so a count of
+/// characters does not depend on the keyboard a letter was typed with (`é` is one
+/// character, typed as one or as `e` and a combining accent).
 fn count_prose(djot: &str, method: CountMethod) -> WordCharCounts {
-    count_djot(&crate::scene_break::strip_markers_djot(djot), method)
+    let djot = crate::scene_break::strip_markers_djot(djot);
+    count_djot(&crate::text_form::composed(&djot), method)
 }
 
 /// The count of one scene's Djot prose under `method` — from the cache if present, computed
@@ -233,6 +239,32 @@ mod tests {
             item_method(CountingMethodSetting::Whitespace, &none, &ja),
             CountMethod::WhitespaceSplit
         );
+    }
+
+    /// A count is taken on the text in NFC: the same words typed with combining marks
+    /// or conjoining jamo count as the ones typed with single characters, by every
+    /// method. Characters used to be counted as stored, one more for each mark.
+    #[test]
+    fn a_count_does_not_depend_on_the_form_the_text_is_in() {
+        let typed = "Un e\u{301}te\u{301} a\u{300} Vie\u{323}\u{302}t Nam, \u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.\n\n* * *\n\n_E\u{301}te\u{301}_ encore.";
+        let composed = "Un \u{e9}t\u{e9} \u{e0} Vi\u{1ec7}t Nam, \u{d55c}\u{ae00}.\n\n* * *\n\n_\u{c9}t\u{e9}_ encore.";
+        for method in [
+            CountMethod::UnicodeWords,
+            CountMethod::WhitespaceSplit,
+            CountMethod::CjkHybrid,
+        ] {
+            let as_typed = count_prose(typed, method);
+            let as_stored = count_prose(composed, method);
+            assert_eq!(as_typed, as_stored, "{method:?}");
+            assert_eq!(cached_count(typed, method), as_stored, "{method:?}");
+            // And it is the composed text's count: one character for each letter.
+            assert_eq!(
+                as_stored.chars_with_spaces,
+                "Un \u{e9}t\u{e9} \u{e0} Vi\u{1ec7}t Nam, \u{d55c}\u{ae00}.\n\u{c9}t\u{e9} encore."
+                    .chars()
+                    .count()
+            );
+        }
     }
 
     fn fresh() -> Store {

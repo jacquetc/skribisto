@@ -101,6 +101,8 @@ pub mod status_ladders;
 /// Which binder items are story bible entries: one definition for the mention scan, the
 /// note page and every row icon.
 pub mod story_bible;
+/// The one form a text is stored and compared in: NFC.
+pub mod text_form;
 
 /// The per-project chapter storage mode — generated on the `Work` entity, re-exported
 /// here so `CreateType::combo` and the UI can name it via `skribisto_model`.

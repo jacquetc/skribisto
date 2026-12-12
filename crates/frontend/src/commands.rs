@@ -5,6 +5,44 @@
 
 //! Commands module - cleanly separated command handlers
 //!
+//! (Hand-written from here to the module list; keep it across a regeneration.)
+//!
+//! # Text is stored as given by the entity commands
+//!
+//! Two kinds of command write text. The entity commands (`binder_item_commands`,
+//! `content_commands`, `comment_commands`, `footnote_commands`, `binder_tag_commands`
+//! and the like: every `create_…` and `update_…`) store each field exactly as it is
+//! given. They do not compose it (`skribisto_model::text_form`), and they do not
+//! hold Djot to what a load accepts (`skrib_format::djot_depth`): a piece of Djot a
+//! load refuses, stored through them, stops the project from opening.
+//!
+//! The feature commands that take a writer's text do both, and are the ones to
+//! write it through:
+//!
+//! - `prose_management_commands::set_prose`: an item's scene text, note, synopsis,
+//!   epigraph, paratext or scratchpad, sent as blocks;
+//! - `binder_item_management_commands::rename`: an item's title, in both of its
+//!   homes; and `create_item`: the title of the item it makes;
+//! - `work_management_commands::new_work`: the project's title, its author, and the
+//!   names of what it is made with;
+//! - `search_management_commands::replace_in_project`: the replacement, in prose,
+//!   titles and labels;
+//! - the imports (`import_management_commands`, `tag_management_commands::import_tags`,
+//!   `note_template_management_commands::import_note_templates`,
+//!   `resource_management_commands::add_resources`): what they bring in.
+//!
+//! `split_scene` and `merge_two_scenes` refuse a text a load would not accept and
+//! store the texts they are given as given.
+//!
+//! No feature command writes these, so a caller sets them through the entity
+//! commands and composes them itself first (`skribisto_model::text_form::composed`
+//! for plain text; `skrib_format::convert::storable_djot` for Djot, which also holds
+//! it to what a load accepts): an item's subtitle, label and other names (aliases);
+//! a tag's name and details, a status's; a comment's body and a reply's; a
+//! footnote's body; a note template's name and body; a resource's title and
+//! description once it is added; a binder's name; a milestone's label; a word of
+//! the dictionary; a replacement rule; a Work's title and author after its creation.
+//!
 
 pub mod asset_commands;
 pub mod binder_commands;

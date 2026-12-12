@@ -121,10 +121,15 @@ pub struct StorableDjot {
 /// `words` is asked only for the third case. An error is its own, or says that even the
 /// words could not be written as prose a load accepts, which no text is known to cause;
 /// nothing is to be stored then.
+///
+/// Before any of that the text is put in the one form typed text is stored in
+/// ([`typed_text_in_nfc`]); `words` is asked for the text as the editor holds it, and
+/// is stored in that form too.
 pub fn djot_for_storing(
     djot: String,
     words: impl FnOnce() -> Result<String>,
 ) -> Result<StorableDjot> {
+    let djot = typed_text_in_nfc(djot);
     let (djot, refused) = match admitted(djot) {
         Ok(stored) => return Ok(stored),
         Err(refused) => refused,
@@ -135,7 +140,7 @@ pub fn djot_for_storing(
             flattened: true,
         });
     }
-    let djot = plain_text_to_djot_verbatim(&words()?);
+    let djot = plain_text_to_djot_verbatim(&skribisto_model::text_form::into_composed(words()?));
     crate::djot_depth::check(&djot).map_err(|e| {
         anyhow::anyhow!("the prose is refused ({refused}), and so are its words alone: {e}")
     })?;
@@ -152,7 +157,11 @@ pub fn djot_for_storing(
 ///
 /// An error only for a text nested deeper than its words can be told from its markers,
 /// past a thousand levels, which is refused as a load would refuse it.
+///
+/// The text is first put in the one form typed text is stored in
+/// ([`typed_text_in_nfc`]).
 pub fn storable_djot(djot: String) -> Result<StorableDjot> {
+    let djot = typed_text_in_nfc(djot);
     let (djot, refused) = match admitted(djot) {
         Ok(stored) => return Ok(stored),
         Err(refused) => refused,
@@ -173,6 +182,188 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
         djot,
         flattened: true,
     })
+}
+
+/// `djot` with the text a writer typed in it in NFC, the one form typed text is stored
+/// in (`skribisto_model::text_form`): the same `String` when it is in that form
+/// already, which nearly every text is.
+///
+/// What is normalised is the text the parser reads as text. What is kept byte for byte
+/// is everything that is not prose to it, where another spelling of the same letters
+/// is another meaning: code spans and code blocks, raw inline and raw blocks, math,
+/// and what a mark carries beside its text (a link's address, an attribute's value, a
+/// footnote's label, a symbol's name), a link definition, and the text of a link that
+/// is found by it (`[text][]` names its definition by its text, so the two are one
+/// spelling; a link that is not written with its address beside it is left alone).
+/// One such link is not left alone: the one found by a heading's text, which has no
+/// definition and is one spelling with the heading. Its text is composed with the
+/// heading's, so that it goes on finding it.
+///
+/// A change of form must change nothing else. The result is kept only when it reads
+/// as the same text, block for block, as `djot` does; otherwise `djot` is returned as
+/// it was written, and is stored as typed. A text a load would refuse is returned as
+/// it is, never parsed: the caller's own check deals with it.
+pub fn typed_text_in_nfc(djot: String) -> String {
+    use skribisto_model::text_form::is_composed;
+    if is_composed(&djot) || crate::djot_depth::check(&djot).is_err() {
+        return djot;
+    }
+    let out = composed_where_text(&djot);
+    if out != djot && reads_the_same(&djot, &out) {
+        out
+    } else {
+        djot
+    }
+}
+
+/// Where each link of `djot` found by a heading's text starts: a link by reference
+/// whose label no definition gives. The label is what follows the text (`[text][label]`),
+/// or the text itself when that is empty (`[text][]`).
+fn links_found_by_a_heading(djot: &str) -> std::collections::HashSet<usize> {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    let mut defined: std::collections::HashSet<String> = std::collections::HashSet::new();
+    // (where the link starts, its text so far), then (start, label) once it ends.
+    let mut open: Option<(usize, String)> = None;
+    let mut by_reference: Vec<(usize, String)> = Vec::new();
+    for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
+        match event {
+            Event::Start(Container::LinkDefinition { label }, _) => {
+                defined.insert(label.to_string());
+            }
+            Event::Start(Container::Link(_, LinkType::Span(SpanLinkType::Reference)), _) => {
+                open = Some((range.start, String::new()));
+            }
+            Event::Str(text) => {
+                if let Some((_, written)) = open.as_mut() {
+                    written.push_str(&text);
+                }
+            }
+            Event::End(Container::Link(_, LinkType::Span(SpanLinkType::Reference))) => {
+                if let Some((start, text)) = open.take() {
+                    let label = label_written(&djot[range]);
+                    by_reference.push((
+                        start,
+                        if label.is_empty() {
+                            text
+                        } else {
+                            label.to_string()
+                        },
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+    by_reference
+        .into_iter()
+        .filter(|(_, label)| !defined.contains(label))
+        .map(|(start, _)| start)
+        .collect()
+}
+
+/// The label in what closes a link by reference, `][label]`: empty for `][]`.
+fn label_written(closing: &str) -> &str {
+    closing
+        .strip_prefix("][")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or_default()
+}
+
+/// `djot` with the text the parser reads as text composed, and what is kept byte for
+/// byte left as written: see [`typed_text_in_nfc`].
+fn composed_where_text(djot: &str) -> String {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    use skribisto_model::text_form::{composed, is_composed};
+    let by_heading = links_found_by_a_heading(djot);
+    let kept_as_written = |container: &Container<'_>| {
+        matches!(
+            container,
+            Container::Verbatim
+                | Container::Math { .. }
+                | Container::RawInline { .. }
+                | Container::CodeBlock { .. }
+                | Container::RawBlock { .. }
+                | Container::LinkDefinition { .. }
+                | Container::Link(
+                    _,
+                    LinkType::AutoLink
+                        | LinkType::Email
+                        | LinkType::Span(SpanLinkType::Reference | SpanLinkType::Unresolved)
+                )
+                | Container::Image(_, SpanLinkType::Reference | SpanLinkType::Unresolved)
+        )
+    };
+    let is_reference = |c: &Container<'_>| {
+        matches!(
+            c,
+            Container::Link(_, LinkType::Span(SpanLinkType::Reference))
+        )
+    };
+    let mut out = String::with_capacity(djot.len());
+    let mut copied = 0;
+    let mut kept = 0usize;
+    // Inside a link found by a heading's text: its text and its label are one
+    // spelling with the heading, and composed with it.
+    let mut heading_link = false;
+    let put = |out: &mut String, copied: &mut usize, range: std::ops::Range<usize>| {
+        let typed = &djot[range.clone()];
+        if range.start >= *copied && !is_composed(typed) {
+            out.push_str(&djot[*copied..range.start]);
+            out.push_str(&composed(typed));
+            *copied = range.end;
+        }
+    };
+    for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
+        match &event {
+            Event::Start(c, _)
+                if is_reference(c) && kept == 0 && by_heading.contains(&range.start) =>
+            {
+                heading_link = true;
+            }
+            Event::End(c) if is_reference(c) && heading_link => {
+                heading_link = false;
+                put(&mut out, &mut copied, range);
+            }
+            Event::Start(container, _) if kept_as_written(container) => kept += 1,
+            Event::End(container) if kept_as_written(container) => kept = kept.saturating_sub(1),
+            Event::Str(_) if kept == 0 => put(&mut out, &mut copied, range),
+            _ => {}
+        }
+    }
+    out.push_str(&djot[copied..]);
+    out
+}
+
+/// Whether `is` reads as `was` does but for the form of its letters: the same text,
+/// block for block, and every link finding what it found.
+fn reads_the_same(was: &str, is: &str) -> bool {
+    use skribisto_model::text_form::composed;
+    let same_text = match (djot_plain_text(was), djot_plain_text(is)) {
+        (Ok((was, was_blocks)), Ok((is, is_blocks))) => {
+            composed(&was) == composed(&is) && was_blocks.len() == is_blocks.len()
+        }
+        _ => false,
+    };
+    same_text && link_targets(was) == link_targets(is)
+}
+
+/// What each link and picture of `djot` finds, in order: how it is written (inline,
+/// by reference, unresolved, bare) and its address, composed so that an address made
+/// from a heading's text compares whichever form the heading is in.
+fn link_targets(djot: &str) -> Vec<(String, String)> {
+    use jotdown::{Container, Event};
+    use skribisto_model::text_form::composed;
+    jotdown::Parser::new(djot)
+        .filter_map(|event| match event {
+            Event::Start(Container::Link(address, kind), _) => {
+                Some((format!("{kind:?}"), composed(&address).into_owned()))
+            }
+            Event::Start(Container::Image(address, kind), _) => {
+                Some((format!("image {kind:?}"), composed(&address).into_owned()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// `djot` as a load accepts it whole, or itself and the refusal.
@@ -1655,5 +1846,177 @@ mod tests {
             markdown_to_djot_and_text(&format!("{}Words.", "> ".repeat(20))).expect("convert");
         assert!(!kept.flattened);
         assert!(kept.djot.starts_with("> > "), "{:?}", kept.djot);
+    }
+
+    // ── Typed text is stored in NFC ─────────────────────────────────────────────
+
+    /// "été" and "Việt" typed with combining marks, "한글" with conjoining jamo.
+    const E: &str = "e\u{301}te\u{301}";
+    const V: &str = "Vie\u{323}\u{302}t";
+    const H: &str = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}";
+
+    /// A character that is not another one typed differently is stored as written,
+    /// through both doors (`skribisto_model::text_form`).
+    #[test]
+    fn a_character_that_is_no_other_typed_differently_is_stored_as_written() {
+        for written in [
+            "\u{fa19}\u{7530}",
+            "\u{2126} \u{212b} \u{212a}",
+            "a\u{37e}",
+            "\u{1fef}x\u{1fef}",
+            "x \u{2000} y",
+            "# \u{f9dc}\n\n- \u{958}\n",
+        ] {
+            assert_eq!(typed_text_in_nfc(written.to_string()), written);
+            assert_eq!(
+                storable_djot(written.to_string()).expect("storable").djot,
+                written
+            );
+            let stored = djot_for_storing(written.to_string(), || unreachable!("it is admitted"))
+                .expect("stored");
+            assert_eq!((stored.djot.as_str(), stored.flattened), (written, false));
+        }
+        assert_eq!(
+            typed_text_in_nfc("caf\u{e9} \u{fa1b} cafe\u{301}".to_string()),
+            "caf\u{e9} \u{fa1b} caf\u{e9}"
+        );
+    }
+
+    #[test]
+    fn the_text_an_editor_wrote_is_stored_in_nfc() {
+        let typed = format!(
+            "# Un {E}\n\nUn _{E}_ \u{e0} *{V}* Nam, {H}.\n\n- {E}\n- hiver\n\n> {V}\n\n| {E} | b |\n|---|---|\n| {H} | d |\n"
+        );
+        let composed = "# Un \u{e9}t\u{e9}\n\nUn _\u{e9}t\u{e9}_ \u{e0} *Vi\u{1ec7}t* Nam, \u{d55c}\u{ae00}.\n\n- \u{e9}t\u{e9}\n- hiver\n\n> Vi\u{1ec7}t\n\n| \u{e9}t\u{e9} | b |\n|---|---|\n| \u{d55c}\u{ae00} | d |\n";
+        assert_eq!(typed_text_in_nfc(typed.clone()), composed);
+        // Through both doors a text is stored by.
+        let stored = djot_for_storing(typed.clone(), || panic!("not asked")).expect("store");
+        assert_eq!(stored.djot, composed);
+        assert!(!stored.flattened);
+        assert_eq!(storable_djot(typed).expect("store").djot, composed);
+        // A text in that form already is the same `String`, untouched.
+        assert_eq!(typed_text_in_nfc(composed.to_string()), composed);
+        assert_eq!(
+            storable_djot(composed.to_string()).expect("store").djot,
+            composed
+        );
+    }
+
+    /// What is not prose to the parser keeps its bytes: another spelling there is
+    /// another meaning.
+    #[test]
+    fn code_raw_markup_and_addresses_keep_their_bytes() {
+        let typed = format!(
+            "Du code `{E}` et `{V}`{{=html}}, $`{E}`, un [lien {E}](https://example.org/{E}) \
+             et [un autre][{E}], [{E}][], <https://example.org/{E}>.\n\n```\n{E} == \u{e9}t\u{e9}\n```\n\n``` =html\n<p>{V}</p>\n```\n\n\
+             {{title=\"{E}\"}}\nUn paragraphe {E}.\n\n[{E}]: https://example.org/{V}\n"
+        );
+        let stored = typed_text_in_nfc(typed.clone());
+        let composed = "\u{e9}t\u{e9}";
+        assert!(
+            stored.contains(&format!("`{E}` et `{V}`{{=html}}, $`{E}`")),
+            "{stored:?}"
+        );
+        assert!(
+            stored.contains(&format!("[lien {composed}](https://example.org/{E})")),
+            "{stored:?}"
+        );
+        assert!(stored.contains(&format!("```\n{E} == \u{e9}t\u{e9}\n```")));
+        assert!(stored.contains(&format!("``` =html\n<p>{V}</p>\n```")));
+        assert!(stored.contains(&format!("{{title=\"{E}\"}}\nUn paragraphe {composed}.")));
+        assert!(stored.contains(&format!("[{E}]: https://example.org/{V}")));
+        assert!(stored.contains(&format!(
+            "[un autre][{E}], [{E}][], <https://example.org/{E}>"
+        )));
+        // The same text to a reader, block for block.
+        let (was, was_blocks) = djot_plain_text(&typed).expect("text");
+        let (is, is_blocks) = djot_plain_text(&stored).expect("text");
+        assert_eq!(was_blocks.len(), is_blocks.len());
+        assert_eq!(
+            skribisto_model::text_form::composed(&was),
+            skribisto_model::text_form::composed(&is)
+        );
+    }
+
+    /// A change of form that would change the text is not made: `>` followed by a
+    /// combining solidus composes to one character, which the backslash before it no
+    /// longer escapes.
+    #[test]
+    fn a_change_of_form_that_would_change_the_text_is_not_made() {
+        for typed in ["a \\>\u{338} b", "\\=\u{338}", "x \\<\u{338}y"] {
+            let stored = typed_text_in_nfc(typed.to_string());
+            let (was, _) = djot_plain_text(typed).expect("text");
+            let (is, _) = djot_plain_text(&stored).expect("text");
+            assert_eq!(
+                skribisto_model::text_form::composed(&was),
+                skribisto_model::text_form::composed(&is),
+                "{typed:?} stored as {stored:?}"
+            );
+        }
+        // A text a load refuses is returned as it is, unparsed.
+        let deep = format!("{}{E}", "> ".repeat(crate::MAX_DJOT_DEPTH + 50));
+        assert_eq!(typed_text_in_nfc(deep.clone()), deep);
+    }
+
+    /// A link found by a heading's text goes on finding it once the heading is
+    /// composed: its own text is composed with it. Left as written, as every other
+    /// link by reference is, it pointed at nothing.
+    #[test]
+    fn a_link_found_by_a_headings_text_still_finds_it() {
+        use jotdown::{Container, Event, LinkType, SpanLinkType};
+        let resolved = |djot: &str| -> Vec<bool> {
+            jotdown::Parser::new(djot)
+                .filter_map(|event| match event {
+                    Event::Start(Container::Link(_, LinkType::Span(kind)), _) => {
+                        Some(kind == SpanLinkType::Reference)
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let typed = format!("# Un {E}\n\nVoir [Un {E}][] et [le lien][Un {E}].\n");
+        assert_eq!(
+            resolved(&typed),
+            [true, true],
+            "both find the heading as typed"
+        );
+
+        let stored = typed_text_in_nfc(typed.clone());
+        let composed = "\u{e9}t\u{e9}";
+        assert!(
+            stored.starts_with(&format!("# Un {composed}\n")),
+            "{stored:?}"
+        );
+        assert!(stored.contains(&format!("[Un {composed}][]")), "{stored:?}");
+        assert_eq!(
+            resolved(&stored),
+            resolved(&typed),
+            "and as stored: {stored:?}"
+        );
+
+        // A link by reference with a definition of its own keeps its spelling, with
+        // the definition, heading or not.
+        let defined = format!("# Un {E}\n\nVoir [{E}][].\n\n[{E}]: https://example.org/\n");
+        let stored = typed_text_in_nfc(defined.clone());
+        assert!(stored.contains(&format!("[{E}][]")), "{stored:?}");
+        assert!(stored.contains(&format!("[{E}]: https://example.org/")));
+        assert_eq!(resolved(&stored), [true]);
+    }
+
+    /// The words alone, the last resort of a store, are in NFC too.
+    #[test]
+    fn words_stored_alone_are_in_nfc() {
+        let refused = format!(
+            "{} {E}",
+            "#".repeat(crate::djot_depth::MAX_HEADING_LEVEL + 1)
+        );
+        let stored = djot_for_storing(refused, || Ok(format!("{E} {V}"))).expect("store");
+        assert!(stored.flattened);
+        assert!(
+            skribisto_model::text_form::is_composed(&stored.djot),
+            "{:?}",
+            stored.djot
+        );
+        assert!(stored.djot.contains("\u{e9}t\u{e9}"));
     }
 }

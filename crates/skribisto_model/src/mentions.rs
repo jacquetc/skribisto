@@ -123,7 +123,9 @@ fn names_of(entity: &DiscoverableEntity) -> Vec<(&str, bool, usize)> {
                 .enumerate()
                 .map(|(i, a)| (a.as_str(), false, i)),
         )
-        .filter(|(n, _, _)| n.chars().count() >= MIN_NAME_LEN)
+        // Counted in NFC, the form names are stored in: a name is long enough or not
+        // whichever way its letters were typed.
+        .filter(|(n, _, _)| crate::text_form::composed(n).chars().count() >= MIN_NAME_LEN)
         .collect();
     // Longest first; a title beats an alias of equal length.
     names.sort_by(|a, b| {
@@ -574,6 +576,73 @@ mod tests {
             id,
             title: title.to_string(),
             aliases: aliases.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    /// A name is found in a text whichever form either is in: the scan folds marks
+    /// away by decomposing both sides, so a name typed with single characters is found
+    /// in prose stored with combining marks or conjoining jamo, and the other way
+    /// round, at the offsets of the prose as it is stored.
+    #[test]
+    fn a_name_is_found_whichever_form_it_and_the_prose_are_in() {
+        for (typed, composed) in [
+            ("He\u{301}le\u{300}ne", "H\u{e9}l\u{e8}ne"),
+            ("Vie\u{323}\u{302}t", "Vi\u{1ec7}t"),
+            (
+                "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}\u{1102}\u{1161}\u{11af}",
+                "\u{d55c}\u{ae00}\u{b0a0}",
+            ),
+        ] {
+            for (stored, name) in [
+                (typed, composed),
+                (composed, typed),
+                (composed, composed),
+                (typed, typed),
+            ] {
+                let prose = format!("Hier, {stored} est venue. {stored} repart.");
+                let found = scan_prose(&prose, &[entity(7, name, &[])], FoldLocale::default());
+                let at = |n: usize| {
+                    let byte = prose.match_indices(stored).nth(n).expect("there").0;
+                    prose[..byte].chars().count()
+                };
+                assert_eq!(
+                    found
+                        .iter()
+                        .map(|m| (m.entity_id, m.char_start, m.char_len))
+                        .collect::<Vec<_>>(),
+                    vec![
+                        (7, at(0), stored.chars().count()),
+                        (7, at(1), stored.chars().count())
+                    ],
+                    "{stored:?} by {name:?}"
+                );
+                // As an alias too.
+                let by_alias = scan_prose(
+                    &prose,
+                    &[entity(8, "Autre", &[name])],
+                    FoldLocale::default(),
+                );
+                assert_eq!(by_alias.len(), 2, "{stored:?} by the alias {name:?}");
+            }
+        }
+    }
+
+    /// The shortest name that is scanned for is counted in NFC, so a name is long
+    /// enough or not whichever way it was typed. Two Hangul syllables are two
+    /// characters, and six as jamo: counted as typed, the same name was scanned for
+    /// in one form and not in the other.
+    #[test]
+    fn a_name_is_long_enough_or_not_in_either_form() {
+        let typed = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}";
+        let composed = "\u{d55c}\u{ae00}";
+        assert!(composed.chars().count() < MIN_NAME_LEN);
+        for name in [typed, composed] {
+            for stored in [typed, composed] {
+                let prose = format!("a {stored} b");
+                assert!(
+                    scan_prose(&prose, &[entity(1, name, &[])], FoldLocale::default()).is_empty()
+                );
+            }
         }
     }
 

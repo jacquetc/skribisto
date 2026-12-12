@@ -36,6 +36,10 @@ chrono = { workspace = true }
 uuid = { workspace = true }
 blake3 = "1"
 text-document = { workspace = true }
+# The Djot parser `text-document` reads prose with (same version), read directly by
+# `prose_blocks` for the byte ranges of each block and inline piece, which
+# `text-document` does not report.
+jotdown = "0.10"
 ron = "0.12.2"
 zip = { version = "9.1.2", default-features = false, features = ["deflate"] }
 tempfile = "3"
