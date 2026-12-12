@@ -3971,6 +3971,64 @@ fn the_fingerprint_survives_a_close_and_a_reopen() {
     );
 }
 
+/// The hash `backup_now` returns for one open project.
+fn backup_hash(db: &DbContext, hub: &Arc<EventHub>, work_id: u64, into: &std::path::Path) -> String {
+    std::fs::create_dir_all(into).unwrap();
+    BackupNowUseCase::new(
+        Box::new(BackupNowUnitOfWorkFactory::new(db, hub)),
+        &plain_backup_dto(work_id, vec![into.to_str().unwrap().to_string()], vec![]),
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect("backup_now")
+    .content_hash
+}
+
+/// **The hash a backup is skipped by does not depend on the ids the store handed out.**
+///
+/// The test above opens the same file in two fresh stores, which number its rows the
+/// same way twice. A store that already holds rows numbers the next project's from
+/// where it stopped, as it does for a project closed and opened again in one session,
+/// and as any row created out of the order of the files is renumbered by the next load.
+/// The same project under other ids hashed differently, so a caller holding the hash of
+/// its last backup wrote another one of a project nobody had edited.
+#[test]
+fn a_backups_hash_is_the_same_whatever_ids_the_store_handed_out() {
+    let (dir, db, hub) = load_sample();
+    let first = live_work_id(&db);
+    // The same project once more, beside the first: other row ids, same content.
+    let twin = dir.path().join("Twin");
+    skrib::write_bundle(
+        twin.to_str().unwrap(),
+        SkribShape::ExplodedFolder,
+        &sample_bundle(),
+    )
+    .unwrap();
+    let second = open_beside(&db, &hub, twin.to_str().unwrap());
+
+    let a = backup_hash(&db, &hub, first, &dir.path().join("backups-a"));
+    let b = backup_hash(&db, &hub, second, &dir.path().join("backups-b"));
+    assert_eq!(
+        a, b,
+        "one project loaded twice is the same content, whatever ids its rows were given"
+    );
+
+    // And an edit still moves it.
+    set_live_title(&db, "Another Title");
+    let store = db.get_store();
+    let titles: Vec<String> = store
+        .works
+        .read()
+        .unwrap()
+        .values()
+        .map(|w| w.title.clone())
+        .collect();
+    drop(store);
+    assert!(titles.iter().any(|t| t == "Another Title"));
+    let a2 = backup_hash(&db, &hub, first, &dir.path().join("backups-a2"));
+    let b2 = backup_hash(&db, &hub, second, &dir.path().join("backups-b2"));
+    assert_ne!(a2, b2, "one of the two was retitled, so they no longer hash alike");
+}
+
 /// **The same number, asked of the file instead of the store.**
 ///
 /// A contributor keeping a record across sessions has to find out, when a
