@@ -172,6 +172,9 @@ pub(in crate::app) fn install(ctx: &mut BuildContext, deps: &SaveAndExitDeps) {
                 let Some(landed) = editors.on_save_completed(e) else {
                     return;
                 };
+                if unread_save(c, &parked, &landed, e) {
+                    return;
+                }
                 if let Some(reason) = landed.stopped {
                     stopped_on_disk(c, &parked, &editors, reason, e);
                     return;
@@ -305,6 +308,22 @@ pub(in crate::app) fn abandon_deferred(
                 .target_work(work_id),
         );
     }
+}
+
+/// A save of ours completed and what it did cannot be read ([`SaveLanded::unread`]):
+/// handled as a failed save, so a close or switch parked on it is not let through as
+/// if the project were written. `true` when it was such a save.
+fn unread_save(
+    c: &mut EventContext,
+    parked: &ParkedOnSave,
+    landed: &crate::save::SaveLanded,
+    event: &Event,
+) -> bool {
+    let Some(why) = &landed.unread else {
+        return false;
+    };
+    abandon_deferred(c, parked, Some(why), event);
+    true
 }
 
 /// Dedup id (Work-scoped) of the "your changes could not be put in safety" toast.
@@ -477,6 +496,41 @@ mod tests {
         );
         assert_eq!(open_works(&project), 0, "the project was closed");
         assert_eq!(windows.opened, 1, "and the Launcher took its place");
+    }
+
+    /// A close parked on a save that completed with a result that cannot be read is
+    /// not let through: the writer is asked, as after a failed save.
+    #[test]
+    fn a_close_parked_on_a_save_with_no_result_to_read_asks() {
+        let project = RealProject::empty_novel();
+        let parked = parked_close(&project);
+        let mut tree = WidgetTree::new();
+        let asking = parked.clone();
+        press(&mut tree, move |c| {
+            let completed = Event {
+                origin: Origin::LongOperation(LongOperationEvent::Completed),
+                ids: Vec::new(),
+                data: Some(r#"{"id":"save-1"}"#.into()),
+            };
+            let landed = crate::save::SaveLanded {
+                saved_seq: 0,
+                follow_up_failed: false,
+                stopped: None,
+                unread: Some("forgotten operation: save-1".into()),
+            };
+            assert!(unread_save(c, &asking, &landed, &completed));
+        });
+        assert_eq!(
+            parked.pending.get(),
+            PendingExit::None,
+            "the close no longer waits on that save"
+        );
+        answer_dialog(
+            &mut tree,
+            &tr!(save_failed_close_title(title = "The Lighthouse")).resolve_now(),
+            &StandardButton::Cancel.default_label().resolve_now(),
+        );
+        assert_eq!(open_works(&project), 1, "the project stays open");
     }
 
     /// Cancel keeps the project open, with everything in it.

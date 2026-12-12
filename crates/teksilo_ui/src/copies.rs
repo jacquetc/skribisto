@@ -825,7 +825,10 @@ impl CopiesViewModel {
         let Some(mut waiting) = self.waiting.borrow_mut().take() else {
             return;
         };
-        if landed.stopped.is_some() || landed.follow_up_failed {
+        // A save that wrote nothing, or whose outcome is not known, is not the save
+        // waited for: the comparison is forgotten, and the save's own handler says
+        // why.
+        if landed.stopped.is_some() || landed.follow_up_failed || landed.unread.is_some() {
             return;
         }
         if self.project_path().as_deref() != Some(waiting.mine.as_str())

@@ -59,7 +59,7 @@ use crate::shared::long_op::{event_id, parse_payload};
 
 /// A `save_work` of ours landed — what a window needs to release whatever was
 /// waiting on it (a deferred close, a parked project switch).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveLanded {
     /// Everything mutated up to this edit sequence is now on disk.
     pub saved_seq: u64,
@@ -76,6 +76,11 @@ pub struct SaveLanded {
     /// parked on this save must be dropped and the writer asked, exactly as for a
     /// failure; the project is now [held](SaveStateViewModel::held).
     pub stopped: Option<StopReason>,
+    /// The save completed and what it did cannot be read: why, in the backend's
+    /// words. Nothing is known to be on disk, so nothing is credited:
+    /// [`Self::saved_seq`] has not moved and no follow-up is coming. Anything parked
+    /// on this save is dropped and the writer told, exactly as for a failed save.
+    pub unread: Option<Rc<str>>,
 }
 
 /// What became of a request to save, as a window makes one
@@ -963,14 +968,16 @@ impl SaveStateViewModel {
         .ok()
     }
 
-    /// What `op_id`'s save found, if it was stopped. `None` when it saved, and
-    /// when the operation left no result to read.
-    fn stopped(&self, op_id: &str) -> Option<Held> {
-        work_management_commands::get_save_work_result(&self.inner.app_ctx, op_id)
-            .ok()
-            .flatten()
-            .as_ref()
-            .and_then(Held::from_result)
+    /// What the completed save `op_id` did: `Ok(None)` when it wrote the project,
+    /// `Ok(Some(held))` when it was stopped and wrote nothing, and `Err(why)` when
+    /// its result cannot be read. That last is never taken for a save that landed:
+    /// nothing says the project was written.
+    fn read_save(&self, op_id: &str) -> Result<Option<Held>, String> {
+        match work_management_commands::get_save_work_result(&self.inner.app_ctx, op_id) {
+            Ok(Some(result)) => Ok(Held::from_result(&result)),
+            Ok(None) => Err("the save ended with no result to read".to_string()),
+            Err(e) => Err(format!("{e:#}")),
+        }
     }
 
     /// Whether the work holds edits not yet on disk (`dirty_seq > saved_seq`),
@@ -1238,13 +1245,15 @@ impl SaveStateViewModel {
         );
         // A save that completed without writing is not a save that landed: the
         // project changed on disk, nobody is there to ask, and nothing is written
-        // over it. The caller puts the session's text in safety instead.
-        let stopped = if completed {
-            self.stopped(&op_id)
+        // over it. The caller puts the session's text in safety instead. Nor is
+        // one whose result cannot be read: nothing says it wrote the project.
+        let read = if completed {
+            self.read_save(&op_id)
         } else {
-            None
+            Err(String::new())
         };
-        let landed = completed && stopped.is_none();
+        let landed = matches!(read, Ok(None));
+        let stopped = read.ok().flatten();
         if let Some(held) = stopped {
             self.set_held(Some(held));
         }
@@ -1301,10 +1310,28 @@ impl SaveStateViewModel {
         if let Some((last_op, landed)) = self.inner.last_completed.borrow().as_ref()
             && *last_op == op_id
         {
-            return Some(*landed);
+            return Some(landed.clone());
         }
         let done = self.inner.queue.borrow_mut().completed(&op_id)?;
-        if let Some(held) = self.stopped(&op_id) {
+        let read = match self.read_save(&op_id) {
+            Ok(read) => read,
+            Err(why) => {
+                // Completed, but what it did cannot be read. Fail closed: nothing
+                // is credited and no follow-up is issued, as after a failed save,
+                // and whatever waits on this save is told so.
+                eprintln!("skribisto: the save {op_id} completed with no result to read: {why}");
+                self.inner.saving.set(false);
+                let landed = SaveLanded {
+                    saved_seq: self.inner.saved_seq.get(),
+                    follow_up_failed: false,
+                    stopped: None,
+                    unread: Some(Rc::from(why)),
+                };
+                *self.inner.last_completed.borrow_mut() = Some((op_id, landed.clone()));
+                return Some(landed);
+            }
+        };
+        if let Some(held) = read {
             // Nothing was written, so nothing is credited. A queued follow-up is
             // dropped with it (`completed` has already cleared the flag): it
             // would be stopped the same way.
@@ -1328,8 +1355,9 @@ impl SaveStateViewModel {
                 saved_seq: self.inner.saved_seq.get(),
                 follow_up_failed: false,
                 stopped: Some(reason),
+                unread: None,
             };
-            *self.inner.last_completed.borrow_mut() = Some((op_id, landed));
+            *self.inner.last_completed.borrow_mut() = Some((op_id, landed.clone()));
             return Some(landed);
         }
         self.set_held(None);
@@ -1364,8 +1392,9 @@ impl SaveStateViewModel {
             saved_seq: self.inner.saved_seq.get(),
             follow_up_failed,
             stopped: None,
+            unread: None,
         };
-        *self.inner.last_completed.borrow_mut() = Some((op_id, landed));
+        *self.inner.last_completed.borrow_mut() = Some((op_id, landed.clone()));
         Some(landed)
     }
 
@@ -1697,13 +1726,54 @@ mod tests {
     /// the real `save_work` command, which is irrelevant to what these tests
     /// exercise (the completion/failure routing once an op is already in
     /// flight). Mirrors `save_queue.rs`'s own test idiom.
-    fn seed_running(vm: &SaveStateViewModel, op_id: &str, covers: u64) {
+    /// A long operation that ends with `result`, as a save of ours would.
+    struct Ends<T>(T);
+
+    impl<T: serde::Serialize + Clone + Send + Sync + 'static>
+        frontend::common::long_operation::LongOperation for Ends<T>
+    {
+        type Output = T;
+
+        fn execute(
+            &self,
+            _progress: Box<dyn Fn(frontend::common::long_operation::OperationProgress) + Send>,
+            _cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        ) -> anyhow::Result<T> {
+            Ok(self.0.clone())
+        }
+    }
+
+    /// Run an operation that ends with `result` on the vm's manager, wait for its
+    /// end, and record it as our running save covering `covers`: its id.
+    fn seed_ending<T: serde::Serialize + Clone + Send + Sync + 'static>(
+        vm: &SaveStateViewModel,
+        covers: u64,
+        result: T,
+    ) -> String {
+        let manager = &vm.inner.app_ctx.long_operation_manager;
+        let op_id = lock_or_recover(manager).start_operation(Ends(result));
+        let completion = lock_or_recover(manager).completion_signal();
+        assert!(completion.wait_for(&op_id, Some(Duration::from_secs(60))));
         vm.inner.queue.borrow_mut().request(Instant::now());
         vm.inner
             .queue
             .borrow_mut()
-            .started(op_id.to_string(), covers, Instant::now());
+            .started(op_id.clone(), covers, Instant::now());
         vm.inner.saving.set(true);
+        op_id
+    }
+
+    /// A save of ours covering `covers`, which wrote the project: its id. Its
+    /// completion is routed by the test.
+    fn seed_running(vm: &SaveStateViewModel, covers: u64) -> String {
+        seed_ending(
+            vm,
+            covers,
+            frontend::work_management::SaveResultDto {
+                outcome: frontend::work_management::disk_baseline::OUTCOME_SAVED.to_string(),
+                ..Default::default()
+            },
+        )
     }
 
     // ── The regression: N windows sharing one object ────────────────────────
@@ -1726,8 +1796,8 @@ mod tests {
         let window_a = vm.clone();
         let window_b = vm.clone();
 
-        seed_running(&window_a, "op-1", 1);
-        let event = completed_event("op-1");
+        let op_1 = seed_running(&window_a, 1);
+        let event = completed_event(&op_1);
 
         let landed_a = window_a
             .on_save_completed(&event, || true)
@@ -1752,7 +1822,7 @@ mod tests {
     fn a_follow_up_save_is_issued_exactly_once_no_matter_how_many_windows_observe_it() {
         let vm = vm();
         vm.bump_dirty(); // seq 1
-        seed_running(&vm, "op-1", 1);
+        let op_1 = seed_running(&vm, 1);
         vm.bump_dirty(); // seq 2, typed while op-1 was in flight
         // A second `request_save` call while op-1 is still running is what actually
         // marks a follow-up as due (`SaveQueue::request` sets `queued`) — mirroring
@@ -1761,7 +1831,7 @@ mod tests {
         // backend.
         vm.inner.queue.borrow_mut().request(Instant::now());
 
-        let event = completed_event("op-1");
+        let event = completed_event(&op_1);
         let flushes = Rc::new(std::cell::Cell::new(0u32));
 
         for window in [vm.clone(), vm.clone(), vm.clone()] {
@@ -1788,8 +1858,8 @@ mod tests {
     #[test]
     fn on_save_failed_is_also_idempotent_across_windows() {
         let vm = vm();
-        seed_running(&vm, "op-1", 1);
-        let event = failed_event("op-1", "disk full");
+        let op_1 = seed_running(&vm, 1);
+        let event = failed_event(&op_1, "disk full");
 
         let window_a = vm.clone();
         let window_b = vm.clone();
@@ -1805,21 +1875,54 @@ mod tests {
         assert!(!vm.saving().get());
     }
 
+    /// A save that completed with a result that cannot be read is not a save that
+    /// landed: nothing is credited, no follow-up is issued, and every window is told
+    /// its outcome is not known. Before, it was credited as written, and a close
+    /// waiting on it went on as if the project were on disk.
+    #[test]
+    fn a_completed_save_whose_result_cannot_be_read_is_not_credited() {
+        let vm = vm();
+        vm.bump_dirty();
+        let op = seed_ending(&vm, 1, "not a save's result".to_string());
+        vm.bump_dirty();
+        vm.inner.queue.borrow_mut().request(Instant::now());
+
+        let flushed = Rc::new(Cell::new(false));
+        let flag = flushed.clone();
+        let landed = vm
+            .on_save_completed(&completed_event(&op), move || {
+                flag.set(true);
+                true
+            })
+            .expect("our save");
+        assert!(landed.unread.is_some(), "{landed:?}");
+        assert_eq!(landed.saved_seq, 0);
+        assert_eq!(vm.saved_seq().get(), 0, "nothing is credited");
+        assert!(vm.is_unsaved());
+        assert!(!vm.saving().get());
+        assert!(!flushed.get(), "no follow-up is issued");
+        assert_eq!(
+            vm.clone().on_save_completed(&completed_event(&op), || true),
+            Some(landed),
+            "every window reads the same"
+        );
+    }
+
     // ── Monotonicity ─────────────────────────────────────────────────────────
 
     #[test]
     fn saved_seq_advances_monotonically_and_never_regresses() {
         let vm = vm();
-        seed_running(&vm, "op-1", 5);
-        vm.on_save_completed(&completed_event("op-1"), || true)
+        let op_1 = seed_running(&vm, 5);
+        vm.on_save_completed(&completed_event(&op_1), || true)
             .expect("our op");
         assert_eq!(vm.saved_seq().get(), 5);
 
         // A hypothetically stale/out-of-order completion covering an earlier
         // sequence must never move `saved_seq` backwards — belt and braces
         // alongside the idempotency cache above.
-        seed_running(&vm, "op-0", 2);
-        vm.on_save_completed(&completed_event("op-0"), || true)
+        let op_0 = seed_running(&vm, 2);
+        vm.on_save_completed(&completed_event(&op_0), || true)
             .expect("still a real (if stale) completion of a tracked op");
         assert_eq!(vm.saved_seq().get(), 5, "never regresses");
     }
@@ -1846,7 +1949,7 @@ mod tests {
     #[test]
     fn a_foreign_op_is_ignored() {
         let vm = vm();
-        seed_running(&vm, "op-1", 1);
+        seed_running(&vm, 1);
         assert_eq!(
             vm.on_save_completed(&completed_event("backup-op"), || true),
             None
@@ -1863,7 +1966,7 @@ mod tests {
         let vm = vm();
         vm.bump_dirty();
         vm.bump_dirty();
-        seed_running(&vm, "op-old", 2);
+        let op_old = seed_running(&vm, 2);
 
         vm.mark_clean();
 
@@ -1875,7 +1978,7 @@ mod tests {
         assert!(!vm.saving().get());
         // The outgoing project's completion must not resurrect anything.
         assert_eq!(
-            vm.on_save_completed(&completed_event("op-old"), || true),
+            vm.on_save_completed(&completed_event(&op_old), || true),
             None
         );
     }
@@ -1886,8 +1989,8 @@ mod tests {
         assert!(!vm.is_unsaved());
         vm.bump_dirty();
         assert!(vm.is_unsaved());
-        seed_running(&vm, "op-1", 1);
-        vm.on_save_completed(&completed_event("op-1"), || true);
+        let op_1 = seed_running(&vm, 1);
+        vm.on_save_completed(&completed_event(&op_1), || true);
         assert!(!vm.is_unsaved(), "the save covered the only edit so far");
         vm.bump_dirty();
         assert!(vm.is_unsaved(), "a later edit is unsaved again");
@@ -2103,7 +2206,7 @@ mod tests {
         let vm = vm();
         vm.bump_dirty(); // seq 1: the edit whose flush is about to fail
         let covers = vm.dirty_seq().get();
-        seed_running(&vm, "op-1", covers);
+        let op_1 = seed_running(&vm, covers);
         vm.note_flush_outcome(true, true);
         assert!(vm.last_flush_failed());
         assert!(
@@ -2111,7 +2214,7 @@ mod tests {
             "the claim stops short of the text that never reached the store"
         );
 
-        vm.on_save_completed(&completed_event("op-1"), || true)
+        vm.on_save_completed(&completed_event(&op_1), || true)
             .expect("our save");
         assert_eq!(vm.saved_seq().get(), covers);
         assert!(
@@ -2123,9 +2226,9 @@ mod tests {
         vm.note_flush_outcome(false, true);
         assert!(!vm.last_flush_failed());
         // …and a follow-up save whose flush fails sets it again.
-        seed_running(&vm, "op-2", vm.dirty_seq().get());
+        let op_2 = seed_running(&vm, vm.dirty_seq().get());
         vm.inner.queue.borrow_mut().request(Instant::now());
-        vm.on_save_completed(&completed_event("op-2"), || false)
+        vm.on_save_completed(&completed_event(&op_2), || false)
             .expect("our save");
         assert!(vm.last_flush_failed());
     }
