@@ -5635,6 +5635,7 @@ name = "skribisto-copy-management"
 version = "3.6.2"
 dependencies = [
  "anyhow",
+ "blake3",
  "chrono",
  "serde",
  "serde_json",
@@ -5645,6 +5646,7 @@ dependencies = [
  "skribisto-work-management",
  "tempfile",
  "uuid",
+ "zip 9.1.2",
 ]
 
 [[package]]

@@ -195,6 +195,9 @@ pub enum CopyManagementEvent {
     AnalyzeCopyMerge,
     MergeRowTexts,
     ApplyCopyMerge,
+    InspectStagedCopy,
+    WritePresenceFile,
+    RemovePresenceFile,
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]

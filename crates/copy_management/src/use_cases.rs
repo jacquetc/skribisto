@@ -6,6 +6,9 @@
 pub(crate) mod analyze_copy_merge_uc;
 pub(crate) mod apply_copy_merge_uc;
 pub(crate) mod compare_copies_uc;
+pub(crate) mod inspect_staged_copy_uc;
 pub(crate) mod merge_row_texts_uc;
+pub(crate) mod remove_presence_file_uc;
 pub(crate) mod replace_with_copy_uc;
+pub(crate) mod write_presence_file_uc;
 pub(crate) mod write_shared_copy_uc;

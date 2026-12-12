@@ -26,7 +26,8 @@
 //! [`SET_ASIDE_FAILED_TAG`], [`NOT_WRITTEN_TAG`], [`CANCELLED_AFTER_RECOVERY_TAG`].
 //! What a caller sent that cannot be acted on is told
 //! the same way, apart from a failure: [`NO_PLACE_TAG`], [`UNPAIRED_ANSWERS_TAG`],
-//! [`NOT_AN_ANSWER_TAG`]. Each is a name in
+//! [`NOT_AN_ANSWER_TAG`], and for a presence file (`crate::staged`)
+//! [`NOT_A_DEVICE_TAG`]. Each is a name in
 //! square brackets, as every tag is (`common::refusal_tags`, which lists them
 //! all and says how one is read). The error's own text is the tag, a space and
 //! the path it is about written as a JSON string: a path can hold any character,
@@ -75,7 +76,8 @@ pub const PHASE_REPLACING: &str = "copies.replacing";
 
 /// What the text of an error is when a replacement or a merge was cancelled before
 /// its point of no return (see "Cancelling" above): nothing was written, and
-/// nothing is kept.
+/// nothing is kept. Also what an operation that only reads (a comparison, the
+/// inspection of a staged copy) ends with when it was cancelled.
 pub const CANCELLED_TAG: &str = "[copies-cancelled]";
 
 /// What the text of an error of a replacement or a merge starts with when it was
@@ -120,7 +122,9 @@ pub const CANNOT_SWAP_TAG: &str = "[copies-cannot-swap]";
 
 /// What the text of an error starts with when the file to bring in lies inside the project
 /// folder, which is replaced as a whole: this, then the file's path. Nothing
-/// was done.
+/// was done. Also what writing or removing a presence file says of a project path
+/// that lies inside a project kept as a folder (`crate::staged`), where a presence
+/// file never stands: this, then that path.
 pub const INSIDE_TAG: &str = "[copies-inside-project]";
 
 /// What the text of an error of bringing two together starts with when the copy brought
@@ -130,8 +134,9 @@ pub const INSIDE_TAG: &str = "[copies-inside-project]";
 pub const KEEP_FAILED_TAG: &str = "[copies-keep-failed]";
 
 /// What the text of an error starts with when the caller gave no place where one is
-/// required: where to keep the files a replacement or a merge sets aside, or where to
-/// write a copy. Nothing is followed; nothing was done.
+/// required: where to keep the files a replacement or a merge sets aside, where to
+/// write a copy, or the project a presence file stands beside (none, or a path with
+/// no name to name it after). Nothing is followed; nothing was done.
 pub const NO_PLACE_TAG: &str = "[copies-no-place]";
 
 /// What the text of an error of bringing two together starts with when the caller's
@@ -143,6 +148,11 @@ pub const UNPAIRED_ANSWERS_TAG: &str = "[copies-unpaired-answers]";
 /// caller sent is not one: not mine, other or both, or not one that conflict allows.
 /// The conflict's key follows, as a JSON string. Nothing was done.
 pub const NOT_AN_ANSWER_TAG: &str = "[copies-not-an-answer]";
+
+/// What the text of an error of writing or removing a presence file starts with when
+/// the device id the caller gave is not one (`skrib_format::presence::is_device_id`):
+/// this, then what was given, as a JSON string. Nothing was done.
+pub const NOT_A_DEVICE_TAG: &str = "[copies-not-a-device-id]";
 
 /// What the text of an error starts with when the project is a file a sync service
 /// keeps elsewhere and has not brought onto this computer: it cannot be read or
@@ -1142,6 +1152,7 @@ mod tests {
             NO_PLACE_TAG,
             UNPAIRED_ANSWERS_TAG,
             NOT_AN_ANSWER_TAG,
+            NOT_A_DEVICE_TAG,
             COPY_TARGET_CHANGED_TAG,
             COPY_ONTO_PROJECT_TAG,
             COPY_ONTO_FOLDER_TAG,

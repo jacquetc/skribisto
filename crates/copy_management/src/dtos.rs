@@ -183,3 +183,95 @@ pub enum CopyMergeOutcome {
     DifferentProject,
     TargetFolderNotWhole,
 }
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct InspectStagedCopyDto {
+    pub path: String,
+    pub device: String,
+    pub host: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct StagedCopyDto {
+    pub condition: StagedCopyCondition,
+    pub shape: StagedCopyShape,
+    pub digest: String,
+    pub unique_id: String,
+    pub conflict_copy_paths: Vec<String>,
+    pub conflict_copy_unique_ids: Vec<String>,
+    pub presence_devices: Vec<String>,
+    pub presence_names: Vec<String>,
+    pub presence_opened_at: Vec<String>,
+    pub presence_seen_at: Vec<String>,
+    pub presence_liveness: Vec<PresenceLiveness>,
+    pub presence_own: Vec<bool>,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum StagedCopyCondition {
+    #[default]
+    Unreadable,
+    Whole,
+    Missing,
+    Empty,
+    NotDownloaded,
+    SaveInProgress,
+    FolderNotWhole,
+    NotAProject,
+    Damaged,
+    NeedsNewerVersion,
+    LegacyProject,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum StagedCopyShape {
+    #[default]
+    Unknown,
+    SingleFile,
+    Folder,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum PresenceLiveness {
+    #[default]
+    LeftOpen,
+    Open,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct WritePresenceFileDto {
+    pub project_path: String,
+    pub device: String,
+    pub host: String,
+    pub label: String,
+    pub session: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PresenceFileWrittenDto {
+    pub outcome: PresenceWriteOutcome,
+    pub presence_path: String,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum PresenceWriteOutcome {
+    #[default]
+    LeftAsItIs,
+    Written,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct RemovePresenceFileDto {
+    pub project_path: String,
+    pub device: String,
+    pub host: String,
+    pub session: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PresenceFileRemovedDto {
+    pub outcome: PresenceRemoveOutcome,
+    pub presence_path: String,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+pub enum PresenceRemoveOutcome {
+    #[default]
+    LeftAsItIs,
+    Removed,
+    NothingThere,
+}

@@ -177,6 +177,9 @@ pub enum FlatEventKind {
     CopyManagementAnalyzeCopyMerge,
     CopyManagementMergeRowTexts,
     CopyManagementApplyCopyMerge,
+    CopyManagementInspectStagedCopy,
+    CopyManagementWritePresenceFile,
+    CopyManagementRemovePresenceFile,
 
     // Undo/redo
     UndoPerformed,
@@ -539,6 +542,15 @@ impl From<Event> for FlatEvent {
                 }
                 CopyManagementEvent::MergeRowTexts => FlatEventKind::CopyManagementMergeRowTexts,
                 CopyManagementEvent::ApplyCopyMerge => FlatEventKind::CopyManagementApplyCopyMerge,
+                CopyManagementEvent::InspectStagedCopy => {
+                    FlatEventKind::CopyManagementInspectStagedCopy
+                }
+                CopyManagementEvent::WritePresenceFile => {
+                    FlatEventKind::CopyManagementWritePresenceFile
+                }
+                CopyManagementEvent::RemovePresenceFile => {
+                    FlatEventKind::CopyManagementRemovePresenceFile
+                }
             },
             Origin::UndoRedo(ur) => match ur {
                 UndoRedoEvent::Undone => FlatEventKind::UndoPerformed,

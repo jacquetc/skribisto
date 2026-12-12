@@ -4807,5 +4807,231 @@ features:
         type: uinteger
       - name: comments_orphaned
         type: uinteger
+  # What is at a path a caller put a copy at (a file, or the folder of a project kept as
+  # a folder, in a staging folder): the digest of what is there, its shape, whether it is
+  # whole and why not, which project it is, and what lies beside it: conflict copies a
+  # sync service made of it and presence files of the computers that have it open.
+  # Reads, writes nothing. What is there, whatever it is, is an answer, never a failure:
+  # nothing there, a file that does not read, another project. A file whose data a file
+  # provider has not brought in is never read, nor anything named after it.
+  #
+  # The path is named as the project is named in the synced folder the staging folder
+  # mirrors (see copy_management::staged): a folder; a file; or a project.skrib, which
+  # always names the folder it is in, whatever is at it, as everywhere else in the
+  # program. A single-file project named project.skrib is that folder's manifest that
+  # does not read (Damaged, shape Folder): a caller does not stage a single-file project
+  # under that name. A project.skrib that is not a regular file is no manifest, and is
+  # never opened (NotAProject, shape Folder). A link at the path is followed: the
+  # caller filled the staging folder, and what it points at is what was staged; one that
+  # points at nothing is nothing there.
+  - name: inspect_staged_copy
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: InspectStagedCopyDto
+      fields:
+      - name: path
+        type: string
+      # This program's device id and computer name, as in the presence files it
+      # writes (write_presence_file): what tells its own presence file from the
+      # others'. May be empty: then none is its own.
+      - name: device
+        type: string
+      - name: host
+        type: string
+    dto_out:
+      name: StagedCopyDto
+      fields:
+      - name: condition
+        type: enum
+        enum_name: StagedCopyCondition
+        enum_values:
+        # First, so that a result nobody filled in claims nothing: something is
+        # there and could not be read (no permission, an input/output error).
+        - Unreadable
+        # A project, read whole, that a comparison, a replacement or a merge may take.
+        - Whole
+        # Nothing at the path.
+        - Missing
+        # A file of zero bytes.
+        - Empty
+        # The file, or a file of the folder that opening the project needs, is a
+        # placeholder whose data a file provider has not brought onto this computer.
+        # Not read. A folder's identity is still said when its manifest is here.
+        - NotDownloaded
+        # A project kept as a folder whose seal says a save into it has begun and not
+        # ended, here or on another computer: it may mix two saves.
+        - SaveInProgress
+        # A project kept as a folder that reads, and is not as its seal says, or holds
+        # files no list of the project names, or files bearing a sync service's mark.
+        - FolderNotWhole
+        # Neither a project file nor the folder of one: a header that is no project's
+        # (a file of one to three bytes included: nothing in it says it was one), an
+        # archive holding no project.skrib, a folder without one.
+        - NotAProject
+        # Starts like a project's archive or folder and does not read as one: cut short
+        # (a transfer that stopped), corrupt, or refused by the limits every project
+        # from elsewhere is read under.
+        - Damaged
+        # A project in a later format than this build reads.
+        - NeedsNewerVersion
+        # A file that opens like a project of the first versions (an SQLite database
+        # header, the only thing looked at), which is read only by bringing it into a
+        # new project.
+        - LegacyProject
+      - name: shape
+        type: enum
+        enum_name: StagedCopyShape
+        enum_values:
+        # Nothing there, or nothing that could be looked at.
+        - Unknown
+        - SingleFile
+        - Folder
+      # The blake3 (hex) of what a caller transfers to put what is there elsewhere. For
+      # a single file, of its bytes: the digest replace_with_copy and write_shared_copy
+      # take as `replace`. For the folder of a project, of every file in it, see
+      # copy_management::staged::folder_digest. Empty when not all of it was read:
+      # nothing there, a placeholder (for a folder, one anywhere in it, even one the
+      # project does not need), something that could not be read, a folder that holds
+      # no project.skrib.
+      - name: digest
+        type: string
+      # The project's identity, as its manifest states it, even when the rest does not
+      # read; empty when no manifest reads.
+      - name: unique_id
+        type: string
+      # The entries beside it whose name is its own name as a sync service decorates a
+      # conflict copy, a mark no writer gives (sync_names), sorted by name; and in the
+      # same order the identity each states, empty for one that does not read as a
+      # project (a placeholder, a file still arriving). A name proves nothing alone: a
+      # caller takes as a version of this project only one whose identity is this
+      # project's unique_id.
+      - name: conflict_copy_paths
+        type: string
+        is_list: true
+      - name: conflict_copy_unique_ids
+        type: string
+        is_list: true
+      # The presence files beside it, by device id, one list per field in the same
+      # order: the computer's name to show, when it opened the project and when it last
+      # said it was there (RFC 3339, as the file says), whether it is open there on this
+      # look (by age alone: a caller that looks twice compares seen_at for movement),
+      # and whether it is this program's own (device and host).
+      - name: presence_devices
+        type: string
+        is_list: true
+      - name: presence_names
+        type: string
+        is_list: true
+      - name: presence_opened_at
+        type: string
+        is_list: true
+      - name: presence_seen_at
+        type: string
+        is_list: true
+      - name: presence_liveness
+        type: enum
+        enum_name: PresenceLiveness
+        is_list: true
+        enum_values:
+        # First, so that a value nobody filled in claims least: not seen for a while,
+        # left open there, or that computer went away.
+        - LeftOpen
+        # Seen recently: the project is open there.
+        - Open
+      - name: presence_own
+        type: boolean
+        is_list: true
+  # Write, or refresh, this program's presence file for the project at project_path,
+  # beside it, for a caller to copy to where the project is synced. Nothing need be at
+  # project_path: the file is named after it, the path read as inspect_staged_copy
+  # reads it, reading nothing at it, and placed where inspect_staged_copy lists it,
+  # whether anything is staged there yet or not. A path inside a project kept as a folder is refused:
+  # a presence file never stands inside one.
+  #
+  # A file at that place that is not known to be this program's own (another
+  # computer's under the same device id, one that does not read) is left as it is.
+  # That holds for what is in the folder given: a caller first copies there the
+  # presence file of that name found beside the project in the synced folder, if any,
+  # or it may later copy this one over another computer's. The look and the write are
+  # two steps: another computer's file arriving between them is written over.
+  #
+  # read_only, like replace_with_copy: it writes a file and no row of the store.
+  - name: write_presence_file
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: false
+    dto_in:
+      name: WritePresenceFileDto
+      fields:
+      - name: project_path
+        type: string
+      # Eight lower-case hex digits; anything else is refused.
+      - name: device
+        type: string
+      # At most staged::MAX_TEXT_CHARS characters are kept of host, label and
+      # session, here and wherever they are compared.
+      - name: host
+        type: string
+      # What the writer calls this computer; empty for the computer's name.
+      - name: label
+        type: string
+      # One value per opening of the project. A refresh in the same session keeps when
+      # it was opened; a new session starts it again.
+      - name: session
+        type: string
+    dto_out:
+      name: PresenceFileWrittenDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: PresenceWriteOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was written.
+        - LeftAsItIs
+        - Written
+      # Where the presence file is, written or not.
+      - name: presence_path
+        type: string
+  # Remove this program's presence file for the project at project_path, only if it is
+  # the one it wrote in the session given; anything else at that place stays. The path
+  # is read as write_presence_file reads it. The look and the removal are two steps:
+  # another computer's file arriving between them is removed.
+  #
+  # read_only, like replace_with_copy: it removes a file and no row of the store.
+  - name: remove_presence_file
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: false
+    dto_in:
+      name: RemovePresenceFileDto
+      fields:
+      - name: project_path
+        type: string
+      - name: device
+        type: string
+      - name: host
+        type: string
+      - name: session
+        type: string
+    dto_out:
+      name: PresenceFileRemovedDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: PresenceRemoveOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was removed: a file
+        # is there that is not this program's in that session.
+        - LeftAsItIs
+        - Removed
+        # No file was there.
+        - NothingThere
+      - name: presence_path
+        type: string
 ui:
   rust_cli: false

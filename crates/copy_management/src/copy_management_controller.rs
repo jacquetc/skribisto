@@ -9,23 +9,35 @@ use crate::CompareCopiesDto;
 use crate::CopyComparisonDto;
 use crate::CopyMergePlanDto;
 use crate::CopyMergeResultDto;
+use crate::InspectStagedCopyDto;
 use crate::MergeRowTextsDto;
 use crate::MergeRowTextsResultDto;
+use crate::PresenceFileRemovedDto;
+use crate::PresenceFileWrittenDto;
+use crate::RemovePresenceFileDto;
 use crate::ReplaceWithCopyDto;
 use crate::ReplaceWithCopyResultDto;
 use crate::SharedCopyDto;
+use crate::StagedCopyDto;
+use crate::WritePresenceFileDto;
 use crate::WriteSharedCopyDto;
 use crate::units_of_work::analyze_copy_merge_uow::AnalyzeCopyMergeUnitOfWorkFactory;
 use crate::units_of_work::apply_copy_merge_uow::ApplyCopyMergeUnitOfWorkFactory;
 use crate::units_of_work::compare_copies_uow::CompareCopiesUnitOfWorkFactory;
+use crate::units_of_work::inspect_staged_copy_uow::InspectStagedCopyUnitOfWorkFactory;
 use crate::units_of_work::merge_row_texts_uow::MergeRowTextsUnitOfWorkFactory;
+use crate::units_of_work::remove_presence_file_uow::RemovePresenceFileUnitOfWorkFactory;
 use crate::units_of_work::replace_with_copy_uow::ReplaceWithCopyUnitOfWorkFactory;
+use crate::units_of_work::write_presence_file_uow::WritePresenceFileUnitOfWorkFactory;
 use crate::units_of_work::write_shared_copy_uow::WriteSharedCopyUnitOfWorkFactory;
 use crate::use_cases::analyze_copy_merge_uc::AnalyzeCopyMergeUseCase;
 use crate::use_cases::apply_copy_merge_uc::ApplyCopyMergeUseCase;
 use crate::use_cases::compare_copies_uc::CompareCopiesUseCase;
+use crate::use_cases::inspect_staged_copy_uc::InspectStagedCopyUseCase;
 use crate::use_cases::merge_row_texts_uc::MergeRowTextsUseCase;
+use crate::use_cases::remove_presence_file_uc::RemovePresenceFileUseCase;
 use crate::use_cases::replace_with_copy_uc::ReplaceWithCopyUseCase;
+use crate::use_cases::write_presence_file_uc::WritePresenceFileUseCase;
 use crate::use_cases::write_shared_copy_uc::WriteSharedCopyUseCase;
 use anyhow::Result;
 
@@ -247,4 +259,62 @@ pub fn get_apply_copy_merge_result(
     let result_dto: CopyMergeResultDto = serde_json::from_str(&result_json.unwrap())?;
 
     Ok(Some(result_dto))
+}
+
+pub fn inspect_staged_copy(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    long_operation_manager: &mut LongOperationManager,
+    dto: &InspectStagedCopyDto,
+) -> Result<String> {
+    let uow_context = InspectStagedCopyUnitOfWorkFactory::new(db_context, event_hub);
+    let uc = InspectStagedCopyUseCase::new(Box::new(uow_context), dto);
+    let operation_id = long_operation_manager.start_operation(uc);
+    Ok(operation_id)
+}
+
+pub fn get_inspect_staged_copy_progress(
+    long_operation_manager: &LongOperationManager,
+    operation_id: &str,
+) -> Option<OperationProgress> {
+    long_operation_manager.get_operation_progress(operation_id)
+}
+
+pub fn get_inspect_staged_copy_result(
+    long_operation_manager: &LongOperationManager,
+    operation_id: &str,
+) -> Result<Option<StagedCopyDto>> {
+    // Get the operation result as a JSON string
+    let result_json = long_operation_manager.get_operation_result(operation_id);
+
+    // If there's no result, return None
+    if result_json.is_none() {
+        return Ok(None);
+    }
+    // Parse the JSON string into a StagedCopyDto
+    let result_dto: StagedCopyDto = serde_json::from_str(&result_json.unwrap())?;
+
+    Ok(Some(result_dto))
+}
+
+pub fn write_presence_file(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    dto: &WritePresenceFileDto,
+) -> Result<PresenceFileWrittenDto> {
+    let uow_context = WritePresenceFileUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = WritePresenceFileUseCase::new(Box::new(uow_context));
+    let return_dto = uc.execute(dto)?;
+    Ok(return_dto)
+}
+
+pub fn remove_presence_file(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    dto: &RemovePresenceFileDto,
+) -> Result<PresenceFileRemovedDto> {
+    let uow_context = RemovePresenceFileUnitOfWorkFactory::new(db_context, event_hub);
+    let mut uc = RemovePresenceFileUseCase::new(Box::new(uow_context));
+    let return_dto = uc.execute(dto)?;
+    Ok(return_dto)
 }

@@ -6,6 +6,9 @@
 pub(crate) mod analyze_copy_merge_uow;
 pub(crate) mod apply_copy_merge_uow;
 pub(crate) mod compare_copies_uow;
+pub(crate) mod inspect_staged_copy_uow;
 pub(crate) mod merge_row_texts_uow;
+pub(crate) mod remove_presence_file_uow;
 pub(crate) mod replace_with_copy_uow;
+pub(crate) mod write_presence_file_uow;
 pub(crate) mod write_shared_copy_uow;
