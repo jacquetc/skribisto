@@ -196,14 +196,13 @@ fn run_count(
     let mut prose_by_item: HashMap<EntityId, Vec<String>> = HashMap::new();
     for bwi in &g.binders {
         for iwc in &bwi.items {
-            let scene: Vec<String> = iwc
-                .contents
-                .iter()
-                .filter(|c| c.activated && c.role == ContentRole::SceneText)
-                .map(|c| c.data.clone())
-                .collect();
-            if !scene.is_empty() {
-                prose_by_item.insert(iwc.item.id, scene);
+            // One row an item: the one every per-item count reads, so the total is the
+            // sum of those counts. All the rows of the role were once summed here.
+            let scene = skribisto_model::goal_measure::prose_row(&iwc.contents, |c| {
+                (c.role == ContentRole::SceneText, c.activated)
+            });
+            if let Some(scene) = scene {
+                prose_by_item.insert(iwc.item.id, vec![scene.data.clone()]);
             }
         }
     }

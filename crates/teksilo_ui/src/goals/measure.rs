@@ -6,15 +6,12 @@
 //! Four surfaces need that number (the Inspector's readout, a per-item milestone's
 //! progress, the Book's informational target total, and the weights a
 //! [`distribute`](super::distribute) uses), and the app has a history of surfaces each
-//! deriving their own and quietly disagreeing. This is the one walk.
-//!
-//! **The admission gate is `counts_prose && activated && is_exportable`, per item, with no
-//! cascade** — byte for byte what `progress_management::count_words_uc::fold_counts` uses,
-//! and what `skribisto_model::compile::push_swept` uses when resolving an export scope. A
-//! non-exportable *chapter folder* does not exclude the scenes inside it; each row answers
-//! for itself. That is exactly why the Inspector ships an "Apply to children" button beside
-//! the toggle: exclusion is pushed down by hand, never inferred. Getting this wrong would
-//! make a goal bar disagree with the export it is supposed to be measuring.
+//! deriving their own and quietly disagreeing. The walk itself is
+//! [`skribisto_model::goal_measure`], shared with `progress_management::measure_item`,
+//! which [`measure`] calls: the admission gate (`counts_prose && activated &&
+//! is_exportable`, per item, no cascade), the per-item language, the informational
+//! descendant total are all there. [`children`] reads the store itself and calls the
+//! same walk, adding the name each child is shown under, which is the interface's.
 //!
 //! **Counting method.** The caller passes the method its own surface displays with, so a
 //! bar never contradicts the number printed beside it. That is deliberately *not* the
@@ -27,57 +24,7 @@
 //! reader; the mock's numbers line up with the mock binder fixture so the mocks build reads
 //! naturally.
 
-use frontend::common::entities::GoalUnit;
-
-/// A length, in both units at once.
-///
-/// Both are always computed — the counter produces them together and characters cost
-/// nothing extra — so a surface can render the unit its project asked for without a second
-/// walk, and switching the project's unit needs no recount.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Counts {
-    pub words: usize,
-    /// Characters **including spaces**: every character convention that is an industry
-    /// standard counts them (a German Normseite is 1500 *inkl. Leerzeichen*, a French
-    /// feuillet 1500 *signes espaces compris*, a 原稿用紙 sheet 400 squares including the
-    /// blank ones). Characters-without-spaces stays an informational stat elsewhere and is
-    /// never a target unit.
-    pub chars: usize,
-}
-
-impl Counts {
-    /// The number this project's unit asks for.
-    pub fn by(&self, unit: &GoalUnit) -> usize {
-        match unit {
-            GoalUnit::Words => self.words,
-            GoalUnit::Characters => self.chars,
-        }
-    }
-}
-
-/// What one item and its subtree measure.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Measured {
-    /// This row's *own* scene prose, or `None` when its `(role, sub_role)` carries none.
-    ///
-    /// The same `Option` contract the Overview column uses: `None` is "no prose slot
-    /// here", `Some(0)` is "prose-bearing and empty". Unaffected by `is_exportable` — an
-    /// excluded scene still has a length, and hiding it would make this answer the wrong
-    /// question.
-    pub own: Option<Counts>,
-    /// This row plus its whole subtree, under the manuscript gate above. What a container's
-    /// target is measured against.
-    pub subtree: Counts,
-    /// Sum of the **descendants'** targets (never the row's own), across manuscript rows
-    /// only, in the unit the measurement was asked for.
-    ///
-    /// Purely informational: this app never derives a container's target from its children
-    /// (see [`crate::goals`]). It exists so a writer who set thirty chapter targets can see
-    /// what they add up to, without that sum ever pretending to be a target.
-    pub descendant_goal_total: i64,
-    /// How many descendants contributed to `descendant_goal_total`.
-    pub descendant_goal_items: usize,
-}
+pub use skribisto_model::goal_measure::{Counts, Measured};
 
 /// One immediate child a target can be distributed to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,33 +47,35 @@ mod imp {
 
     use frontend::AppContext;
     use frontend::commands::{
-        binder_commands, binder_item_commands, content_commands, work_commands,
+        binder_commands, binder_item_commands, content_commands, progress_management_commands,
+        work_commands,
     };
     use frontend::common::direct_access::binder::BinderRelationshipField;
     use frontend::common::direct_access::work::WorkRelationshipField;
     use frontend::common::entities::{ContentRole, GoalUnit};
     use frontend::direct_access::BinderItemDto;
+    use frontend::progress_management::{MeasureCountingMethod, MeasureItemDto};
 
-    use skribisto_model::counting::{self, CountingMethodSetting};
-    use skribisto_model::{compile, counts_prose};
+    use skribisto_model::counting::CountingMethodSetting;
+    use skribisto_model::goal_measure::{self, MeasureRow};
 
     use super::{Child, Counts, Measured};
 
     /// Every binder item of `work_id`, binder-major, in each binder's stored relationship
-    /// order, paired with its owning binder.
-    ///
-    /// **Trashed rows are kept.** Filtering them before the indent walk would let a
-    /// subtree run past a trashed container into rows that are not its descendants; they
-    /// are dropped at counting time instead. Trashing does cascade today
-    /// (`trash_binder_items_uc` trashes the whole contiguous subtree), so this is belt and
-    /// braces — but it costs one predicate and removes a whole class of wrong number.
+    /// order, paired with its owning binder. Trashed rows are kept: see
+    /// [`goal_measure::descendants`].
     fn flat_items(ctx: &AppContext, work_id: u64) -> Vec<(u64, BinderItemDto)> {
         let mut out = Vec::new();
         let binder_ids =
             work_commands::get_work_relationship(ctx, &work_id, &WorkRelationshipField::Binders)
                 .unwrap_or_default();
         for binder_id in binder_ids {
-            let item_ids = binder_item_ids(ctx, binder_id);
+            let item_ids = binder_commands::get_binder_relationship(
+                ctx,
+                &binder_id,
+                &BinderRelationshipField::BinderItems,
+            )
+            .unwrap_or_default();
             let by_id: HashMap<u64, BinderItemDto> =
                 binder_item_commands::get_binder_item_multi(ctx, &item_ids)
                     .unwrap_or_default()
@@ -143,89 +92,75 @@ mod imp {
         out
     }
 
-    fn binder_item_ids(ctx: &AppContext, binder_id: u64) -> Vec<u64> {
-        binder_commands::get_binder_relationship(
-            ctx,
-            &binder_id,
-            &BinderRelationshipField::BinderItems,
-        )
-        .unwrap_or_default()
+    fn measure_row(binder: u64, it: &BinderItemDto) -> MeasureRow {
+        MeasureRow {
+            binder,
+            id: it.id,
+            role: it.role.clone(),
+            sub_role: it.sub_role.clone(),
+            indent: it.indent,
+            activated: it.activated,
+            is_exportable: it.is_exportable,
+            dict_language: it.dict_language.clone(),
+            word_count_goal: it.word_count_goal,
+            char_count_goal: it.char_count_goal,
+        }
     }
 
-    /// The contiguous descendants of `item_id`: every following row deeper than it,
-    /// stopping at the first row back at its level or shallower — **or at the first row of
-    /// a different binder**, because indents are scoped per binder and the flat stream has
-    /// no separator between them.
-    fn descendants(
-        flat: &[(u64, BinderItemDto)],
-        item_id: u64,
-    ) -> Option<(&BinderItemDto, &[(u64, BinderItemDto)])> {
-        let pos = flat.iter().position(|(_, it)| it.id == item_id)?;
-        let (binder, root) = (&flat[pos].0, &flat[pos].1);
-        let after = &flat[pos + 1..];
-        let end = after
-            .iter()
-            .position(|(b, it)| it.indent <= root.indent || b != binder)
-            .unwrap_or(after.len());
-        Some((root, &after[..end]))
-    }
-
-    /// Does this row's prose count toward a manuscript total? Per item, never inherited.
-    fn counted(it: &BinderItemDto) -> bool {
-        it.activated && it.is_exportable && counts_prose(&it.role, &it.sub_role)
-    }
-
-    /// Scene prose per item, in one batched read for the whole slice.
-    fn scene_text(ctx: &AppContext, items: &[&BinderItemDto]) -> HashMap<u64, String> {
+    /// Scene prose of `ids`, in one batched read.
+    fn scene_text(
+        ctx: &AppContext,
+        items: &HashMap<u64, &BinderItemDto>,
+        ids: &[u64],
+    ) -> HashMap<u64, String> {
         let mut owner: HashMap<u64, u64> = HashMap::new();
-        let mut ids: Vec<u64> = Vec::new();
-        for it in items {
-            for cid in &it.contents {
-                owner.insert(*cid, it.id);
-                ids.push(*cid);
+        let mut content_ids: Vec<u64> = Vec::new();
+        for id in ids {
+            if let Some(it) = items.get(id) {
+                for cid in &it.contents {
+                    owner.insert(*cid, it.id);
+                    content_ids.push(*cid);
+                }
             }
         }
-        let mut out = HashMap::new();
-        for c in content_commands::get_content_multi(ctx, &ids)
+        // The rows come back in the order asked, which is each item's own; the row
+        // counted is the one `goal_measure::prose_row` names. The last row of the
+        // role was once taken here, and the first by the backend's own measure.
+        let mut rows_of: HashMap<u64, Vec<frontend::direct_access::ContentDto>> = HashMap::new();
+        for c in content_commands::get_content_multi(ctx, &content_ids)
             .unwrap_or_default()
             .into_iter()
             .flatten()
         {
-            if c.role == ContentRole::SceneText
-                && let Some(item) = owner.get(&c.id)
-            {
-                out.insert(*item, c.data);
+            if let Some(item) = owner.get(&c.id) {
+                rows_of.entry(*item).or_default().push(c);
             }
         }
-        out
+        rows_of
+            .into_iter()
+            .filter_map(|(item, rows)| {
+                let row = goal_measure::prose_row(rows, |c| {
+                    (c.role == ContentRole::SceneText, c.activated)
+                })?;
+                Some((item, row.data))
+            })
+            .collect()
     }
 
-    fn counts_of(
-        prose: &HashMap<u64, String>,
-        it: &BinderItemDto,
-        method: CountingMethodSetting,
-    ) -> Counts {
-        let m = counting::item_method(method, &it.dict_language, &[]);
-        prose.get(&it.id).map_or(Counts::default(), |d| {
-            // Content-addressed cache, so a subtree walked twice in a row (a focus change
-            // and back) re-counts nothing.
-            let c = counting::cached_count(d, m);
-            Counts {
-                words: c.words,
-                chars: c.chars_with_spaces,
-            }
-        })
-    }
-
-    /// This item's target in `unit` — one of the two long-standing fields, chosen by the
-    /// project's own setting and never converted into the other.
-    fn goal_in(it: &BinderItemDto, unit: &GoalUnit) -> i64 {
-        match unit {
-            GoalUnit::Words => it.word_count_goal,
-            GoalUnit::Characters => it.char_count_goal,
+    fn method_dto(method: CountingMethodSetting) -> MeasureCountingMethod {
+        match method {
+            CountingMethodSetting::Auto => MeasureCountingMethod::Auto,
+            CountingMethodSetting::Whitespace => MeasureCountingMethod::Whitespace,
+            CountingMethodSetting::UnicodeWords => MeasureCountingMethod::UnicodeWords,
+            CountingMethodSetting::CjkHybrid => MeasureCountingMethod::CjkHybrid,
         }
     }
 
+    /// What `item_id` and its subtree measure, through `progress_management::measure_item`.
+    ///
+    /// `unit` is the unit the descendant total is asked in. The use case answers in the
+    /// project's own unit, which is what every caller passes; when a caller asks in the
+    /// other one, the walk is made here with the same function instead.
     pub fn measure(
         ctx: &AppContext,
         work_id: u64,
@@ -233,52 +168,54 @@ mod imp {
         method: CountingMethodSetting,
         unit: &GoalUnit,
     ) -> Option<Measured> {
-        let flat = flat_items(ctx, work_id);
-        let (root, kids) = descendants(&flat, item_id)?;
-
-        let mut prose_rows: Vec<&BinderItemDto> = Vec::new();
-        if counts_prose(&root.role, &root.sub_role) {
-            prose_rows.push(root);
+        let project_unit = work_commands::get_work(ctx, &work_id)
+            .ok()
+            .flatten()
+            .map(|w| w.goal_unit);
+        if project_unit.as_ref() != Some(unit) {
+            return measure_here(ctx, work_id, item_id, method, unit);
         }
-        for (_, it) in kids {
-            if counted(it) {
-                prose_rows.push(it);
-            }
-        }
-        let prose = scene_text(ctx, &prose_rows);
-
-        let own = counts_prose(&root.role, &root.sub_role).then(|| counts_of(&prose, root, method));
-        let mut subtree = if counted(root) {
-            own.unwrap_or_default()
-        } else {
-            Counts::default()
-        };
-        let mut descendant_goal_total = 0i64;
-        let mut descendant_goal_items = 0usize;
-        for (_, it) in kids {
-            if counted(it) {
-                let c = counts_of(&prose, it, method);
-                subtree.words += c.words;
-                subtree.chars += c.chars;
-            }
-            // Informational only, and restricted to manuscript rows: a note's target is
-            // real, but summing it under a *book's* target would answer a question nobody
-            // asked. `activated` still gates it — a trashed chapter's target is not part
-            // of the plan.
-            let goal = goal_in(it, unit);
-            if it.activated && goal > 0 && compile::is_row(&it.sub_role) {
-                // Saturating: an imported or hand-edited project can carry targets past
-                // what a goal field accepts, and the sum must stay a number.
-                descendant_goal_total = descendant_goal_total.saturating_add(goal);
-                descendant_goal_items += 1;
-            }
-        }
+        let m = progress_management_commands::measure_item(
+            ctx,
+            &MeasureItemDto {
+                work_id,
+                item_id,
+                counting_method: method_dto(method),
+            },
+        )
+        .ok()?;
         Some(Measured {
-            own,
-            subtree,
-            descendant_goal_total,
-            descendant_goal_items,
+            own: m.has_own_prose.then_some(Counts {
+                words: m.own_words as usize,
+                chars: m.own_chars as usize,
+            }),
+            subtree: Counts {
+                words: m.subtree_words as usize,
+                chars: m.subtree_chars as usize,
+            },
+            descendant_goal_total: m.descendant_goal_total,
+            descendant_goal_items: m.descendant_goal_items as usize,
         })
+    }
+
+    /// [`measure`] in a unit other than the project's: the same walk, read from here.
+    fn measure_here(
+        ctx: &AppContext,
+        work_id: u64,
+        item_id: u64,
+        method: CountingMethodSetting,
+        unit: &GoalUnit,
+    ) -> Option<Measured> {
+        let flat = flat_items(ctx, work_id);
+        let rows: Vec<MeasureRow> = flat.iter().map(|(b, it)| measure_row(*b, it)).collect();
+        let items: HashMap<u64, &BinderItemDto> = flat.iter().map(|(_, it)| (it.id, it)).collect();
+        let prose = scene_text(
+            ctx,
+            &items,
+            &goal_measure::prose_rows_for_measure(&rows, item_id),
+        );
+        let work_language = crate::models::work_language_tags(ctx, work_id);
+        goal_measure::measure(&rows, item_id, &prose, method, &work_language, unit)
     }
 
     pub fn children(
@@ -289,54 +226,35 @@ mod imp {
         unit: &GoalUnit,
     ) -> Vec<Child> {
         let flat = flat_items(ctx, work_id);
-        let Some((root, kids)) = descendants(&flat, item_id) else {
+        let rows: Vec<MeasureRow> = flat.iter().map(|(b, it)| measure_row(*b, it)).collect();
+        let items: HashMap<u64, &BinderItemDto> = flat.iter().map(|(_, it)| (it.id, it)).collect();
+        let prose = scene_text(
+            ctx,
+            &items,
+            &goal_measure::prose_rows_for_children(&rows, item_id),
+        );
+        let work_langs = crate::models::work_language_tags(ctx, work_id);
+        let spans = goal_measure::children(&rows, item_id, &prose, method, &work_langs, unit);
+        if spans.is_empty() {
             return Vec::new();
-        };
-        let depth = root.indent + 1;
-
-        let prose_rows: Vec<&BinderItemDto> = kids
-            .iter()
-            .map(|(_, it)| it)
-            .filter(|it| counted(it))
-            .collect();
-        let prose = scene_text(ctx, &prose_rows);
+        }
         // What each child is called on screen: an untitled chapter or scene reads its
         // generated name ("Scene 2"), numbered against the whole Work.
         let numbers = crate::models::numbers_for_items(ctx, work_id, &flat);
-        let work_langs = crate::models::work_language_tags(ctx, work_id);
-
-        let mut out: Vec<Child> = Vec::new();
-        for (i, (_, it)) in kids.iter().enumerate() {
-            if it.indent != depth || !it.activated || !compile::is_row(&it.sub_role) {
-                continue;
-            }
-            // This child's own contiguous run, found the same way as the parent's.
-            let end = kids[i + 1..]
-                .iter()
-                .position(|(_, x)| x.indent <= it.indent)
-                .map_or(kids.len(), |n| i + 1 + n);
-            let mut subtree = Counts::default();
-            let mut subtree_rows = 0usize;
-            for (_, row) in &kids[i..end] {
-                if counted(row) {
-                    let c = counts_of(&prose, row, method);
-                    subtree.words += c.words;
-                    subtree.chars += c.chars;
-                }
-                if row.activated && compile::is_row(&row.sub_role) {
-                    subtree_rows += 1;
-                }
-            }
-            let fallback = crate::models::fallback_label_for(it, &numbers, &work_langs);
-            out.push(Child {
-                id: it.id,
-                title: crate::models::label_and_badge(&it.title, fallback.as_deref(), None).0,
-                goal: goal_in(it, unit),
-                subtree,
-                subtree_rows: subtree_rows.max(1),
-            });
-        }
-        out
+        spans
+            .into_iter()
+            .filter_map(|span| {
+                let (_, it) = flat.get(span.index)?;
+                let fallback = crate::models::fallback_label_for(it, &numbers, &work_langs);
+                Some(Child {
+                    id: span.id,
+                    title: crate::models::label_and_badge(&it.title, fallback.as_deref(), None).0,
+                    goal: span.goal,
+                    subtree: span.subtree,
+                    subtree_rows: span.subtree_rows,
+                })
+            })
+            .collect()
     }
 }
 
@@ -517,6 +435,26 @@ mod tests {
             -1,
         )
         .unwrap();
+    }
+
+    /// An item holding two rows of scene prose is measured by the first, the one an
+    /// editor opens, as the backend's own measure and the project total do. The last
+    /// was taken here.
+    #[test]
+    fn an_item_with_two_rows_of_prose_is_measured_by_the_first() {
+        let ctx = AppContext::new();
+        let (work, chapter, scene) = chapter_with_a_scene(&ctx);
+        add(
+            &ctx,
+            scene,
+            ContentRole::SceneText,
+            "A second row, of eight words in all.",
+        );
+        let method = CountingMethodSetting::Whitespace;
+        let own = super::measure(&ctx, work, scene, method, &GoalUnit::Words).unwrap();
+        assert_eq!(own.subtree.words, 2);
+        let all = super::measure(&ctx, work, chapter, method, &GoalUnit::Words).unwrap();
+        assert_eq!(all.subtree.words, 5);
     }
 
     /// The scratchpads of a chapter and of its scene add nothing to what a goal measures:

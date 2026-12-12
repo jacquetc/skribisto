@@ -76,6 +76,9 @@ pub mod counting;
 pub mod footnote_numbering;
 /// Which ordinal each structural row carries — one pass over the whole manuscript, so
 /// the exporter and the binder's live badge cannot disagree about what chapter this is.
+/// What an item and its subtree measure against a goal: the one walk every goal surface
+/// and `progress_management::measure_item` share.
+pub mod goal_measure;
 /// Which counting unit a project starts in, from its writing language.
 pub mod goal_unit;
 /// A person's initials, for the short label a word processor shows beside a comment —

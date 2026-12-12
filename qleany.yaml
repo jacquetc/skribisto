@@ -1873,6 +1873,66 @@ features:
       - name: book_word_counts
         type: integer
         is_list: true
+  # What one item and its subtree measure against a goal, by the desktop's rules
+  # (`skribisto_model::goal_measure`, the walk the Inspector's readout, the milestones and
+  # the target distribution use): prose counted per item, by its language or the Work's
+  # when it names none (the rule `count_words` sums by as well), when the row
+  # is live, exported and carries scene prose, with no cascade; and the item's own target
+  # in the project's unit. Read-only and synchronous: one item's subtree, not the book.
+  - name: measure_item
+    entities:
+    - Work
+    - Binder
+    - BinderItem
+    - Content
+    undoable: false
+    read_only: true
+    dto_in:
+      name: MeasureItemDto
+      fields:
+      - name: work_id
+        type: uinteger
+      - name: item_id
+        type: uinteger
+      # The writer's counting method, a global setting of the caller: see SetProseDto.
+      - name: counting_method
+        type: enum
+        enum_name: MeasureCountingMethod
+        enum_values:
+        - Auto
+        - Whitespace
+        - UnicodeWords
+        - CjkHybrid
+    dto_out:
+      name: MeasuredItemDto
+      fields:
+      # Whether the item's own (role, sub_role) carries scene prose at all; `own_*` are
+      # zero when it does not.
+      - name: has_own_prose
+        type: boolean
+      - name: own_words
+        type: integer
+      - name: own_chars
+        type: integer
+      # The item plus its subtree, under the manuscript gate. Characters include spaces.
+      - name: subtree_words
+        type: integer
+      - name: subtree_chars
+        type: integer
+      # The project's goal unit, and the item's own target in it (0: none).
+      - name: unit
+        type: enum
+        enum_name: MeasureUnit
+        enum_values:
+        - Words
+        - Characters
+      - name: goal
+        type: integer
+      # The descendants' targets added up, informational only, and how many there were.
+      - name: descendant_goal_total
+        type: integer
+      - name: descendant_goal_items
+        type: integer
 - name: trash_management
   use_cases:
   - name: trash_binder_items
