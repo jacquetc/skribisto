@@ -202,6 +202,18 @@ pub enum CopyManagementEvent {
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
+pub enum LinkManagementEvent {
+    PrepareLink,
+    AwaitLinkPeer,
+    ServeLink,
+    ReplyLink,
+    CloseLink,
+    JoinLink,
+    ListPairedDevices,
+    ForgetPairedDevice,
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
 pub enum Origin {
     DirectAccess(DirectAccessEntity),
     UndoRedo(UndoRedoEvent),
@@ -222,6 +234,7 @@ pub enum Origin {
     SearchManagement(SearchManagementEvent),
     ProseManagement(ProseManagementEvent),
     CopyManagement(CopyManagementEvent),
+    LinkManagement(LinkManagementEvent),
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize)]
@@ -316,6 +329,7 @@ impl Event {
             Origin::SearchManagement(event) => format!("search_management_{:?}", event),
             Origin::ProseManagement(event) => format!("prose_management_{:?}", event),
             Origin::CopyManagement(event) => format!("copy_management_{:?}", event),
+            Origin::LinkManagement(event) => format!("link_management_{:?}", event),
         }
         .to_lowercase()
     }

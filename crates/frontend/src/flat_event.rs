@@ -13,10 +13,10 @@
 use common::event::{
     AllEvent, AnalysisManagementEvent, BinderItemManagementEvent, CopyManagementEvent,
     DirectAccessEntity, EntityEvent, Event, ExportManagementEvent, HandlingAppLifecycleEvent,
-    ImportManagementEvent, LongOperationEvent, MentionManagementEvent, NoteTemplateManagementEvent,
-    Origin, ProgressManagementEvent, ProseManagementEvent, ResourceManagementEvent,
-    SearchManagementEvent, TagManagementEvent, TrashManagementEvent, UndoRedoEvent,
-    WorkManagementEvent,
+    ImportManagementEvent, LinkManagementEvent, LongOperationEvent, MentionManagementEvent,
+    NoteTemplateManagementEvent, Origin, ProgressManagementEvent, ProseManagementEvent,
+    ResourceManagementEvent, SearchManagementEvent, TagManagementEvent, TrashManagementEvent,
+    UndoRedoEvent, WorkManagementEvent,
 };
 use common::types::EntityId;
 
@@ -181,6 +181,15 @@ pub enum FlatEventKind {
     CopyManagementInspectStagedCopy,
     CopyManagementWritePresenceFile,
     CopyManagementRemovePresenceFile,
+
+    LinkManagementPrepareLink,
+    LinkManagementAwaitLinkPeer,
+    LinkManagementServeLink,
+    LinkManagementReplyLink,
+    LinkManagementCloseLink,
+    LinkManagementJoinLink,
+    LinkManagementListPairedDevices,
+    LinkManagementForgetPairedDevice,
 
     // Undo/redo
     UndoPerformed,
@@ -554,6 +563,20 @@ impl From<Event> for FlatEvent {
                 }
                 CopyManagementEvent::RemovePresenceFile => {
                     FlatEventKind::CopyManagementRemovePresenceFile
+                }
+            },
+            Origin::LinkManagement(fe) => match fe {
+                LinkManagementEvent::PrepareLink => FlatEventKind::LinkManagementPrepareLink,
+                LinkManagementEvent::AwaitLinkPeer => FlatEventKind::LinkManagementAwaitLinkPeer,
+                LinkManagementEvent::ServeLink => FlatEventKind::LinkManagementServeLink,
+                LinkManagementEvent::ReplyLink => FlatEventKind::LinkManagementReplyLink,
+                LinkManagementEvent::CloseLink => FlatEventKind::LinkManagementCloseLink,
+                LinkManagementEvent::JoinLink => FlatEventKind::LinkManagementJoinLink,
+                LinkManagementEvent::ListPairedDevices => {
+                    FlatEventKind::LinkManagementListPairedDevices
+                }
+                LinkManagementEvent::ForgetPairedDevice => {
+                    FlatEventKind::LinkManagementForgetPairedDevice
                 }
             },
             Origin::UndoRedo(ur) => match ur {

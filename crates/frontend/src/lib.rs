@@ -73,6 +73,7 @@ pub use copy_management;
 pub use export_management;
 pub use handling_app_lifecycle;
 pub use import_management;
+pub use link_management;
 pub use mention_management;
 pub use note_template_management;
 pub use progress_management;

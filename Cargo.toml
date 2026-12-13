@@ -32,7 +32,9 @@ members = [
     "crates/search_management",
     "crates/prose_management",
     "crates/copy_management",
+    "crates/link_management",
     "crates/project_merge",
+    "crates/device_link",
     "crates/frontend",
     "crates/skribisto_model",
     "crates/skrib_format",
@@ -97,7 +99,9 @@ import_management = { package = "skribisto-import-management", version = "3.6.2"
 search_management = { package = "skribisto-search-management", version = "3.6.2", path = "crates/search_management" }
 prose_management = { package = "skribisto-prose-management", version = "3.6.2", path = "crates/prose_management" }
 copy_management = { package = "skribisto-copy-management", version = "3.6.2", path = "crates/copy_management" }
+link_management = { package = "skribisto-link-management", version = "3.6.2", path = "crates/link_management" }
 project_merge = { package = "skribisto-project-merge", version = "3.6.2", path = "crates/project_merge" }
+device_link = { package = "skribisto-device-link", version = "3.6.2", path = "crates/device_link" }
 skribisto_model = { package = "skribisto-model", version = "3.6.2", path = "crates/skribisto_model" }
 skrib_format = { package = "skribisto-skrib-format", version = "3.6.2", path = "crates/skrib_format" }
 document_ingest = { package = "skribisto-document-ingest", version = "3.6.2", path = "crates/document_ingest" }

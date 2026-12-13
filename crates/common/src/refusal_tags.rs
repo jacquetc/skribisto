@@ -71,6 +71,22 @@
 //!   nothing: `[shared-copy-target-changed]`, `[shared-copy-onto-project]`,
 //!   `[shared-copy-onto-folder]`, `[shared-copy-not-saved]`, `[shared-copy-of-backup]`,
 //!   `[shared-copy-source-not-saved]`, `[shared-copy-not-written]`.
+//! - `link_management::linking`, the steps of an exchange with another device, read
+//!   as the copies' tags are (they open the text). Followed by nothing:
+//!   `[link-cancelled]`, `[link-cancelled-after-sent]`, `[link-receipt-unconfirmed]`,
+//!   `[link-handshake-refused]`, `[link-too-many-connections]`,
+//!   `[link-ended-without-result]`, `[link-local-error]`, `[link-session-closed]`, `[link-too-many-attempts]`,
+//!   `[link-expired]`, `[link-wrong-code]`, `[link-timed-out]`, `[link-peer-gone]`,
+//!   `[link-frame-too-large]`, `[link-transfer-damaged]`,
+//!   `[link-unexpected-message]`, `[link-no-private-address]`, `[link-not-a-code]`
+//!   (a code is never quoted), `[link-other-version]`, `[link-copy-too-large]`.
+//!   Followed by an address: `[link-unreachable]` (no answer at all: the network, or
+//!   the permission to use it; never a wrong code), `[link-not-private-address]`.
+//!   Followed by a path: `[link-copy-unreadable]`, `[link-copy-changed]`, `[link-other-project]`,
+//!   `[link-state-unreadable]`.
+//!   Followed by a session id: `[link-no-session]`, `[link-busy]` (the session
+//!   already open), `[link-not-confirmed]`, `[link-wrong-step]`. Followed by the
+//!   name of the field: `[link-no-place]`.
 //!
 //! Three refusals older than this convention keep their own form, a name and a colon
 //! in front of a path, and their own readers: `save-as-target-changed:` and

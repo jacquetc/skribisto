@@ -5132,5 +5132,400 @@ features:
         - NothingThere
       - name: presence_path
         type: string
+# One exchange of a project with another device on the same local network, with no
+# server: the host (the side that listens) shows a code, the guest scans it or types it,
+# and each offers a single-file copy of the project. The wire, the handshake, the codes
+# and the remembered devices are the `device_link` crate; these use cases are the steps a
+# caller takes. Nothing listens before prepare_link, and nothing after close_link, the
+# end of the exchange, or the session's time limits. A copy is never put in place or
+# merged here: the caller does that with copy_management, on the files these hand back.
+#
+# The state folder (state_dir) is where this program keeps its own key and the devices it
+# has exchanged with: a private folder the caller chooses, never one guessed here.
+#
+# Every use case is read_only and works on no row of the store: it writes files and
+# opens sockets, as replace_with_copy writes a file.
+- name: link_management
+  use_cases:
+  # Open a session: a listener on this computer's private local-network addresses, on a
+  # port the system picks, and the two codes that open it, the one in the QR code and the
+  # one to type. The listener ends with the first guest that opens the session, ten
+  # minutes after it opened with no guest, after three failed attempts, after 32
+  # connections of any kind, or at close_link. The session itself then ends ten minutes
+  # after its guest came if the writer has not answered, sixty minutes after the writer's
+  # yes, after its one exchange, or at close_link.
+  - name: prepare_link
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: false
+    dto_in:
+      name: PrepareLinkDto
+      fields:
+      # What this computer is called on the other device ("the desk"). Cut to
+      # device_link::MAX_LABEL_CHARS characters; empty for none.
+      - name: label
+        type: string
+      # Where this program keeps its key and the devices it knows. Required.
+      - name: state_dir
+        type: string
+    dto_out:
+      name: PreparedLinkDto
+      fields:
+      # Names the session in every later step.
+      - name: session_id
+        type: string
+      # The text the QR code holds: skribisto-link:1?a=<addresses>&p=<port>&k=<secret>&n=<label>.
+      - name: payload
+        type: string
+      # The QR code of the payload, without its quiet zone: qr_width modules a side,
+      # qr_modules row by row from the top left, true for a dark module.
+      - name: qr_width
+        type: uinteger
+      - name: qr_modules
+        type: boolean
+        is_list: true
+      # The code to type on another computer, as shown: twenty characters in five
+      # groups of four.
+      - name: typed_code
+        type: string
+      # The addresses listened on, and the port: what is typed with the code.
+      - name: addresses
+        type: string
+        is_list: true
+      - name: port
+        type: uinteger
+  # Wait until a guest opens the session with one of its codes. Ends with who it is, as
+  # the handshake proved it: nothing of the project has been sent, and nothing is until
+  # the caller hands peer_key to serve_link. A failed attempt does not end the wait; the
+  # third does, and the session with it.
+  - name: await_link_peer
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: AwaitLinkPeerDto
+      fields:
+      - name: session_id
+        type: string
+    dto_out:
+      name: LinkPeerDto
+      fields:
+      # What the guest calls itself.
+      - name: peer_label
+        type: string
+      # Whether this program has exchanged with that device before (by its key).
+      - name: peer_known
+        type: boolean
+      # The label it was known under, when known; empty otherwise.
+      - name: peer_known_as
+        type: string
+      # The guest's public key, hex: what serve_link is handed back once the writer
+      # has said yes to this device.
+      - name: peer_key
+        type: string
+  # The exchange, once the writer has said yes to the guest await_link_peer named: the
+  # copy at offered_path (written by write_shared_copy) goes to the guest when the guest
+  # needs it, and the guest's copy comes into scratch_dir. What came is read as any
+  # project from elsewhere before anything looks at it. The copy at offered_path is
+  # taken once, into scratch_dir, and what is compared is what is sent: saving again
+  # meanwhile changes nothing of this exchange. When both changed, or the two have no
+  # state in common (BothChanged, NoCommonState), and the guest is still there, the
+  # session stays open for reply_link (outcome Received); if the guest has already left,
+  # the outcome is ReceivedPeerLeft and the session ends.
+  - name: serve_link
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: ServeLinkDto
+      fields:
+      - name: session_id
+        type: string
+      # The peer_key await_link_peer returned: the writer's yes to that device.
+      - name: peer_key
+        type: string
+      # A single-file copy of the project. Required.
+      - name: offered_path
+        type: string
+      # The folder a copy that comes in is written to. Required.
+      - name: scratch_dir
+        type: string
+    dto_out:
+      name: LinkServedDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: ServeLinkOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was exchanged.
+        - Failed
+        # The two copies hold the same state: nothing was sent.
+        - Identical
+        # This copy went whole to the guest, and the guest's receipt said it reads there
+        # and is taken (it had none, or this one is newer).
+        - SentMine
+        # The guest's copy came whole, reads, and is taken (relation OtherIsNewer,
+        # BothChanged or NoCommonState): incoming_path holds it.
+        - Received
+        # The guest ended the exchange before any copy was sent.
+        - PeerDeclined
+        # The guest's copy is of another project: nothing was sent either way.
+        - DifferentProject
+        # The guest's copy came and does not read as a project (relation
+        # OtherUnreadable or OtherNeedsNewerVersion): removed, nothing handed over.
+        - ReceivedUnreadable
+        # The guest's copy came whole and reads (incoming_path, relation), and the guest
+        # left (or the session reached its limit) before the host's answer reached it:
+        # nothing more was sent to it. The copy is the host's to use; the guest gets the
+        # result at the next exchange.
+        - ReceivedPeerLeft
+        # This copy went whole to the guest, and the guest said it does not read there
+        # (it needs a newer version, or it does not read): the guest did not take it.
+        - SentUnreadable
+        # This copy went whole to the guest, reads there, and was not taken: the guest
+        # said it holds that state or a later one, or that it is of another project.
+        - SentNotTaken
+        # The guest left before the host's verdict reached it, and nothing is kept here:
+        # this copy was the newer, the two were the same or of two projects, or the
+        # guest's copy did not read. relation says how the two stood; incoming_path is
+        # empty. Nothing was sent to the guest.
+        - PeerLeft
+      - name: peer_label
+        type: string
+      - name: peer_known
+        type: boolean
+      # The guest's copy, read whole and checked; empty when none is to be used.
+      - name: incoming_path
+        type: string
+      - name: relation
+        type: enum
+        enum_name: LinkRelation
+        enum_values:
+        # First: nothing was compared (the guest had no copy, or none came).
+        - None
+        - Identical
+        # The guest's copy is a later state of this one: replace_with_copy takes it.
+        - OtherIsNewer
+        - MineIsNewer
+        # Both changed since a common state: analyze_copy_merge and apply_copy_merge,
+        # then reply_link with the result.
+        - BothChanged
+        - NoCommonState
+        - DifferentProject
+        # The guest's copy did not read as a project: nothing is handed over.
+        - OtherUnreadable
+        - OtherNeedsNewerVersion
+      # The two states compared, as compare_copies names them: what replace_with_copy
+      # and apply_copy_merge are handed. Empty when nothing was compared.
+      - name: mine_fp
+        type: string
+      - name: other_fp
+        type: string
+  # After serve_link said BothChanged or NoCommonState: send the guest the result, the
+  # copy at result_path (the merged project, written by write_shared_copy), or nothing
+  # when result_path is empty (the two are kept apart). The session then ends.
+  - name: reply_link
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: ReplyLinkDto
+      fields:
+      - name: session_id
+        type: string
+      - name: result_path
+        type: string
+    dto_out:
+      name: LinkRepliedDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: ReplyLinkOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was sent.
+        - Failed
+        # The result went whole, and the guest's receipt said it reads there and is
+        # taken. Without that receipt the step fails ([link-receipt-unconfirmed]).
+        - Sent
+        - NothingSent
+        # The result went whole, and the guest said it does not read there.
+        - SentUnreadable
+        # The result went whole and reads there, and the guest said it holds that state
+        # or a later one: not taken. (A result of another project is refused before it
+        # is sent, [link-other-project].)
+        - SentNotTaken
+  # End the session: its listener, its connection, its thread. A guest not yet answered
+  # is told no. Nothing is left open; a session that had already ended says NotOpen.
+  - name: close_link
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: false
+    dto_in:
+      name: CloseLinkDto
+      fields:
+      - name: session_id
+        type: string
+    dto_out:
+      name: LinkClosedDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: CloseLinkOutcome
+        enum_values:
+        - NotOpen
+        - Closed
+  # The guest's side: open the host's session with the scanned payload, or with an
+  # address and a typed code; offer the copy at mine_path (written by write_shared_copy;
+  # empty for a device that has none yet); and take what the host sends into
+  # scratch_dir. wait_secs bounds each wait for the host's writer: the yes, and the
+  # result of a merge.
+  - name: join_link
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: JoinLinkDto
+      fields:
+      # The text of the QR code; empty when address and code are typed.
+      - name: payload
+        type: string
+      # host:port as the host shows them ("192.168.1.20:41234", "[fd12::5]:41234").
+      - name: address
+        type: string
+      # The twenty characters, groups and case as typed.
+      - name: code
+        type: string
+      - name: mine_path
+        type: string
+      # What this device is called on the host.
+      - name: label
+        type: string
+      - name: scratch_dir
+        type: string
+      # Seconds this device waits for the host's writer, for the yes and for the
+      # result of a merge, each. 0 for the default, eleven minutes: longer than the
+      # host gives its writer to answer (ten), so a guest at the default never gives up
+      # while the host may still say yes. At most sixty minutes (the host's review
+      # limit); more is taken as that.
+      - name: wait_secs
+        type: uinteger
+      # Where this program keeps its key and the devices it knows. Required.
+      - name: state_dir
+        type: string
+    dto_out:
+      name: LinkJoinedDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: JoinLinkOutcome
+        enum_values:
+        # First, so that a result nobody filled in claims nothing was exchanged.
+        - Failed
+        - Identical
+        # This copy went whole to the host, whose receipt said it reads there and is
+        # taken: it is newer than the host's.
+        - SentMine
+        # The host's copy, or the merge of the two, came whole, reads, and is taken (this
+        # device had none, or it is newer, or both changed): incoming_path, relation.
+        # The host was told so.
+        - Received
+        # The host's writer said no, or closed the session, before anything was sent.
+        - Declined
+        - DifferentProject
+        # Both changed, and the host's writer decided to send no result: the two are kept
+        # apart. Only on the host's explicit answer; a host that ends the exchange
+        # without one is the failure [link-ended-without-result].
+        - NoResult
+        # The host could not read this copy; relation says why (OtherUnreadable,
+        # OtherNeedsNewerVersion, as the host saw this copy).
+        - PeerCouldNotRead
+        # The host's copy, or the merge, came whole and reads, and is not taken: this
+        # device holds that state or a later one, or it is of another project (relation
+        # says which); incoming_path is empty. The host was told so.
+        - ReceivedNotTaken
+        # The host's copy, or the merge, came and does not read as a project here
+        # (relation says why): removed, nothing handed over.
+        - ReceivedUnreadable
+      - name: peer_label
+        type: string
+      - name: peer_known
+        type: boolean
+      - name: peer_key
+        type: string
+      - name: incoming_path
+        type: string
+      - name: relation
+        type: enum
+        enum_name: JoinRelation
+        enum_values:
+        - None
+        - Identical
+        - OtherIsNewer
+        - MineIsNewer
+        - BothChanged
+        - NoCommonState
+        - DifferentProject
+        - OtherUnreadable
+        - OtherNeedsNewerVersion
+      - name: mine_fp
+        type: string
+      - name: other_fp
+        type: string
+  # The devices this program has exchanged with, most recently seen first, one list per
+  # field in the same order.
+  - name: list_paired_devices
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: false
+    dto_in:
+      name: ListPairedDevicesDto
+      fields:
+      - name: state_dir
+        type: string
+    dto_out:
+      name: PairedDevicesDto
+      fields:
+      - name: keys
+        type: string
+        is_list: true
+      - name: labels
+        type: string
+        is_list: true
+      # RFC 3339.
+      - name: first_paired_at
+        type: string
+        is_list: true
+      - name: last_seen_at
+        type: string
+        is_list: true
+  # Forget one device: the next exchange with it is a first one.
+  - name: forget_paired_device
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: false
+    dto_in:
+      name: ForgetPairedDeviceDto
+      fields:
+      - name: state_dir
+        type: string
+      - name: key
+        type: string
+    dto_out:
+      name: PairedDeviceForgottenDto
+      fields:
+      - name: outcome
+        type: enum
+        enum_name: ForgetPairedDeviceOutcome
+        enum_values:
+        - NotKnown
+        - Forgotten
 ui:
   rust_cli: false

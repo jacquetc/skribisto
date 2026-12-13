@@ -1,0 +1,2282 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Cyril Jacquet
+
+//! Whole exchanges between two ends on loopback, each on real projects: a host
+//! (`prepare`, `await_peer`, `serve`, `reply`, `close`) and a guest (`join`), each
+//! with its own private state and scratch folder.
+//!
+//! A `Desk` is one computer's project, opened in its own store. The sessions of
+//! this process are one list, so the tests here run one at a time.
+
+use common::database::db_context::DbContext;
+use common::entities::ContentRole;
+use common::event::EventHub;
+use common::long_operation::{
+    LongOperationManager, OperationError, OperationProgress, OperationStatus, is_past_no_return,
+};
+use copy_management::{
+    AnalyzeCopyMergeDto, ApplyCopyMergeDto, CopyMergeAnalysis, CopyMergeOutcome,
+    ReplaceWithCopyDto, ReplaceWithCopyOutcome, WriteSharedCopyDto,
+};
+use device_link::{AddressPolicy, ManualClock, SystemClock};
+use link_management::link_management_controller as links;
+use link_management::linking::{self, Setup};
+use link_management::*;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::Duration;
+use work_management::work_management_controller as works;
+use work_management::{LoadWorkDto, NewWorkDto, NewWorkTemplate, SaveWorkDto, disk_baseline};
+
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    let held = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
+    // A test that failed may have left its session open: nothing of it reaches the
+    // next one.
+    for id in linking::open_session_ids() {
+        let _ = linking::close(&CloseLinkDto { session_id: id });
+    }
+    held
+}
+
+fn s(path: &Path) -> String {
+    path.to_str().unwrap().to_string()
+}
+
+fn quiet() -> impl Fn(OperationProgress) + Send {
+    |_| {}
+}
+
+fn never() -> AtomicBool {
+    AtomicBool::new(false)
+}
+
+fn finished(mgr: &LongOperationManager, id: &str) -> Result<(), String> {
+    assert!(mgr.wait_for_operation(id, Some(Duration::from_secs(120))));
+    match mgr.get_operation_status(id) {
+        Some(OperationStatus::Completed) => Ok(()),
+        Some(OperationStatus::Failed(e)) => Err(e),
+        other => Err(format!("{other:?}")),
+    }
+}
+
+struct Desk {
+    db: DbContext,
+    hub: Arc<EventHub>,
+    path: PathBuf,
+}
+
+impl Desk {
+    fn with(path: &Path) -> Self {
+        Desk {
+            db: DbContext::new().unwrap(),
+            hub: Arc::new(EventHub::new()),
+            path: path.to_path_buf(),
+        }
+    }
+
+    fn create(path: &Path) -> Self {
+        let desk = Desk::with(path);
+        works::new_work(
+            &desk.db,
+            &desk.hub,
+            &NewWorkDto {
+                goal_unit: Default::default(),
+                file_name: s(path),
+                title: String::new(),
+                is_folder: false,
+                template_kind: NewWorkTemplate::Novel,
+                labels: [
+                    "Manuscript",
+                    "Notes",
+                    "Research",
+                    "Notebook",
+                    "",
+                    "",
+                    "Note",
+                    "Front matter",
+                    "Back matter",
+                    "Characters",
+                    "Places",
+                ]
+                .iter()
+                .map(|l| l.to_string())
+                .collect(),
+                language: vec!["en-US".to_string()],
+                author_name: String::new(),
+                chapter_scene_mode: false,
+                paratext_front: Vec::new(),
+                paratext_back: Vec::new(),
+                status_names: Vec::new(),
+                status_ladder: Default::default(),
+            },
+        )
+        .expect("new_work");
+        desk.save();
+        desk
+    }
+
+    fn open(path: &Path) -> Self {
+        let desk = Desk::with(path);
+        works::load_work(
+            &desk.db,
+            &desk.hub,
+            &LoadWorkDto {
+                media_root: String::new(),
+                file_name: s(path),
+            },
+        )
+        .expect("load_work");
+        desk
+    }
+
+    fn work_id(&self) -> u64 {
+        *self
+            .db
+            .get_store()
+            .works
+            .read()
+            .unwrap()
+            .keys()
+            .next()
+            .unwrap()
+    }
+
+    fn save(&self) {
+        let mut mgr = LongOperationManager::new();
+        let id = works::save_work(
+            &self.db,
+            &self.hub,
+            &mut mgr,
+            &SaveWorkDto {
+                media_root: String::new(),
+                work_id: self.work_id(),
+                file_name: String::new(),
+                replace: String::new(),
+                without_history: false,
+            },
+        )
+        .unwrap();
+        finished(&mgr, &id).expect("save");
+        let saved = works::get_save_work_result(&mgr, &id).unwrap().unwrap();
+        assert_eq!(saved.outcome, disk_baseline::OUTCOME_SAVED);
+    }
+
+    fn write_scene(&self, nth: usize, text: &str) {
+        let store = self.db.get_store();
+        let mut contents = store.contents.write().unwrap();
+        let mut scenes: Vec<_> = contents
+            .iter()
+            .filter(|(_, c)| c.role == ContentRole::SceneText)
+            .map(|(id, _)| *id)
+            .collect();
+        scenes.sort();
+        let id = scenes[nth];
+        let mut c = contents.get(&id).cloned().unwrap();
+        c.data = format!("{text}\n");
+        contents.insert(id, c);
+    }
+
+    /// A single-file copy of the open project at `to`, as an exchange offers it.
+    fn share(&self, to: &Path) -> PathBuf {
+        let mut mgr = LongOperationManager::new();
+        let id = copy_management::copy_management_controller::write_shared_copy(
+            &self.db,
+            &self.hub,
+            &mut mgr,
+            &WriteSharedCopyDto {
+                work_id: self.work_id(),
+                file_name: s(to),
+                replace: String::new(),
+                media_root: String::new(),
+                label: "exchange".into(),
+            },
+        )
+        .unwrap();
+        finished(&mgr, &id).expect("the copy");
+        to.to_path_buf()
+    }
+
+    fn scene_texts(&self) -> Vec<String> {
+        let store = self.db.get_store();
+        let contents = store.contents.read().unwrap();
+        let mut scenes: Vec<_> = contents
+            .iter()
+            .filter(|(_, c)| c.role == ContentRole::SceneText)
+            .map(|(id, c)| (*id, c.data.clone()))
+            .collect();
+        scenes.sort();
+        scenes.into_iter().map(|(_, d)| d).collect()
+    }
+}
+
+/// One computer: its folder, its private state, its scratch folder.
+struct End {
+    root: PathBuf,
+    state: PathBuf,
+    scratch: PathBuf,
+}
+
+impl End {
+    fn at(root: PathBuf) -> Self {
+        let state = root.join("state");
+        let scratch = root.join("scratch");
+        std::fs::create_dir_all(&scratch).unwrap();
+        End {
+            root,
+            state,
+            scratch,
+        }
+    }
+
+    fn project(&self) -> PathBuf {
+        self.root.join("Novel.skrib")
+    }
+
+    fn offer(&self, desk: &Desk) -> PathBuf {
+        let to = self
+            .scratch
+            .join(format!("offer-{}.skrib", uuid::Uuid::new_v4().simple()));
+        desk.share(&to)
+    }
+
+    fn received(&self) -> Vec<PathBuf> {
+        std::fs::read_dir(&self.scratch)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().contains("received"))
+            })
+            .collect()
+    }
+}
+
+/// A desk and a laptop, the laptop's project a copy of the desk's, opened there.
+fn two_computers() -> (tempfile::TempDir, End, Desk, End, Desk) {
+    let dir = tempfile::tempdir().unwrap();
+    let host = End::at(dir.path().join("desk"));
+    let guest = End::at(dir.path().join("laptop"));
+    let here = Desk::create(&host.project());
+    here.share(&guest.project());
+    let there = Desk::open(&guest.project());
+    (dir, host, here, guest, there)
+}
+
+fn on_loopback() -> Setup {
+    Setup {
+        policy: AddressPolicy::Loopback,
+        clock: Arc::new(SystemClock),
+    }
+}
+
+fn prepare(host: &End, setup: &Setup) -> PreparedLinkDto {
+    linking::prepare_with(
+        &PrepareLinkDto {
+            label: "the desk".into(),
+            state_dir: s(&host.state),
+        },
+        setup,
+    )
+    .expect("prepare")
+}
+
+fn join_dto(prepared: &PreparedLinkDto, guest: &End, mine: Option<&Path>) -> JoinLinkDto {
+    JoinLinkDto {
+        payload: prepared.payload.clone(),
+        address: String::new(),
+        code: String::new(),
+        mine_path: mine.map(s).unwrap_or_default(),
+        label: "the laptop".into(),
+        scratch_dir: s(&guest.scratch),
+        wait_secs: 60,
+        state_dir: s(&guest.state),
+    }
+}
+
+fn guest_joins(dto: JoinLinkDto, setup: Setup) -> JoinHandle<anyhow::Result<LinkJoinedDto>> {
+    std::thread::spawn(move || linking::join_with(&dto, &setup, &quiet(), &never()))
+}
+
+fn await_peer(prepared: &PreparedLinkDto) -> LinkPeerDto {
+    linking::await_peer(
+        &AwaitLinkPeerDto {
+            session_id: prepared.session_id.clone(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .expect("a guest")
+}
+
+fn serve(
+    prepared: &PreparedLinkDto,
+    peer: &LinkPeerDto,
+    host: &End,
+    offered: &Path,
+) -> anyhow::Result<LinkServedDto> {
+    linking::serve(
+        &ServeLinkDto {
+            session_id: prepared.session_id.clone(),
+            peer_key: peer.peer_key.clone(),
+            offered_path: s(offered),
+            scratch_dir: s(&host.scratch),
+        },
+        &quiet(),
+        &never(),
+    )
+}
+
+fn close(prepared: &PreparedLinkDto) -> CloseLinkOutcome {
+    linking::close(&CloseLinkDto {
+        session_id: prepared.session_id.clone(),
+    })
+    .unwrap()
+    .outcome
+}
+
+/// One whole exchange: the host serves `offered`, the guest offers `mine`.
+fn exchange(
+    host: &End,
+    offered: &Path,
+    guest: &End,
+    mine: Option<&Path>,
+) -> (LinkServedDto, LinkJoinedDto) {
+    let prepared = prepare(host, &on_loopback());
+    let joining = guest_joins(join_dto(&prepared, guest, mine), on_loopback());
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, host, offered).expect("serve");
+    let joined = joining.join().unwrap().expect("join");
+    assert_eq!(
+        close(&prepared),
+        CloseLinkOutcome::NotOpen,
+        "the exchange ended the session"
+    );
+    (served, joined)
+}
+
+fn replace(
+    target: &Path,
+    incoming: &str,
+    mine_fp: &str,
+    other_fp: &str,
+    aside: &Path,
+) -> ReplaceWithCopyOutcome {
+    copy_management::copies::replace(
+        &ReplaceWithCopyDto {
+            target_path: s(target),
+            incoming_path: incoming.to_string(),
+            mine_fp: mine_fp.to_string(),
+            other_fp: other_fp.to_string(),
+            aside_dir: s(aside),
+            replace: String::new(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .expect("replace")
+    .outcome
+}
+
+// ── the four relations ───────────────────────────────────────────────────────
+
+#[test]
+fn identical_copies_are_not_sent() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let (served, joined) = exchange(
+        &host,
+        &host.offer(&here),
+        &guest,
+        Some(&guest.offer(&there)),
+    );
+    assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+    assert_eq!(served.relation, LinkRelation::Identical);
+    assert_eq!(served.peer_label, "the laptop");
+    assert_eq!(joined.outcome, JoinLinkOutcome::Identical);
+    assert_eq!(joined.relation, JoinRelation::Identical);
+    assert_eq!(joined.peer_label, "the desk");
+    assert!(served.incoming_path.is_empty() && joined.incoming_path.is_empty());
+    assert!(host.received().is_empty() && guest.received().is_empty());
+}
+
+/// The laptop wrote since: its copy comes to the desk, which puts it in place.
+#[test]
+fn the_guests_newer_copy_comes_to_the_host() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let (served, joined) = exchange(
+        &host,
+        &host.offer(&here),
+        &guest,
+        Some(&guest.offer(&there)),
+    );
+    assert_eq!(served.outcome, ServeLinkOutcome::Received);
+    assert_eq!(served.relation, LinkRelation::OtherIsNewer);
+    assert_eq!(joined.outcome, JoinLinkOutcome::SentMine);
+    assert_eq!(joined.relation, JoinRelation::MineIsNewer);
+    assert!(joined.incoming_path.is_empty() && guest.received().is_empty());
+
+    let aside = dir.path().join("aside");
+    let outcome = replace(
+        &host.project(),
+        &served.incoming_path,
+        &served.mine_fp,
+        &served.other_fp,
+        &aside,
+    );
+    assert_eq!(outcome, ReplaceWithCopyOutcome::Replaced);
+    assert_eq!(
+        Desk::open(&host.project()).scene_texts()[0],
+        "Written on the laptop.\n"
+    );
+}
+
+/// The desk wrote since: its copy goes to the laptop, which puts it in place.
+#[test]
+fn the_hosts_newer_copy_goes_to_the_guest() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    let (served, joined) = exchange(
+        &host,
+        &host.offer(&here),
+        &guest,
+        Some(&guest.offer(&there)),
+    );
+    assert_eq!(served.outcome, ServeLinkOutcome::SentMine);
+    assert_eq!(served.relation, LinkRelation::MineIsNewer);
+    assert!(served.incoming_path.is_empty() && host.received().is_empty());
+    assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+    assert_eq!(joined.relation, JoinRelation::OtherIsNewer);
+
+    let aside = dir.path().join("aside");
+    let outcome = replace(
+        &guest.project(),
+        &joined.incoming_path,
+        &joined.mine_fp,
+        &joined.other_fp,
+        &aside,
+    );
+    assert_eq!(outcome, ReplaceWithCopyOutcome::Replaced);
+    assert_eq!(
+        Desk::open(&guest.project()).scene_texts()[0],
+        "Written at the desk.\n"
+    );
+}
+
+/// The result of a merge on `host`'s project: analyze, apply with each conflict's
+/// default, the project rewritten in place.
+fn merge_on_host(project: &Path, incoming: &str, aside: &Path) {
+    let plan = copy_management::merging::analyze(
+        &AnalyzeCopyMergeDto {
+            mine_path: s(project),
+            other_path: incoming.to_string(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap();
+    assert_eq!(plan.outcome, CopyMergeAnalysis::Ready);
+    let mut dto = ApplyCopyMergeDto {
+        mine_path: s(project),
+        other_path: incoming.to_string(),
+        plan_fingerprint: plan.plan_fingerprint.clone(),
+        aside_dir: s(aside),
+        ..Default::default()
+    };
+    for (key, default) in plan.conflict_keys.iter().zip(&plan.conflict_defaults) {
+        dto.choice_keys.push(key.clone());
+        dto.choices.push(if default.is_empty() {
+            "both".into()
+        } else {
+            default.clone()
+        });
+    }
+    let merged = copy_management::merging::apply(&dto, &quiet(), &never()).unwrap();
+    assert_eq!(merged.outcome, CopyMergeOutcome::Merged);
+}
+
+/// Both wrote: the laptop's copy comes, the desk merges, and the result goes back
+/// and is a plain "newer" on the laptop.
+#[test]
+fn both_changed_the_host_merges_and_replies_with_the_result() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.outcome, ServeLinkOutcome::Received);
+    assert_eq!(served.relation, LinkRelation::BothChanged);
+    assert!(Path::new(&served.incoming_path).is_file());
+
+    let aside = dir.path().join("aside");
+    merge_on_host(&host.project(), &served.incoming_path, &aside);
+    let result = host.offer(&Desk::open(&host.project()));
+    let replied = linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: s(&result),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap();
+    assert_eq!(replied.outcome, ReplyLinkOutcome::Sent);
+    let joined = joining.join().unwrap().unwrap();
+    assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+    assert_eq!(joined.relation, JoinRelation::OtherIsNewer);
+    let outcome = replace(
+        &guest.project(),
+        &joined.incoming_path,
+        &joined.mine_fp,
+        &joined.other_fp,
+        &aside,
+    );
+    assert_eq!(outcome, ReplaceWithCopyOutcome::Replaced);
+    let texts = Desk::open(&guest.project()).scene_texts();
+    assert_eq!(texts[0], "Written at the desk.\n");
+    assert_eq!(texts[1], "Written on the laptop.\n");
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
+}
+
+/// Both wrote, and the desk's writer keeps the two apart: nothing goes back.
+#[test]
+fn both_changed_and_no_result_is_said_as_such() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    let replied = linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: String::new(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap();
+    assert_eq!(replied.outcome, ReplyLinkOutcome::NothingSent);
+    let joined = joining.join().unwrap().unwrap();
+    assert_eq!(joined.outcome, JoinLinkOutcome::NoResult);
+    assert_eq!(joined.relation, JoinRelation::BothChanged);
+    assert!(guest.received().is_empty());
+}
+
+/// A device with no copy yet takes the host's as its first.
+#[test]
+fn a_guest_with_no_copy_takes_the_hosts() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, _there) = two_computers();
+    let (served, joined) = exchange(&host, &host.offer(&here), &guest, None);
+    assert_eq!(served.outcome, ServeLinkOutcome::SentMine);
+    assert_eq!(served.relation, LinkRelation::None);
+    assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+    assert_eq!(joined.relation, JoinRelation::None);
+    assert!(skrib_format::read_bundle(&joined.incoming_path).is_ok());
+}
+
+#[test]
+fn copies_of_two_projects_are_not_sent() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, _there) = two_computers();
+    let other = Desk::create(&dir.path().join("Other.skrib"));
+    let (served, joined) = exchange(
+        &host,
+        &host.offer(&here),
+        &guest,
+        Some(&guest.offer(&other)),
+    );
+    assert_eq!(served.outcome, ServeLinkOutcome::DifferentProject);
+    assert_eq!(joined.outcome, JoinLinkOutcome::DifferentProject);
+    assert!(host.received().is_empty() && guest.received().is_empty());
+}
+
+/// The typed code path, at the level of the use cases.
+#[test]
+fn a_guest_with_the_typed_code_exchanges() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let mut dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    dto.payload.clear();
+    dto.address = format!("{}:{}", prepared.addresses[0], prepared.port);
+    dto.code = prepared.typed_code.to_lowercase();
+    let joining = guest_joins(dto, on_loopback());
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.relation, LinkRelation::OtherIsNewer);
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::SentMine
+    );
+}
+
+// ── the writer's yes ─────────────────────────────────────────────────────────
+
+/// Nothing is sent under a key that is not the guest's; the guest still waits, and
+/// the right key goes ahead.
+#[test]
+fn nothing_is_sent_before_the_writer_says_yes_to_that_guest() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let offered = host.offer(&here);
+    // Before any guest.
+    let early = serve(
+        &prepared,
+        &LinkPeerDto {
+            peer_key: "00".repeat(32),
+            ..Default::default()
+        },
+        &host,
+        &offered,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        common::refusal_tags::opens(&early, WRONG_STEP_TAG),
+        "{early}"
+    );
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    assert!(!peer.peer_known);
+    for wrong in [String::new(), "00".repeat(32)] {
+        let forged = LinkPeerDto {
+            peer_key: wrong,
+            ..peer.clone()
+        };
+        let e = serve(&prepared, &forged, &host, &offered)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            common::refusal_tags::path_after(&e, NOT_CONFIRMED_TAG).as_deref(),
+            Some(prepared.session_id.as_str()),
+            "{e}"
+        );
+    }
+    let served = serve(&prepared, &peer, &host, &offered).unwrap();
+    assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::Identical
+    );
+}
+
+/// The writer says no: closing the session tells the waiting guest.
+#[test]
+fn the_host_saying_no_is_a_declined_exchange() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    await_peer(&prepared);
+    assert_eq!(close(&prepared), CloseLinkOutcome::Closed);
+    let joined = joining.join().unwrap().unwrap();
+    assert_eq!(joined.outcome, JoinLinkOutcome::Declined);
+    assert_eq!(joined.peer_label, "the desk");
+    assert!(guest.received().is_empty());
+}
+
+/// A device exchanged with is known the next time, under the label it gave; once
+/// forgotten it is not.
+#[test]
+fn a_known_device_is_recognised_and_a_forgotten_one_is_not() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let mine = guest.offer(&there);
+    let offered = host.offer(&here);
+    let round = || {
+        let prepared = prepare(&host, &on_loopback());
+        let joining = guest_joins(join_dto(&prepared, &guest, Some(&mine)), on_loopback());
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &offered).unwrap();
+        assert_eq!(served.peer_known, peer.peer_known);
+        (peer, joining.join().unwrap().unwrap())
+    };
+    let (first, joined) = round();
+    assert!(!first.peer_known && first.peer_known_as.is_empty());
+    assert!(!joined.peer_known);
+
+    let (second, joined) = round();
+    assert!(second.peer_known);
+    assert_eq!(second.peer_known_as, "the laptop");
+    assert_eq!(
+        second.peer_key, first.peer_key,
+        "the same device, the same key"
+    );
+    assert!(joined.peer_known);
+
+    let listed = linking::list_paired(&ListPairedDevicesDto {
+        state_dir: s(&host.state),
+    })
+    .unwrap();
+    assert_eq!(listed.keys, vec![first.peer_key.clone()]);
+    assert_eq!(listed.labels, vec!["the laptop".to_string()]);
+    let forgotten = linking::forget_paired(&ForgetPairedDeviceDto {
+        state_dir: s(&host.state),
+        key: first.peer_key.clone(),
+    })
+    .unwrap();
+    assert_eq!(forgotten.outcome, ForgetPairedDeviceOutcome::Forgotten);
+    let again = linking::forget_paired(&ForgetPairedDeviceDto {
+        state_dir: s(&host.state),
+        key: first.peer_key.clone(),
+    })
+    .unwrap();
+    assert_eq!(again.outcome, ForgetPairedDeviceOutcome::NotKnown);
+
+    let (third, joined) = round();
+    assert!(!third.peer_known);
+    assert!(joined.peer_known, "the laptop still knows the desk");
+}
+
+// ── what can go wrong ────────────────────────────────────────────────────────
+
+/// An archive that is no project's (a member that would land outside its folder)
+/// from a device that pretends to be a guest: read as any project from elsewhere,
+/// refused, removed, never handed over, and nothing of it lands outside.
+#[test]
+fn a_hostile_archive_from_the_peer_is_never_handed_over() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, there) = two_computers();
+    // The guest's real copy, with one member more, named to climb out.
+    let honest = guest.offer(&there);
+    let hostile = dir.path().join("hostile.skrib");
+    {
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&honest).unwrap()).unwrap();
+        let mut out = zip::ZipWriter::new(std::fs::File::create(&hostile).unwrap());
+        for i in 0..archive.len() {
+            let mut member = archive.by_index(i).unwrap();
+            let name = member.name().unwrap().to_string();
+            out.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::copy(&mut member, &mut out).unwrap();
+        }
+        out.start_file(
+            "../../escaped.txt",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        std::io::Write::write_all(&mut out, b"out of the folder").unwrap();
+        out.finish().unwrap();
+    }
+    let unique_id = skrib_format::peek_manifest(&s(&honest))
+        .unwrap()
+        .work
+        .unique_id;
+    let size = std::fs::metadata(&hostile).unwrap().len();
+
+    let prepared = prepare(&host, &on_loopback());
+    let payload = prepared.payload.clone();
+    let pretender = std::thread::spawn(move || {
+        let keys = device_link::state::DeviceKeys::generate().unwrap();
+        let target = device_link::JoinTarget::scanned(&payload).unwrap();
+        let mut ch = device_link::join(
+            &device_link::JoinConfig {
+                target: &target,
+                keys: &keys,
+                label: "a guest",
+                policy: AddressPolicy::Loopback,
+                clock: Arc::new(SystemClock),
+            },
+            &never(),
+        )
+        .unwrap();
+        let wait = device_link::Wait::Idle;
+        assert!(matches!(
+            ch.recv(&never(), wait, "yes").unwrap(),
+            device_link::Message::Decision(_)
+        ));
+        assert!(matches!(
+            ch.recv(&never(), wait, "offer").unwrap(),
+            device_link::Message::Offer(_)
+        ));
+        ch.send(
+            &device_link::Message::Offer(device_link::Offer {
+                copy: Some(device_link::CopyFacts {
+                    size,
+                    state_fp: "not the host's".into(),
+                    unique_id,
+                }),
+            }),
+            &never(),
+        )
+        .unwrap();
+        ch.send_file(&hostile, size, &never(), &|_, _| {}).unwrap();
+        ch.recv(&never(), wait, "verdict").unwrap()
+    });
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.outcome, ServeLinkOutcome::ReceivedUnreadable);
+    assert_eq!(served.relation, LinkRelation::OtherUnreadable);
+    assert!(served.incoming_path.is_empty());
+    assert!(host.received().is_empty(), "{:?}", host.received());
+    let verdict = pretender.join().unwrap();
+    assert_eq!(
+        verdict,
+        device_link::Message::Verdict(device_link::Verdict {
+            relation: device_link::WireRelation::OtherUnreadable,
+            next: device_link::Next::Done,
+        })
+    );
+    for place in [
+        dir.path().join("escaped.txt"),
+        host.root.join("escaped.txt"),
+        dir.path().parent().unwrap().join("escaped.txt"),
+    ] {
+        assert!(!place.exists(), "{}", place.display());
+    }
+}
+
+/// The guest goes away while the desk's writer reviews the merge: the desk still
+/// merges (the reply finds nobody), and the next exchange is a plain "newer".
+#[test]
+fn a_peer_gone_during_the_review_leaves_a_clean_newer_next_time() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let mine = guest.offer(&there);
+    let prepared = prepare(&host, &on_loopback());
+    let guest_clock = Arc::new(ManualClock::new());
+    let guest_setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: guest_clock.clone(),
+    };
+    let (waiting, joining) = guest_joins_watched_on(
+        join_dto(&prepared, &guest, Some(&mine)),
+        Arc::new(AtomicBool::new(false)),
+        guest_setup,
+        65.0,
+    );
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.relation, LinkRelation::BothChanged);
+    // The laptop waits for the merge (its receipt and the verdict read): only then
+    // does its clock pass the minute it waits.
+    raised(&waiting, "the laptop never waited for the merge");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !joining.is_finished() {
+        assert!(std::time::Instant::now() < until, "the laptop kept waiting");
+        guest_clock.advance(Duration::from_secs(61));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let gave_up = joining.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&gave_up.to_string(), TIMED_OUT_TAG),
+        "{gave_up}"
+    );
+    assert!(
+        is_past_no_return(&gave_up),
+        "the laptop's copy had gone: a failure, not a cancel"
+    );
+
+    let aside = dir.path().join("aside");
+    merge_on_host(&host.project(), &served.incoming_path, &aside);
+    let result = host.offer(&Desk::open(&host.project()));
+    let e = linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: s(&result),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(common::refusal_tags::opens(&e, PEER_GONE_TAG), "{e}");
+
+    // Next time: the desk's merged project is newer than the laptop's.
+    let (served, joined) = exchange(&host, &result, &guest, Some(&mine));
+    assert_eq!(served.outcome, ServeLinkOutcome::SentMine);
+    assert_eq!(served.relation, LinkRelation::MineIsNewer);
+    assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+    assert_eq!(joined.relation, JoinRelation::OtherIsNewer);
+
+    // The laptop wrote while it waited: its project is no longer the one compared,
+    // the swap is refused, and a new comparison is the way on.
+    there.write_scene(2, "Written while waiting.");
+    there.save();
+    let outcome = replace(
+        &guest.project(),
+        &joined.incoming_path,
+        &joined.mine_fp,
+        &joined.other_fp,
+        &aside,
+    );
+    assert_eq!(outcome, ReplaceWithCopyOutcome::MineChanged);
+    // The comparison run again on the project as it is now: both changed since.
+    let again = copy_management::copies::compare(
+        &copy_management::CompareCopiesDto {
+            mine_path: s(&guest.project()),
+            other_path: joined.incoming_path.clone(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap();
+    assert_eq!(again.relation, copy_management::CopyRelation::BothChanged);
+}
+
+/// A wrong code at the level of the use cases: said by its tag; the third closes
+/// the session, the fourth finds it closed, and the host's wait ends with the
+/// reason.
+#[test]
+fn wrong_codes_are_told_and_the_fourth_finds_the_session_closed() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, _there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let mut dto = join_dto(&prepared, &guest, None);
+    dto.payload.clear();
+    dto.address = format!("{}:{}", prepared.addresses[0], prepared.port);
+    dto.code = "0000-0000-0000-0000-0000".into();
+    for _ in 0..3 {
+        let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+            .unwrap_err()
+            .to_string();
+        assert!(common::refusal_tags::opens(&e, WRONG_CODE_TAG), "{e}");
+    }
+    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, SESSION_CLOSED_TAG), "{e}");
+    let waited = linking::await_peer(
+        &AwaitLinkPeerDto {
+            session_id: prepared.session_id.clone(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        common::refusal_tags::opens(&waited, TOO_MANY_ATTEMPTS_TAG),
+        "{waited}"
+    );
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
+}
+
+/// Ten minutes with no guest, on a clock the test moves: the wait ends, said as
+/// such, and the session holds nothing open.
+#[test]
+fn a_session_nobody_comes_to_ends_on_its_own() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, _guest, _there) = two_computers();
+    let clock = Arc::new(ManualClock::new());
+    let setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: clock.clone(),
+    };
+    let prepared = prepare(&host, &setup);
+    clock.advance(device_link::LISTEN_FOR);
+    let waited = linking::await_peer(
+        &AwaitLinkPeerDto {
+            session_id: prepared.session_id.clone(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        common::refusal_tags::opens(&waited, EXPIRED_TAG),
+        "{waited}"
+    );
+    let address = format!("{}:{}", prepared.addresses[0], prepared.port);
+    assert!(std::net::TcpStream::connect(address.as_str()).is_err());
+    // A new session may be opened: the one that ended is let go.
+    let next = prepare(&host, &on_loopback());
+    assert_eq!(close(&next), CloseLinkOutcome::Closed);
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
+}
+
+#[test]
+fn one_session_at_a_time_and_an_unknown_one_is_said_so() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, _guest, _there) = two_computers();
+    let first = prepare(&host, &on_loopback());
+    let e = linking::prepare_with(
+        &PrepareLinkDto {
+            label: String::new(),
+            state_dir: s(&host.state),
+        },
+        &on_loopback(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, BUSY_TAG).as_deref(),
+        Some(first.session_id.as_str())
+    );
+    assert_eq!(close(&first), CloseLinkOutcome::Closed);
+    assert_eq!(close(&first), CloseLinkOutcome::NotOpen);
+    let e = linking::await_peer(
+        &AwaitLinkPeerDto {
+            session_id: first.session_id.clone(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NO_SESSION_TAG).as_deref(),
+        Some(first.session_id.as_str())
+    );
+}
+
+#[test]
+fn what_a_caller_must_give_is_asked_for() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, _there) = two_computers();
+    let e = linking::prepare_with(&PrepareLinkDto::default(), &on_loopback())
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
+        Some("state_dir")
+    );
+    let prepared = prepare(&host, &on_loopback());
+    let mut dto = join_dto(&prepared, &guest, None);
+    dto.scratch_dir = s(&guest.root.join("no such folder"));
+    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
+        Some("scratch_dir")
+    );
+    let mut dto = join_dto(&prepared, &guest, None);
+    dto.code = "1234".into();
+    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, NOT_A_CODE_TAG), "{e}");
+    let mut dto = join_dto(&prepared, &guest, Some(&here.path));
+    dto.mine_path = s(&guest.root.join("nothing.skrib"));
+    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, COPY_UNREADABLE_TAG), "{e}");
+    // Nothing of these reached the host.
+    assert_eq!(close(&prepared), CloseLinkOutcome::Closed);
+}
+
+// ── through the controllers ──────────────────────────────────────────────────
+
+/// The use cases as a caller runs them: the program's guest refuses an address
+/// that is not on a private local network (loopback here) before sending anything;
+/// a cancelled wait is a cancellation and leaves the session open.
+#[test]
+fn through_the_controllers() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, _there) = two_computers();
+    let desk = Desk::with(&host.project());
+    let prepared = prepare(&host, &on_loopback());
+
+    let mut mgr = LongOperationManager::new();
+    let id = links::join_link(
+        &desk.db,
+        &desk.hub,
+        &mut mgr,
+        &join_dto(&prepared, &guest, None),
+    )
+    .unwrap();
+    let e = finished(&mgr, &id).unwrap_err();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NOT_PRIVATE_TAG).as_deref(),
+        Some("127.0.0.1"),
+        "{e}"
+    );
+
+    let id = links::await_link_peer(
+        &desk.db,
+        &desk.hub,
+        &mut mgr,
+        &AwaitLinkPeerDto {
+            session_id: prepared.session_id.clone(),
+        },
+    )
+    .unwrap();
+    // Whether the wait has begun or not, a cancel ends it as a cancellation.
+    assert!(mgr.cancel_operation(&id));
+    assert!(mgr.wait_for_operation(&id, Some(Duration::from_secs(10))));
+    assert_eq!(
+        mgr.get_operation_outcome(&id),
+        Err(OperationError::Cancelled)
+    );
+
+    let listed = links::list_paired_devices(
+        &desk.db,
+        &desk.hub,
+        &ListPairedDevicesDto {
+            state_dir: s(&host.state),
+        },
+    )
+    .unwrap();
+    assert!(listed.keys.is_empty());
+    let closed = links::close_link(
+        &desk.db,
+        &desk.hub,
+        &CloseLinkDto {
+            session_id: prepared.session_id.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(closed.outcome, CloseLinkOutcome::Closed);
+    // A synchronous refusal opens with its tag: no name in front of it.
+    let e = links::forget_paired_device(&desk.db, &desk.hub, &ForgetPairedDeviceDto::default())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, NO_PLACE_TAG), "{e}");
+}
+
+// ── the question cannot be skipped; cancels say what was done ────────────────
+
+/// A device that pretends to be a guest, driven by the test: it joins and waits.
+fn pretender(payload: &str) -> device_link::Channel {
+    let keys = device_link::state::DeviceKeys::generate().unwrap();
+    let target = device_link::JoinTarget::scanned(payload).unwrap();
+    device_link::join(
+        &device_link::JoinConfig {
+            target: &target,
+            keys: &keys,
+            label: "a guest",
+            policy: AddressPolicy::Loopback,
+            clock: Arc::new(SystemClock),
+        },
+        &never(),
+    )
+    .unwrap()
+}
+
+/// Refused serves send nothing at all: the guest's end of the wire stays silent,
+/// byte for byte, until the writer's yes.
+#[test]
+fn the_wire_stays_silent_before_the_yes() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, _guest, _there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let mut guest = pretender(&prepared.payload);
+    let peer = await_peer(&prepared);
+    let offered = host.offer(&here);
+    for wrong in [String::new(), "00".repeat(32)] {
+        let forged = LinkPeerDto {
+            peer_key: wrong,
+            ..peer.clone()
+        };
+        assert!(serve(&prepared, &forged, &host, &offered).is_err());
+    }
+    // Nothing waits on the guest's end of the wire; and below, the first message
+    // that ever comes to it is the yes: the refused serves sent nothing at all.
+    assert!(!guest.peer_left(), "not a byte came to the guest");
+    let serving = {
+        let prepared = prepared.clone();
+        let peer = peer.clone();
+        let scratch = s(&host.scratch);
+        let offered = offered.clone();
+        std::thread::spawn(move || {
+            linking::serve(
+                &ServeLinkDto {
+                    session_id: prepared.session_id.clone(),
+                    peer_key: peer.peer_key.clone(),
+                    offered_path: s(&offered),
+                    scratch_dir: scratch,
+                },
+                &quiet(),
+                &never(),
+            )
+        })
+    };
+    assert_eq!(
+        guest
+            .recv(&never(), device_link::Wait::Idle, "the yes")
+            .unwrap(),
+        device_link::Message::Decision(device_link::Decision::Accept)
+    );
+    drop(guest);
+    let _ = serving.join().unwrap();
+    close(&prepared);
+}
+
+/// The guest's key alone does not open the exchange: it must be the one
+/// await_link_peer gave in this session, even for a device already known.
+#[test]
+fn a_known_devices_key_does_not_skip_the_question() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let mine = guest.offer(&there);
+    let offered = host.offer(&here);
+    // A first exchange: the laptop is known from now on.
+    let (served, _) = exchange(&host, &offered, &guest, Some(&mine));
+    assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+    let key = linking::list_paired(&ListPairedDevicesDto {
+        state_dir: s(&host.state),
+    })
+    .unwrap()
+    .keys[0]
+        .clone();
+
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(join_dto(&prepared, &guest, Some(&mine)), on_loopback());
+    // Wait until the guest is in, without asking await_peer.
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let e = loop {
+        let known_key = LinkPeerDto {
+            peer_key: key.clone(),
+            ..Default::default()
+        };
+        let e = serve(&prepared, &known_key, &host, &offered)
+            .unwrap_err()
+            .to_string();
+        if !common::refusal_tags::opens(&e, WRONG_STEP_TAG) {
+            break e;
+        }
+        assert!(std::time::Instant::now() < until, "no guest came");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(common::refusal_tags::opens(&e, NOT_CONFIRMED_TAG), "{e}");
+    let peer = await_peer(&prepared);
+    assert!(peer.peer_known);
+    assert_eq!(peer.peer_key, key);
+    let served = serve(&prepared, &peer, &host, &offered).unwrap();
+    assert!(served.peer_known);
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::Identical
+    );
+}
+
+/// A cancel of the host's exchange stops it, and the session: the guest is told.
+#[test]
+fn a_cancelled_serve_is_a_cancellation_and_ends_the_session() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let e = linking::serve(
+        &ServeLinkDto {
+            session_id: prepared.session_id.clone(),
+            peer_key: peer.peer_key.clone(),
+            offered_path: s(&host.offer(&here)),
+            scratch_dir: s(&host.scratch),
+        },
+        &quiet(),
+        &AtomicBool::new(true),
+    )
+    .unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&e.to_string(), CANCELLED_TAG),
+        "{e}"
+    );
+    assert!(!is_past_no_return(&e));
+    assert!(host.received().is_empty());
+    // The cancel came before the yes left: the guest is told no.
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::Declined
+    );
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
+}
+
+/// A cancel of the reply sends nothing; the guest learns the host ended the exchange
+/// without deciding, never that the two were kept apart.
+#[test]
+fn a_cancelled_reply_sends_nothing() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    let e = linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: s(&host.offer(&here)),
+        },
+        &quiet(),
+        &AtomicBool::new(true),
+    )
+    .unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&e.to_string(), CANCELLED_TAG),
+        "{e}"
+    );
+    // A cancelled reply is no decision: the guest is not told "kept apart".
+    let ended = joining.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&ended.to_string(), ENDED_WITHOUT_RESULT_TAG),
+        "{ended}"
+    );
+    assert!(
+        is_past_no_return(&ended),
+        "the laptop's copy is at the desk"
+    );
+    assert!(guest.received().is_empty());
+}
+
+/// The guest cancelled before anything went: a plain cancellation. Cancelled once
+/// its copy had reached the host and the host had said so: its own tag, and a
+/// failure, not a cancellation.
+#[test]
+fn a_cancelled_join_says_whether_its_copy_had_gone() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let early = linking::join_with(
+        &join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        &on_loopback(),
+        &quiet(),
+        &AtomicBool::new(true),
+    )
+    .unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&early.to_string(), CANCELLED_TAG),
+        "{early}"
+    );
+    assert!(!is_past_no_return(&early));
+    close(&prepared);
+
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (waiting, joining) = guest_joins_watched(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        cancel.clone(),
+    );
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.relation, LinkRelation::BothChanged);
+    // The laptop's copy is at the desk, its receipt read, and the laptop waits:
+    // cancelled there, on that event.
+    raised(&waiting, "the laptop never waited");
+    cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    let late = joining.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&late.to_string(), CANCELLED_AFTER_SENT_TAG),
+        "{late}"
+    );
+    assert!(is_past_no_return(&late));
+    close(&prepared);
+}
+
+// ── the Grok round: what each side says, and when ────────────────────────────
+
+/// A guest's join on its own thread, with a flag raised once the guest waits for
+/// the host's verdict (its copy, if any, sent and its receipt read): the event a
+/// test cancels on, so the cancel lands in that wait and nowhere earlier.
+fn guest_joins_watched(
+    dto: JoinLinkDto,
+    cancel: Arc<AtomicBool>,
+) -> (Arc<AtomicBool>, JoinHandle<anyhow::Result<LinkJoinedDto>>) {
+    guest_joins_watched_on(dto, cancel, on_loopback(), 60.0)
+}
+
+/// [`guest_joins_watched`] on `setup`, the flag raised once the guest waits at
+/// `from` percent or later (60: for the verdict; 65: for the result of a merge).
+fn guest_joins_watched_on(
+    dto: JoinLinkDto,
+    cancel: Arc<AtomicBool>,
+    setup: Setup,
+    from: f32,
+) -> (Arc<AtomicBool>, JoinHandle<anyhow::Result<LinkJoinedDto>>) {
+    let waiting = Arc::new(AtomicBool::new(false));
+    let seen = waiting.clone();
+    let joining = std::thread::spawn(move || {
+        let progress = move |p: OperationProgress| {
+            if p.percentage >= from && p.message.as_deref() == Some(linking::PHASE_WAITING) {
+                seen.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        };
+        linking::join_with(&dto, &setup, &progress, &cancel)
+    });
+    (waiting, joining)
+}
+
+/// Wait, for at most ten seconds, until `flag` is raised.
+fn raised(flag: &AtomicBool, what: &str) {
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !flag.load(std::sync::atomic::Ordering::SeqCst) {
+        assert!(std::time::Instant::now() < until, "{what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Clears the test hooks of `linking` when it goes.
+struct Hooks;
+
+impl Drop for Hooks {
+    fn drop(&mut self) {
+        linking::set_before_verdict(None);
+        linking::set_judge_override(None);
+        linking::set_while_remembering(None);
+    }
+}
+
+/// The guest cancels after its copy reached the host and the host said so, while
+/// the host is still comparing: the host keeps the copy and says the guest left; the
+/// guest's "cancelled after sent" is then true.
+#[test]
+fn a_guest_cancel_while_the_host_compares_leaves_the_copy_with_the_host() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (waiting, joining) = guest_joins_watched(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        cancel.clone(),
+    );
+    let joining = Arc::new(Mutex::new(Some(joining)));
+    let ended: Arc<Mutex<Option<anyhow::Result<LinkJoinedDto>>>> = Arc::new(Mutex::new(None));
+    {
+        let cancel = cancel.clone();
+        let joining = joining.clone();
+        let ended = ended.clone();
+        linking::set_before_verdict(Some(Box::new(move |peer_left| {
+            // Inside the host's exchange, the guest's copy here and compared, and the
+            // guest past its receipt, waiting for the verdict: cancelled there.
+            raised(&waiting, "the guest never waited for the verdict");
+            cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(j) = joining.lock().unwrap().take() {
+                *ended.lock().unwrap() = Some(j.join().unwrap());
+            }
+            // The guest's goodbye has reached the host's end of the wire: an event,
+            // waited for with a generous deadline.
+            let until = std::time::Instant::now() + Duration::from_secs(10);
+            while !peer_left() {
+                assert!(
+                    std::time::Instant::now() < until,
+                    "the guest's goodbye never came"
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        })));
+    }
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.outcome, ServeLinkOutcome::ReceivedPeerLeft);
+    assert_eq!(served.relation, LinkRelation::OtherIsNewer);
+    assert!(skrib_format::read_bundle(&served.incoming_path).is_ok());
+    let late = ended.lock().unwrap().take().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&late.to_string(), CANCELLED_AFTER_SENT_TAG),
+        "{late}"
+    );
+    assert!(is_past_no_return(&late));
+    close(&prepared);
+}
+
+/// Closing the session while the guest waits for the merge is no decision either.
+#[test]
+fn closing_during_the_review_is_no_decision() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(close(&prepared), CloseLinkOutcome::Closed);
+    let ended = joining.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&ended.to_string(), ENDED_WITHOUT_RESULT_TAG),
+        "{ended}"
+    );
+    assert!(is_past_no_return(&ended));
+}
+
+/// Closing the session while the host's exchange runs (here, as its verdict is
+/// about to leave): the host's serve says the session closed and keeps nothing; the
+/// guest, whose copy had gone, fails rather than says it was cancelled.
+#[test]
+fn closing_during_the_exchange_ends_both_sides() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let id = prepared.session_id.clone();
+    linking::set_before_verdict(Some(Box::new(move |_| {
+        let _ = linking::close(&CloseLinkDto {
+            session_id: id.clone(),
+        });
+    })));
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let e = serve(&prepared, &peer, &host, &host.offer(&here))
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, SESSION_CLOSED_TAG), "{e}");
+    assert!(host.received().is_empty());
+    let ended = joining.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&ended.to_string(), SESSION_CLOSED_TAG),
+        "{ended}"
+    );
+    assert!(is_past_no_return(&ended));
+}
+
+/// A reply asked twice: the first ends the session, the second says so.
+#[test]
+fn a_second_reply_finds_the_session_closed() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    let reply = |result: &str| {
+        linking::reply(
+            &ReplyLinkDto {
+                session_id: prepared.session_id.clone(),
+                result_path: result.to_string(),
+            },
+            &quiet(),
+            &never(),
+        )
+    };
+    assert_eq!(reply("").unwrap().outcome, ReplyLinkOutcome::NothingSent);
+    let e = reply("").unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, SESSION_CLOSED_TAG), "{e}");
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::NoResult
+    );
+}
+
+/// A device forgotten between await_link_peer and serve_link stays forgotten: the
+/// exchange does not record it again.
+#[test]
+fn a_device_forgotten_during_its_exchange_stays_forgotten() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let forgotten = linking::forget_paired(&ForgetPairedDeviceDto {
+        state_dir: s(&host.state),
+        key: peer.peer_key.clone(),
+    })
+    .unwrap();
+    assert_eq!(forgotten.outcome, ForgetPairedDeviceOutcome::NotKnown);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    joining.join().unwrap().unwrap();
+    let listed = linking::list_paired(&ListPairedDevicesDto {
+        state_dir: s(&host.state),
+    })
+    .unwrap();
+    assert!(listed.keys.is_empty(), "{:?}", listed.keys);
+}
+
+/// A serve that never got its yes to the guest records nothing: the two sides do
+/// not end up disagreeing about whether they know each other.
+#[test]
+fn a_serve_cancelled_before_the_yes_records_nobody() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let e = linking::serve(
+        &ServeLinkDto {
+            session_id: prepared.session_id.clone(),
+            peer_key: peer.peer_key.clone(),
+            offered_path: s(&host.offer(&here)),
+            scratch_dir: s(&host.scratch),
+        },
+        &quiet(),
+        &AtomicBool::new(true),
+    )
+    .unwrap_err();
+    assert!(common::refusal_tags::opens(&e.to_string(), CANCELLED_TAG));
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::Declined
+    );
+    for state in [&host.state, &guest.state] {
+        let listed = linking::list_paired(&ListPairedDevicesDto {
+            state_dir: s(state),
+        })
+        .unwrap();
+        assert!(listed.keys.is_empty(), "{:?}", listed.keys);
+    }
+}
+
+/// The copy sent is the copy compared, whatever the writer saves meanwhile: an
+/// edit of the offered file during the exchange, same size, changes nothing of it.
+#[test]
+fn an_edit_during_the_exchange_does_not_change_what_is_sent() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    let offered = host.offer(&here);
+    {
+        let offered = offered.clone();
+        linking::set_before_verdict(Some(Box::new(move |_| {
+            let len = std::fs::metadata(&offered).unwrap().len() as usize;
+            std::fs::write(&offered, vec![b'x'; len]).unwrap();
+        })));
+    }
+    let (served, joined) = exchange(&host, &offered, &guest, Some(&guest.offer(&there)));
+    assert_eq!(served.outcome, ServeLinkOutcome::SentMine);
+    assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+    assert_eq!(joined.relation, JoinRelation::OtherIsNewer);
+    assert!(skrib_format::read_bundle(&joined.incoming_path).is_ok());
+}
+
+/// A copy the receiver cannot read (it needs a newer version), each way: the sender
+/// is told so in the receipt and never says the other side took it.
+#[test]
+fn a_copy_the_receiver_cannot_read_is_said_so_both_ways() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    // Host to guest: a guest with no copy yet.
+    let (_dir, host, here, guest, there) = two_computers();
+    linking::set_judge_override(Some(device_link::ReceiptSays::NeedsNewerVersion));
+    let (served, joined) = exchange(&host, &host.offer(&here), &guest, None);
+    assert_eq!(served.outcome, ServeLinkOutcome::SentUnreadable);
+    assert_eq!(joined.outcome, JoinLinkOutcome::ReceivedUnreadable);
+    assert_eq!(joined.relation, JoinRelation::OtherNeedsNewerVersion);
+    assert!(joined.incoming_path.is_empty() && guest.received().is_empty());
+
+    // Guest to host: the host could not read the guest's copy.
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let (served, joined) = exchange(
+        &host,
+        &host.offer(&here),
+        &guest,
+        Some(&guest.offer(&there)),
+    );
+    assert_eq!(served.outcome, ServeLinkOutcome::ReceivedUnreadable);
+    assert_eq!(served.relation, LinkRelation::OtherNeedsNewerVersion);
+    assert_eq!(joined.outcome, JoinLinkOutcome::PeerCouldNotRead);
+    assert_eq!(joined.relation, JoinRelation::OtherNeedsNewerVersion);
+
+    // A merge result the guest cannot read.
+    here.write_scene(1, "Written at the desk.");
+    here.save();
+    linking::set_judge_override(None);
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    linking::set_judge_override(Some(device_link::ReceiptSays::Unreadable));
+    let replied = linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: s(&host.offer(&here)),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap();
+    assert_eq!(replied.outcome, ReplyLinkOutcome::SentUnreadable);
+    let joined = joining.join().unwrap().unwrap();
+    assert_eq!(joined.outcome, JoinLinkOutcome::ReceivedUnreadable);
+}
+
+/// Two files of one project with no state on record in common: like both changed,
+/// the host's writer decides, and the session waits for the reply.
+#[test]
+fn copies_with_no_common_state_wait_for_the_writer() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, _there) = two_computers();
+    let other = dir.path().join("found on a stick.skrib");
+    let mut bundle = skrib_format::read_bundle(&s(&here.path)).unwrap();
+    bundle.manifest.work.title = "Changed somewhere".into();
+    bundle.lineage = Default::default();
+    skrib_format::write_bundle(&s(&other), skrib_format::SkribShape::ZipFile, &bundle).unwrap();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(join_dto(&prepared, &guest, Some(&other)), on_loopback());
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    assert_eq!(served.outcome, ServeLinkOutcome::Received);
+    assert_eq!(served.relation, LinkRelation::NoCommonState);
+    let replied = linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: String::new(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap();
+    assert_eq!(replied.outcome, ReplyLinkOutcome::NothingSent);
+    let joined = joining.join().unwrap().unwrap();
+    assert_eq!(joined.outcome, JoinLinkOutcome::NoResult);
+    assert_eq!(joined.relation, JoinRelation::NoCommonState);
+}
+
+/// serve_link on a session that ended before a guest was named says why it ended.
+#[test]
+fn serving_an_ended_session_says_why_it_ended() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, _guest, _there) = two_computers();
+    let clock = Arc::new(ManualClock::new());
+    let prepared = prepare(
+        &host,
+        &Setup {
+            policy: AddressPolicy::Loopback,
+            clock: clock.clone(),
+        },
+    );
+    clock.advance(device_link::LISTEN_FOR);
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let e = loop {
+        let e = serve(
+            &prepared,
+            &LinkPeerDto {
+                peer_key: "00".repeat(32),
+                ..Default::default()
+            },
+            &host,
+            &host.offer(&here),
+        )
+        .unwrap_err()
+        .to_string();
+        if !common::refusal_tags::opens(&e, WRONG_STEP_TAG) {
+            break e;
+        }
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(common::refusal_tags::opens(&e, EXPIRED_TAG), "{e}");
+    close(&prepared);
+}
+
+// ── Grok round 3: every relation, every pair ─────────────────────────────────
+
+/// How the two copies of a scenario stand, as the host will find them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Scenario {
+    Identical,
+    DifferentProject,
+    GuestHasNone,
+    GuestNewer,
+    HostNewer,
+    BothChanged,
+    NoCommonState,
+    GuestUnreadable,
+    GuestNeedsNewer,
+}
+
+const SCENARIOS: [Scenario; 9] = [
+    Scenario::Identical,
+    Scenario::DifferentProject,
+    Scenario::GuestHasNone,
+    Scenario::GuestNewer,
+    Scenario::HostNewer,
+    Scenario::BothChanged,
+    Scenario::NoCommonState,
+    Scenario::GuestUnreadable,
+    Scenario::GuestNeedsNewer,
+];
+
+/// The host's copy and the guest's (none for a guest with no copy yet), set up for
+/// `scenario`, and the relation the host is to find.
+fn set_up(
+    scenario: Scenario,
+    dir: &Path,
+    host: &End,
+    here: &Desk,
+    guest: &End,
+    there: &Desk,
+) -> (PathBuf, Option<PathBuf>, LinkRelation) {
+    match scenario {
+        Scenario::Identical => (
+            host.offer(here),
+            Some(guest.offer(there)),
+            LinkRelation::Identical,
+        ),
+        Scenario::DifferentProject => {
+            let other = Desk::create(&dir.join("Other.skrib"));
+            (
+                host.offer(here),
+                Some(guest.offer(&other)),
+                LinkRelation::DifferentProject,
+            )
+        }
+        Scenario::GuestHasNone => (host.offer(here), None, LinkRelation::None),
+        Scenario::GuestNewer | Scenario::GuestUnreadable | Scenario::GuestNeedsNewer => {
+            there.write_scene(0, "Written on the laptop.");
+            there.save();
+            let relation = match scenario {
+                Scenario::GuestUnreadable => LinkRelation::OtherUnreadable,
+                Scenario::GuestNeedsNewer => LinkRelation::OtherNeedsNewerVersion,
+                _ => LinkRelation::OtherIsNewer,
+            };
+            (host.offer(here), Some(guest.offer(there)), relation)
+        }
+        Scenario::HostNewer => {
+            here.write_scene(0, "Written at the desk.");
+            here.save();
+            (
+                host.offer(here),
+                Some(guest.offer(there)),
+                LinkRelation::MineIsNewer,
+            )
+        }
+        Scenario::BothChanged => {
+            here.write_scene(0, "Written at the desk.");
+            here.save();
+            there.write_scene(1, "Written on the laptop.");
+            there.save();
+            (
+                host.offer(here),
+                Some(guest.offer(there)),
+                LinkRelation::BothChanged,
+            )
+        }
+        Scenario::NoCommonState => {
+            let other = dir.join("found on a stick.skrib");
+            let mut bundle = skrib_format::read_bundle(&s(&here.path)).unwrap();
+            bundle.manifest.work.title = "Changed somewhere".into();
+            bundle.lineage = Default::default();
+            skrib_format::write_bundle(&s(&other), skrib_format::SkribShape::ZipFile, &bundle)
+                .unwrap();
+            here.write_scene(0, "Written at the desk.");
+            here.save();
+            (host.offer(here), Some(other), LinkRelation::NoCommonState)
+        }
+    }
+}
+
+/// What the receiving host is made to find unreadable in `scenario`.
+fn override_for(scenario: Scenario) -> Option<device_link::ReceiptSays> {
+    match scenario {
+        Scenario::GuestUnreadable => Some(device_link::ReceiptSays::Unreadable),
+        Scenario::GuestNeedsNewer => Some(device_link::ReceiptSays::NeedsNewerVersion),
+        _ => None,
+    }
+}
+
+/// G2: the guest goes away after the host compared and before its verdict reaches
+/// it, for every relation. The host ends truthfully every time: it keeps a copy it
+/// took (`ReceivedPeerLeft`), or keeps nothing and says the guest left
+/// (`PeerLeft`); the guest says it was cancelled after its copy reached the host
+/// only when the host's receipt said it took it.
+#[test]
+fn a_guest_gone_before_the_verdict_ends_truthfully_whatever_the_relation() {
+    let _one = one_at_a_time();
+    for scenario in SCENARIOS {
+        let _hooks = Hooks;
+        let (dir, host, here, guest, there) = two_computers();
+        let (offered, mine, relation) = set_up(scenario, dir.path(), &host, &here, &guest, &there);
+        linking::set_judge_override(override_for(scenario));
+        let prepared = prepare(&host, &on_loopback());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (waiting, joining) =
+            guest_joins_watched(join_dto(&prepared, &guest, mine.as_deref()), cancel.clone());
+        let joining = Arc::new(Mutex::new(Some(joining)));
+        let ended: Arc<Mutex<Option<anyhow::Result<LinkJoinedDto>>>> = Arc::new(Mutex::new(None));
+        {
+            let (cancel, joining, ended) = (cancel.clone(), joining.clone(), ended.clone());
+            linking::set_before_verdict(Some(Box::new(move |peer_left| {
+                // The guest waits for the verdict, its receipt read: the cancel
+                // lands there.
+                raised(&waiting, "the guest never waited for the verdict");
+                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                if let Some(j) = joining.lock().unwrap().take() {
+                    *ended.lock().unwrap() = Some(j.join().unwrap());
+                }
+                let until = std::time::Instant::now() + Duration::from_secs(10);
+                while !peer_left() {
+                    assert!(std::time::Instant::now() < until, "no goodbye came");
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            })));
+        }
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &offered)
+            .unwrap_or_else(|e| panic!("{scenario:?}: serve failed: {e:#}"));
+        assert_eq!(served.relation, relation, "{scenario:?}");
+        let keeps = matches!(
+            relation,
+            LinkRelation::OtherIsNewer | LinkRelation::BothChanged | LinkRelation::NoCommonState
+        );
+        if keeps {
+            assert_eq!(
+                served.outcome,
+                ServeLinkOutcome::ReceivedPeerLeft,
+                "{scenario:?}"
+            );
+            assert!(
+                skrib_format::read_bundle(&served.incoming_path).is_ok(),
+                "{scenario:?}"
+            );
+        } else {
+            assert_eq!(served.outcome, ServeLinkOutcome::PeerLeft, "{scenario:?}");
+            assert!(
+                served.incoming_path.is_empty() && host.received().is_empty(),
+                "{scenario:?}"
+            );
+        }
+        let late = ended
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap()
+            .unwrap_err()
+            .to_string();
+        let tag = if keeps {
+            CANCELLED_AFTER_SENT_TAG
+        } else {
+            CANCELLED_TAG
+        };
+        assert!(
+            common::refusal_tags::opens(&late, tag),
+            "{scenario:?}: {late}"
+        );
+        close(&prepared);
+    }
+}
+
+/// G3: for every relation, and every way a reply can go, what the host says and
+/// what the guest says agree, and each can be acted on.
+#[test]
+fn what_each_side_says_always_agrees() {
+    let _one = one_at_a_time();
+    // The pairs that agree. Anything else is a contradiction.
+    let agree = |served: &LinkServedDto,
+                 replied: Option<&LinkRepliedDto>,
+                 joined: &LinkJoinedDto| {
+        use JoinLinkOutcome as J;
+        use ReplyLinkOutcome as R;
+        use ServeLinkOutcome as S;
+        let path_ok = match joined.outcome {
+            J::Received => !joined.incoming_path.is_empty(),
+            _ => joined.incoming_path.is_empty(),
+        };
+        let pair = match (
+            &served.outcome,
+            replied.map(|r| &r.outcome),
+            &joined.outcome,
+        ) {
+            (S::Identical, None, J::Identical) => true,
+            (S::DifferentProject, None, J::DifferentProject) => true,
+            (S::SentMine, None, J::Received) => true,
+            (S::SentUnreadable, None, J::ReceivedUnreadable) => true,
+            (S::SentNotTaken, None, J::ReceivedNotTaken) => true,
+            (S::Received, None, J::SentMine) => !served.incoming_path.is_empty(),
+            (S::ReceivedUnreadable, None, J::PeerCouldNotRead) => served.incoming_path.is_empty(),
+            (S::Received, Some(R::Sent), J::Received) => true,
+            (S::Received, Some(R::SentNotTaken), J::ReceivedNotTaken) => true,
+            (S::Received, Some(R::SentUnreadable), J::ReceivedUnreadable) => true,
+            (S::Received, Some(R::NothingSent), J::NoResult) => true,
+            _ => false,
+        };
+        pair && path_ok
+    };
+    let mut seen = Vec::new();
+    for scenario in SCENARIOS {
+        // A merge waits for a reply: each kind of reply is one more case.
+        let replies: &[Option<&str>] = match scenario {
+            Scenario::BothChanged | Scenario::NoCommonState => {
+                &[Some("merged"), Some("theirs"), Some("unreadable"), None]
+            }
+            _ => &[None],
+        };
+        for reply in replies {
+            let _hooks = Hooks;
+            let (dir, host, here, guest, there) = two_computers();
+            let (offered, mine, _) = set_up(scenario, dir.path(), &host, &here, &guest, &there);
+            linking::set_judge_override(override_for(scenario));
+            let prepared = prepare(&host, &on_loopback());
+            let joining = guest_joins(join_dto(&prepared, &guest, mine.as_deref()), on_loopback());
+            let peer = await_peer(&prepared);
+            let served = serve(&prepared, &peer, &host, &offered).unwrap();
+            let replied = if served.outcome == ServeLinkOutcome::Received
+                && matches!(scenario, Scenario::BothChanged | Scenario::NoCommonState)
+            {
+                let result = match reply {
+                    Some("merged") => {
+                        merge_on_host(
+                            &host.project(),
+                            &served.incoming_path,
+                            &dir.path().join("aside"),
+                        );
+                        s(&host.offer(&Desk::open(&host.project())))
+                    }
+                    // The guest's own state: nothing new for it.
+                    Some("theirs") => served.incoming_path.clone(),
+                    Some(_) => {
+                        linking::set_judge_override(Some(device_link::ReceiptSays::Unreadable));
+                        s(&offered)
+                    }
+                    None => String::new(),
+                };
+                Some(
+                    linking::reply(
+                        &ReplyLinkDto {
+                            session_id: prepared.session_id.clone(),
+                            result_path: result,
+                        },
+                        &quiet(),
+                        &never(),
+                    )
+                    .unwrap(),
+                )
+            } else {
+                None
+            };
+            let joined = joining.join().unwrap().unwrap();
+            assert!(
+                agree(&served, replied.as_ref(), &joined),
+                "{scenario:?} {reply:?}: host {:?} / reply {:?} / guest {:?} (path '{}')",
+                served.outcome,
+                replied.as_ref().map(|r| &r.outcome),
+                joined.outcome,
+                joined.incoming_path
+            );
+            seen.push((
+                format!("{:?}", served.outcome),
+                replied.map(|r| format!("{:?}", r.outcome)),
+                format!("{:?}", joined.outcome),
+            ));
+            close(&prepared);
+        }
+    }
+    // Every agreeing pair was met at least once but the host-to-guest unreadable
+    // and not-taken ones, which the next test makes.
+    assert!(seen.len() >= 12, "{seen:?}");
+}
+
+/// G3, the host's copy the guest does not take, and the one it cannot read.
+#[test]
+fn a_copy_the_guest_does_not_take_is_said_so_on_both_sides() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, _there) = two_computers();
+    linking::set_judge_override(Some(device_link::ReceiptSays::NothingNew));
+    let (served, joined) = exchange(&host, &host.offer(&here), &guest, None);
+    assert_eq!(served.outcome, ServeLinkOutcome::SentNotTaken);
+    assert_eq!(joined.outcome, JoinLinkOutcome::ReceivedNotTaken);
+    assert!(joined.incoming_path.is_empty() && guest.received().is_empty());
+}
+
+/// G3: a result of another project than the guest's is refused before a byte
+/// leaves; the guest still waits, and a right reply then goes.
+#[test]
+fn a_result_of_another_project_is_refused_before_it_leaves() {
+    let _one = one_at_a_time();
+    let (dir, host, here, guest, there) = two_computers();
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    let other = host.offer(&Desk::create(&dir.path().join("Other.skrib")));
+    let reply = |result: String| {
+        linking::reply(
+            &ReplyLinkDto {
+                session_id: prepared.session_id.clone(),
+                result_path: result,
+            },
+            &quiet(),
+            &never(),
+        )
+    };
+    let e = reply(s(&other)).unwrap_err().to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, OTHER_PROJECT_TAG).as_deref(),
+        Some(s(&other).as_str()),
+        "{e}"
+    );
+    assert_eq!(
+        reply(String::new()).unwrap().outcome,
+        ReplyLinkOutcome::NothingSent
+    );
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::NoResult
+    );
+}
+
+/// G4: a forget that comes while the exchange is recording the device waits for the
+/// record, then removes it: a forget that said `Forgotten` is never undone.
+#[test]
+fn a_forget_racing_the_record_is_never_undone() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let forgetting: Arc<Mutex<Option<std::thread::JoinHandle<ForgetPairedDeviceOutcome>>>> =
+        Arc::new(Mutex::new(None));
+    {
+        let forgetting = forgetting.clone();
+        let state = s(&host.state);
+        let key = peer.peer_key.clone();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        linking::set_while_remembering(Some(Box::new(move |_| {
+            // The guest records the host first (on the yes), the host the guest after
+            // (on the guest's offer): the second record is the host's.
+            if calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) != 1 {
+                return;
+            }
+            // Between the look at the flag and the write: a forget now must wait for
+            // the write, not slip in before it.
+            let state = state.clone();
+            let key = key.clone();
+            let forget = std::thread::spawn(move || {
+                linking::forget_paired(&ForgetPairedDeviceDto {
+                    state_dir: state,
+                    key,
+                })
+                .unwrap()
+                .outcome
+            });
+            // It cannot end while the record is being written: given a full second, it
+            // still has not.
+            let until = std::time::Instant::now() + Duration::from_secs(1);
+            while std::time::Instant::now() < until {
+                assert!(
+                    !forget.is_finished(),
+                    "the forget slipped in before the record"
+                );
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            *forgetting.lock().unwrap() = Some(forget);
+        })));
+    }
+    serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
+    linking::set_while_remembering(None);
+    joining.join().unwrap().unwrap();
+    let forgot = forgetting.lock().unwrap().take().unwrap().join().unwrap();
+    assert_eq!(forgot, ForgetPairedDeviceOutcome::Forgotten);
+    let listed = linking::list_paired(&ListPairedDevicesDto {
+        state_dir: s(&host.state),
+    })
+    .unwrap();
+    assert!(listed.keys.is_empty(), "{:?}", listed.keys);
+}
+
+/// G5: a scratch folder nobody may write in is said of that folder, never of the
+/// (valid) copy offered.
+#[cfg(unix)]
+#[test]
+fn a_scratch_folder_that_cannot_be_written_is_said_of_the_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let offered = host.offer(&here);
+    std::fs::set_permissions(&host.scratch, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let prepared = prepare(&host, &on_loopback());
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let e = serve(&prepared, &peer, &host, &offered).unwrap_err();
+    std::fs::set_permissions(&host.scratch, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let text = format!("{e:#}");
+    assert!(
+        common::refusal_tags::opens(&e.to_string(), LOCAL_ERROR_TAG),
+        "{text}"
+    );
+    assert!(text.contains(&s(&host.scratch)), "{text}");
+    assert!(!common::refusal_tags::opens(
+        &e.to_string(),
+        COPY_UNREADABLE_TAG
+    ));
+    // Nothing was taken: the guest still waits; closing tells it no.
+    close(&prepared);
+    assert_eq!(
+        joining.join().unwrap().unwrap().outcome,
+        JoinLinkOutcome::Declined
+    );
+}

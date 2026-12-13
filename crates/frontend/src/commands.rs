@@ -78,6 +78,7 @@ pub mod copy_management_commands;
 pub mod export_management_commands;
 pub mod handling_app_lifecycle_commands;
 pub mod import_management_commands;
+pub mod link_management_commands;
 pub mod long_operation_commands;
 pub mod mention_management_commands;
 pub mod note_template_management_commands;
