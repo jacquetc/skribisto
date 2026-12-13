@@ -4805,6 +4805,7 @@ copies-folder-not-here = Nenio estis farita: la projekto { $path } ankoraŭ ne e
 copies-project-unreadable = Nenio estis farita: la projekto { $path } ne legeblas.
 copies-set-aside-failed = Nenio estis farita: la dosiero de ĉi tiu projekto ne povis unue esti konservita en { $path }.
 copies-not-written = Nenio ŝanĝiĝis: la nova versio de la projekto ne povis esti skribita ĉe { $path }.
+copies-scratch-failed = Nenio estis farita: nenio povis esti skribita en la labordosierujo de ĉi tiu komputilo { $path }.
 copies-cancelled-after-recovery = Nuligita. Antaŭ ol ĝi haltis, pli frua interrompita anstataŭigo de { $path } estis finita aŭ malfarita, kaj tiel restas: malfermu la projekton por vidi, kiun version ĝi nun enhavas.
 copies-cancelled-after-recovery-kept-at = Nuligita. Antaŭ ol ĝi haltis, pli frua interrompita anstataŭigo de ĉi tiu projekto estis finita aŭ malfarita, kaj tiel restas. La enportita kopio ne plu estas kie ĝi estis; ĝi estas konservata ĉe { $path }.
 copies-share-not-written = Neniu kopio estis skribita ĉe { $path }.

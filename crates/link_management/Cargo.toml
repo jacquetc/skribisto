@@ -50,6 +50,9 @@ skribisto-link-management = { path = ".", features = ["test-support"] }
 tempfile = "3"
 # The exchanges are run between real projects, opened, saved and copied.
 work_management = { workspace = true }
+# A comparison whose scratch folder fails while it unpacks a copy: a test makes
+# the folder fail.
+skrib_format = { workspace = true, features = ["test-scratch-faults"] }
 # A hostile archive, offered by a device that pretends to be a guest.
 zip = { version = "9.1.2", default-features = false, features = ["deflate"] }
 

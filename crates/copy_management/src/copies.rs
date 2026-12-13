@@ -179,6 +179,15 @@ pub const SET_ASIDE_FAILED_TAG: &str = "[copies-set-aside-failed]";
 /// the project's path. What was kept for it is let go.
 pub const NOT_WRITTEN_TAG: &str = "[copies-not-written]";
 
+/// What the text of an error starts with when this computer's working folder (the
+/// scratch folder a project is unpacked into to be read, `skrib_format::scratch`)
+/// could not be written: it could not be made, or what was unpacked into it could
+/// not be (a full disk or quota, a folder nobody may write in). This, then the
+/// folder scratch folders are made in. Said by a comparison, a reading of what
+/// bringing two together would do, a reading of one of its texts, a replacement and
+/// a merge, of either file. Neither file is at fault, and nothing was done.
+pub const SCRATCH_FAILED_TAG: &str = "[copies-scratch-failed]";
+
 /// The project at `path` cannot be read: [`PROJECT_UNREADABLE_TAG`], with what
 /// the reading said as its cause.
 pub(crate) fn read_project(path: &str) -> Result<WorkBundle> {
@@ -206,12 +215,15 @@ pub(crate) fn read_project_until(path: &str, stop: &dyn Fn() -> bool) -> Result<
     })
 }
 
-/// A failure of this computer's scratch folder, said whole in its own text (the
-/// folder and what the system said) and still told apart by its type
-/// ([`is_scratch_failure`]).
+/// A failure of this computer's scratch folder: [`SCRATCH_FAILED_TAG`] with the
+/// folder scratch folders are made in, what failed and what the system said as its
+/// cause, and still told apart by its type ([`is_scratch_failure`]).
 fn scratch_error(inner: anyhow::Error) -> anyhow::Error {
-    let text = format!("{inner:#}");
-    inner.context(text)
+    let root = skrib_format::scratch::root();
+    inner.context(common::refusal_tags::with_path(
+        SCRATCH_FAILED_TAG,
+        &root.to_string_lossy(),
+    ))
 }
 
 /// A refusal told by `tag` alone, with nothing after it; `why` is its cause.

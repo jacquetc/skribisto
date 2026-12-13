@@ -43,20 +43,48 @@ pub fn set_root(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// This computer's scratch folder could not be made: a failure of the place reads
-/// and writes work in, not of the project read or written. Found in an error's
-/// chain with `chain().any(|c| c.is::<ScratchFailed>())`, so a caller can tell a
-/// project that does not read from a folder that cannot be written.
+/// This computer's scratch folder failed: it could not be made, or what is
+/// unpacked into it could not be written there (a full disk or quota, a folder
+/// whose write permission went). A failure of the place reads and writes work in,
+/// not of the project read or written. Found in an error's chain with
+/// `chain().any(|c| c.is::<ScratchFailed>())`, so a caller can tell a project that
+/// does not read from a folder that cannot be written.
+///
+/// Only a failure whose cause is that folder is said so: one that reading the
+/// project's own bytes met (a truncated or damaged archive, a refused entry, two
+/// entries that collide) is the project's.
 #[derive(Debug)]
 pub struct ScratchFailed {
-    /// The folder scratch folders are made in.
-    pub dir: PathBuf,
+    /// What was being done.
+    pub step: ScratchStep,
+    /// Where: the folder scratch folders are made in, for [`ScratchStep::Make`];
+    /// the folder or file inside a scratch folder otherwise.
+    pub path: PathBuf,
     pub source: io::Error,
+}
+
+/// The step of [`ScratchFailed`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScratchStep {
+    /// Making the scratch folder itself.
+    Make,
+    /// Making a folder inside it.
+    Folder,
+    /// Creating a file inside it.
+    File,
+    /// Writing a file inside it.
+    Write,
 }
 
 impl std::fmt::Display for ScratchFailed {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "making a scratch folder in '{}'", self.dir.display())
+        let path = self.path.display();
+        match self.step {
+            ScratchStep::Make => write!(f, "making a scratch folder in '{path}'"),
+            ScratchStep::Folder => write!(f, "making the folder '{path}' in a scratch folder"),
+            ScratchStep::File => write!(f, "creating the file '{path}' in a scratch folder"),
+            ScratchStep::Write => write!(f, "writing the file '{path}' in a scratch folder"),
+        }
     }
 }
 
@@ -74,7 +102,8 @@ pub fn root() -> PathBuf {
 /// [`tempdir`], its failure said as [`ScratchFailed`].
 pub fn tempdir_or_scratch_failed() -> Result<TempDir, ScratchFailed> {
     tempdir().map_err(|source| ScratchFailed {
-        dir: root(),
+        step: ScratchStep::Make,
+        path: root(),
         source,
     })
 }
@@ -114,4 +143,74 @@ fn sweep(dir: &Path) {
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
+}
+
+/// For tests (feature `test-scratch-faults`): a failure of the scratch folder made
+/// on purpose, for the reads of archives in one folder (`fault_reads_in`). Without
+/// the feature none is ever made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fault {
+    /// The scratch folder, once made, loses its write permission (Unix): what is
+    /// unpacked into it cannot be made there, as the system says.
+    LockAfterMake,
+    /// Every write into the scratch folder past this many bytes of the read fails
+    /// as a full disk does.
+    FailWritesAfter(u64),
+}
+
+#[cfg(any(test, feature = "test-scratch-faults"))]
+fn faults() -> &'static std::sync::Mutex<Vec<(PathBuf, Fault)>> {
+    static FAULTS: OnceLock<std::sync::Mutex<Vec<(PathBuf, Fault)>>> = OnceLock::new();
+    FAULTS.get_or_init(Default::default)
+}
+
+/// For tests: make `fault` happen to every read of an archive in `folder` (or
+/// below it), in this process, until the guard returned is dropped. Keyed by the
+/// folder, so tests reading other archives at the same time are untouched.
+#[cfg(any(test, feature = "test-scratch-faults"))]
+pub fn fault_reads_in(folder: &Path, fault: Fault) -> Faulted {
+    let folder = folder.to_path_buf();
+    faults()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .push((folder.clone(), fault));
+    Faulted { folder }
+}
+
+/// A fault in place while this lives ([`fault_reads_in`]).
+#[cfg(any(test, feature = "test-scratch-faults"))]
+#[must_use = "the fault is made only while the guard lives"]
+pub struct Faulted {
+    folder: PathBuf,
+}
+
+#[cfg(any(test, feature = "test-scratch-faults"))]
+impl Drop for Faulted {
+    fn drop(&mut self) {
+        faults()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(f, _)| f != &self.folder);
+    }
+}
+
+/// The fault for a read of the archive at `archive`, unpacked into the scratch
+/// folder `dir` just made: [`Fault::LockAfterMake`] is made here.
+#[cfg(any(test, feature = "test-scratch-faults"))]
+pub(crate) fn fault_for(archive: &Path, dir: &Path) -> Option<Fault> {
+    let fault = faults()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .find(|(folder, _)| archive.starts_with(folder))
+        .map(|(_, fault)| *fault)?;
+    #[cfg(unix)]
+    if fault == Fault::LockAfterMake {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o500))
+            .expect("a test's fault: locking the scratch folder");
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+    Some(fault)
 }

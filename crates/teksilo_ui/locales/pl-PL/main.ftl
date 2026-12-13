@@ -5825,6 +5825,7 @@ copies-folder-not-here = Nic nie zostało zrobione: projektu { $path } nie ma je
 copies-project-unreadable = Nic nie zostało zrobione: nie można odczytać projektu { $path }.
 copies-set-aside-failed = Nic nie zostało zrobione: nie udało się najpierw zachować pliku tego projektu w { $path }.
 copies-not-written = Nic się nie zmieniło: nie udało się zapisać nowej wersji projektu w { $path }.
+copies-scratch-failed = Nic nie zostało zrobione: nie udało się nic zapisać w folderze roboczym tego komputera { $path }.
 copies-cancelled-after-recovery = Anulowano. Zanim się zatrzymało, wcześniejsze, przerwane zastąpienie { $path } zostało dokończone albo cofnięte i tak pozostaje: otwórz projekt, aby zobaczyć, którą wersję teraz zawiera.
 copies-cancelled-after-recovery-kept-at = Anulowano. Zanim się zatrzymało, wcześniejsze, przerwane zastąpienie tego projektu zostało dokończone albo cofnięte i tak pozostaje. Wprowadzonej kopii nie ma już tam, gdzie była; jest przechowywana w { $path }.
 copies-share-not-written = Nie zapisano żadnej kopii w { $path }.

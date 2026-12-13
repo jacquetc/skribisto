@@ -5822,6 +5822,7 @@ copies-folder-not-here = Nu s-a făcut nimic: proiectul { $path } nu este încă
 copies-project-unreadable = Nu s-a făcut nimic: proiectul { $path } nu poate fi citit.
 copies-set-aside-failed = Nu s-a făcut nimic: fișierul acestui proiect nu a putut fi păstrat mai întâi în { $path }.
 copies-not-written = Nu s-a schimbat nimic: noua versiune a proiectului nu a putut fi scrisă la { $path }.
+copies-scratch-failed = Nu s-a făcut nimic: nu s-a putut scrie nimic în dosarul de lucru al acestui calculator, { $path }.
 copies-cancelled-after-recovery = Anulat. Înainte de oprire, o înlocuire anterioară a { $path }, care fusese întreruptă, a fost terminată sau anulată și rămâne așa: deschideți proiectul ca să vedeți ce versiune conține acum.
 copies-cancelled-after-recovery-kept-at = Anulat. Înainte de oprire, o înlocuire anterioară a acestui proiect, care fusese întreruptă, a fost terminată sau anulată și rămâne așa. Copia adusă nu mai este unde era; este păstrată la { $path }.
 copies-share-not-written = Nu a fost scrisă nicio copie la { $path }.

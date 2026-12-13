@@ -4954,6 +4954,7 @@ copies-folder-not-here = Nem történt semmi: a(z) { $path } projekt még nincs 
 copies-project-unreadable = Nem történt semmi: a projekt ({ $path }) nem olvasható.
 copies-set-aside-failed = Nem történt semmi: a projekt fájlját nem sikerült előbb megőrizni itt: { $path }.
 copies-not-written = Semmi sem változott: a projekt új változatát nem sikerült ide írni: { $path }.
+copies-scratch-failed = Nem történt semmi: ennek a számítógépnek a munkamappájába nem sikerült írni: { $path }.
 copies-cancelled-after-recovery = Megszakítva. Leállás előtt egy korábbi, félbeszakadt cseréje ennek: { $path } befejeződött vagy visszavonódott, és így is marad: nyissa meg a projektet, hogy lássa, melyik változatot tartalmazza most.
 copies-cancelled-after-recovery-kept-at = Megszakítva. Leállás előtt a projekt egy korábbi, félbeszakadt cseréje befejeződött vagy visszavonódott, és így is marad. A behozott másolat már nincs ott, ahol volt; itt őrizzük: { $path }.
 copies-share-not-written = Nem készült másolat ide: { $path }.

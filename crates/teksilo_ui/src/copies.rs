@@ -277,11 +277,13 @@ pub(crate) fn request_refused(error: &str) -> Option<LocalizedString> {
 /// What is said when an operation of the copies failed in a way a writer can act
 /// on, said by its tag (`frontend::copy_management::copies`): the project's own
 /// file does not read, its version could not be kept before anything was
-/// replaced, the new project could not be written with nothing changed, or it
-/// was cancelled after an earlier interrupted replacement had been put right.
+/// replaced, the new project could not be written with nothing changed, this
+/// computer's working folder could not be written, or it was cancelled after an
+/// earlier interrupted replacement had been put right.
 pub(crate) fn failure_said(error: &str) -> Option<LocalizedString> {
     use frontend::copy_management::copies::{
-        CANCELLED_AFTER_RECOVERY_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SET_ASIDE_FAILED_TAG,
+        CANCELLED_AFTER_RECOVERY_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG,
+        SET_ASIDE_FAILED_TAG,
     };
     if let Some(path) = tagged(
         error,
@@ -300,6 +302,9 @@ pub(crate) fn failure_said(error: &str) -> Option<LocalizedString> {
     }
     if let Some(path) = tagged(error, NOT_WRITTEN_TAG) {
         return Some(tr!(copies_not_written(path = path)));
+    }
+    if let Some(path) = tagged(error, SCRATCH_FAILED_TAG) {
+        return Some(tr!(copies_scratch_failed(path = path)));
     }
     None
 }
@@ -1348,12 +1353,13 @@ impl CopiesViewModel {
 /// of those, or that says nothing more.
 fn reason_said(error: &str, detail: &str) -> Option<String> {
     use frontend::copy_management::copies::{
-        NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SET_ASIDE_FAILED_TAG,
+        NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG, SET_ASIDE_FAILED_TAG,
     };
     [
         PROJECT_UNREADABLE_TAG,
         SET_ASIDE_FAILED_TAG,
         NOT_WRITTEN_TAG,
+        SCRATCH_FAILED_TAG,
         COPY_NOT_WRITTEN_TAG,
     ]
     .into_iter()
@@ -1497,12 +1503,13 @@ mod tests {
     #[test]
     fn a_failure_a_writer_can_act_on_is_worded_with_its_path() {
         use frontend::copy_management::copies::{
-            NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SET_ASIDE_FAILED_TAG,
+            NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG, SET_ASIDE_FAILED_TAG,
         };
         for tag in [
             PROJECT_UNREADABLE_TAG,
             SET_ASIDE_FAILED_TAG,
             NOT_WRITTEN_TAG,
+            SCRATCH_FAILED_TAG,
         ] {
             let error = format!(
                 "{}: the cause",

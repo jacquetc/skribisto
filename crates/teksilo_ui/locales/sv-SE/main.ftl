@@ -4826,6 +4826,7 @@ copies-folder-not-here = Ingenting gjordes: projektet { $path } finns inte på d
 copies-project-unreadable = Ingenting gjordes: projektet { $path } kan inte läsas.
 copies-set-aside-failed = Ingenting gjordes: det här projektets fil kunde inte först sparas i { $path }.
 copies-not-written = Ingenting ändrades: projektets nya version kunde inte skrivas till { $path }.
+copies-scratch-failed = Ingenting gjordes: ingenting kunde skrivas i den här datorns arbetsmapp { $path }.
 copies-cancelled-after-recovery = Avbrutet. Innan det stoppade slutfördes eller ångrades en tidigare avbruten ersättning av { $path }, och så förblir det: öppna projektet för att se vilken version det nu innehåller.
 copies-cancelled-after-recovery-kept-at = Avbrutet. Innan det stoppade slutfördes eller ångrades en tidigare avbruten ersättning av det här projektet, och så förblir det. Kopian som togs in finns inte längre där den var; den sparas i { $path }.
 copies-share-not-written = Ingen kopia skrevs till { $path }.

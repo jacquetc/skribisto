@@ -47,8 +47,9 @@ blake3 = "1"
 # The tests open and save real projects through `load_work` and `save_work`.
 tempfile = "3"
 # The inspection of a staged copy is shown to read no placeholder: a test makes
-# a file read as one.
-skrib_format = { workspace = true, features = ["test-placeholders"] }
+# a file read as one. A comparison is shown to tell a scratch folder that cannot
+# be written from a file that does not read: a test makes the folder fail.
+skrib_format = { workspace = true, features = ["test-placeholders", "test-scratch-faults"] }
 # An archive of something else, with members, to inspect.
 zip = { version = "9.1.2", default-features = false, features = ["deflate"] }
 

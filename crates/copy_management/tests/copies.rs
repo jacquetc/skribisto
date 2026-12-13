@@ -1759,6 +1759,58 @@ fn a_project_that_does_not_read_or_cannot_be_kept_is_said_by_its_tag() {
     assert!(files_in(&aside).is_empty());
 }
 
+/// A scratch folder that fails while a file is unpacked to be read (a full disk:
+/// every write into it fails, after the folder itself was made) is said by its own
+/// tag, with the folder scratch folders are made in: never as the project that does
+/// not read, and never as an answer that the copy does not read. Of either file, in
+/// a comparison and in a replacement.
+#[test]
+fn a_scratch_folder_that_fails_is_said_by_its_own_tag() {
+    let (dir, here, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let seen = compare(&here, &here.path, &there.path);
+    let root = s(&skrib::scratch::root());
+    for (whose, folder) in [
+        ("mine", here.path.parent().unwrap()),
+        ("the copy", there.path.parent().unwrap()),
+    ] {
+        let _fault =
+            skrib::scratch::fault_reads_in(folder, skrib::scratch::Fault::FailWritesAfter(0));
+        let mut mgr = LongOperationManager::new();
+        let id = copies::compare_copies(
+            &here.db,
+            &here.hub,
+            &mut mgr,
+            &CompareCopiesDto {
+                mine_path: s(&here.path),
+                other_path: s(&there.path),
+            },
+        )
+        .unwrap();
+        let failed = finished(&mgr, &id).unwrap_err();
+        assert_eq!(
+            common::refusal_tags::path_after(&failed, copy_management::copies::SCRATCH_FAILED_TAG),
+            Some(root.clone()),
+            "{whose}: {failed}"
+        );
+        let aside = dir.path().join("set-aside");
+        let failed =
+            try_replace(&here, &replacement(&seen, &here.path, &there.path, &aside)).unwrap_err();
+        assert_eq!(
+            common::refusal_tags::path_after(&failed, copy_management::copies::SCRATCH_FAILED_TAG),
+            Some(root.clone()),
+            "{whose}: {failed}"
+        );
+        assert!(files_in(&aside).is_empty(), "{whose}");
+    }
+    // Without the fault, the same two compare as before.
+    assert_eq!(
+        compare(&here, &here.path, &there.path).relation,
+        seen.relation
+    );
+}
+
 /// A replacement killed between its two renames, then another asked for and
 /// cancelled at once: the earlier one is put right before anything of the new
 /// one (a write at the project's place a cancel does not undo), and the long

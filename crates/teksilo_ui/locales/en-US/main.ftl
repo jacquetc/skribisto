@@ -5568,6 +5568,7 @@ copies-folder-not-here = Nothing was done: the project { $path } is not on this 
 copies-project-unreadable = Nothing was done: the project { $path } cannot be read.
 copies-set-aside-failed = Nothing was done: this project's file could not be kept in { $path } first.
 copies-not-written = Nothing was changed: the new version of the project could not be written at { $path }.
+copies-scratch-failed = Nothing was done: nothing could be written in this computer’s working folder { $path }.
 copies-cancelled-after-recovery = Cancelled. Before it stopped, an earlier replacement of { $path } that had been interrupted was finished or undone, and stays so: open the project to see which version it now holds.
 copies-cancelled-after-recovery-kept-at = Cancelled. Before it stopped, an earlier replacement of this project that had been interrupted was finished or undone, and stays so. The copy that was brought in is no longer where it was; it is kept at { $path }.
 copies-share-not-written = No copy was written at { $path }.

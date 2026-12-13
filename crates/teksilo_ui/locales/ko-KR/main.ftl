@@ -3963,6 +3963,7 @@ copies-folder-not-here = 아무것도 하지 않았습니다. 프로젝트 { $pa
 copies-project-unreadable = 아무것도 하지 않았습니다. 프로젝트 { $path }을(를) 읽을 수 없습니다.
 copies-set-aside-failed = 아무것도 하지 않았습니다. 이 프로젝트의 파일을 먼저 { $path }에 보관할 수 없었습니다.
 copies-not-written = 아무것도 바뀌지 않았습니다. 프로젝트의 새 버전을 { $path }에 쓸 수 없었습니다.
+copies-scratch-failed = 아무것도 하지 않았습니다. 이 컴퓨터의 작업 폴더 { $path }에 쓸 수 없었습니다.
 copies-cancelled-after-recovery = 취소했습니다. 멈추기 전에, 중단되었던 { $path }의 이전 교체가 완료되거나 되돌려졌으며 그대로 유지됩니다. 지금 어떤 버전이 들어 있는지 프로젝트를 열어 확인하세요.
 copies-cancelled-after-recovery-kept-at = 취소했습니다. 멈추기 전에, 중단되었던 이 프로젝트의 이전 교체가 완료되거나 되돌려졌으며 그대로 유지됩니다. 가져온 사본은 더 이상 원래 자리에 없으며 { $path }에 보관되어 있습니다.
 copies-share-not-written = { $path }에 사본을 쓰지 않았습니다.

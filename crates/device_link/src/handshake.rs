@@ -91,6 +91,11 @@ pub(crate) const REJECT: u8 = 0x12;
 const READY_FRAME: u8 = 0x13;
 
 const MAGIC: &[u8; 4] = b"SKLK";
+/// The version of the exchange this build speaks, said in the hello and refused
+/// there when the other side speaks another (`REJECT_OTHER_VERSION`), before the
+/// session opens and so before any byte of a project. Version 1 is every message of
+/// `crate::message` as it stands, `Message::Judging` included: any later addition
+/// to the wire (a message, a field, a value) must raise it.
 pub(crate) const VERSION: u8 = 1;
 
 const REJECT_WRONG_CODE: u8 = 1;

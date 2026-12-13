@@ -2720,18 +2720,34 @@ fn a_comparison_cut_keeps_nothing_and_both_sides_agree() {
     }
 }
 
+/// A clock moved only by the test, that counts how often it was looked at: a test
+/// knows from it that a side has begun a wait (its deadline taken) before it moves
+/// the clock.
+#[derive(Debug, Default)]
+struct CountedClock {
+    clock: ManualClock,
+    looks: std::sync::atomic::AtomicU64,
+}
+
+impl device_link::Clock for CountedClock {
+    fn now(&self) -> std::time::Instant {
+        self.looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        device_link::Clock::now(&self.clock)
+    }
+}
+
 /// A sender whose receipt never comes because the judging side went silent (it
-/// froze, or its machine went down) is not kept waiting past the bound both keep:
-/// the comparison's bound for the size, and a frame's wait for the receipt. The
-/// guest's copy at a host that stops answering while it compares: on the guest's
-/// clock, the guest says its receipt is unconfirmed, past the point of no return.
+/// froze, or its machine went down) is not kept waiting past a frame's wait, far
+/// short of the comparison's bound: one move of the guest's clock by
+/// `IDLE_LIMIT` is enough. The guest's copy at a host that stops answering while it
+/// compares: the guest says its receipt is unconfirmed, past the point of no return.
 #[test]
 fn a_judging_side_gone_silent_is_seen_within_the_bound() {
     let _one = one_at_a_time();
     let _hooks = Hooks;
     let (dir, host, here, guest, there) = two_computers();
     let (offered, mine) = judged_by(Judge::Host, dir.path(), &host, &here, &guest, &there);
-    let guest_clock = Arc::new(ManualClock::new());
+    let guest_clock = Arc::new(CountedClock::default());
     let release = Arc::new(AtomicBool::new(false));
     let judging = Arc::new(AtomicBool::new(false));
     {
@@ -2749,7 +2765,10 @@ fn a_judging_side_gone_silent_is_seen_within_the_bound() {
     let prepared = prepare(&host, &on_clock(&host_clock));
     let joining = guest_joins(
         join_dto(&prepared, &guest, mine.as_deref()),
-        on_clock(&guest_clock),
+        Setup {
+            policy: AddressPolicy::Loopback,
+            clock: guest_clock.clone(),
+        },
     );
     let peer = await_peer(&prepared);
     let serving = {
@@ -2764,17 +2783,16 @@ fn a_judging_side_gone_silent_is_seen_within_the_bound() {
     until("the host never began comparing", || {
         judging.load(std::sync::atomic::Ordering::SeqCst)
     });
-    // A frame's wait at a time on the guest's clock, until the guest gives up:
-    // the host says nothing in any of them.
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    while !joining.is_finished() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the guest kept waiting"
-        );
-        guest_clock.advance(device_link::IDLE_LIMIT);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    // The guest has taken its deadlines once it has looked at its clock twice more
+    // since the host began comparing (all its bytes were sent by then): then its
+    // clock moves once, by one frame's wait, in which the host says nothing.
+    assert!(device_link::judge_limit(1 << 30) > device_link::IDLE_LIMIT);
+    let since = guest_clock.looks.load(std::sync::atomic::Ordering::SeqCst);
+    until("the guest waits for its receipt", || {
+        guest_clock.looks.load(std::sync::atomic::Ordering::SeqCst) >= since + 2
+    });
+    guest_clock.clock.advance(device_link::IDLE_LIMIT);
+    until("one frame's wait was not enough", || joining.is_finished());
     let ended = joining.join().unwrap().unwrap_err();
     assert!(
         common::refusal_tags::opens(&ended.to_string(), RECEIPT_UNCONFIRMED_TAG),
@@ -2887,6 +2905,64 @@ fn a_scratch_root_that_cannot_be_written_is_this_sides_own_failure() {
         of_the_scratch_root(&failed, &format!("{judge:?}"));
         assert!(judging_end.received().is_empty(), "{judge:?}");
         // No receipt left: the other side is told it was not kept.
+        assert!(
+            common::refusal_tags::opens(&other.to_string(), PEER_GONE_TAG),
+            "{judge:?}: {other:#}"
+        );
+        assert!(!is_past_no_return(&other), "{judge:?}");
+        close(&prepared);
+    }
+}
+
+/// Grok round 5: a scratch folder that fails while the comparison unpacks a copy
+/// (here a full disk: every write into it fails), after the folder itself was
+/// made, is this side's own failure: `[link-local-error]` naming what failed, no
+/// receipt, nothing kept, and the other side is told the copy was not kept. Never
+/// a receipt saying a sound copy does not read. On the host, and on a guest with a
+/// copy of its own and without one.
+#[test]
+fn a_full_disk_while_comparing_sends_no_receipt() {
+    let _one = one_at_a_time();
+    for judge in [Judge::Host, Judge::Guest, Judge::GuestWithNone] {
+        let _hooks = Hooks;
+        let (dir, host, here, guest, there) = two_computers();
+        let (offered, mine) = judged_by(judge, dir.path(), &host, &here, &guest, &there);
+        let judging_end = match judge {
+            Judge::Host => host.clone(),
+            _ => guest.clone(),
+        };
+        let faulted: Arc<Mutex<Option<skrib_format::scratch::Faulted>>> =
+            Arc::new(Mutex::new(None));
+        {
+            let (faulted, folder) = (faulted.clone(), judging_end.scratch.clone());
+            // From the judging on: the copies taken before it read as usual.
+            hold_judging(held_judging(judge), move |_| {
+                *faulted.lock().unwrap() = Some(skrib_format::scratch::fault_reads_in(
+                    &folder,
+                    skrib_format::scratch::Fault::FailWritesAfter(0),
+                ));
+            });
+        }
+        let prepared = prepare(&host, &on_loopback());
+        let joining = guest_joins(join_dto(&prepared, &guest, mine.as_deref()), on_loopback());
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &offered);
+        let joined = joining.join().unwrap();
+        faulted.lock().unwrap().take();
+        let (failed, other) = match judge {
+            Judge::Host => (served.unwrap_err(), joined.unwrap_err()),
+            _ => (joined.unwrap_err(), served.unwrap_err()),
+        };
+        let text = format!("{failed:#}");
+        assert!(
+            common::refusal_tags::opens(&failed.to_string(), LOCAL_ERROR_TAG),
+            "{judge:?}: {text}"
+        );
+        assert!(text.contains("writing the file"), "{judge:?}: {text}");
+        assert!(text.contains(&s(scratch_root())), "{judge:?}: {text}");
+        assert!(judging_end.received().is_empty(), "{judge:?}");
+        // No receipt left: the other side is told it was not kept, never that its
+        // copy does not read.
         assert!(
             common::refusal_tags::opens(&other.to_string(), PEER_GONE_TAG),
             "{judge:?}: {other:#}"

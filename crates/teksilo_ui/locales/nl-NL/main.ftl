@@ -4966,6 +4966,7 @@ copies-folder-not-here = Er is niets gedaan: het project { $path } staat nog nie
 copies-project-unreadable = Er is niets gedaan: het project { $path } kan niet worden gelezen.
 copies-set-aside-failed = Er is niets gedaan: het bestand van dit project kon niet eerst in { $path } worden bewaard.
 copies-not-written = Er is niets veranderd: de nieuwe versie van het project kon niet worden geschreven op { $path }.
+copies-scratch-failed = Er is niets gedaan: er kon niets worden geschreven in de werkmap van deze computer, { $path }.
 copies-cancelled-after-recovery = Geannuleerd. Voordat het stopte, is een eerdere, onderbroken vervanging van { $path } afgemaakt of ongedaan gemaakt, en dat blijft zo: open het project om te zien welke versie het nu bevat.
 copies-cancelled-after-recovery-kept-at = Geannuleerd. Voordat het stopte, is een eerdere, onderbroken vervanging van dit project afgemaakt of ongedaan gemaakt, en dat blijft zo. De binnengehaalde kopie staat niet meer waar ze stond; ze wordt bewaard op { $path }.
 copies-share-not-written = Er is geen kopie geschreven op { $path }.

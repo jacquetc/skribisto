@@ -4041,6 +4041,7 @@ copies-folder-not-here = 何も行われませんでした。プロジェクト 
 copies-project-unreadable = 何も行われませんでした。プロジェクト { $path } を読み込めません。
 copies-set-aside-failed = 何も行われませんでした。このプロジェクトのファイルを先に { $path } に保管できませんでした。
 copies-not-written = 何も変更されませんでした。プロジェクトの新しい版を { $path } に書き込めませんでした。
+copies-scratch-failed = 何も行われませんでした。このコンピューターの作業フォルダー { $path } に書き込めませんでした。
 copies-cancelled-after-recovery = キャンセルしました。停止する前に、中断されていた { $path } の以前の置き換えが完了または取り消され、そのままになっています。いまどの版が入っているかは、プロジェクトを開いて確認してください。
 copies-cancelled-after-recovery-kept-at = キャンセルしました。停止する前に、中断されていたこのプロジェクトの以前の置き換えが完了または取り消され、そのままになっています。取り込んだコピーは元の場所にはもうありません。{ $path } に保管されています。
 copies-share-not-written = { $path } にコピーは書き込まれませんでした。

@@ -5370,6 +5370,7 @@ copies-folder-not-here = לא נעשה דבר: הפרויקט { $path } עדיי
 copies-project-unreadable = לא נעשה דבר: לא ניתן לקרוא את הפרויקט { $path }.
 copies-set-aside-failed = לא נעשה דבר: לא ניתן היה לשמור תחילה את קובץ הפרויקט הזה ב־{ $path }.
 copies-not-written = שום דבר לא השתנה: לא ניתן היה לכתוב את הגרסה החדשה של הפרויקט ב־{ $path }.
+copies-scratch-failed = לא נעשה דבר: לא ניתן היה לכתוב דבר בתיקיית העבודה של מחשב זה, { $path }.
 copies-cancelled-after-recovery = בוטל. לפני שנעצר, החלפה קודמת של { $path } שנקטעה הושלמה או בוטלה, וכך היא נשארת: פתחו את הפרויקט כדי לראות איזו גרסה הוא מכיל עכשיו.
 copies-cancelled-after-recovery-kept-at = בוטל. לפני שנעצר, החלפה קודמת של הפרויקט הזה שנקטעה הושלמה או בוטלה, וכך היא נשארת. העותק שהובא כבר אינו במקומו; הוא נשמר ב־{ $path }.
 copies-share-not-written = לא נכתב עותק ב־{ $path }.

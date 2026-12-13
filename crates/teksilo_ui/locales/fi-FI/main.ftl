@@ -5032,6 +5032,7 @@ copies-folder-not-here = Mitään ei tehty: projekti { $path } ei ole vielä tä
 copies-project-unreadable = Mitään ei tehty: projektia { $path } ei voi lukea.
 copies-set-aside-failed = Mitään ei tehty: tämän projektin tiedostoa ei voitu ensin säilyttää kohteeseen { $path }.
 copies-not-written = Mitään ei muutettu: projektin uutta versiota ei voitu kirjoittaa kohteeseen { $path }.
+copies-scratch-failed = Mitään ei tehty: tämän tietokoneen työkansioon { $path } ei voitu kirjoittaa.
 copies-cancelled-after-recovery = Peruttu. Ennen pysähtymistä aiempi, keskeytynyt kohteen { $path } korvaus vietiin loppuun tai peruttiin, ja se jää niin: avaa projekti nähdäksesi, minkä version se nyt sisältää.
 copies-cancelled-after-recovery-kept-at = Peruttu. Ennen pysähtymistä tämän projektin aiempi, keskeytynyt korvaus vietiin loppuun tai peruttiin, ja se jää niin. Tuotu kopio ei ole enää siellä, missä se oli; se säilytetään kohteessa { $path }.
 copies-share-not-written = Kopiota ei kirjoitettu kohteeseen { $path }.

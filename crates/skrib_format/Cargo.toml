@@ -30,6 +30,12 @@ hostile-fixtures = []
 # flags read as one, so a test can show that nothing opens it. Never in a build
 # the program ships.
 test-placeholders = []
+# A seam for the tests of every reader that unpacks a project into a scratch
+# folder: `scratch::fault_reads_in` makes that folder fail (its write permission
+# gone, or a full disk) for the reads of archives in one folder, so a test can show
+# that such a failure is told as this computer's, never as the project's. Never in
+# a build the program ships.
+test-scratch-faults = []
 
 [dependencies]
 anyhow = { workspace = true }

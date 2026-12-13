@@ -16,6 +16,7 @@ use zip::write::SimpleFileOptions;
 use super::bundle::WorkBundle;
 use super::folder_io::{read_folder_kept, write_folder_staged};
 use super::writer::discard;
+use crate::scratch::{ScratchFailed, ScratchStep};
 
 pub fn write_zip(
     target: &Path,
@@ -162,10 +163,14 @@ pub fn read_zip_until(path: &Path, stop: &dyn Fn() -> bool) -> Result<WorkBundle
     // Its failure is this computer's, said as such (`scratch::ScratchFailed`), so a
     // caller does not take it for an archive that does not read.
     let dir = crate::scratch::tempdir_or_scratch_failed().context("creating extract dir")?;
+    #[cfg(any(test, feature = "test-scratch-faults"))]
+    let fault = crate::scratch::fault_for(path, dir.path());
+    #[cfg(not(any(test, feature = "test-scratch-faults")))]
+    let fault = None;
     let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let (mut archive, mut guard) = crate::zip_guard::ZipGuard::open(LIMITS, file)
         .with_context(|| format!("reading zip {}", path.display()))?;
-    extract_guarded(&mut archive, &mut guard, dir.path(), stop)
+    extract_guarded(&mut archive, &mut guard, dir.path(), stop, fault)
         .with_context(|| format!("extracting zip {}", path.display()))?;
     if stop() {
         return Err(crate::disk_state::stopped().into());
@@ -196,12 +201,29 @@ pub fn read_zip_until(path: &Path, stop: &dyn Fn() -> bool) -> Result<WorkBundle
 /// files and nothing else, so refusing every other entry kind costs no
 /// legitimate bundle anything — including one written by the Plume or Manuskript
 /// importers, which build a `WorkBundle` and hand it to the same writer.
+///
+/// `dest` is a scratch folder of this computer's. A failure to make a folder or a
+/// file in it, or to write one, is said as [`ScratchFailed`]: the folder's, not the
+/// archive's. Each is told exactly:
+/// - a folder or a file that cannot be made is the archive's only when its own
+///   entries collide there (a file where another entry needs a folder, or the
+///   reverse), which the folder then shows; otherwise it is the scratch folder's;
+/// - in the copy of a member, a failure is the scratch folder's only when the
+///   write itself failed ([`Stopping`] records it); one reading or inflating the
+///   member, and a refusal of the guard, are the archive's.
+///
+/// Reading back what was extracted (`read_folder_kept`) is not told apart: a member
+/// the archive lacks and a file that cannot be read both meet that read, and only
+/// the first is known to happen, so its failures stay the archive's.
 fn extract_guarded<R: std::io::Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     guard: &mut crate::zip_guard::ZipGuard,
     dest: &Path,
     stop: &dyn Fn() -> bool,
+    fault: Option<crate::scratch::Fault>,
 ) -> Result<()> {
+    // Bytes written so far, for a test's fault that fails a write past a count.
+    let mut written: u64 = 0;
     // Refuse the entry count and any member declaring more than it may before a byte
     // is inflated. Every member is extracted, so every one is weighed.
     guard.check_directory(archive, |_| true)?;
@@ -232,8 +254,7 @@ fn extract_guarded<R: std::io::Read + std::io::Seek>(
         let target = dest.join(&rel);
 
         if is_dir {
-            std::fs::create_dir_all(&target)
-                .with_context(|| format!("creating {}", target.display()))?;
+            make_folder(dest, &target)?;
             continue;
         }
 
@@ -249,8 +270,7 @@ fn extract_guarded<R: std::io::Read + std::io::Seek>(
         }
 
         if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)
-                .with_context(|| format!("creating {}", parent.display()))?;
+            make_folder(dest, parent)?;
         }
 
         // The guard is what bounds the write: it stops one byte past this member's
@@ -258,29 +278,110 @@ fn extract_guarded<R: std::io::Read + std::io::Seek>(
         // what is left of the archive's ceiling, so a single ~8 MB deflate stream
         // expanding to 8 GiB is refused mid-write rather than filling `$TMPDIR`
         // (commonly tmpfs, i.e. RAM) first.
+        let created = match File::create(&target) {
+            Ok(file) => file,
+            Err(e) if collides(dest, &target, false) => {
+                return Err(anyhow::Error::new(e).context(format!(
+                    "entry '{}' is a file where another entry made a folder",
+                    raw.escape_debug()
+                )));
+            }
+            Err(e) => {
+                return Err(anyhow::Error::new(ScratchFailed {
+                    step: ScratchStep::File,
+                    path: target,
+                    source: e,
+                }));
+            }
+        };
         let mut out = Stopping {
-            inner: File::create(&target)
-                .with_context(|| format!("creating {}", target.display()))?,
+            inner: created,
             stop,
+            failed: None,
+            fault,
+            written: &mut written,
         };
         if let Err(e) = guard.copy(&mut entry, &mut out) {
+            let failed = out.failed.take();
             // Remove the partial file rather than leaving it for `read_folder`
             // to meet as a truncated manifest.
             drop(out);
             let _ = std::fs::remove_file(&target);
-            return Err(e);
+            return Err(match failed {
+                // The write itself failed: the scratch folder's. Its error is the
+                // one the copy carried, kept by the writer as it went by.
+                Some(source) => anyhow::Error::new(ScratchFailed {
+                    step: ScratchStep::Write,
+                    path: target,
+                    source,
+                }),
+                None => e,
+            });
         }
     }
 
     Ok(())
 }
 
+/// Make the folder `path` inside the scratch folder `dest` (and the folders above
+/// it). A failure is the archive's when its entries collide there (a file stands
+/// where a folder is needed), and the scratch folder's otherwise.
+fn make_folder(dest: &Path, path: &Path) -> Result<()> {
+    match std::fs::create_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(e) if collides(dest, path, true) => Err(anyhow::Error::new(e).context(format!(
+            "a folder of the archive, '{}', is where another entry made a file",
+            path.strip_prefix(dest).unwrap_or(path).display()
+        ))),
+        Err(e) => Err(anyhow::Error::new(ScratchFailed {
+            step: ScratchStep::Folder,
+            path: path.to_path_buf(),
+            source: e,
+        })),
+    }
+}
+
+/// Whether the archive's own entries collide at `path` inside `dest`: something
+/// already extracted stands there of the other kind (`want_folder` says which is
+/// wanted), or a file stands where one of the folders above it should be. Seen on
+/// the folder itself, so a name that differs only as the file system folds it is
+/// seen as it collides there.
+fn collides(dest: &Path, path: &Path, want_folder: bool) -> bool {
+    if let Ok(md) = std::fs::symlink_metadata(path)
+        && md.is_dir() != want_folder
+    {
+        return true;
+    }
+    let Ok(rel) = path.strip_prefix(dest) else {
+        return false;
+    };
+    let mut above = dest.to_path_buf();
+    let parts: Vec<_> = rel.components().collect();
+    for part in parts.iter().take(parts.len().saturating_sub(1)) {
+        above.push(part);
+        if let Ok(md) = std::fs::symlink_metadata(&above)
+            && !md.is_dir()
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// A writer that fails with [`crate::disk_state::stopped`] once `stop` says so,
 /// looked at before every write: an inflating member is written in steps no
 /// larger than the copy's buffer, so a stop is seen within one of them.
+///
+/// A failure of the file's own write is kept in `failed` as it goes by: the copy
+/// that drives this writer also reads the member, and its error alone does not say
+/// which of the two failed.
 struct Stopping<'a, W> {
     inner: W,
     stop: &'a dyn Fn() -> bool,
+    failed: Option<std::io::Error>,
+    /// A test's fault ([`crate::scratch::Fault`]), and the bytes written so far.
+    fault: Option<crate::scratch::Fault>,
+    written: &'a mut u64,
 }
 
 impl<W: std::io::Write> std::io::Write for Stopping<'_, W> {
@@ -288,11 +389,33 @@ impl<W: std::io::Write> std::io::Write for Stopping<'_, W> {
         if (self.stop)() {
             return Err(crate::disk_state::stopped());
         }
-        self.inner.write(buf)
+        let wrote = match self.fault {
+            Some(crate::scratch::Fault::FailWritesAfter(n))
+                if *self.written + buf.len() as u64 > n =>
+            {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::StorageFull,
+                    "no space left on the device (a fault a test made)",
+                ))
+            }
+            _ => self.inner.write(buf),
+        };
+        match wrote {
+            Ok(n) => {
+                *self.written += n as u64;
+                Ok(n)
+            }
+            Err(e) => {
+                self.failed = Some(std::io::Error::new(e.kind(), e.to_string()));
+                Err(e)
+            }
+        }
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
-        self.inner.flush()
+        self.inner.flush().inspect_err(|e| {
+            self.failed = Some(std::io::Error::new(e.kind(), e.to_string()));
+        })
     }
 }
 
@@ -495,6 +618,147 @@ mod tests {
                     || c.is::<crate::disk_state::Stopped>()),
                 "{e:#}"
             );
+        }
+    }
+
+    /// A project written as a `.skrib`, with a picture of `picture` bytes.
+    fn project_at(path: &Path, picture: usize) {
+        let mut bundle = crate::tests::build_bundle_with_bytes(
+            crate::bundle::ShapeTag::Zip,
+            std::collections::BTreeMap::new(),
+            |_| {},
+        );
+        bundle.assets = vec![crate::bundle::AssetFile {
+            file_id: 1,
+            created_at: String::new(),
+            updated_at: String::new(),
+            content_hash: "h".into(),
+            file_name: "a.png".into(),
+            mime_type: "image/png".into(),
+            width: 1,
+            height: 1,
+            byte_size: picture as u64,
+            alt: String::new(),
+            path: crate::media::asset_relpath("h", "png"),
+        }];
+        bundle
+            .asset_blobs
+            .insert("h".into(), vec![7u8; picture].into());
+        write_zip(path, &bundle, &mut || Ok(())).unwrap();
+    }
+
+    /// An archive holding `entries`, in that order: a name ending in `/` is a
+    /// folder, any other a file of `body`.
+    fn archive_at(path: &Path, entries: &[&str], body: &[u8]) {
+        let mut zw = zip::ZipWriter::new(File::create(path).unwrap());
+        let options = SimpleFileOptions::default();
+        for name in entries {
+            match name.strip_suffix('/') {
+                Some(folder) => zw.add_directory(folder, options).unwrap(),
+                None => {
+                    zw.start_file(*name, options).unwrap();
+                    std::io::Write::write_all(&mut zw, body).unwrap();
+                }
+            }
+        }
+        zw.finish().unwrap();
+    }
+
+    /// The step of the scratch folder's failure `e` says, or `None` when it is not
+    /// one.
+    fn scratch_step(e: &anyhow::Error) -> Option<ScratchStep> {
+        e.chain()
+            .find_map(|c| c.downcast_ref::<ScratchFailed>())
+            .map(|f| f.step)
+    }
+
+    /// A write into the scratch folder that fails (a full disk) is the scratch
+    /// folder's, said as a write, whichever member it met: never the archive's.
+    #[test]
+    fn a_full_disk_while_unpacking_is_the_scratch_folders_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Novel.skrib");
+        project_at(&path, 1 << 20);
+        assert!(read_zip_until(&path, &|| false).is_ok());
+        for after in [0, 100, 512 << 10] {
+            let _fault = crate::scratch::fault_reads_in(
+                dir.path(),
+                crate::scratch::Fault::FailWritesAfter(after),
+            );
+            let e = read_zip_until(&path, &|| false).unwrap_err();
+            assert_eq!(
+                scratch_step(&e),
+                Some(ScratchStep::Write),
+                "after {after}: {e:#}"
+            );
+            assert!(format!("{e:#}").contains("a scratch folder"), "{e:#}");
+        }
+    }
+
+    /// A scratch folder that loses its write permission once made: a folder or a
+    /// file that cannot be made in it is the scratch folder's, said as which.
+    #[cfg(unix)]
+    #[test]
+    fn a_scratch_folder_that_cannot_be_written_in_is_its_own_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases: [(&[&str], ScratchStep); 3] = [
+            (&["manifest.json"], ScratchStep::File),
+            (&["texts/"], ScratchStep::Folder),
+            (&["texts/one.md"], ScratchStep::Folder),
+        ];
+        for (i, (entries, step)) in cases.into_iter().enumerate() {
+            let path = dir.path().join(format!("{i}.skrib"));
+            archive_at(&path, entries, b"{}");
+            let _fault =
+                crate::scratch::fault_reads_in(&path, crate::scratch::Fault::LockAfterMake);
+            let e = read_zip_until(&path, &|| false).unwrap_err();
+            assert_eq!(scratch_step(&e), Some(step), "{entries:?}: {e:#}");
+            let denied = e
+                .chain()
+                .filter_map(|c| c.downcast_ref::<std::io::Error>())
+                .any(|io| io.kind() == std::io::ErrorKind::PermissionDenied);
+            assert!(denied, "the system's own refusal: {e:#}");
+        }
+    }
+
+    /// What the archive's own bytes or names cause stays the archive's, even with a
+    /// scratch folder that would fail a write: a truncated archive, a damaged
+    /// member, and two entries that collide (a file where a folder is needed, and
+    /// the reverse).
+    #[test]
+    fn an_archive_that_does_not_read_is_never_the_scratch_folders_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let whole = dir.path().join("whole.skrib");
+        project_at(&whole, 64 << 10);
+        let bytes = std::fs::read(&whole).unwrap();
+
+        let truncated = dir.path().join("truncated.skrib");
+        std::fs::write(&truncated, &bytes[..bytes.len() / 2]).unwrap();
+
+        // A member's compressed bytes changed: its data no longer inflates or
+        // no longer matches its check.
+        let damaged = dir.path().join("damaged.skrib");
+        let mut changed = bytes.clone();
+        let at = changed.windows(4).position(|w| w == b"PK\x03\x04").unwrap();
+        for b in &mut changed[at + 60..at + 90] {
+            *b ^= 0x5a;
+        }
+        std::fs::write(&damaged, &changed).unwrap();
+
+        let file_then_folder = dir.path().join("file-then-folder.skrib");
+        archive_at(&file_then_folder, &["texts", "texts/one.md"], b"x");
+        let folder_then_file = dir.path().join("folder-then-file.skrib");
+        archive_at(&folder_then_file, &["texts/", "texts"], b"x");
+
+        for path in [&truncated, &damaged, &file_then_folder, &folder_then_file] {
+            // A fault that would fail any write past the first megabyte: it is
+            // never reached, and must not be what the error says.
+            let _fault = crate::scratch::fault_reads_in(
+                path,
+                crate::scratch::Fault::FailWritesAfter(1 << 20),
+            );
+            let e = read_zip_until(path, &|| false).unwrap_err();
+            assert_eq!(scratch_step(&e), None, "{}: {e:#}", path.display());
         }
     }
 }

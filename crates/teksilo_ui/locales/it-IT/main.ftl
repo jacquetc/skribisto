@@ -4917,6 +4917,7 @@ copies-folder-not-here = Non è stato fatto nulla: il progetto { $path } non è 
 copies-project-unreadable = Non è stato fatto nulla: il progetto { $path } non può essere letto.
 copies-set-aside-failed = Non è stato fatto nulla: non è stato possibile conservare prima il file di questo progetto in { $path }.
 copies-not-written = Non è cambiato nulla: non è stato possibile scrivere la nuova versione del progetto in { $path }.
+copies-scratch-failed = Non è stato fatto nulla: non è stato possibile scrivere nella cartella di lavoro di questo computer, { $path }.
 copies-cancelled-after-recovery = Annullato. Prima di fermarsi, una sostituzione precedente di { $path } che era stata interrotta è stata completata o annullata, e resta così: apri il progetto per vedere quale versione contiene ora.
 copies-cancelled-after-recovery-kept-at = Annullato. Prima di fermarsi, una sostituzione precedente di questo progetto che era stata interrotta è stata completata o annullata, e resta così. La copia portata non è più dov'era; è conservata in { $path }.
 copies-share-not-written = Nessuna copia è stata scritta in { $path }.

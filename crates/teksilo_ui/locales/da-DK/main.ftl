@@ -5428,6 +5428,7 @@ copies-folder-not-here = Intet blev gjort: projektet { $path } er endnu ikke på
 copies-project-unreadable = Der blev ikke gjort noget: Projektet { $path } kan ikke læses.
 copies-set-aside-failed = Der blev ikke gjort noget: Dette projekts fil kunne ikke først gemmes i { $path }.
 copies-not-written = Intet blev ændret: Projektets nye version kunne ikke skrives i { $path }.
+copies-scratch-failed = Der blev ikke gjort noget: Der kunne ikke skrives noget i denne computers arbejdsmappe { $path }.
 copies-cancelled-after-recovery = Annulleret. Før det stoppede, blev en tidligere afbrudt erstatning af { $path } gjort færdig eller fortrudt, og det forbliver sådan: Åbn projektet for at se, hvilken version det nu indeholder.
 copies-cancelled-after-recovery-kept-at = Annulleret. Før det stoppede, blev en tidligere afbrudt erstatning af dette projekt gjort færdig eller fortrudt, og det forbliver sådan. Den hentede kopi er ikke længere, hvor den var; den gemmes i { $path }.
 copies-share-not-written = Der blev ikke skrevet nogen kopi i { $path }.

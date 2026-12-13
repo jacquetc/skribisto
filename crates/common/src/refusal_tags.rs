@@ -61,6 +61,7 @@
 //!   `[copies-keep-failed]`, `[copies-not-on-this-computer]`,
 //!   `[copies-project-unreadable]`, `[copies-set-aside-failed]` (followed by the
 //!   folder versions are set aside in), `[copies-not-written]`,
+//!   `[copies-scratch-failed]` (followed by the folder scratch folders are made in),
 //!   `[copies-cancelled-after-recovery]`, `[copies-cancelled-after-recovery-kept-at]`;
 //!   and what a caller sent
 //!   that cannot be acted on: `[copies-no-place]` (no path), `[copies-unpaired-answers]`

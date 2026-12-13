@@ -1718,12 +1718,47 @@ fn a_receipt_that_cannot_leave_keeps_nothing() {
     drop(guest);
 }
 
+/// A clock moved only by the test, that counts how often it was looked at: a test
+/// knows from it that a side has begun a wait (its deadline taken) before it moves
+/// the clock.
+#[derive(Debug, Default)]
+struct CountedClock {
+    clock: ManualClock,
+    looks: std::sync::atomic::AtomicU64,
+}
+
+impl crate::Clock for CountedClock {
+    fn now(&self) -> std::time::Instant {
+        self.looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.clock.now()
+    }
+}
+
 /// A receiver that takes the bytes and then says nothing at all (it froze) is seen
-/// by the sender within a frame's wait, on the clock.
+/// by the sender within a frame's wait, on the clock: one move of
+/// [`crate::IDLE_LIMIT`] is enough, far short of the comparison's bound.
 #[test]
 fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
     let _serial = serial();
-    let (clock, _host, mut served, mut guest) = connected();
+    let host_clock = Arc::new(ManualClock::new());
+    let host = host_on(&host_clock);
+    // The sender on a clock of its own, so that only its looks are counted.
+    let clock = Arc::new(CountedClock::default());
+    let mut guest = crate::join(
+        &JoinConfig {
+            target: &scanned(&host),
+            keys: &DeviceKeys::generate().unwrap(),
+            label: "the laptop",
+            policy: AddressPolicy::Loopback,
+            clock: clock.clone(),
+        },
+        &never(),
+    )
+    .unwrap();
+    let peer = host.wait_for_peer(&never()).unwrap();
+    let mut served = host.take_confirmed(&peer.key_hex()).unwrap();
+    // The absolute wait is far past one move: only the frame's wait can end it.
+    assert!(crate::judge_limit(100) > crate::IDLE_LIMIT);
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("mine.skrib");
     std::fs::write(&source, vec![4u8; 100]).unwrap();
@@ -1732,9 +1767,20 @@ fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
     for _ in 0..2 {
         served.recv(&never(), Wait::Idle, "x").unwrap();
     }
+    // The sender has taken its deadlines once it has looked at its clock twice more
+    // since the trailer came: then the clock moves once, by one frame's wait.
+    let since = clock.looks.load(std::sync::atomic::Ordering::SeqCst);
+    soon("the sender waits for its receipt", || {
+        clock.looks.load(std::sync::atomic::Ordering::SeqCst) >= since + 2
+    });
+    clock.clock.advance(crate::IDLE_LIMIT);
+    let until = std::time::Instant::now() + Duration::from_secs(10);
     while !sender.is_finished() {
-        clock.advance(crate::IDLE_LIMIT);
-        std::thread::sleep(Duration::from_millis(20));
+        assert!(
+            std::time::Instant::now() < until,
+            "one frame's wait was not enough"
+        );
+        std::thread::sleep(Duration::from_millis(5));
     }
     let e = sender.join().unwrap().unwrap_err();
     assert!(

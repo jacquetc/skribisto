@@ -5412,6 +5412,7 @@ copies-folder-not-here = Nic se nestalo: projekt { $path } zatím není v tomto 
 copies-project-unreadable = Nic nebylo provedeno: projekt { $path } nelze přečíst.
 copies-set-aside-failed = Nic nebylo provedeno: soubor tohoto projektu se nepodařilo nejprve uschovat do { $path }.
 copies-not-written = Nic se nezměnilo: novou verzi projektu se nepodařilo zapsat do { $path }.
+copies-scratch-failed = Nic nebylo provedeno: do pracovní složky tohoto počítače { $path } nelze nic zapsat.
 copies-cancelled-after-recovery = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení { $path } dokončeno nebo vráceno a tak zůstane: otevřete projekt a podívejte se, kterou verzi nyní obsahuje.
 copies-cancelled-after-recovery-kept-at = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení tohoto projektu dokončeno nebo vráceno a tak zůstane. Přinesená kopie už není tam, kde byla; je uschována v { $path }.
 copies-share-not-written = Do { $path } nebyla zapsána žádná kopie.
