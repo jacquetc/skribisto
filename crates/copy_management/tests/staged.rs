@@ -216,6 +216,7 @@ fn a_folder_whose_seal_says_a_save_has_begun_is_a_save_in_progress() {
     assert_eq!(seen.shape, StagedCopyShape::Folder);
     assert_eq!(seen.unique_id, unique_id_at(&root), "whose it is, still");
     assert_eq!(seen.digest, staged::folder_digest(&root).unwrap().unwrap());
+    assert_eq!(seen.state_fp, "", "nor one a save may be writing into");
 
     // Begun by this program, and never ended: a save in progress all the same.
     skrib::seal::write(
@@ -251,6 +252,10 @@ fn a_folder_holding_a_file_its_seal_does_not_name_is_not_whole() {
     assert_eq!(seen.condition, StagedCopyCondition::FolderNotWhole);
     assert_eq!(seen.unique_id, unique_id_at(&root));
     assert_eq!(seen.digest, staged::folder_digest(&root).unwrap().unwrap());
+    assert_eq!(
+        seen.state_fp, "",
+        "a folder that is not whole names no state"
+    );
 }
 
 /// With no seal at all, the folder is judged by what its lists name and by

@@ -5001,6 +5001,12 @@ features:
       # read; empty when no manifest reads.
       - name: unique_id
         type: string
+      # The name of the state the copy holds (skrib_format::lineage::state_fingerprint),
+      # the value compare_copies gives as other_fp for the same copy: two copies that
+      # give the same one hold the same state, whatever their bytes. Filled only when
+      # the condition is Whole; empty otherwise.
+      - name: state_fp
+        type: string
       # The entries beside it whose name is its own name as a sync service decorates a
       # conflict copy, a mark no writer gives (sync_names), sorted by name; and in the
       # same order the identity each states, empty for one that does not read as a

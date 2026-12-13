@@ -195,6 +195,7 @@ pub struct StagedCopyDto {
     pub shape: StagedCopyShape,
     pub digest: String,
     pub unique_id: String,
+    pub state_fp: String,
     pub conflict_copy_paths: Vec<String>,
     pub conflict_copy_unique_ids: Vec<String>,
     pub presence_devices: Vec<String>,

@@ -73,6 +73,17 @@
 //!   operating system's litter, what is inside a stored file's folder). Its
 //!   identity is said all the same, from its manifest, when that is here.
 //!
+//! # The state
+//!
+//! A copy that is whole also gives the name of the state it holds
+//! (`skrib_format::lineage::state_fingerprint`, read from the project as the
+//! inspection read it), the very value `compare_copies` gives for that copy. Two
+//! files with different bytes can hold one state (a single file and a folder, or
+//! a save that changed nothing but the archive's dates), and the digest tells
+//! them apart where the state does not: the digest says whether the bytes moved,
+//! the state whether what the project holds did. A copy that is not whole gives
+//! no state.
+//!
 //! # What is read, and how often
 //!
 //! A single file is read twice: once whole for its digest, and once by the
@@ -159,6 +170,8 @@ struct Found {
     shape: StagedCopyShape,
     digest: String,
     unique_id: String,
+    /// The name of the state it holds, when it is whole.
+    state_fp: String,
 }
 
 impl Found {
@@ -168,6 +181,7 @@ impl Found {
             shape,
             digest: String::new(),
             unique_id: String::new(),
+            state_fp: String::new(),
         }
     }
 }
@@ -207,6 +221,7 @@ pub fn inspect(
         shape: found.shape,
         digest: found.digest,
         unique_id: found.unique_id,
+        state_fp: found.state_fp,
         ..Default::default()
     };
     for (copy, unique_id) in conflict_copies(&project) {
@@ -337,6 +352,7 @@ fn look_at(
             ));
             match skrib_format::read_bundle_until(&text, &stop) {
                 Ok(bundle) => {
+                    found.state_fp = skrib_format::lineage::state_fingerprint(&bundle);
                     found.unique_id = bundle.manifest.work.unique_id;
                     StagedCopyCondition::Whole
                 }
@@ -496,7 +512,10 @@ fn look_at_folder(
         &orphans,
         &kept,
     ) {
-        Health::Whole => StagedCopyCondition::Whole,
+        Health::Whole => {
+            found.state_fp = skrib_format::lineage::state_fingerprint(&bundle);
+            StagedCopyCondition::Whole
+        }
         Health::Reading(reasons) => condition_of(&reasons),
     };
     Ok(found)

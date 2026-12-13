@@ -625,6 +625,115 @@ fn the_same_state_as_a_folder_and_as_a_single_file_is_identical() {
     );
 }
 
+// ── inspect_staged_copy: the state a copy holds ─────────────────────────────
+
+/// What the inspection of a staged copy says of the file or folder at `path`.
+fn inspected(path: &Path) -> copy_management::StagedCopyDto {
+    let mut mgr = LongOperationManager::new();
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    let id = copies::inspect_staged_copy(
+        &db,
+        &hub,
+        &mut mgr,
+        &copy_management::InspectStagedCopyDto {
+            path: s(path),
+            device: String::new(),
+            host: String::new(),
+        },
+    )
+    .unwrap();
+    finished(&mgr, &id).expect("inspect");
+    copies::get_inspect_staged_copy_result(&mgr, &id)
+        .unwrap()
+        .unwrap()
+}
+
+/// The inspection of a staged copy names the state it holds with the value a
+/// comparison gives for that copy, as a single file and as a folder, so that a
+/// caller can tell "the same state" from the inspection alone.
+#[test]
+fn the_inspection_names_the_state_a_comparison_names() {
+    let (dir, here, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let seen = compare(&here, &here.path, &there.path);
+    assert_eq!(seen.relation, CopyRelation::OtherIsNewer);
+    let staged = inspected(&there.path);
+    assert_eq!(
+        staged.condition,
+        copy_management::StagedCopyCondition::Whole
+    );
+    assert_eq!(staged.state_fp, seen.other_fp);
+    assert_eq!(inspected(&here.path).state_fp, seen.mine_fp);
+    assert_ne!(staged.state_fp, seen.mine_fp);
+
+    // A project kept as a folder, and a single file of it: one state.
+    let kept = Desk::create(&dir.path().join("Kept"), true);
+    let copy = dir.path().join("kept copy.skrib");
+    kept.share(&copy);
+    let seen = compare(&kept, &kept.path, &copy);
+    assert_eq!(seen.relation, CopyRelation::Identical);
+    let (folder, file) = (inspected(&kept.path), inspected(&copy));
+    assert_eq!(
+        folder.condition,
+        copy_management::StagedCopyCondition::Whole
+    );
+    assert_eq!(folder.state_fp, seen.mine_fp);
+    assert_eq!(file.state_fp, seen.other_fp);
+    assert_eq!(folder.state_fp, file.state_fp);
+}
+
+/// The state changes when what the project holds does, and a save that
+/// changes nothing leaves it as it was, though the file's bytes may move.
+#[test]
+fn the_state_inspected_moves_with_the_content_and_not_with_a_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+    let first = inspected(&here.path);
+    assert!(!first.state_fp.is_empty());
+    assert_eq!(first.state_fp, state_at(&here.path));
+
+    here.save();
+    let again = inspected(&here.path);
+    assert_eq!(
+        again.state_fp, first.state_fp,
+        "a save that changed nothing"
+    );
+
+    here.write_scene(0, "One more line.");
+    here.save();
+    let changed = inspected(&here.path);
+    assert_ne!(changed.state_fp, first.state_fp, "the content changed");
+    assert_ne!(changed.digest, first.digest);
+    assert_eq!(changed.state_fp, state_at(&here.path));
+}
+
+/// Only a copy that is whole names a state: nothing there, an empty file, a
+/// file that is no project, a project cut short.
+#[test]
+fn a_copy_that_is_not_whole_names_no_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+    let bytes = std::fs::read(&here.path).unwrap();
+    let cut = dir.path().join("cut.skrib");
+    std::fs::write(&cut, &bytes[..bytes.len() / 2]).unwrap();
+    let empty = dir.path().join("empty.skrib");
+    std::fs::write(&empty, b"").unwrap();
+    let other = dir.path().join("notes.txt");
+    std::fs::write(&other, b"not a project").unwrap();
+    for path in [&cut, &empty, &other, &dir.path().join("nothing.skrib")] {
+        let staged = inspected(path);
+        assert_ne!(
+            staged.condition,
+            copy_management::StagedCopyCondition::Whole,
+            "{}",
+            path.display()
+        );
+        assert_eq!(staged.state_fp, "", "{}", path.display());
+    }
+}
+
 /// What a build that keeps no record does to a copy: it writes other content
 /// and carries `lineage.ron` as a file it does not know.
 fn save_without_recording(path: &Path, title: &str) {
