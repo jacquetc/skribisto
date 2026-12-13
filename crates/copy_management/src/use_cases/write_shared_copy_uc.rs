@@ -263,6 +263,20 @@ pub const COPY_SOURCE_NOT_SAVED_TAG: &str = "[shared-copy-source-not-saved]";
 /// JSON string.
 pub const COPY_NOT_WRITTEN_TAG: &str = "[shared-copy-not-written]";
 
+/// What the text of the error starts with when the folder the copy was told to
+/// go in is not there, or is not a folder: no folder is ever made for a copy,
+/// and nothing was written, the project's own file included. The folder's path
+/// follows as a JSON string (`common::refusal_tags::with_path`).
+pub const COPY_NO_FOLDER_TAG: &str = "[shared-copy-no-folder]";
+
+/// The refusal of a copy whose folder is not there: [`COPY_NO_FOLDER_TAG`].
+fn no_folder(folder: &std::path::Path) -> anyhow::Error {
+    anyhow::Error::msg(common::refusal_tags::with_path(
+        COPY_NO_FOLDER_TAG,
+        &folder.display().to_string(),
+    ))
+}
+
 fn run(
     uow: &dyn WriteSharedCopyUnitOfWorkTrait,
     dto: &WriteSharedCopyDto,
@@ -318,6 +332,27 @@ fn run(
             COPY_ONTO_FOLDER_TAG,
             &path.display().to_string(),
         )));
+    }
+    // The folder it goes in was chosen by the writer, and is never made here: a
+    // mistyped folder made on the way would be a copy somewhere nobody chose,
+    // perhaps inside a synced folder. Told before the project is saved for it.
+    // A folder that cannot be looked at is left to the write, which says why.
+    let folder = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => std::path::Path::new("."),
+    };
+    match std::fs::metadata(folder) {
+        Ok(md) if md.is_dir() => {}
+        Ok(_) => return Err(no_folder(folder)),
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Err(no_folder(folder));
+        }
+        Err(_) => {}
     }
     // The place is looked at before anything is written anywhere: a copy that
     // cannot go where it was told leaves the project's file as it was.

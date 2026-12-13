@@ -5829,6 +5829,7 @@ copies-scratch-failed = Nic nie zostało zrobione: nie udało się nic zapisać 
 copies-cancelled-after-recovery = Anulowano. Zanim się zatrzymało, wcześniejsze, przerwane zastąpienie { $path } zostało dokończone albo cofnięte i tak pozostaje: otwórz projekt, aby zobaczyć, którą wersję teraz zawiera.
 copies-cancelled-after-recovery-kept-at = Anulowano. Zanim się zatrzymało, wcześniejsze, przerwane zastąpienie tego projektu zostało dokończone albo cofnięte i tak pozostaje. Wprowadzonej kopii nie ma już tam, gdzie była; jest przechowywana w { $path }.
 copies-share-not-written = Nie zapisano żadnej kopii w { $path }.
+copies-share-no-folder = Nie zapisano żadnej kopii: w { $path } nie ma folderu. Wybierz inny folder.
 copies-request-refused = Nic nie zostało zrobione: Skribisto nie mógł wykonać tej prośby w takiej postaci, w jakiej przyszła. Spróbuj ponownie; jeśli to się powtórzy, zgłoś to.
 # Pytanie zadawane, gdy otwierany plik zawiera projekt, który piszący już ma.
 copies-offer-title = Masz już ten projekt

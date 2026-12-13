@@ -5036,6 +5036,7 @@ copies-scratch-failed = Mitään ei tehty: tämän tietokoneen työkansioon { $p
 copies-cancelled-after-recovery = Peruttu. Ennen pysähtymistä aiempi, keskeytynyt kohteen { $path } korvaus vietiin loppuun tai peruttiin, ja se jää niin: avaa projekti nähdäksesi, minkä version se nyt sisältää.
 copies-cancelled-after-recovery-kept-at = Peruttu. Ennen pysähtymistä tämän projektin aiempi, keskeytynyt korvaus vietiin loppuun tai peruttiin, ja se jää niin. Tuotu kopio ei ole enää siellä, missä se oli; se säilytetään kohteessa { $path }.
 copies-share-not-written = Kopiota ei kirjoitettu kohteeseen { $path }.
+copies-share-no-folder = Kopiota ei kirjoitettu: kohteessa { $path } ei ole kansiota. Valitse toinen kansio.
 copies-request-refused = Mitään ei tehty: Skribisto ei pystynyt toteuttamaan tätä pyyntöä sellaisenaan. Yritä uudelleen; jos näin käy uudestaan, ilmoita siitä.
 # Kysytään, kun avattava tiedosto sisältää projektin, joka kirjoittajalla jo on.
 copies-offer-title = Sinulla on jo tämä projekti

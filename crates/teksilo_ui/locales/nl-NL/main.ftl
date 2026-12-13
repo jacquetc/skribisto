@@ -4970,6 +4970,7 @@ copies-scratch-failed = Er is niets gedaan: er kon niets worden geschreven in de
 copies-cancelled-after-recovery = Geannuleerd. Voordat het stopte, is een eerdere, onderbroken vervanging van { $path } afgemaakt of ongedaan gemaakt, en dat blijft zo: open het project om te zien welke versie het nu bevat.
 copies-cancelled-after-recovery-kept-at = Geannuleerd. Voordat het stopte, is een eerdere, onderbroken vervanging van dit project afgemaakt of ongedaan gemaakt, en dat blijft zo. De binnengehaalde kopie staat niet meer waar ze stond; ze wordt bewaard op { $path }.
 copies-share-not-written = Er is geen kopie geschreven op { $path }.
+copies-share-no-folder = Er is geen kopie geschreven: er is geen map op { $path }. Kies een andere map.
 copies-request-refused = Er is niets gedaan: Skribisto kon dit verzoek niet uitvoeren zoals het werd gedaan. Probeer het opnieuw; gebeurt het weer, meld het dan.
 # Gevraagd wanneer een bestand dat wordt geopend een project bevat dat de schrijver al heeft.
 copies-offer-title = U hebt dit project al

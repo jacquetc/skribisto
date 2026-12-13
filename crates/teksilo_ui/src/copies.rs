@@ -55,9 +55,10 @@ use frontend::AppContext;
 use frontend::commands::copy_management_commands as commands;
 use frontend::common::event::Event;
 use frontend::copy_management::{
-    COPY_NOT_SAVED_TAG, COPY_NOT_WRITTEN_TAG, COPY_ONTO_FOLDER_TAG, COPY_ONTO_PROJECT_TAG,
-    COPY_SOURCE_NOT_SAVED_TAG, COPY_TARGET_CHANGED_TAG, CompareCopiesDto, CopyComparisonDto,
-    CopyMergeOutcome, CopyRelation, ReplaceWithCopyDto, ReplaceWithCopyOutcome, WriteSharedCopyDto,
+    COPY_NO_FOLDER_TAG, COPY_NOT_SAVED_TAG, COPY_NOT_WRITTEN_TAG, COPY_ONTO_FOLDER_TAG,
+    COPY_ONTO_PROJECT_TAG, COPY_SOURCE_NOT_SAVED_TAG, COPY_TARGET_CHANGED_TAG, CompareCopiesDto,
+    CopyComparisonDto, CopyMergeOutcome, CopyRelation, ReplaceWithCopyDto, ReplaceWithCopyOutcome,
+    WriteSharedCopyDto,
 };
 
 use crate::app::WindowRole;
@@ -1318,6 +1319,8 @@ impl CopiesViewModel {
                     tr!(copies_share_source_not_saved())
                 } else if let Some(path) = tagged(&error, COPY_NOT_WRITTEN_TAG) {
                     tr!(copies_share_not_written(path = path))
+                } else if let Some(path) = tagged(&error, COPY_NO_FOLDER_TAG) {
+                    tr!(copies_share_no_folder(path = path))
                 } else if let Some(said) = request_refused(&error) {
                     said
                 } else {

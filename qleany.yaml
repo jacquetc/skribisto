@@ -4531,7 +4531,9 @@ features:
       # Which open Work to copy — see SaveWorkDto.work_id.
       - name: work_id
         type: uinteger
-      # Where the copy goes: a single file. The project's own path is refused.
+      # Where the copy goes: a single file, in a folder that exists. The project's own
+      # path is refused, and so is a place whose folder is not there: no folder is made
+      # for a copy ([shared-copy-no-folder], before the project is saved).
       - name: file_name
         type: string
       # The blake3 (hex) of the file at file_name the writer agreed to replace, taken

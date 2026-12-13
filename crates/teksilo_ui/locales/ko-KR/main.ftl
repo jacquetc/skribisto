@@ -3967,6 +3967,7 @@ copies-scratch-failed = 아무것도 하지 않았습니다. 이 컴퓨터의 �
 copies-cancelled-after-recovery = 취소했습니다. 멈추기 전에, 중단되었던 { $path }의 이전 교체가 완료되거나 되돌려졌으며 그대로 유지됩니다. 지금 어떤 버전이 들어 있는지 프로젝트를 열어 확인하세요.
 copies-cancelled-after-recovery-kept-at = 취소했습니다. 멈추기 전에, 중단되었던 이 프로젝트의 이전 교체가 완료되거나 되돌려졌으며 그대로 유지됩니다. 가져온 사본은 더 이상 원래 자리에 없으며 { $path }에 보관되어 있습니다.
 copies-share-not-written = { $path }에 사본을 쓰지 않았습니다.
+copies-share-no-folder = 사본을 쓰지 않았습니다. { $path }에 폴더가 없습니다. 다른 폴더를 선택하세요.
 copies-request-refused = 아무것도 하지 않았습니다. Skribisto가 이 요청을 받은 그대로 처리할 수 없었습니다. 다시 시도하세요. 다시 일어나면 알려 주세요.
 # 여는 파일에 작가가 이미 가지고 있는 프로젝트가 들어 있을 때 묻습니다.
 copies-offer-title = 이미 가지고 있는 프로젝트입니다

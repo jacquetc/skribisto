@@ -4981,6 +4981,7 @@ copies-scratch-failed = Ingenting ble gjort: ingenting kunne skrives i arbeidsma
 copies-cancelled-after-recovery = Avbrutt. Før det stoppet, ble en tidligere avbrutt erstatning av { $path } fullført eller angret, og slik blir det: åpne prosjektet for å se hvilken versjon det nå inneholder.
 copies-cancelled-after-recovery-kept-at = Avbrutt. Før det stoppet, ble en tidligere avbrutt erstatning av dette prosjektet fullført eller angret, og slik blir det. Kopien som ble hentet inn, er ikke lenger der den var; den tas vare på i { $path }.
 copies-share-not-written = Ingen kopi ble skrevet til { $path }.
+copies-share-no-folder = Ingen kopi ble skrevet: det finnes ingen mappe på { $path }. Velg en annen mappe.
 copies-request-refused = Ingenting ble gjort: Skribisto kunne ikke utføre denne forespørselen slik den ble gitt. Prøv igjen; skjer det igjen, ber vi deg melde fra.
 # Spørres når en fil som åpnes, inneholder et prosjekt forfatteren allerede har.
 copies-offer-title = Du har allerede dette prosjektet

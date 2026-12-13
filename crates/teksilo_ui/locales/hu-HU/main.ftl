@@ -4958,6 +4958,7 @@ copies-scratch-failed = Nem történt semmi: ennek a számítógépnek a munkama
 copies-cancelled-after-recovery = Megszakítva. Leállás előtt egy korábbi, félbeszakadt cseréje ennek: { $path } befejeződött vagy visszavonódott, és így is marad: nyissa meg a projektet, hogy lássa, melyik változatot tartalmazza most.
 copies-cancelled-after-recovery-kept-at = Megszakítva. Leállás előtt a projekt egy korábbi, félbeszakadt cseréje befejeződött vagy visszavonódott, és így is marad. A behozott másolat már nincs ott, ahol volt; itt őrizzük: { $path }.
 copies-share-not-written = Nem készült másolat ide: { $path }.
+copies-share-no-folder = Nem készült másolat: a(z) { $path } helyen nincs mappa. Válasszon másik mappát.
 copies-request-refused = Nem történt semmi: a Skribisto nem tudta végrehajtani ezt a kérést úgy, ahogy érkezett. Próbálja újra; ha ismét előfordul, kérjük, jelentse.
 # Akkor kérdezi a program, ha a megnyitandó fájl olyan projektet tartalmaz, amely az írónak már megvan.
 copies-offer-title = Ez a projekt már megvan Önnek

@@ -4924,6 +4924,7 @@ copies-scratch-failed = Hiçbir şey yapılmadı: bu bilgisayarın çalışma kl
 copies-cancelled-after-recovery = İptal edildi. Durmadan önce, { $path } için daha önce yarıda kalmış bir değiştirme tamamlandı ya da geri alındı ve öyle kalıyor: şimdi hangi sürümü içerdiğini görmek için projeyi açın.
 copies-cancelled-after-recovery-kept-at = İptal edildi. Durmadan önce, bu projenin daha önce yarıda kalmış bir değiştirmesi tamamlandı ya da geri alındı ve öyle kalıyor. Getirilen kopya artık olduğu yerde değil; { $path } konumunda saklanıyor.
 copies-share-not-written = { $path } konumuna kopya yazılmadı.
+copies-share-no-folder = Kopya yazılmadı: { $path } konumunda bir klasör yok. Başka bir klasör seçin.
 copies-request-refused = Hiçbir şey yapılmadı: Skribisto bu isteği yapıldığı biçimiyle yerine getiremedi. Yeniden deneyin; yine olursa lütfen bildirin.
 # Açılmakta olan dosya, yazarın zaten sahip olduğu bir projeyi içerdiğinde sorulur.
 copies-offer-title = Bu proje sizde zaten var

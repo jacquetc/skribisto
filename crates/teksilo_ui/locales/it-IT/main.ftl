@@ -4921,6 +4921,7 @@ copies-scratch-failed = Non è stato fatto nulla: non è stato possibile scriver
 copies-cancelled-after-recovery = Annullato. Prima di fermarsi, una sostituzione precedente di { $path } che era stata interrotta è stata completata o annullata, e resta così: apri il progetto per vedere quale versione contiene ora.
 copies-cancelled-after-recovery-kept-at = Annullato. Prima di fermarsi, una sostituzione precedente di questo progetto che era stata interrotta è stata completata o annullata, e resta così. La copia portata non è più dov'era; è conservata in { $path }.
 copies-share-not-written = Nessuna copia è stata scritta in { $path }.
+copies-share-no-folder = Nessuna copia è stata scritta: non c’è alcuna cartella in { $path }. Scegli un’altra cartella.
 copies-request-refused = Non è stato fatto nulla: Skribisto non ha potuto eseguire questa richiesta così come è stata fatta. Riprova; se succede di nuovo, segnalalo.
 # Chiesto quando un file che viene aperto contiene un progetto che chi scrive ha già.
 copies-offer-title = Hai già questo progetto

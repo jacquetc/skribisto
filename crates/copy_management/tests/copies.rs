@@ -1838,6 +1838,66 @@ fn a_copy_that_could_not_be_written_leaves_no_mark_on_the_project() {
     );
 }
 
+/// A copy told to go in a folder that is not there is refused at once, by its
+/// tag and that folder, before the project is saved for it: the project's file
+/// is not written at all, and no folder is made. A place whose folder is a
+/// file is refused the same way.
+#[test]
+fn a_copy_in_a_folder_that_is_not_there_is_refused_before_anything_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+    here.write_scene(0, "Typed and not saved.");
+    let bytes_before = std::fs::read(&here.path).unwrap();
+    let modified_before = std::fs::metadata(&here.path).unwrap().modified().unwrap();
+
+    let missing = dir.path().join("for the laptop").join("deeper");
+    let failed = here
+        .try_share(&missing.join("Novel copy.skrib"), "the laptop", "")
+        .unwrap_err();
+    assert_eq!(
+        common::refusal_tags::path_after(&failed, copy_management::COPY_NO_FOLDER_TAG),
+        Some(s(&missing)),
+        "{failed}"
+    );
+    assert!(
+        !dir.path().join("for the laptop").exists(),
+        "no folder made"
+    );
+
+    let a_file = dir.path().join("a file");
+    std::fs::write(&a_file, b"x").unwrap();
+    let failed = here
+        .try_share(&a_file.join("Novel copy.skrib"), "the laptop", "")
+        .unwrap_err();
+    assert_eq!(
+        common::refusal_tags::path_after(&failed, copy_management::COPY_NO_FOLDER_TAG),
+        Some(s(&a_file)),
+        "{failed}"
+    );
+
+    assert_eq!(
+        std::fs::read(&here.path).unwrap(),
+        bytes_before,
+        "the project was not saved for a copy that could not go anywhere"
+    );
+    assert_eq!(
+        std::fs::metadata(&here.path).unwrap().modified().unwrap(),
+        modified_before
+    );
+    assert_eq!(
+        files_in(dir.path()).len(),
+        2,
+        "nothing beside the project and the file: {:?}",
+        files_in(dir.path())
+    );
+
+    // Given a folder that is there, the same copy is written.
+    let there = dir.path().join("for the laptop");
+    std::fs::create_dir(&there).unwrap();
+    let written = here.share(&there.join("Novel copy.skrib"));
+    assert_eq!(written.output_path, s(&there.join("Novel copy.skrib")));
+}
+
 /// The failures a caller words are told by their tag and the path they are
 /// about: the project's own file that does not read, and a place to keep its
 /// version that cannot be written in. Nothing was done either way.

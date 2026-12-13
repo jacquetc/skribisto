@@ -71,7 +71,8 @@
 //! - `copy_management::use_cases::write_shared_copy_uc`, each followed by a path or by
 //!   nothing: `[shared-copy-target-changed]`, `[shared-copy-onto-project]`,
 //!   `[shared-copy-onto-folder]`, `[shared-copy-not-saved]`, `[shared-copy-of-backup]`,
-//!   `[shared-copy-source-not-saved]`, `[shared-copy-not-written]`.
+//!   `[shared-copy-source-not-saved]`, `[shared-copy-not-written]`,
+//!   `[shared-copy-no-folder]` (followed by the folder that is not there).
 //! - `link_management::linking`, the steps of an exchange with another device, read
 //!   as the copies' tags are (they open the text). Followed by nothing:
 //!   `[link-cancelled]`, `[link-cancelled-after-sent]`, `[link-receipt-unconfirmed]`,

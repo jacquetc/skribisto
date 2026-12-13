@@ -5416,6 +5416,7 @@ copies-scratch-failed = Nic nebylo provedeno: do pracovní složky tohoto počí
 copies-cancelled-after-recovery = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení { $path } dokončeno nebo vráceno a tak zůstane: otevřete projekt a podívejte se, kterou verzi nyní obsahuje.
 copies-cancelled-after-recovery-kept-at = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení tohoto projektu dokončeno nebo vráceno a tak zůstane. Přinesená kopie už není tam, kde byla; je uschována v { $path }.
 copies-share-not-written = Do { $path } nebyla zapsána žádná kopie.
+copies-share-no-folder = Nebyla zapsána žádná kopie: v { $path } není žádná složka. Zvolte jinou složku.
 copies-request-refused = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést. Zkuste to znovu; pokud se to bude opakovat, nahlaste to prosím.
 # Dotaz, když otevíraný soubor obsahuje projekt, který autor už má.
 copies-offer-title = Tento projekt už máte

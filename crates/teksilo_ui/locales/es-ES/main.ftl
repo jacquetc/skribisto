@@ -5058,6 +5058,7 @@ copies-scratch-failed = No se ha hecho nada: no se ha podido escribir nada en la
 copies-cancelled-after-recovery = Cancelado. Antes de detenerse, se terminó o deshizo una sustitución anterior de { $path } que se había interrumpido, y así se queda: abra el proyecto para ver qué versión contiene ahora.
 copies-cancelled-after-recovery-kept-at = Cancelado. Antes de detenerse, se terminó o deshizo una sustitución anterior de este proyecto que se había interrumpido, y así se queda. La copia traída ya no está donde estaba; se conserva en { $path }.
 copies-share-not-written = No se ha escrito ninguna copia en { $path }.
+copies-share-no-folder = No se ha escrito ninguna copia: no hay ninguna carpeta en { $path }. Elija otra carpeta.
 copies-request-refused = No se hizo nada: Skribisto no pudo llevar a cabo esta petición tal como se hizo. Vuelva a intentarlo; si vuelve a ocurrir, infórmelo, por favor.
 # Se pregunta cuando un archivo que se está abriendo contiene un proyecto que el escritor ya tiene.
 copies-offer-title = Ya tiene este proyecto

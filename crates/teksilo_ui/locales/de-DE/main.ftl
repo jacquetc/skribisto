@@ -5056,6 +5056,7 @@ copies-scratch-failed = Es wurde nichts getan: In den Arbeitsordner dieses Compu
 copies-cancelled-after-recovery = Abgebrochen. Vorher wurde ein früheres, unterbrochenes Ersetzen von { $path } abgeschlossen oder rückgängig gemacht, und das bleibt so: Öffnen Sie das Projekt, um zu sehen, welche Version es jetzt enthält.
 copies-cancelled-after-recovery-kept-at = Abgebrochen. Vorher wurde ein früheres, unterbrochenes Ersetzen dieses Projekts abgeschlossen oder rückgängig gemacht, und das bleibt so. Die hereingeholte Kopie ist nicht mehr dort, wo sie war; sie wird unter { $path } aufbewahrt.
 copies-share-not-written = Unter { $path } wurde keine Kopie geschrieben.
+copies-share-no-folder = Es wurde keine Kopie geschrieben: Unter { $path } gibt es keinen Ordner. Wählen Sie einen anderen Ordner.
 copies-request-refused = Es wurde nichts getan: Skribisto konnte diese Anfrage so, wie sie gestellt wurde, nicht ausführen. Versuchen Sie es erneut; wenn es wieder geschieht, melden Sie es bitte.
 # Frage, wenn eine Datei, die geöffnet wird, ein Projekt enthält, das es schon gibt.
 copies-offer-title = Dieses Projekt haben Sie bereits

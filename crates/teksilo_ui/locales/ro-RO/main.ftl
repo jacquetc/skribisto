@@ -5826,6 +5826,7 @@ copies-scratch-failed = Nu s-a făcut nimic: nu s-a putut scrie nimic în dosaru
 copies-cancelled-after-recovery = Anulat. Înainte de oprire, o înlocuire anterioară a { $path }, care fusese întreruptă, a fost terminată sau anulată și rămâne așa: deschideți proiectul ca să vedeți ce versiune conține acum.
 copies-cancelled-after-recovery-kept-at = Anulat. Înainte de oprire, o înlocuire anterioară a acestui proiect, care fusese întreruptă, a fost terminată sau anulată și rămâne așa. Copia adusă nu mai este unde era; este păstrată la { $path }.
 copies-share-not-written = Nu a fost scrisă nicio copie la { $path }.
+copies-share-no-folder = Nu a fost scrisă nicio copie: nu există niciun dosar la { $path }. Alegeți alt dosar.
 copies-request-refused = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută. Încercați din nou; dacă se repetă, raportați problema.
 # Întrebare pusă când un fișier care se deschide conține un proiect pe care scriitorul îl are deja.
 copies-offer-title = Aveți deja acest proiect

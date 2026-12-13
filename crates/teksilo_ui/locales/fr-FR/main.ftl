@@ -5465,6 +5465,7 @@ copies-scratch-failed = Rien n’a été fait : rien n’a pu être écrit dans 
 copies-cancelled-after-recovery = Annulé. Avant l’arrêt, un remplacement antérieur de { $path }, qui avait été interrompu, a été terminé ou défait, et le reste : ouvrez le projet pour voir quelle version il contient maintenant.
 copies-cancelled-after-recovery-kept-at = Annulé. Avant l’arrêt, un remplacement antérieur de ce projet, qui avait été interrompu, a été terminé ou défait, et le reste. La copie apportée n’est plus là où elle était ; elle est conservée à { $path }.
 copies-share-not-written = Aucune copie n’a été écrite à { $path }.
+copies-share-no-folder = Aucune copie n’a été écrite : il n’y a pas de dossier à { $path }. Choisissez un autre dossier.
 copies-request-refused = Rien n’a été fait : Skribisto n’a pas pu donner suite à cette demande telle qu’elle a été faite. Réessayez ; si cela se reproduit, signalez-le.
 # Demandé quand un fichier en cours d’ouverture contient un projet que l’auteur a déjà.
 copies-offer-title = Vous avez déjà ce projet

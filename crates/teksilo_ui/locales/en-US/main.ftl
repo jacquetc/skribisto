@@ -5572,6 +5572,7 @@ copies-scratch-failed = Nothing was done: nothing could be written in this compu
 copies-cancelled-after-recovery = Cancelled. Before it stopped, an earlier replacement of { $path } that had been interrupted was finished or undone, and stays so: open the project to see which version it now holds.
 copies-cancelled-after-recovery-kept-at = Cancelled. Before it stopped, an earlier replacement of this project that had been interrupted was finished or undone, and stays so. The copy that was brought in is no longer where it was; it is kept at { $path }.
 copies-share-not-written = No copy was written at { $path }.
+copies-share-no-folder = No copy was written: there is no folder at { $path }. Choose another folder.
 copies-request-refused = Nothing was done: Skribisto could not act on this request as it was made. Try again; if it happens again, please report it.
 # Asked when a file being opened holds a project the writer already has.
 copies-offer-title = You already have this project

@@ -20,6 +20,7 @@ pub(crate) mod use_cases;
 pub use dtos::*;
 /// How a refused copy's error starts, for the interface to word.
 pub use use_cases::write_shared_copy_uc::{
-    COPY_NOT_SAVED_TAG, COPY_NOT_WRITTEN_TAG, COPY_OF_BACKUP_TAG, COPY_ONTO_FOLDER_TAG,
-    COPY_ONTO_PROJECT_TAG, COPY_SOURCE_NOT_SAVED_TAG, COPY_TARGET_CHANGED_TAG,
+    COPY_NO_FOLDER_TAG, COPY_NOT_SAVED_TAG, COPY_NOT_WRITTEN_TAG, COPY_OF_BACKUP_TAG,
+    COPY_ONTO_FOLDER_TAG, COPY_ONTO_PROJECT_TAG, COPY_SOURCE_NOT_SAVED_TAG,
+    COPY_TARGET_CHANGED_TAG,
 };

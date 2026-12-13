@@ -4809,6 +4809,7 @@ copies-scratch-failed = Nenio estis farita: nenio povis esti skribita en la labo
 copies-cancelled-after-recovery = Nuligita. Antaŭ ol ĝi haltis, pli frua interrompita anstataŭigo de { $path } estis finita aŭ malfarita, kaj tiel restas: malfermu la projekton por vidi, kiun version ĝi nun enhavas.
 copies-cancelled-after-recovery-kept-at = Nuligita. Antaŭ ol ĝi haltis, pli frua interrompita anstataŭigo de ĉi tiu projekto estis finita aŭ malfarita, kaj tiel restas. La enportita kopio ne plu estas kie ĝi estis; ĝi estas konservata ĉe { $path }.
 copies-share-not-written = Neniu kopio estis skribita ĉe { $path }.
+copies-share-no-folder = Neniu kopio estis skribita: ne estas dosierujo ĉe { $path }. Elektu alian dosierujon.
 copies-request-refused = Nenio estis farita: Skribisto ne povis plenumi ĉi tiun peton tia, kia ĝi estis farita. Reprovu; se tio denove okazas, bonvolu raporti ĝin.
 # Demandata, kiam malfermata dosiero enhavas verkon, kiun la verkisto jam havas.
 copies-offer-title = Vi jam havas ĉi tiun verkon
