@@ -302,10 +302,13 @@ pub fn lock_or_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// re-checking it on a timer. A worker marks its id finished here as the very
 /// last thing it does — after the result is stored, the event emitted, and the
 /// final status set — so a waiter woken by it is guaranteed to observe all
-/// three. In particular, `is_finished(id) == true` implies
-/// [`LongOperationManager::get_operation_result`] already has the result (for a
-/// `Completed` operation), which is what makes an event-free blocking wait
-/// correct.
+/// three. In particular, `is_finished(id) == true` implies that the result of a
+/// `Completed` operation was stored before the signal, which is what makes an
+/// event-free blocking wait correct. It may have been forgotten since: once more
+/// than [`LongOperationManager::finished_retention`] operations have finished
+/// after it, `is_finished` stays true and the result is gone.
+/// [`LongOperationManager::get_operation_outcome`] tells which, where
+/// [`LongOperationManager::get_operation_result`]'s `None` cannot.
 ///
 /// Obtain one via [`LongOperationManager::completion_signal`] and block on it
 /// **after** releasing any lock guarding the manager — see that method.
@@ -1106,7 +1109,8 @@ impl LongOperationManager {
     /// let completion = ctx.long_operation_manager.lock().completion_signal();
     /// // manager lock released here
     /// completion.wait_for(&op_id, Some(Duration::from_secs(30)));
-    /// let result = ctx.long_operation_manager.lock().get_operation_result(&op_id);
+    /// // How it ended: its result, or failed, cancelled, or forgotten.
+    /// let outcome = ctx.long_operation_manager.lock().get_operation_outcome(&op_id);
     /// ```
     pub fn completion_signal(&self) -> Arc<OperationCompletion> {
         Arc::clone(&self.completion)
