@@ -114,8 +114,10 @@ même quand l’horloge d’un des appareils est fausse.
 - *Impossible de dire lequel est le plus récent* : les deux sont le même projet, mais aucun des
   deux fichiers ne garde la trace d’un état par lequel l’autre est passé. Cela arrive avec une
   copie faite en copiant le fichier à la main, avec une version de Skribisto qui ne gardait pas
-  cette trace. Rien n’est remplacé. *Fusionner…* est proposé ici aussi, mais sans rien à quoi
-  mesurer les deux, chaque différence devient une question.
+  cette trace. Rien n’est remplacé. *Ouvrir la copie* vient en premier : la copie s’ouvre comme un
+  projet distinct, et les deux restent tels qu’ils sont. *Fusionner…* est proposé aussi, mais sans
+  rien à quoi mesurer les deux, chaque différence peut devenir une question, et il peut y en avoir
+  beaucoup.
 - *Un autre projet* : le fichier que vous avez sélectionné n’est pas une copie de ce projet.
 
 Avant toute comparaison, enregistrez votre projet : la comparaison porte sur les deux fichiers. Un

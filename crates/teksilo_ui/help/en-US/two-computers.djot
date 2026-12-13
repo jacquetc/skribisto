@@ -102,8 +102,10 @@ right even when the clock of one device is wrong.
   the same thing (see below). *Open the copy* opens it as a separate project instead.
 - *Which is newer cannot be told*: the two are the same project, but neither file records a state
   the other went through. This happens with a copy made by copying the file by hand with a version
-  of Skribisto that kept no record. Nothing is replaced. *Bring them together…* is offered here
-  too, but with nothing to measure the two against, every difference is a question.
+  of Skribisto that kept no record. Nothing is replaced. *Open the copy* comes first: it opens the
+  copy as a separate project and keeps the two as they are. *Bring them together…* is offered too,
+  but with nothing to measure the two against, every difference may be a question, and there can
+  be many.
 - *Another project*: the file you picked is not a copy of this project.
 
 Before anything is compared, save your project: the comparison is between the two files. A

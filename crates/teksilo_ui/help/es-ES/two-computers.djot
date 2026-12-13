@@ -111,8 +111,9 @@ eso es correcta incluso cuando el reloj de uno de los dispositivos está mal.
 - *No se puede saber cuál es más reciente*: los dos son el mismo proyecto, pero ninguno de los dos
   archivos registra un estado por el que haya pasado el otro. Esto ocurre con una copia hecha
   copiando el archivo a mano con una versión de Skribisto que no llevaba ese registro. No se
-  reemplaza nada. *Combinar…* se ofrece también aquí, pero sin nada con que medir los dos, cada
-  diferencia es una pregunta.
+  reemplaza nada. *Abrir la copia* aparece primero: abre la copia como un proyecto aparte y
+  conserva los dos tal como están. *Combinar…* también se ofrece, pero sin nada con que medir los
+  dos, cada diferencia puede ser una pregunta, y pueden ser muchas.
 - *Otro proyecto*: el archivo que ha seleccionado no es una copia de este proyecto.
 
 Antes de comparar nada, guarde su proyecto: la comparación se hace entre los dos archivos. Un

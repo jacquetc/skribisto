@@ -107,8 +107,9 @@ wtedy, gdy zegar jednego z urządzeń źle chodzi.
 - *Nie da się ustalić, co jest nowsze*: to ten sam projekt, ale żaden z dwóch plików nie zawiera
   zapisu stanu, przez który przeszedł drugi. Tak bywa z kopią zrobioną przez ręczne skopiowanie
   pliku w wersji Skribisto, która nie prowadziła takiego zapisu. Nic nie zostaje zastąpione.
-  *Połącz je…* jest dostępne także tutaj, ale skoro nie ma do czego porównać obu wersji, każda
-  różnica staje się pytaniem.
+  *Otwórz kopię* jest na pierwszym miejscu: otwiera kopię jako osobny projekt i zachowuje obie
+  wersje bez zmian. *Połącz je…* jest dostępne także tutaj, ale skoro nie ma do czego porównać obu
+  wersji, każda różnica może stać się pytaniem, a pytań może być wiele.
 - *Inny projekt*: wybrany plik nie jest kopią tego projektu.
 
 Zanim cokolwiek zostanie porównane, zapisz swój projekt: porównywane są dwa pliki. Projekt trzymany

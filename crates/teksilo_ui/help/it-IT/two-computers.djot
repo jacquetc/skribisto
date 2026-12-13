@@ -110,9 +110,10 @@ quando l'orologio di uno dei dispositivi è sbagliato.
   copia* la apre invece come progetto separato.
 - *Non si può dire quale sia più recente*: i due sono lo stesso progetto, ma nessuno dei due file
   registra uno stato per cui l'altro è passato. Succede con una copia fatta copiando il file a
-  mano con una versione di Skribisto che non teneva questa traccia. Nulla viene sostituito.
-  *Unisci…* è proposto anche qui, ma senza nulla con cui misurare i due, ogni differenza diventa
-  una domanda.
+  mano con una versione di Skribisto che non teneva questa traccia. Nulla viene sostituito. *Apri
+  la copia* viene per primo: apre la copia come progetto separato e mantiene i due così come sono.
+  *Unisci…* è proposto anche qui, ma senza nulla con cui misurare i due, ogni differenza può
+  diventare una domanda, e possono essere molte.
 - *Un altro progetto*: il file che hai selezionato non è una copia di questo progetto.
 
 Prima di qualsiasi confronto, salva il tuo progetto: il confronto avviene tra i due file. Un

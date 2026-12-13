@@ -115,8 +115,10 @@ Dateien. Sie stimmt also auch dann, wenn die Uhr eines Geräts falsch geht.
 - *Was neuer ist, lässt sich nicht feststellen*: Beide sind dasselbe Projekt, aber keine der
   beiden Dateien verzeichnet einen Stand, den die andere durchlaufen hat. Das kommt vor, wenn die
   Kopie durch Kopieren der Datei von Hand entstand, mit einer Version von Skribisto, die nichts
-  aufzeichnete. Es wird nichts ersetzt. *Zusammenführen…* wird auch hier angeboten; da es aber
-  nichts gibt, woran sich die beiden messen ließen, wird jeder Unterschied zu einer Frage.
+  aufzeichnete. Es wird nichts ersetzt. *Kopie öffnen* steht an erster Stelle: Es öffnet die Kopie
+  als eigenes Projekt und lässt beide, wie sie sind. *Zusammenführen…* wird auch angeboten; da es
+  aber nichts gibt, woran sich die beiden messen ließen, kann jeder Unterschied zu einer Frage
+  werden, und das können viele sein.
 - *Ein anderes Projekt*: Die ausgewählte Datei ist keine Kopie dieses Projekts.
 
 Speichern Sie Ihr Projekt, bevor verglichen wird: Verglichen werden die beiden Dateien. Ein Projekt,

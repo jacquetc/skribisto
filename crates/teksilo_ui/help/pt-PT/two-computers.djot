@@ -109,8 +109,9 @@ quando o relógio de um dos dispositivos está errado.
 - *Não é possível saber qual é mais recente*: os dois são o mesmo projeto, mas nenhum dos dois
   ficheiros regista um estado por que o outro tenha passado. Isto acontece com uma cópia feita
   copiando o ficheiro à mão com uma versão do Skribisto que não mantinha esse registo. Nada é
-  substituído. *Juntar…* também é oferecido aqui, mas sem nada com que medir os dois, cada
-  diferença é uma pergunta.
+  substituído. *Abrir a cópia* aparece primeiro: abre a cópia como um projeto separado e mantém os
+  dois como estão. *Juntar…* também é oferecido, mas sem nada com que medir os dois, cada diferença
+  pode ser uma pergunta, e podem ser muitas.
 - *Outro projeto*: o ficheiro que selecionou não é uma cópia deste projeto.
 
 Antes de qualquer comparação, guarde o seu projeto: a comparação é feita entre os dois ficheiros. Um

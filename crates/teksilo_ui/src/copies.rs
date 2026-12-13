@@ -207,6 +207,11 @@ pub(crate) enum Wording {
 /// record says how they stand. A project kept as a folder is offered the same:
 /// it is replaced as a whole, and one that is not whole on this computer is
 /// refused when the files are read, with the reason.
+///
+/// When nothing on record says how they stand, opening the copy, which keeps
+/// the two as they are, comes first, and bringing them together second: with
+/// nothing to measure them against, every difference may be a question, and
+/// the writer is told so before choosing.
 pub(crate) fn answer(relation: &CopyRelation) -> (Wording, Vec<Choice>) {
     match relation {
         CopyRelation::Identical => (Wording::Identical, vec![Choice::Close]),
@@ -221,7 +226,7 @@ pub(crate) fn answer(relation: &CopyRelation) -> (Wording, Vec<Choice>) {
         ),
         CopyRelation::NoCommonState => (
             Wording::NoCommonState,
-            vec![Choice::Merge, Choice::OpenCopy, Choice::Close],
+            vec![Choice::OpenCopy, Choice::Merge, Choice::Close],
         ),
         CopyRelation::DifferentProject => {
             (Wording::Different, vec![Choice::OpenCopy, Choice::Close])
@@ -903,7 +908,11 @@ impl CopiesViewModel {
             Wording::NoCommonState => (
                 tr!(copies_no_common_title()),
                 tr!(copies_no_common_text(name = name)),
-                Some(self.merge_offer_info()),
+                Some(if self.aside_dir.is_some() {
+                    tr!(copies_no_common_offer_info())
+                } else {
+                    tr!(copies_no_common_offer_info_beside())
+                }),
             ),
             Wording::Different => (
                 tr!(copies_different_title()),
@@ -1403,7 +1412,8 @@ mod tests {
     }
 
     /// Two copies that both changed, or with nothing in common on record, can
-    /// be brought together or kept as two projects. Closing stays last.
+    /// be brought together or kept as two projects. With nothing in common on
+    /// record, keeping both comes first. Closing stays last.
     #[test]
     fn copies_that_both_changed_can_be_brought_together() {
         assert_eq!(
@@ -1417,7 +1427,7 @@ mod tests {
             answer(&CopyRelation::NoCommonState),
             (
                 Wording::NoCommonState,
-                vec![Choice::Merge, Choice::OpenCopy, Choice::Close]
+                vec![Choice::OpenCopy, Choice::Merge, Choice::Close]
             )
         );
     }
