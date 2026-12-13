@@ -5969,6 +5969,7 @@ dependencies = [
  "serde_json",
  "skribisto-common",
  "skribisto-macros",
+ "skribisto-progress-management",
  "skribisto-project-merge",
  "skribisto-skrib-format",
  "skribisto-work-management",

@@ -184,12 +184,34 @@ pub(crate) fn history<R: SnapshotReads + ?Sized>(
     Ok((work_info, existing))
 }
 
+/// Where a record measures the day's words from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Start {
+    /// From the count taken last, as every record of the window does
+    /// ([`day_start`]).
+    TakenLast,
+    /// From the count recorded, less what the day already showed: the day keeps
+    /// what it showed and adds nothing, as after a row of another counting rule.
+    /// What a merge records on the merged text (`crate::merged`): the words it
+    /// brought in were filed on the days they were written.
+    Count,
+}
+
 /// Record `dto`: the WorkInfo written to, or `None` when nothing was written: the
 /// day's row already held these totals, and was the row written last, with nothing
 /// else to change.
 pub(crate) fn record<R: SnapshotRows + ?Sized>(
     uow: &R,
     dto: &RecordProgressSnapshotDto,
+) -> Result<Option<EntityId>> {
+    record_from(uow, dto, Start::TakenLast)
+}
+
+/// [`record`], the day measured from `start`.
+pub(crate) fn record_from<R: SnapshotRows + ?Sized>(
+    uow: &R,
+    dto: &RecordProgressSnapshotDto,
+    from: Start,
 ) -> Result<Option<EntityId>> {
     let (work_info, existing) = history(uow, dto.work_id as EntityId)?;
     let day_key = truncate_to_day(dto.day);
@@ -205,13 +227,19 @@ pub(crate) fn record<R: SnapshotRows + ?Sized>(
         .filter(|s| !replaced.contains(&s.id))
         .collect();
 
-    let baseline_word_count =
-        day_start(&existing, day_key, Series::Total, dto.total_word_count, now);
+    let baseline_word_count = day_start(
+        &existing,
+        day_key,
+        Series::Total,
+        dto.total_word_count,
+        now,
+        from,
+    );
     let baseline_book_word_counts: Vec<i64> = dto
         .book_item_ids
         .iter()
         .zip(&dto.book_word_counts)
-        .map(|(&id, &count)| day_start(&existing, day_key, Series::Book(id), count, now))
+        .map(|(&id, &count)| day_start(&existing, day_key, Series::Book(id), count, now, from))
         .collect();
     // Written after every row of the history, even by a clock behind the one that
     // wrote one of them: the count taken last is the row written last. A row stamped
@@ -407,19 +435,26 @@ pub(crate) fn last_of(
 /// What this cannot tell:
 /// - Two copies brought together: their rows were counted on two texts. The first
 ///   record after counts the words since the count taken last, which may be the other
-///   copy's, and so shows as today's the words that copy did not hold.
+///   copy's, and so shows as today's the words that copy did not hold. A merge made
+///   by `apply_copy_merge` writes today's row itself, on the merged text
+///   (`crate::merged`), so that what it brought in is not counted again; two copies
+///   brought together any other way are not told apart.
 /// - A Book left out of a record of the day (no prose to count) and back later the same
 ///   day: the replaced row held where its day started, and no row holds it any more. It
 ///   starts again from the count taken last of it on another day, or from its own count
 ///   when no other day holds it.
 /// - Two rows of different days whose ranges overlap (a hand-edited history, or two
 ///   copies brought together) both show.
+///
+/// With [`Start::Count`] the day is measured as in the last case, whatever the count
+/// taken last: it keeps what it showed, and goes on from `count`.
 fn day_start(
     existing: &[ProgressSnapshot],
     day: DateTime<Utc>,
     s: Series,
     count: i64,
     now: DateTime<Utc>,
+    start_from: Start,
 ) -> i64 {
     let history = days_of(existing.iter().map(|row| (row, Some(row.id))), s);
     let date = day.date_naive();
@@ -439,7 +474,11 @@ fn day_start(
         )
     });
     let showed = i128::from(own.map_or(0, |(_, _, showed)| showed));
-    let baseline = match last_of(existing, s, now) {
+    let taken_last = match start_from {
+        Start::TakenLast => last_of(existing, s, now),
+        Start::Count => None,
+    };
+    let baseline = match taken_last {
         Some((e, row)) if row.counting_rule == counting::RULE => match own {
             // The count taken last is the row the day is read from (two rows equal in
             // the order show the same): the day goes on.

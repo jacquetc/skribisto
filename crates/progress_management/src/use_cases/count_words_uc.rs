@@ -175,8 +175,12 @@ pub(crate) fn count_from<R: TreeReader + ?Sized>(
 ) -> Result<(EntityId, WordCountResultDto)> {
     // Count exactly the Work the caller named — `gather` requires it explicitly.
     let g = gather(reader, work_id, progress, cancel)?;
-    let work_id = g.work.id;
+    Ok((g.work.id, count_gathered(&g)))
+}
 
+/// The count of the Work `g` holds, read as [`count_from`] reads it: what a count
+/// of a project that is not open counts (`crate::merged`).
+pub(crate) fn count_gathered(g: &skrib_format::Gathered) -> WordCountResultDto {
     // Each item is counted by its own language, or by the Work's when it names none:
     // `counting::item_method`, the rule every per-item count follows, so the total is
     // the sum of what the writer reads on each item. `Auto` always: this is the
@@ -259,11 +263,8 @@ pub(crate) fn count_from<R: TreeReader + ?Sized>(
         }
     }
 
-    let items = skrib_format::item_metas(&g);
-    Ok((
-        work_id,
-        fold_counts(&items, &prose_by_item, &notes_by_item, &method_of),
-    ))
+    let items = skrib_format::item_metas(g);
+    fold_counts(&items, &prose_by_item, &notes_by_item, &method_of)
 }
 
 /// One linear pass over the ordered compile stream: sum the SceneText prose of every

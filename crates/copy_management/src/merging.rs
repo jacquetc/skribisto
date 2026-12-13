@@ -508,6 +508,15 @@ fn apply_with(
     {
         return Ok(outcome(CopyMergeOutcome::Unanswered));
     }
+    // Today's row of the progress history, counted on the merged text and
+    // measured from it: the words the copy brought in were filed on the days it
+    // was written on, and come over in its rows; counted again as today's, they
+    // would show twice (`progress_management::merged`). Before the seal, so that
+    // the state the record names holds it.
+    progress_management::merged::start_day_again(
+        &mut merged.bundle,
+        chrono::Local::now().date_naive(),
+    )?;
     // One moment for the whole write: the versions the history records and
     // the state the record names (`project_merge::seal`).
     project_merge::seal(&mut merged, &mine, &other, chrono::Utc::now());

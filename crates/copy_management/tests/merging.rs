@@ -2548,3 +2548,167 @@ fn the_reason_of_a_failed_merge_is_read_from_its_own_account() {
         Some(s(&not_a_folder))
     );
 }
+
+// ── apply_copy_merge: the day's count ───────────────────────────────────────
+
+/// Today on the writer's calendar, as the window files a day: midnight UTC.
+fn writer_today() -> chrono::DateTime<chrono::Utc> {
+    chrono::Local::now()
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+        .and_utc()
+}
+
+impl Desk {
+    /// The project's counts, as the window takes them before a record.
+    fn count(&self) -> progress_management::WordCountResultDto {
+        let mut mgr = LongOperationManager::new();
+        let id = progress_management::progress_management_controller::count_words(
+            &self.db,
+            &self.hub,
+            &mut mgr,
+            &progress_management::CountWordsDto {
+                work_id: self.work_id(),
+            },
+        )
+        .unwrap();
+        finished(&mgr, &id).expect("count");
+        progress_management::progress_management_controller::get_count_words_result(&mgr, &id)
+            .unwrap()
+            .unwrap()
+    }
+
+    /// Count the project and record the counts under `day`, as the window does
+    /// after a save.
+    fn record(
+        &self,
+        day: chrono::DateTime<chrono::Utc>,
+    ) -> progress_management::WordCountResultDto {
+        let counted = self.count();
+        progress_management::progress_management_controller::record_progress_snapshot(
+            &self.db,
+            &self.hub,
+            &progress_management::RecordProgressSnapshotDto {
+                work_id: self.work_id(),
+                day,
+                total_word_count: counted.total_word_count,
+                total_char_count: counted.total_char_count,
+                book_item_ids: counted.book_item_ids.clone(),
+                book_word_counts: counted.book_word_counts.clone(),
+            },
+        )
+        .unwrap();
+        counted
+    }
+
+    /// What the history shows as written on `day`, for the totals or one Book.
+    fn written_on(&self, day: chrono::DateTime<chrono::Utc>, book: Option<u64>) -> i64 {
+        let history = progress_management::progress_management_controller::get_progress_history(
+            &self.db,
+            &self.hub,
+            &progress_management::GetProgressHistoryDto {
+                work_id: self.work_id(),
+                series: match book {
+                    Some(_) => progress_management::ProgressSeries::Book,
+                    None => progress_management::ProgressSeries::Total,
+                },
+                book_item_id: book.unwrap_or_default(),
+                first_day: day,
+                last_day: day,
+            },
+        )
+        .unwrap();
+        history.day_words.first().copied().unwrap_or(0)
+    }
+}
+
+/// The words a copy brings in were filed on the other computer's own days,
+/// and come over in its rows. The merge starts today again from the merged
+/// text, so they are not counted a second time as written here today, and the
+/// words written here earlier today stay counted.
+#[test]
+fn words_a_merge_brings_in_are_not_counted_again_as_written_today() {
+    let today = writer_today();
+    let yesterday = today - chrono::TimeDelta::days(1);
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("here")).unwrap();
+    std::fs::create_dir_all(dir.path().join("there")).unwrap();
+    let here = Desk::create(&dir.path().join("here").join("Novel.skrib"), false);
+    let start = here.record(yesterday);
+    here.save();
+    let copy = dir.path().join("there").join("Novel.skrib");
+    here.share(&copy);
+    let there = Desk::open(&copy);
+
+    // Yesterday, on the laptop: seven words, filed under its own day.
+    there.write_scene(1, "One two three four five six seven.");
+    let theirs = there.record(yesterday);
+    there.save();
+    // Today, at the desk: five words.
+    here.write_scene(0, "Eight nine ten eleven twelve.");
+    let mine = here.record(today);
+    here.save();
+    let typed_there = theirs.total_word_count - start.total_word_count;
+    let typed_here = mine.total_word_count - start.total_word_count;
+    assert_eq!((typed_there, typed_here), (7, 5));
+    assert_eq!(here.written_on(today, None), typed_here);
+
+    let aside = dir.path().join("set-aside");
+    let plan = analyze(&here.path, &there.path);
+    let done = try_apply(&merging(&plan, &here.path, &there.path, &aside, &|_| None)).unwrap();
+    assert_eq!(done.outcome, CopyMergeOutcome::Merged);
+    if writer_today() != today {
+        // Midnight passed while the test ran: the merge wrote another day.
+        return;
+    }
+
+    // The merged file holds one row for today, written by the merge: counted on
+    // the merged text, for the totals and the Book, and measured so that today
+    // shows what it showed before.
+    let rows: Vec<_> = skrib::read_bundle(&s(&here.path))
+        .unwrap()
+        .progress_snapshots
+        .into_iter()
+        .filter(|r| r.day.starts_with(&today.date_naive().to_string()))
+        .collect();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    let merged_total = start.total_word_count + typed_here + typed_there;
+    assert_eq!(rows[0].total_word_count, merged_total);
+    assert_eq!(rows[0].baseline_word_count, Some(merged_total - typed_here));
+    let in_books: Vec<(i64, i64)> = rows[0]
+        .book_word_counts
+        .iter()
+        .zip(&rows[0].baseline_book_word_counts)
+        .map(|(count, baseline)| (*count, *baseline))
+        .collect();
+    assert!(
+        in_books.contains(&(typed_here + typed_there, typed_there)),
+        "{rows:?}"
+    );
+
+    // The merged project, opened and recorded as the window does.
+    let merged = Desk::open(&here.path);
+    let counted = merged.record(today);
+    assert_eq!(
+        counted.total_word_count,
+        start.total_word_count + typed_here + typed_there
+    );
+    assert_eq!(merged.written_on(yesterday, None), typed_there);
+    assert_eq!(
+        merged.written_on(today, None),
+        typed_here,
+        "the laptop's words are yesterday's, not today's"
+    );
+    // The Book both scenes are in: the same for its own series.
+    let grew: Vec<u64> = counted
+        .book_item_ids
+        .iter()
+        .zip(&counted.book_word_counts)
+        .filter(|(_, words)| **words == typed_here + typed_there)
+        .map(|(book, _)| *book)
+        .collect();
+    assert_eq!(grew.len(), 1, "{counted:?}");
+    assert_eq!(merged.written_on(yesterday, Some(grew[0])), typed_there);
+    assert_eq!(merged.written_on(today, Some(grew[0])), typed_here);
+}

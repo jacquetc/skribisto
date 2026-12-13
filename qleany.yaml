@@ -4844,6 +4844,11 @@ features:
   # plan has no answer among choice_keys: no default is applied to a question nobody
   # was shown. The project is replaced in one rename or not at all.
   #
+  # The merged project's progress history holds a row for today, on this computer's
+  # calendar, counted on the merged text and measured so that today keeps what it
+  # showed: the words the copy brings in were filed on the days it was written on,
+  # and are not counted again as written today (progress_management::merged).
+  #
   # read_only for the reason replace_with_copy is.
   - name: apply_copy_merge
     entities: []
