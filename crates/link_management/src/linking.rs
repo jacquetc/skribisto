@@ -44,8 +44,15 @@
 //!
 //! A cancel stops a step at its next look (every `device_link::POLL`), and the
 //! session with it ([`serve`], [`reply`], [`join`]): an exchange cut in the middle
-//! cannot go on. [`await_peer`] is the exception: a cancel stops the wait only, and
-//! the session listens on. Once this side's copy has gone whole to the other device,
+//! cannot go on. The look is made while this side waits on the other, while bytes
+//! move, and while this side compares a copy that came: the cancel reaches that
+//! comparison (`Channel::recv_file` hands it a stop flag, which
+//! `copy_management::copies::compare` and `skrib_format::read_bundle_until` look
+//! at), and a comparison stopped sends no receipt and keeps nothing. The one read
+//! a cancel does not cut is the private copy of this side's own file, taken at the
+//! start of a step before anything is sent or the guest is taken: a copy to the
+//! scratch folder and one read of it. [`await_peer`] is the exception: a cancel
+//! stops the wait only, and the session listens on. Once this side's copy has gone whole to the other device,
 //! something was done that a cancel does not undo: an error after that point is
 //! marked (`common::long_operation::past_no_return`), and the operation fails rather
 //! than says it was cancelled.
@@ -289,7 +296,10 @@ fn told(e: LinkError, session: &str) -> anyhow::Error {
         }
         LinkError::WrongStep { .. } => refused(WRONG_STEP_TAG, session, why),
         LinkError::NotConfirmed => refused(NOT_CONFIRMED_TAG, session, why),
-        LinkError::Random(_) | LinkError::Noise(_) | LinkError::Io { .. } => {
+        LinkError::Random(_)
+        | LinkError::Noise(_)
+        | LinkError::Io { .. }
+        | LinkError::NotJudged => {
             refused_alone(LOCAL_ERROR_TAG, format!("{:#}", anyhow::Error::new(e)))
         }
     }
@@ -612,8 +622,17 @@ fn snapshot_with(source: &str, scratch: &Path, between: &dyn Fn()) -> Result<Sna
             "the copy changed while it was being taken: write it again and offer it again",
         ));
     }
-    let bundle = skrib_format::read_bundle(&snapshot_path.to_string_lossy())
-        .map_err(|e| unreadable(e.to_string()))?;
+    // Reading it unpacks it in this computer's scratch folder: a failure there is
+    // this side's own (`[link-local-error]`, naming that folder), not the copy's.
+    let bundle = match skrib_format::read_bundle(&snapshot_path.to_string_lossy()) {
+        Ok(bundle) => bundle,
+        Err(skrib_format::SkribFormatError::Unreadable(e))
+            if copy_management::copies::is_scratch_failure(&e) =>
+        {
+            return Err(local_failure(e));
+        }
+        Err(e) => return Err(unreadable(e.to_string())),
+    };
     let mut made = made;
     made.facts = CopyFacts {
         size,
@@ -634,8 +653,18 @@ struct Judged {
 
 /// Judge the copy at `path` against `mine`: read it as any project from elsewhere,
 /// and compare it with this side's copy. Done before the receipt is sent, so the
-/// receipt says exactly what this side will do with it.
-fn judge_copy(mine: Option<&Snapshot>, path: &Path) -> Judged {
+/// receipt says exactly what this side will do with it. `stop` ends it early (a
+/// cancel, the session's end, the comparison's bound): what it found then is a
+/// failure, never an answer about the copy.
+fn judge_copy(mine: Option<&Snapshot>, path: &Path, stop: &AtomicBool) -> Judged {
+    let stopped = || stop.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        let hold = lock(while_judging()).clone();
+        if let Some(hold) = hold {
+            hold(&stopped);
+        }
+    }
     #[cfg(any(test, feature = "test-support"))]
     if let Some(said) = *lock(judge_override()) {
         let relation = match said {
@@ -652,26 +681,41 @@ fn judge_copy(mine: Option<&Snapshot>, path: &Path) -> Judged {
             failed: None,
         };
     }
+    let answer = |relation| Judged {
+        relation,
+        compared: None,
+        failed: None,
+    };
     match mine {
-        None => Judged {
-            relation: match skrib_format::read_bundle(&path.to_string_lossy()) {
-                Ok(_) => WireRelation::None,
-                Err(skrib_format::SkribFormatError::TooNew { .. }) => {
-                    WireRelation::OtherNeedsNewerVersion
-                }
-                Err(e) => {
-                    eprintln!("skrib: a copy that came from another device does not read: {e}");
-                    WireRelation::OtherUnreadable
-                }
+        None => match skrib_format::read_bundle_until(&path.to_string_lossy(), &stopped) {
+            Ok(_) => answer(WireRelation::None),
+            Err(skrib_format::SkribFormatError::TooNew { .. }) => {
+                answer(WireRelation::OtherNeedsNewerVersion)
+            }
+            Err(_) if stopped() => Judged {
+                relation: WireRelation::OtherUnreadable,
+                compared: None,
+                failed: Some(anyhow::anyhow!("{CANCELLED_TAG}")),
             },
-            compared: None,
-            failed: None,
+            Err(skrib_format::SkribFormatError::Unreadable(e))
+                if copy_management::copies::is_scratch_failure(&e) =>
+            {
+                Judged {
+                    relation: WireRelation::OtherUnreadable,
+                    compared: None,
+                    failed: Some(local_failure(e)),
+                }
+            }
+            Err(e) => {
+                eprintln!("skrib: a copy that came from another device does not read: {e}");
+                answer(WireRelation::OtherUnreadable)
+            }
         },
         Some(mine) => {
-            // Not cancelled half way: the receipt that follows must say what was
-            // found. It is a local read of two files, bounded by them.
+            // Stopped half way, the comparison says nothing about the copy, and no
+            // receipt follows (`Channel::recv_file`).
             let quiet = |_: OperationProgress| {};
-            match compare(&mine.path_str(), path, &quiet, &AtomicBool::new(false)) {
+            match compare(&mine.path_str(), path, &quiet, stop) {
                 Ok(compared) => Judged {
                     relation: wire_of(&compared.relation),
                     compared: Some(compared),
@@ -680,10 +724,21 @@ fn judge_copy(mine: Option<&Snapshot>, path: &Path) -> Judged {
                 Err(e) => Judged {
                     relation: WireRelation::OtherUnreadable,
                     compared: None,
-                    failed: Some(e),
+                    failed: Some(local_failure(e)),
                 },
             }
         }
+    }
+}
+
+/// An error of this side's own while it judged a copy, said as one: a failure of
+/// the scratch folder is `[link-local-error]` naming the folder; any other is
+/// kept as it was told.
+fn local_failure(e: anyhow::Error) -> anyhow::Error {
+    if copy_management::copies::is_scratch_failure(&e) {
+        refused_alone(LOCAL_ERROR_TAG, format!("{e:#}"))
+    } else {
+        e
     }
 }
 
@@ -889,6 +944,11 @@ fn recv_offer(
 
 /// Receive the copy an offer announces into `dir`, judged against `mine` and
 /// acknowledged with what was found.
+///
+/// The copy is handed back only once the receipt has left. A comparison that is
+/// stopped (`cancel`, the session's end, its bound) or that fails on this side
+/// sends no receipt and keeps nothing: the error is the link's, or this side's
+/// own failure as the comparison told it. `link` tells a link error.
 #[allow(clippy::too_many_arguments)]
 fn recv_copy(
     channel: &mut Channel,
@@ -899,9 +959,10 @@ fn recv_copy(
     cancel: &AtomicBool,
     from: f32,
     to: f32,
-) -> Result<(device_link::ReceivedFile, Judged), LinkError> {
+    link: &dyn Fn(LinkError) -> anyhow::Error,
+) -> Result<(device_link::ReceivedFile, Judged)> {
     let span = to - from;
-    let judged: std::cell::RefCell<Option<Judged>> = std::cell::RefCell::new(None);
+    let judged: Mutex<Option<Judged>> = Mutex::new(None);
     let received = channel.recv_file(
         facts,
         dir,
@@ -912,22 +973,37 @@ fn recv_copy(
             } else {
                 done as f32 / total as f32
             };
-            report(progress, from + span * part, PHASE_RECEIVING);
+            if done >= total {
+                // The bytes are in: the comparison comes next, before the receipt.
+                report(progress, to, PHASE_COMPARING);
+            } else {
+                report(progress, from + span * part, PHASE_RECEIVING);
+            }
         },
-        &|path| {
-            report(progress, to, PHASE_COMPARING);
-            let found = judge_copy(mine, path);
-            let says = receipt_of(found.relation);
-            *judged.borrow_mut() = Some(found);
+        &|path, stop| {
+            let found = judge_copy(mine, path, stop);
+            let says = match found.failed {
+                Some(_) => None,
+                None => Some(receipt_of(found.relation)),
+            };
+            *lock(&judged) = Some(found);
             says
         },
-    )?;
-    let judged = judged.into_inner().unwrap_or(Judged {
-        relation: WireRelation::OtherUnreadable,
-        compared: None,
-        failed: None,
-    });
-    Ok((received, judged))
+    );
+    let found = judged.into_inner().unwrap_or_else(|e| e.into_inner());
+    match received {
+        Ok(received) => match found {
+            Some(found) => Ok((received, found)),
+            // A receipt left only for a copy judged.
+            None => Err(link(LinkError::NotJudged)),
+        },
+        // This side's own failure, which no receipt told: said as it was.
+        Err(LinkError::NotJudged) => match found.and_then(|f| f.failed) {
+            Some(failed) => Err(failed),
+            None => Err(link(LinkError::NotJudged)),
+        },
+        Err(e) => Err(link(e)),
+    }
 }
 
 /// Send the copy `snapshot`, its offer first. What the other device made of it.
@@ -992,6 +1068,26 @@ pub fn set_before_verdict(hook: Option<Hook>) {
 #[cfg(any(test, feature = "test-support"))]
 fn before_verdict() -> &'static Mutex<Option<Hook>> {
     static HOOK: OnceLock<Mutex<Option<Hook>>> = OnceLock::new();
+    HOOK.get_or_init(|| Mutex::new(None))
+}
+
+/// For tests: what runs on the side that judges a copy, at the start of its
+/// judging, before the copy is read. It is handed a look at the judging's stop
+/// flag: `true` once the judging is stopped (a cancel, the session's end, its
+/// bound), so a test holds the judging there for as long as it needs, and sees
+/// it stopped as the judging would.
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_while_judging(hook: Option<Hook>) {
+    *lock(while_judging()) = hook.map(Arc::from);
+}
+
+/// A [`Hook`] the judging side runs without holding the lock it is kept under.
+#[cfg(any(test, feature = "test-support"))]
+type SharedHook = Arc<dyn Fn(&dyn Fn() -> bool) + Send + Sync>;
+
+#[cfg(any(test, feature = "test-support"))]
+fn while_judging() -> &'static Mutex<Option<SharedHook>> {
+    static HOOK: OnceLock<Mutex<Option<SharedHook>>> = OnceLock::new();
     HOOK.get_or_init(|| Mutex::new(None))
 }
 
@@ -1152,8 +1248,8 @@ fn exchange_as_host(
                 cancel,
                 10.0,
                 60.0,
-            )
-            .map_err(link)?;
+                &link,
+            )?;
             served.incoming_path = incoming.path.to_string_lossy().into_owned();
             received_whole = true;
             if let Some(failed) = judged.failed {
@@ -1596,8 +1692,9 @@ fn take_copy(
             got: "an offer of none",
         }));
     };
-    let (received, judged) =
-        recv_copy(channel, &facts, scratch, mine, progress, cancel, 65.0, 95.0).map_err(link)?;
+    let (received, judged) = recv_copy(
+        channel, &facts, scratch, mine, progress, cancel, 65.0, 95.0, &link,
+    )?;
     let incoming = received.path;
     joined.incoming_path = incoming.to_string_lossy().into_owned();
     if let Some(failed) = judged.failed {
@@ -1822,5 +1919,52 @@ mod tests {
             "{e}"
         );
         assert_eq!(std::fs::read_dir(&scratch).unwrap().count(), 0);
+    }
+
+    /// The stop flag the channel hands the judging reaches the reading and the
+    /// comparison: a judging stopped is a failure, never an answer about the copy,
+    /// with this side's copy or without one. On a project that reads, so that only
+    /// the stop can make it fail.
+    #[test]
+    fn a_judging_stopped_answers_nothing_about_the_copy() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../skrib_format/tests/fixtures/named-state.skrib");
+        let dir = tempfile::tempdir().unwrap();
+        let came = dir.path().join("came.skrib");
+        std::fs::copy(&fixture, &came).unwrap();
+        let mine = Snapshot {
+            path: dir.path().join("mine.skrib"),
+            facts: CopyFacts {
+                size: 0,
+                state_fp: String::new(),
+                unique_id: String::new(),
+            },
+        };
+        std::fs::copy(&fixture, &mine.path).unwrap();
+        for with_mine in [false, true] {
+            let mine = with_mine.then_some(&mine);
+            // Not stopped, the copy is an answer.
+            let found = judge_copy(mine, &came, &AtomicBool::new(false));
+            assert!(
+                found.failed.is_none(),
+                "with mine {with_mine}: {:?}",
+                found.failed
+            );
+            let expected = if with_mine {
+                WireRelation::Identical
+            } else {
+                WireRelation::None
+            };
+            assert_eq!(found.relation, expected, "with mine {with_mine}");
+            // Stopped, it is a failure.
+            let found = judge_copy(mine, &came, &AtomicBool::new(true));
+            let failed = found.failed.unwrap_or_else(|| {
+                panic!("with mine {with_mine}: an answer, {:?}", found.relation)
+            });
+            assert!(
+                common::refusal_tags::opens(&failed.to_string(), CANCELLED_TAG),
+                "with mine {with_mine}: {failed:#}"
+            );
+        }
     }
 }

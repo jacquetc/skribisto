@@ -148,6 +148,8 @@ pub fn analyze(
     ));
     let other = match read_other(&dto.other_path) {
         Ok(other) => other,
+        // This computer's failure, not the file's: an error, never an answer.
+        Err(Unread::Local(e)) => return Err(e),
         Err(Unread::NeedsNewerVersion) => {
             return Ok(outcome(CopyMergeAnalysis::OtherNeedsNewerVersion));
         }
@@ -230,8 +232,11 @@ pub fn row_texts(
     folder_swap::recover_quietly(Path::new(&dto.mine_path));
     let mine = read_mine(&dto.mine_path)?;
     stop_if_cancelled(cancel)?;
-    let Ok(other) = read_other(&dto.other_path) else {
-        return Ok(MergeRowTextsResultDto::default());
+    let other = match read_other(&dto.other_path) {
+        Ok(other) => other,
+        // This computer's failure, not the file's: an error, never "no such row".
+        Err(Unread::Local(e)) => return Err(e),
+        Err(_) => return Ok(MergeRowTextsResultDto::default()),
     };
     stop_if_cancelled(cancel)?;
     progress(OperationProgress::new(
@@ -457,6 +462,8 @@ fn apply_with(
     };
     let other = match read_other(&dto.other_path) {
         Ok(other) => other,
+        // This computer's failure, not the file's: an error, never an answer.
+        Err(Unread::Local(e)) => return Err(e),
         Err(Unread::NeedsNewerVersion) => {
             return Ok(outcome(CopyMergeOutcome::OtherNeedsNewerVersion));
         }

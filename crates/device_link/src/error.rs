@@ -74,6 +74,11 @@ pub enum LinkError {
     /// it may or may not have arrived. `cause` says what came instead.
     #[error("the copy was sent, and its receipt did not come: {cause}")]
     ReceiptUnconfirmed { cause: Box<LinkError> },
+    /// This side could not judge a copy it received whole (a failure of its own: its
+    /// scratch folder, a comparison that broke); the caller knows why. No receipt
+    /// was sent and the copy is not kept.
+    #[error("this side could not judge the copy it received")]
+    NotJudged,
     /// The other device sent something the exchange does not expect at that step.
     #[error("the other device sent {got} where {expected} was expected")]
     UnexpectedMessage {

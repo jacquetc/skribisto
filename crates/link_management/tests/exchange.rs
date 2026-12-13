@@ -34,12 +34,21 @@ static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 fn one_at_a_time() -> MutexGuard<'static, ()> {
     let held = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
+    skrib_format::scratch::set_root(scratch_root()).unwrap();
     // A test that failed may have left its session open: nothing of it reaches the
     // next one.
     for id in linking::open_session_ids() {
         let _ = linking::close(&CloseLinkDto { session_id: id });
     }
     held
+}
+
+/// The folder every read and write of a project in these tests unpacks in
+/// (`skrib_format::scratch`), this process's own, so a test can make it unwritable
+/// for a while.
+fn scratch_root() -> &'static Path {
+    static ROOT: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| tempfile::tempdir().unwrap()).path()
 }
 
 fn s(path: &Path) -> String {
@@ -214,6 +223,7 @@ impl Desk {
 }
 
 /// One computer: its folder, its private state, its scratch folder.
+#[derive(Clone)]
 struct End {
     root: PathBuf,
     state: PathBuf,
@@ -1460,6 +1470,7 @@ impl Drop for Hooks {
         linking::set_before_verdict(None);
         linking::set_judge_override(None);
         linking::set_while_remembering(None);
+        linking::set_while_judging(None);
     }
 }
 
@@ -2279,4 +2290,608 @@ fn a_scratch_folder_that_cannot_be_written_is_said_of_the_folder() {
         joining.join().unwrap().unwrap().outcome,
         JoinLinkOutcome::Declined
     );
+}
+
+// ── Grok round 4: the comparison before the receipt ──────────────────────────
+
+/// The side that compares the copy that came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Judge {
+    /// The host, comparing the guest's newer copy.
+    Host,
+    /// The guest, comparing the host's newer copy (once the host compared the
+    /// guest's and found its own newer).
+    Guest,
+    /// The guest, with no copy yet, reading the host's.
+    GuestWithNone,
+    /// The guest, comparing the host's reply after a merge (the host compared the
+    /// guest's copy first).
+    GuestReply,
+}
+
+/// The copies that make `judge` compare one: the host's offer and the guest's
+/// (none for a guest with none).
+fn judged_by(
+    judge: Judge,
+    dir: &Path,
+    host: &End,
+    here: &Desk,
+    guest: &End,
+    there: &Desk,
+) -> (PathBuf, Option<PathBuf>) {
+    let scenario = match judge {
+        Judge::Host => Scenario::GuestNewer,
+        Judge::Guest => Scenario::HostNewer,
+        Judge::GuestWithNone => Scenario::GuestHasNone,
+        Judge::GuestReply => Scenario::BothChanged,
+    };
+    let (offered, mine, _) = set_up(scenario, dir, host, here, guest, there);
+    (offered, mine)
+}
+
+/// Which judging of the exchange is the one held. A guest with a copy sends it
+/// first, and the host compares it (the first judging): the guest's own comes
+/// second.
+fn held_judging(judge: Judge) -> usize {
+    match judge {
+        Judge::Host | Judge::GuestWithNone => 0,
+        Judge::Guest | Judge::GuestReply => 1,
+    }
+}
+
+fn on_clock(clock: &Arc<ManualClock>) -> Setup {
+    Setup {
+        policy: AddressPolicy::Loopback,
+        clock: clock.clone(),
+    }
+}
+
+/// Run `hold` inside the judging numbered `which` (0 for the first) of this
+/// process, on the judging side, before the copy is read. It is handed the look
+/// at the judging's stop flag.
+fn hold_judging(which: usize, hold: impl Fn(&dyn Fn() -> bool) + Send + Sync + 'static) {
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    linking::set_while_judging(Some(Box::new(move |stopped| {
+        if calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == which {
+            hold(stopped);
+        }
+    })));
+}
+
+/// The "still comparing" frames sent so far in this process.
+fn keepalives() -> u64 {
+    device_link::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Wait, for at most ten seconds, until `done`.
+fn until(what: &str, done: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !done() {
+        assert!(std::time::Instant::now() < deadline, "{what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn serve_cancellable(
+    prepared: &PreparedLinkDto,
+    peer: &LinkPeerDto,
+    host: &End,
+    offered: &Path,
+    cancel: &AtomicBool,
+) -> anyhow::Result<LinkServedDto> {
+    linking::serve(
+        &ServeLinkDto {
+            session_id: prepared.session_id.clone(),
+            peer_key: peer.peer_key.clone(),
+            offered_path: s(offered),
+            scratch_dir: s(&host.scratch),
+        },
+        &quiet(),
+        cancel,
+    )
+}
+
+/// The host's reply after a merge of the two (the result is the merged project).
+fn merged_reply(
+    dir: &Path,
+    prepared: &PreparedLinkDto,
+    host: &End,
+    served: &LinkServedDto,
+    cancel: &AtomicBool,
+) -> anyhow::Result<LinkRepliedDto> {
+    merge_on_host(&host.project(), &served.incoming_path, &dir.join("aside"));
+    let result = host.offer(&Desk::open(&host.project()));
+    linking::reply(
+        &ReplyLinkDto {
+            session_id: prepared.session_id.clone(),
+            result_path: s(&result),
+        },
+        &quiet(),
+        cancel,
+    )
+}
+
+/// A comparison that takes longer than a frame may be waited for (the old 30
+/// seconds), on either side and for the reply too, ends the exchange as a quick
+/// one would: the judging side says every ten seconds that it is still at it, and
+/// the side that waits for the receipt waits as long as the comparison's bound.
+/// On one clock both sides share and the test moves; nothing waits on time.
+#[test]
+fn a_comparison_longer_than_a_frames_wait_ends_the_exchange_on_either_side() {
+    let _one = one_at_a_time();
+    assert!(device_link::IDLE_LIMIT < Duration::from_secs(50));
+    for judge in [
+        Judge::Host,
+        Judge::Guest,
+        Judge::GuestWithNone,
+        Judge::GuestReply,
+    ] {
+        let _hooks = Hooks;
+        let (dir, host, here, guest, there) = two_computers();
+        let (offered, mine) = judged_by(judge, dir.path(), &host, &here, &guest, &there);
+        let clock = Arc::new(ManualClock::new());
+        let held = Arc::new(AtomicBool::new(false));
+        {
+            let (clock, held) = (clock.clone(), held.clone());
+            hold_judging(held_judging(judge), move |_| {
+                // 50 seconds of comparison, in steps the judging side answers.
+                for _ in 0..5 {
+                    let said = keepalives();
+                    clock.advance(Duration::from_secs(10));
+                    until("the judging side says it is still comparing", || {
+                        keepalives() > said
+                    });
+                }
+                held.store(true, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+        let prepared = prepare(&host, &on_clock(&clock));
+        let joining = guest_joins(
+            join_dto(&prepared, &guest, mine.as_deref()),
+            on_clock(&clock),
+        );
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &offered)
+            .unwrap_or_else(|e| panic!("{judge:?}: serve: {e:#}"));
+        let replied = (judge == Judge::GuestReply).then(|| {
+            merged_reply(dir.path(), &prepared, &host, &served, &never())
+                .unwrap_or_else(|e| panic!("{judge:?}: reply: {e:#}"))
+        });
+        let joined = joining
+            .join()
+            .unwrap()
+            .unwrap_or_else(|e| panic!("{judge:?}: join: {e:#}"));
+        assert!(held.load(std::sync::atomic::Ordering::SeqCst), "{judge:?}");
+        match judge {
+            Judge::Host => {
+                assert_eq!(served.outcome, ServeLinkOutcome::Received);
+                assert_eq!(joined.outcome, JoinLinkOutcome::SentMine);
+                assert!(skrib_format::read_bundle(&served.incoming_path).is_ok());
+            }
+            Judge::Guest | Judge::GuestWithNone => {
+                assert_eq!(served.outcome, ServeLinkOutcome::SentMine);
+                assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+                assert!(skrib_format::read_bundle(&joined.incoming_path).is_ok());
+            }
+            Judge::GuestReply => {
+                assert_eq!(served.outcome, ServeLinkOutcome::Received);
+                assert_eq!(replied.unwrap().outcome, ReplyLinkOutcome::Sent);
+                assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+                assert!(skrib_format::read_bundle(&joined.incoming_path).is_ok());
+            }
+        }
+        close(&prepared);
+    }
+}
+
+/// What cuts a comparison in a test of the endings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cut {
+    /// The judging side's own writer cancels.
+    JudgeCancels,
+    /// The waiting side's writer cancels.
+    WaiterCancels,
+    /// The host's writer closes the session.
+    HostCloses,
+}
+
+/// How one side ended: its error's tag and whether it is marked past the point of
+/// no return, or the outcome it said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Ended {
+    Failed {
+        tag: &'static str,
+        past_no_return: bool,
+    },
+    Said(String),
+}
+
+fn ended<T: std::fmt::Debug>(
+    result: &anyhow::Result<T>,
+    outcome: impl Fn(&T) -> String,
+    tags: &[&'static str],
+) -> Ended {
+    match result {
+        Ok(dto) => Ended::Said(outcome(dto)),
+        Err(e) => {
+            let text = e.to_string();
+            let tag = tags
+                .iter()
+                .find(|t| common::refusal_tags::opens(&text, t))
+                .unwrap_or_else(|| panic!("an error of no tag expected here: {e:#}"));
+            Ended::Failed {
+                tag,
+                past_no_return: is_past_no_return(e),
+            }
+        }
+    }
+}
+
+/// A comparison cut in the middle, on either side and for the reply, by either
+/// writer's cancel or by the host closing the session: the judging side sends no
+/// receipt and keeps nothing, and each side says exactly that. The table below is
+/// every ending; and over all of them, the two never contradict each other: no
+/// side says its copy was taken (a received outcome, or "cancelled after sent")
+/// while the other kept nothing, and a side that kept nothing has no file left.
+#[test]
+fn a_comparison_cut_keeps_nothing_and_both_sides_agree() {
+    let _one = one_at_a_time();
+    let tags = [
+        CANCELLED_TAG,
+        CANCELLED_AFTER_SENT_TAG,
+        PEER_GONE_TAG,
+        RECEIPT_UNCONFIRMED_TAG,
+        SESSION_CLOSED_TAG,
+    ];
+    let failed = |tag, past_no_return| Ended::Failed {
+        tag,
+        past_no_return,
+    };
+    // (judge, cut) → (the host's ending: serve, or reply for the reply; the guest's).
+    let table: [(Judge, Cut, Ended, Ended); 12] = [
+        // The host compares the guest's copy.
+        (
+            Judge::Host,
+            Cut::JudgeCancels,
+            failed(CANCELLED_TAG, false),
+            failed(PEER_GONE_TAG, false),
+        ),
+        (
+            Judge::Host,
+            Cut::WaiterCancels,
+            failed(PEER_GONE_TAG, false),
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+        ),
+        (
+            Judge::Host,
+            Cut::HostCloses,
+            failed(SESSION_CLOSED_TAG, false),
+            failed(PEER_GONE_TAG, false),
+        ),
+        // The guest compares the host's copy.
+        (
+            Judge::Guest,
+            Cut::JudgeCancels,
+            failed(PEER_GONE_TAG, false),
+            failed(CANCELLED_TAG, false),
+        ),
+        (
+            Judge::Guest,
+            Cut::WaiterCancels,
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+            failed(PEER_GONE_TAG, false),
+        ),
+        (
+            Judge::Guest,
+            Cut::HostCloses,
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+            failed(PEER_GONE_TAG, false),
+        ),
+        // The guest, with no copy, reads the host's.
+        (
+            Judge::GuestWithNone,
+            Cut::JudgeCancels,
+            failed(PEER_GONE_TAG, false),
+            failed(CANCELLED_TAG, false),
+        ),
+        (
+            Judge::GuestWithNone,
+            Cut::WaiterCancels,
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+            failed(PEER_GONE_TAG, false),
+        ),
+        (
+            Judge::GuestWithNone,
+            Cut::HostCloses,
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+            failed(PEER_GONE_TAG, false),
+        ),
+        // The guest compares the host's reply; the guest's copy is the host's.
+        (
+            Judge::GuestReply,
+            Cut::JudgeCancels,
+            failed(PEER_GONE_TAG, false),
+            failed(CANCELLED_AFTER_SENT_TAG, true),
+        ),
+        (
+            Judge::GuestReply,
+            Cut::WaiterCancels,
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+            failed(PEER_GONE_TAG, true),
+        ),
+        (
+            Judge::GuestReply,
+            Cut::HostCloses,
+            failed(RECEIPT_UNCONFIRMED_TAG, true),
+            failed(PEER_GONE_TAG, true),
+        ),
+    ];
+    for (judge, cut, host_ends, guest_ends) in table {
+        let _hooks = Hooks;
+        let (dir, host, here, guest, there) = two_computers();
+        let (offered, mine) = judged_by(judge, dir.path(), &host, &here, &guest, &there);
+        let prepared = prepare(&host, &on_loopback());
+        let host_cancel = Arc::new(AtomicBool::new(false));
+        let guest_cancel = Arc::new(AtomicBool::new(false));
+        let stopped_seen = Arc::new(AtomicBool::new(false));
+        {
+            let judging_side = match judge {
+                Judge::Host => host_cancel.clone(),
+                _ => guest_cancel.clone(),
+            };
+            let waiting_side = match judge {
+                Judge::Host => guest_cancel.clone(),
+                _ => host_cancel.clone(),
+            };
+            let id = prepared.session_id.clone();
+            let seen = stopped_seen.clone();
+            hold_judging(held_judging(judge), move |stopped| {
+                match cut {
+                    Cut::JudgeCancels => {
+                        judging_side.store(true, std::sync::atomic::Ordering::SeqCst)
+                    }
+                    Cut::WaiterCancels => {
+                        waiting_side.store(true, std::sync::atomic::Ordering::SeqCst)
+                    }
+                    Cut::HostCloses => {
+                        linking::close(&CloseLinkDto {
+                            session_id: id.clone(),
+                        })
+                        .unwrap();
+                    }
+                }
+                // The judging is stopped: an event, from this side's own look.
+                until("the comparison was never stopped", stopped);
+                seen.store(true, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+        let (_, joining) = guest_joins_watched(
+            join_dto(&prepared, &guest, mine.as_deref()),
+            guest_cancel.clone(),
+        );
+        let peer = await_peer(&prepared);
+        let served = serve_cancellable(&prepared, &peer, &host, &offered, &host_cancel);
+        let host_result = if judge == Judge::GuestReply {
+            let served = served.unwrap_or_else(|e| panic!("{judge:?} {cut:?}: serve: {e:#}"));
+            assert_eq!(served.outcome, ServeLinkOutcome::Received);
+            let replied = merged_reply(dir.path(), &prepared, &host, &served, &host_cancel);
+            ended(&replied, |r| format!("{:?}", r.outcome), &tags)
+        } else {
+            ended(&served, |r| format!("{:?}", r.outcome), &tags)
+        };
+        let joined = joining.join().unwrap();
+        let guest_result = ended(&joined, |r| format!("{:?}", r.outcome), &tags);
+        assert!(
+            stopped_seen.load(std::sync::atomic::Ordering::SeqCst),
+            "{judge:?} {cut:?}"
+        );
+        assert_eq!(
+            (&host_result, &guest_result),
+            (&host_ends, &guest_ends),
+            "{judge:?} {cut:?}"
+        );
+        // The judging side kept nothing, and no side says its copy was taken there.
+        let judging_end = match judge {
+            Judge::Host => &host,
+            _ => &guest,
+        };
+        assert!(
+            judging_end.received().is_empty(),
+            "{judge:?} {cut:?}: {:?}",
+            judging_end.received()
+        );
+        let sender_says_taken = match judge {
+            Judge::Host => matches!(
+                &guest_result,
+                Ended::Said(o) if o == "SentMine"
+            ),
+            _ => matches!(
+                &host_result,
+                Ended::Said(o) if o == "SentMine" || o == "Sent"
+            ),
+        };
+        assert!(!sender_says_taken, "{judge:?} {cut:?}");
+        // "Cancelled after sent" is said only of a copy the host has: the reply's
+        // case, where the guest's copy was compared and taken first.
+        if matches!(&guest_result, Ended::Failed { tag, .. } if *tag == CANCELLED_AFTER_SENT_TAG) {
+            assert_eq!(judge, Judge::GuestReply, "{cut:?}");
+        }
+        close(&prepared);
+    }
+}
+
+/// A sender whose receipt never comes because the judging side went silent (it
+/// froze, or its machine went down) is not kept waiting past the bound both keep:
+/// the comparison's bound for the size, and a frame's wait for the receipt. The
+/// guest's copy at a host that stops answering while it compares: on the guest's
+/// clock, the guest says its receipt is unconfirmed, past the point of no return.
+#[test]
+fn a_judging_side_gone_silent_is_seen_within_the_bound() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (dir, host, here, guest, there) = two_computers();
+    let (offered, mine) = judged_by(Judge::Host, dir.path(), &host, &here, &guest, &there);
+    let guest_clock = Arc::new(ManualClock::new());
+    let release = Arc::new(AtomicBool::new(false));
+    let judging = Arc::new(AtomicBool::new(false));
+    {
+        let (release, judging) = (release.clone(), judging.clone());
+        // The host's judging hangs, and with it the host's whole side: no frame
+        // leaves it (its own clock does not move, so it says nothing).
+        hold_judging(0, move |_| {
+            judging.store(true, std::sync::atomic::Ordering::SeqCst);
+            until("the test never let the host go", || {
+                release.load(std::sync::atomic::Ordering::SeqCst)
+            });
+        });
+    }
+    let host_clock = Arc::new(ManualClock::new());
+    let prepared = prepare(&host, &on_clock(&host_clock));
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, mine.as_deref()),
+        on_clock(&guest_clock),
+    );
+    let peer = await_peer(&prepared);
+    let serving = {
+        let (prepared, peer, host, offered) = (
+            prepared.clone(),
+            peer.clone(),
+            host.clone(),
+            offered.clone(),
+        );
+        std::thread::spawn(move || serve(&prepared, &peer, &host, &offered))
+    };
+    until("the host never began comparing", || {
+        judging.load(std::sync::atomic::Ordering::SeqCst)
+    });
+    // A frame's wait at a time on the guest's clock, until the guest gives up:
+    // the host says nothing in any of them.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !joining.is_finished() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the guest kept waiting"
+        );
+        guest_clock.advance(device_link::IDLE_LIMIT);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let ended = joining.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&ended.to_string(), RECEIPT_UNCONFIRMED_TAG),
+        "{ended:#}"
+    );
+    assert!(is_past_no_return(&ended));
+    // The host comes back: its guest is gone, so it keeps nothing.
+    release.store(true, std::sync::atomic::Ordering::SeqCst);
+    let e = serving.join().unwrap().unwrap_err();
+    assert!(
+        common::refusal_tags::opens(&e.to_string(), PEER_GONE_TAG),
+        "{e:#}"
+    );
+    assert!(host.received().is_empty(), "{:?}", host.received());
+    close(&prepared);
+}
+
+/// The scratch root made unwritable until dropped (Unix).
+#[cfg(unix)]
+struct RootLocked;
+
+#[cfg(unix)]
+impl RootLocked {
+    fn now() -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(scratch_root(), std::fs::Permissions::from_mode(0o500)).unwrap();
+        RootLocked
+    }
+}
+
+#[cfg(unix)]
+impl Drop for RootLocked {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(scratch_root(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+}
+
+/// `e` is this side's own failure, said of the scratch root: `[link-local-error]`
+/// naming that folder, never a copy that does not read.
+fn of_the_scratch_root(e: &anyhow::Error, what: &str) {
+    let text = format!("{e:#}");
+    assert!(
+        common::refusal_tags::opens(&e.to_string(), LOCAL_ERROR_TAG),
+        "{what}: {text}"
+    );
+    assert!(text.contains(&s(scratch_root())), "{what}: {text}");
+    assert!(
+        !common::refusal_tags::opens(&e.to_string(), COPY_UNREADABLE_TAG),
+        "{what}: {text}"
+    );
+}
+
+/// H2: the folder a copy is unpacked in to be read (`skrib_format::scratch`) that
+/// cannot be written is this side's own failure, `[link-local-error]` naming that
+/// folder: when the copy offered is read, and when a copy that came is compared,
+/// on either side. Never the copy's `[link-copy-unreadable]`: a copy that does not
+/// read is still said so (`what_a_caller_must_give_is_asked_for`). A comparison
+/// that failed so sends no receipt and keeps nothing.
+#[cfg(unix)]
+#[test]
+fn a_scratch_root_that_cannot_be_written_is_this_sides_own_failure() {
+    let _one = one_at_a_time();
+
+    // The copy offered, read before the guest is taken.
+    {
+        let (_dir, host, here, guest, there) = two_computers();
+        let offered = host.offer(&here);
+        let prepared = prepare(&host, &on_loopback());
+        let joining = guest_joins(
+            join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+            on_loopback(),
+        );
+        let peer = await_peer(&prepared);
+        let e = {
+            let _locked = RootLocked::now();
+            serve(&prepared, &peer, &host, &offered).unwrap_err()
+        };
+        of_the_scratch_root(&e, "the copy offered");
+        // Nothing was taken: the guest still waits; closing tells it no.
+        close(&prepared);
+        assert_eq!(
+            joining.join().unwrap().unwrap().outcome,
+            JoinLinkOutcome::Declined
+        );
+    }
+
+    // A copy that came, compared on the host, then read on a guest with none.
+    for judge in [Judge::Host, Judge::GuestWithNone] {
+        let _hooks = Hooks;
+        let (dir, host, here, guest, there) = two_computers();
+        let (offered, mine) = judged_by(judge, dir.path(), &host, &here, &guest, &there);
+        let locked: Arc<Mutex<Option<RootLocked>>> = Arc::new(Mutex::new(None));
+        {
+            let locked = locked.clone();
+            hold_judging(held_judging(judge), move |_| {
+                *locked.lock().unwrap() = Some(RootLocked::now());
+            });
+        }
+        let prepared = prepare(&host, &on_loopback());
+        let joining = guest_joins(join_dto(&prepared, &guest, mine.as_deref()), on_loopback());
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &offered);
+        let joined = joining.join().unwrap();
+        locked.lock().unwrap().take();
+        let (failed, other, judging_end) = match judge {
+            Judge::Host => (served.unwrap_err(), joined.unwrap_err(), &host),
+            _ => (joined.unwrap_err(), served.unwrap_err(), &guest),
+        };
+        of_the_scratch_root(&failed, &format!("{judge:?}"));
+        assert!(judging_end.received().is_empty(), "{judge:?}");
+        // No receipt left: the other side is told it was not kept.
+        assert!(
+            common::refusal_tags::opens(&other.to_string(), PEER_GONE_TAG),
+            "{judge:?}: {other:#}"
+        );
+        assert!(!is_past_no_return(&other), "{judge:?}");
+        close(&prepared);
+    }
 }

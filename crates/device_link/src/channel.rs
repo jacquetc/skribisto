@@ -17,6 +17,15 @@
 //! whole is acknowledged ([`Message::Received`], with its digest): the sender takes
 //! it as sent only then.
 //!
+//! Between the last byte and the receipt the receiver compares the copy with its
+//! own, within [`crate::judge_limit`] of the size, saying [`Message::Judging`]
+//! every [`crate::KEEPALIVE_EVERY`]; the sender waits a frame at a time
+//! ([`IDLE_LIMIT`]) and, in all, that bound plus [`IDLE_LIMIT`]. The receiver keeps
+//! the copy only once its receipt has left; a comparison stopped or failed sends
+//! none, keeps nothing, and its goodbye tells the sender so. What no protocol can
+//! settle is the last message: a receipt that left and was never read leaves the
+//! sender with an unconfirmed receipt while the receiver has the copy.
+//!
 //! A transfer of `n` bytes is given [`IDLE_LIMIT`] plus `n /`
 //! [`MIN_TRANSFER_RATE`] seconds, absolutely: a device that sends a byte at a time
 //! is cut there, whatever it sends meanwhile.
@@ -151,7 +160,11 @@ impl Channel {
     ///
     /// Once the trailer is sent, whatever keeps the receipt from coming (the other
     /// device gone, a time-out, a cancel) is [`LinkError::ReceiptUnconfirmed`]: the
-    /// copy may or may not have arrived. Returns what the other device made of it.
+    /// copy may or may not have arrived. One ending is known: a goodbye where the
+    /// receipt was due is [`LinkError::PeerGone`], the copy not kept, since the
+    /// receiver keeps a copy only once its receipt has left
+    /// ([`Channel::recv_file`]), and a receipt that left comes before anything said
+    /// after it. Returns what the other device made of it.
     pub fn send_file(
         &mut self,
         path: &Path,
@@ -164,21 +177,40 @@ impl Channel {
         let sent = self.send_bytes(path, size, cancel, progress);
         self.conn.set_transfer(None);
         let digest = sent?;
-        let receipt = match self.recv(cancel, Wait::Idle, "the receipt of the copy") {
-            Ok(Message::Received { digest: said, says })
-                if blake3::Hash::from_bytes(said) == digest =>
-            {
-                Ok(says)
+        // The receiver compares the copy before its receipt, for at most
+        // `judge_limit(size)` from the end of the bytes; it says it is still at it
+        // every KEEPALIVE_EVERY. So: each frame within IDLE_LIMIT (a receiver that
+        // stopped answering is seen within that), all of it within the same bound
+        // the receiver keeps, and IDLE_LIMIT more for the receipt to travel.
+        let until = self.conn.now() + crate::judge_limit(size) + IDLE_LIMIT;
+        self.conn.set_transfer(Some(until));
+        let receipt = loop {
+            match self.recv(cancel, Wait::Idle, "the receipt of the copy") {
+                Ok(Message::Judging) => continue,
+                Ok(Message::Bye) => {
+                    self.conn.set_transfer(None);
+                    return Err(LinkError::PeerGone);
+                }
+                Ok(Message::Received { digest: said, says })
+                    if blake3::Hash::from_bytes(said) == digest =>
+                {
+                    break Ok(says);
+                }
+                Ok(Message::Received { .. }) => {
+                    break Err(LinkError::damaged(
+                        "a receipt for another copy than the one sent",
+                    ));
+                }
+                Ok(other) => {
+                    break Err(LinkError::UnexpectedMessage {
+                        expected: "the receipt of the copy",
+                        got: other.name(),
+                    });
+                }
+                Err(e) => break Err(e),
             }
-            Ok(Message::Received { .. }) => Err(LinkError::damaged(
-                "a receipt for another copy than the one sent",
-            )),
-            Ok(other) => Err(LinkError::UnexpectedMessage {
-                expected: "the receipt of the copy",
-                got: other.name(),
-            }),
-            Err(e) => Err(e),
         };
+        self.conn.set_transfer(None);
         receipt.map_err(|e| LinkError::ReceiptUnconfirmed { cause: Box::new(e) })
     }
 
@@ -227,6 +259,18 @@ impl Channel {
     /// checked (see the module note); then `judge` says what this side makes of it
     /// (whether it reads, whether it is taken), and the receipt ([`Message::Received`])
     /// tells the sender exactly that.
+    ///
+    /// The judging runs on a thread of its own, handed a stop flag; meanwhile this
+    /// side tells the sender every [`crate::KEEPALIVE_EVERY`] that it is still
+    /// judging ([`Message::Judging`]), and stops the judging on a cancel, on the
+    /// session's end, or at [`crate::judge_limit`] of the size, the bound the sender
+    /// keeps too, or when the sender is gone (it says nothing while it waits, so
+    /// anything from it then is its goodbye). A judging stopped, or one `judge`
+    /// could not finish (`None`, a failure of this side), sends no receipt and keeps
+    /// no file. Nor does a receipt that cannot be sent: the copy is handed over only
+    /// once its receipt has left. What stays unknowable is whether the sender read a
+    /// receipt that left: a sender gone right after says its receipt is unconfirmed.
+    ///
     /// The file is created readable by this user only (Unix).
     pub fn recv_file(
         &mut self,
@@ -234,7 +278,7 @@ impl Channel {
         dir: &Path,
         cancel: &AtomicBool,
         progress: &dyn Fn(u64, u64),
-        judge: &dyn Fn(&Path) -> ReceiptSays,
+        judge: &(dyn Fn(&Path, &AtomicBool) -> Option<ReceiptSays> + Sync),
     ) -> Result<ReceivedFile, LinkError> {
         if facts.size > MAX_COPY_BYTES {
             return Err(LinkError::CopyTooLarge {
@@ -247,19 +291,93 @@ impl Channel {
         let received = self.recv_bytes(facts, dir, cancel, progress);
         self.conn.set_transfer(None);
         let (mut file, digest) = received?;
-        file.says = judge(&file.path);
-        // The copy is here, whole and checked, whatever becomes of the receipt: a
-        // receipt that cannot be sent leaves the sender unsure, not this side.
+        if facts.size == 0 {
+            // A copy of no bytes is in at once: said, as any other's last piece is.
+            progress(0, 0);
+        }
+        let judged = self.judge_alive(&file.path, facts.size, cancel, judge);
+        let says = match judged {
+            Ok(says) => says,
+            Err(e) => {
+                remove_received(&file.path);
+                return Err(e);
+            }
+        };
+        file.says = says;
+        // Handed over only once its receipt has left.
         if let Err(e) = self.send(
             &Message::Received {
                 digest: *digest.as_bytes(),
-                says: file.says,
+                says,
             },
             cancel,
         ) {
-            eprintln!("skrib: telling another device its copy arrived: {e}");
+            remove_received(&file.path);
+            return Err(e);
         }
         Ok(file)
+    }
+
+    /// Run `judge` on `path` on a thread of its own, saying [`Message::Judging`]
+    /// meanwhile, and stopping it on a cancel, the session's end, or
+    /// [`crate::judge_limit`] (see [`Channel::recv_file`]).
+    fn judge_alive(
+        &mut self,
+        path: &Path,
+        size: u64,
+        cancel: &AtomicBool,
+        judge: &(dyn Fn(&Path, &AtomicBool) -> Option<ReceiptSays> + Sync),
+    ) -> Result<ReceiptSays, LinkError> {
+        let started = self.conn.now();
+        let until = started + crate::judge_limit(size);
+        let stop = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let judging = scope.spawn(|| judge(path, &stop));
+            let mut said_at = started;
+            let mut ended: Option<LinkError> = None;
+            loop {
+                // Looked at once more after the judging ended: a sender gone
+                // before its end is seen, however short the judging was.
+                let finished = judging.is_finished();
+                if ended.is_none() {
+                    let now = self.conn.now();
+                    let why = if let Err(e) = self.conn.check(cancel) {
+                        Some(e)
+                    } else if self.conn.other_end_moved() {
+                        // The sender says nothing while it waits for the receipt:
+                        // anything from it now is its goodbye, or its end.
+                        Some(LinkError::PeerGone)
+                    } else if now >= until {
+                        Some(LinkError::TimedOut {
+                            waiting_for: "this side's comparison of the copy, within its bound",
+                        })
+                    } else if now >= said_at + crate::KEEPALIVE_EVERY {
+                        said_at = now;
+                        let sent = self.send(&Message::Judging, cancel);
+                        #[cfg(any(test, feature = "test-support"))]
+                        crate::KEEPALIVES_SENT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        sent.err()
+                    } else {
+                        None
+                    };
+                    if let Some(e) = why {
+                        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                        ended = Some(e);
+                    }
+                }
+                if finished {
+                    break;
+                }
+                std::thread::sleep(crate::POLL);
+            }
+            let judged = judging.join();
+            match (ended, judged) {
+                (Some(e), _) => Err(e),
+                (None, Ok(Some(says))) => Ok(says),
+                (None, Ok(None)) => Err(LinkError::NotJudged),
+                (None, Err(_)) => Err(LinkError::NotJudged),
+            }
+        })
     }
 
     fn recv_bytes(
@@ -354,6 +472,12 @@ impl Channel {
         self.conn.shut();
     }
 
+    /// For tests: a handle on this side's connection, to break it from elsewhere.
+    #[cfg(test)]
+    pub(crate) fn connection(&self) -> std::net::TcpStream {
+        self.conn.stream_clone()
+    }
+
     /// For tests: send a frame that announces `announced` bytes and carries `body`.
     #[cfg(test)]
     pub(crate) fn send_raw(
@@ -373,6 +497,18 @@ impl Channel {
         let n = self.noise.write_message(&plain, &mut sealed).unwrap();
         sealed.truncate(n);
         sealed
+    }
+}
+
+/// Remove a copy received that is not handed over. It may already be gone.
+fn remove_received(path: &Path) {
+    if let Err(e) = std::fs::remove_file(path)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        eprintln!(
+            "skrib: a copy received at '{}' could not be removed: {e}",
+            path.display()
+        );
     }
 }
 

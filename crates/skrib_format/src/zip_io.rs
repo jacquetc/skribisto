@@ -159,7 +159,9 @@ pub(crate) const LIMITS: crate::zip_guard::ZipLimits = crate::zip_guard::ZipLimi
 /// [`crate::disk_state::is_stopped`] tells, and what it extracted goes with its
 /// scratch folder.
 pub fn read_zip_until(path: &Path, stop: &dyn Fn() -> bool) -> Result<WorkBundle> {
-    let dir = crate::scratch::tempdir().context("creating extract dir")?;
+    // Its failure is this computer's, said as such (`scratch::ScratchFailed`), so a
+    // caller does not take it for an archive that does not read.
+    let dir = crate::scratch::tempdir_or_scratch_failed().context("creating extract dir")?;
     let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let (mut archive, mut guard) = crate::zip_guard::ZipGuard::open(LIMITS, file)
         .with_context(|| format!("reading zip {}", path.display()))?;

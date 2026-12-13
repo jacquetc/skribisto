@@ -143,6 +143,25 @@ pub const MIN_TRANSFER_RATE: u64 = 64 * 1024;
 /// How long the guest tries to reach one address of the host.
 pub const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 
+/// How long the receiver of a copy of `size` bytes may take to compare it with its
+/// own before its receipt, counted from the copy's last byte: a minute, and a
+/// second more for every 4 MiB (reading a project unpacks it; two are read). An
+/// absolute bound the receiver keeps and the sender waits for (plus
+/// [`IDLE_LIMIT`] for the receipt to travel): the two agree by construction. For
+/// the largest copy taken (8 GiB) it is about 35 minutes, inside the review's 60.
+pub fn judge_limit(size: u64) -> Duration {
+    Duration::from_secs(60 + size / (4 << 20))
+}
+
+/// How often the receiver of a copy says it is still comparing it
+/// ([`Message::Judging`]): well inside [`IDLE_LIMIT`], so a sender that hears
+/// nothing for that long knows the receiver stopped answering.
+pub const KEEPALIVE_EVERY: Duration = Duration::from_secs(10);
+
+/// For tests: how many times a receiver said it is still comparing.
+#[cfg(any(test, feature = "test-support"))]
+pub static KEEPALIVES_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// The most characters kept of a device's label.
 pub const MAX_LABEL_CHARS: usize = 64;
 

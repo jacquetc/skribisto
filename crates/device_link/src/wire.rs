@@ -271,6 +271,12 @@ impl Conn {
         moved
     }
 
+    /// For tests: a second handle on the connection.
+    #[cfg(test)]
+    pub(crate) fn stream_clone(&self) -> TcpStream {
+        self.stream.try_clone().unwrap()
+    }
+
     /// For tests: `bytes` as they are, no frame around them.
     #[cfg(test)]
     pub(crate) fn write_raw_bytes(&mut self, bytes: &[u8]) -> Result<(), LinkError> {

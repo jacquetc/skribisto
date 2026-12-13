@@ -182,13 +182,36 @@ pub const NOT_WRITTEN_TAG: &str = "[copies-not-written]";
 /// The project at `path` cannot be read: [`PROJECT_UNREADABLE_TAG`], with what
 /// the reading said as its cause.
 pub(crate) fn read_project(path: &str) -> Result<WorkBundle> {
-    skrib_format::read_bundle(path).map_err(|e| {
-        refused(
-            PROJECT_UNREADABLE_TAG,
-            path,
-            format!("reading the project at '{path}': {e}"),
-        )
+    read_project_until(path, &|| false)
+}
+
+/// [`read_project`], looking at `stop` while it reads (`read_bundle_until`). A read
+/// that `stop` ended, or that this computer's scratch folder failed, is said as
+/// such, never as a project that does not read.
+pub(crate) fn read_project_until(path: &str, stop: &dyn Fn() -> bool) -> Result<WorkBundle> {
+    skrib_format::read_bundle_until(path, stop).map_err(|e| {
+        if stop() {
+            return anyhow!("{CANCELLED_TAG}");
+        }
+        match e {
+            SkribFormatError::Unreadable(inner) if is_scratch_failure(&inner) => {
+                scratch_error(inner)
+            }
+            e => refused(
+                PROJECT_UNREADABLE_TAG,
+                path,
+                format!("reading the project at '{path}': {e}"),
+            ),
+        }
     })
+}
+
+/// A failure of this computer's scratch folder, said whole in its own text (the
+/// folder and what the system said) and still told apart by its type
+/// ([`is_scratch_failure`]).
+fn scratch_error(inner: anyhow::Error) -> anyhow::Error {
+    let text = format!("{inner:#}");
+    inner.context(text)
 }
 
 /// A refusal told by `tag` alone, with nothing after it; `why` is its cause.
@@ -273,13 +296,35 @@ pub fn same_place(a: &Path, b: &Path) -> bool {
 pub(crate) enum Unread {
     NeedsNewerVersion,
     Unreadable,
+    /// Not the file's doing: this computer's scratch folder failed, or the read was
+    /// stopped. An error, never an answer about the file.
+    Local(anyhow::Error),
+}
+
+/// Whether `e` is a failure of this computer's scratch folder
+/// (`skrib_format::scratch::ScratchFailed`), not of the file read.
+pub fn is_scratch_failure(e: &anyhow::Error) -> bool {
+    e.chain()
+        .any(|c| c.is::<skrib_format::scratch::ScratchFailed>())
 }
 
 /// The file that came from elsewhere, read as any project opened from elsewhere.
 pub(crate) fn read_other(path: &str) -> std::result::Result<WorkBundle, Unread> {
-    match skrib_format::read_bundle(path) {
+    read_other_until(path, &|| false)
+}
+
+/// [`read_other`], looking at `stop` while it reads.
+pub(crate) fn read_other_until(
+    path: &str,
+    stop: &dyn Fn() -> bool,
+) -> std::result::Result<WorkBundle, Unread> {
+    match skrib_format::read_bundle_until(path, stop) {
         Ok(bundle) => Ok(bundle),
         Err(SkribFormatError::TooNew { .. }) => Err(Unread::NeedsNewerVersion),
+        Err(_) if stop() => Err(Unread::Local(anyhow!("{CANCELLED_TAG}"))),
+        Err(SkribFormatError::Unreadable(e)) if is_scratch_failure(&e) => {
+            Err(Unread::Local(scratch_error(e)))
+        }
         Err(e) => {
             eprintln!("skrib: the copy at '{path}' cannot be read: {e}");
             Err(Unread::Unreadable)
@@ -409,7 +454,8 @@ pub fn compare(
 ) -> Result<CopyComparisonDto> {
     progress(OperationProgress::new(5.0, Some(PHASE_READING.to_string())));
     folder_swap::recover_quietly(Path::new(&dto.mine_path));
-    let mine = read_project(&dto.mine_path)?;
+    let stop = || cancel.load(Ordering::Relaxed);
+    let mine = read_project_until(&dto.mine_path, &stop)?;
     let mine_fp = lineage::state_fingerprint(&mine);
     let mut out = CopyComparisonDto {
         mine_title: mine.manifest.work.title.clone(),
@@ -424,8 +470,9 @@ pub fn compare(
         45.0,
         Some(PHASE_READING.to_string()),
     ));
-    let other = match read_other(&dto.other_path) {
+    let other = match read_other_until(&dto.other_path, &stop) {
         Ok(other) => other,
+        Err(Unread::Local(e)) => return Err(e),
         Err(Unread::NeedsNewerVersion) => {
             out.relation = CopyRelation::OtherNeedsNewerVersion;
             return Ok(out);
@@ -722,6 +769,8 @@ fn replace_with(
     };
     let mut other = match read_other(&dto.incoming_path) {
         Ok(other) => other,
+        // This computer's failure, not the file's: an error, never an answer.
+        Err(Unread::Local(e)) => return Err(e),
         Err(Unread::NeedsNewerVersion) => {
             return Ok(outcome(ReplaceWithCopyOutcome::OtherNeedsNewerVersion));
         }

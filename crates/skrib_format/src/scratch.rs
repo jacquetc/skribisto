@@ -43,6 +43,42 @@ pub fn set_root(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// This computer's scratch folder could not be made: a failure of the place reads
+/// and writes work in, not of the project read or written. Found in an error's
+/// chain with `chain().any(|c| c.is::<ScratchFailed>())`, so a caller can tell a
+/// project that does not read from a folder that cannot be written.
+#[derive(Debug)]
+pub struct ScratchFailed {
+    /// The folder scratch folders are made in.
+    pub dir: PathBuf,
+    pub source: io::Error,
+}
+
+impl std::fmt::Display for ScratchFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "making a scratch folder in '{}'", self.dir.display())
+    }
+}
+
+impl std::error::Error for ScratchFailed {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
+
+/// The folder scratch folders are made in.
+pub fn root() -> PathBuf {
+    ROOT.get().cloned().unwrap_or_else(std::env::temp_dir)
+}
+
+/// [`tempdir`], its failure said as [`ScratchFailed`].
+pub fn tempdir_or_scratch_failed() -> Result<TempDir, ScratchFailed> {
+    tempdir().map_err(|source| ScratchFailed {
+        dir: root(),
+        source,
+    })
+}
+
 /// A fresh scratch folder, removed when the returned handle is dropped.
 pub fn tempdir() -> io::Result<TempDir> {
     let builder = {

@@ -618,7 +618,7 @@ fn a_file_arrives_whole() {
             into.path(),
             &never(),
             &|done, total| seen.lock().unwrap().push((done, total)),
-            &|_| ReceiptSays::Taken,
+            &|_, _| Some(ReceiptSays::Taken),
         )
         .unwrap();
     sender.join().unwrap();
@@ -645,7 +645,7 @@ fn refused_transfer(announced: u64, send: impl FnOnce(&mut Channel) + Send + 'st
             into.path(),
             &never(),
             &|_, _| {},
-            &|_| ReceiptSays::Taken,
+            &|_, _| Some(ReceiptSays::Taken),
         )
         .unwrap_err();
     sender.join().unwrap();
@@ -972,8 +972,8 @@ fn a_transfer_trickled_is_cut_at_its_least_pace() {
         })
     };
     let e = served
-        .recv_file(&facts(size), into.path(), &never(), &|_, _| {}, &|_| {
-            ReceiptSays::Taken
+        .recv_file(&facts(size), into.path(), &never(), &|_, _| {}, &|_, _| {
+            Some(ReceiptSays::Taken)
         })
         .unwrap_err();
     receiving.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -1462,8 +1462,8 @@ fn a_copy_received_is_private() {
     let into = tempfile::tempdir().unwrap();
     std::fs::set_permissions(into.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     let received = served
-        .recv_file(&facts(1000), into.path(), &never(), &|_, _| {}, &|_| {
-            ReceiptSays::NeedsNewerVersion
+        .recv_file(&facts(1000), into.path(), &never(), &|_, _| {}, &|_, _| {
+            Some(ReceiptSays::NeedsNewerVersion)
         })
         .unwrap();
     // The sender learns what the receiver made of it.
@@ -1473,4 +1473,273 @@ fn a_copy_received_is_private() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+// ── the comparison before the receipt ────────────────────────────────────────
+
+/// A receiver that judges a copy for longer than a frame may wait says so every
+/// ten seconds: the sender waits on, and the receipt comes. Held by a gate, the
+/// clock moved in ten-second steps, each after the receiver's word (an event).
+#[test]
+fn a_long_comparison_keeps_the_sender_waiting_and_the_receipt_comes() {
+    let _serial = serial();
+    let (clock, _host, mut served, mut guest) = connected();
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("mine.skrib");
+    std::fs::write(&source, vec![4u8; 1000]).unwrap();
+    let sender = std::thread::spawn(move || guest.send_file(&source, 1000, &never(), &|_, _| {}));
+    let release = Arc::new(AtomicBool::new(false));
+    let judging = Arc::new(AtomicBool::new(false));
+    let into = tempfile::tempdir().unwrap();
+    let mover = {
+        let (clock, release, judging) = (clock.clone(), release.clone(), judging.clone());
+        std::thread::spawn(move || {
+            // Whatever happens here, the comparison below is let go.
+            struct Release(Arc<AtomicBool>);
+            impl Drop for Release {
+                fn drop(&mut self) {
+                    self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+            }
+            let _release = Release(release);
+            soon("the comparison starts", || {
+                judging.load(std::sync::atomic::Ordering::SeqCst)
+            });
+            // 50 seconds of clock, well past what one frame may wait and just
+            // inside the comparison's bound for this size, in steps the
+            // receiver answers.
+            assert!(crate::judge_limit(1000) > Duration::from_secs(50));
+            assert!(crate::IDLE_LIMIT < Duration::from_secs(50));
+            for _ in 0..5 {
+                let said = crate::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst);
+                clock.advance(Duration::from_secs(10));
+                soon("the receiver says it is still comparing", || {
+                    crate::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst) > said
+                });
+            }
+        })
+    };
+    let received = served
+        .recv_file(
+            &facts(1000),
+            into.path(),
+            &never(),
+            &|_, _| {},
+            &|_, stop| {
+                judging.store(true, std::sync::atomic::Ordering::SeqCst);
+                while !release.load(std::sync::atomic::Ordering::SeqCst) {
+                    if stop.load(std::sync::atomic::Ordering::SeqCst) {
+                        return None;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Some(ReceiptSays::Taken)
+            },
+        )
+        .unwrap();
+    mover.join().unwrap();
+    assert_eq!(sender.join().unwrap().unwrap(), ReceiptSays::Taken);
+    assert!(received.path.exists());
+}
+
+/// A receiver whose comparison is stopped (a cancel, the session's end, or its
+/// bound) sends no receipt and keeps nothing. Its goodbye then tells the sender the
+/// copy was not kept; with no goodbye (the receiver vanished), the sender's receipt
+/// is unconfirmed.
+#[test]
+fn a_comparison_stopped_sends_no_receipt_and_keeps_nothing() {
+    let _serial = serial();
+    for (how, goodbye) in [
+        ("cancel", true),
+        ("cancel", false),
+        ("bound", true),
+        ("bound", false),
+    ] {
+        let (clock, _host, mut served, mut guest) = connected();
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("mine.skrib");
+        std::fs::write(&source, vec![4u8; 1000]).unwrap();
+        let sender =
+            std::thread::spawn(move || guest.send_file(&source, 1000, &never(), &|_, _| {}));
+        let into = tempfile::tempdir().unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let judging = Arc::new(AtomicBool::new(false));
+        let stopper = {
+            let (clock, cancel, judging) = (clock.clone(), cancel.clone(), judging.clone());
+            std::thread::spawn(move || {
+                soon("the comparison starts", || {
+                    judging.load(std::sync::atomic::Ordering::SeqCst)
+                });
+                if how == "cancel" {
+                    cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+                } else {
+                    // Up to the bound for a 1000-byte copy, in the steps the
+                    // receiver answers, as a real comparison that long would go.
+                    let steps = crate::judge_limit(1000).as_secs() / 10;
+                    for step in 1..=steps {
+                        let said = crate::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst);
+                        clock.advance(Duration::from_secs(10));
+                        if step < steps {
+                            soon("the receiver says it is still comparing", || {
+                                crate::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst)
+                                    > said
+                            });
+                        }
+                    }
+                }
+            })
+        };
+        // Seen by the comparison itself: its stop flag was raised.
+        let saw_stop = AtomicBool::new(false);
+        let e = served
+            .recv_file(
+                &facts(1000),
+                into.path(),
+                &cancel,
+                &|_, _| {},
+                &|_, stop| {
+                    judging.store(true, std::sync::atomic::Ordering::SeqCst);
+                    let until = std::time::Instant::now() + Duration::from_secs(10);
+                    while std::time::Instant::now() < until {
+                        if stop.load(std::sync::atomic::Ordering::SeqCst) {
+                            saw_stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    None
+                },
+            )
+            .unwrap_err();
+        stopper.join().unwrap();
+        assert!(
+            saw_stop.load(std::sync::atomic::Ordering::SeqCst),
+            "{how}: the comparison was never stopped"
+        );
+        match how {
+            "cancel" => assert!(matches!(e, LinkError::Cancelled), "{e}"),
+            _ => assert!(matches!(e, LinkError::TimedOut { .. }), "{e}"),
+        }
+        assert!(files_in(into.path()).is_empty(), "{how}: nothing kept");
+        if goodbye {
+            served.finish();
+        } else {
+            drop(served);
+        }
+        let sent = sender.join().unwrap().unwrap_err();
+        if goodbye {
+            assert!(matches!(sent, LinkError::PeerGone), "{how}: {sent}");
+        } else {
+            assert!(
+                matches!(sent, LinkError::ReceiptUnconfirmed { .. }),
+                "{how}: {sent}"
+            );
+        }
+    }
+}
+
+/// A sender that gives up while the receiver compares (its writer cancelled) says
+/// goodbye: the receiver stops comparing, sends no receipt and keeps nothing; the
+/// sender's receipt is unconfirmed, as it cannot know which came first.
+#[test]
+fn a_sender_gone_during_the_comparison_leaves_nothing_kept() {
+    let _serial = serial();
+    let (_clock, _host, mut served, mut guest) = connected();
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("mine.skrib");
+    std::fs::write(&source, vec![4u8; 1000]).unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let sender = {
+        let cancel = cancel.clone();
+        std::thread::spawn(move || {
+            let sent = guest.send_file(&source, 1000, &cancel, &|_, _| {});
+            guest.finish();
+            sent
+        })
+    };
+    let into = tempfile::tempdir().unwrap();
+    let e = served
+        .recv_file(
+            &facts(1000),
+            into.path(),
+            &never(),
+            &|_, _| {},
+            &|_, stop| {
+                cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+                let until = std::time::Instant::now() + Duration::from_secs(10);
+                while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                    assert!(std::time::Instant::now() < until, "never stopped");
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                None
+            },
+        )
+        .unwrap_err();
+    assert!(matches!(e, LinkError::PeerGone), "{e}");
+    assert!(files_in(into.path()).is_empty(), "nothing kept");
+    let sent = sender.join().unwrap().unwrap_err();
+    assert!(
+        matches!(&sent, LinkError::ReceiptUnconfirmed { cause } if matches!(**cause, LinkError::Cancelled)),
+        "{sent}"
+    );
+}
+
+/// A receipt that cannot leave (this side's connection broke as the comparison
+/// ended) hands nothing over: the copy is removed, and the error is the link's.
+#[test]
+fn a_receipt_that_cannot_leave_keeps_nothing() {
+    let _serial = serial();
+    let (_clock, _host, mut served, mut guest) = connected();
+    // The copy, sent by hand: the sender then stays silent and connected, so the
+    // receipt's own failure is the only thing that can end the step.
+    let bytes = vec![4u8; 1000];
+    guest
+        .send(&Message::Chunk(bytes.clone()), &never())
+        .unwrap();
+    guest
+        .send(
+            &Message::Trailer(*blake3::hash(&bytes).as_bytes()),
+            &never(),
+        )
+        .unwrap();
+    let into = tempfile::tempdir().unwrap();
+    let connection = served.connection();
+    let e = served
+        .recv_file(&facts(1000), into.path(), &never(), &|_, _| {}, &|_, _| {
+            // This side can no longer write.
+            connection.shutdown(std::net::Shutdown::Write).unwrap();
+            Some(ReceiptSays::Taken)
+        })
+        .unwrap_err();
+    // The sender is silent and connected: the error can only be the receipt's
+    // (a connection that no longer writes is said as the other device gone).
+    assert!(matches!(e, LinkError::PeerGone), "{e}");
+    assert!(files_in(into.path()).is_empty(), "nothing kept");
+    drop(guest);
+}
+
+/// A receiver that takes the bytes and then says nothing at all (it froze) is seen
+/// by the sender within a frame's wait, on the clock.
+#[test]
+fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
+    let _serial = serial();
+    let (clock, _host, mut served, mut guest) = connected();
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("mine.skrib");
+    std::fs::write(&source, vec![4u8; 100]).unwrap();
+    let sender = std::thread::spawn(move || guest.send_file(&source, 100, &never(), &|_, _| {}));
+    // The bytes and the trailer read, then nothing.
+    for _ in 0..2 {
+        served.recv(&never(), Wait::Idle, "x").unwrap();
+    }
+    while !sender.is_finished() {
+        clock.advance(crate::IDLE_LIMIT);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let e = sender.join().unwrap().unwrap_err();
+    assert!(
+        matches!(&e, LinkError::ReceiptUnconfirmed { cause } if matches!(**cause, LinkError::TimedOut { .. })),
+        "{e}"
+    );
+    drop(served);
 }

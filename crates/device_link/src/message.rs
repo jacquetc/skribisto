@@ -12,7 +12,10 @@
 //!    own [`Message::Offer`] (none for a device that has no copy yet);
 //! 3. guest → host, when [`guest_sends_copy`]: its copy, as [`Message::Chunk`]s
 //!    and a [`Message::Trailer`]; host → guest: [`Message::Received`] once the copy
-//!    is whole and checked (every copy, either way, is acknowledged so);
+//!    is whole, checked and compared (every copy, either way, is acknowledged so),
+//!    with a [`Message::Judging`] every [`crate::KEEPALIVE_EVERY`] while the
+//!    comparison runs, and a [`Message::Bye`] in its place when the receiver keeps
+//!    nothing;
 //! 4. host → guest: [`Message::Verdict`], how the two stand as the host sees them
 //!    and what comes next ([`Next`]); for [`Next::FileFollows`], an
 //!    [`Message::Offer`] and the host's copy;
@@ -32,6 +35,7 @@ const VERDICT: u8 = 0x05;
 const REPLY: u8 = 0x06;
 const BYE: u8 = 0x07;
 const RECEIVED: u8 = 0x09;
+const JUDGING: u8 = 0x0a;
 /// The first message of the host after the handshake, which tells the guest its
 /// code was taken. Internal to the handshake.
 pub(crate) const READY: u8 = 0x08;
@@ -57,6 +61,10 @@ pub enum Message {
         digest: [u8; 32],
         says: ReceiptSays,
     },
+    /// The receiver of a copy is still comparing it with its own: said every
+    /// `KEEPALIVE_EVERY` until its receipt, so the sender can tell a receiver at work
+    /// from one that stopped answering.
+    Judging,
     Bye,
 }
 
@@ -217,6 +225,7 @@ impl Message {
             Message::Verdict(_) => "a verdict",
             Message::Reply { .. } => "a reply",
             Message::Received { .. } => "a receipt",
+            Message::Judging => "word that the copy is being compared",
             Message::Bye => "a goodbye",
         }
     }
@@ -269,6 +278,7 @@ impl Message {
                 out.extend_from_slice(digest);
                 out.push(says.code());
             }
+            Message::Judging => out.push(JUDGING),
             Message::Bye => out.push(BYE),
         }
         Ok(out)
@@ -336,6 +346,7 @@ impl Message {
                     .ok_or_else(|| LinkError::damaged("a receipt that does not read"))?;
                 Message::Received { digest, says }
             }
+            JUDGING => Message::Judging,
             BYE => Message::Bye,
             _ => return Err(LinkError::damaged("a message of no known type")),
         };
@@ -428,6 +439,7 @@ mod tests {
             },
             Message::Reply { has_result: true },
             Message::Reply { has_result: false },
+            Message::Judging,
             Message::Bye,
         ];
         for relation in (0..=8).filter_map(WireRelation::from_code) {
