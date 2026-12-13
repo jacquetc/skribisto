@@ -191,4 +191,22 @@ Se ficheiros mudarem na pasta enquanto o projeto está aberto para escrita, a gr
 como num ficheiro único. Uma pasta não tem uma versão única para substituir, por isso as respostas
 são *Guardar a minha como um único ficheiro…* e *Usar a versão do disco*.
 
+## Quando o relógio de um computador está errado
+
+O Skribisto nunca deixa o relógio decidir qual versão é mais recente, o que juntar ou que
+contagem de palavras foi tomada por último, e nunca apaga a cópia de segurança que acabou de
+escrever. Enquanto o relógio de um computador está errado, atrasado à mão ou ainda por
+corrigir, seguem-se alguns efeitos menores:
+
+- As datas mostradas, como a de *Ambos foram alterados*, são as desse relógio.
+- As palavras escritas são contadas no dia que esse relógio indica.
+- As cópias de segurança, e as versões de um texto, guardadas enquanto o relógio está atrasado
+  ficam datadas antes de outras mais antigas, por isso são as primeiras a ser desbastadas. O
+  seu projeto tal como está agora, e a cópia de segurança acabada de escrever, são sempre
+  mantidos.
+- O aviso *Também aberta em* ou *Ficou aberta em* pode estar errado.
+
+Depois de o relógio acertado, o que se segue fica bem datado. O que foi datado enquanto estava
+errado mantém a sua data.
+
 Veja também [Cópias de segurança e versões](:help-backups-and-versions).

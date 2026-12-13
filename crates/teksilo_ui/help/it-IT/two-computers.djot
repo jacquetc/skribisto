@@ -196,4 +196,22 @@ Se dei file cambiano nella cartella mentre il progetto è aperto in scrittura, i
 sospeso come per un file singolo. Una cartella non ha un'unica versione da sostituire, quindi le
 risposte sono *Salva la mia come file singolo…* e *Usa la versione sul disco*.
 
+## Quando l'orologio di un computer è sbagliato
+
+Skribisto non lascia mai che sia l'orologio a decidere quale versione è più recente, che cosa
+unire o quale conteggio di parole è stato preso per ultimo, e non elimina mai il backup che ha
+appena scritto. Finché l'orologio di un computer è sbagliato, spostato indietro a mano o non
+ancora corretto, ne seguono alcuni effetti minori:
+
+- Le date mostrate, come quella di *Sono stati modificati entrambi*, sono quelle di
+  quell'orologio.
+- Le parole scritte vengono contate nel giorno indicato da quell'orologio.
+- I backup, e le versioni di un testo, salvati mentre l'orologio è indietro risultano datati
+  prima di altri più vecchi, quindi sono i primi a essere sfoltiti. Il tuo progetto com'è
+  adesso, e il backup appena scritto, vengono sempre conservati.
+- L'avviso *Aperta anche su* o *È rimasta aperta su* può essere sbagliato.
+
+Una volta rimesso l'orologio all'ora giusta, ciò che segue è datato correttamente. Ciò che è
+stato datato mentre era sbagliato conserva la sua data.
+
 Vedi anche [Backup e versioni](:help-backups-and-versions).

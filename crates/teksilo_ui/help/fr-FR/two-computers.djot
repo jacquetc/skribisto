@@ -200,4 +200,23 @@ l’enregistrement est suspendu comme pour un fichier unique. Un dossier n’a p
 remplacer, donc les réponses sont *Enregistrer la mienne comme fichier unique…* et *Utiliser la
 version sur le disque*.
 
+## Quand l’horloge d’un ordinateur se trompe
+
+Skribisto ne laisse jamais l’horloge décider quelle version est la plus récente, ce qu’il faut
+fusionner ni quel décompte de mots a été pris en dernier, et il ne supprime jamais la copie de
+secours qu’il vient d’écrire. Tant que l’horloge d’un ordinateur se trompe, reculée à la main
+ou pas encore corrigée, quelques effets moindres en découlent :
+
+- Les dates affichées, comme celle de *Les deux ont été modifiés*, sont celles de cette
+  horloge.
+- Les mots écrits sont comptés au jour que donne cette horloge.
+- Les copies de secours, et les versions d’un texte, enregistrées pendant que l’horloge retarde
+  sont datées d’avant des plus anciennes : ce sont donc les premières à être éclaircies. Votre
+  projet tel qu’il est maintenant, et la copie de secours qui vient d’être écrite, sont
+  toujours gardés.
+- L’avis *Également ouverte sur* ou *Restée ouverte sur* peut se tromper.
+
+Une fois l’horloge remise à l’heure, ce qui suit est daté juste. Ce qui a été daté pendant
+qu’elle se trompait garde sa date.
+
 Voir aussi [Copies de secours et versions](:help-backups-and-versions).

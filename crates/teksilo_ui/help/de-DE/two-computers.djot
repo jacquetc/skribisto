@@ -204,4 +204,21 @@ angehalten wie bei einer einzelnen Datei. Ein Ordner hat keine einzelne Version,
 könnte; die Antworten lauten daher *Meine als einzelne Datei speichern …* und *Version auf dem
 Datenträger verwenden*.
 
+## Wenn die Uhr eines Computers falsch geht
+
+Skribisto lässt die Uhr nie entscheiden, welche Version neuer ist, was zusammengeführt wird
+oder welche Wortzählung zuletzt genommen wurde, und es löscht nie die Sicherung, die es gerade
+geschrieben hat. Solange die Uhr eines Computers falsch geht, von Hand zurückgestellt oder noch
+nicht korrigiert, hat das einige kleinere Folgen:
+
+- Angezeigte Daten, etwa das bei *Beide wurden geändert*, sind die dieser Uhr.
+- Geschriebene Wörter werden dem Tag zugerechnet, den diese Uhr angibt.
+- Sicherungen und Versionen eines Textes, die gespeichert werden, während die Uhr nachgeht,
+  sind vor älteren datiert und werden daher als Erste ausgedünnt. Ihr Projekt, wie es jetzt
+  ist, und die gerade geschriebene Sicherung bleiben immer erhalten.
+- Der Hinweis *Auch geöffnet auf* oder *Blieb geöffnet auf* kann falsch sein.
+
+Sobald die Uhr richtig geht, wird alles Weitere richtig datiert. Was datiert wurde, während
+sie falsch ging, behält sein Datum.
+
 Siehe auch [Sicherungen und Versionen](:help-backups-and-versions).

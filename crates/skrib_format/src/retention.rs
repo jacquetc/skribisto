@@ -602,6 +602,130 @@ mod tests {
         );
     }
 
+    /// Backups written one after another, each followed by its sweep as
+    /// `backup_now` runs it: the one just written protected, `now` the clock's.
+    /// Each run is `(the stamp the clock gives, which is also its now)`; what is
+    /// left after each run is returned, as `(run, stamp)` newest-written last.
+    fn runs(
+        policy: &RetentionPolicy,
+        min_keep: u32,
+        stamps: &[DateTime<Utc>],
+    ) -> Vec<Vec<(usize, DateTime<Utc>)>> {
+        let mut kept: Vec<(usize, DateTime<Utc>)> = Vec::new();
+        let path = |run: usize| PathBuf::from(format!("/b/run-{run:05}.skrib"));
+        let mut after = Vec::new();
+        for (run, at) in stamps.iter().enumerate() {
+            kept.push((run, *at));
+            let candidates: Vec<BackupCandidate> = kept
+                .iter()
+                .map(|(r, t)| BackupCandidate {
+                    path: path(*r),
+                    timestamp: *t,
+                    work_unique_id: "uid".into(),
+                    backup_of: None,
+                })
+                .collect();
+            let gone = plan_deletions(&candidates, policy, min_keep, &[path(run)], *at);
+            kept.retain(|(r, _)| !gone.contains(&path(*r)));
+            after.push(kept.clone());
+        }
+        after
+    }
+
+    /// A clock set back while backups are written: each backup it writes is
+    /// dated before the ones already there. Run by run, as `backup_now` runs
+    /// them, with the policy the application starts with (tiered 24/7/4/12, at
+    /// least 3) and with "keep the last 25", a clock one day and one year behind
+    /// for twelve backups two hours apart, then right again for three:
+    ///
+    /// - the backup a run has just written always survives its run, so the
+    ///   project's latest state is never without a backup;
+    /// - the backups written while the clock is behind are pruned first, as
+    ///   backups of the past. At the end of that period, of the twelve, the
+    ///   tiered policy keeps 2 (one day behind) or 4 (a year behind), and "keep
+    ///   the last 25" keeps 1 a year behind; one day behind it keeps all twelve,
+    ///   which fall among the 25 newest dates, in place of the oldest twelve.
+    ///   Once the clock is right, the tiered policy keeps only the last one
+    ///   written behind, and "keep the last 25" none of them, a year behind;
+    /// - a year behind, "keep the last 25" keeps every correctly dated backup it
+    ///   kept before: those dated behind go instead.
+    ///
+    /// What is lost is the states written while the clock was behind, each one
+    /// also held, with what came after it, by every later backup.
+    #[test]
+    fn a_clock_set_back_prunes_the_backups_it_dated_first_and_never_the_one_just_written() {
+        let t0 = now();
+        let tiered = RetentionPolicy::Gfs {
+            hourly: 24,
+            daily: 7,
+            weekly: 4,
+            monthly: 12,
+        };
+        let last_25 = RetentionPolicy::KeepLastN { n: 25 };
+        let correct = 360;
+        let behind = correct..correct + 12;
+        // (policy, days behind, of those written behind: kept at the end of the
+        // period, kept three runs after the clock is right).
+        let cases = [
+            (&tiered, 1, 2, vec![behind.end - 1]),
+            (&tiered, 400, 4, vec![behind.end - 1]),
+            (
+                &last_25,
+                1,
+                12,
+                (correct + 1..behind.end).collect::<Vec<_>>(),
+            ),
+            (&last_25, 400, 1, vec![]),
+        ];
+        for (policy, days, at_end_of_period, at_end) in cases {
+            let back = Duration::days(days);
+            // A month of backups every two hours, then the clock behind for
+            // twelve, then right again for three.
+            let mut stamps: Vec<DateTime<Utc>> = (0..correct)
+                .map(|i| t0 - Duration::days(30) + Duration::hours(2 * i as i64))
+                .collect();
+            stamps.extend((1..=12).map(|i| t0 + Duration::hours(2 * i) - back));
+            stamps.extend((13..=15).map(|i| t0 + Duration::hours(2 * i)));
+            let after = runs(policy, 3, &stamps);
+            let case = format!("{policy:?}, the clock {days} days behind");
+
+            for (run, kept) in after.iter().enumerate() {
+                assert!(
+                    kept.iter().any(|(r, _)| *r == run),
+                    "{case}: run {run} deleted what it had just written"
+                );
+            }
+            let of_behind = |kept: &[(usize, DateTime<Utc>)]| -> Vec<usize> {
+                kept.iter()
+                    .map(|(r, _)| *r)
+                    .filter(|r| behind.contains(r))
+                    .collect()
+            };
+            let end_of_period = &after[behind.end - 1];
+            assert_eq!(
+                of_behind(end_of_period).len(),
+                at_end_of_period,
+                "{case}: {:?}",
+                of_behind(end_of_period)
+            );
+            assert!(of_behind(end_of_period).contains(&(behind.end - 1)));
+            assert_eq!(of_behind(after.last().unwrap()), at_end, "{case}");
+        }
+
+        // A year behind, "keep the last 25" keeps every correctly dated backup
+        // it kept before the clock went back.
+        let mut stamps: Vec<DateTime<Utc>> = (0..correct)
+            .map(|i| t0 - Duration::days(30) + Duration::hours(2 * i as i64))
+            .collect();
+        stamps.extend((1..=12).map(|i| t0 + Duration::hours(2 * i) - Duration::days(400)));
+        let after = runs(&last_25, 3, &stamps);
+        let before = &after[correct - 1];
+        assert_eq!(before.len(), 25);
+        for kept in &after[correct..] {
+            assert!(before.iter().all(|b| kept.contains(b)));
+        }
+    }
+
     #[test]
     fn gfs_thins_older_buckets() {
         // Three today (same day, different hours), plus older days/weeks/months.

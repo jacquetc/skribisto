@@ -190,4 +190,23 @@ Jeśli pliki w folderze zmienią się, gdy projekt jest otwarty do zapisu, zapis
 wstrzymane tak jak w przypadku jednego pliku. Folder nie ma jednej wersji do zastąpienia, więc
 odpowiedzi to *Zapisz moją jako pojedynczy plik…* i *Użyj wersji z dysku*.
 
+## Gdy zegar komputera się myli
+
+Skribisto nigdy nie pozwala, by zegar decydował, która wersja jest nowsza, co połączyć ani
+który licznik słów pobrano jako ostatni, i nigdy nie usuwa kopii zapasowej, którą właśnie
+zapisał. Dopóki zegar komputera się myli, cofnięty ręcznie albo jeszcze nie poprawiony, wynika
+z tego kilka mniejszych skutków:
+
+- Wyświetlane daty, na przykład ta przy *Obie wersje zostały zmienione*, pochodzą z tego
+  zegara.
+- Napisane słowa są liczone pod dniem, który podaje ten zegar.
+- Kopie zapasowe i wersje tekstu zapisane, gdy zegar się spóźnia, mają daty wcześniejsze niż
+  starsze od nich, więc to one są przerzedzane jako pierwsze. Twój projekt w obecnym stanie i
+  właśnie zapisana kopia zapasowa są zawsze zachowywane.
+- Powiadomienie *Otwarte także na komputerze* albo *Zostało otwarte na komputerze* może się
+  mylić.
+
+Gdy zegar znów jest dobrze ustawiony, to, co następuje, ma właściwe daty. To, co opatrzono datą,
+gdy się mylił, zachowuje swoją datę.
+
 Zobacz też [Kopie zapasowe i wersje](:help-backups-and-versions).

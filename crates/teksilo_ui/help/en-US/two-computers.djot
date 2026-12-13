@@ -181,4 +181,21 @@ If files change in the folder while the project is open for writing, saving is p
 single file. A folder has no single version to replace, so the answers are *Save mine as a
 single file…* and *Use the version on disk*.
 
+## When a computer's clock is wrong
+
+Skribisto never lets the clock decide which version is newer, what to bring together or which
+word count was taken last, and it never deletes the backup it has just written. While a
+computer's clock is wrong, set back by hand or not yet corrected, a few smaller things follow
+from it:
+
+- Dates shown, such as the one in *Both were changed*, are that clock's.
+- Words written are counted under the day that clock gives.
+- Backups, and versions of a text, saved while the clock is behind are dated before older ones,
+  so they are the first to be thinned out. Your project as it is now, and the backup just
+  written, are always kept.
+- The notice *Also open on*, or one saying the project *was left open*, can be wrong.
+
+Once the clock is right, what follows is dated right. What was dated while it was wrong keeps
+its date.
+
 See also [Backups and versions](:help-backups-and-versions).

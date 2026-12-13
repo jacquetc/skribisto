@@ -195,4 +195,21 @@ Si los archivos cambian en la carpeta mientras el proyecto está abierto para es
 se pone en pausa como con un solo archivo. Una carpeta no tiene una única versión que reemplazar,
 así que las respuestas son *Guardar la mía como un solo archivo…* y *Usar la versión del disco*.
 
+## Cuando el reloj de un ordenador está mal
+
+Skribisto nunca deja que el reloj decida qué versión es más reciente, qué combinar ni qué
+recuento de palabras se tomó el último, y nunca borra la copia de seguridad que acaba de
+escribir. Mientras el reloj de un ordenador está mal, atrasado a mano o aún sin corregir, se
+siguen algunos efectos menores:
+
+- Las fechas que se muestran, como la de *Los dos han cambiado*, son las de ese reloj.
+- Las palabras escritas se cuentan en el día que da ese reloj.
+- Las copias de seguridad, y las versiones de un texto, guardadas mientras el reloj va atrasado
+  quedan fechadas antes que otras más antiguas, así que son las primeras en aclararse. Su
+  proyecto tal como está ahora, y la copia de seguridad recién escrita, se conservan siempre.
+- El aviso *También abierta en* o *Se quedó abierta en* puede equivocarse.
+
+Una vez el reloj en hora, lo que sigue se fecha bien. Lo que se fechó mientras estaba mal
+conserva su fecha.
+
 Véase también [Copias de seguridad y versiones](:help-backups-and-versions).
