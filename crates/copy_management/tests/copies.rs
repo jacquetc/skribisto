@@ -1504,6 +1504,22 @@ fn tree_of(root: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
     out
 }
 
+/// What the project file at `path`, a single file, holds: each entry of its
+/// archive by name, with its bytes once inflated. The container's own bytes
+/// (each entry's date, how it was compressed) are left out.
+fn entries_of(path: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    (0..archive.len())
+        .map(|n| {
+            let mut entry = archive.by_index(n).unwrap();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            (entry.name().unwrap().to_string(), bytes)
+        })
+        .collect()
+}
+
 /// A cancel asked for before the replacement's point of no return stops it:
 /// the long operation is cancelled, the project is as it was, and nothing is
 /// kept. For a single file, asked for while the file is being copied to
@@ -1674,16 +1690,20 @@ fn a_copy_that_could_not_be_written_leaves_no_mark_on_the_project() {
         return;
     }
 
-    let bytes_before = std::fs::read(&here.path).unwrap();
+    let held_before = entries_of(&here.path);
     let failed = here.try_share(&copy, "the laptop", "").unwrap_err();
     assert_eq!(
         common::refusal_tags::path_after(&failed, copy_management::COPY_NOT_WRITTEN_TAG),
         Some(s(&copy))
     );
+    // The copy saves the project first, by design, so the file was written
+    // again; what it holds is what it held, entry for entry. Its bytes are not
+    // compared: an archive dates each entry to two seconds, and that save may
+    // land in another two seconds than the one before it.
     assert_eq!(
-        std::fs::read(&here.path).unwrap(),
-        bytes_before,
-        "nothing unsaved: the project's file is as it was, byte for byte"
+        entries_of(&here.path),
+        held_before,
+        "nothing unsaved: the project's file holds what it held, entry for entry"
     );
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!copy.exists());
