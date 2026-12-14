@@ -100,3 +100,121 @@ fn a_block_nested_past_the_scan_gives_no_words() {
     let at = format!("{}words\n", "> ".repeat(MAX_SCAN_DEPTH));
     assert_eq!(block_words(&at).expect("words"), ["words"]);
 }
+
+/// Code going on over a line break holds the lines after it as text as they stand.
+/// Read alone, such a line is a picture, an attribute, a symbol or a footnote's mark,
+/// which show nothing, so the paragraph is read whole: one entry, every word of it.
+#[test]
+fn code_going_on_over_a_line_break_keeps_what_its_lines_alone_would_not_show() {
+    let cases: &[(&str, &[&str])] = &[
+        // Code nothing closes runs to the end of the paragraph.
+        ("lamp\n`\n![night](u)\n", &["lamp  ![night](u)"]),
+        ("> lamp\n> `\n> ![night](u)\n", &["lamp  ![night](u)"]),
+        ("a `1\n2\n3\n4\n![p](u)\n", &["a 1 2 3 4 ![p](u)"]),
+        // Closed on the next line, after marks of every kind.
+        (
+            "a `b\n{#lamp} :night: word[^n]` c\n",
+            &["a b {#lamp} :night: word[^n] c"],
+        ),
+        // In a heading and in a list item, whose next item is read as before.
+        ("# A `title\n{.c} goes` on\n", &["A title {.c} goes on"]),
+        (
+            "- item `one\n  ![p](u)` two\n- next\n",
+            &["item one ![p](u) two", "next"],
+        ),
+        // What the line alone would not show need hold no letter.
+        (
+            "a `b\n![\u{1f600}](\u{1f319})`\n",
+            &["a b ![\u{1f600}](\u{1f319})"],
+        ),
+        // A hard break inside the code is the paragraph's line break all the same.
+        ("a `b\\\n![p](u)`\n", &["a b ![p](u)"]),
+        // Only the paragraph that needs it: those around it keep a line to an entry.
+        (
+            "one\\\ntwo\n\na `b\n![p](u)`\n\n```\nraw `\n```\nlast `x\n![q](u)\n",
+            &["one", "two", "a b ![p](u)", "raw `", "last x ![q](u)"],
+        ),
+    ];
+    for (block, words) in cases {
+        assert_eq!(&block_words(block).expect("words"), words, "{block:?}");
+    }
+}
+
+/// Code is not the only thing that goes on over a line break and changes how the next
+/// line reads: a formula does, and a comment, by taking the mark that would have
+/// opened code there. Whatever does, the paragraph read whole is what is compared.
+#[test]
+fn what_shifts_the_marks_of_a_later_line_is_found_by_reading_the_paragraph_whole() {
+    // The formula ends at the first mark of the second line, so `{#lamp}` is code.
+    // Alone, that line reads ` word ` as code and `{#lamp}` as an attribute.
+    assert_eq!(
+        block_words("$`a\nb` word `{#lamp}` x\n").expect("words"),
+        ["word {#lamp} x"]
+    );
+    // The comment ends on the second line, past its first mark.
+    assert_eq!(
+        block_words("a {% x\n` %} `{#lamp}` `\n").expect("words"),
+        ["a  {#lamp}"]
+    );
+}
+
+/// A paragraph whose lines alone show every word it shows whole keeps a line to an
+/// entry, as before: code closed on its own line or holding no mark, emphasis and
+/// quotation marks closed on another line, a hard break, a picture described over two
+/// lines (which read alone are text, and more than the paragraph shows).
+#[test]
+fn a_paragraph_whose_lines_alone_show_every_word_keeps_a_line_to_an_entry() {
+    let cases: &[(&str, &[&str])] = &[
+        ("a `b\nc` d\n", &["a b", "c d"]),
+        (
+            "use `code` here\nand a ![picture](u) there\n",
+            &["use code here", "and a  there"],
+        ),
+        ("_one\ntwo_\n", &["_one", "two_"]),
+        ("one\\\ntwo\\\nthree\n", &["one", "two", "three"]),
+        (
+            "\"one\ntwo\" -- three...\n",
+            &["\u{201c}one", "two\u{201d} \u{2013} three\u{2026}"],
+        ),
+        ("![a\npicture](u) after\n", &["![a", "picture](u) after"]),
+        // Quotation marks turned another way by the line alone are no other words.
+        (
+            "'one\ntwo' and \"three\nfour\"\n",
+            &[
+                "\u{2019}one",
+                "two\u{2019} and \u{201c}three",
+                "four\u{201d}",
+            ],
+        ),
+        (
+            "one ``two\n`{=html} three`` four\n",
+            &["one two", "{=html} three`` four"],
+        ),
+    ];
+    for (block, words) in cases {
+        assert_eq!(&block_words(block).expect("words"), words, "{block:?}");
+    }
+}
+
+/// A paragraph that cannot be read whole (its lines, a space apart, are past what the
+/// inline pass can be given) has nothing to say that its lines read alone show every
+/// word: they are kept as written. The paragraphs of one line around it are read.
+#[test]
+fn a_paragraph_that_cannot_be_read_whole_keeps_its_lines_as_written() {
+    let lines = 12_000;
+    let block = format!("::: x\n_read_\n\n{}\n_read_ too\n", "*a*[\n".repeat(lines));
+    let whole = format!("x {}\n", "*a*[ ".repeat(lines));
+    assert!(
+        crate::djot_depth::check(&whole).is_err(),
+        "the fixture must be refused when its lines are a space apart"
+    );
+    assert!(
+        crate::djot_depth::check("x *a*[\n").is_ok(),
+        "and accepted a line at a time"
+    );
+    let words = block_words(&block).expect("words");
+    assert_eq!(words.len(), lines + 2);
+    assert_eq!(words[0], "read");
+    assert!(words[1..=lines].iter().all(|line| line == "*a*["));
+    assert_eq!(words[lines + 1], "read too");
+}

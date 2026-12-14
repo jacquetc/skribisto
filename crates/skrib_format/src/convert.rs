@@ -134,8 +134,10 @@ pub fn hold_joins_to_the_load_rule() {
 ///    on its own is stored as it is written, byte for byte, and each that it refuses
 ///    (a quotation nested past [`crate::MAX_DJOT_DEPTH`], a paragraph the parser cannot
 ///    be given) as its words alone, a plain paragraph for each of its lines, with a
-///    blank line before and after. One item of a list is such a block, so the items
-///    around a refused one stay a list each;
+///    blank line before and after. A paragraph whose lines, each read alone, would not
+///    show every word of it is one plain paragraph instead
+///    ([`crate::djot_words::block_words`]). One item of a list is such a block, so the
+///    items around a refused one stay a list each;
 /// 3. otherwise as the words of the whole text alone, the rule a conversion from
 ///    another markup follows (`within_depth`). This is what is left for a text refused
 ///    for what its blocks add up to (the sections its headings open), or one with no
