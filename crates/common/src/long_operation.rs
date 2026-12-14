@@ -130,8 +130,12 @@
 // detail said on standard error, out of the status lock (`OperationStatuses::settle`;
 // `tests/long_operation_hand_changes.rs` holds both), and the handles of
 // forgotten operations dropped as an operation starts (`start_operation`,
-// `drop_forgotten_handles`). Regenerating this file drops them; put them back, or
-// carry them into the template.
+// `drop_forgotten_handles`); and five doc passages corrected (`OperationError::
+// Forgotten`, `OperationCompletion`, `finished_retention`,
+// `get_operation_outcome`, `completion_signal`'s example): an end is forgotten
+// once `finished_retention` other ends follow it, not more than that many, and a
+// result may be gone though `is_finished` holds. Regenerating this file drops them;
+// put them back, or carry them into the template.
 
 use crate::event::{Event, EventHub, LongOperationEvent, Origin};
 use anyhow::Result;
@@ -177,9 +181,10 @@ pub enum OperationError {
     /// No operation of this id was ever started.
     #[error("unknown operation: {0}")]
     NotFound(String),
-    /// The operation ended, and how it ended has been forgotten since: more
-    /// than [`LongOperationManager::finished_retention`] operations finished
-    /// after it.
+    /// The operation ended, and how it ended has been forgotten since:
+    /// [`LongOperationManager::finished_retention`] operations, or more,
+    /// finished after it. (HAND CHANGE, not in `long_operation.tera`, which
+    /// says "more than": one fewer is enough.)
     #[error("forgotten operation: {0}")]
     Forgotten(String),
 }
@@ -304,11 +309,12 @@ pub fn lock_or_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// final status set — so a waiter woken by it is guaranteed to observe all
 /// three. In particular, `is_finished(id) == true` implies that the result of a
 /// `Completed` operation was stored before the signal, which is what makes an
-/// event-free blocking wait correct. It may have been forgotten since: once more
-/// than [`LongOperationManager::finished_retention`] operations have finished
-/// after it, `is_finished` stays true and the result is gone.
+/// event-free blocking wait correct. It may have been forgotten since: once
+/// [`LongOperationManager::finished_retention`] operations have finished after
+/// it, `is_finished` stays true and the result is gone.
 /// [`LongOperationManager::get_operation_outcome`] tells which, where
-/// [`LongOperationManager::get_operation_result`]'s `None` cannot.
+/// [`LongOperationManager::get_operation_result`]'s `None` cannot. (HAND
+/// CHANGE, not in `long_operation.tera`, which promises the result is there.)
 ///
 /// Obtain one via [`LongOperationManager::completion_signal`] and block on it
 /// **after** releasing any lock guarding the manager — see that method.
@@ -750,7 +756,8 @@ impl LongOperationManager {
     /// listener handles an end. An operation is never forgotten by the end
     /// that recorded it, and its final event is sent before the next end can
     /// be recorded; but events are queued, and a listener that handles one
-    /// after more than this many other ends reads `Forgotten`. A listener
+    /// after this many other ends reads `Forgotten` (HAND CHANGE, not in
+    /// `long_operation.tera`, which says "more than this many"). A listener
     /// that needs the result takes it when it handles the event; a caller
     /// that polls polls within that window.
     pub fn finished_retention(&self) -> usize {
@@ -1046,9 +1053,10 @@ impl LongOperationManager {
     ///   Until it has, a cancel request leaves it running here.
     /// - `Err(OperationError::NotFound(id))`: no operation of this id was
     ///   ever started.
-    /// - `Err(OperationError::Forgotten(id))`: it ended, and more than
-    ///   [`finished_retention`](Self::finished_retention) operations finished
-    ///   after it, so how it ended is no longer known.
+    /// - `Err(OperationError::Forgotten(id))`: it ended, and
+    ///   [`finished_retention`](Self::finished_retention) operations, or more,
+    ///   finished after it, so how it ended is no longer known. (HAND CHANGE,
+    ///   not in `long_operation.tera`, which says "more than".)
     ///
     /// An answer other than "running" is final, until the operation is
     /// forgotten: every later call gives the same one,
@@ -1109,7 +1117,8 @@ impl LongOperationManager {
     /// let completion = ctx.long_operation_manager.lock().completion_signal();
     /// // manager lock released here
     /// completion.wait_for(&op_id, Some(Duration::from_secs(30)));
-    /// // How it ended: its result, or failed, cancelled, or forgotten.
+    /// // How it ended: its result, or failed, cancelled, or forgotten. (HAND
+    /// // CHANGE, not in `long_operation.tera`, which reads the result here.)
     /// let outcome = ctx.long_operation_manager.lock().get_operation_outcome(&op_id);
     /// ```
     pub fn completion_signal(&self) -> Arc<OperationCompletion> {
