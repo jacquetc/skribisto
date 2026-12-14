@@ -75,6 +75,13 @@
 //!
 //! # The state
 //!
+//! The digest is taken first, the project read after it: a copy replaced in between
+//! would give the digest of one version and the condition and state of another. So
+//! the digest is taken again once the project has been read, and when the two differ
+//! the copy is looked at again; one that keeps changing, three looks in a row, is
+//! `Unreadable`, with neither digest nor state. A copy is therefore read once more
+//! than its condition needs.
+//!
 //! A copy that is whole also gives the name of the state it holds
 //! (`skrib_format::lineage::state_fingerprint`, read from the project as the
 //! inspection read it), the very value `compare_copies` gives for that copy. Two
@@ -209,7 +216,7 @@ pub fn inspect(
     };
     // What the path names, read without reading a placeholder.
     let project = presence::anchor(path);
-    let found = look_at(path, &project, &own, progress, cancel)?;
+    let found = steady(path, &project, &own, progress, cancel)?;
     crate::copies::stop_if_cancelled(cancel)?;
 
     progress(OperationProgress::new(
@@ -244,6 +251,65 @@ pub fn inspect(
         out.presence_devices.push(there.device);
     }
     Ok(out)
+}
+
+/// How many times a copy is looked at before it is taken as changing under the look.
+const LOOKS: usize = 3;
+
+/// What is at `path`, as one version of it: [`look_at`], then the digest taken again
+/// once the project has been read. The digest is taken before the project is read, so
+/// a copy replaced in between (a sync service writing it) would give the digest of one
+/// version and the condition and state of another. When the two digests differ, the
+/// copy is looked at again, up to [`LOOKS`] times; a copy that never holds still is
+/// [`StagedCopyCondition::Unreadable`], with no digest and no state.
+fn steady(
+    path: &Path,
+    project: &Path,
+    own: &seal::Own,
+    progress: &(dyn Fn(OperationProgress) + Send),
+    cancel: &AtomicBool,
+) -> Result<Found> {
+    let mut shape = StagedCopyShape::Unknown;
+    for _ in 0..LOOKS {
+        let found = look_at(path, project, own, progress, cancel)?;
+        if found.digest.is_empty() {
+            return Ok(found);
+        }
+        crate::copies::stop_if_cancelled(cancel)?;
+        if digest_again(path, project, cancel)?.as_deref() == Some(found.digest.as_str()) {
+            return Ok(found);
+        }
+        eprintln!(
+            "skrib: the copy at '{}' changed while it was looked at",
+            path.display()
+        );
+        shape = found.shape;
+    }
+    Ok(Found::of(StagedCopyCondition::Unreadable, shape))
+}
+
+/// The digest of what is at `path` now, as [`look_at`] takes it: `None` when it cannot
+/// be taken (nothing there, a placeholder, a read that fails).
+fn digest_again(path: &Path, project: &Path, cancel: &AtomicBool) -> Result<Option<String>> {
+    let stop = stop_of(cancel);
+    let digest = if project.is_dir() {
+        let mut records = FolderRecords::default();
+        match Listing::scan_every_file(project, &stop, &mut |rel, len, digest| {
+            records.add(rel, len, digest)
+        }) {
+            Ok(_) => records.digest(),
+            Err(_) => None,
+        }
+    } else {
+        match disk_state::probe_until(path, &stop) {
+            Ok(DiskState::File { digest, .. }) => Some(digest),
+            _ => None,
+        }
+    };
+    if cancel.load(Ordering::Relaxed) {
+        return Err(cancelled());
+    }
+    Ok(digest)
 }
 
 /// The error a cancelled inspection ends with, as every other look at the flag

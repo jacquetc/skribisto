@@ -4958,7 +4958,9 @@ features:
         enum_name: StagedCopyCondition
         enum_values:
         # First, so that a result nobody filled in claims nothing: something is
-        # there and could not be read (no permission, an input/output error).
+        # there and could not be read (no permission, an input/output error), or it
+        # changed each time it was looked at, three times in a row (a sync service
+        # still writing it): then neither digest nor state is given.
         - Unreadable
         # A project, read whole, that a comparison, a replacement or a merge may take.
         - Whole

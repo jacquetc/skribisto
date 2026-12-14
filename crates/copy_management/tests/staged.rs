@@ -1350,3 +1350,80 @@ fn the_presence_refusals_open_the_error_through_the_controller() {
     let said = copies::remove_presence_file(&db, &hub, &removing(Path::new(""), "s1")).unwrap_err();
     assert!(common::refusal_tags::opens(&said.to_string(), NO_PLACE_TAG));
 }
+
+// ── One version of a copy ───────────────────────────────────────────────────
+
+/// Inspect `path`, running `between` each time the inspection starts reading the
+/// project, after it took the digest: where a sync service could replace the copy.
+fn inspect_with(path: &Path, between: &(dyn Fn() + Send + Sync)) -> StagedCopyDto {
+    let progress = |p: OperationProgress| {
+        if p.message.as_deref() == Some(PHASE_READING) {
+            between();
+        }
+    };
+    staged::inspect(&ask(path), &progress, &AtomicBool::new(false)).unwrap()
+}
+
+fn state_at(path: &Path) -> String {
+    skrib::lineage::state_fingerprint(&skrib::read_bundle(&s(path)).unwrap())
+}
+
+/// A copy replaced by another version once, between its digest and the reading of
+/// the project: the inspection looks again, and its digest, condition and state are
+/// all of the version now there.
+#[test]
+fn a_copy_replaced_while_it_is_looked_at_is_answered_as_one_version() {
+    let (dir, staging) = staging();
+    let path = project(&staging.join("Novel.skrib"), false);
+    let later = project(&dir.path().join("later.skrib"), false);
+    let later_bytes = std::fs::read(&later).unwrap();
+    let replaced = std::sync::atomic::AtomicBool::new(false);
+    let seen = inspect_with(&path, &|| {
+        if !replaced.swap(true, Ordering::SeqCst) {
+            std::fs::write(&path, &later_bytes).unwrap();
+        }
+    });
+    assert!(replaced.load(Ordering::SeqCst));
+    assert_eq!(seen.condition, StagedCopyCondition::Whole);
+    assert_eq!(seen.digest, digest_of(&path));
+    assert_eq!(seen.state_fp, state_at(&path));
+    assert_eq!(seen.unique_id, unique_id_at(&path));
+}
+
+/// A copy replaced at every look never holds still: it is answered as one that could
+/// not be read, with neither digest nor state.
+#[test]
+fn a_copy_that_keeps_changing_is_unreadable_with_no_digest_nor_state() {
+    let (dir, staging) = staging();
+    let path = project(&staging.join("Novel.skrib"), false);
+    let versions = [
+        std::fs::read(&project(&dir.path().join("a.skrib"), false)).unwrap(),
+        std::fs::read(&project(&dir.path().join("b.skrib"), false)).unwrap(),
+    ];
+    let looks = std::sync::atomic::AtomicUsize::new(0);
+    let seen = inspect_with(&path, &|| {
+        let n = looks.fetch_add(1, Ordering::SeqCst);
+        std::fs::write(&path, &versions[n % 2]).unwrap();
+    });
+    assert_eq!(looks.load(Ordering::SeqCst), 3, "three looks");
+    assert_eq!(seen.condition, StagedCopyCondition::Unreadable);
+    assert_eq!(seen.digest, "");
+    assert_eq!(seen.state_fp, "");
+}
+
+/// The same for a project kept as a folder: a file of it rewritten between the
+/// digest and the reading makes the inspection look again.
+#[test]
+fn a_folder_changed_while_it_is_looked_at_is_answered_as_one_version() {
+    let (_dir, staging) = staging();
+    let root = project(&staging.join("Novel"), true);
+    let litter = root.join(".scratch-note");
+    let changed = std::sync::atomic::AtomicBool::new(false);
+    let seen = inspect_with(&root, &|| {
+        if !changed.swap(true, Ordering::SeqCst) {
+            std::fs::write(&litter, b"written while it was read").unwrap();
+        }
+    });
+    assert!(changed.load(Ordering::SeqCst));
+    assert_eq!(seen.digest, staged::folder_digest(&root).unwrap().unwrap());
+}
