@@ -94,8 +94,9 @@ enum Block {
     Blockquote,
     /// A list item of any kind, a definition's `:` included, or a footnote definition:
     /// the containers continued by indentation, which `jotdown` continues by the same
-    /// rule. `indent` is the whitespace in front of the marker.
-    Item { indent: usize },
+    /// rule. `indent` is the whitespace in front of the marker, and `footnote` tells a
+    /// footnote definition from an item.
+    Item { indent: usize, footnote: bool },
     /// A link definition, `[label]: destination`, which holds no blocks.
     LinkDefinition,
     /// A table row, `| … |`.
@@ -144,7 +145,13 @@ fn identify(view: &[u8]) -> (Block, usize) {
         b'[' => definition(line).map(|(label, footnote)| {
             let end = indent + 3 + label;
             if footnote {
-                (Block::Item { indent }, end)
+                (
+                    Block::Item {
+                        indent,
+                        footnote: true,
+                    },
+                    end,
+                )
             } else {
                 (Block::LinkDefinition, end)
             }
@@ -156,9 +163,21 @@ fn identify(view: &[u8]) -> (Block, usize) {
                 && matches!(line.get(3), Some(b'x' | b'X' | b' '))
                 && line.get(4) == Some(&b']')
                 && ends_marker(5);
-            (Block::Item { indent }, indent + if task { 5 } else { 1 })
+            (
+                Block::Item {
+                    indent,
+                    footnote: false,
+                },
+                indent + if task { 5 } else { 1 },
+            )
         }),
-        b':' if ends_marker(1) => Some((Block::Item { indent }, indent + 1)),
+        b':' if ends_marker(1) => Some((
+            Block::Item {
+                indent,
+                footnote: false,
+            },
+            indent + 1,
+        )),
         b'`' | b':' | b'~' => fence(line_t, first).map(|(len, bare)| {
             (
                 Block::Fence {
@@ -170,7 +189,15 @@ fn identify(view: &[u8]) -> (Block, usize) {
                 indent + line.len(),
             )
         }),
-        _ => ordered_marker(line).map(|len| (Block::Item { indent }, indent + len)),
+        _ => ordered_marker(line).map(|len| {
+            (
+                Block::Item {
+                    indent,
+                    footnote: false,
+                },
+                indent + len,
+            )
+        }),
     };
     found.unwrap_or((Block::Paragraph, indent))
 }
@@ -353,10 +380,13 @@ enum Frame {
     Quote,
     /// A list item or a footnote definition. `marker_end` is how many bytes its marker
     /// took from its first line, the most indentation it strips from each later one.
+    /// `note` numbers a footnote definition among those of the text, in the order they
+    /// open.
     Item {
         indent: usize,
         marker_end: usize,
         last_blank: bool,
+        note: Option<usize>,
     },
     /// A div. `raw` is a code fence it saw open and not yet closed (`jotdown`'s
     /// `nested_raw`): while one is open, no fence closes the div. `first` until its
@@ -578,6 +608,32 @@ pub(crate) struct LineRead {
     pub(crate) raw: Option<usize>,
     /// The line of a link definition the line is, when it is one.
     pub(crate) definition: Option<DefinitionLine>,
+    /// The innermost footnote definition the line sits in, by its number among those
+    /// of the text in the order they open: [`Nesting::notes_opened`] gives each its
+    /// label on the line that opens it.
+    pub(crate) note: Option<usize>,
+    /// The code block the line opens, when it is the fence of one.
+    pub(crate) fence: Option<FenceLine>,
+    /// Where the line's attributes start when it is a block attribute line, `{…}`
+    /// alone on its line.
+    pub(crate) attributes: Option<usize>,
+    /// Whether a container open before the line ends at it: one it does not go on
+    /// through, or the div whose closing fence it is.
+    pub(crate) closed: bool,
+    /// Whether the line is the fence that opens a div.
+    pub(crate) div: bool,
+}
+
+/// The fence that opens a code block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FenceLine {
+    /// Where on the line what follows the fence's marks starts: the block's language,
+    /// or `=` and a format for a raw block, with whitespace around it.
+    pub(crate) info: usize,
+    /// The whitespace in front of the fence, past the markers of the containers
+    /// around it: the most whitespace the parser takes off the front of each of the
+    /// block's lines.
+    pub(crate) indent: usize,
 }
 
 /// A line of a link definition. `from` is where its text starts, past the markers of
@@ -609,6 +665,19 @@ pub(crate) struct Nesting {
     raw: Option<usize>,
     /// The line of a link definition the line being read is.
     definition: Option<DefinitionLine>,
+    /// How many footnote definitions the text has opened so far.
+    notes: usize,
+    /// The footnote definitions the line being read opens: the number of each, and
+    /// where its label stands on the line.
+    notes_opened: Vec<(usize, std::ops::Range<usize>)>,
+    /// The code block the line being read opens.
+    fence: Option<FenceLine>,
+    /// Where the line being read holds a block attribute line's attributes.
+    attributes: Option<usize>,
+    /// Whether a container ends at the line being read.
+    closed: bool,
+    /// Whether the line being read opens a div.
+    div: bool,
 }
 
 /// Where `view`, a part of `line`, starts in it.
@@ -634,6 +703,11 @@ impl Nesting {
         self.top = false;
         self.raw = None;
         self.definition = None;
+        self.notes_opened.clear();
+        self.fence = None;
+        self.attributes = None;
+        self.closed = false;
+        self.div = false;
         let depth = self.scan(line.as_bytes(), limit);
         LineRead {
             depth,
@@ -643,7 +717,22 @@ impl Nesting {
             top: self.top,
             raw: self.raw,
             definition: self.definition,
+            note: self.frames.iter().rev().find_map(|frame| match frame {
+                Frame::Item { note, .. } => *note,
+                _ => None,
+            }),
+            fence: self.fence,
+            attributes: self.attributes,
+            closed: self.closed,
+            div: self.div,
         }
+    }
+
+    /// The footnote definitions the line last read opens, outermost first: the number
+    /// of each ([`LineRead::note`]) and where its label stands on the line, between
+    /// `[^` and `]`.
+    pub(crate) fn notes_opened(&self) -> &[(usize, std::ops::Range<usize>)] {
+        &self.notes_opened
     }
 
     fn scan(&mut self, line: &[u8], limit: usize) -> usize {
@@ -653,6 +742,7 @@ impl Nesting {
             if !frame.continues(view) {
                 // It ends before this line, and all it held with it.
                 self.frames.truncate(level);
+                self.closed = true;
                 self.top = level == 0 && !is_blank(view);
                 return self.open(line, view, limit);
             }
@@ -660,6 +750,7 @@ impl Nesting {
                 // A div's closing fence belongs to it and to nothing inside it.
                 self.frames.truncate(level + 1);
                 self.leaf = Leaf::None;
+                self.closed = true;
                 return self.depth();
             }
             view = frame.strip(view);
@@ -734,7 +825,14 @@ impl Nesting {
         while self.frames.len() <= limit {
             let (block, marker_end) = identify(view);
             match block {
-                Block::Blank | Block::Atom => break,
+                Block::Blank => break,
+                Block::Atom => {
+                    let (whitespace, content) = trimmed(view);
+                    if content.first() == Some(&b'{') {
+                        self.attributes = Some(offset_in(line, view) + whitespace);
+                    }
+                    break;
+                }
                 Block::Paragraph => {
                     self.leaf = Leaf::Paragraph;
                     self.inline = Inline::Starts {
@@ -784,6 +882,7 @@ impl Nesting {
                     ..
                 } => {
                     // A div's content starts on the line after its fence.
+                    self.div = true;
                     self.frames.push(Frame::Div {
                         indent,
                         len,
@@ -793,12 +892,18 @@ impl Nesting {
                     });
                     break;
                 }
-                Block::Fence { mark, len, .. } => {
+                Block::Fence {
+                    mark, len, indent, ..
+                } => {
                     self.leaf = Leaf::Code {
                         mark,
                         len,
                         closed: false,
                     };
+                    self.fence = Some(FenceLine {
+                        info: offset_in(line, view) + indent + len,
+                        indent,
+                    });
                     break;
                 }
                 Block::Blockquote => {
@@ -809,11 +914,20 @@ impl Nesting {
                         view = &view[1..];
                     }
                 }
-                Block::Item { indent } => {
+                Block::Item { indent, footnote } => {
+                    let note = footnote.then(|| {
+                        let at = offset_in(line, view);
+                        // The marker is `[^`, the label, `]:`.
+                        let label = at + indent + 2..(at + marker_end).saturating_sub(2);
+                        self.notes += 1;
+                        self.notes_opened.push((self.notes - 1, label));
+                        self.notes - 1
+                    });
                     self.frames.push(Frame::Item {
                         indent,
                         marker_end,
                         last_blank: false,
+                        note,
                     });
                     view = &view[marker_end..];
                 }

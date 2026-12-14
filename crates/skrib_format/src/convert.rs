@@ -136,9 +136,11 @@ pub fn hold_joins_to_the_load_rule() {
 ///    (a quotation nested past [`crate::MAX_DJOT_DEPTH`], a paragraph the parser cannot
 ///    be given) as its words alone, a plain paragraph for each line a document would
 ///    show for it ([`crate::djot_words`] gives the rule), with a blank line before and
-///    after, and its link definitions after them, as definitions still: a link or a
-///    picture of a block kept as written goes on finding its address. One item of a
-///    list is such a block, so the items around a refused one stay a list each;
+///    after. What of it is no word is kept as what it is: its code blocks and raw
+///    blocks as typed, its footnotes as footnotes of the same labels, and its link
+///    definitions after its words, as definitions still: a mark, a link or a picture
+///    of a block kept as written goes on finding its note or its address. One item of
+///    a list is such a block, so the items around a refused one stay a list each;
 /// 3. otherwise as the words of the whole text alone, the rule a conversion from
 ///    another markup follows (`within_depth`). This is what is left for a text refused
 ///    for what its blocks add up to (the sections its headings open), or one with no
@@ -200,8 +202,10 @@ fn stored_as_words(djot: String) -> StorableDjot {
 
 /// [`djot_for_storing`] for a caller with no document to ask the words of: a body
 /// handed over as Djot (a comment's, a note's, a template's), or a text put together
-/// from stored ones. The third case then reads the words off the Djot itself, line by
-/// line, as the second does for one block.
+/// from stored ones. The third case then reads the words off the Djot itself, the
+/// whole text as the second reads one refused block, and stores what the second
+/// stores for it: its words, and its code blocks, raw blocks and footnotes as what
+/// they are. Its link definitions are left out: no link is left to be found by one.
 ///
 /// An error only for a text nested deeper than its words can be told from its markers,
 /// past a thousand levels, which is refused as a load would refuse it.
@@ -217,9 +221,14 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
     if let Some(djot) = stored_by_block(&djot) {
         return Ok(stored_as_words(djot));
     }
-    let words = crate::djot_words::block_words(&djot)
+    // The whole text as one refused block: its words, and what of it is no word kept
+    // as what it is, a code block, a raw block, a footnote
+    // (`djot_words::BlockRead::pieces_written`). No link is left that a definition
+    // could give an address. Nothing stands after the last piece.
+    let read = crate::djot_words::block_read(&djot, &[])
         .ok_or_else(|| anyhow::anyhow!("the text cannot be stored: {refused}"))?;
-    let djot = plain_text_to_djot_verbatim(&words.join("\n"));
+    let mut djot = read.pieces_written();
+    djot.truncate(djot.trim_end_matches('\n').len());
     crate::djot_depth::check(&djot).map_err(|e| {
         anyhow::anyhow!("the text is refused ({refused}), and so are its words alone: {e}")
     })?;
@@ -259,56 +268,46 @@ pub fn typed_text_in_nfc(djot: String) -> String {
 }
 
 /// Where each link of `djot` found by a heading's text starts: a link by reference
-/// whose label no definition gives. The label is what follows the text (`[text][label]`),
-/// or the text itself when that is empty (`[text][]`).
+/// the parser resolves to an address no definition gives. A link found by a definition
+/// has that definition's address exactly; the label itself is not read here, since the
+/// parser makes it of its pieces line by line past the containers' markers, and what
+/// closes the link runs on over the link's own attributes (`][label]{.c}`).
 fn links_found_by_a_heading(djot: &str) -> std::collections::HashSet<usize> {
-    use jotdown::{Container, Event, LinkType, SpanLinkType};
-    let mut defined: std::collections::HashSet<String> = std::collections::HashSet::new();
-    // (where the link starts, its text so far), then (start, label) once it ends.
-    let mut open: Option<(usize, String)> = None;
-    let mut by_reference: Vec<(usize, String)> = Vec::new();
-    for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
-        match event {
-            Event::Start(Container::LinkDefinition { label }, _) => {
-                defined.insert(label.to_string());
-            }
-            Event::Start(Container::Link(_, LinkType::Span(SpanLinkType::Reference)), _) => {
-                open = Some((range.start, String::new()));
-            }
-            Event::Str(text) => {
-                if let Some((_, written)) = open.as_mut() {
-                    written.push_str(&text);
-                }
-            }
-            Event::End(Container::Link(_, LinkType::Span(SpanLinkType::Reference))) => {
-                if let Some((start, text)) = open.take() {
-                    let label = label_written(&djot[range]);
-                    by_reference.push((
-                        start,
-                        if label.is_empty() {
-                            text
-                        } else {
-                            label.to_string()
-                        },
-                    ));
-                }
-            }
-            _ => {}
-        }
-    }
+    let (defined, by_reference) = links_by_reference(djot);
     by_reference
         .into_iter()
-        .filter(|(_, label)| !defined.contains(label))
+        .filter(|(_, address)| !defined.contains(address))
         .map(|(start, _)| start)
         .collect()
 }
 
-/// The label in what closes a link by reference, `][label]`: empty for `][]`.
-fn label_written(closing: &str) -> &str {
-    closing
-        .strip_prefix("][")
-        .and_then(|rest| rest.strip_suffix(']'))
-        .unwrap_or_default()
+/// The addresses `djot`'s link definitions give, each as the parser gives it (the
+/// lines of the address, each without the whitespace around it, one after the
+/// other), and where each link by reference the parser resolves starts, with the
+/// address it resolves to.
+fn links_by_reference(djot: &str) -> (std::collections::HashSet<String>, Vec<(usize, String)>) {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    let mut defined = std::collections::HashSet::new();
+    let mut definition: Option<String> = None;
+    let mut by_reference = Vec::new();
+    for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
+        match event {
+            Event::Start(Container::LinkDefinition { .. }, _) => definition = Some(String::new()),
+            Event::Str(text) => {
+                if let Some(address) = definition.as_mut() {
+                    address.push_str(&text);
+                }
+            }
+            Event::End(Container::LinkDefinition { .. }) => {
+                defined.extend(definition.take());
+            }
+            Event::Start(Container::Link(address, LinkType::Span(SpanLinkType::Reference)), _) => {
+                by_reference.push((range.start, address.to_string()));
+            }
+            _ => {}
+        }
+    }
+    (defined, by_reference)
 }
 
 /// `djot` with the text the parser reads as text composed, and what is kept byte for
@@ -434,15 +433,34 @@ fn stored_by_block(djot: &str) -> Option<String> {
     let mut kept = false;
     // Whether the text so far ends with the blank line put after a block's words.
     let mut ends_with_words = false;
+    // Whether the text so far ends in a footnote definition written for a refused
+    // block, which a block kept as written must not be read into.
+    let mut ends_in_a_note = false;
+    // The attribute lines that stand directly above the block being read, each a
+    // block of its own: a refused block's definitions may be given them.
+    let mut above: Vec<&str> = Vec::new();
     for range in crate::djot_words::top_blocks(djot) {
         let block = &djot[range];
-        if crate::djot_depth::check(block).is_ok() {
-            kept |= !trim_djot_whitespace(block).is_empty();
-            out.push_str(block);
-            ends_with_words = false;
-        } else if let Ok(joined) = crate::djot_depth::admit(block.to_string()) {
-            kept = true;
-            out.push_str(&joined);
+        let as_written = if crate::djot_depth::check(block).is_ok() {
+            Some(std::borrow::Cow::Borrowed(block))
+        } else {
+            crate::djot_depth::admit(block.to_string())
+                .ok()
+                .map(std::borrow::Cow::Owned)
+        };
+        if let Some(kept_block) = as_written {
+            match crate::djot_words::attribute_line(block) {
+                Some(line) => above.push(line),
+                None => above.clear(),
+            }
+            let block = kept_block;
+            if !trim_djot_whitespace(&block).is_empty() {
+                kept = true;
+                if std::mem::take(&mut ends_in_a_note) && block.starts_with([' ', '\t']) {
+                    out.push_str(crate::djot_words::NOTE_END);
+                }
+            }
+            out.push_str(&block);
             ends_with_words = false;
         } else {
             // A blank line on each side, so that the paragraphs join neither what
@@ -451,20 +469,17 @@ fn stored_by_block(djot: &str) -> Option<String> {
             if !out.is_empty() && !out.ends_with("\n\n") {
                 out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
             }
-            let read = crate::djot_words::block_read(block)?;
-            for line in read.words {
-                out.push_str(&plain_text_to_djot_verbatim(&line));
-                out.push_str("\n\n");
+            // Its words, and what of it is no word and is kept as what it is (see
+            // `BlockRead::written`): its link definitions among them, which a link or
+            // a picture of a block kept as written may be found by.
+            let read = crate::djot_words::block_read(block, &above)?;
+            above.clear();
+            let written = read.written();
+            if !written.is_empty() {
                 ends_with_words = true;
+                ends_in_a_note = read.ends_in_a_note();
             }
-            // Its link definitions are no words, and a link or a picture of a block
-            // kept as written may be found by one: they are written after its words,
-            // as definitions still, so that every such link leads where it led.
-            for definition in read.definitions {
-                out.push_str(&definition);
-                out.push_str("\n\n");
-                ends_with_words = true;
-            }
+            out.push_str(&written);
         }
     }
     if !kept {
@@ -2065,6 +2080,37 @@ mod tests {
         assert!(stored.contains(&format!("[{E}][]")), "{stored:?}");
         assert!(stored.contains(&format!("[{E}]: https://example.org/")));
         assert_eq!(resolved(&stored), [true]);
+    }
+
+    /// A link by reference found by a definition is told from one found by a heading's
+    /// text by what it finds, not by its label as written: with attributes of its own
+    /// (`[text][label]{.c}`) or a label over a line break, the label was once misread,
+    /// the link taken for one found by a heading and its label composed. The label
+    /// then named no definition, and the whole text was stored as typed, the words
+    /// around it uncomposed.
+    #[test]
+    fn a_link_found_by_a_definition_is_told_by_what_it_finds() {
+        let typed = format!("Voir [le lien][{E}]{{.c}} et {E}.\n\n[{E}]: https://example.org/\n");
+        let stored = typed_text_in_nfc(typed.clone());
+        assert_eq!(
+            stored,
+            format!("Voir [le lien][{E}]{{.c}} et \u{e9}t\u{e9}.\n\n[{E}]: https://example.org/\n")
+        );
+        assert_eq!(link_targets(&stored), link_targets(&typed));
+        // One found by a heading's text with attributes of its own is composed with
+        // the heading, as one without them is.
+        let typed = format!("# Un {E}\n\nVoir [Un {E}][]{{.c}}.\n");
+        assert_eq!(
+            typed_text_in_nfc(typed),
+            "# Un \u{e9}t\u{e9}\n\nVoir [Un \u{e9}t\u{e9}][]{.c}.\n"
+        );
+        // A label written over a line break, in a quotation: the parser makes it
+        // of its pieces past the markers, and the link is found by the definition.
+        let typed = format!("> Voir [le lien][{E}\n> ] et {E}.\n\n[{E}]: u\n");
+        assert_eq!(
+            typed_text_in_nfc(typed),
+            format!("> Voir [le lien][{E}\n> ] et \u{e9}t\u{e9}.\n\n[{E}]: u\n")
+        );
     }
 
     /// The words alone, the last resort of a store, are in NFC too.

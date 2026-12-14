@@ -13,8 +13,8 @@
 //!   reads in the text, and replacing one changes nothing of the others. One item of a
 //!   list at the top level is a piece of its own: replaced by paragraphs, it leaves the
 //!   items before and after it as two lists.
-//! * [`block_words`] reads the words of one piece off the scan `djot_nesting` makes of
-//!   it.
+//! * [`block_read`] reads the words of one piece off the scan `djot_nesting` makes of
+//!   it, and what of it is no word and is kept as what it is (see below).
 //!
 //! # The one rule of a block's words
 //!
@@ -39,25 +39,70 @@
 //!   dashes and quotation marks among them;
 //! * a mark opened in one cell of a row and closed in the next is no mark, and each
 //!   cell keeps its characters;
-//! * a comment or an attribute written over two lines shows nothing.
+//! * a comment or an attribute written over two lines shows nothing;
+//! * a row of a table is its ruler, and shows nothing, only when every one of its
+//!   cells is a ruler's (dashes, a colon or a dash at either end), by the parser's
+//!   own test of each cell: `| : |` or `| -:- |` is a row of text.
 //!
 //! A leaf the document cannot be asked about (past what the inline pass can be given,
 //! even with its lines joined as a load joins them) is kept as it is written, markup
 //! and all: more than the document would show, and never less.
 //!
-//! Two things are kept that a document shows no text for, because they are the
-//! writer's all the same: a table's caption, and a code block's lines.
+//! # What of a refused block is kept as what it is
+//!
+//! Some of a block is no leaf, and a load refuses none of it on its own: the parser
+//! reads it verbatim, or it holds no more than leaves and nests two deep. It is stored
+//! as what it is, outside every container ([`BlockRead::written`]):
+//!
+//! * **a code block** as a code block, with its language and its lines as the parser
+//!   hands them on: each keeps its spaces, but the fence's own indentation, as typed;
+//! * **a raw block** (a fence whose language starts with `=`) as the same raw block,
+//!   verbatim. No document shows it, so stored as paragraphs its lines would be shown
+//!   where nothing was; dropped, characters the writer typed would be lost. Kept as a
+//!   raw block, it is neither. (A decision: storing nothing of it would also follow
+//!   the rule of the words, and would lose the writer's characters.)
+//! * **a footnote definition** as a footnote definition of the same label, holding
+//!   its words by the same rule and its code blocks as code blocks, so that a mark
+//!   citing it in a block kept as written goes on finding it, and its words stay out
+//!   of the text a reader is shown. Every one is kept, a label defined twice and one
+//!   nothing cites among them. A footnote defined inside another stands after it, on
+//!   its own; the attribute lines standing above one stay above it;
+//! * **a link definition** as a definition, after the block's words, with the
+//!   attribute lines the parser gives it (those standing directly above it, until a
+//!   line holds something else), so that a link or a picture of a block kept as
+//!   written finds the address and the attributes it found. Definitions are written in
+//!   the order they stand in, so a label defined twice resolves as before.
+//!
+//! When no block of a text is kept as written, the whole text is stored as one refused
+//! block is, but for its link definitions: no link is left that one could serve.
+//!
+//! # What is kept that a document shows no text for
+//!
+//! A table's caption: a document shows none of it, but it is the writer's, and a
+//! paragraph is the one place its words can go once the table is gone. More than a
+//! document shows, never less.
+//!
+//! # The one thing that is not kept
+//!
+//! A link or a picture found by a heading's text (`[Title][]`, `![lamp][Title]`) of a
+//! block kept as written, when the heading stands in a refused block: the heading is
+//! stored as its words and is no heading any more, so the link, the same bytes, finds
+//! nothing. No definition could say where it led. Its words are kept, and so is the
+//! heading's. A heading of the same text kept as written after it is then the first of
+//! that text and takes the id the refused one had (`#Title` for `#Title-1`): a link
+//! found by the text still finds it, and one written with the old id as its address
+//! does not.
 
 use std::ops::Range;
 
 use text_document::TextDocument;
 
-use crate::convert::{is_djot_whitespace, trim_djot_whitespace};
+use crate::convert::{is_djot_whitespace, plain_text_to_djot_verbatim, trim_djot_whitespace};
 use crate::djot_nesting::{DefinitionLine, Inline, InlineKind, Nesting};
 
 /// The most containers a line is followed into. A line nested deeper is not read at
 /// all: each later line of the block would cost a step per container, without end on a
-/// text made for it. [`block_words`] gives such a block up.
+/// text made for it. [`block_read`] gives such a block up.
 const MAX_SCAN_DEPTH: usize = 1024;
 
 /// The byte ranges of `text` that each hold one block outside every container, in
@@ -95,18 +140,64 @@ enum Found<'a> {
         written: &'a str,
         cells: Vec<&'a str>,
     },
-    /// A code block's line, which is text as it stands.
-    Raw(&'a str),
+    /// A code block: what follows its fence's marks, and its lines as the parser
+    /// hands them on, which are text as they stand.
+    Code { info: &'a str, lines: Vec<&'a str> },
+}
+
+/// A footnote definition of a block, as the scan found it.
+struct NoteFound<'a> {
+    label: &'a str,
+    /// The attribute lines standing above the line that opens it.
+    attributes: Vec<&'a str>,
+    /// What it holds, by index in what was found.
+    holds: Vec<usize>,
+}
+
+/// Where a piece of a block stands outside every footnote, in order.
+enum Slot {
+    /// What was found, by index.
+    Found(usize),
+    /// A footnote definition, by its number.
+    Note(usize),
+}
+
+/// One piece of a refused block as it is stored: see [`BlockRead::written`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// A line of words: one entry of the block's words.
+    Line(String),
+    /// A code block, or a raw block when `info` starts with `=`: what followed its
+    /// fence's marks, and its lines as they were typed, indentation included.
+    Code { info: String, lines: Vec<String> },
+}
+
+/// A piece of a refused block outside every footnote, or one of its footnotes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Piece {
+    Part(Part),
+    /// A footnote definition: the attribute lines standing above it, its label, and
+    /// what it holds. A footnote defined inside another stands after it, on its own.
+    Note {
+        attributes: Vec<String>,
+        label: String,
+        body: Vec<Part>,
+    },
 }
 
 /// What [`block_read`] finds in one block.
 pub(crate) struct BlockRead {
-    /// The block's words: see [`block_words`].
+    /// The block's words, which its pieces are made of: see [`block_words`]. Read
+    /// apart from the pieces only by the tests, which hold them to what a document
+    /// shows.
+    #[cfg(test)]
     pub(crate) words: Vec<String>,
+    /// The block's pieces in order, for storing them: see [`BlockRead::written`].
+    pub(crate) pieces: Vec<Piece>,
     /// The block's link definitions, each as it is written outside every container:
-    /// `[label]: address`, and a line indented by a space for each line the address
-    /// goes on over. They are no words, and a link or a picture of another block may
-    /// be found by one.
+    /// the attribute lines the parser gives it, `[label]: address`, and a line
+    /// indented by a space for each line the address goes on over. They are no words,
+    /// and a link or a picture of another block may be found by one.
     pub(crate) definitions: Vec<String>,
 }
 
@@ -117,31 +208,129 @@ pub(crate) struct BlockRead {
 ///
 /// An entry is a line the document shows: a paragraph is one entry, its line breaks
 /// spaces, unless it holds a hard break or code going on over a line break, which end
-/// an entry each. A table's row is one entry and keeps its `|`. A code block's line is
-/// one entry. Lines that hold no words are left out: fences, attributes, a table's
-/// ruler, a link's definition. A picture is no word either: the character a document
-/// stands for one by is left out, so that it is never stored as a character of the
-/// text.
+/// an entry each. A table's row is one entry and keeps its `|`. A line of a code block
+/// or of a raw block that holds something is one entry, without the whitespace around
+/// it. Lines that hold no words are left out: fences, attributes, a table's ruler, a
+/// link's definition. A picture is no word either: the character a document stands
+/// for one by is left out, so that it is never stored as a character of the text.
+#[cfg(test)]
 pub(crate) fn block_words(block: &str) -> Option<Vec<String>> {
-    block_read(block).map(|read| read.words)
+    block_read(block, &[]).map(|read| read.words)
 }
 
-/// The words of `block` ([`block_words`]) and its link definitions, from one scan.
-pub(crate) fn block_read(block: &str) -> Option<BlockRead> {
+/// `block`, one of [`top_blocks`]' pieces, when it is nothing but an attribute line,
+/// `{…}`, with no blank line after it: the line, without the whitespace around it.
+/// The parser gives it to the definitions the next block opens with, a refused one
+/// among them, which [`block_read`] is told of.
+pub(crate) fn attribute_line(block: &str) -> Option<&str> {
+    let line = block.strip_suffix('\n').unwrap_or(block);
+    if line.contains('\n') {
+        return None;
+    }
+    let from = Nesting::default()
+        .read_line(block, MAX_SCAN_DEPTH)
+        .attributes?;
+    Some(trimmed(&line[from..]))
+}
+
+/// Whether `cell`, a cell of a table row without the whitespace around it, is one of
+/// a ruler's: dashes, with a colon or a dash at either end. The parser's own rule
+/// (`jotdown`'s `parse_table`), by which a row is the table's ruler, and shows
+/// nothing, only when every one of its cells is such a cell.
+fn is_ruler_cell(cell: &str) -> bool {
+    let cell = cell.as_bytes();
+    match cell {
+        [] => false,
+        [one] => *one == b'-',
+        [first, between @ .., last] => {
+            matches!(first, b'-' | b':')
+                && matches!(last, b'-' | b':')
+                && between.iter().all(|&byte| byte == b'-')
+                && (!between.is_empty() || *first == b'-' || *last == b'-')
+        }
+    }
+}
+
+/// The words of `block` ([`block_words`]), its pieces as they are stored and its link
+/// definitions, from one scan. `above` is the attribute lines that stand directly
+/// above the block, each a block of its own: see [`attribute_line`].
+pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
     let mut nesting = Nesting::default();
     let mut found: Vec<Found<'_>> = Vec::new();
+    let mut notes: Vec<NoteFound<'_>> = Vec::new();
+    let mut order: Vec<Slot> = Vec::new();
     let mut definitions: Vec<String> = Vec::new();
     // The kind of the leaf the lines being read go on, as the parser's inline pass
     // gathers them (`djot_inline::InlineWork::line`).
     let mut open: Option<InlineKind> = None;
+    // The attribute lines a definition opened by the line being read is given, by
+    // the parser's own rule (`jotdown`'s `Parser::new`, which gathers them before it
+    // reads anything else). An attribute line is one of them from where it stands
+    // until a line holds something else than what leaves them standing: another
+    // attribute line, a definition, a heading, the opening of a container. A blank
+    // line, the text of any other block and the end of a container all end them.
+    // A definition does not use them up: the next one under them has them too.
+    let mut above: Vec<&str> = above.to_vec();
+    // The most whitespace taken off the front of each line of the code block being
+    // read: its fence's own.
+    let mut code_indent = 0;
     for line in block.split_inclusive('\n') {
         let read = nesting.read_line(line, MAX_SCAN_DEPTH);
         if read.depth > MAX_SCAN_DEPTH {
             return None;
         }
+        let leaves_attributes = read.attributes.is_some()
+            || read.definition.is_some()
+            || read.div
+            || read.heading.is_some()
+            || matches!(
+                read.inline,
+                Inline::Continues {
+                    kind: InlineKind::Heading,
+                    ..
+                }
+            );
+        // A footnote opened by the line is given the attribute lines standing
+        // above it, whatever else the line holds.
+        let standing = if nesting.notes_opened().is_empty() {
+            Vec::new()
+        } else {
+            above.clone()
+        };
+        if read.closed || !leaves_attributes {
+            above.clear();
+        }
+        if let Some(from) = read.attributes {
+            above.push(trimmed(line.get(from..).unwrap_or_default()));
+            continue;
+        }
+        // What the line holds goes where the innermost footnote open around it is,
+        // or outside every one.
+        let place = |notes: &mut Vec<NoteFound<'_>>, order: &mut Vec<Slot>, at: usize| match read
+            .note
+            .and_then(|note| notes.get_mut(note))
+        {
+            Some(note) => note.holds.push(at),
+            None => order.push(Slot::Found(at)),
+        };
+        for (number, label) in nesting.notes_opened() {
+            debug_assert_eq!(*number, notes.len());
+            order.push(Slot::Note(notes.len()));
+            notes.push(NoteFound {
+                label: line.get(label.clone()).unwrap_or_default(),
+                attributes: standing.clone(),
+                holds: Vec::new(),
+            });
+        }
         match read.definition {
             Some(DefinitionLine::Opens { from }) => {
-                definitions.push(trimmed(line.get(from..).unwrap_or_default()).to_string());
+                let mut definition = String::new();
+                for attributes in &above {
+                    definition.push_str(attributes);
+                    definition.push('\n');
+                }
+                definition.push_str(trimmed(line.get(from..).unwrap_or_default()));
+                definitions.push(definition);
             }
             Some(DefinitionLine::GoesOn { from }) => {
                 if let Some(definition) = definitions.last_mut() {
@@ -150,6 +339,14 @@ pub(crate) fn block_read(block: &str) -> Option<BlockRead> {
                 }
             }
             None => {}
+        }
+        if let Some(fence) = read.fence {
+            code_indent = fence.indent;
+            place(&mut notes, &mut order, found.len());
+            found.push(Found::Code {
+                info: trimmed(line.get(fence.info..).unwrap_or_default()),
+                lines: Vec::new(),
+            });
         }
         match read.inline {
             Inline::Starts { kind, from } | Inline::Continues { kind, from } => {
@@ -162,14 +359,14 @@ pub(crate) fn block_read(block: &str) -> Option<BlockRead> {
                 let text = text.trim_start_matches(is_djot_whitespace);
                 if kind == InlineKind::TableRow {
                     let row = trimmed(text);
-                    let ruler = row
-                        .chars()
-                        .all(|c| matches!(c, '|' | ':' | '-' | ' ' | '\t'));
-                    if !row.is_empty() && !ruler {
-                        let cells = crate::djot_inline::row_cells(row.as_bytes(), 0..row.len())
+                    let cells: Vec<&str> =
+                        crate::djot_inline::row_cells(row.as_bytes(), 0..row.len())
                             .into_iter()
                             .map(|cell| &row[cell])
                             .collect();
+                    let ruler = !cells.is_empty() && cells.iter().all(|cell| is_ruler_cell(cell));
+                    if !row.is_empty() && !ruler {
+                        place(&mut notes, &mut order, found.len());
                         found.push(Found::Row {
                             written: row,
                             cells,
@@ -180,32 +377,42 @@ pub(crate) fn block_read(block: &str) -> Option<BlockRead> {
                 } else if let (true, Some(Found::Leaf(lines))) = (goes_on, found.last_mut()) {
                     lines.push(text);
                 } else {
+                    place(&mut notes, &mut order, found.len());
                     found.push(Found::Leaf(vec![text]));
                 }
             }
             Inline::None => {
                 open = None;
-                if let Some(text) = read.raw.and_then(|from| line.get(from..)) {
-                    // Its indentation is the block's or a container's, and a paragraph
-                    // keeps none.
-                    let text = trimmed(text);
-                    if !text.is_empty() {
-                        found.push(Found::Raw(text));
-                    }
+                if let (Some(text), Some(Found::Code { lines, .. })) =
+                    (read.raw.and_then(|from| line.get(from..)), found.last_mut())
+                {
+                    // The parser takes the fence's own indentation off each line, as
+                    // far as the line has it, and hands the rest on as it is typed.
+                    let text = text.strip_suffix('\n').unwrap_or(text);
+                    let indent = text
+                        .bytes()
+                        .take(code_indent)
+                        .take_while(u8::is_ascii_whitespace)
+                        .count();
+                    lines.push(&text[indent..]);
                 }
             }
         }
     }
     let shown = shown(block, &found);
     let mut shown = shown.iter().map(Option::as_deref);
+    let entry = |line: &str| Some(trimmed(line).to_string()).filter(|line| !line.is_empty());
     let mut words = Vec::new();
+    // What each piece found is stored as.
+    let mut stored: Vec<Vec<Part>> = Vec::with_capacity(found.len());
     for piece in &found {
+        let from = words.len();
         match piece {
             Found::Leaf(lines) => match shown.next().flatten() {
                 // A line the document shows is an entry: it breaks one at a hard
                 // break and at a break inside code.
-                Some(text) => words.extend(text.split(['\n', LINE_SEPARATOR]).map(str::to_string)),
-                None => words.extend(lines.iter().map(|line| trimmed(line).to_string())),
+                Some(text) => words.extend(text.split(['\n', LINE_SEPARATOR]).filter_map(entry)),
+                None => words.extend(lines.iter().filter_map(|line| entry(line))),
             },
             Found::Row { written, cells } => {
                 let read: Option<Vec<&str>> =
@@ -225,15 +432,174 @@ pub(crate) fn block_read(block: &str) -> Option<BlockRead> {
                     None => words.push((*written).to_string()),
                 }
             }
-            Found::Raw(text) => words.push((*text).to_string()),
+            Found::Code { lines, .. } => words.extend(lines.iter().filter_map(|line| entry(line))),
+        }
+        stored.push(match piece {
+            // A code block holding nothing is no piece: there is nothing of the
+            // writer's in it.
+            Found::Code { info, lines } if words.len() > from => vec![Part::Code {
+                info: (*info).to_string(),
+                lines: lines.iter().map(|line| (*line).to_string()).collect(),
+            }],
+            _ => words[from..].iter().cloned().map(Part::Line).collect(),
+        });
+    }
+    let mut pieces = Vec::new();
+    for slot in order {
+        match slot {
+            Slot::Found(at) => pieces.extend(stored[at].drain(..).map(Piece::Part)),
+            Slot::Note(number) => {
+                let note = &notes[number];
+                pieces.push(Piece::Note {
+                    attributes: note
+                        .attributes
+                        .iter()
+                        .map(|line| line.to_string())
+                        .collect(),
+                    label: note.label.to_string(),
+                    body: note
+                        .holds
+                        .iter()
+                        .flat_map(|&at| std::mem::take(&mut stored[at]))
+                        .collect(),
+                });
+            }
         }
     }
-    let words = words
-        .into_iter()
-        .map(|line| trimmed(&line).to_string())
-        .filter(|line| !line.is_empty())
-        .collect();
-    Some(BlockRead { words, definitions })
+    Some(BlockRead {
+        #[cfg(test)]
+        words,
+        pieces,
+        definitions,
+    })
+}
+
+/// A code block of `lines` after a fence of backticks and `info`, each line of it,
+/// fences included, after `pad`. The fence is longer than any run of backticks the
+/// lines hold, so none of them closes it.
+fn fenced(info: &str, lines: &[String], pad: &str) -> String {
+    let mut longest = 0;
+    for line in lines {
+        let mut run = 0;
+        for byte in line.bytes() {
+            run = if byte == b'`' { run + 1 } else { 0 };
+            longest = longest.max(run);
+        }
+    }
+    let fence = "`".repeat((longest + 1).max(3));
+    let mut text = format!("{pad}{fence}");
+    if !info.is_empty() {
+        text.push(' ');
+        text.push_str(info);
+    }
+    text.push('\n');
+    for line in lines {
+        if !line.is_empty() {
+            text.push_str(pad);
+            text.push_str(line);
+        }
+        text.push('\n');
+    }
+    text.push_str(pad);
+    text.push_str(&fence);
+    text
+}
+
+impl Piece {
+    /// Append this piece to `out` as it is stored outside every container, a blank
+    /// line after it: see [`BlockRead::written`].
+    fn write(&self, out: &mut String) {
+        match self {
+            Piece::Part(Part::Line(line)) => out.push_str(&plain_text_to_djot_verbatim(line)),
+            Piece::Part(Part::Code { info, lines }) => out.push_str(&fenced(info, lines, "")),
+            Piece::Note {
+                attributes,
+                label,
+                body,
+            } => {
+                for line in attributes {
+                    out.push_str(line);
+                    out.push('\n');
+                }
+                let marker = format!("[^{label}]:");
+                out.push_str(&marker);
+                // What a footnote takes off the front of each line it holds after its
+                // first is its marker's width of whitespace, so that much in front of
+                // each leaves a code block's own indentation as it was typed.
+                let pad = " ".repeat(marker.len());
+                for (at, part) in body.iter().enumerate() {
+                    match part {
+                        Part::Line(line) => {
+                            out.push_str(if at == 0 { " " } else { &pad });
+                            out.push_str(&plain_text_to_djot_verbatim(line));
+                        }
+                        Part::Code { info, lines } => {
+                            // A fence on the marker's own line would be indented by
+                            // what stands between the two, and take that off its lines.
+                            if at == 0 {
+                                out.push('\n');
+                            }
+                            out.push_str(&fenced(info, lines, &pad));
+                        }
+                    }
+                    if at + 1 < body.len() {
+                        out.push_str("\n\n");
+                    }
+                }
+            }
+        }
+        out.push_str("\n\n");
+    }
+}
+
+/// A line that ends a footnote definition written before it and is nothing itself: a
+/// comment, as an attribute line holds one. See [`BlockRead::ends_in_a_note`].
+pub(crate) const NOTE_END: &str = "{% %}\n\n";
+
+impl BlockRead {
+    /// The block as it is stored when a load refuses it, each piece with a blank line
+    /// after it:
+    ///
+    /// * each line of its words as a plain paragraph;
+    /// * a code block as a code block and a raw block as a raw block, outside every
+    ///   container, with the lines typed in it: a paragraph keeps no indentation, and
+    ///   what is written for another format is no text of this one;
+    /// * a footnote definition as a footnote definition of the same label, holding
+    ///   its words by the same rule, so that the marks that cite it go on finding
+    ///   it, and so that its words do not join the text a reader is shown;
+    /// * then its link definitions, as definitions still, for the links and the
+    ///   pictures of the blocks kept as written.
+    ///
+    /// A load refuses none of these for what it holds: a code block's lines and a
+    /// definition's address are no inline text to it, and a footnote of paragraphs
+    /// nests two deep.
+    pub(crate) fn written(&self) -> String {
+        let mut out = self.pieces_written();
+        for definition in &self.definitions {
+            out.push_str(definition);
+            out.push_str("\n\n");
+        }
+        out
+    }
+
+    /// [`BlockRead::written`] but for the link definitions: the block as it is stored
+    /// when no block of the text is kept as written, so that no link is left that a
+    /// definition could give an address.
+    pub(crate) fn pieces_written(&self) -> String {
+        let mut out = String::new();
+        for piece in &self.pieces {
+            piece.write(&mut out);
+        }
+        out
+    }
+
+    /// Whether what [`BlockRead::written`] gives ends in a footnote definition. A
+    /// footnote goes on through a blank line to any line indented after it, so a
+    /// block kept as written whose first line is indented would be read into it:
+    /// [`NOTE_END`] between the two keeps them apart.
+    pub(crate) fn ends_in_a_note(&self) -> bool {
+        self.definitions.is_empty() && matches!(self.pieces.last(), Some(Piece::Note { .. }))
+    }
 }
 
 /// `text` without the whitespace Djot drops around it: a no-break space is a
@@ -270,7 +636,7 @@ fn shown(block: &str, found: &[Found<'_>]) -> Vec<Option<String>> {
             Found::Row { cells, .. } => {
                 leaves.extend(cells.iter().map(|cell| format!("{cell}\n")));
             }
-            Found::Raw(_) => {}
+            Found::Code { .. } => {}
         }
     }
     if leaves.is_empty() {

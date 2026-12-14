@@ -325,7 +325,7 @@ fn a_blocks_link_definitions_are_read_as_written() {
     // else: a character of the address, which trimming the line would take.
     let block = "::: x\n> [e]: u\n>  v\n> word\n\n  [f]:\n   w\n[^n]: no definition of a link\n\n\
                  para\n[g]: text\n\n```\n[h]: code\n```\n> [i]: u\n>  \u{a0}\n";
-    let read = block_read(block).expect("read");
+    let read = block_read(block, &[]).expect("read");
     assert_eq!(
         read.definitions,
         ["[e]: u\n v", "[f]:\n w", "[i]: u\n \u{a0}"]
