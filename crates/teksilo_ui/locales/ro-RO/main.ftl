@@ -5838,6 +5838,8 @@ dialog-keep-received-title = Păstrează copia ca proiect separat
 copies-keep-received-failed = Copia nu a putut fi păstrată în { $path }: { $error }
 copies-keep-received-open = Nu s-a scris nimic: { $path } este un proiect deschis în Skribisto. Alegeți alt nume sau alt dosar.
 copies-keep-received-changed = Nu s-a scris nimic: fișierul de la { $path } s-a modificat după ce l-ați ales. Păstrați din nou copia.
+copies-compare-not-saved = Nu s-a comparat nimic: acest proiect nu a putut fi salvat mai întâi. Ce a oprit salvarea spune de ce.
+copies-compare-project-changed = Nu s-a comparat nimic: această fereastră arată acum alt proiect.
 copies-request-refused = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută. Încercați din nou; dacă se repetă, raportați problema.
 # Întrebare pusă când un fișier care se deschide conține un proiect pe care scriitorul îl are deja.
 copies-offer-title = Aveți deja acest proiect
@@ -5921,11 +5923,15 @@ exchange-hosting-limit = Schimbul rămâne deschis cel mult { $minutes ->
        [few] { $minutes } minute
       *[other] { $minutes } de minute
    } după ce ați spus da.
-exchange-joining-limit = Acest calculator așteaptă fiecare răspuns al celuilalt dispozitiv cel mult { $minutes ->
+exchange-joining-limits = Celălalt dispozitiv are cel mult { $first ->
+       [one] { $first } minut
+       [few] { $first } minute
+      *[other] { $first } de minute
+   } ca să spună da, apoi schimbul rămâne deschis cel mult { $minutes ->
        [one] { $minutes } minut
        [few] { $minutes } minute
       *[other] { $minutes } de minute
-   }.
+   } după acel da.
 exchange-decide-title = { $peer } așteaptă decizia dvs.
 exchange-decide-both = Acest proiect și versiunea trimisă de { $peer } au fost modificate amândouă de când erau la fel.
 exchange-decide-no-common = Versiunea trimisă de { $peer } este o copie a acestui proiect, dar niciunul dintre cele două fișiere nu consemnează o stare prin care a trecut celălalt.
@@ -5979,7 +5985,7 @@ exchange-said-theirs-unreadable = Copia trimisă de { $peer } nu poate fi citit�
 exchange-said-received-peer-left = Versiunea trimisă de { $peer } se află pe acest calculator, dar { $peer } nu mai era acolo înainte ca schimbul să poată continua: nu i s-a mai trimis nimic. Faceți din nou un schimb mai târziu pentru a-i trimite ce decideți. Nu se înlocuiește nimic aici până nu alegeți.
 exchange-said-sent-unreadable = Versiunea acestui calculator a ajuns întreagă la { $peer }, dar { $peer } a spus că nu o poate citi, așa că nu a preluat-o.
 exchange-said-sent-not-taken = Versiunea acestui calculator a ajuns întreagă la { $peer }, iar { $peer } nu a preluat-o: a spus că are acea versiune sau una ulterioară, ori alt proiect.
-exchange-said-peer-left = { $peer } a plecat înainte de sfârșitul schimbului. Nu i s-a trimis nimic, iar nimic din ce a trimis nu este păstrat aici.
+exchange-said-peer-left = { $peer } a plecat înainte de sfârșitul schimbului. Nu i s-a trimis nimic, iar nimic din ce a trimis { $peer } nu este păstrat aici.
 exchange-said-guest-declined = { $peer } a spus nu sau și-a închis sesiunea înainte să se trimită ceva. Acest proiect nu a fost modificat.
 exchange-said-no-result-guest = { $peer } a primit versiunea acestui calculator și nu a trimis nimic înapoi. Acest proiect nu a fost modificat.
 exchange-said-peer-needs-newer = { $peer } nu poate citi versiunea acestui calculator: are nevoie de o versiune mai nouă de Skribisto. Nu s-a modificat nimic aici.
@@ -6001,21 +6007,28 @@ exchange-ended-merged = Acest proiect conține cele două versiuni îmbinate.
 exchange-ended-taken = Celălalt dispozitiv primise întreagă versiunea acestui calculator și spusese că o preia; nu a venit niciun răspuns înapoi.
 # Întrebare pusă înainte de a lăsa copia trimisă de alt dispozitiv. { $peer } este numele acelui dispozitiv.
 exchange-leave-title = Lăsați ce a trimis { $peer }?
-exchange-leave-text = Ce a trimis { $peer } se află pe acest calculator doar până îl lăsați. { $peer } are în continuare propria versiune; acest calculator nu păstrează nimic din ce a trimis.
+exchange-leave-text = Ce a trimis { $peer } se află pe acest calculator doar până îl lăsați. { $peer } are în continuare propria versiune; acest calculator nu păstrează nimic din ce a trimis { $peer }.
 exchange-leave-close = Lasă și închide
 exchange-leave-again = Lasă și începe din nou
 exchange-said-nothing-sent-merged = Acest proiect conține cele două versiuni îmbinate. S-a transmis către { $peer } că nu vine nimic înapoi: nu i s-a trimis nimic.
+exchange-asking-unsent = Nu s-a trimis nimic, iar { $peer } încă așteaptă răspunsul dvs. Fă schimbul scrie din nou copia acestui proiect și o trimite; Refuză încheie sesiunea.
+exchange-decide-result-not-sent = Proiectul îmbinat nu a fost trimis, iar { $peer } încă așteaptă: trimiteți-l din nou sau nu trimiteți nimic înapoi.
+exchange-decide-not-compared = Compararea nu a început, iar { $peer } încă așteaptă.
+exchange-comparing-title = Se compară ce a trimis { $peer }
+exchange-comparing-text = Acest proiect este salvat mai întâi, apoi comparat cu ce a trimis { $peer }. Această fereastră se închide când începe compararea.
+exchange-ended-not-compared = Compararea nu a început. Ce a trimis { $peer } se află în continuare pe acest calculator.
+exchange-compare-copy-gone = Nu s-a comparat nimic: ce a trimis { $peer } nu mai este pe acest calculator.
 
 ## Cum se spune un pas al unui schimb care s-a oprit. „Celălalt dispozitiv” este dispozitivul
 ## de la celălalt capăt.
 exchange-cancelled-nothing = Anulat. Nu s-a modificat nimic.
 exchange-cancelled-await = S-a oprit așteptarea unui alt dispozitiv. Codul nu mai funcționează.
 exchange-cancelled-write-offer = Anulat înainte să fie afișat codul. Nu s-a trimis nimic.
-exchange-cancelled-serve = Anulat înainte ca copia acestui proiect să ajungă întreagă la celălalt dispozitiv. Nimic din ce a trimis acesta nu este păstrat aici.
+exchange-cancelled-serve = Anulat înainte ca copia acestui proiect să ajungă întreagă la celălalt dispozitiv. Nimic din ce a trimis celălalt dispozitiv nu este păstrat aici.
 exchange-cancelled-write-result = Scrierea proiectului îmbinat a fost anulată. Nu s-a trimis nimic.
 exchange-cancelled-reply = Anulat înainte ca răspunsul să ajungă întreg la celălalt dispozitiv. Schimbul s-a încheiat.
 exchange-cancelled-write-mine = Anulat înainte să se trimită ceva. Acest proiect nu a fost modificat.
-exchange-cancelled-join = Anulat. Celălalt dispozitiv nu a preluat versiunea acestui calculator, nimic din ce a trimis nu este păstrat aici, iar acest proiect nu a fost modificat.
+exchange-cancelled-join = Anulat. Celălalt dispozitiv nu a preluat versiunea acestui calculator, nimic din ce a trimis celălalt dispozitiv nu este păstrat aici, iar acest proiect nu a fost modificat.
 exchange-refused-cancelled-after-sent = Anulat, dar abia după ce celălalt dispozitiv primise întreagă versiunea acestui calculator și spusese că o preia. Nu a venit nimic înapoi, iar acest proiect nu a fost modificat.
 exchange-refused-receipt-unconfirmed = Copia acestui proiect a fost trimisă întreagă, dar celălalt dispozitiv nu a confirmat că a primit-o: s-ar putea să o aibă sau nu. Nu s-a modificat nimic aici.
 exchange-refused-result-receipt-unconfirmed = Proiectul îmbinat a fost trimis întreg, dar celălalt dispozitiv nu a confirmat că l-a primit: s-ar putea să îl aibă sau nu.
@@ -6030,11 +6043,11 @@ exchange-refused-too-many-attempts-host = { $attempts ->
        [few] { $attempts } încercări de conectare au eșuat, așa că sesiunea a fost închisă: s-ar putea să fi încercat un dispozitiv care nu avea codul. Afișați un cod nou pentru a încerca din nou.
       *[other] { $attempts } de încercări de conectare au eșuat, așa că sesiunea a fost închisă: s-ar putea să fi încercat un dispozitiv care nu avea codul. Afișați un cod nou pentru a încerca din nou.
    }
-exchange-refused-too-many-attempts-guest = Celălalt dispozitiv și-a închis sesiunea după prea multe încercări eșuate. Acolo este nevoie de un cod nou.
+exchange-refused-too-many-attempts-guest = Celălalt dispozitiv și-a închis sesiunea după prea multe încercări eșuate. Este nevoie de un cod nou pe celălalt dispozitiv.
 exchange-refused-too-many-connections-host = Au venit atât de multe conexiuni încât sesiunea a fost închisă. Afișați un cod nou pentru a încerca din nou.
-exchange-refused-too-many-connections-guest = Celălalt dispozitiv și-a închis sesiunea după prea multe conexiuni. Acolo este nevoie de un cod nou.
+exchange-refused-too-many-connections-guest = Celălalt dispozitiv și-a închis sesiunea după prea multe conexiuni. Este nevoie de un cod nou pe celălalt dispozitiv.
 exchange-refused-handshake-refused = Dispozitivul de la acea adresă nu a deschis schimbul: nu afișează acest cod, sau răspunsul lui a fost modificat pe drum. Asta nu înseamnă că codul este greșit. Nu s-a trimis nimic.
-exchange-refused-copy-changed-host = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era copiată. Afișați un cod nou pentru a încerca din nou.
+exchange-refused-copy-changed-host = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era copiată.
 exchange-refused-copy-changed-guest = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era copiată. Încercați din nou.
 exchange-refused-result-changed = Nu s-a trimis nimic: proiectul îmbinat s-a modificat în timp ce era copiat.
 exchange-refused-ended-without-result = Celălalt dispozitiv a primit întreagă versiunea acestui calculator și a spus că o preia, apoi a încheiat schimbul fără să trimită un răspuns. Nu a venit nimic înapoi, iar acest proiect nu a fost modificat.
@@ -6045,13 +6058,13 @@ exchange-refused-expired-host = { $minutes ->
        [few] Niciun dispozitiv nu a venit în cele { $minutes } minute cât a funcționat codul. Afișați un cod nou pentru a încerca din nou.
       *[other] Niciun dispozitiv nu a venit în cele { $minutes } de minute cât a funcționat codul. Afișați un cod nou pentru a încerca din nou.
    }
-exchange-refused-expired-guest = Sesiunii de pe celălalt dispozitiv i-a expirat timpul. Acolo este nevoie de un cod nou.
+exchange-refused-expired-guest = Sesiunii de pe celălalt dispozitiv i-a expirat timpul. Este nevoie de un cod nou pe celălalt dispozitiv.
 exchange-refused-wrong-code = Ce a răspuns la acea adresă a refuzat codul. Asta nu dovedește că codul este greșit: comparați codul și adresa cu cele de pe celălalt dispozitiv, apoi încercați din nou.
 exchange-refused-unreachable = Niciun răspuns de la { $address }. S-ar putea ca adresa sau portul ei să fie scrise greșit, ca cele două dispozitive să nu fie în aceeași rețea, ca un firewall să blocheze conexiunea sau ca rețeaua să își țină dispozitivele separate unele de altele. Nu este vorba de un cod greșit.
 exchange-refused-timed-out = Celălalt dispozitiv nu a mai răspuns prea mult timp, așa că schimbul s-a oprit.
-exchange-refused-peer-gone-serve = Conexiunea cu celălalt dispozitiv s-a întrerupt în mijlocul schimbului. Nimic din ce a trimis nu este păstrat aici.
+exchange-refused-peer-gone-serve = Conexiunea cu celălalt dispozitiv s-a întrerupt în mijlocul schimbului. Nimic din ce a trimis celălalt dispozitiv nu este păstrat aici.
 exchange-refused-peer-gone-reply = Celălalt dispozitiv plecase înainte ca răspunsul să ajungă întreg la el.
-exchange-refused-peer-gone-join = Conexiunea cu celălalt dispozitiv s-a întrerupt în mijlocul schimbului. Nimic din ce a trimis nu este păstrat aici, iar acest proiect nu a fost modificat.
+exchange-refused-peer-gone-join = Conexiunea cu celălalt dispozitiv s-a întrerupt în mijlocul schimbului. Nimic din ce a trimis celălalt dispozitiv nu este păstrat aici, iar acest proiect nu a fost modificat.
 exchange-refused-frame-too-large = Celălalt dispozitiv a trimis mai mult decât poate cuprinde un mesaj, așa că schimbul s-a oprit. Nu s-a păstrat nimic din ce a trimis.
 exchange-refused-transfer-damaged = Ce a venit de la celălalt dispozitiv nu era coerent: tăiat, prea lung sau modificat pe drum. Nu s-a păstrat nimic din el.
 exchange-refused-unexpected-message = Celălalt dispozitiv a trimis ceva ce schimbul nu așteaptă în acel moment, așa că schimbul s-a oprit.

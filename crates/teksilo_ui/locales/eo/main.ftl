@@ -4821,6 +4821,8 @@ dialog-keep-received-title = Konservi la kopion kiel apartan verkon
 copies-keep-received-failed = Ne eblis konservi la kopion ĉe { $path }: { $error }
 copies-keep-received-open = Nenio estis skribita: { $path } estas verko malfermita en Skribisto. Elektu alian nomon aŭ alian dosierujon.
 copies-keep-received-changed = Nenio estis skribita: la dosiero ĉe { $path } ŝanĝiĝis post kiam vi elektis ĝin. Konservu la kopion denove.
+copies-compare-not-saved = Nenio estis komparita: ĉi tiu verko ne povis esti unue konservita. Kio haltigis la konservadon, diras kial.
+copies-compare-project-changed = Nenio estis komparita: ĉi tiu fenestro nun montras alian verkon.
 copies-request-refused = Nenio estis farita: Skribisto ne povis plenumi ĉi tiun peton tia, kia ĝi estis farita. Reprovu; se tio denove okazas, bonvolu raporti ĝin.
 # Demandata, kiam malfermata dosiero enhavas verkon, kiun la verkisto jam havas.
 copies-offer-title = Vi jam havas ĉi tiun verkon
@@ -4900,10 +4902,13 @@ exchange-hosting-limit = { $minutes ->
     [one] La interŝanĝo restas malfermita ĝis { $minutes } minuto post via jeso.
    *[other] La interŝanĝo restas malfermita ĝis { $minutes } minutoj post via jeso.
 }
-exchange-joining-limit = { $minutes ->
-    [one] Ĉi tiu komputilo atendas ĉiun respondon de la alia aparato dum maksimume { $minutes } minuto.
-   *[other] Ĉi tiu komputilo atendas ĉiun respondon de la alia aparato dum maksimume { $minutes } minutoj.
-}
+exchange-joining-limits = La alia aparato havas ĝis { $first ->
+    [one] { $first } minuto
+   *[other] { $first } minutoj
+} por diri jes, poste la interŝanĝo restas malfermita ĝis { $minutes ->
+    [one] { $minutes } minuto
+   *[other] { $minutes } minutoj
+} post tiu jeso.
 exchange-decide-title = { $peer } atendas vian decidon
 exchange-decide-both = Ĉi tiu verko kaj la versio, kiun { $peer } sendis, ambaŭ estis ŝanĝitaj, de kiam ili estis samaj.
 exchange-decide-no-common = La versio, kiun { $peer } sendis, estas kopio de ĉi tiu verko, sed neniu el la du dosieroj registras staton, kiun la alia trairis.
@@ -4978,21 +4983,28 @@ exchange-ended-merged = Ĉi tiu verko enhavas la du versiojn kunfanditajn.
 exchange-ended-taken = La alia aparato jam plene ricevis la version de ĉi tiu komputilo kaj diris, ke ĝi prenas ĝin; neniu respondo revenis.
 # Demandata antaŭ ol lasi la kopion, kiun alia aparato sendis. { $peer } estas la nomo de tiu aparato.
 exchange-leave-title = Ĉu lasi tion, kion { $peer } sendis?
-exchange-leave-text = Kion { $peer } sendis, estas en ĉi tiu komputilo nur ĝis vi lasos ĝin. { $peer } ankoraŭ havas sian propran version; ĉi tiu komputilo konservas nenion el tio, kion ĝi sendis.
+exchange-leave-text = Kion { $peer } sendis, estas en ĉi tiu komputilo nur ĝis vi lasos ĝin. { $peer } ankoraŭ havas sian propran version; ĉi tiu komputilo konservas nenion el tio, kion { $peer } sendis.
 exchange-leave-close = Lasi ĝin kaj fermi
 exchange-leave-again = Lasi ĝin kaj rekomenci
 exchange-said-nothing-sent-merged = Ĉi tiu verko enhavas la du versiojn kunfanditajn. Oni sciigis al { $peer }, ke nenio revenas: nenio estis sendita al ĝi.
+exchange-asking-unsent = Nenio estis sendita, kaj { $peer } ankoraŭ atendas vian respondon. Interŝanĝi skribas la kopion de ĉi tiu verko denove kaj sendas ĝin; Rifuzi finas la seancon.
+exchange-decide-result-not-sent = La kunfandita verko ne estis sendita, kaj { $peer } ankoraŭ atendas: sendu ĝin denove, aŭ resendu nenion.
+exchange-decide-not-compared = La komparado ne komenciĝis, kaj { $peer } ankoraŭ atendas.
+exchange-comparing-title = Komparado de tio, kion { $peer } sendis
+exchange-comparing-text = Ĉi tiu verko estas unue konservata, poste komparata kun tio, kion { $peer } sendis. Ĉi tiu dialogo fermiĝas, kiam la komparado komenciĝas.
+exchange-ended-not-compared = La komparado ne komenciĝis. Tio, kion { $peer } sendis, estas ankoraŭ en ĉi tiu komputilo.
+exchange-compare-copy-gone = Nenio estis komparita: tio, kion { $peer } sendis, ne plu estas en ĉi tiu komputilo.
 
 ## Kiel estas dirata paŝo de interŝanĝo, kiu haltis. «La alia aparato» estas la aparato ĉe la
 ## alia flanko.
 exchange-cancelled-nothing = Nuligita. Nenio estis ŝanĝita.
 exchange-cancelled-await = La atendado de alia aparato ĉesis. La kodo ne plu funkcias.
 exchange-cancelled-write-offer = Nuligita antaŭ ol la kodo estis montrita. Nenio estis sendita.
-exchange-cancelled-serve = Nuligita antaŭ ol la kopio de ĉi tiu verko plene atingis la alian aparaton. Nenio, kion ĝi sendis, estas konservata ĉi tie.
+exchange-cancelled-serve = Nuligita antaŭ ol la kopio de ĉi tiu verko plene atingis la alian aparaton. Nenio, kion la alia aparato sendis, estas konservata ĉi tie.
 exchange-cancelled-write-result = La skribado de la kunfandita verko estis nuligita. Nenio estis sendita.
 exchange-cancelled-reply = Nuligita antaŭ ol la respondo plene atingis la alian aparaton. La interŝanĝo finiĝis.
 exchange-cancelled-write-mine = Nuligita antaŭ ol io ajn estis sendita. Ĉi tiu verko ne estis ŝanĝita.
-exchange-cancelled-join = Nuligita. La alia aparato ne prenis la version de ĉi tiu komputilo, nenio, kion ĝi sendis, estas konservata ĉi tie, kaj ĉi tiu verko ne estis ŝanĝita.
+exchange-cancelled-join = Nuligita. La alia aparato ne prenis la version de ĉi tiu komputilo, nenio, kion la alia aparato sendis, estas konservata ĉi tie, kaj ĉi tiu verko ne estis ŝanĝita.
 exchange-refused-cancelled-after-sent = Nuligita, sed nur post kiam la alia aparato plene ricevis la version de ĉi tiu komputilo kaj diris, ke ĝi prenas ĝin. Nenio revenis, kaj ĉi tiu verko ne estis ŝanĝita.
 exchange-refused-receipt-unconfirmed = La kopio de ĉi tiu verko estis plene sendita, sed la alia aparato ne konfirmis, ke ĝi ricevis ĝin: eble ĝi havas ĝin, eble ne. Nenio ĉi tie estis ŝanĝita.
 exchange-refused-result-receipt-unconfirmed = La kunfandita verko estis plene sendita, sed la alia aparato ne konfirmis, ke ĝi ricevis ĝin: eble ĝi havas ĝin, eble ne.
@@ -5006,11 +5018,11 @@ exchange-refused-too-many-attempts-host = { $attempts ->
     [one] { $attempts } provo konektiĝi malsukcesis, do la seanco estis fermita: eble aparato sen la kodo provis. Montru novan kodon por reprovi.
    *[other] { $attempts } provoj konektiĝi malsukcesis, do la seanco estis fermita: eble aparato sen la kodo provis. Montru novan kodon por reprovi.
 }
-exchange-refused-too-many-attempts-guest = La alia aparato fermis sian seancon post tro multaj malsukcesaj provoj. Tie necesas nova kodo.
+exchange-refused-too-many-attempts-guest = La alia aparato fermis sian seancon post tro multaj malsukcesaj provoj. Nova kodo necesas en la alia aparato.
 exchange-refused-too-many-connections-host = Venis tiom da konektoj, ke la seanco estis fermita. Montru novan kodon por reprovi.
-exchange-refused-too-many-connections-guest = La alia aparato fermis sian seancon post tro multaj konektoj. Tie necesas nova kodo.
+exchange-refused-too-many-connections-guest = La alia aparato fermis sian seancon post tro multaj konektoj. Nova kodo necesas en la alia aparato.
 exchange-refused-handshake-refused = La aparato ĉe tiu adreso ne malfermis la interŝanĝon: ĝi ne montras ĉi tiun kodon, aŭ ĝia respondo estis ŝanĝita survoje. Tio ne signifas, ke la kodo estas malĝusta. Nenio estis sendita.
-exchange-refused-copy-changed-host = Nenio estis sendita: la kopio de ĉi tiu verko ŝanĝiĝis, dum ĝi estis kopiata. Montru novan kodon por reprovi.
+exchange-refused-copy-changed-host = Nenio estis sendita: la kopio de ĉi tiu verko ŝanĝiĝis, dum ĝi estis kopiata.
 exchange-refused-copy-changed-guest = Nenio estis sendita: la kopio de ĉi tiu verko ŝanĝiĝis, dum ĝi estis kopiata. Reprovu.
 exchange-refused-result-changed = Nenio estis sendita: la kunfandita verko ŝanĝiĝis, dum ĝi estis kopiata.
 exchange-refused-ended-without-result = La alia aparato plene ricevis la version de ĉi tiu komputilo kaj diris, ke ĝi prenas ĝin, poste finis la interŝanĝon sen sendi respondon. Nenio revenis, kaj ĉi tiu verko ne estis ŝanĝita.
@@ -5020,7 +5032,7 @@ exchange-refused-expired-host = { $minutes ->
     [one] Neniu aparato venis dum la { $minutes } minuto, kiam la kodo funkciis. Montru novan kodon por reprovi.
    *[other] Neniu aparato venis dum la { $minutes } minutoj, kiam la kodo funkciis. Montru novan kodon por reprovi.
 }
-exchange-refused-expired-guest = La tempo de la seanco en la alia aparato elĉerpiĝis. Tie necesas nova kodo.
+exchange-refused-expired-guest = La tempo de la seanco en la alia aparato elĉerpiĝis. Nova kodo necesas en la alia aparato.
 exchange-refused-wrong-code = Kio ajn respondis ĉe tiu adreso, rifuzis la kodon. Tio ne pruvas, ke la kodo estas malĝusta: kontrolu la kodon kaj la adreson kompare kun la alia aparato, poste reprovu.
 exchange-refused-unreachable = Neniu respondo de { $address }. Eble la adreso aŭ ĝia pordo estas mistajpita, eble la du aparatoj ne estas en la sama reto, eble fajroŝirmilo blokas la konekton, aŭ eble la reto tenas siajn aparatojn apartaj. Ĉi tio ne estas malĝusta kodo.
 exchange-refused-timed-out = La alia aparato ne respondis dum tro longa tempo, do la interŝanĝo haltis.

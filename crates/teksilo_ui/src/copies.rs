@@ -43,7 +43,7 @@
 //! once this window's state is in the project's file.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -93,6 +93,8 @@ enum Pending {
     Replace {
         tracked: TrackedOp,
         target: String,
+        /// The copy put in its place.
+        other: String,
         aside: std::path::PathBuf,
     },
     /// Reading what bringing the two together would do.
@@ -445,6 +447,35 @@ pub(crate) enum MergeNews {
     Ended(crate::exchange::state::MergeEnd),
 }
 
+/// What the copies tell the exchange about a copy it handed over
+/// ([`CopiesViewModel::compare_received`]).
+#[derive(Clone)]
+pub(crate) enum ReceivedNews {
+    /// The comparison started: its answer will be shown over the window.
+    Started,
+    /// The comparison did not start, for this reason (as said).
+    Refused(LocalizedString),
+    /// The copy replaced the project, was brought together with it, or was kept
+    /// as a project of its own.
+    Used,
+}
+
+/// What keeps the folder of a copy that came (the exchange's scratch folder):
+/// the folder is deleted with the last one.
+pub(crate) type Guard = Rc<dyn std::any::Any>;
+
+/// Who is told about a copy that came, and what keeps its folder.
+type TellReceived = Rc<dyn Fn(ReceivedNews, &mut EventContext)>;
+
+/// A copy another device sent, while the copies have it: `guard` keeps its
+/// folder (the exchange's scratch folder) from being deleted, `tell` is the
+/// exchange that handed it over.
+#[derive(Clone)]
+struct Received {
+    guard: Rc<dyn std::any::Any>,
+    tell: TellReceived,
+}
+
 /// The exchange waiting for a merge of the copy at `other`.
 #[derive(Clone)]
 struct MergeWatch {
@@ -474,10 +505,14 @@ pub struct CopiesViewModel {
     /// ([`Self::compare_once_saved`]).
     waiting: Rc<RefCell<Option<Waiting>>>,
     /// The copies another device sent through an exchange (`crate::exchange`),
-    /// by path. They sit in this computer's scratch folder, which is emptied: a
-    /// writer who keeps one as a project of its own first chooses where it goes
-    /// ([`Self::keep_received`]).
-    received: Rc<RefCell<HashSet<String>>>,
+    /// by path, until the exchange lets them go ([`Self::forget_received`]).
+    /// They sit in the exchange's scratch folder, which goes with the last
+    /// holder: a writer who keeps one as a project of its own first chooses
+    /// where it goes ([`Self::keep_received`]).
+    received: Rc<RefCell<HashMap<String, Received>>>,
+    /// What keeps the folder of a copy that came while an operation reads it,
+    /// by operation id: held from its start to its end, whoever else lets go.
+    op_guards: Rc<RefCell<HashMap<String, Rc<dyn std::any::Any>>>>,
     /// The exchange whose other device waits for what this window brings
     /// together, and the copy it waits about.
     merge_watch: Rc<RefCell<Option<MergeWatch>>>,
@@ -507,7 +542,8 @@ impl CopiesViewModel {
             role,
             pending: Rc::new(RefCell::new(HashMap::new())),
             waiting: Rc::new(RefCell::new(None)),
-            received: Rc::new(RefCell::new(HashSet::new())),
+            received: Rc::new(RefCell::new(HashMap::new())),
+            op_guards: Rc::new(RefCell::new(HashMap::new())),
             merge_watch: Rc::new(RefCell::new(None)),
         }
     }
@@ -525,6 +561,12 @@ impl CopiesViewModel {
         self.pending.borrow().keys().cloned().collect()
     }
 
+    /// For tests: the window's Save As.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn save_as_for_tests(&self) -> SaveAsViewModel {
+        self.save_as.clone()
+    }
+
     /// For tests: whether a comparison waits for the window's save to end.
     #[cfg(all(test, not(feature = "mocks")))]
     pub(crate) fn waits_for_a_save(&self) -> bool {
@@ -539,14 +581,89 @@ impl CopiesViewModel {
     /// file does not is saved first (`request_save`, the editors' flush and save),
     /// as for the notices' comparisons ([`Self::compare_once_saved`]): the writer
     /// may have typed before the exchange began.
+    ///
+    /// `guard` keeps the copy's folder while the copies have it; `tell` hears
+    /// whether the comparison started or why not, and when the copy was used.
     pub(crate) fn compare_received(
         &self,
         ctx: &mut EventContext,
         incoming: String,
         request_save: Rc<dyn Fn()>,
+        guard: Rc<dyn std::any::Any>,
+        tell: TellReceived,
     ) {
-        self.received.borrow_mut().insert(incoming.clone());
-        self.compare_once_saved(ctx, incoming, request_save);
+        self.received
+            .borrow_mut()
+            .insert(incoming.clone(), Received { guard, tell });
+        self.bring_together_about(
+            ctx,
+            false,
+            &|_| Some(incoming.clone()),
+            request_save,
+            Some(&incoming),
+        );
+    }
+
+    /// The exchange lets go of the copy at `incoming`: the copies no longer
+    /// offer to keep it, and its folder goes once no operation reads it.
+    pub(crate) fn forget_received(&self, incoming: &str) {
+        self.received.borrow_mut().remove(incoming);
+    }
+
+    /// Whether the copies have the copy at `path`, which another device sent.
+    pub(crate) fn has_received(&self, path: &str) -> bool {
+        self.received.borrow().contains_key(path)
+    }
+
+    /// Tell the exchange that handed over the copy at `path`, if one did.
+    fn tell_received(&self, ctx: &mut EventContext, path: &str, news: ReceivedNews) {
+        let tell = self.received.borrow().get(path).map(|r| r.tell.clone());
+        if let Some(tell) = tell {
+            tell(news, ctx);
+        }
+    }
+
+    /// What keeps the folder of the copy at `path`, while the exchange that
+    /// handed it over has not let it go.
+    fn guard_of(&self, path: &str) -> Option<Guard> {
+        self.received.borrow().get(path).map(|r| r.guard.clone())
+    }
+
+    /// Keep the folder of each of `paths` that came from another device while the
+    /// operation `op_id` reads it.
+    fn hold_for_op(&self, op_id: &str, paths: &[&str]) {
+        for path in paths {
+            self.hold_guard(op_id, self.guard_of(path));
+        }
+    }
+
+    /// Keep `guard` (a copy's folder) while the operation `op_id` runs.
+    fn hold_guard(&self, op_id: &str, guard: Option<Guard>) {
+        if let Some(guard) = guard {
+            self.op_guards.borrow_mut().insert(op_id.to_string(), guard);
+        }
+    }
+
+    /// A refusal of a comparison, said in a notice and to the exchange that
+    /// handed over `other`, if one did.
+    fn refuse_comparison(
+        &self,
+        ctx: &mut EventContext,
+        other: Option<&str>,
+        said: LocalizedString,
+        error: bool,
+    ) {
+        self.refuse(
+            ctx,
+            if error {
+                Toast::error(said.clone())
+            } else {
+                Toast::warning(said.clone())
+            },
+        );
+        if let Some(other) = other {
+            self.tell_received(ctx, other, ReceivedNews::Refused(said));
+        }
     }
 
     /// Tell `tell` how bringing the copy at `other` together with the project
@@ -574,7 +691,16 @@ impl CopiesViewModel {
     /// Keep the copy at `other`, which another device sent, as a project of its
     /// own: the writer chooses where, it is copied there, and opened in a window
     /// of its own. Its place in the scratch folder is not one to work in.
-    fn keep_received(&self, ctx: &mut EventContext, other: String) {
+    /// `guard` keeps its folder while the writer chooses.
+    fn keep_received(&self, ctx: &mut EventContext, other: String, guard: Option<Guard>) {
+        #[cfg(all(test, not(feature = "mocks")))]
+        if let Some(answer) = KEEP_DIALOG.with(|k| k.borrow_mut().pop_front()) {
+            if let Some(path) = answer {
+                let agreed = agreed_to_replace(Path::new(&path));
+                self.keep_received_held(ctx, &other, &path, &agreed, guard);
+            }
+            return;
+        }
         let req = crate::models::dialog_start_in(
             ctx,
             crate::models::FolderPurpose::SaveAs,
@@ -594,9 +720,23 @@ impl CopiesViewModel {
                 // The file the writer agreed to replace, if one was there when they
                 // chose the place: the dialog asked them. Only that file is replaced.
                 let agreed = agreed_to_replace(&path);
-                vm.keep_received_at(ectx, &other, &path.to_string_lossy(), &agreed);
+                vm.keep_received_held(ectx, &other, &path.to_string_lossy(), &agreed, guard);
             }
         });
+    }
+
+    /// For tests: [`Self::keep_received_held`], with what keeps the copy's folder
+    /// for the exchange that handed it over.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn keep_received_at(
+        &self,
+        ctx: &mut EventContext,
+        other: &str,
+        target: &str,
+        agreed: &str,
+    ) {
+        let guard = self.guard_of(other);
+        self.keep_received_held(ctx, other, target, agreed, guard);
     }
 
     /// [`Self::keep_received`], once the place is chosen and `agreed` is the
@@ -605,33 +745,26 @@ impl CopiesViewModel {
     ///
     /// Refused, before anything is written, onto a project open in any window of
     /// any instance (this one's included) and onto a folder. The copy is then made
-    /// off the window's thread, into a temporary file beside the target renamed
-    /// over it: the target is the old file or the whole copy, never a part of it,
-    /// and it is replaced only when it is still the file agreed to.
-    pub(crate) fn keep_received_at(
+    /// off the window's thread, into a temporary file beside the target, which is
+    /// put in its place: the target is the old file or the whole copy, never a
+    /// part of it. Just before that last step, [`keep_copy`] asks again whether a
+    /// project is open there and whether the place is still what the writer
+    /// agreed to; what changes after that check and before the rename (a project
+    /// opened, a file rewritten in that instant) is not caught for a file agreed
+    /// to, and is for an empty place (see there).
+    ///
+    /// `guard` keeps the copy's folder until the copy is made, whoever else lets
+    /// go of it meanwhile.
+    fn keep_received_held(
         &self,
         ctx: &mut EventContext,
         other: &str,
         target: &str,
         agreed: &str,
+        guard: Option<Guard>,
     ) {
         let mine = self.project_path();
-        let open_somewhere = mine
-            .iter()
-            .cloned()
-            .chain(
-                crate::shell::open_registry::scan_open()
-                    .into_iter()
-                    .map(|entry| entry.path),
-            )
-            .any(|open| {
-                crate::shell::open_registry::same_project(&open, target)
-                    || frontend::copy_management::copies::same_place(
-                        Path::new(&open),
-                        Path::new(target),
-                    )
-            });
-        if open_somewhere {
+        if open_at(Path::new(target), mine.as_deref()) {
             self.refuse(
                 ctx,
                 Toast::warning(tr!(copies_keep_received_open(path = target.to_string()))),
@@ -650,25 +783,45 @@ impl CopiesViewModel {
             std::path::PathBuf::from(target),
             agreed.to_string(),
         );
-        let job = move || keep_copy(&from, &to, &agreed);
+        let job = move || keep_copy(&from, &to, &agreed, mine.as_deref());
         let vm = self.clone();
         let target = target.to_string();
-        let done = move |result: Result<(), KeepFailed>, c: &mut EventContext| match result {
-            Ok(()) => {
-                let _ = crate::shell::windows::open_or_focus_project(c, &target);
+        let other = other.to_string();
+        // The copy's folder stays until the copy is made, whoever else lets go of
+        // it meanwhile (the dialog of the exchange opened again, its ending left).
+        let done = move |result: Result<(), KeepFailed>, c: &mut EventContext| {
+            let _held = &guard;
+            match result {
+                Ok(()) => {
+                    vm.tell_received(c, &other, ReceivedNews::Used);
+                    let _ = crate::shell::windows::open_or_focus_project(c, &target);
+                }
+                Err(KeepFailed::Changed) => vm.refuse(
+                    c,
+                    Toast::warning(tr!(copies_keep_received_changed(path = target.clone()))),
+                ),
+                Err(KeepFailed::Open) => vm.refuse(
+                    c,
+                    Toast::warning(tr!(copies_keep_received_open(path = target.clone()))),
+                ),
+                Err(KeepFailed::Io(error)) => vm.refuse(
+                    c,
+                    Toast::error(tr!(copies_keep_received_failed(
+                        path = target.clone(),
+                        error = error
+                    ))),
+                ),
             }
-            Err(KeepFailed::Changed) => vm.refuse(
-                c,
-                Toast::warning(tr!(copies_keep_received_changed(path = target.clone()))),
-            ),
-            Err(KeepFailed::Io(error)) => vm.refuse(
-                c,
-                Toast::error(tr!(copies_keep_received_failed(
-                    path = target.clone(),
-                    error = error
-                ))),
-            ),
         };
+        #[cfg(all(test, not(feature = "mocks")))]
+        if KEEPS_HELD.with(|k| k.borrow().is_some()) {
+            KEEPS_HELD.with(|k| {
+                if let Some(held) = k.borrow_mut().as_mut() {
+                    held.push(Box::new(move |c: &mut EventContext| done(job(), c)));
+                }
+            });
+            return;
+        }
         if ctx.app_state::<AsyncRuntimeHandle>().is_some() {
             ctx.spawn_local_with(
                 async move {
@@ -712,6 +865,7 @@ impl CopiesViewModel {
         let Some(op_id) = event_id(event) else {
             return;
         };
+        self.op_guards.borrow_mut().remove(&op_id);
         let is_merge = matches!(
             self.pending.borrow().get(&op_id),
             Some(Pending::Merge { .. })
@@ -882,22 +1036,25 @@ impl CopiesViewModel {
     /// file first: with anything unsaved the answer would be about a state the
     /// writer has already left.
     pub fn compare_with(&self, ctx: &mut EventContext, other: String) {
+        let received = self.has_received(&other).then(|| other.clone());
+        let about = received.as_deref();
         let Some(mine) = self.project_path() else {
+            self.refuse_comparison(ctx, about, tr!(copies_compare_not_saved()), false);
             return;
         };
         if frontend::copy_management::copies::same_place(Path::new(&mine), Path::new(&other)) {
-            self.refuse(ctx, Toast::warning(tr!(copies_same_file())));
+            self.refuse_comparison(ctx, about, tr!(copies_same_file()), false);
             return;
         }
         if !(self.flush)() {
-            self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+            self.refuse_comparison(ctx, about, tr!(copies_flush_failed()), true);
             return;
         }
         if self.save_state.saving().get()
             || self.save_as.is_running()
             || self.save_state.is_unsaved()
         {
-            self.refuse(ctx, Toast::warning(tr!(copies_save_first())));
+            self.refuse_comparison(ctx, about, tr!(copies_save_first()), false);
             return;
         }
         let started = commands::compare_copies(
@@ -909,6 +1066,7 @@ impl CopiesViewModel {
         );
         match started {
             Ok(op_id) => {
+                self.hold_for_op(&op_id, &[&other]);
                 let tracked = TrackedOp::start(&self.ids, op_id.clone());
                 let shown = self.info(
                     ctx,
@@ -924,10 +1082,15 @@ impl CopiesViewModel {
                         shown,
                     },
                 );
+                if let Some(about) = about {
+                    self.tell_received(ctx, about, ReceivedNews::Started);
+                }
             }
-            Err(e) => self.refuse(
+            Err(e) => self.refuse_comparison(
                 ctx,
-                Toast::error(tr!(copies_compare_failed(error = e.to_string()))),
+                about,
+                tr!(copies_compare_failed(error = e.to_string())),
+                true,
             ),
         }
     }
@@ -974,7 +1137,21 @@ impl CopiesViewModel {
         fetch: &dyn Fn(&mut EventContext) -> Option<String>,
         request_save: Rc<dyn Fn()>,
     ) {
+        self.bring_together_about(ctx, answers_stop, fetch, request_save, None);
+    }
+
+    /// [`Self::bring_together_once_saved`]; `about`, a copy another device sent,
+    /// is the one the exchange that handed it over hears about.
+    fn bring_together_about(
+        &self,
+        ctx: &mut EventContext,
+        answers_stop: bool,
+        fetch: &dyn Fn(&mut EventContext) -> Option<String>,
+        request_save: Rc<dyn Fn()>,
+        about: Option<&str>,
+    ) {
         let Some(mine) = self.project_path() else {
+            self.refuse_comparison(ctx, about, tr!(copies_compare_not_saved()), false);
             return;
         };
         let refusal = bring_step(
@@ -984,17 +1161,17 @@ impl CopiesViewModel {
         );
         match refusal {
             BringStep::FlushFailed => {
-                self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+                self.refuse_comparison(ctx, about, tr!(copies_flush_failed()), true);
                 return;
             }
             BringStep::SaveAsRunning => {
-                self.refuse(ctx, Toast::warning(tr!(copies_save_first())));
+                self.refuse_comparison(ctx, about, tr!(copies_save_first()), false);
                 return;
             }
             BringStep::Stopped => {
                 // Saving is stopped and no answer to it is on its way: a save
                 // asked for here would be stopped the same way.
-                self.refuse(ctx, Toast::warning(tr!(copies_answer_disk_first())));
+                self.refuse_comparison(ctx, about, tr!(copies_answer_disk_first()), false);
                 return;
             }
             BringStep::Go => {}
@@ -1003,7 +1180,7 @@ impl CopiesViewModel {
             return;
         };
         if frontend::copy_management::copies::same_place(Path::new(&mine), Path::new(&other)) {
-            self.refuse(ctx, Toast::warning(tr!(copies_same_file())));
+            self.refuse_comparison(ctx, about, tr!(copies_same_file()), false);
             return;
         }
         let saving = self.save_state.saving().get();
@@ -1027,6 +1204,13 @@ impl CopiesViewModel {
                 self.refuse(
                     ctx,
                     Toast::warning(tr!(copies_kept_not_saved(path = other))),
+                );
+            }
+            if let Some(about) = about {
+                self.tell_received(
+                    ctx,
+                    about,
+                    ReceivedNews::Refused(tr!(copies_compare_not_saved())),
                 );
             }
             return;
@@ -1069,11 +1253,23 @@ impl CopiesViewModel {
         // waited for: the comparison is forgotten, and the save's own handler says
         // why.
         if landed.stopped.is_some() || landed.follow_up_failed || landed.unread.is_some() {
+            self.tell_received(
+                ctx,
+                &waiting.other,
+                ReceivedNews::Refused(tr!(copies_compare_not_saved())),
+            );
             return;
         }
         if self.project_path().as_deref() != Some(waiting.mine.as_str())
             || self.ids.work_id.get() != waiting.work
         {
+            // The save may well have landed: what stops the comparison is that
+            // this window no longer shows the project it was asked for.
+            self.tell_received(
+                ctx,
+                &waiting.other,
+                ReceivedNews::Refused(tr!(copies_compare_project_changed())),
+            );
             return;
         }
         // Typed after the last save was asked for, with nothing to save it:
@@ -1091,13 +1287,19 @@ impl CopiesViewModel {
     }
 
     /// The answer to a comparison, as a message box.
+    ///
+    /// `guard` keeps the folder of a copy that came while the answer is shown and
+    /// while what it starts (a replacement, the review of a merge, a keep) reads
+    /// it, even once the exchange that handed it over has let it go.
     fn present_answer(
         &self,
         ctx: &mut EventContext,
         seen: CopyComparisonDto,
         mine: String,
         other: String,
+        guard: Option<Guard>,
     ) {
+        let guard = guard.or_else(|| self.guard_of(&other));
         let (wording, choices) = answer(&seen.relation);
         let name = file_name(&other);
         let (title, text, informative) = match wording {
@@ -1200,14 +1402,16 @@ impl CopiesViewModel {
         let vm = self.clone();
         ctx.present_message_box(message.on_result(move |r, c| match r.button {
             StandardButton::Yes if choices.contains(&Choice::Replace) => {
-                vm.begin_replace(c, &seen, &mine, &other);
+                vm.begin_replace(c, &seen, &mine, &other, guard.clone());
             }
             StandardButton::Ok if choices.contains(&Choice::Merge) => {
-                vm.begin_analyze(c, &mine, &other);
+                vm.begin_analyze_held(c, &mine, &other, guard.clone());
             }
             StandardButton::No if choices.contains(&Choice::OpenCopy) => {
-                if vm.received.borrow().contains(&other) {
-                    vm.keep_received(c, other.clone());
+                // A copy that came (it has a guard): kept where the writer
+                // chooses, never opened where it lies.
+                if guard.is_some() || vm.has_received(&other) {
+                    vm.keep_received(c, other.clone(), guard.clone());
                 } else {
                     crate::shell::windows::open_or_focus_project(c, &other);
                 }
@@ -1278,6 +1482,7 @@ impl CopiesViewModel {
         seen: &CopyComparisonDto,
         mine: &str,
         other: &str,
+        guard: Option<Guard>,
     ) {
         // The message box stayed open for a while: this is still the project
         // that was compared, or nothing is done.
@@ -1301,6 +1506,7 @@ impl CopiesViewModel {
         );
         match started {
             Ok(op_id) => {
+                self.hold_guard(&op_id, guard.or_else(|| self.guard_of(other)));
                 let tracked = TrackedOp::start(&self.ids, op_id.clone());
                 let _ = self.info(ctx, &tracked, tr!(copies_replacing()));
                 self.pending.borrow_mut().insert(
@@ -1308,6 +1514,7 @@ impl CopiesViewModel {
                     Pending::Replace {
                         tracked,
                         target: mine.to_string(),
+                        other: other.to_string(),
                         aside,
                     },
                 );
@@ -1378,6 +1585,10 @@ impl CopiesViewModel {
         let Some(op_id) = event_id(event) else {
             return;
         };
+        // The operation is over. What kept the folder it read goes on to its
+        // answer (the comparison's, the review's), which may read it again; else
+        // it lets go here.
+        let op_guard = self.op_guards.borrow_mut().remove(&op_id);
         let Some(pending) = self.pending.borrow_mut().remove(&op_id) else {
             self.resume_waiting(ctx, event);
             return;
@@ -1411,7 +1622,7 @@ impl CopiesViewModel {
                     // Unless the window shows another project by now: the
                     // answer is about one it no longer holds.
                     if self.project_path().as_deref() == Some(mine.as_str()) {
-                        self.present_answer(ctx, seen, mine, other);
+                        self.present_answer(ctx, seen, mine, other, op_guard);
                     }
                 }
                 Ok(None) => shown.dismiss(ctx),
@@ -1426,10 +1637,12 @@ impl CopiesViewModel {
             Pending::Replace {
                 tracked,
                 target,
+                other,
                 aside,
             } => match commands::get_replace_with_copy_result(&self.app_ctx, &op_id) {
                 Ok(Some(done)) if done.outcome == ReplaceWithCopyOutcome::Replaced => {
                     self.after_replaced(ctx, &tracked, &target, &aside, &done.set_aside_path);
+                    self.tell_received(ctx, &other, ReceivedNews::Used);
                 }
                 // The project is kept as a folder, and the folder is not whole
                 // on this computer: nothing was written, and the writer is told
@@ -1465,7 +1678,9 @@ impl CopiesViewModel {
                 // The review, or a notice, says how it ended.
                 shown.dismiss(ctx);
                 match commands::get_analyze_copy_merge_result(&self.app_ctx, &op_id) {
-                    Ok(Some(plan)) => self.after_analyzed(ctx, &tracked, plan, &mine, &other),
+                    Ok(Some(plan)) => {
+                        self.after_analyzed(ctx, &tracked, plan, &mine, &other, op_guard)
+                    }
                     Ok(None) => {}
                     Err(e) => {
                         ctx.show_toast(toast(
@@ -1495,6 +1710,7 @@ impl CopiesViewModel {
             } => match commands::get_apply_copy_merge_result(&self.app_ctx, &op_id) {
                 Ok(Some(done)) if done.outcome == CopyMergeOutcome::Merged => {
                     let shown = self.after_merged(ctx, &tracked, &target, &aside, &done, &session);
+                    self.tell_received(ctx, &other, ReceivedNews::Used);
                     self.tell_merge(
                         &other,
                         MergeNews::Ended(crate::exchange::state::MergeEnd::Merged {
@@ -1504,7 +1720,7 @@ impl CopiesViewModel {
                     );
                 }
                 Ok(Some(done)) => {
-                    self.not_merged(ctx, &tracked, &done, &target, &other);
+                    self.not_merged(ctx, &tracked, &done, &target, &other, session.guard());
                     self.tell_merge(
                         &other,
                         MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
@@ -1532,9 +1748,18 @@ impl CopiesViewModel {
         let Some(op_id) = event_id(event) else {
             return;
         };
+        // The operation is over: what kept the folder it read lets go.
+        self.op_guards.borrow_mut().remove(&op_id);
         let Some(pending) = self.pending.borrow_mut().remove(&op_id) else {
             if self.waiting.borrow().is_some() && self.save_state.on_save_failed(event).is_some() {
-                self.waiting.borrow_mut().take();
+                let waited = self.waiting.borrow_mut().take();
+                if let Some(waited) = waited {
+                    self.tell_received(
+                        ctx,
+                        &waited.other,
+                        ReceivedNews::Refused(tr!(copies_compare_not_saved())),
+                    );
+                }
             }
             return;
         };
@@ -1604,9 +1829,52 @@ pub(crate) enum KeepFailed {
     /// The file at the place chosen is not the one the writer agreed to replace
     /// (it changed, or one appeared): nothing was written.
     Changed,
+    /// The place chosen is a project open in a window (now, as the copy is put
+    /// there): nothing was written.
+    Open,
     /// Reading the copy or writing the new file failed, with this error; the
     /// place holds what it held.
     Io(String),
+}
+
+/// Whether `target` is a project open in a window: this window's (`mine`) or
+/// any window of any instance (the registry of open projects).
+fn open_at(target: &Path, mine: Option<&str>) -> bool {
+    let target_str = target.to_string_lossy();
+    mine.map(str::to_string)
+        .into_iter()
+        .chain(
+            crate::shell::open_registry::scan_open()
+                .into_iter()
+                .map(|entry| entry.path),
+        )
+        .any(|open| {
+            crate::shell::open_registry::same_project(&open, &target_str)
+                || frontend::copy_management::copies::same_place(Path::new(&open), target)
+        })
+}
+
+/// For tests: a keep held unfinished, run when the test says.
+#[cfg(all(test, not(feature = "mocks")))]
+pub(crate) type HeldKeep = Box<dyn FnOnce(&mut EventContext)>;
+
+/// For tests: what changes the place chosen while the copy is written.
+#[cfg(all(test, not(feature = "mocks")))]
+pub(crate) type PlaceChange = Box<dyn Fn(&Path)>;
+
+#[cfg(all(test, not(feature = "mocks")))]
+thread_local! {
+    /// For tests: the answers of the dialog that asks where a copy that came is
+    /// kept, in order (`None`: cancelled). Empty: the real dialog.
+    pub(crate) static KEEP_DIALOG: RefCell<std::collections::VecDeque<Option<String>>> =
+        const { RefCell::new(std::collections::VecDeque::new()) };
+    /// For tests: when set, a keep is held here, unfinished, until the test runs it.
+    pub(crate) static KEEPS_HELD: RefCell<Option<Vec<HeldKeep>>> =
+        const { RefCell::new(None) };
+    /// For tests: what happens to the place chosen once the copy is written
+    /// beside it and before it is put there.
+    pub(crate) static WHILE_KEEPING: RefCell<Option<PlaceChange>> =
+        const { RefCell::new(None) };
 }
 
 /// The digest of the file at `target` the writer agrees to replace by choosing
@@ -1618,17 +1886,45 @@ pub(crate) fn agreed_to_replace(target: &Path) -> String {
     }
 }
 
-/// Copy `from` to `to` whole or not at all: into a temporary file beside `to`,
-/// written and synced, then renamed over `to`, and only while `to` is still the
-/// file of digest `agreed` (no file when `agreed` is empty).
-pub(crate) fn keep_copy(from: &Path, to: &Path, agreed: &str) -> Result<(), KeepFailed> {
+/// Whether the place `to` is still what the writer agreed to replace: the file
+/// of digest `agreed`, or no file when `agreed` is empty.
+fn as_agreed(to: &Path, agreed: &str) -> Result<bool, KeepFailed> {
     let there = skrib_format::disk_state::probe(to).map_err(|e| KeepFailed::Io(e.to_string()))?;
-    let as_agreed = match there {
+    Ok(match there {
         skrib_format::disk_state::DiskState::Missing => agreed.is_empty(),
         skrib_format::disk_state::DiskState::File { digest, .. } => digest == agreed,
         _ => false,
-    };
-    if !as_agreed {
+    })
+}
+
+/// Copy `from` to `to` whole or not at all: into a temporary file beside `to`,
+/// written and synced, then put at `to` only while `to` is still what the writer
+/// agreed to (the file of digest `agreed`, or no file when `agreed` is empty) and
+/// no window has a project open there (`mine`, this window's, and the registry).
+///
+/// Both are asked again once the copy is written, immediately before it is put
+/// in place: the copy takes a while, and the place may change meanwhile.
+///
+/// - **Nothing was there:** the copy is put there only if nothing is there still,
+///   in one step of the file system (`persist_noclobber`: `renameat2` with
+///   `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS,
+///   `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` on Windows, and a hard
+///   link where the first is missing). A file that appears, at any moment, is
+///   never replaced.
+/// - **A file was agreed to:** no system offers to rename only over a file of a
+///   given content. Its digest is read again, then the rename replaces whatever
+///   is at that name. A file rewritten, or a project opened there, between that
+///   last read and the rename is replaced all the same: that instant is not
+///   caught. The window is one rename wide; it is not closed.
+///
+/// On any refusal the place is left as it is and the temporary file goes.
+pub(crate) fn keep_copy(
+    from: &Path,
+    to: &Path,
+    agreed: &str,
+    mine: Option<&str>,
+) -> Result<(), KeepFailed> {
+    if !as_agreed(to, agreed)? {
         return Err(KeepFailed::Changed);
     }
     let folder = to
@@ -1644,6 +1940,27 @@ pub(crate) fn keep_copy(from: &Path, to: &Path, agreed: &str) -> Result<(), Keep
     let mut source = std::fs::File::open(from).map_err(io)?;
     std::io::copy(&mut source, temp.as_file_mut()).map_err(io)?;
     temp.as_file().sync_all().map_err(io)?;
+    #[cfg(all(test, not(feature = "mocks")))]
+    WHILE_KEEPING.with(|w| {
+        if let Some(hook) = w.borrow().as_ref() {
+            hook(to);
+        }
+    });
+    if open_at(to, mine) {
+        return Err(KeepFailed::Open);
+    }
+    if agreed.is_empty() {
+        return match temp.persist_noclobber(to) {
+            Ok(_) => Ok(()),
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(KeepFailed::Changed)
+            }
+            Err(e) => Err(io(e.error)),
+        };
+    }
+    if !as_agreed(to, agreed)? {
+        return Err(KeepFailed::Changed);
+    }
     temp.persist(to).map_err(|e| io(e.error))?;
     Ok(())
 }

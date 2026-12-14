@@ -308,7 +308,7 @@ const REFUSALS: [(Refusal, &str); 50] = [
     ),
     (
         Refusal::CopyChangedHost,
-        "Nothing was sent: this project's copy changed while it was being copied. Show a new code to try again.",
+        "Nothing was sent: this project's copy changed while it was being copied.",
     ),
     (
         Refusal::CopyChangedGuest,
@@ -886,4 +886,165 @@ fn every_string_of_the_dialog_is_french_in_french() {
         ],
         "left in English"
     );
+}
+
+/// The guest's note on how long the exchange may wait says the two limits of the
+/// host as the backend has them: the time to say yes, then the time the exchange
+/// stays open after that yes. Not one figure for every answer.
+#[test]
+fn the_guest_is_told_the_host_limits_as_the_backend_has_them() {
+    let (first, then) = (
+        minutes(device_link::CONFIRM_LIMIT),
+        minutes(device_link::REVIEW_LIMIT),
+    );
+    assert_ne!(first, then);
+    with_real_messages(|| {
+        assert_eq!(
+            super::super::view::joining_limits().resolve_now(),
+            format!(
+                "The other device has up to {first} minutes to say yes, then the exchange stays open up to {then} minutes after that yes."
+            )
+        );
+    });
+    with_shipped_messages("fr-FR", || {
+        assert_eq!(
+            super::super::view::joining_limits().resolve_now(),
+            format!(
+                "L’autre appareil a jusqu’à {first} minutes pour dire oui, puis l’échange reste ouvert jusqu’à {then} minutes après ce oui."
+            )
+        );
+    });
+}
+
+/// The `exchange-*` and `copies-keep-received-*` strings of a locale file, by key.
+fn dialog_strings(text: &str) -> std::collections::BTreeMap<String, String> {
+    text.lines()
+        .filter_map(|line| line.split_once(" = "))
+        .filter(|(key, _)| key.starts_with("exchange-") || key.starts_with("copies-keep-received"))
+        .map(|(key, value)| (key.to_string(), value.to_lowercase()))
+        .collect()
+}
+
+/// Each side named in English is the same side in French, in both directions:
+/// this computer, this device, here; the other device, another device, there.
+/// A French sentence that says "cet appareil" where the English says the other
+/// device, or that names no side where the English names one, fails here.
+#[test]
+fn every_string_names_the_same_side_in_english_and_in_french() {
+    let en = dialog_strings(include_str!("../../../locales/en-US/main.ftl"));
+    let fr = dialog_strings(include_str!("../../../locales/fr-FR/main.ftl"));
+    let word = |text: &str, w: &str| {
+        text.split(|c: char| !c.is_alphanumeric())
+            .any(|token| token == w)
+    };
+    let mut wrong = Vec::new();
+    for (key, e) in &en {
+        let f = &fr[key];
+        let rules: [(&str, bool, bool); 8] = [
+            (
+                "this computer → cet ordinateur",
+                e.contains("this computer"),
+                f.contains("cet ordinateur"),
+            ),
+            (
+                "cet ordinateur → this computer",
+                f.contains("cet ordinateur"),
+                e.contains("this computer"),
+            ),
+            (
+                "other device → autre appareil",
+                e.contains("other device"),
+                f.contains("autre appareil"),
+            ),
+            (
+                "autre appareil → other/another device",
+                f.contains("autre appareil"),
+                e.contains("other device") || e.contains("another device"),
+            ),
+            (
+                "cet appareil → this device",
+                f.contains("cet appareil"),
+                e.contains("this device"),
+            ),
+            (
+                "there → y / l’autre appareil",
+                word(e, "there"),
+                f.contains("autre appareil") || word(f, "y"),
+            ),
+            ("here → ici", word(e, "here"), word(f, "ici")),
+            ("ici → here", word(f, "ici"), word(e, "here")),
+        ];
+        for (rule, when, then) in rules {
+            if when && !then {
+                wrong.push(format!("{key}: {rule}\n  en: {e}\n  fr: {f}"));
+            }
+        }
+        // Sent and received go the same way.
+        if e.contains("sent") && !f.contains("envoy") {
+            wrong.push(format!("{key}: sent → envoyé\n  en: {e}\n  fr: {f}"));
+        }
+        if e.contains("received") && !f.contains("reçu") {
+            wrong.push(format!("{key}: received → reçu\n  en: {e}\n  fr: {f}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A guest whose host's session closed is sent to the other device for a new
+/// code, in English and in French, never to this one; the host is told to show
+/// one itself.
+#[test]
+fn a_new_code_is_asked_of_the_side_that_shows_codes() {
+    let tags = [TOO_MANY_ATTEMPTS_TAG, TOO_MANY_CONNECTIONS_TAG, EXPIRED_TAG];
+    let read = |step: Step| -> Vec<String> {
+        tags.iter()
+            .map(|tag| {
+                refusal(step, tag)
+                    .unwrap()
+                    .said("x")
+                    .resolve_now()
+                    .to_lowercase()
+            })
+            .collect()
+    };
+    for (locale, other, this, show) in [
+        (
+            "en-US",
+            "other device",
+            ["this device", "this computer"],
+            "show a new code",
+        ),
+        (
+            "fr-FR",
+            "l’autre appareil",
+            ["cet appareil", "cet ordinateur"],
+            "affichez un nouveau code",
+        ),
+    ] {
+        let read_both = std::cell::RefCell::new((Vec::new(), Vec::new()));
+        let fill = || *read_both.borrow_mut() = (read(Step::Join), read(Step::Await));
+        if locale == "en-US" {
+            with_real_messages(fill)
+        } else {
+            with_shipped_messages(locale, fill)
+        }
+        let (guest, host) = read_both.into_inner();
+        for said in &guest {
+            let new_code = said
+                .split(". ")
+                .find(|s| s.contains("new code") || s.contains("nouveau code"))
+                .unwrap_or_else(|| panic!("{locale}: no new code in {said}"));
+            assert!(
+                new_code.contains(other) || new_code.contains("there"),
+                "{locale}: {said}"
+            );
+            for this in this {
+                assert!(!new_code.contains(this), "{locale}: {said}");
+            }
+            assert!(!said.contains(show), "{locale}: {said}");
+        }
+        for said in &host {
+            assert!(said.contains(show), "{locale}: {said}");
+        }
+    }
 }

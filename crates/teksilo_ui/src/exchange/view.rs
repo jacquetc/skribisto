@@ -224,7 +224,7 @@ pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildConte
         Stage::Start | Stage::Closed => start(vm, ctx),
         Stage::Readying { run } => running(vm, Side::Host, None, run.step),
         Stage::ShowingCode { shown, .. } => showing(vm, shown),
-        Stage::Asking { peer } => asking(vm, peer),
+        Stage::Asking { peer, unsent } => asking(vm, peer, unsent.as_deref()),
         Stage::Hosting { peer, run } => running(vm, Side::Host, Some(&peer.label), run.step),
         Stage::Deciding {
             peer,
@@ -286,6 +286,7 @@ pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildConte
         },
         Stage::Joining { run } => running(vm, Side::Guest, None, run.step),
         Stage::Ended(ending) => ended(vm, ending),
+        Stage::Comparing { ending } => comparing(ending),
         Stage::ConfirmLeave { ending, then } => confirm_leave(vm, ending, *then),
     }
 }
@@ -390,8 +391,9 @@ pub(crate) fn spoken_code(code: &str) -> String {
         .join(", ")
 }
 
-/// A device came: who it is, and the question.
-fn asking(vm: &ExchangeViewModel, peer: &super::state::Peer) -> Screen {
+/// A device came: who it is, and the question. `unsent`: a yes already given
+/// sent nothing, with this error; the device still waits.
+fn asking(vm: &ExchangeViewModel, peer: &super::state::Peer, unsent: Option<&str>) -> Screen {
     let label = display_label(&peer.label);
     let known = if !peer.known {
         tr!(exchange_peer_first_time(peer = label.clone()))
@@ -400,10 +402,18 @@ fn asking(vm: &ExchangeViewModel, peer: &super::state::Peer) -> Screen {
     } else {
         tr!(exchange_peer_known_as(known_as = peer.known_as.clone()))
     };
+    let mut body = VStack::new().spacing(14.0);
+    if let Some(error) = unsent {
+        let (said, reason) = wording::failure(Step::Serve, error, error);
+        body = body.child(status(said));
+        if let Some(reason) = reason {
+            body = body.child(note(lit!(reason)));
+        }
+        body = body.child(status(tr!(exchange_asking_unsent(peer = label.clone()))));
+    }
     Screen {
         title: tr!(exchange_asking_title(peer = label.clone())),
-        body: VStack::new()
-            .spacing(14.0)
+        body: body
             .child(status(tr!(exchange_asking_question(peer = label.clone()))))
             .child(text(known))
             .child(note(tr!(exchange_asking_nothing_sent())))
@@ -451,9 +461,7 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
         .child(status(doing))
         .child(ProgressBar::new(0.0).value(fraction));
     if side == Side::Guest {
-        body = body.child(note(tr!(exchange_joining_limit(
-            minutes = minutes(device_link::REVIEW_LIMIT)
-        ))));
+        body = body.child(note(joining_limits()));
     } else if step == Step::Serve {
         body = body.child(note(tr!(exchange_hosting_limit(
             minutes = minutes(device_link::REVIEW_LIMIT)
@@ -470,6 +478,30 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
                 .enabled(may_cancel)
                 .on_activate_fn(move |c| vm.act(c, Input::Cancel)),
         ],
+        focus: None,
+    }
+}
+
+/// How long the guest's exchange may wait, from the host's limits: its first
+/// answer comes within the time the host's writer has to say yes
+/// (`device_link::CONFIRM_LIMIT`), and the exchange stays open on the host for
+/// `device_link::REVIEW_LIMIT` after that yes.
+pub(crate) fn joining_limits() -> LocalizedString {
+    tr!(exchange_joining_limits(
+        first = minutes(device_link::CONFIRM_LIMIT),
+        minutes = minutes(device_link::REVIEW_LIMIT)
+    ))
+}
+
+/// The copy that came is with the comparison, which saves this project first.
+fn comparing(ending: &Ending) -> Screen {
+    let peer = display_label(&ending.peer().map(|p| p.label.clone()).unwrap_or_default());
+    Screen {
+        title: tr!(exchange_comparing_title(peer = peer.clone())),
+        body: VStack::new()
+            .spacing(14.0)
+            .child(status(tr!(exchange_comparing_text(peer = peer)))),
+        buttons: Vec::new(),
         focus: None,
     }
 }
@@ -529,6 +561,23 @@ fn deciding(
             body = body.child(status(tr!(exchange_decide_result_cancelled(
                 peer = label.clone()
             ))));
+        }
+        Some(DecideNote::ResultNotSent { error }) => {
+            let (said, reason) = wording::failure(Step::Reply, error, error);
+            body = body.child(status(said));
+            if let Some(reason) = reason {
+                body = body.child(note(lit!(reason)));
+            }
+            body = body.child(status(tr!(exchange_decide_result_not_sent(
+                peer = label.clone()
+            ))));
+        }
+        Some(DecideNote::NotCompared { why }) => {
+            body = body
+                .child(status(tr!(exchange_decide_not_compared(
+                    peer = label.clone()
+                ))))
+                .child(note(lit!(why.clone())));
         }
         None => {}
     }
@@ -633,6 +682,21 @@ fn ended(vm: &ExchangeViewModel, ending: &Ending) -> Screen {
     let peer = ending.peer().map(|p| p.label.clone()).unwrap_or_default();
     let (title, said, reason) = ending_said(ending);
     let mut body = VStack::new().spacing(14.0);
+    match vm.ended_note() {
+        Some(gone) if gone == super::state::COPY_GONE => {
+            body = body.child(status(tr!(exchange_compare_copy_gone(
+                peer = display_label(&peer)
+            ))));
+        }
+        Some(why) => {
+            body = body
+                .child(status(tr!(exchange_ended_not_compared(
+                    peer = display_label(&peer)
+                ))))
+                .child(note(lit!(why)));
+        }
+        None => {}
+    }
     if ending.merged() {
         body = body.child(status(tr!(exchange_ended_merged())));
     }

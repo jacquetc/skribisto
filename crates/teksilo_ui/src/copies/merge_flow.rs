@@ -89,6 +89,9 @@ pub(crate) struct ReviewSession {
     selected: Rc<HashMap<String, Signal<Option<SegmentId>>>>,
     /// The texts opened so far, by row key.
     texts: Rc<RefCell<HashMap<String, Signal<Texts>>>>,
+    /// What keeps the folder of a copy that came while the review is open and
+    /// its operations read it.
+    guard: Rc<RefCell<Option<super::Guard>>>,
 }
 
 impl ReviewSession {
@@ -109,7 +112,18 @@ impl ReviewSession {
             selected: Rc::new(selected),
             texts: Rc::new(RefCell::new(HashMap::new())),
             review: Rc::new(RefCell::new(review)),
+            guard: Rc::new(RefCell::new(None)),
         }
+    }
+
+    /// Keep `guard` (a copy's folder) as long as the review is.
+    pub(crate) fn hold(&self, guard: Option<super::Guard>) {
+        *self.guard.borrow_mut() = guard;
+    }
+
+    /// What keeps the folder of the copy reviewed, if one does.
+    pub(crate) fn guard(&self) -> Option<super::Guard> {
+        self.guard.borrow().clone()
     }
 
     /// The plan and its answers, as they are now.
@@ -265,13 +279,29 @@ impl CopiesViewModel {
 
     // ── Read what bringing the two together would do ────────────────────────
 
+    /// For tests: [`Self::begin_analyze_held`], with what keeps the copy's folder
+    /// for the exchange that handed it over, if it came from one.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn begin_analyze(&self, ctx: &mut EventContext, mine: &str, other: &str) {
+        let guard = self.guard_of(other);
+        self.begin_analyze_held(ctx, mine, other, guard);
+    }
+
     /// Read the project at `mine` and the copy at `other` into a plan, and
     /// show it for review. Nothing is written.
     ///
     /// The plan is of two files, so the window goes through the same gate as
     /// before a replacement: what is not in the project's file would be
     /// neither in the plan nor in what is written from it.
-    pub(crate) fn begin_analyze(&self, ctx: &mut EventContext, mine: &str, other: &str) {
+    ///
+    /// `guard` keeps the folder of a copy that came while the plan is read.
+    pub(crate) fn begin_analyze_held(
+        &self,
+        ctx: &mut EventContext,
+        mine: &str,
+        other: &str,
+        guard: Option<super::Guard>,
+    ) {
         // The answer stayed open for a while: this is still the project that
         // was compared, or nothing is done.
         if self.project_path().as_deref() != Some(mine) {
@@ -289,6 +319,7 @@ impl CopiesViewModel {
         );
         match started {
             Ok(op_id) => {
+                self.hold_guard(&op_id, guard.or_else(|| self.guard_of(other)));
                 let tracked = TrackedOp::start(&self.ids, op_id.clone());
                 let shown = self.info(
                     ctx,
@@ -320,6 +351,7 @@ impl CopiesViewModel {
         plan: CopyMergePlanDto,
         mine: &str,
         other: &str,
+        guard: Option<super::Guard>,
     ) {
         if let Some(refusal) = merge::analysis_refusal(&plan.outcome, &file_name(other)) {
             ctx.show_toast(self.merge_toast(Toast::warning(refusal), tracked));
@@ -331,6 +363,7 @@ impl CopiesViewModel {
             return;
         }
         let session = ReviewSession::new(Review::of(&plan, mine, other));
+        session.hold(guard.or_else(|| self.guard_of(other)));
         super::merge_view::present_merge_review(ctx, self.clone(), session);
     }
 
@@ -354,13 +387,14 @@ impl CopiesViewModel {
             &self.app_ctx,
             &MergeRowTextsDto {
                 mine_path: mine,
-                other_path: other,
+                other_path: other.clone(),
                 row_key: row_key.to_string(),
                 choice: choice.map(Answer::name).unwrap_or_default().to_string(),
             },
         );
         match started {
             Ok(op_id) => {
+                self.hold_guard(&op_id, session.guard().or_else(|| self.guard_of(&other)));
                 let tracked = TrackedOp::start(&self.ids, op_id.clone());
                 self.pending.borrow_mut().insert(
                     op_id,
@@ -437,6 +471,7 @@ impl CopiesViewModel {
         );
         match started {
             Ok(op_id) => {
+                self.hold_guard(&op_id, session.guard().or_else(|| self.guard_of(&other)));
                 let tracked = TrackedOp::start(&self.ids, op_id.clone());
                 let _ = self.info(ctx, &tracked, tr!(copies_merging()));
                 self.pending.borrow_mut().insert(
@@ -517,6 +552,7 @@ impl CopiesViewModel {
         done: &CopyMergeResultDto,
         mine: &str,
         other: &str,
+        guard: Option<super::Guard>,
     ) {
         let Some(said) = merge::not_merged(done, &file_name(other)) else {
             return;
@@ -526,7 +562,7 @@ impl CopiesViewModel {
             let (vm, mine, other) = (self.clone(), mine.to_string(), other.to_string());
             toast = toast.persistent().action(ToastAction::primary(
                 tr!(copies_merge_look_again()),
-                move |c| vm.begin_analyze(c, &mine, &other),
+                move |c| vm.begin_analyze_held(c, &mine, &other, guard.clone()),
             ));
         }
         ctx.show_toast(self.merge_toast(toast, tracked));

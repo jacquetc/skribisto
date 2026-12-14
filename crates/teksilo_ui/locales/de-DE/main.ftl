@@ -5068,6 +5068,8 @@ dialog-keep-received-title = Die Kopie als eigenes Projekt aufbewahren
 copies-keep-received-failed = Die Kopie konnte nicht unter { $path } aufbewahrt werden: { $error }
 copies-keep-received-open = Es wurde nichts geschrieben: { $path } ist ein in Skribisto geöffnetes Projekt. Wählen Sie einen anderen Namen oder einen anderen Ordner.
 copies-keep-received-changed = Es wurde nichts geschrieben: Die Datei unter { $path } hat sich geändert, nachdem Sie sie gewählt haben. Bewahren Sie die Kopie erneut auf.
+copies-compare-not-saved = Es wurde nichts verglichen: Dieses Projekt konnte nicht zuerst gespeichert werden. Was das Speichern verhindert hat, sagt, warum.
+copies-compare-project-changed = Es wurde nichts verglichen: Dieses Fenster zeigt jetzt ein anderes Projekt.
 copies-request-refused = Es wurde nichts getan: Skribisto konnte diese Anfrage so, wie sie gestellt wurde, nicht ausführen. Versuchen Sie es erneut; wenn es wieder geschieht, melden Sie es bitte.
 # Frage, wenn eine Datei, die geöffnet wird, ein Projekt enthält, das es schon gibt.
 copies-offer-title = Dieses Projekt haben Sie bereits
@@ -5148,10 +5150,13 @@ exchange-hosting-limit = { $minutes ->
     [one] Der Austausch bleibt nach Ihrem Ja bis zu { $minutes } Minute offen.
    *[other] Der Austausch bleibt nach Ihrem Ja bis zu { $minutes } Minuten offen.
 }
-exchange-joining-limit = { $minutes ->
-    [one] Dieser Computer wartet auf jede Antwort des anderen Geräts bis zu { $minutes } Minute.
-   *[other] Dieser Computer wartet auf jede Antwort des anderen Geräts bis zu { $minutes } Minuten.
-}
+exchange-joining-limits = Das andere Gerät hat bis zu { $first ->
+        [one] { $first } Minute
+       *[other] { $first } Minuten
+    } Zeit, Ja zu sagen, dann bleibt der Austausch nach diesem Ja bis zu { $minutes ->
+        [one] { $minutes } Minute
+       *[other] { $minutes } Minuten
+    } offen.
 exchange-decide-title = { $peer } wartet auf Ihre Entscheidung
 exchange-decide-both = Dieses Projekt und die Version, die { $peer } gesendet hat, wurden beide geändert, seit sie gleich waren.
 exchange-decide-no-common = Die Version, die { $peer } gesendet hat, ist eine Kopie dieses Projekts, aber keine der beiden Dateien verzeichnet einen Stand, den die andere durchlaufen hat.
@@ -5226,21 +5231,28 @@ exchange-ended-merged = Dieses Projekt enthält die beiden zusammengeführten Ve
 exchange-ended-taken = Das andere Gerät hatte die Version dieses Computers vollständig erhalten und gemeldet, sie anzunehmen; es kam keine Antwort zurück.
 # Wird gefragt, bevor die Kopie, die ein anderes Gerät gesendet hat, zurückgelassen wird. { $peer } ist der Name dieses Geräts.
 exchange-leave-title = Zurücklassen, was { $peer } gesendet hat?
-exchange-leave-text = Was { $peer } gesendet hat, ist nur so lange auf diesem Computer, bis Sie es zurücklassen. { $peer } hat weiterhin seine eigene Version; dieser Computer behält nichts von dem, was das Gerät gesendet hat.
+exchange-leave-text = Was { $peer } gesendet hat, ist nur so lange auf diesem Computer, bis Sie es zurücklassen. { $peer } hat weiterhin seine eigene Version; dieser Computer behält nichts von dem, was { $peer } gesendet hat.
 exchange-leave-close = Zurücklassen und schließen
 exchange-leave-again = Zurücklassen und neu beginnen
 exchange-said-nothing-sent-merged = Dieses Projekt enthält die beiden zusammengeführten Versionen. { $peer } wurde mitgeteilt, dass nichts zurückkommt: An das Gerät wurde nichts gesendet.
+exchange-asking-unsent = Es wurde nichts gesendet, und { $peer } wartet weiterhin auf Ihre Antwort. Austauschen schreibt die Kopie dieses Projekts erneut und sendet sie; Ablehnen beendet die Sitzung.
+exchange-decide-result-not-sent = Das zusammengeführte Projekt wurde nicht gesendet, und { $peer } wartet weiterhin: Senden Sie es erneut, oder schicken Sie nichts zurück.
+exchange-decide-not-compared = Der Vergleich hat nicht begonnen, und { $peer } wartet weiterhin.
+exchange-comparing-title = Vergleich mit dem, was { $peer } gesendet hat
+exchange-comparing-text = Dieses Projekt wird zuerst gespeichert und dann mit dem verglichen, was { $peer } gesendet hat. Dieses Fenster schließt sich, sobald der Vergleich beginnt.
+exchange-ended-not-compared = Der Vergleich hat nicht begonnen. Was { $peer } gesendet hat, ist weiterhin auf diesem Computer.
+exchange-compare-copy-gone = Es wurde nichts verglichen: Was { $peer } gesendet hat, ist nicht mehr auf diesem Computer.
 
 ## Wie ein Schritt eines beendeten Austauschs beschrieben wird. „Das andere Gerät“ ist das Gerät
 ## auf der anderen Seite.
 exchange-cancelled-nothing = Abgebrochen. Es wurde nichts geändert.
 exchange-cancelled-await = Das Warten auf ein anderes Gerät wurde beendet. Der Code gilt nicht mehr.
 exchange-cancelled-write-offer = Abgebrochen, bevor der Code angezeigt wurde. Es wurde nichts gesendet.
-exchange-cancelled-serve = Abgebrochen, bevor die Kopie dieses Projekts das andere Gerät vollständig erreicht hat. Nichts von dem, was es gesendet hat, wird hier behalten.
+exchange-cancelled-serve = Abgebrochen, bevor die Kopie dieses Projekts das andere Gerät vollständig erreicht hat. Nichts von dem, was das andere Gerät gesendet hat, wird hier behalten.
 exchange-cancelled-write-result = Das Schreiben des zusammengeführten Projekts wurde abgebrochen. Es wurde nichts gesendet.
 exchange-cancelled-reply = Abgebrochen, bevor die Antwort das andere Gerät vollständig erreicht hat. Der Austausch ist vorbei.
 exchange-cancelled-write-mine = Abgebrochen, bevor etwas gesendet wurde. Dieses Projekt wurde nicht geändert.
-exchange-cancelled-join = Abgebrochen. Das andere Gerät hat die Version dieses Computers nicht angenommen, nichts von dem, was es gesendet hat, wird hier behalten, und dieses Projekt wurde nicht geändert.
+exchange-cancelled-join = Abgebrochen. Das andere Gerät hat die Version dieses Computers nicht angenommen, nichts von dem, was das andere Gerät gesendet hat, wird hier behalten, und dieses Projekt wurde nicht geändert.
 exchange-refused-cancelled-after-sent = Abgebrochen, aber erst nachdem das andere Gerät die Version dieses Computers vollständig erhalten und gemeldet hatte, sie anzunehmen. Es kam nichts zurück, und dieses Projekt wurde nicht geändert.
 exchange-refused-receipt-unconfirmed = Die Kopie dieses Projekts wurde vollständig gesendet, aber das andere Gerät hat den Empfang nicht bestätigt: Es hat sie vielleicht, vielleicht auch nicht. Hier wurde nichts geändert.
 exchange-refused-result-receipt-unconfirmed = Das zusammengeführte Projekt wurde vollständig gesendet, aber das andere Gerät hat den Empfang nicht bestätigt: Es hat es vielleicht, vielleicht auch nicht.
@@ -5254,11 +5266,11 @@ exchange-refused-too-many-attempts-host = { $attempts ->
     [one] { $attempts } Verbindungsversuch ist fehlgeschlagen, daher wurde die Sitzung geschlossen: Vielleicht hat es ein Gerät ohne den Code versucht. Zeigen Sie einen neuen Code an, um es erneut zu versuchen.
    *[other] { $attempts } Verbindungsversuche sind fehlgeschlagen, daher wurde die Sitzung geschlossen: Vielleicht hat es ein Gerät ohne den Code versucht. Zeigen Sie einen neuen Code an, um es erneut zu versuchen.
 }
-exchange-refused-too-many-attempts-guest = Das andere Gerät hat seine Sitzung nach zu vielen fehlgeschlagenen Versuchen geschlossen. Dort ist ein neuer Code nötig.
+exchange-refused-too-many-attempts-guest = Das andere Gerät hat seine Sitzung nach zu vielen fehlgeschlagenen Versuchen geschlossen. Auf dem anderen Gerät ist ein neuer Code nötig.
 exchange-refused-too-many-connections-host = Es kamen so viele Verbindungen, dass die Sitzung geschlossen wurde. Zeigen Sie einen neuen Code an, um es erneut zu versuchen.
-exchange-refused-too-many-connections-guest = Das andere Gerät hat seine Sitzung nach zu vielen Verbindungen geschlossen. Dort ist ein neuer Code nötig.
+exchange-refused-too-many-connections-guest = Das andere Gerät hat seine Sitzung nach zu vielen Verbindungen geschlossen. Auf dem anderen Gerät ist ein neuer Code nötig.
 exchange-refused-handshake-refused = Das Gerät unter dieser Adresse hat den Austausch nicht geöffnet: Es zeigt diesen Code nicht an, oder seine Antwort wurde unterwegs verändert. Das bedeutet nicht, dass der Code falsch ist. Es wurde nichts gesendet.
-exchange-refused-copy-changed-host = Es wurde nichts gesendet: Die Kopie dieses Projekts hat sich geändert, während sie kopiert wurde. Zeigen Sie einen neuen Code an, um es erneut zu versuchen.
+exchange-refused-copy-changed-host = Es wurde nichts gesendet: Die Kopie dieses Projekts hat sich geändert, während sie kopiert wurde.
 exchange-refused-copy-changed-guest = Es wurde nichts gesendet: Die Kopie dieses Projekts hat sich geändert, während sie kopiert wurde. Versuchen Sie es erneut.
 exchange-refused-result-changed = Es wurde nichts gesendet: Das zusammengeführte Projekt hat sich geändert, während es kopiert wurde.
 exchange-refused-ended-without-result = Das andere Gerät hat die Version dieses Computers vollständig erhalten und gemeldet, sie anzunehmen, und dann den Austausch beendet, ohne eine Antwort zu senden. Es kam nichts zurück, und dieses Projekt wurde nicht geändert.
@@ -5268,13 +5280,13 @@ exchange-refused-expired-host = { $minutes ->
     [one] In der { $minutes } Minute, in der der Code galt, kam kein Gerät. Zeigen Sie einen neuen Code an, um es erneut zu versuchen.
    *[other] In den { $minutes } Minuten, in denen der Code galt, kam kein Gerät. Zeigen Sie einen neuen Code an, um es erneut zu versuchen.
 }
-exchange-refused-expired-guest = Die Zeit der Sitzung auf dem anderen Gerät ist abgelaufen. Dort ist ein neuer Code nötig.
+exchange-refused-expired-guest = Die Zeit der Sitzung auf dem anderen Gerät ist abgelaufen. Auf dem anderen Gerät ist ein neuer Code nötig.
 exchange-refused-wrong-code = Was unter dieser Adresse geantwortet hat, hat den Code abgelehnt. Das beweist nicht, dass der Code falsch ist: Prüfen Sie Code und Adresse anhand des anderen Geräts und versuchen Sie es dann erneut.
 exchange-refused-unreachable = Keine Antwort von { $address }. Die Adresse oder ihr Port ist vielleicht falsch eingetippt, die beiden Geräte sind vielleicht nicht im selben Netzwerk, eine Firewall blockiert vielleicht die Verbindung, oder das Netzwerk hält seine Geräte voneinander getrennt. Es liegt nicht an einem falschen Code.
 exchange-refused-timed-out = Das andere Gerät hat zu lange nicht mehr geantwortet, daher wurde der Austausch beendet.
-exchange-refused-peer-gone-serve = Die Verbindung zum anderen Gerät ist mitten im Austausch abgebrochen. Nichts von dem, was es gesendet hat, wird hier behalten.
+exchange-refused-peer-gone-serve = Die Verbindung zum anderen Gerät ist mitten im Austausch abgebrochen. Nichts von dem, was das andere Gerät gesendet hat, wird hier behalten.
 exchange-refused-peer-gone-reply = Das andere Gerät war nicht mehr da, bevor die Antwort es vollständig erreicht hat.
-exchange-refused-peer-gone-join = Die Verbindung zum anderen Gerät ist mitten im Austausch abgebrochen. Nichts von dem, was es gesendet hat, wird hier behalten, und dieses Projekt wurde nicht geändert.
+exchange-refused-peer-gone-join = Die Verbindung zum anderen Gerät ist mitten im Austausch abgebrochen. Nichts von dem, was das andere Gerät gesendet hat, wird hier behalten, und dieses Projekt wurde nicht geändert.
 exchange-refused-frame-too-large = Das andere Gerät hat mehr gesendet, als eine Nachricht fassen darf, daher wurde der Austausch beendet. Nichts davon wurde behalten.
 exchange-refused-transfer-damaged = Was vom anderen Gerät kam, war nicht stimmig: abgeschnitten, zu lang oder unterwegs verändert. Nichts davon wurde behalten.
 exchange-refused-unexpected-message = Das andere Gerät hat etwas gesendet, das der Austausch an dieser Stelle nicht erwartet, daher wurde der Austausch beendet.

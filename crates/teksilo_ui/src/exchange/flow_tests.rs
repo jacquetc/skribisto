@@ -33,7 +33,7 @@ use teksilo::core::ModalContent;
 use teksilo::core::widget_tree::WidgetTree;
 use teksilo::prelude::*;
 
-use super::state::{Ending, Stage, Step};
+use super::state::{DecideNote, Ending, Stage, Step};
 use super::{ExchangeViewModel, Ports};
 use crate::app::WindowRole;
 use crate::copies::CopiesViewModel;
@@ -41,6 +41,7 @@ use crate::project::ProjectSwitchViewModel;
 use crate::save::{SaveAsViewModel, SaveStateViewModel};
 use crate::sessions::WorkRegistry;
 use crate::test_support::{IsolatedOpenRegistry, RealProject, click, press, with_real_messages};
+use std::cell::RefCell;
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
@@ -184,6 +185,8 @@ struct Side {
     on_dismiss: Option<teksilo::core::overlay::OverlayDismissCallback>,
     dismissed_by_close: Rc<std::cell::Cell<u32>>,
     closes_heard: Rc<std::cell::Cell<u32>>,
+    /// The comparison's last answer, built in the tree.
+    answer_box: Option<WidgetId>,
     state: tempfile::TempDir,
     aside: tempfile::TempDir,
 }
@@ -254,6 +257,7 @@ impl Side {
             on_dismiss: None,
             dismissed_by_close,
             closes_heard,
+            answer_box: None,
             state,
             aside,
         }
@@ -378,13 +382,31 @@ impl Side {
         let ModalContent::Deferred(builder) = request.content else {
             panic!("a MessageBox presents deferred content");
         };
-        builder(&mut self.tree);
+        // An answer shown before is gone: its window took it down.
+        if let Some(old) = self.answer_box.take() {
+            self.tree.destroy_subtree_for_testing(old);
+        }
+        self.answer_box = Some(builder(&mut self.tree));
         self.layout();
         let offered = labels
             .iter()
             .map(|l| self.tree.find_by_label(l).is_some())
             .collect();
         (request.title.unwrap_or_default(), offered)
+    }
+
+    /// The comparison's answer goes, as a message box goes once answered: what
+    /// it held goes with it.
+    fn answer_taken_down(&mut self) {
+        if let Some(old) = self.answer_box.take() {
+            self.tree.destroy_subtree_for_testing(old);
+        }
+    }
+
+    /// Click `label` in the comparison's answer, which then goes.
+    fn answer_with(&mut self, label: &str) {
+        self.click(label);
+        self.answer_taken_down();
     }
 
     fn ending(&self) -> Ending {
@@ -595,6 +617,295 @@ fn identical_projects_exchange_nothing() {
         assert_eq!(host.vm.session(), None);
         assert!(linking::open_session_ids().is_empty());
     });
+}
+
+// ── nothing sent, the other device still waits (through the real backend) ────
+
+/// What a test does to the copy about to be sent, once: the backend then
+/// refuses it before it takes the other device.
+#[derive(Clone, Copy, Debug)]
+enum Spoil {
+    /// Bytes that are no project (`[link-copy-unreadable]`).
+    Unreadable,
+    /// The file grows while the backend copies it (`[link-copy-changed]`).
+    Changing,
+    /// Another device's key than the one that came (`[link-not-confirmed]`).
+    OtherKey,
+    /// A copy of another project (`[link-other-project]`, a reply only).
+    OtherProject,
+}
+
+/// A file that grows while it is read: made large first (so that reading it
+/// takes a while), then a little more every millisecond on another thread, a
+/// bounded number of times: a reader that reads to its end always gets there.
+fn keep_growing(path: &str, stop: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+    file.write_all(&vec![0u8; 32 * 1024 * 1024]).unwrap();
+    std::thread::spawn(move || {
+        for _ in 0..400 {
+            if stop.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
+            let _ = file.write_all(&[0u8; 4096]);
+            let _ = file.flush();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    })
+}
+
+/// The thread that makes a file grow, once started.
+type Grower = Rc<RefCell<Option<std::thread::JoinHandle<()>>>>;
+
+/// Arm the hook before the host's `step`: spoil the copy once, as `spoil` says.
+/// Returns what stops a file that keeps growing.
+fn spoil_once(step: Step, spoil: Spoil) -> (Arc<AtomicBool>, Grower) {
+    let stop = Arc::new(AtomicBool::new(false));
+    let grower = Rc::new(RefCell::new(None));
+    let armed = std::cell::Cell::new(true);
+    let other = RealProject::empty_novel();
+    other.save();
+    let other_path = other.path.to_string_lossy().into_owned();
+    let (stop2, grower2) = (stop.clone(), grower.clone());
+    super::BEFORE_SENDING.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move |at, path: &mut String, key: &mut String| {
+            if at != step || !armed.replace(false) {
+                return;
+            }
+            let _keep = &other;
+            match spoil {
+                Spoil::Unreadable => std::fs::write(&*path, b"not a project").unwrap(),
+                Spoil::Changing => {
+                    *grower2.borrow_mut() = Some(keep_growing(path, stop2.clone()));
+                }
+                Spoil::OtherKey => *key = "00".repeat(32),
+                Spoil::OtherProject => {
+                    std::fs::copy(&other_path, &*path).unwrap();
+                }
+            }
+        }));
+    });
+    (stop, grower)
+}
+
+fn disarm(stop: &AtomicBool, grower: &RefCell<Option<std::thread::JoinHandle<()>>>) {
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(handle) = grower.borrow_mut().take() {
+        handle.join().unwrap();
+    }
+    super::BEFORE_SENDING.with(|hook| hook.borrow_mut().take());
+}
+
+/// The host's yes sent nothing, refused by the backend with `tag` before it took
+/// the guest: the session stays, the guest still waits, the host is asked again
+/// and told why; the next yes writes the copy again and the exchange goes on.
+fn a_serve_that_sent_nothing_is_tried_again(spoil: Spoil, tag: &str, said: &str) {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        up_to_the_question(&mut host, &mut guest);
+        let (stop, grower) = spoil_once(Step::Serve, spoil);
+        host.click("Exchange");
+        until(&mut host, &mut guest, "the refusal", |h, _| {
+            matches!(
+                h.vm.stage(),
+                Stage::Asking {
+                    unsent: Some(_),
+                    ..
+                }
+            )
+        });
+        disarm(&stop, &grower);
+        let Stage::Asking {
+            unsent: Some(error),
+            ..
+        } = host.vm.stage()
+        else {
+            unreachable!()
+        };
+        assert!(
+            frontend::common::refusal_tags::opens(&error, tag),
+            "{spoil:?}: {error}"
+        );
+        assert!(host.vm.session().is_some(), "{spoil:?}: the session stays");
+        assert_eq!(linking::open_session_ids().len(), 1);
+        assert!(host.shows(said), "{spoil:?}");
+        assert!(host.shows(
+            "Nothing was sent, and Laptop still waits for your answer. Exchange writes this project's copy again and sends it; Refuse ends the session."
+        ));
+        assert!(
+            matches!(guest.vm.stage(), Stage::Joining { .. }),
+            "{spoil:?}: the guest still waits: {:?}",
+            guest.vm.stage()
+        );
+        // Again: the copy is written again, and the exchange goes through.
+        exchange(&mut host, &mut guest);
+        assert!(
+            matches!(
+                host.ending(),
+                Ending::Served {
+                    outcome: ServeLinkOutcome::Identical,
+                    ..
+                }
+            ),
+            "{spoil:?}: {:?}",
+            host.ending()
+        );
+        assert!(matches!(
+            guest.ending(),
+            Ending::Joined {
+                outcome: JoinLinkOutcome::Identical,
+                ..
+            }
+        ));
+        assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+#[test]
+fn a_serve_of_a_copy_that_does_not_read_is_tried_again() {
+    a_serve_that_sent_nothing_is_tried_again(
+        Spoil::Unreadable,
+        frontend::link_management::COPY_UNREADABLE_TAG,
+        "Nothing was sent: this project's copy for the other device could not be read back.",
+    );
+}
+
+#[test]
+fn a_serve_of_a_copy_that_changed_is_tried_again() {
+    a_serve_that_sent_nothing_is_tried_again(
+        Spoil::Changing,
+        frontend::link_management::COPY_CHANGED_TAG,
+        "Nothing was sent: this project's copy changed while it was being copied.",
+    );
+}
+
+#[test]
+fn a_serve_to_another_device_than_the_one_named_is_tried_again() {
+    a_serve_that_sent_nothing_is_tried_again(
+        Spoil::OtherKey,
+        frontend::link_management::NOT_CONFIRMED_TAG,
+        "Nothing was sent: the device in the session is not the one you said yes to.",
+    );
+}
+
+/// Both changed and brought together here: the merged project is refused by the
+/// backend with `tag` before it takes the guest back. The decision comes back with
+/// the merge kept and *Send the merged project*; the guest still waits; sending
+/// again goes through.
+fn a_reply_that_sent_nothing_is_tried_again(spoil: Spoil, tag: &str, said: &str) {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        host.add_scene("Written on the desk");
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let (stop, grower) = spoil_once(Step::Reply, spoil);
+        bring_together_here(&mut host);
+        until(&mut host, &mut guest, "the refusal", |h, _| {
+            matches!(
+                h.vm.stage(),
+                Stage::Deciding {
+                    note: Some(DecideNote::ResultNotSent { .. }),
+                    ..
+                }
+            )
+        });
+        disarm(&stop, &grower);
+        let Stage::Deciding {
+            note: Some(DecideNote::ResultNotSent { error }),
+            merged: true,
+            ..
+        } = host.vm.stage()
+        else {
+            panic!("{:?}", host.vm.stage())
+        };
+        assert!(
+            frontend::common::refusal_tags::opens(&error, tag),
+            "{spoil:?}: {error}"
+        );
+        assert!(host.vm.session().is_some());
+        assert!(host.shows(said), "{spoil:?}");
+        assert!(host.shows(
+            "The merged project was not sent, and Laptop still waits: send it again, or send nothing back."
+        ));
+        assert!(host.shows("Send the merged project"));
+        assert!(!host.shows("Compare and decide…"));
+        assert!(matches!(guest.vm.stage(), Stage::Joining { .. }));
+        host.click("Send the merged project");
+        until(&mut host, &mut guest, "the result goes back", |h, g| {
+            matches!(h.vm.stage(), Stage::Ended(_)) && matches!(g.vm.stage(), Stage::Ended(_))
+        });
+        assert!(
+            matches!(
+                host.ending(),
+                Ending::Replied {
+                    outcome: ReplyLinkOutcome::Sent,
+                    with_result: true,
+                    ..
+                }
+            ),
+            "{spoil:?}: {:?}",
+            host.ending()
+        );
+        assert!(matches!(
+            guest.ending(),
+            Ending::Joined {
+                outcome: JoinLinkOutcome::Received,
+                ..
+            }
+        ));
+        assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+/// *Compare and decide…*, *Bring them together…* and *Bring together*, from the
+/// decision, until the merge is written.
+fn bring_together_here(host: &mut Side) {
+    compare_what_came(host, &[MERGE]);
+    host.click(MERGE);
+    until_one(host, "the review", |s| s.copies.running_ops().is_empty());
+    let review = host
+        .tree
+        .drain_pending_modal_requests()
+        .pop()
+        .expect("the review")
+        .request;
+    let ModalContent::Deferred(builder) = review.content else {
+        panic!("the review presents deferred content");
+    };
+    builder(&mut host.tree);
+    host.click("Bring together");
+    until_one(host, "the merge", |s| s.copies.running_ops().is_empty());
+}
+
+#[test]
+fn a_reply_of_another_project_is_tried_again() {
+    a_reply_that_sent_nothing_is_tried_again(
+        Spoil::OtherProject,
+        frontend::link_management::OTHER_PROJECT_TAG,
+        "Nothing was sent: the merged project is not a copy of the other device's project.",
+    );
+}
+
+#[test]
+fn a_reply_of_a_merged_project_that_does_not_read_is_tried_again() {
+    a_reply_that_sent_nothing_is_tried_again(
+        Spoil::Unreadable,
+        frontend::link_management::COPY_UNREADABLE_TAG,
+        "Nothing was sent: the merged project's copy could not be read back.",
+    );
+}
+
+#[test]
+fn a_reply_of_a_merged_project_that_changed_is_tried_again() {
+    a_reply_that_sent_nothing_is_tried_again(
+        Spoil::Changing,
+        frontend::link_management::COPY_CHANGED_TAG,
+        "Nothing was sent: the merged project changed while it was being copied.",
+    );
 }
 
 #[test]
@@ -828,6 +1139,179 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
             state(&guest.project.path.to_string_lossy()),
             state(&host.project.path.to_string_lossy())
         );
+    });
+}
+
+/// *Compare and decide…* on an ending saves this project first. The save fails:
+/// the dialog stays on the ending, says the comparison did not start and why,
+/// and the copy that came is still there; comparing again, once the project can
+/// be saved, goes on.
+#[test]
+fn a_comparison_whose_save_failed_is_said_on_the_ending() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        let incoming = ending.incoming().unwrap().to_string();
+        host.add_scene_unsaved("Typed here");
+        host.project.make_unwritable();
+        host.click("Compare and decide…");
+        assert!(matches!(host.vm.stage(), Stage::Comparing { .. }));
+        assert!(host.shows("Comparing what Laptop sent"));
+        until_one(&mut host, "the save's failure", |s| {
+            !matches!(s.vm.stage(), Stage::Comparing { .. })
+        });
+        assert_eq!(host.vm.stage(), Stage::Ended(ending));
+        assert!(
+            host.shows("The comparison did not start. What Laptop sent is still on this computer.")
+        );
+        assert!(host.shows(
+            "Nothing was compared: this project could not be saved first. What stopped the save says why."
+        ));
+        assert!(host.shows("Compare and decide…"), "it can be tried again");
+        assert!(Path::new(&incoming).exists());
+        assert!(host.on_dismiss.is_some() && host.vm.stage() != Stage::Closed);
+    });
+}
+
+/// The save before the comparison lands, but the window shows another project by
+/// then: the comparison is not made, and the ending says so in those words, not
+/// that the save failed.
+#[test]
+fn a_comparison_whose_window_moved_on_says_so() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        host.add_scene_unsaved("Typed here");
+        host.click("Compare and decide…");
+        assert!(matches!(host.vm.stage(), Stage::Comparing { .. }));
+        assert!(host.copies.waits_for_a_save());
+        // The window shows another Work before the save's end is heard.
+        host.project.ids.work_id.set(Some(u64::MAX));
+        until_one(&mut host, "the save's end", |s| {
+            !matches!(s.vm.stage(), Stage::Comparing { .. })
+        });
+        assert_eq!(host.vm.stage(), Stage::Ended(ending));
+        assert!(host.shows("Nothing was compared: this window shows another project now."));
+        assert!(!host.shows(
+            "Nothing was compared: this project could not be saved first. What stopped the save says why."
+        ));
+    });
+}
+
+/// The copy's folder is gone when the comparison is asked for (nothing in the
+/// dialog lets that happen today; the exchange still says it rather than stay on
+/// a screen with no button): the ending comes back without the copy, and says so.
+#[test]
+fn a_copy_whose_folder_is_gone_is_said_on_the_ending() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        host.vm.let_go();
+        host.click("Compare and decide…");
+        assert_eq!(host.vm.stage(), Stage::Ended(ending.without_incoming()));
+        assert!(
+            host.shows("Nothing was compared: what Laptop sent is no longer on this computer.")
+        );
+        assert!(!host.shows("Compare and decide…"));
+        assert!(host.shows("Close"));
+    });
+}
+
+/// The same while a Save As runs: refused at once, said on the ending.
+#[test]
+fn a_comparison_during_a_save_as_is_said_on_the_ending() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        let away = tempfile::tempdir().unwrap();
+        let target = away.path().join("Elsewhere.skrib");
+        let save_as = host.copies.save_as_for_tests();
+        press(&mut host.tree, move |c| {
+            save_as.begin(c, target.to_string_lossy().into_owned(), false)
+        });
+        assert!(host.copies.save_as_for_tests().is_running());
+        host.click("Compare and decide…");
+        assert_eq!(host.vm.stage(), Stage::Ended(ending));
+        assert!(
+            host.shows("The comparison did not start. What Laptop sent is still on this computer.")
+        );
+        assert!(host.shows("Save this project first: a copy is compared with what is on disk."));
+        assert!(host.shows("Compare and decide…"), "it can be tried again");
+    });
+}
+
+/// A window closes (or the program quits) with a copy that came handed to the
+/// comparison: on the decision, the other device waiting; or from an ending,
+/// the comparison started and the dialog gone. Nothing of the exchange is kept
+/// alive by what it handed over: once every owner outside it is gone, the
+/// exchange is freed and its scratch folder deleted with what it holds.
+#[test]
+fn a_window_closed_with_a_copy_handed_over_frees_the_exchange_and_its_folder() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        // On the decision, after Compare and decide.
+        let (mut host, mut guest) = two_computers();
+        host.add_scene("Written on the desk");
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        compare_what_came(&mut host, &[MERGE]);
+        assert!(matches!(host.vm.stage(), Stage::Deciding { .. }));
+        let (weak, folder) = (
+            host.vm.weak_for_tests(),
+            host.vm.scratch_path().expect("the copy came into it"),
+        );
+        assert!(folder.is_dir());
+        // The program quits with the decision on screen: the windows go without
+        // their dialog being told, and the sessions are closed apart, as
+        // `end_all` does. Nothing the exchange handed over (the copy, the watch on
+        // the merge) keeps it alive.
+        drop(host);
+        drop(guest);
+        assert_eq!(weak.strong_count(), 0, "the exchange is freed");
+        assert!(!folder.exists(), "its scratch folder is deleted");
+        for session in linking::open_session_ids() {
+            let _ = linking::close(&frontend::link_management::CloseLinkDto {
+                session_id: session,
+            });
+        }
+
+        // From an ending, the comparison started and the dialog gone.
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        assert_eq!(host.vm.stage(), Stage::Closed);
+        let (weak, folder) = (
+            host.vm.weak_for_tests(),
+            host.vm.scratch_path().expect("the copy came into it"),
+        );
+        drop(host);
+        drop(guest);
+        assert_eq!(weak.strong_count(), 0, "the exchange is freed");
+        assert!(!folder.exists(), "its scratch folder is deleted");
     });
 }
 
@@ -1070,29 +1554,227 @@ fn presenting_the_dialog_again_closes_the_session_it_had() {
     });
 }
 
-/// Each dialog writes into a scratch folder of its own. A new dialog keeps the
-/// last one before it (a copy that came through it may still be with the
-/// copies) and deletes the older ones with what they hold.
+/// A scratch folder goes with its last holder. A dialog whose exchange left
+/// nothing to come back to lets its folder go when the dialog opens again.
 #[test]
-fn only_the_last_scratch_folder_is_kept() {
+fn a_scratch_folder_with_nothing_that_came_goes_with_the_next_dialog() {
     let _one = one_at_a_time();
     with_real_messages(|| {
         let (mut host, _guest) = two_computers();
         let mut folders = Vec::new();
-        for _ in 0..3 {
+        for _ in 0..2 {
             host.open_dialog();
             host.click("Show a code");
             show_code(&mut host);
             folders.push(host.vm.scratch_path().expect("the host's copy was written"));
             host.click("Stop");
         }
-        // The third dialog kept the second's folder and deleted the first's.
         assert!(!folders[0].exists(), "{folders:?}");
-        assert!(folders[1].is_dir() && folders[2].is_dir(), "{folders:?}");
+        assert!(folders[1].is_dir(), "{folders:?}");
         host.open_dialog();
         assert!(!folders[1].exists(), "{folders:?}");
-        assert!(folders[2].is_dir(), "the last one is kept");
         host.click("Close");
+    });
+}
+
+/// The writer chooses *Open the copy*, then cancels the dialog that asks where:
+/// the copy stays, and the exchange dialog, opened again, shows the ending and
+/// its copy; comparing again and keeping it this time keeps it, and lets it go.
+#[test]
+fn a_keep_cancelled_can_be_tried_again_from_the_dialog() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        let incoming = ending.incoming().unwrap().to_string();
+        let came = std::fs::read(&incoming).unwrap();
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        assert_eq!(host.vm.stage(), Stage::Closed, "the comparison started");
+        crate::copies::KEEP_DIALOG.with(|k| k.borrow_mut().push_back(None));
+        host.answer_with(OPEN_COPY);
+        assert!(Path::new(&incoming).exists(), "cancelled: the copy stays");
+        // The dialog opens on the ending again, with its copy.
+        host.open_dialog();
+        assert_eq!(host.vm.stage(), Stage::Ended(ending));
+        assert!(host.shows("Compare and decide…"));
+        let place = tempfile::tempdir().unwrap();
+        let target = place.path().join("Novel (kept).skrib");
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        crate::copies::KEEP_DIALOG.with(|k| {
+            k.borrow_mut()
+                .push_back(Some(target.to_string_lossy().into()))
+        });
+        host.answer_with(OPEN_COPY);
+        assert_eq!(std::fs::read(&target).unwrap(), came);
+        assert!(!Path::new(&incoming).exists(), "kept, then let go");
+        host.open_dialog();
+        assert_eq!(host.vm.stage(), Stage::Start);
+    });
+}
+
+/// The writer leaves the copy that came while its comparison runs (the dialog
+/// opened again, its ending left). The answer still comes, and everything it
+/// offers still works on the copy: its folder lives as long as the answer and
+/// what it starts can use it, and goes after.
+#[test]
+fn a_copy_left_while_its_comparison_runs_is_still_there_for_the_answer() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let incoming = host.ending().incoming().unwrap().to_string();
+        let came = std::fs::read(&incoming).unwrap();
+        host.click("Compare and decide…");
+        assert_eq!(host.vm.stage(), Stage::Closed, "the comparison started");
+        // Left before its answer is delivered.
+        host.open_dialog();
+        host.click("Close");
+        host.click("Leave it and close");
+        assert!(
+            Path::new(&incoming).exists(),
+            "the comparison still reads it"
+        );
+        until_one(&mut host, "the comparison", |s| {
+            s.copies.running_ops().is_empty()
+        });
+        let (_, offered) = host.answer(&[OPEN_COPY]);
+        assert_eq!(offered, [true]);
+        assert!(Path::new(&incoming).exists(), "the answer still offers it");
+        let place = tempfile::tempdir().unwrap();
+        let target = place.path().join("Novel (kept).skrib");
+        crate::copies::KEEP_DIALOG.with(|k| {
+            k.borrow_mut()
+                .push_back(Some(target.to_string_lossy().into()))
+        });
+        host.answer_with(OPEN_COPY);
+        assert_eq!(std::fs::read(&target).unwrap(), came);
+        // The box went once answered, the keep is done: nothing holds the copy.
+        assert!(
+            !Path::new(&incoming).exists(),
+            "let go once nothing uses it"
+        );
+    });
+}
+
+/// A copy being kept is not deleted under the keep: the dialog opened again,
+/// its ending left, and a new code shown meanwhile. The keep then ends whole,
+/// and the folder goes with it.
+#[test]
+fn a_keep_in_progress_outlives_a_new_dialog_and_a_new_code() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let incoming = host.ending().incoming().unwrap().to_string();
+        let came = std::fs::read(&incoming).unwrap();
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        let place = tempfile::tempdir().unwrap();
+        let target = place.path().join("Novel (kept).skrib");
+        crate::copies::KEEPS_HELD.with(|k| *k.borrow_mut() = Some(Vec::new()));
+        crate::copies::KEEP_DIALOG.with(|k| {
+            k.borrow_mut()
+                .push_back(Some(target.to_string_lossy().into()))
+        });
+        host.answer_with(OPEN_COPY);
+        // The dialog again: its ending, left; then a new code.
+        host.open_dialog();
+        host.click("Close");
+        host.click("Leave it and close");
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        assert!(matches!(host.vm.stage(), Stage::ShowingCode { .. }));
+        assert!(Path::new(&incoming).exists(), "the keep still holds it");
+        assert!(!target.exists());
+        // The keep ends.
+        let held = crate::copies::KEEPS_HELD
+            .with(|k| k.borrow_mut().take())
+            .unwrap();
+        assert_eq!(held.len(), 1);
+        for job in held {
+            let job = std::cell::Cell::new(Some(job));
+            press(&mut host.tree, move |c| {
+                if let Some(job) = job.take() {
+                    job(c)
+                }
+            });
+        }
+        assert_eq!(std::fs::read(&target).unwrap(), came);
+        assert!(
+            !Path::new(&incoming).exists(),
+            "the folder went with the keep"
+        );
+        host.click("Stop");
+    });
+}
+
+/// Two copies in a row: the first is being kept while a second exchange brings
+/// another. Each lives as long as what holds it, and each is kept whole.
+#[test]
+fn two_copies_that_came_in_a_row_are_each_kept_whole() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let first = host.ending().incoming().unwrap().to_string();
+        let first_came = std::fs::read(&first).unwrap();
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        let place = tempfile::tempdir().unwrap();
+        let first_target = place.path().join("First.skrib");
+        crate::copies::KEEPS_HELD.with(|k| *k.borrow_mut() = Some(Vec::new()));
+        crate::copies::KEEP_DIALOG.with(|k| {
+            k.borrow_mut()
+                .push_back(Some(first_target.to_string_lossy().into()))
+        });
+        host.answer_with(OPEN_COPY);
+        let held = crate::copies::KEEPS_HELD
+            .with(|k| k.borrow_mut().take())
+            .unwrap();
+        // Left, and a second exchange brings another copy.
+        host.open_dialog();
+        host.click("Close");
+        host.click("Leave it and close");
+        guest.add_scene("Written on the laptop again");
+        up_to_the_question_known(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let second = host.ending().incoming().unwrap().to_string();
+        assert_ne!(first, second);
+        let second_came = std::fs::read(&second).unwrap();
+        assert!(Path::new(&first).exists(), "the first keep still holds it");
+        // The first keep ends; the second copy is untouched by it.
+        for job in held {
+            let job = std::cell::Cell::new(Some(job));
+            press(&mut host.tree, move |c| {
+                if let Some(job) = job.take() {
+                    job(c)
+                }
+            });
+        }
+        assert_eq!(std::fs::read(&first_target).unwrap(), first_came);
+        assert!(!Path::new(&first).exists());
+        assert_eq!(std::fs::read(&second).unwrap(), second_came);
+        // The second is kept as well.
+        let second_target = place.path().join("Second.skrib");
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        crate::copies::KEEP_DIALOG.with(|k| {
+            k.borrow_mut()
+                .push_back(Some(second_target.to_string_lossy().into()))
+        });
+        host.answer_with(OPEN_COPY);
+        assert_eq!(std::fs::read(&second_target).unwrap(), second_came);
     });
 }
 
@@ -1209,6 +1891,7 @@ fn a_copy_that_came_is_kept_where_the_writer_chooses_before_it_opens() {
         exchange(&mut host, &mut guest);
         let incoming = host.ending().incoming().unwrap().to_string();
         assert!(incoming.ends_with("Novel (Laptop).skrib"), "{incoming}");
+        let came = std::fs::read(&incoming).unwrap();
         let (_, offered) = compare_what_came(&mut host, &[OPEN_COPY]);
         assert_eq!(offered, [true]);
         let mine = host.mine();
@@ -1258,19 +1941,49 @@ fn a_copy_that_came_is_kept_where_the_writer_chooses_before_it_opens() {
         // Over a file nobody agreed to replace: refused.
         keep(&mut host, &there.to_string_lossy(), "");
         assert_eq!(std::fs::read(&there).unwrap(), b"changed since");
-        // The file agreed to: replaced whole, nothing left beside it.
+        // The place changes while the copy is written beside it (after every check
+        // made before the copy): the copy is not put there, and the place is left
+        // as it is, with nothing beside it.
+        let while_keeping = |change: Box<dyn Fn(&Path)>| {
+            crate::copies::WHILE_KEEPING.with(|w| *w.borrow_mut() = Some(change));
+        };
+        let agreed = crate::copies::agreed_to_replace(&there);
+        while_keeping(Box::new(|to| {
+            std::fs::write(to, b"rewritten meanwhile").unwrap()
+        }));
+        keep(&mut host, &there.to_string_lossy(), &agreed);
+        assert_eq!(std::fs::read(&there).unwrap(), b"rewritten meanwhile");
+        // Agreed as an empty place, and a file appears there meanwhile: never
+        // replaced (the rename refuses an existing name).
+        let appears = elsewhere.path().join("Appears.skrib");
+        while_keeping(Box::new(|to| std::fs::write(to, b"appeared").unwrap()));
+        keep(&mut host, &appears.to_string_lossy(), "");
+        assert_eq!(std::fs::read(&appears).unwrap(), b"appeared");
+        // A project is opened there meanwhile, in another window.
+        let opened = elsewhere.path().join("Opened.skrib");
+        std::fs::write(&opened, b"opened meanwhile").unwrap();
+        let opened_agreed = crate::copies::agreed_to_replace(&opened);
+        while_keeping(Box::new(|to| {
+            crate::shell::open_registry::claim(&to.to_string_lossy(), "Opened")
+        }));
+        keep(&mut host, &opened.to_string_lossy(), &opened_agreed);
+        assert_eq!(std::fs::read(&opened).unwrap(), b"opened meanwhile");
+        crate::shell::open_registry::release(&opened.to_string_lossy());
+        crate::copies::WHILE_KEEPING.with(|w| w.borrow_mut().take());
+        // Every refusal left the copy that came where it was.
+        assert_eq!(std::fs::read(&incoming).unwrap(), came);
+        // The file agreed to: replaced whole, nothing left beside it. The copy
+        // that came is used: the exchange lets it go, and its folder goes.
         let agreed = crate::copies::agreed_to_replace(&there);
         keep(&mut host, &there.to_string_lossy(), &agreed);
+        assert_eq!(std::fs::read(&there).unwrap(), came);
+        host.answer_taken_down();
+        assert!(!Path::new(&incoming).exists(), "used, then let go");
+        host.open_dialog();
         assert_eq!(
-            std::fs::read(&there).unwrap(),
-            std::fs::read(&incoming).unwrap()
-        );
-        // A new place: the same bytes.
-        let target = elsewhere.path().join("Novel (kept).skrib");
-        keep(&mut host, &target.to_string_lossy(), "");
-        assert_eq!(
-            std::fs::read(&target).unwrap(),
-            std::fs::read(&incoming).unwrap()
+            host.vm.stage(),
+            Stage::Start,
+            "nothing left to come back to"
         );
         let strays: Vec<_> = std::fs::read_dir(elsewhere.path())
             .unwrap()

@@ -5584,6 +5584,8 @@ dialog-keep-received-title = Keep the copy as a separate project
 copies-keep-received-failed = The copy could not be kept at { $path }: { $error }
 copies-keep-received-open = Nothing was written: { $path } is a project open in Skribisto. Choose another name or another folder.
 copies-keep-received-changed = Nothing was written: the file at { $path } changed after you chose it. Keep the copy again.
+copies-compare-not-saved = Nothing was compared: this project could not be saved first. What stopped the save says why.
+copies-compare-project-changed = Nothing was compared: this window shows another project now.
 copies-request-refused = Nothing was done: Skribisto could not act on this request as it was made. Try again; if it happens again, please report it.
 # Asked when a file being opened holds a project the writer already has.
 copies-offer-title = You already have this project
@@ -5654,7 +5656,7 @@ exchange-phase-comparing = Comparing the two versions…
 exchange-cancelling = Cancelling… The exchange stops at its next step. What happened is said here when it has stopped.
 exchange-cancel-is-a-request = Cancel asks the exchange to stop. Whatever has already reached the other device stays there.
 exchange-hosting-limit = The exchange stays open up to { $minutes } minutes after your yes.
-exchange-joining-limit = This computer waits up to { $minutes } minutes for each answer from the other device.
+exchange-joining-limits = The other device has up to { $first } minutes to say yes, then the exchange stays open up to { $minutes } minutes after that yes.
 exchange-decide-title = { $peer } waits for your decision
 exchange-decide-both = This project and the version { $peer } sent were both changed since they were the same.
 exchange-decide-no-common = The version { $peer } sent is a copy of this project, but neither file records a state the other went through.
@@ -5730,6 +5732,13 @@ exchange-leave-text = What { $peer } sent is on this computer only until you lea
 exchange-leave-close = Leave it and close
 exchange-leave-again = Leave it and start again
 exchange-said-nothing-sent-merged = This project holds the two versions brought together. { $peer } was told that nothing comes back: nothing was sent to it.
+exchange-asking-unsent = Nothing was sent, and { $peer } still waits for your answer. Exchange writes this project's copy again and sends it; Refuse ends the session.
+exchange-decide-result-not-sent = The merged project was not sent, and { $peer } still waits: send it again, or send nothing back.
+exchange-decide-not-compared = The comparison did not start, and { $peer } still waits.
+exchange-comparing-title = Comparing what { $peer } sent
+exchange-comparing-text = This project is saved first, then compared with what { $peer } sent. This dialog closes when the comparison starts.
+exchange-ended-not-compared = The comparison did not start. What { $peer } sent is still on this computer.
+exchange-compare-copy-gone = Nothing was compared: what { $peer } sent is no longer on this computer.
 
 ## How a step of an exchange that stopped is said. "The other device" is the device on the
 ## other side.
@@ -5755,7 +5764,7 @@ exchange-refused-too-many-attempts-guest = The other device closed its session a
 exchange-refused-too-many-connections-host = So many connections came that the session was closed. Show a new code to try again.
 exchange-refused-too-many-connections-guest = The other device closed its session after too many connections. A new code is needed there.
 exchange-refused-handshake-refused = The device at that address did not open the exchange: it is not showing this code, or its answer was changed on the way. This does not mean the code is wrong. Nothing was sent.
-exchange-refused-copy-changed-host = Nothing was sent: this project's copy changed while it was being copied. Show a new code to try again.
+exchange-refused-copy-changed-host = Nothing was sent: this project's copy changed while it was being copied.
 exchange-refused-copy-changed-guest = Nothing was sent: this project's copy changed while it was being copied. Try again.
 exchange-refused-result-changed = Nothing was sent: the merged project changed while it was being copied.
 exchange-refused-ended-without-result = The other device received this computer's version whole and said it takes it, then ended the exchange without sending an answer. Nothing came back, and this project was not changed.

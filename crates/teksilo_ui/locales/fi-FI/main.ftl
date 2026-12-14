@@ -5048,6 +5048,8 @@ dialog-keep-received-title = Säilytä kopio erillisenä projektina
 copies-keep-received-failed = Kopiota ei voitu säilyttää kohteeseen { $path }: { $error }
 copies-keep-received-open = Mitään ei kirjoitettu: { $path } on Skribistossa avoinna oleva projekti. Valitse toinen nimi tai toinen kansio.
 copies-keep-received-changed = Mitään ei kirjoitettu: kohteessa { $path } oleva tiedosto muuttui sen jälkeen, kun valitsit sen. Säilytä kopio uudelleen.
+copies-compare-not-saved = Mitään ei verrattu: tätä projektia ei voitu ensin tallentaa. Se, mikä esti tallennuksen, kertoo syyn.
+copies-compare-project-changed = Mitään ei verrattu: tässä ikkunassa näkyy nyt toinen projekti.
 copies-request-refused = Mitään ei tehty: Skribisto ei pystynyt toteuttamaan tätä pyyntöä sellaisenaan. Yritä uudelleen; jos näin käy uudestaan, ilmoita siitä.
 # Kysytään, kun avattava tiedosto sisältää projektin, joka kirjoittajalla jo on.
 copies-offer-title = Sinulla on jo tämä projekti
@@ -5119,7 +5121,7 @@ exchange-phase-comparing = Verrataan kahta versiota…
 exchange-cancelling = Perutaan… Vaihto pysähtyy seuraavassa vaiheessaan. Kun se on pysähtynyt, tässä kerrotaan, mitä tapahtui.
 exchange-cancel-is-a-request = Peruuta pyytää vaihtoa pysähtymään. Se, mikä on jo päätynyt toiselle laitteelle, jää sinne.
 exchange-hosting-limit = Vaihto pysyy avoinna enintään { $minutes } minuutin ajan siitä, kun vastasit kyllä.
-exchange-joining-limit = Tämä tietokone odottaa jokaista toisen laitteen vastausta enintään { $minutes } minuutin ajan.
+exchange-joining-limits = Toinen laite voi vastata kyllä enintään { $first } minuutin kuluessa, ja sen jälkeen vaihto pysyy avoinna enintään { $minutes } minuutin ajan siitä, kun se vastasi kyllä.
 exchange-decide-title = { $peer } odottaa päätöstäsi
 exchange-decide-both = Tätä projektia ja laitteen { $peer } lähettämää versiota on kumpaakin muutettu sen jälkeen, kun ne olivat samanlaiset.
 exchange-decide-no-common = Laitteen { $peer } lähettämä versio on tämän projektin kopio, mutta kumpaankaan tiedostoon ei ole kirjattu tilaa, jonka kautta toinen on kulkenut.
@@ -5191,21 +5193,28 @@ exchange-ended-merged = Tämä projekti sisältää nämä kaksi versiota yhdist
 exchange-ended-taken = Toinen laite oli saanut tämän tietokoneen version kokonaisena ja sanonut ottavansa sen vastaan; vastausta ei tullut takaisin.
 # Kysytään ennen kuin toisen laitteen lähettämästä kopiosta luovutaan. { $peer } on sen laitteen nimi.
 exchange-leave-title = Luovutaanko siitä, minkä { $peer } lähetti?
-exchange-leave-text = Se, minkä { $peer } lähetti, on tällä tietokoneella vain siihen asti, kun luovut siitä. Laitteella { $peer } on yhä oma versionsa; tämä tietokone ei säilytä mitään siitä, mitä se lähetti.
+exchange-leave-text = Se, minkä { $peer } lähetti, on tällä tietokoneella vain siihen asti, kun luovut siitä. Laitteella { $peer } on yhä oma versionsa; tämä tietokone ei säilytä mitään siitä, mitä { $peer } lähetti.
 exchange-leave-close = Luovu siitä ja sulje
 exchange-leave-again = Luovu siitä ja aloita alusta
 exchange-said-nothing-sent-merged = Tämä projekti sisältää nämä kaksi versiota yhdistettyinä. Laitteelle { $peer } kerrottiin, ettei mitään palaa: sille ei lähetetty mitään.
+exchange-asking-unsent = Mitään ei lähetetty, ja { $peer } odottaa yhä vastaustasi. ”Vaihda” kirjoittaa tämän projektin kopion uudelleen ja lähettää sen; ”Kieltäydy” päättää istunnon.
+exchange-decide-result-not-sent = Yhdistettyä projektia ei lähetetty, ja { $peer } odottaa yhä: lähetä se uudelleen tai älä lähetä mitään takaisin.
+exchange-decide-not-compared = Vertailu ei alkanut, ja { $peer } odottaa yhä.
+exchange-comparing-title = Verrataan sitä, mitä { $peer } lähetti
+exchange-comparing-text = Tämä projekti tallennetaan ensin ja verrataan sitten siihen, mitä { $peer } lähetti. Tämä ikkuna sulkeutuu, kun vertailu alkaa.
+exchange-ended-not-compared = Vertailu ei alkanut. Se, mitä { $peer } lähetti, on yhä tällä tietokoneella.
+exchange-compare-copy-gone = Mitään ei verrattu: se, mitä { $peer } lähetti, ei ole enää tällä tietokoneella.
 
 ## Miten pysähtyneen vaihdon vaihe kerrotaan. ”Toinen laite” on laite toisella
 ## puolella.
 exchange-cancelled-nothing = Peruttu. Mitään ei muutettu.
 exchange-cancelled-await = Toisen laitteen odottaminen lopetettiin. Koodi ei enää toimi.
 exchange-cancelled-write-offer = Peruttu ennen kuin koodi näytettiin. Mitään ei lähetetty.
-exchange-cancelled-serve = Peruttu ennen kuin tämän projektin kopio päätyi kokonaisena toiselle laitteelle. Mitään sen lähettämää ei säilytetä täällä.
+exchange-cancelled-serve = Peruttu ennen kuin tämän projektin kopio päätyi kokonaisena toiselle laitteelle. Mitään toisen laitteen lähettämää ei säilytetä täällä.
 exchange-cancelled-write-result = Yhdistetyn projektin kirjoittaminen peruttiin. Mitään ei lähetetty.
 exchange-cancelled-reply = Peruttu ennen kuin vastaus päätyi kokonaisena toiselle laitteelle. Vaihto on päättynyt.
 exchange-cancelled-write-mine = Peruttu ennen kuin mitään lähetettiin. Tätä projektia ei muutettu.
-exchange-cancelled-join = Peruttu. Toinen laite ei ottanut vastaan tämän tietokoneen versiota, mitään sen lähettämää ei säilytetä täällä, eikä tätä projektia muutettu.
+exchange-cancelled-join = Peruttu. Toinen laite ei ottanut vastaan tämän tietokoneen versiota, mitään toisen laitteen lähettämää ei säilytetä täällä, eikä tätä projektia muutettu.
 exchange-refused-cancelled-after-sent = Peruttu, mutta vasta sen jälkeen, kun toinen laite oli saanut tämän tietokoneen version kokonaisena ja sanonut ottavansa sen vastaan. Mitään ei palannut, eikä tätä projektia muutettu.
 exchange-refused-receipt-unconfirmed = Tämän projektin kopio lähetettiin kokonaisena, mutta toinen laite ei vahvistanut saaneensa sitä: se voi olla sillä tai ei. Täällä ei muutettu mitään.
 exchange-refused-result-receipt-unconfirmed = Yhdistetty projekti lähetettiin kokonaisena, mutta toinen laite ei vahvistanut saaneensa sitä: se voi olla sillä tai ei.
@@ -5219,18 +5228,18 @@ exchange-refused-too-many-attempts-host = { $attempts ->
     [one] { $attempts } yhteysyritys epäonnistui, joten istunto suljettiin: laite, jolla ei ole koodia, on ehkä yrittänyt. Näytä uusi koodi, jos haluat yrittää uudelleen.
    *[other] { $attempts } yhteysyritystä epäonnistui, joten istunto suljettiin: laite, jolla ei ole koodia, on ehkä yrittänyt. Näytä uusi koodi, jos haluat yrittää uudelleen.
 }
-exchange-refused-too-many-attempts-guest = Toinen laite sulki istuntonsa liian monen epäonnistuneen yrityksen jälkeen. Siellä tarvitaan uusi koodi.
+exchange-refused-too-many-attempts-guest = Toinen laite sulki istuntonsa liian monen epäonnistuneen yrityksen jälkeen. Toisella laitteella tarvitaan uusi koodi.
 exchange-refused-too-many-connections-host = Yhteyksiä tuli niin paljon, että istunto suljettiin. Näytä uusi koodi, jos haluat yrittää uudelleen.
-exchange-refused-too-many-connections-guest = Toinen laite sulki istuntonsa liian monen yhteyden jälkeen. Siellä tarvitaan uusi koodi.
+exchange-refused-too-many-connections-guest = Toinen laite sulki istuntonsa liian monen yhteyden jälkeen. Toisella laitteella tarvitaan uusi koodi.
 exchange-refused-handshake-refused = Tuossa osoitteessa oleva laite ei avannut vaihtoa: se ei näytä tätä koodia, tai sen vastausta muutettiin matkalla. Tämä ei tarkoita, että koodi on väärä. Mitään ei lähetetty.
-exchange-refused-copy-changed-host = Mitään ei lähetetty: tämän projektin kopio muuttui kopioinnin aikana. Näytä uusi koodi, jos haluat yrittää uudelleen.
+exchange-refused-copy-changed-host = Mitään ei lähetetty: tämän projektin kopio muuttui kopioinnin aikana.
 exchange-refused-copy-changed-guest = Mitään ei lähetetty: tämän projektin kopio muuttui kopioinnin aikana. Yritä uudelleen.
 exchange-refused-result-changed = Mitään ei lähetetty: yhdistetty projekti muuttui kopioinnin aikana.
 exchange-refused-ended-without-result = Toinen laite sai tämän tietokoneen version kokonaisena ja sanoi ottavansa sen vastaan, ja päätti sitten vaihdon lähettämättä vastausta. Mitään ei palannut, eikä tätä projektia muutettu.
 exchange-refused-local-error = Jokin epäonnistui tällä tietokoneella (tiedosto, yhteys tai sen satunnaislukujen lähde), joten vaihto pysähtyi.
 exchange-refused-other-project = Mitään ei lähetetty: yhdistetty projekti ei ole kopio toisen laitteen projektista.
 exchange-refused-expired-host = Koodi toimi { $minutes } minuutin ajan, eikä yksikään laite tullut sinä aikana. Näytä uusi koodi, jos haluat yrittää uudelleen.
-exchange-refused-expired-guest = Toisen laitteen istunnon aika loppui. Siellä tarvitaan uusi koodi.
+exchange-refused-expired-guest = Toisen laitteen istunnon aika loppui. Toisella laitteella tarvitaan uusi koodi.
 exchange-refused-wrong-code = Se, mikä vastasi tuossa osoitteessa, hylkäsi koodin. Se ei todista, että koodi on väärä: tarkista koodi ja osoite toisesta laitteesta ja yritä sitten uudelleen.
 exchange-refused-unreachable = Osoitteesta { $address } ei tullut vastausta. Osoite tai sen portti voi olla kirjoitettu väärin, laitteet eivät ehkä ole samassa verkossa, palomuuri voi estää yhteyden, tai verkko voi pitää laitteensa erillään toisistaan. Kyse ei ole väärästä koodista.
 exchange-refused-timed-out = Toinen laite lakkasi vastaamasta liian pitkäksi aikaa, joten vaihto pysähtyi.

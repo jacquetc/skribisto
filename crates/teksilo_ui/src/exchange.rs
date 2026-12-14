@@ -65,7 +65,7 @@ use frontend::link_management::{
 };
 
 use crate::app_ids::AppIds;
-use crate::copies::{CopiesViewModel, MergeNews};
+use crate::copies::{CopiesViewModel, MergeNews, ReceivedNews};
 use crate::shared::long_op::{event_id, parse_payload};
 
 pub(crate) mod devices;
@@ -234,7 +234,16 @@ pub(crate) fn end_all(app_ctx: &AppContext) {
 }
 
 /// The scratch folder of one exchange: the copies written for it and the copies
-/// that came. Shared by the window's copies feature while it brings a copy in.
+/// that came. It is deleted with its last holder:
+///
+/// - the exchange, for the exchange running, and for an ending whose copy that
+///   came is neither used nor left (shown, or handed to the comparison: the
+///   dialog opens on it again), until the writer leaves it or it is used;
+/// - the copies feature, for each copy that came it was handed, until the
+///   exchange lets go of it ([`CopiesViewModel::forget_received`]);
+/// - each operation of the copies that reads such a copy (a comparison, a
+///   replacement, a merge, keeping it as a project of its own), from its start
+///   to its end.
 type Scratch = Rc<tempfile::TempDir>;
 
 struct Inner {
@@ -258,11 +267,14 @@ struct Inner {
     screen: Signal<Stage>,
     /// The running step's phase, how far it is, and whether a cancel was asked.
     progress: Signal<(Phase, f32, bool)>,
-    /// The current exchange's scratch folder, once something was written in it.
+    /// The current exchange's scratch folder, once something was written in it:
+    /// that of the exchange running, or of the ending whose copy is not left.
     scratch: RefCell<Option<Scratch>>,
-    /// The scratch folders of earlier exchanges, kept while a copy that came
-    /// through them may still be brought in.
-    kept_scratch: RefCell<Vec<Scratch>>,
+    /// The copies that came which this exchange handed to the copies feature.
+    handed: RefCell<Vec<String>>,
+    /// The note over the ending last shown: a new one rebuilds the dialog, even
+    /// on the same stage.
+    shown_note: RefCell<Option<String>>,
     /// How many copies this exchange wrote, for their names.
     written: std::cell::Cell<u32>,
     /// The step of this window's exchange recorded in [`RUNNING`].
@@ -328,7 +340,8 @@ impl ExchangeViewModel {
                 screen,
                 progress: Signal::new((Phase::Starting, 0.0, false)),
                 scratch: RefCell::new(None),
-                kept_scratch: RefCell::new(Vec::new()),
+                handed: RefCell::new(Vec::new()),
+                shown_note: RefCell::new(None),
                 written: std::cell::Cell::new(0),
                 mine_ops: RefCell::new(Vec::new()),
                 merged_from: std::cell::Cell::new(None),
@@ -392,6 +405,17 @@ impl ExchangeViewModel {
             .map(|s| s.path().to_path_buf())
     }
 
+    /// For tests: a weak handle on this exchange, to see it freed.
+    #[cfg(all(test, not(feature = "mocks")))]
+    fn weak_for_tests(&self) -> std::rc::Weak<Inner> {
+        Rc::downgrade(&self.inner)
+    }
+
+    /// What is said over the ending shown: why the comparison did not start.
+    pub(crate) fn ended_note(&self) -> Option<String> {
+        self.inner.machine.borrow().ended_note().map(str::to_string)
+    }
+
     /// The long operation running, if any.
     pub(crate) fn running_op(&self) -> Option<String> {
         self.inner.machine.borrow().running_op().map(str::to_string)
@@ -405,24 +429,22 @@ impl ExchangeViewModel {
         self.inner.app_ctx.clone()
     }
 
-    /// A new dialog starts from the choice. A dialog still live (its session open,
-    /// a step running) is closed first, as closing it would: nothing of it is left
-    /// listening unseen. Of the scratch folders of earlier exchanges, only the
-    /// last is kept (a copy that came through it may still be in the copies'
-    /// hands); the older ones go, with what they hold.
+    /// A new dialog. It opens on an ending whose copy that came is neither used
+    /// nor left, with that copy; otherwise on the choice. A dialog still live (its
+    /// session open, a step running) is closed first, as closing it would:
+    /// nothing of it is left listening unseen, and its scratch folder goes (but
+    /// for what the copies still hold of it).
     pub(crate) fn reset(&self, ctx: &mut EventContext) {
-        if self.inner.machine.borrow().is_live() {
-            self.handle(Some(ctx), Input::Dismissed);
+        let unleft = self.inner.machine.borrow().unleft().cloned();
+        if let Some(ending) = unleft {
+            *self.inner.machine.borrow_mut() = Exchange::showing(ending);
+        } else {
+            if self.inner.machine.borrow().is_live() {
+                self.handle(Some(ctx), Input::Dismissed);
+            }
+            self.let_go();
+            *self.inner.machine.borrow_mut() = Exchange::new();
         }
-        if let Some(scratch) = self.inner.scratch.borrow_mut().take() {
-            self.inner.kept_scratch.borrow_mut().push(scratch);
-        }
-        {
-            let mut kept = self.inner.kept_scratch.borrow_mut();
-            let excess = kept.len().saturating_sub(1);
-            kept.drain(..excess);
-        }
-        *self.inner.machine.borrow_mut() = Exchange::new();
         if let Some(from) = self.inner.merged_from.take() {
             HELD_THROUGH_CLOSE.with(|h| h.borrow_mut().remove(&from));
         }
@@ -452,6 +474,7 @@ impl ExchangeViewModel {
             | Stage::Merging { .. }
             | Stage::Reloading { .. }
             | Stage::Checking
+            | Stage::Comparing { .. }
             | Stage::Closed => return,
             Stage::Entering { .. } | Stage::ConfirmLeave { .. } => Input::Back,
             Stage::Start | Stage::Ended(_) => Input::Close,
@@ -468,7 +491,13 @@ impl ExchangeViewModel {
                 .unwrap_or((Phase::Starting, 0.0, false));
             (screen_of(machine.stage()), progress)
         };
-        self.inner.screen.set_if_changed(stage);
+        let note = self.ended_note();
+        if *self.inner.shown_note.borrow() != note {
+            *self.inner.shown_note.borrow_mut() = note;
+            self.inner.screen.set(stage);
+        } else {
+            self.inner.screen.set_if_changed(stage);
+        }
         self.inner.progress.set_if_changed(progress);
     }
 
@@ -594,24 +623,36 @@ impl ExchangeViewModel {
                 .map_err(|e| format!("{e:#}")),
             )),
             Effect::WriteCopy { label } => Some(Input::Started(self.write_copy(label))),
+            #[allow(unused_mut)]
             Effect::Serve {
                 session,
-                peer_key,
-                offered,
+                mut peer_key,
+                mut offered,
             } => Some(Input::Started(match self.scratch() {
-                Ok(scratch) => links::serve_link(
-                    app,
-                    &ServeLinkDto {
-                        session_id: session,
-                        peer_key,
-                        offered_path: offered,
-                        scratch_dir: scratch.path().to_string_lossy().into_owned(),
-                    },
-                )
-                .map_err(|e| format!("{e:#}")),
+                Ok(scratch) => {
+                    #[cfg(all(test, not(feature = "mocks")))]
+                    before_sending(Step::Serve, &mut offered, &mut peer_key);
+                    links::serve_link(
+                        app,
+                        &ServeLinkDto {
+                            session_id: session,
+                            peer_key,
+                            offered_path: offered,
+                            scratch_dir: scratch.path().to_string_lossy().into_owned(),
+                        },
+                    )
+                    .map_err(|e| format!("{e:#}"))
+                }
                 Err(e) => Err(e),
             })),
-            Effect::Reply { session, result } => Some(Input::Started(
+            #[allow(unused_mut)]
+            Effect::Reply {
+                session,
+                mut result,
+            } => Some(Input::Started({
+                #[cfg(all(test, not(feature = "mocks")))]
+                before_sending(Step::Reply, &mut result, &mut String::new());
+
                 links::reply_link(
                     app,
                     &ReplyLinkDto {
@@ -619,8 +660,8 @@ impl ExchangeViewModel {
                         result_path: result,
                     },
                 )
-                .map_err(|e| format!("{e:#}")),
-            )),
+                .map_err(|e| format!("{e:#}"))
+            })),
             Effect::Join { target, mine } => {
                 let Some(state_dir) = self.inner.state_dir.clone() else {
                     return Some(Input::Started(Err(no_state_dir())));
@@ -688,21 +729,27 @@ impl ExchangeViewModel {
                 None
             }
             Effect::Compare { incoming, from: _ } => {
-                self.keep_scratch_for_copies();
                 if let Some(ctx) = ctx {
-                    self.inner.copies.compare_received(
-                        ctx,
-                        incoming,
-                        self.inner.request_save.clone(),
-                    );
+                    self.hand_over(ctx, incoming);
                 }
                 None
             }
+            Effect::Release { incoming: _ } => {
+                self.let_go();
+                None
+            }
             Effect::Review { incoming, from: _ } => {
-                let vm = self.clone();
+                // Held by the copies, which this exchange owns: a weak handle, or
+                // the two would keep each other (and the scratch folder) alive
+                // after the window has gone.
+                let weak = Rc::downgrade(&self.inner);
                 self.inner.copies.watch_merge(
                     incoming.clone(),
                     Rc::new(move |news| {
+                        let Some(inner) = weak.upgrade() else {
+                            return;
+                        };
+                        let vm = ExchangeViewModel { inner };
                         let input = match news {
                             MergeNews::Started => {
                                 // The Work shown now: the merged one is another, and
@@ -720,11 +767,7 @@ impl ExchangeViewModel {
                     }),
                 );
                 if let Some(ctx) = ctx {
-                    self.inner.copies.compare_received(
-                        ctx,
-                        incoming,
-                        self.inner.request_save.clone(),
-                    );
+                    self.hand_over(ctx, incoming);
                 }
                 None
             }
@@ -737,12 +780,46 @@ impl ExchangeViewModel {
         }
     }
 
-    /// Keep the current scratch folder after the dialog has gone: a copy in it
-    /// is being brought in.
-    fn keep_scratch_for_copies(&self) {
-        if let Some(scratch) = self.inner.scratch.borrow_mut().take() {
-            self.inner.kept_scratch.borrow_mut().push(scratch);
+    /// The exchange lets go of its scratch folder and of the copies it handed
+    /// over: what the copies' operations read stays until they end.
+    fn let_go(&self) {
+        for path in self.inner.handed.borrow_mut().drain(..) {
+            self.inner.copies.forget_received(&path);
         }
+        self.inner.scratch.borrow_mut().take();
+    }
+
+    /// Hand the copy at `incoming` to the copies' comparison, with what keeps its
+    /// folder; what the copies say of it comes back as an input.
+    ///
+    /// The copies keep what they are told to call back: it holds this exchange
+    /// weakly, so that neither keeps the other (nor the scratch folder) alive once
+    /// the window has gone.
+    fn hand_over(&self, ctx: &mut EventContext, incoming: String) {
+        let Some(scratch) = self.inner.scratch.borrow().clone() else {
+            // Its folder is gone: nothing to compare.
+            self.handle(Some(ctx), Input::CopyGone);
+            return;
+        };
+        self.inner.handed.borrow_mut().push(incoming.clone());
+        let weak = Rc::downgrade(&self.inner);
+        let path = incoming.clone();
+        self.inner.copies.compare_received(
+            ctx,
+            incoming,
+            self.inner.request_save.clone(),
+            scratch,
+            Rc::new(move |news, c| {
+                let input = match news {
+                    ReceivedNews::Started => Input::CompareStarted,
+                    ReceivedNews::Refused(why) => Input::CompareRefused(why.resolve_now()),
+                    ReceivedNews::Used => Input::ReceivedUsed { path: path.clone() },
+                };
+                if let Some(inner) = weak.upgrade() {
+                    ExchangeViewModel { inner }.handle(Some(c), input);
+                }
+            }),
+        );
     }
 
     /// Start writing a copy of the window's project into the exchange's scratch
@@ -931,6 +1008,28 @@ fn screen_of(stage: &Stage) -> Stage {
         _ => {}
     }
     stage
+}
+
+/// For tests: what is done to the copy a serve or a reply sends, and to the key
+/// of the device named, just before the step starts.
+#[cfg(all(test, not(feature = "mocks")))]
+pub(crate) type BeforeSending = Box<dyn Fn(Step, &mut String, &mut String)>;
+
+#[cfg(all(test, not(feature = "mocks")))]
+thread_local! {
+    /// For tests: what happens just before the host's serve or reply starts, to
+    /// the path of the copy it sends and to the key of the device named.
+    pub(crate) static BEFORE_SENDING: RefCell<Option<BeforeSending>> =
+        const { RefCell::new(None) };
+}
+
+#[cfg(all(test, not(feature = "mocks")))]
+fn before_sending(step: Step, path: &mut String, peer_key: &mut String) {
+    BEFORE_SENDING.with(|hook| {
+        if let Some(hook) = hook.borrow().as_ref() {
+            hook(step, path, peer_key);
+        }
+    });
 }
 
 /// The refusal when the platform offers no data directory to keep the key in.

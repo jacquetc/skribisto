@@ -5428,6 +5428,8 @@ dialog-keep-received-title = Ponechat kopii jako samostatný projekt
 copies-keep-received-failed = Kopii se nepodařilo uchovat v { $path }: { $error }
 copies-keep-received-open = Nic se nezapsalo: { $path } je projekt otevřený ve Skribisto. Zvolte jiný název nebo jinou složku.
 copies-keep-received-changed = Nic se nezapsalo: soubor { $path } se změnil poté, co jste ho zvolili. Ponechte kopii znovu.
+copies-compare-not-saved = Nic se neporovnalo: tento projekt se nejprve nepodařilo uložit. Proč, uvádí to, co uložení zastavilo.
+copies-compare-project-changed = Nic se neporovnalo: toto okno teď zobrazuje jiný projekt.
 copies-request-refused = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést. Zkuste to znovu; pokud se to bude opakovat, nahlaste to prosím.
 # Dotaz, když otevíraný soubor obsahuje projekt, který autor už má.
 copies-offer-title = Tento projekt už máte
@@ -5513,11 +5515,16 @@ exchange-hosting-limit = { $minutes ->
     [many] Výměna zůstává otevřená nejvýše { $minutes } minuty od vašeho souhlasu.
    *[other] Výměna zůstává otevřená nejvýše { $minutes } minut od vašeho souhlasu.
 }
-exchange-joining-limit = { $minutes ->
-    [one] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minutu.
-    [few] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minuty.
-    [many] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minuty.
-   *[other] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minut.
+exchange-joining-limits = { $first ->
+    [one] Druhé zařízení má na souhlas nejvýše { $first } minutu,
+    [few] Druhé zařízení má na souhlas nejvýše { $first } minuty,
+    [many] Druhé zařízení má na souhlas nejvýše { $first } minuty,
+   *[other] Druhé zařízení má na souhlas nejvýše { $first } minut,
+} { $minutes ->
+    [one] pak výměna zůstává otevřená nejvýše { $minutes } minutu od tohoto souhlasu.
+    [few] pak výměna zůstává otevřená nejvýše { $minutes } minuty od tohoto souhlasu.
+    [many] pak výměna zůstává otevřená nejvýše { $minutes } minuty od tohoto souhlasu.
+   *[other] pak výměna zůstává otevřená nejvýše { $minutes } minut od tohoto souhlasu.
 }
 exchange-decide-title = Zařízení { $peer } čeká na vaše rozhodnutí
 exchange-decide-both = Tento projekt i verze, kterou poslalo zařízení { $peer }, se od doby, kdy byly stejné, oba změnily.
@@ -5595,10 +5602,17 @@ exchange-ended-merged = Tento projekt obsahuje obě verze sloučené dohromady.
 exchange-ended-taken = Druhé zařízení obdrželo celou verzi z tohoto počítače a oznámilo, že ji přijímá; žádná odpověď se nevrátila.
 # Ptá se před opuštěním kopie, kterou poslalo jiné zařízení. { $peer } je název toho zařízení.
 exchange-leave-title = Opustit to, co poslalo zařízení { $peer }?
-exchange-leave-text = To, co poslalo zařízení { $peer }, je na tomto počítači jen do chvíle, než to opustíte. Zařízení { $peer } má stále svou vlastní verzi; tento počítač si z toho, co poslalo, nic neponechá.
+exchange-leave-text = To, co poslalo zařízení { $peer }, je na tomto počítači jen do chvíle, než to opustíte. Zařízení { $peer } má stále svou vlastní verzi; tento počítač si z toho, co poslalo zařízení { $peer }, nic neponechá.
 exchange-leave-close = Opustit a zavřít
 exchange-leave-again = Opustit a začít znovu
 exchange-said-nothing-sent-merged = Tento projekt obsahuje obě verze sloučené dohromady. Zařízení { $peer } bylo oznámeno, že se nic nevrací: nic mu nebylo odesláno.
+exchange-asking-unsent = Nic nebylo odesláno a zařízení { $peer } stále čeká na vaši odpověď. Vyměnit znovu zapíše kopii tohoto projektu a odešle ji; Odmítnout ukončí relaci.
+exchange-decide-result-not-sent = Sloučený projekt nebyl odeslán a zařízení { $peer } stále čeká: odešlete ho znovu, nebo nic neposílejte zpět.
+exchange-decide-not-compared = Porovnání nezačalo a zařízení { $peer } stále čeká.
+exchange-comparing-title = Porovnává se to, co poslalo zařízení { $peer }
+exchange-comparing-text = Tento projekt se nejprve uloží a pak se porovná s tím, co poslalo zařízení { $peer }. Toto okno se zavře, jakmile porovnání začne.
+exchange-ended-not-compared = Porovnání nezačalo. To, co poslalo zařízení { $peer }, je stále na tomto počítači.
+exchange-compare-copy-gone = Nic se neporovnalo: to, co poslalo zařízení { $peer }, už na tomto počítači není.
 
 ## Jak se popisuje krok výměny, která se zastavila. „Druhé zařízení“ je zařízení na druhé
 ## straně.
@@ -5625,11 +5639,11 @@ exchange-refused-too-many-attempts-host = { $attempts ->
     [many] { $attempts } pokusu o připojení selhalo, a proto byla relace zavřena: možná to zkoušelo zařízení, které kód nemá. Chcete-li to zkusit znovu, zobrazte nový kód.
    *[other] { $attempts } pokusů o připojení selhalo, a proto byla relace zavřena: možná to zkoušelo zařízení, které kód nemá. Chcete-li to zkusit znovu, zobrazte nový kód.
 }
-exchange-refused-too-many-attempts-guest = Druhé zařízení zavřelo svou relaci po příliš mnoha neúspěšných pokusech. Je tam potřeba nový kód.
+exchange-refused-too-many-attempts-guest = Druhé zařízení zavřelo svou relaci po příliš mnoha neúspěšných pokusech. Na druhém zařízení je potřeba nový kód.
 exchange-refused-too-many-connections-host = Přišlo tolik připojení, že byla relace zavřena. Chcete-li to zkusit znovu, zobrazte nový kód.
-exchange-refused-too-many-connections-guest = Druhé zařízení zavřelo svou relaci po příliš mnoha připojeních. Je tam potřeba nový kód.
+exchange-refused-too-many-connections-guest = Druhé zařízení zavřelo svou relaci po příliš mnoha připojeních. Na druhém zařízení je potřeba nový kód.
 exchange-refused-handshake-refused = Zařízení na této adrese výměnu neotevřelo: nezobrazuje tento kód, nebo jeho odpověď byla cestou změněna. To neznamená, že je kód chybný. Nic nebylo odesláno.
-exchange-refused-copy-changed-host = Nic nebylo odesláno: kopie tohoto projektu se změnila během kopírování. Chcete-li to zkusit znovu, zobrazte nový kód.
+exchange-refused-copy-changed-host = Nic nebylo odesláno: kopie tohoto projektu se změnila během kopírování.
 exchange-refused-copy-changed-guest = Nic nebylo odesláno: kopie tohoto projektu se změnila během kopírování. Zkuste to znovu.
 exchange-refused-result-changed = Nic nebylo odesláno: sloučený projekt se změnil během kopírování.
 exchange-refused-ended-without-result = Druhé zařízení obdrželo celou verzi z tohoto počítače a oznámilo, že ji přijímá, pak ale výměnu ukončilo, aniž by poslalo odpověď. Nic se nevrátilo a tento projekt se nezměnil.
@@ -5641,7 +5655,7 @@ exchange-refused-expired-host = { $minutes ->
     [many] Během { $minutes } minuty, po kterou kód platil, nepřišlo žádné zařízení. Chcete-li to zkusit znovu, zobrazte nový kód.
    *[other] Během { $minutes } minut, po které kód platil, nepřišlo žádné zařízení. Chcete-li to zkusit znovu, zobrazte nový kód.
 }
-exchange-refused-expired-guest = Relaci na druhém zařízení vypršel čas. Je tam potřeba nový kód.
+exchange-refused-expired-guest = Relaci na druhém zařízení vypršel čas. Nový kód je potřeba na druhém zařízení.
 exchange-refused-wrong-code = To, co na této adrese odpovědělo, kód odmítlo. To nedokazuje, že je kód chybný: porovnejte kód a adresu s druhým zařízením a pak to zkuste znovu.
 exchange-refused-unreachable = Žádná odpověď od { $address }. Možná je chybně napsaná adresa nebo její port, možná obě zařízení nejsou ve stejné síti, možná připojení blokuje brána firewall, nebo síť drží svá zařízení od sebe odděleně. Nejde o chybný kód.
 exchange-refused-timed-out = Druhé zařízení příliš dlouho neodpovídalo, a proto se výměna zastavila.

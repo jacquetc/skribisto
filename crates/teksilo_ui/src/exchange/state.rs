@@ -22,12 +22,50 @@
 //!   dialog then waits for that step's single final result and reports the real
 //!   ending, which may be a completed exchange.
 //! - **A copy that came is not dropped by a reflex.** Leaving an ending that holds
-//!   one asks first ([`Stage::ConfirmLeave`]).
+//!   one asks first ([`Stage::ConfirmLeave`]). Handing it to the comparison closes
+//!   the dialog only once the comparison has started ([`Stage::Comparing`]), and
+//!   the ending is kept ([`Exchange::unleft`]) until the copy is used or left.
+//! - **Nothing sent, the other device still waits.** A serve or a reply the
+//!   backend refuses before it takes the other device ([`still_waits`]) leaves the
+//!   session open: the writer is asked again.
 
 use frontend::link_management::{
-    JoinLinkOutcome, JoinRelation, LinkJoinedDto, LinkPeerDto, LinkRelation, LinkRepliedDto,
-    LinkServedDto, ReplyLinkOutcome, ServeLinkOutcome,
+    COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, JoinLinkOutcome, JoinRelation, LinkJoinedDto,
+    LinkPeerDto, LinkRelation, LinkRepliedDto, LinkServedDto, NOT_CONFIRMED_TAG, OTHER_PROJECT_TAG,
+    ReplyLinkOutcome, ServeLinkOutcome,
 };
+
+/// The note over an ending whose copy that came is no longer on this computer;
+/// the view says it in words ([`Exchange::ended_note`]).
+pub(crate) const COPY_GONE: &str = "[exchange-copy-gone]";
+
+/// The tags `serve_link` answers with before it takes the other device
+/// (`linking::serve`, before `take_confirmed`): what it offers does not read or
+/// changed while it was copied (`snapshot`), or the device named is not the one
+/// that came. The session is as it was, and the other device still waits.
+pub(crate) const SERVE_STILL_WAITS: [&str; 3] =
+    [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG];
+
+/// The tags `reply_link` answers with before it takes the other device back
+/// (`linking::reply`, before `take_parked`): the merged project does not read,
+/// changed while it was copied, or is a copy of another project.
+pub(crate) const REPLY_STILL_WAITS: [&str; 3] =
+    [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, OTHER_PROJECT_TAG];
+
+/// Whether `error`, the failure of `step`, left the other device waiting with
+/// nothing sent. Every other failure of a serve or a reply came after the other
+/// device was taken (or the session was already over): the exchange ends.
+/// `[link-local-error]` is not one of these: the backend raises it before and
+/// after the other device is taken alike.
+pub(crate) fn still_waits(step: Step, error: &str) -> bool {
+    let tags: &[&str] = match step {
+        Step::Serve => &SERVE_STILL_WAITS,
+        Step::Reply => &REPLY_STILL_WAITS,
+        _ => &[],
+    };
+    tags.iter()
+        .any(|tag| frontend::common::refusal_tags::opens(error, tag))
+}
 
 /// Which side of an exchange this window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -222,6 +260,11 @@ pub(crate) enum DecideNote {
     ResultNotWritten { error: String },
     /// The writer cancelled the writing of the merged project.
     ResultCancelled,
+    /// Sending the merged project sent nothing, with this error, and the other
+    /// device still waits.
+    ResultNotSent { error: String },
+    /// The comparison did not start, for this reason (as said).
+    NotCompared { why: String },
 }
 
 /// How bringing the two together ended, as the copies feature tells it.
@@ -252,8 +295,10 @@ pub(crate) enum Stage {
     Readying { run: Running },
     /// The host shows its codes and waits for a device.
     ShowingCode { shown: Shown, wait: Running },
-    /// A device came: the writer is asked whether to exchange with it.
-    Asking { peer: Peer },
+    /// A device came: the writer is asked whether to exchange with it. `unsent`:
+    /// a yes already given sent nothing, with this error, and the device still
+    /// waits.
+    Asking { peer: Peer, unsent: Option<String> },
     /// The host exchanges.
     Hosting { peer: Peer, run: Running },
     /// Both changed: the other device waits for the result of a merge, or for
@@ -297,6 +342,10 @@ pub(crate) enum Stage {
     Joining { run: Running },
     /// The exchange is over: what happened.
     Ended(Ending),
+    /// The copy that came is handed to the comparison, which saves this project
+    /// first: the dialog stays until the comparison has started, or says why it
+    /// did not.
+    Comparing { ending: Ending },
     /// The writer is leaving an ending that holds a copy that came: asked first.
     ConfirmLeave { ending: Ending, then: Leave },
     /// The dialog was closed.
@@ -389,6 +438,19 @@ impl Ending {
         }
     }
 
+    /// The same ending, with no copy that came left to act on.
+    pub(crate) fn without_incoming(&self) -> Ending {
+        let mut ending = self.clone();
+        match &mut ending {
+            Ending::Served { incoming, .. }
+            | Ending::Joined { incoming, .. }
+            | Ending::Refused { incoming, .. }
+            | Ending::Cancelled { incoming, .. } => incoming.clear(),
+            Ending::Replied { .. } | Ending::Declined { .. } => {}
+        }
+        ending
+    }
+
     /// Whether this project holds the two brought together.
     pub(crate) fn merged(&self) -> bool {
         match self {
@@ -478,6 +540,17 @@ pub(crate) enum Input {
     },
     /// The guest's address and code read (`Ok`), or the refusal they got.
     Checked(Result<(), String>),
+    /// The comparison of the copy that came started.
+    CompareStarted,
+    /// The comparison of the copy that came did not start: why, as said.
+    CompareRefused(String),
+    /// The copy that came is no longer on this computer: nothing to compare.
+    CopyGone,
+    /// The copy that came at this path was used: it replaced this project, was
+    /// brought together with it, or was kept as a project of its own.
+    ReceivedUsed {
+        path: String,
+    },
     /// `prepare_link` answered.
     Prepared(Result<(String, Shown), String>),
     /// The long operation of the running step started (`Ok` with its id), or
@@ -558,7 +631,8 @@ pub(crate) enum Effect {
     /// Call `close_link`.
     Close { session: String },
     /// Hand the copy at `incoming`, sent by the device `from`, to the existing
-    /// comparison, and close the dialog.
+    /// comparison, and answer with [`Input::CompareStarted`] or
+    /// [`Input::CompareRefused`].
     Compare { incoming: String, from: String },
     /// Hand the copy at `incoming` to the existing comparison, the dialog staying
     /// open: what the writer brings together is sent back.
@@ -567,6 +641,9 @@ pub(crate) enum Effect {
     LookAtWindow,
     /// Close the dialog.
     Dismiss,
+    /// The copy that came at `incoming` is left: whatever kept it for this
+    /// exchange lets it go.
+    Release { incoming: String },
 }
 
 /// One exchange dialog's state.
@@ -579,6 +656,11 @@ pub(crate) struct Exchange {
     offered: Option<String>,
     /// The guest's last fields, given back by *Try again* after a refusal.
     last_entry: (String, String),
+    /// The ending whose copy was handed to the comparison and is neither used nor
+    /// left: the dialog shows it again when it is opened again.
+    unleft: Option<Ending>,
+    /// What is said over an ending, when the comparison did not start.
+    ended_note: Option<String>,
 }
 
 impl Default for Exchange {
@@ -594,7 +676,37 @@ impl Exchange {
             session: None,
             offered: None,
             last_entry: (String::new(), String::new()),
+            unleft: None,
+            ended_note: None,
         }
+    }
+
+    /// A dialog that opens on `ending`, whose copy was neither used nor left.
+    pub(crate) fn showing(ending: Ending) -> Self {
+        Self {
+            stage: Stage::Ended(ending),
+            ..Self::new()
+        }
+    }
+
+    /// The ending whose copy that came is still here, neither used nor left: the
+    /// one shown, or the one handed to the comparison.
+    pub(crate) fn unleft(&self) -> Option<&Ending> {
+        match &self.stage {
+            Stage::Ended(ending)
+            | Stage::ConfirmLeave { ending, .. }
+            | Stage::Comparing { ending }
+                if ending.incoming().is_some() =>
+            {
+                Some(ending)
+            }
+            _ => self.unleft.as_ref(),
+        }
+    }
+
+    /// What is said over the ending shown, if anything.
+    pub(crate) fn ended_note(&self) -> Option<&str> {
+        self.ended_note.as_deref()
     }
 
     pub(crate) fn stage(&self) -> &Stage {
@@ -688,6 +800,20 @@ impl Exchange {
                 self.close(&mut effects);
                 self.offered = None;
                 self.last_entry = (String::new(), String::new());
+                match &self.stage {
+                    // Handed over: the comparison goes on, and the ending is kept.
+                    Stage::Comparing { ending } => self.unleft = Some(ending.clone()),
+                    // Closed by another path than its buttons (its window): what
+                    // came is left with it.
+                    Stage::Ended(ending) | Stage::ConfirmLeave { ending, .. } => {
+                        if let Some(incoming) = ending.incoming() {
+                            effects.push(Effect::Release {
+                                incoming: incoming.to_string(),
+                            });
+                        }
+                    }
+                    _ => {}
+                }
                 self.stage = Stage::Closed;
             }
             Input::ShowCode => {
@@ -729,6 +855,12 @@ impl Exchange {
             Input::Leave => {
                 if let Stage::ConfirmLeave { ending, then } = &self.stage {
                     let (role, then) = (ending.role(), *then);
+                    if let Some(incoming) = ending.incoming() {
+                        effects.push(Effect::Release {
+                            incoming: incoming.to_string(),
+                        });
+                    }
+                    self.unleft = None;
                     match then {
                         Leave::Close => {
                             self.stage = Stage::Closed;
@@ -819,29 +951,41 @@ impl Exchange {
                     && wait.is(&op)
                 {
                     // The codes are no longer shown, nor kept.
-                    self.stage = Stage::Asking { peer };
+                    self.stage = Stage::Asking { peer, unsent: None };
                 }
             }
             Input::Yes => {
-                if let Stage::Asking { peer } = &self.stage {
+                if let Stage::Asking { peer, .. } = &self.stage {
                     let peer = peer.clone();
-                    if let (Some(session), Some(offered)) =
-                        (self.session.clone(), self.offered.clone())
-                    {
-                        effects.push(Effect::Serve {
-                            session,
-                            peer_key: peer.key.clone(),
-                            offered,
-                        });
-                        self.stage = Stage::Hosting {
-                            peer,
-                            run: Running::new(Step::Serve),
-                        };
+                    match (self.session.clone(), self.offered.clone()) {
+                        (Some(session), Some(offered)) => {
+                            effects.push(Effect::Serve {
+                                session,
+                                peer_key: peer.key.clone(),
+                                offered,
+                            });
+                            self.stage = Stage::Hosting {
+                                peer,
+                                run: Running::new(Step::Serve),
+                            };
+                        }
+                        // The copy offered was refused: it is written again
+                        // first, then offered.
+                        (Some(_), None) => {
+                            effects.push(Effect::WriteCopy {
+                                label: peer.label.clone(),
+                            });
+                            self.stage = Stage::Hosting {
+                                peer,
+                                run: Running::new(Step::WriteOffer),
+                            };
+                        }
+                        (None, _) => {}
                     }
                 }
             }
             Input::No => {
-                if let Stage::Asking { peer } = &self.stage {
+                if let Stage::Asking { peer, .. } = &self.stage {
                     let peer = peer.clone();
                     // Closing tells the device that waits no.
                     self.end(Ending::Declined { peer }, &mut effects);
@@ -982,14 +1126,16 @@ impl Exchange {
             Input::CompareReceived => match &self.stage {
                 Stage::Ended(ending) | Stage::ConfirmLeave { ending, .. } => {
                     if let Some(incoming) = ending.incoming() {
-                        // The dialog goes first: what the comparison answers is
-                        // shown over the window.
-                        effects.push(Effect::Dismiss);
+                        // The dialog stays until the comparison has started (it
+                        // saves this project first): a comparison that does not
+                        // start is said here, with the copy still at hand.
                         effects.push(Effect::Compare {
                             incoming: incoming.to_string(),
                             from: ending.peer().map(|p| p.label.clone()).unwrap_or_default(),
                         });
-                        self.stage = Stage::Closed;
+                        self.stage = Stage::Comparing {
+                            ending: ending.clone(),
+                        };
                     }
                 }
                 // Never against a project that already holds the merge.
@@ -1004,6 +1150,58 @@ impl Exchange {
                 }),
                 _ => {}
             },
+            Input::CompareStarted => {
+                if let Stage::Comparing { ending } = &self.stage {
+                    // What the comparison answers is shown over the window. The
+                    // ending is kept: the dialog opens on it again until its
+                    // copy is used or left.
+                    self.unleft = Some(ending.clone());
+                    effects.push(Effect::Dismiss);
+                    self.stage = Stage::Closed;
+                }
+            }
+            Input::CompareRefused(why) => match &self.stage {
+                Stage::Comparing { ending } => {
+                    self.stage = Stage::Ended(ending.clone());
+                    self.ended_note = Some(why);
+                    return effects;
+                }
+                Stage::Deciding {
+                    peer,
+                    relation,
+                    incoming,
+                    merged: false,
+                    ..
+                } => {
+                    self.stage = Stage::Deciding {
+                        peer: peer.clone(),
+                        relation: relation.clone(),
+                        incoming: incoming.clone(),
+                        merged: false,
+                        note: Some(DecideNote::NotCompared { why }),
+                    };
+                }
+                _ => {}
+            },
+            Input::CopyGone => {
+                if let Stage::Comparing { ending } = &self.stage {
+                    self.stage = Stage::Ended(ending.without_incoming());
+                    self.ended_note = Some(COPY_GONE.to_string());
+                    return effects;
+                }
+            }
+            Input::ReceivedUsed { path } => {
+                // Used: it replaced this project, was brought together with it, or
+                // was kept as a project of its own. Nothing is left to come back to.
+                if self
+                    .unleft
+                    .as_ref()
+                    .is_some_and(|e| e.incoming() == Some(path.as_str()))
+                {
+                    self.unleft = None;
+                    effects.push(Effect::Release { incoming: path });
+                }
+            }
             Input::SendMerged => {
                 if let Stage::Deciding {
                     peer,
@@ -1141,6 +1339,9 @@ impl Exchange {
                 }
             }
         }
+        if !matches!(self.stage, Stage::Ended(_)) {
+            self.ended_note = None;
+        }
         effects
     }
 
@@ -1221,6 +1422,34 @@ impl Exchange {
                 self.offered = Some(path);
                 effects.push(Effect::Prepare);
             }
+            Stage::Hosting { peer, run } if run.step == Step::WriteOffer => {
+                let peer = peer.clone();
+                let Some(session) = self.session.clone() else {
+                    return;
+                };
+                if cancel_requested {
+                    self.end(
+                        Ending::Cancelled {
+                            step: Step::Serve,
+                            incoming: String::new(),
+                            peer: Some(peer),
+                            merged: false,
+                        },
+                        effects,
+                    );
+                    return;
+                }
+                self.offered = Some(path.clone());
+                effects.push(Effect::Serve {
+                    session,
+                    peer_key: peer.key.clone(),
+                    offered: path,
+                });
+                self.stage = Stage::Hosting {
+                    peer,
+                    run: Running::new(Step::Serve),
+                };
+            }
             Stage::Replying {
                 peer,
                 relation,
@@ -1296,6 +1525,41 @@ impl Exchange {
 
     fn fail_step(&mut self, step: Step, error: String, detail: String, effects: &mut Vec<Effect>) {
         match (&self.stage, step) {
+            // Nothing was sent and the other device still waits: the writer is
+            // asked again. The copy offered is written again on the next yes.
+            (Stage::Hosting { peer, .. }, Step::WriteOffer) => {
+                self.offered = None;
+                self.stage = Stage::Asking {
+                    peer: peer.clone(),
+                    unsent: Some(error),
+                };
+            }
+            (Stage::Hosting { peer, .. }, Step::Serve) if still_waits(step, &error) => {
+                self.offered = None;
+                self.stage = Stage::Asking {
+                    peer: peer.clone(),
+                    unsent: Some(error),
+                };
+            }
+            (
+                Stage::Replying {
+                    peer,
+                    relation,
+                    incoming,
+                    merged: true,
+                    with_result: true,
+                    ..
+                },
+                Step::Reply,
+            ) if still_waits(step, &error) => {
+                self.stage = Stage::Deciding {
+                    peer: peer.clone(),
+                    relation: relation.clone(),
+                    incoming: incoming.clone(),
+                    merged: true,
+                    note: Some(DecideNote::ResultNotSent { error }),
+                };
+            }
             // The merged project could not be written for the other device: the
             // writer may try again, or send nothing, and the dialog says why.
             (
@@ -1360,6 +1624,12 @@ impl Exchange {
             };
             return;
         }
+        // Writing the copy again after a refused yes is part of the exchange.
+        let step = if step == Step::WriteOffer && matches!(self.stage, Stage::Hosting { .. }) {
+            Step::Serve
+        } else {
+            step
+        };
         let (peer, incoming, merged) = self.what_is_here();
         self.end(
             Ending::Cancelled {
@@ -1377,7 +1647,7 @@ impl Exchange {
     /// whether this project holds the merge.
     fn what_is_here(&self) -> (Option<Peer>, String, bool) {
         match &self.stage {
-            Stage::Asking { peer } | Stage::Hosting { peer, .. } => {
+            Stage::Asking { peer, .. } | Stage::Hosting { peer, .. } => {
                 (Some(peer.clone()), String::new(), false)
             }
             Stage::Replying {

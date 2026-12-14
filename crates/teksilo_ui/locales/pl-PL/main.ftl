@@ -5841,6 +5841,8 @@ dialog-keep-received-title = Zachowaj kopię jako osobny projekt
 copies-keep-received-failed = Nie udało się zachować kopii w { $path }: { $error }
 copies-keep-received-open = Nic nie zostało zapisane: { $path } to projekt otwarty w Skribisto. Wybierz inną nazwę lub inny folder.
 copies-keep-received-changed = Nic nie zostało zapisane: plik { $path } zmienił się po jego wybraniu. Zachowaj kopię ponownie.
+copies-compare-not-saved = Nic nie zostało porównane: nie udało się najpierw zapisać tego projektu. Przyczynę wskazuje to, co zatrzymało zapisywanie.
+copies-compare-project-changed = Nic nie zostało porównane: to okno pokazuje teraz inny projekt.
 copies-request-refused = Nic nie zostało zrobione: Skribisto nie mógł wykonać tej prośby w takiej postaci, w jakiej przyszła. Spróbuj ponownie; jeśli to się powtórzy, zgłoś to.
 # Pytanie zadawane, gdy otwierany plik zawiera projekt, który piszący już ma.
 copies-offer-title = Masz już ten projekt
@@ -5926,11 +5928,16 @@ exchange-hosting-limit = { $minutes ->
     [many] Wymiana pozostaje otwarta najwyżej przez { $minutes } minut od Twojej zgody.
    *[other] Wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od Twojej zgody.
 }
-exchange-joining-limit = { $minutes ->
-    [one] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minutę.
-    [few] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minuty.
-    [many] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minut.
-   *[other] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minuty.
+exchange-joining-limits = { $first ->
+    [one] Drugie urządzenie ma najwyżej { $first } minutę na wyrażenie zgody,
+    [few] Drugie urządzenie ma najwyżej { $first } minuty na wyrażenie zgody,
+    [many] Drugie urządzenie ma najwyżej { $first } minut na wyrażenie zgody,
+   *[other] Drugie urządzenie ma najwyżej { $first } minuty na wyrażenie zgody,
+} { $minutes ->
+    [one] a potem wymiana pozostaje otwarta najwyżej przez { $minutes } minutę od tej zgody.
+    [few] a potem wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od tej zgody.
+    [many] a potem wymiana pozostaje otwarta najwyżej przez { $minutes } minut od tej zgody.
+   *[other] a potem wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od tej zgody.
 }
 exchange-decide-title = Urządzenie { $peer } czeka na Twoją decyzję
 exchange-decide-both = Od czasu, gdy były takie same, zmieniono i ten projekt, i wersję wysłaną przez urządzenie { $peer }.
@@ -6008,10 +6015,17 @@ exchange-ended-merged = Ten projekt zawiera obie wersje połączone razem.
 exchange-ended-taken = Drugie urządzenie otrzymało w całości wersję z tego komputera i oznajmiło, że ją przyjmuje; nie wróciła żadna odpowiedź.
 # Pytanie zadawane, zanim kopia przysłana przez inne urządzenie zostanie porzucona. { $peer } to nazwa tego urządzenia.
 exchange-leave-title = Porzucić to, co wysłało urządzenie { $peer }?
-exchange-leave-text = To, co wysłało urządzenie { $peer }, jest na tym komputerze tylko do chwili, gdy to porzucisz. Urządzenie { $peer } nadal ma własną wersję; ten komputer nie zachowuje niczego z tego, co ono wysłało.
+exchange-leave-text = To, co wysłało urządzenie { $peer }, jest na tym komputerze tylko do chwili, gdy to porzucisz. Urządzenie { $peer } nadal ma własną wersję; ten komputer nie zachowuje niczego z tego, co wysłało urządzenie { $peer }.
 exchange-leave-close = Porzuć i zamknij
 exchange-leave-again = Porzuć i zacznij od nowa
 exchange-said-nothing-sent-merged = Ten projekt zawiera obie wersje połączone razem. Urządzenie { $peer } dostało informację, że nic nie wraca: nic nie zostało do niego wysłane.
+exchange-asking-unsent = Nic nie zostało wysłane, a urządzenie { $peer } nadal czeka na Twoją odpowiedź. Wymień się zapisuje ponownie kopię tego projektu i ją wysyła; Odmów kończy sesję.
+exchange-decide-result-not-sent = Połączony projekt nie został wysłany, a urządzenie { $peer } nadal czeka: wyślij go ponownie albo nie odsyłaj niczego.
+exchange-decide-not-compared = Porównanie się nie rozpoczęło, a urządzenie { $peer } nadal czeka.
+exchange-comparing-title = Porównywanie tego, co wysłało urządzenie { $peer }
+exchange-comparing-text = Ten projekt jest najpierw zapisywany, a potem porównywany z tym, co wysłało urządzenie { $peer }. To okno zamyka się, gdy porównanie się rozpocznie.
+exchange-ended-not-compared = Porównanie się nie rozpoczęło. To, co wysłało urządzenie { $peer }, nadal jest na tym komputerze.
+exchange-compare-copy-gone = Nic nie zostało porównane: tego, co wysłało urządzenie { $peer }, nie ma już na tym komputerze.
 
 ## Jak opisany jest krok wymiany, która się zatrzymała. „Drugie urządzenie” to urządzenie po
 ## drugiej stronie.
@@ -6038,11 +6052,11 @@ exchange-refused-too-many-attempts-host = { $attempts ->
     [many] { $attempts } prób połączenia się nie powiodło, więc sesja została zamknięta: być może próbowało się połączyć urządzenie, które nie ma kodu. Pokaż nowy kod, aby spróbować ponownie.
    *[other] { $attempts } próby połączenia się nie powiodło, więc sesja została zamknięta: być może próbowało się połączyć urządzenie, które nie ma kodu. Pokaż nowy kod, aby spróbować ponownie.
 }
-exchange-refused-too-many-attempts-guest = Drugie urządzenie zamknęło swoją sesję po zbyt wielu nieudanych próbach. Potrzebny jest tam nowy kod.
+exchange-refused-too-many-attempts-guest = Drugie urządzenie zamknęło swoją sesję po zbyt wielu nieudanych próbach. Na drugim urządzeniu potrzebny jest nowy kod.
 exchange-refused-too-many-connections-host = Nadeszło tyle połączeń, że sesja została zamknięta. Pokaż nowy kod, aby spróbować ponownie.
-exchange-refused-too-many-connections-guest = Drugie urządzenie zamknęło swoją sesję po zbyt wielu połączeniach. Potrzebny jest tam nowy kod.
+exchange-refused-too-many-connections-guest = Drugie urządzenie zamknęło swoją sesję po zbyt wielu połączeniach. Na drugim urządzeniu potrzebny jest nowy kod.
 exchange-refused-handshake-refused = Urządzenie pod tym adresem nie otworzyło wymiany: nie pokazuje tego kodu albo jego odpowiedź została zmieniona po drodze. To nie znaczy, że kod jest błędny. Nic nie zostało wysłane.
-exchange-refused-copy-changed-host = Nic nie zostało wysłane: kopia tego projektu zmieniła się w trakcie kopiowania. Pokaż nowy kod, aby spróbować ponownie.
+exchange-refused-copy-changed-host = Nic nie zostało wysłane: kopia tego projektu zmieniła się w trakcie kopiowania.
 exchange-refused-copy-changed-guest = Nic nie zostało wysłane: kopia tego projektu zmieniła się w trakcie kopiowania. Spróbuj ponownie.
 exchange-refused-result-changed = Nic nie zostało wysłane: połączony projekt zmienił się w trakcie kopiowania.
 exchange-refused-ended-without-result = Drugie urządzenie otrzymało w całości wersję z tego komputera i oznajmiło, że ją przyjmuje, a potem zakończyło wymianę, nie wysyłając odpowiedzi. Nic nie wróciło, a ten projekt się nie zmienił.
@@ -6054,7 +6068,7 @@ exchange-refused-expired-host = { $minutes ->
     [many] W ciągu { $minutes } minut, przez które działał kod, nie zgłosiło się żadne urządzenie. Pokaż nowy kod, aby spróbować ponownie.
    *[other] W ciągu { $minutes } minuty, przez które działał kod, nie zgłosiło się żadne urządzenie. Pokaż nowy kod, aby spróbować ponownie.
 }
-exchange-refused-expired-guest = Czas sesji na drugim urządzeniu minął. Potrzebny jest tam nowy kod.
+exchange-refused-expired-guest = Czas sesji na drugim urządzeniu minął. Nowy kod jest potrzebny na drugim urządzeniu.
 exchange-refused-wrong-code = To, co odpowiedziało pod tym adresem, odrzuciło kod. Nie dowodzi to, że kod jest błędny: porównaj kod i adres z drugim urządzeniem, a potem spróbuj ponownie.
 exchange-refused-unreachable = Brak odpowiedzi od { $address }. Być może adres lub jego port został źle wpisany, oba urządzenia nie są w tej samej sieci, zapora blokuje połączenie albo sieć oddziela od siebie swoje urządzenia. To nie jest błędny kod.
 exchange-refused-timed-out = Drugie urządzenie zbyt długo nie odpowiadało, więc wymiana się zatrzymała.
