@@ -24,7 +24,10 @@
 //!    since its first record: no word lost, none shown twice.
 //! B. Any history, drawn with rows of either rule, with or without baselines, several
 //!    rows on one day, rows written at one instant, ahead of now, a century ahead, at
-//!    the last instant a project file can hold: a record deletes exactly its day's rows,
+//!    the edge of the horizon (a century and an hour to five days ahead: past the horizon
+//!    of a series whose latest day is today, inside the one of a history holding a later
+//!    day, drawn with rows filed up to four days after the real today), at the last
+//!    instant a project file can hold: a record deletes exactly its day's rows,
 //!    changes no other row but by giving it baselines, and changes no other day's
 //!    figure, for any series; a pinned Book list runs the length of its Book list.
 //! C. The same record again writes nothing.
@@ -242,8 +245,13 @@ fn window(
             Some((count, r.updated_at))
         })
         .collect();
-    let last = taken_last(counts.iter().map(|(c, at)| (*c, *at, ())), now)
-        .map(|(c, _, ())| (c.date, c.words, c.baseline));
+    // The window's anchor: the days of every row of the history, whatever it holds.
+    let last = taken_last(
+        counts.iter().map(|(c, at)| (*c, *at, ())),
+        rows.iter().map(|r| r.day.date_naive()),
+        now,
+    )
+    .map(|(c, _, ())| (c.date, c.words, c.baseline));
     let history = one_per_day(counts);
     (
         history
@@ -414,6 +422,8 @@ enum When {
     Before(i64),
     After(i64),
     Far,
+    /// A century and so many hours ahead of now: at the edge of the horizon.
+    Edge(i64),
     FileEnd,
 }
 
@@ -428,6 +438,9 @@ struct Drawn {
     counts: [Option<i64>; BOOKS],
     baseline: Option<i64>,
     book_baselines: Option<[i64; BOOKS]>,
+    /// Filed on the calendar of the clock that runs the test rather than around the
+    /// fixed today: a day that can be ahead of now, which anchors the horizon.
+    ahead: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -765,12 +778,16 @@ fn case(
     let mut p = Project::new();
     let alone = drawn.is_empty();
     let start = Utc::now();
+    let real_today = start.date_naive().and_hms_opt(0, 0, 0).unwrap().and_utc();
     let work_info = p.work_info();
     for d in &drawn {
         let at = match d.when {
             When::Before(m) => start - TimeDelta::minutes(10 + m),
             When::After(m) => start + TimeDelta::minutes(60 + m),
             When::Far => start + TimeDelta::days(200 * 366),
+            When::Edge(h) => {
+                start + progress_management::figures::BEYOND_ANY_CLOCK + TimeDelta::hours(h)
+            }
             When::FileEnd => file_end(),
         };
         let on: Vec<usize> = (0..BOOKS).filter(|&b| d.counts[b].is_some()).collect();
@@ -782,7 +799,11 @@ fn case(
             &CreateProgressSnapshotDto {
                 created_at: at,
                 updated_at: at,
-                day: today() + TimeDelta::days(d.offset),
+                day: if d.ahead {
+                    real_today + TimeDelta::days(d.offset)
+                } else {
+                    today() + TimeDelta::days(d.offset)
+                },
                 total_word_count: total,
                 total_char_count: Some(total * 2),
                 book_item_ids: on.iter().map(|&b| p.books[b]).collect(),
@@ -1079,6 +1100,7 @@ fn drawn() -> impl Strategy<Value = Drawn> {
             8 => (0i64..20).prop_map(When::Before),
             4 => (0i64..20).prop_map(When::After),
             1 => Just(When::Far),
+            3 => (1i64..130).prop_map(When::Edge),
             1 => Just(When::FileEnd),
         ],
         any::<bool>(),
@@ -1089,15 +1111,17 @@ fn drawn() -> impl Strategy<Value = Drawn> {
         ],
         proptest::option::of(-400i64..400),
         proptest::option::of([-400i64..400, -400i64..400, -400i64..400]),
+        prop::bool::weighted(0.2),
     )
         .prop_map(
-            |(offset, when, by_todays_rule, counts, baseline, book_baselines)| Drawn {
+            |(offset, when, by_todays_rule, counts, baseline, book_baselines, ahead)| Drawn {
                 offset,
                 when,
                 by_todays_rule,
                 counts,
                 baseline,
                 book_baselines,
+                ahead,
             },
         )
 }
@@ -1259,6 +1283,7 @@ fn row(offset: i64, when: When, by_todays_rule: bool, count: i64, baseline: Opti
         counts: [Some(count), None, None],
         baseline: baseline.map(|b| b - count),
         book_baselines: baseline.map(|b| [b - count, 0, 0]),
+        ahead: false,
     }
 }
 
@@ -1308,6 +1333,7 @@ fn rows_tied_on_day_instant_and_total_reopen_with_their_own_books() {
         counts,
         baseline: None,
         book_baselines: None,
+        ahead: false,
     };
     case(
         vec![
@@ -1620,6 +1646,7 @@ fn a_pinned_book_list_runs_the_length_of_its_books_and_reopens_as_it_shows() {
                 counts: [Some(1100), Some(500), None],
                 baseline: None,
                 book_baselines: None,
+                ahead: false,
             },
         ],
         [1050, 400, 0],
@@ -1774,6 +1801,7 @@ fn a_day_read_from_a_row_beyond_any_clock_does_not_go_on_from_it() {
                 counts: [Some(0), None, None],
                 baseline: None,
                 book_baselines: None,
+                ahead: false,
             },
             row(0, When::Before(0), true, 948, None),
         ],

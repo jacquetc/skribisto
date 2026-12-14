@@ -108,6 +108,12 @@ impl Row {
 }
 
 fn plant(p: &Project, row: Row) {
+    let on = day(row.day);
+    plant_on(p, on, row);
+}
+
+/// [`plant`], the row filed under `on` rather than under a day of November.
+fn plant_on(p: &Project, on: DateTime<Utc>, row: Row) {
     let work_info = direct_access::work_info::work_info_controller::get_all(&p.db)
         .unwrap()
         .pop()
@@ -119,7 +125,7 @@ fn plant(p: &Project, row: Row) {
         &CreateProgressSnapshotDto {
             created_at: row.at,
             updated_at: row.at,
-            day: day(row.day),
+            day: on,
             total_word_count: row.total,
             total_char_count: Some(row.total * 5),
             book_item_ids: row.books.iter().map(|(id, _)| *id).collect(),
@@ -570,4 +576,387 @@ fn a_row_beyond_any_clock_shows_its_day_and_is_never_the_count_taken_last() {
     assert_eq!(figures(&h), vec![(1, 100), (2, 500), (3, 200)]);
     assert_eq!(h.count_taken_last, Some(1_200));
     assert_eq!(h.day_taken_last, Some(day(3)));
+}
+
+// ── One horizon for the whole history ───────────────────────────────────────────────
+
+/// Today at midnight UTC, and the day `n` days from it.
+fn today_plus(n: i64) -> DateTime<Utc> {
+    Utc::now()
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+        .and_utc()
+        + TimeDelta::days(n)
+}
+
+/// A row holding the totals and the Books given, each with its count and baseline.
+fn row_of(total: i64, baseline: Option<i64>, books: &[(u64, i64, i64)], at: DateTime<Utc>) -> Row {
+    Row {
+        day: 0,
+        at,
+        rule: RULE,
+        total,
+        baseline,
+        books: books.iter().map(|(id, c, _)| (*id, *c)).collect(),
+        book_baselines: books.iter().map(|(_, _, b)| *b).collect(),
+    }
+}
+
+fn record(p: &Project, on: DateTime<Utc>, total: i64, books: &[(u64, i64)]) {
+    record_progress_snapshot(
+        &p.db,
+        &p.hub,
+        &RecordProgressSnapshotDto {
+            work_id: p.work_id,
+            day: on,
+            total_word_count: total,
+            total_char_count: total * 5,
+            book_item_ids: books.iter().map(|(id, _)| *id).collect(),
+            book_word_counts: books.iter().map(|(_, c)| *c).collect(),
+        },
+    )
+    .expect("record");
+}
+
+/// Days from today with what each shows, and the count taken last with its day from
+/// today.
+type Around = (Vec<(i64, i64)>, Option<(i64, i64)>);
+
+/// What `s` shows from `first` to `last` days from today: (days from today, words),
+/// and its count taken last with its day from today.
+fn read_around(p: &Project, s: ProgressSeries, book: u64, first: i64, last: i64) -> Around {
+    let h = read(p, s, book, today_plus(first), today_plus(last));
+    let from_today = |d: &DateTime<Utc>| (*d - today_plus(0)).num_days();
+    (
+        h.days
+            .iter()
+            .map(from_today)
+            .zip(h.day_words.iter().copied())
+            .collect(),
+        h.count_taken_last
+            .zip(h.day_taken_last.as_ref().map(from_today)),
+    )
+}
+
+/// A Book row filed yesterday and stamped ten days past a century from now, and a row
+/// without that Book filed thirty days ahead: the history's latest day reaches past the
+/// Book's own, so the Book row is inside the history's horizon and outside one anchored
+/// on the Book's days alone. Every record of today is stamped after it, as the
+/// recorder stamps every record after the rows inside the history's horizon; the
+/// Book's figures are read by that same horizon. Before, the Book was read by its own
+/// days: no count taken last, and the 80 words typed into it today showed as none.
+#[test]
+fn a_book_is_read_by_the_horizon_of_the_whole_history() {
+    let p = new_project();
+    let now = Utc::now();
+    plant_on(
+        &p,
+        today_plus(-1),
+        row_of(
+            100,
+            Some(100),
+            &[(BOOK, 100, 100)],
+            now + progress_management::figures::BEYOND_ANY_CLOCK + TimeDelta::days(10),
+        ),
+    );
+    plant_on(
+        &p,
+        today_plus(30),
+        row_of(100, Some(100), &[], now - TimeDelta::hours(1)),
+    );
+    record(&p, today_plus(0), 150, &[(BOOK, 150)]);
+    record(&p, today_plus(0), 180, &[(BOOK, 180)]);
+
+    let (book, book_last) = read_around(&p, ProgressSeries::Book, BOOK, -1, 0);
+    assert_eq!(book, vec![(-1, 0), (0, 80)]);
+    assert_eq!(book_last, Some((180, 0)));
+    let (totals, totals_last) = read_around(&p, ProgressSeries::Total, 0, -1, 30);
+    assert_eq!(totals, vec![(-1, 0), (0, 80), (30, 0)]);
+    assert_eq!(totals_last, Some((180, 0)));
+}
+
+/// Every series of `p`'s history takes the same count as taken last by the horizon of
+/// the whole history as by the horizon of its own rows' days: in a history with no
+/// row stamped near a century ahead the two anchors read alike.
+fn both_anchors_agree(p: &Project) {
+    use progress_management::figures::{DayCount, taken_last};
+    let rows = progress_snapshot_controller::get_all(&p.db).unwrap();
+    let now = Utc::now();
+    let series = |row: &direct_access::ProgressSnapshotDto, s: Option<u64>| match s {
+        None => Some((row.total_word_count, row.baseline_word_count)),
+        Some(book) => {
+            let n = row.book_item_ids.iter().position(|b| *b == book)?;
+            Some((
+                row.book_word_counts[n],
+                row.baseline_book_word_counts.get(n).copied(),
+            ))
+        }
+    };
+    for s in [None, Some(BOOK), Some(OTHER_BOOK)] {
+        let entries: Vec<(DayCount, DateTime<Utc>, u64)> = rows
+            .iter()
+            .filter_map(|row| {
+                let (words, baseline) = series(row, s)?;
+                let date = row.day.date_naive();
+                Some((
+                    DayCount {
+                        date,
+                        words,
+                        baseline,
+                    },
+                    row.updated_at,
+                    row.id,
+                ))
+            })
+            .collect();
+        let own_days: Vec<NaiveDate> = entries.iter().map(|(d, _, _)| d.date).collect();
+        let all_days: Vec<NaiveDate> = rows.iter().map(|r| r.day.date_naive()).collect();
+        assert_eq!(
+            taken_last(entries.clone(), own_days, now).map(|(_, _, id)| id),
+            taken_last(entries, all_days, now).map(|(_, _, id)| id),
+            "{s:?}"
+        );
+    }
+}
+
+fn ago(hours: i64) -> DateTime<Utc> {
+    Utc::now() - TimeDelta::hours(hours)
+}
+
+/// A Book that appears in the history later than the totals, with a row of the totals
+/// filed two days ahead: unchanged.
+#[test]
+fn a_book_added_later_reads_as_before() {
+    let p = new_project();
+    plant_on(&p, today_plus(-5), row_of(100, Some(90), &[], ago(120)));
+    plant_on(
+        &p,
+        today_plus(-3),
+        row_of(150, Some(100), &[(BOOK, 20, 0)], ago(72)),
+    );
+    plant_on(
+        &p,
+        today_plus(-1),
+        row_of(200, Some(150), &[(BOOK, 50, 20)], ago(24)),
+    );
+    plant_on(&p, today_plus(2), row_of(210, Some(200), &[], ago(1)));
+    both_anchors_agree(&p);
+    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -10, 10);
+    assert_eq!(book, vec![(-3, 20), (-1, 30)]);
+    assert_eq!(last, Some((50, -1)));
+    let (totals, last) = read_around(&p, ProgressSeries::Total, 0, -10, 10);
+    assert_eq!(totals, vec![(-5, 10), (-3, 50), (-1, 50), (2, 10)]);
+    assert_eq!(last, Some((210, 2)));
+}
+
+/// A Book with no row for two months while the totals go on, one filed ahead:
+/// unchanged.
+#[test]
+fn a_book_without_rows_for_a_long_time_reads_as_before() {
+    let p = new_project();
+    plant_on(
+        &p,
+        today_plus(-60),
+        row_of(500, Some(400), &[(BOOK, 300, 250)], ago(1440)),
+    );
+    plant_on(
+        &p,
+        today_plus(-59),
+        row_of(520, Some(500), &[(BOOK, 320, 300)], ago(1416)),
+    );
+    plant_on(&p, today_plus(-1), row_of(900, Some(880), &[], ago(24)));
+    plant_on(&p, today_plus(3), row_of(950, Some(900), &[], ago(1)));
+    both_anchors_agree(&p);
+    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -70, 10);
+    assert_eq!(book, vec![(-60, 50), (-59, 20)]);
+    assert_eq!(last, Some((320, -59)));
+    let (totals, last) = read_around(&p, ProgressSeries::Total, 0, -70, 10);
+    assert_eq!(totals, vec![(-60, 100), (-59, 20), (-1, 20), (3, 50)]);
+    assert_eq!(last, Some((950, 3)));
+}
+
+/// Two Books whose last days differ, one removed ten days ago, the other going on
+/// to a day ahead, and the totals to a later one: unchanged.
+#[test]
+fn books_removed_or_ending_on_other_days_read_as_before() {
+    let p = new_project();
+    plant_on(
+        &p,
+        today_plus(-12),
+        row_of(
+            300,
+            Some(250),
+            &[(BOOK, 100, 80), (OTHER_BOOK, 200, 170)],
+            ago(288),
+        ),
+    );
+    plant_on(
+        &p,
+        today_plus(-10),
+        row_of(
+            360,
+            Some(300),
+            &[(BOOK, 130, 100), (OTHER_BOOK, 230, 200)],
+            ago(240),
+        ),
+    );
+    plant_on(
+        &p,
+        today_plus(1),
+        row_of(400, Some(360), &[(OTHER_BOOK, 270, 230)], ago(2)),
+    );
+    plant_on(&p, today_plus(4), row_of(420, Some(400), &[], ago(1)));
+    both_anchors_agree(&p);
+    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -20, 10);
+    assert_eq!(book, vec![(-12, 20), (-10, 30)]);
+    assert_eq!(last, Some((130, -10)));
+    let (other, last) = read_around(&p, ProgressSeries::Book, OTHER_BOOK, -20, 10);
+    assert_eq!(other, vec![(-12, 30), (-10, 30), (1, 40)]);
+    assert_eq!(last, Some((270, 1)));
+    let (_, last) = read_around(&p, ProgressSeries::Total, 0, -20, 10);
+    assert_eq!(last, Some((420, 4)));
+}
+
+/// Back after thirty days away, with a row of the totals filed ahead in between:
+/// today's record of the Book goes on from its count of thirty-one days ago, as before.
+#[test]
+fn a_record_after_thirty_days_away_reads_as_before() {
+    let p = new_project();
+    plant_on(
+        &p,
+        today_plus(-31),
+        row_of(300, Some(300), &[(BOOK, 300, 300)], ago(744)),
+    );
+    plant_on(&p, today_plus(2), row_of(300, Some(300), &[], ago(2)));
+    record(&p, today_plus(0), 380, &[(BOOK, 380)]);
+    both_anchors_agree(&p);
+    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -40, 10);
+    assert_eq!(book, vec![(-31, 0), (0, 80)]);
+    assert_eq!(last, Some((380, 0)));
+    let (totals, last) = read_around(&p, ProgressSeries::Total, 0, -40, 10);
+    assert_eq!(totals, vec![(-31, 0), (0, 80), (2, 0)]);
+    assert_eq!(last, Some((380, 0)));
+}
+
+/// A first row, with no baseline, alone: it shows nothing, and is the count taken last.
+#[test]
+fn a_first_day_row_reads_as_before() {
+    let p = new_project();
+    plant_on(
+        &p,
+        today_plus(0),
+        Row {
+            day: 0,
+            at: ago(1),
+            rule: RULE,
+            total: 100,
+            baseline: None,
+            books: vec![(BOOK, 100)],
+            book_baselines: Vec::new(),
+        },
+    );
+    both_anchors_agree(&p);
+    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -1, 1);
+    assert_eq!(book, vec![(0, 0)]);
+    assert_eq!(last, Some((100, 0)));
+}
+
+/// Reading the history writes nothing: a project holding the history of
+/// `a_book_is_read_by_the_horizon_of_the_whole_history` is opened, every series read
+/// and the opening record asked for, and its rows and the state its file holds once
+/// saved again are as they were.
+#[test]
+fn reading_the_history_rewrites_nothing() {
+    use common::long_operation::LongOperationManager;
+    use work_management::{LoadWorkDto, SaveWorkDto};
+    let p = new_project();
+    let now = Utc::now();
+    plant_on(
+        &p,
+        today_plus(-1),
+        row_of(
+            100,
+            Some(100),
+            &[(BOOK, 100, 100)],
+            now + progress_management::figures::BEYOND_ANY_CLOCK + TimeDelta::days(10),
+        ),
+    );
+    plant_on(
+        &p,
+        today_plus(30),
+        row_of(100, Some(100), &[], now - TimeDelta::hours(1)),
+    );
+    record(&p, today_plus(0), 180, &[(BOOK, 180)]);
+
+    let save = |db: &DbContext, hub: &Arc<EventHub>, work_id: u64| {
+        let mut mgr = LongOperationManager::new();
+        let id = work_management_controller::save_work(
+            db,
+            hub,
+            &mut mgr,
+            &SaveWorkDto {
+                media_root: String::new(),
+                work_id,
+                file_name: String::new(),
+                replace: String::new(),
+                without_history: false,
+            },
+        )
+        .unwrap();
+        assert!(mgr.wait_for_operation(&id, Some(std::time::Duration::from_secs(120))));
+        work_management_controller::get_save_work_result(&mgr, &id)
+            .unwrap()
+            .unwrap()
+            .output_path
+    };
+    let path = save(&p.db, &p.hub, p.work_id);
+
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    work_management_controller::load_work(
+        &db,
+        &hub,
+        &LoadWorkDto {
+            file_name: path.clone(),
+            media_root: String::new(),
+        },
+    )
+    .unwrap();
+    let opened = Project {
+        work_id: work_controller::get_all(&db).unwrap().pop().unwrap().id,
+        db,
+        hub,
+        _dir: tempfile::tempdir().unwrap(),
+    };
+    let rows_before = progress_snapshot_controller::get_all(&opened.db).unwrap();
+    save(&opened.db, &opened.hub, opened.work_id);
+    let state = |path: &str| {
+        skrib_format::lineage::state_fingerprint(&skrib_format::read_bundle(path).unwrap())
+    };
+    let state_before = state(&path);
+
+    for (s, book) in [
+        (ProgressSeries::Total, 0),
+        (ProgressSeries::Book, BOOK),
+        (ProgressSeries::Book, OTHER_BOOK),
+    ] {
+        read(&opened, s, book, today_plus(-40), today_plus(40));
+    }
+    let opening = progress_management::progress_management_controller::record_opening_snapshot(
+        &opened.db,
+        &opened.hub,
+        &progress_management::RecordOpeningSnapshotDto {
+            work_id: opened.work_id,
+            day: today_plus(0),
+        },
+    )
+    .unwrap();
+    assert!(!opening.written);
+
+    let rows_after = progress_snapshot_controller::get_all(&opened.db).unwrap();
+    assert_eq!(rows_after.len(), rows_before.len());
+    assert_eq!(rows_after, rows_before);
+    save(&opened.db, &opened.hub, opened.work_id);
+    assert_eq!(state(&path), state_before);
 }

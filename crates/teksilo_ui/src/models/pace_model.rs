@@ -82,14 +82,49 @@ pub struct PaceState {
     pub milestones: Vec<MilestoneRow>,
     /// Ascending by date, one entry per day.
     pub history: Vec<DailyCount>,
-    /// The count taken last (`progress_management::figures::taken_last`): the Book's
-    /// current count, which is not the newest day's when a row is filed under a later
-    /// day by a calendar ahead of the writer's.
+    /// The count taken last (`progress_management::figures::taken_last`, by the horizon
+    /// of the whole history): the Book's current count, which is not the newest day's
+    /// when a row is filed under a later day by a calendar ahead of the writer's.
     pub last: Option<DailyCount>,
 }
 
 /// Mon–Fri, the default counted-weekday mask for a freshly created Pace.
 pub const MON_TO_FRI: i64 = 0b0001_1111;
+
+/// One Book's history as the window reads it from `rows`, every row of the project's
+/// history: each day's count, one entry per day in order, read from the row written
+/// last (`progress_management::figures::one_per_day`; the store returns rows in no set
+/// order, and two copies brought together or a hand-edited `snapshots.ron` can hold a
+/// day twice), and the count taken last as of `now`. The count taken last is read by
+/// the horizon of the whole history (`figures::taken_last`, anchored on the days of
+/// every row, whatever it holds), as `get_progress_history` and every record read it.
+#[cfg(not(feature = "mocks"))]
+fn book_history(
+    rows: &[frontend::direct_access::ProgressSnapshotDto],
+    book_item_id: u64,
+    now: chrono::DateTime<chrono::Utc>,
+) -> (Vec<DailyCount>, Option<DailyCount>) {
+    use frontend::progress_management::figures::{one_per_day, taken_last};
+    let counts: Vec<(DailyCount, chrono::DateTime<chrono::Utc>)> = rows
+        .iter()
+        .filter_map(|s| {
+            let pos = s.book_item_ids.iter().position(|&id| id == book_item_id)?;
+            let count = DailyCount {
+                date: s.day.date_naive(),
+                words: *s.book_word_counts.get(pos)?,
+                baseline: s.baseline_book_word_counts.get(pos).copied(),
+            };
+            Some((count, s.updated_at))
+        })
+        .collect();
+    let last = taken_last(
+        counts.iter().map(|(count, at)| (*count, *at, ())),
+        rows.iter().map(|s| s.day.date_naive()),
+        now,
+    )
+    .map(|(count, _, ())| count);
+    (one_per_day(counts), last)
+}
 
 #[cfg(not(feature = "mocks"))]
 mod imp {
@@ -112,7 +147,7 @@ mod imp {
 
     use crate::app_ids::AppIds;
 
-    use super::{DailyCount, HolidayRow, MON_TO_FRI, MilestoneKind, MilestoneRow, PaceState};
+    use super::{HolidayRow, MON_TO_FRI, MilestoneKind, MilestoneRow, PaceState};
 
     /// UTC midnight for a calendar day - the on-disk convention (`record_progress_snapshot`
     /// truncates to UTC midnight, so dates round-trip through the same instant).
@@ -147,37 +182,10 @@ mod imp {
                 .unwrap_or(0);
 
             // The recorded history is every ProgressSnapshot in the store (one
-            // Work per process → all belong to this Work's WorkInfo), projected
-            // onto this Book's per-book count, each with the instant its row was
-            // last written.
-            let history: Vec<(DailyCount, DateTime<Utc>)> =
-                progress_snapshot_commands::get_all_progress_snapshot(ctx)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter_map(|s| {
-                        let pos = s
-                            .book_item_ids
-                            .iter()
-                            .position(|&id| id == self.book_item_id)?;
-                        let count = DailyCount {
-                            date: s.day.date_naive(),
-                            words: *s.book_word_counts.get(pos)?,
-                            baseline: s.baseline_book_word_counts.get(pos).copied(),
-                        };
-                        Some((count, s.updated_at))
-                    })
-                    .collect();
-            // One entry per day, in order, as the history is read everywhere
-            // (`progress_management::figures::one_per_day`): `get_all_progress_snapshot`
-            // returns rows in the store's arbitrary order, and two copies brought
-            // together or a hand-edited `snapshots.ron` can hold a day twice, read from
-            // the row written last, as a record reads it.
-            let last = frontend::progress_management::figures::taken_last(
-                history.iter().map(|(count, at)| (*count, *at, ())),
-                Utc::now(),
-            )
-            .map(|(count, _, ())| count);
-            let history = frontend::progress_management::figures::one_per_day(history);
+            // Work per process → all belong to this Work's WorkInfo).
+            let rows =
+                progress_snapshot_commands::get_all_progress_snapshot(ctx).unwrap_or_default();
+            let (history, last) = super::book_history(&rows, self.book_item_id, Utc::now());
 
             let Some(pace) = self.find_pace() else {
                 // No Pace yet: still surface the goal + history so the view can
@@ -654,3 +662,92 @@ mod imp {
 }
 
 pub use imp::PaceModel;
+
+#[cfg(all(test, not(feature = "mocks")))]
+mod tests {
+    use super::*;
+    use chrono::{DateTime, TimeDelta, Utc};
+    use frontend::direct_access::ProgressSnapshotDto;
+
+    const BOOK: u64 = 7;
+
+    fn row(
+        day: NaiveDate,
+        at: DateTime<Utc>,
+        total: i64,
+        book: Option<(i64, i64)>,
+    ) -> ProgressSnapshotDto {
+        ProgressSnapshotDto {
+            day: day.and_hms_opt(0, 0, 0).unwrap().and_utc(),
+            created_at: at,
+            updated_at: at,
+            total_word_count: total,
+            baseline_word_count: Some(total),
+            book_item_ids: book.map(|_| BOOK).into_iter().collect(),
+            book_word_counts: book.map(|(c, _)| c).into_iter().collect(),
+            baseline_book_word_counts: book.map(|(_, b)| b).into_iter().collect(),
+            counting_rule: 1,
+            ..Default::default()
+        }
+    }
+
+    /// A Book row stamped past the horizon of the Book's own days and inside the one
+    /// of every row's days (another row is filed thirty days ahead), then a row of
+    /// today stamped after it, as a record stamps it: the window takes today's row as
+    /// the Book's count taken last, as the backend does. Anchored on the Book's days
+    /// alone it took none.
+    #[test]
+    fn the_book_is_read_by_the_horizon_of_the_whole_history() {
+        let now = DateTime::parse_from_rfc3339("2026-11-10T12:00:00+00:00")
+            .unwrap()
+            .with_timezone(&Utc);
+        let today = now.date_naive();
+        let far =
+            now + frontend::progress_management::figures::BEYOND_ANY_CLOCK + TimeDelta::days(10);
+        let rows = vec![
+            row(today - TimeDelta::days(1), far, 100, Some((100, 100))),
+            row(
+                today + TimeDelta::days(30),
+                now - TimeDelta::hours(1),
+                100,
+                None,
+            ),
+            row(
+                today,
+                far + TimeDelta::milliseconds(1),
+                180,
+                Some((180, 100)),
+            ),
+        ];
+        let (history, last) = book_history(&rows, BOOK, now);
+        assert_eq!(
+            history
+                .iter()
+                .map(|d| (d.date, d.words))
+                .collect::<Vec<_>>(),
+            vec![(today - TimeDelta::days(1), 100), (today, 180)]
+        );
+        assert_eq!(last.map(|d| (d.date, d.words)), Some((today, 180)));
+
+        // An ordinary history, every row stamped by a clock: the newest row holding
+        // the Book, whatever other rows hold.
+        let ordinary = vec![
+            row(
+                today - TimeDelta::days(2),
+                now - TimeDelta::days(2),
+                50,
+                Some((50, 40)),
+            ),
+            row(
+                today - TimeDelta::days(1),
+                now - TimeDelta::days(1),
+                90,
+                Some((90, 50)),
+            ),
+            row(today, now, 120, None),
+        ];
+        let (history, last) = book_history(&ordinary, BOOK, now);
+        assert_eq!(history.len(), 2);
+        assert_eq!(last.map(|d| d.words), Some(90));
+    }
+}

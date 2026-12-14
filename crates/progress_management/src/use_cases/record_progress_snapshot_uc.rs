@@ -319,6 +319,10 @@ pub(crate) fn record_from<R: SnapshotRows + ?Sized>(
 pub fn counts_by_another_rule(
     snapshots: impl IntoIterator<Item = (DateTime<Utc>, i64, i64, Option<i64>, NaiveDate)>,
 ) -> bool {
+    // Every row holds the totals: the rows read are the whole history, and so are
+    // the days the horizon is anchored on.
+    let snapshots: Vec<_> = snapshots.into_iter().collect();
+    let days: Vec<NaiveDate> = snapshots.iter().map(|(_, _, _, _, date)| *date).collect();
     taken_last_by(
         snapshots
             .into_iter()
@@ -330,6 +334,7 @@ pub fn counts_by_another_rule(
                 };
                 (count, at, rule)
             }),
+        days,
         Utc::now(),
         |rule| *rule,
     )
@@ -376,8 +381,10 @@ fn days_of<'a>(
     )
 }
 
-/// The count taken last of `s` in `rows`, with its row. Of rows equal in the order rows
-/// are taken as written, the larger rule's, as [`counts_by_another_rule`] takes it: the
+/// The count taken last of `s` in `rows`, the whole history, with its row: a row stamped
+/// beyond the horizon of every row's days is left out (`figures::taken_last`), whatever
+/// series is read. Of rows equal in the order rows are taken as written, the larger
+/// rule's, as [`counts_by_another_rule`] takes it: the
 /// order the rows are stored in never decides which rule the count taken last is by.
 pub(crate) fn last_of(
     rows: &[ProgressSnapshot],
@@ -387,6 +394,9 @@ pub(crate) fn last_of(
     taken_last_by(
         rows.iter()
             .filter_map(|row| Some((entry(row, s)?, row.updated_at, row))),
+        // The horizon of the whole history, whatever series is read: the one every
+        // record is stamped by (`record`).
+        rows.iter().map(|row| row.day.date_naive()),
         now,
         |row| row.counting_rule,
     )

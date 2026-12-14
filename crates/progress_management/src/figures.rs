@@ -20,6 +20,13 @@
 //! it, and the window reads it as the current count. It is not the newest day's: a row
 //! can be filed under a later day than today by a calendar ahead of the writer's.
 //!
+//! Which rows a clock can have written is one question for the whole history, not one
+//! per series: the [`horizon`] is anchored on the days of every row, whatever series it
+//! holds, and every reader passes them ([`taken_last`]'s `history`). A record is stamped
+//! after every row inside that horizon, so it is the count taken last of every series
+//! it holds. Anchored on one series' days, a Book whose latest day is earlier than the
+//! history's would leave out the very row a record of it had just written.
+//!
 //! Hand-written, not generated.
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
@@ -33,7 +40,8 @@ use skribisto_model::counting::written_order;
 /// the file would no longer open.
 pub const BEYOND_ANY_CLOCK: TimeDelta = TimeDelta::days(36_525);
 
-/// The latest instant a row of a history whose days are `days` can have been written
+/// The latest instant a row of a history whose days are `days` (the days of every row of
+/// it, whatever series each holds) can have been written
 /// at by a clock that told the time, as of `now`: a century ([`BEYOND_ANY_CLOCK`])
 /// after the later of `now` and the end of the latest of those days that is itself
 /// within a century of `now`. `None` when that is past what an instant can hold:
@@ -95,27 +103,29 @@ pub fn one_per_day_of<T>(mut entries: Vec<(DayCount, DateTime<Utc>, T)>) -> Vec<
 
 /// Of `entries`, each with the instant its row was last written, the count taken last
 /// as of `now`: the one written last ([`written_key`], then the later day), leaving out
-/// a row stamped after the [`horizon`] of their days.
+/// a row stamped after the [`horizon`] of `history`, the days of every row of the
+/// history the entries are read from (not only of the rows holding their series).
 ///
 /// A row left out so is still read for its own day ([`one_per_day`]): the day shows what
 /// it holds, and a record of that day keeps what the day showed, as for any day. It is
 /// only never the count others are counted from, nor one rows are stamped after.
 pub fn taken_last<T>(
     entries: impl IntoIterator<Item = (DayCount, DateTime<Utc>, T)>,
+    history: impl IntoIterator<Item = NaiveDate>,
     now: DateTime<Utc>,
 ) -> Option<(DayCount, DateTime<Utc>, T)> {
-    taken_last_by(entries, now, |_| ())
+    taken_last_by(entries, history, now, |_| ())
 }
 
 /// [`taken_last`], a full tie (same instant, count, baseline and day) broken by `tie`,
 /// the larger last, so that the order is total.
 pub fn taken_last_by<T, K: Ord>(
     entries: impl IntoIterator<Item = (DayCount, DateTime<Utc>, T)>,
+    history: impl IntoIterator<Item = NaiveDate>,
     now: DateTime<Utc>,
     tie: impl Fn(&T) -> K,
 ) -> Option<(DayCount, DateTime<Utc>, T)> {
-    let entries: Vec<_> = entries.into_iter().collect();
-    let horizon = horizon(entries.iter().map(|(d, _, _)| d.date), now);
+    let horizon = horizon(history, now);
     entries
         .into_iter()
         .filter(|(_, at, _)| horizon.is_none_or(|h| *at <= h))
@@ -217,8 +227,9 @@ mod tests {
             (day(3, 1000, None), at(20), 'b'),
             (day(9, 50, None), DateTime::<Utc>::MAX_UTC, 'c'),
         ];
-        assert_eq!(taken_last(rows, now).map(|(_, _, t)| t), Some('b'));
-        assert_eq!(taken_last(Vec::<(DayCount, _, ())>::new(), now), None);
+        let days: Vec<NaiveDate> = rows.iter().map(|(d, _, _)| d.date).collect();
+        assert_eq!(taken_last(rows, days, now).map(|(_, _, t)| t), Some('b'));
+        assert_eq!(taken_last(Vec::<(DayCount, _, ())>::new(), [], now), None);
     }
 
     /// Written at the same instant, the larger count is read, in whatever order the
@@ -257,7 +268,7 @@ mod tests {
         for set_back in [0, 5, 60 * 11] {
             let then = now - TimeDelta::minutes(set_back);
             assert_eq!(
-                taken_last(rows.clone(), then).map(|(_, _, t)| t),
+                taken_last(rows.clone(), [today], then).map(|(_, _, t)| t),
                 Some('d'),
                 "set back {set_back} minutes"
             );
@@ -290,10 +301,17 @@ mod tests {
             (entry(100), now, 'a'),
             (entry(999), limit + TimeDelta::milliseconds(1), 'z'),
         ];
-        assert_eq!(taken_last(rows.clone(), now).map(|(_, _, t)| t), Some('a'));
         assert_eq!(
-            taken_last(vec![(entry(100), now, 'a'), (entry(999), limit, 'y')], now)
-                .map(|(_, _, t)| t),
+            taken_last(rows.clone(), [today], now).map(|(_, _, t)| t),
+            Some('a')
+        );
+        assert_eq!(
+            taken_last(
+                vec![(entry(100), now, 'a'), (entry(999), limit, 'y')],
+                [today],
+                now
+            )
+            .map(|(_, _, t)| t),
             Some('y'),
             "at the horizon itself, still a clock's"
         );
@@ -315,7 +333,40 @@ mod tests {
         let a = (day(2, 1000, Some(900)), at(1), 1_i64);
         let b = (day(2, 1000, Some(900)), at(1), 2_i64);
         for rows in [vec![a, b], vec![b, a]] {
-            assert_eq!(taken_last_by(rows, now, |r| *r).map(|(_, _, r)| r), Some(2));
+            assert_eq!(
+                taken_last_by(rows, [a.0.date], now, |r| *r).map(|(_, _, r)| r),
+                Some(2)
+            );
         }
+    }
+
+    /// The horizon is the whole history's: a row of one series stamped past the
+    /// horizon of that series' own days, and inside the one of every row's days, is
+    /// read as a clock's, so a row written after it is the count taken last.
+    #[test]
+    fn the_horizon_is_anchored_on_every_row_of_the_history() {
+        let now = DateTime::parse_from_rfc3339("2026-11-10T12:00:00+00:00")
+            .unwrap()
+            .with_timezone(&Utc);
+        let today = now.date_naive();
+        let ahead = today + TimeDelta::days(30);
+        let entry = |words| DayCount {
+            date: today,
+            words,
+            baseline: Some(0),
+        };
+        let far = now + BEYOND_ANY_CLOCK + TimeDelta::days(10);
+        let rows = vec![
+            (entry(100), far, 'a'),
+            (entry(180), far + TimeDelta::milliseconds(1), 'b'),
+        ];
+        // The series' own days alone: both rows are past its horizon.
+        assert_eq!(taken_last(rows.clone(), [today], now), None);
+        // The history holds a day thirty days ahead: both are inside, and the later
+        // one is the count taken last.
+        assert_eq!(
+            taken_last(rows, [today, ahead], now).map(|(_, _, t)| t),
+            Some('b')
+        );
     }
 }

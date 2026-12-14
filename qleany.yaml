@@ -2139,8 +2139,11 @@ features:
       # series' current count, the one the next record goes on from. Absent when no row
       # holds the series, and also when every row that holds it is stamped beyond any
       # clock (such rows still answer their days; the line is then drawn through every
-      # day, there being no count to end it on). It is not the latest day's when a row
-      # was filed under a later day (see `day_counts`).
+      # day, there being no count to end it on). Beyond any clock is a century past the
+      # latest day of the whole history (of every row, whatever series it holds) or now,
+      # whichever is later: one bound for every series, the one each record is stamped
+      # by. It is not the latest day's when a row was filed under a later day (see
+      # `day_counts`).
       - name: count_taken_last
         type: integer
         optional: true

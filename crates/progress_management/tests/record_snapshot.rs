@@ -187,6 +187,7 @@ fn a_row_filed_under_a_later_day_stays_and_today_counts_from_it() {
             };
             (count, s.updated_at, ())
         }),
+        snapshots(&db).iter().map(|s| s.day.date_naive()),
         Utc::now(),
     )
     .map(|(count, _, ())| count.words);
@@ -1424,7 +1425,14 @@ fn the_row_written_last_stays_last_through_the_millisecond_form_rows_are_kept_in
     let stamps: Vec<DateTime<Utc>> = rows.iter().map(|(_, at, ())| *at).collect();
     assert!(stamps.iter().all(|at| *at >= ahead), "{stamps:?}");
     assert_eq!(
-        taken_last(rows, Utc::now()).map(|(count, _, ())| count.words),
+        taken_last(
+            rows.clone(),
+            rows.iter()
+                .map(|(count, _, ())| count.date)
+                .collect::<Vec<_>>(),
+            Utc::now()
+        )
+        .map(|(count, _, ())| count.words),
         Some(900),
         "the row written last, as kept"
     );
