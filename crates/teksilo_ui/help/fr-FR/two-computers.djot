@@ -128,6 +128,63 @@ Si vous ouvrez plutôt une copie avec *Œuvre ▸ Ouvrir une œuvre…*, Skribis
 que vous avez déjà et vous demande d’abord s’il faut comparer les deux ou ouvrir la copie telle
 quelle. Une copie ouverte telle quelle devient un second projet à côté du premier.
 
+## Échanger avec un autre appareil du même réseau
+
+Quand l’autre appareil est près de vous et sur le même réseau local, à la maison ou au travail,
+les deux peuvent échanger le projet directement, sans fichier à emporter. Rien ne passe par
+internet.
+
+1. Sur cet ordinateur, ouvrez votre projet, choisissez *Œuvre ▸ Échanger avec un autre
+   appareil…*, puis *Afficher un code*. Un code apparaît à l’écran, avec une ou plusieurs
+   adresses et un code de vingt lettres et chiffres. Il sert à un seul échange, pendant dix
+   minutes au plus.
+2. Un autre appareil peut lire le code affiché. Sur un autre ordinateur, ouvrez votre copie du
+   projet, choisissez *Œuvre ▸ Échanger avec un autre appareil…*, puis *Saisir un code*, et tapez
+   l’une des adresses et le code. Les majuscules ne comptent pas, et les tirets peuvent être omis.
+3. Cet ordinateur nomme l’appareil qui s’est présenté, et dit si vous avez déjà échangé avec lui.
+   Rien n’est envoyé avant que vous choisissiez *Échanger*. Choisissez *Refuser* si ce n’est pas
+   l’appareil que vous attendez.
+
+Les deux comparent alors leurs versions, comme le fait *Rapporter une copie…*, à partir de la
+trace des états que garde chaque fichier :
+
+- Quand les deux ont la même version, rien n’est envoyé.
+- Quand l’un est plus récent, l’autre appareil le reçoit. Là où il arrive, rien n’est remplacé
+  tant que vous n’avez pas choisi : *Comparer et décider…* donne la réponse habituelle, et
+  *Remplacer ce projet* conserve d’abord le fichier remplacé avec vos copies de secours.
+- Quand les deux ont été modifiés, l’ordinateur qui a affiché le code reçoit la version de l’autre,
+  et l’autre appareil attend. *Comparer et décider…* montre ce que donnerait la fusion des deux
+  (voir *Fusionner deux versions modifiées* plus bas). Une fois les deux fusionnés, le projet
+  fusionné repart vers l’autre appareil, où vous pouvez alors remplacer le projet par lui. *Ne
+  rien renvoyer* garde plutôt les deux séparés. L’autre appareil attend jusqu’à une heure après
+  votre accord.
+- *Ouvrir la copie* garde ce qui est arrivé comme un projet distinct : vous choisissez d’abord où
+  va son fichier.
+
+*Annuler* demande à l’échange de s’arrêter. La fenêtre dit quand il s’est arrêté, et ce qui
+s’était déjà passé : une copie déjà arrivée sur l’autre appareil y reste.
+
+Fermer la fenêtre met fin à l’échange : plus rien n’écoute sur cet ordinateur dès que le code
+n’est plus à l’écran, ni après que vous avez quitté Skribisto.
+
+### Quand les deux appareils ne se trouvent pas
+
+- Les deux doivent être sur le même réseau. Les réseaux invités, et certains réseaux de bureau ou
+  d’hôtel, tiennent leurs appareils à l’écart les uns des autres : un échange ne peut pas y
+  fonctionner.
+- Un pare-feu peut bloquer la connexion. Windows et macOS peuvent demander, la première fois, si
+  Skribisto peut utiliser le réseau. Un pare-feu sous Linux peut la bloquer sans rien demander.
+- *Aucune réponse de* une adresse veut dire que rien n’y a répondu : le réseau ou un pare-feu, pas
+  un code faux.
+- Quand un code est refusé, vérifiez ce que vous avez tapé sur l’autre appareil. Après trois
+  tentatives échouées, le code ne fonctionne plus, et il en faut un nouveau.
+
+### Appareils avec qui vous avez échangé
+
+Chaque ordinateur se souvient des appareils avec qui il a échangé, et le dit quand l’un d’eux
+revient. *Appareils avec qui vous avez échangé…*, dans la même fenêtre, les liste. *Oublier* en
+retire un : son prochain échange est traité comme un premier.
+
 ## Fusionner deux versions modifiées
 
 Quand votre projet et une copie ont tous deux été modifiés, *Fusionner…* lit les deux fichiers et

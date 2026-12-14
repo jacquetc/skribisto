@@ -130,6 +130,65 @@ das Sie bereits haben, und fragt zuerst, ob die beiden verglichen werden sollen 
 so geöffnet werden soll, wie sie ist. Eine Kopie, die so geöffnet wird, wie sie ist, wird zu einem
 zweiten Projekt neben dem ersten.
 
+## Mit einem anderen Gerät im selben Netzwerk austauschen
+
+Ist das andere Gerät in Ihrer Nähe und im selben lokalen Netzwerk, zu Hause oder bei der Arbeit,
+können die beiden das Projekt direkt austauschen, ohne eine Datei mitzunehmen. Nichts geht über
+das Internet.
+
+1. Öffnen Sie auf diesem Computer Ihr Projekt, wählen Sie *Projekt ▸ Mit einem anderen Gerät
+   austauschen…* und dann *Code anzeigen*. Auf dem Bildschirm erscheint ein Code, mit einer oder
+   mehreren Adressen und einem Code aus zwanzig Buchstaben und Ziffern. Er gilt für einen einzigen
+   Austausch, höchstens zehn Minuten lang.
+2. Ein anderes Gerät kann den Code auf dem Bildschirm lesen. Öffnen Sie auf einem anderen Computer
+   Ihre Kopie des Projekts, wählen Sie *Projekt ▸ Mit einem anderen Gerät austauschen…*, dann
+   *Code eingeben*, und tippen Sie eine der Adressen und den Code ein. Groß- und Kleinschreibung
+   spielt keine Rolle, und die Bindestriche können weggelassen werden.
+3. Dieser Computer nennt das Gerät, das sich gemeldet hat, und sagt, ob Sie bereits mit ihm
+   ausgetauscht haben. Es wird nichts gesendet, bevor Sie *Austauschen* wählen. Wählen Sie
+   *Ablehnen*, wenn es nicht das Gerät ist, das Sie erwarten.
+
+Die beiden vergleichen dann ihre Versionen, wie es *Kopie übernehmen…* tut, anhand der
+Aufzeichnung der Stände, die jede Datei führt:
+
+- Haben beide dieselbe Version, wird nichts gesendet.
+- Ist eine neuer, erhält das andere Gerät sie. Wo sie ankommt, wird nichts ersetzt, bis Sie
+  wählen: *Vergleichen und entscheiden…* gibt die gewohnte Antwort, und *Dieses Projekt ersetzen*
+  bewahrt die ersetzte Datei zuerst bei Ihren Sicherungen auf.
+- Wurden beide geändert, erhält der Computer, der den Code angezeigt hat, die Version des anderen,
+  und das andere Gerät wartet. *Vergleichen und entscheiden…* zeigt, was das Zusammenführen der
+  beiden ergäbe (siehe *Zwei geänderte Versionen zusammenführen* unten). Sobald Sie die beiden
+  zusammengeführt haben, geht das zusammengeführte Projekt an das andere Gerät zurück, wo Sie dann
+  das Projekt durch es ersetzen können. *Nichts zurückschicken* hält die beiden stattdessen
+  getrennt. Das andere Gerät wartet nach Ihrem Ja bis zu einer Stunde.
+- *Kopie öffnen* bewahrt das Angekommene als eigenes Projekt auf: Sie wählen zuerst, wohin seine
+  Datei kommt.
+
+*Abbrechen* fordert den Austausch auf, zu enden. Das Fenster sagt, wann er beendet ist und was bis
+dahin bereits geschehen war: Eine Kopie, die das andere Gerät bereits erreicht hatte, bleibt dort.
+
+Das Schließen des Fensters beendet den Austausch: Auf diesem Computer wartet nichts mehr auf eine
+Verbindung, sobald der Code nicht mehr auf dem Bildschirm steht, und auch nicht, nachdem Sie
+Skribisto beendet haben.
+
+### Wenn die beiden Geräte einander nicht finden
+
+- Beide müssen im selben Netzwerk sein. Gastnetzwerke und manche Büro- oder Hotelnetzwerke halten
+  ihre Geräte voneinander getrennt: Dort kann ein Austausch nicht funktionieren.
+- Eine Firewall kann die Verbindung blockieren. Windows und macOS fragen beim ersten Mal
+  möglicherweise, ob Skribisto das Netzwerk verwenden darf. Eine Firewall unter Linux kann sie
+  blockieren, ohne zu fragen.
+- *Keine Antwort von* einer Adresse bedeutet, dass dort nichts geantwortet hat: das Netzwerk oder
+  eine Firewall, kein falscher Code.
+- Wird ein Code abgelehnt, prüfen Sie Ihre Eingabe anhand des anderen Geräts. Nach drei
+  fehlgeschlagenen Versuchen gilt der Code nicht mehr, und ein neuer ist nötig.
+
+### Geräte, mit denen Sie ausgetauscht haben
+
+Jeder Computer merkt sich die Geräte, mit denen er ausgetauscht hat, und sagt es, wenn eines
+wiederkommt. *Geräte, mit denen Sie ausgetauscht haben…* im selben Fenster führt sie auf.
+*Vergessen* entfernt eines: Sein nächster Austausch wird wie ein erster behandelt.
+
 ## Zwei geänderte Versionen zusammenführen
 
 Wurden Ihr Projekt und eine Kopie beide geändert, liest *Zusammenführen…* die beiden Dateien und

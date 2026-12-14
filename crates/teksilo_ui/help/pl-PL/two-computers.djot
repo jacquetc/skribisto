@@ -120,6 +120,60 @@ Jeśli zamiast tego otworzysz kopię przez *Projekt ▸ Otwórz projekt…*, Skr
 który już masz, i najpierw zapyta, czy porównać jedno z drugim, czy otworzyć kopię w obecnej
 postaci. Kopia otwarta w obecnej postaci staje się drugim projektem obok pierwszego.
 
+## Wymiana z innym urządzeniem w tej samej sieci
+
+Gdy drugie urządzenie jest blisko Ciebie i w tej samej sieci lokalnej, w domu lub w pracy, oba
+mogą wymienić się projektem bezpośrednio, bez przenoszenia pliku. Nic nie przechodzi przez
+internet.
+
+1. Na tym komputerze otwórz swój projekt, wybierz *Projekt ▸ Wymiana z innym urządzeniem…*, a
+   potem *Pokaż kod*. Na ekranie pojawia się kod, a z nim jeden lub kilka adresów i kod złożony
+   z dwudziestu liter i cyfr. Służy do jednej wymiany, najwyżej przez dziesięć minut.
+2. Inne urządzenie może odczytać kod z ekranu. Na innym komputerze otwórz swoją kopię projektu,
+   wybierz *Projekt ▸ Wymiana z innym urządzeniem…*, a potem *Wpisz kod*, i wpisz jeden z adresów
+   oraz kod. Wielkość liter nie ma znaczenia, a myślniki można pominąć.
+3. Ten komputer podaje nazwę urządzenia, które się zgłosiło, i mówi, czy była już z nim wymiana.
+   Nic nie zostanie wysłane, zanim wybierzesz *Wymień się*. Wybierz *Odmów*, jeśli to nie jest
+   urządzenie, którego się spodziewasz.
+
+Oba porównują wtedy swoje wersje, tak jak robi to *Wczytaj kopię…*, na podstawie zapisu stanów,
+który przechowuje każdy plik:
+
+- Gdy oba mają tę samą wersję, nic nie jest wysyłane.
+- Gdy jedna z wersji jest nowsza, otrzymuje ją drugie urządzenie. Tam, gdzie dotrze, nic nie
+  zostanie zastąpione, dopóki nie wybierzesz: *Porównaj i zdecyduj…* daje zwykłą odpowiedź, a
+  *Zastąp ten projekt* najpierw zachowuje zastępowany plik wśród Twoich kopii zapasowych.
+- Gdy zmieniono obie, komputer, który pokazał kod, otrzymuje wersję drugiego urządzenia, a drugie
+  urządzenie czeka. *Porównaj i zdecyduj…* pokazuje, co dałoby połączenie obu (zobacz *Łączenie
+  dwóch zmienionych wersji* niżej). Gdy je połączysz, połączony projekt wraca do drugiego
+  urządzenia, gdzie możesz potem zastąpić nim projekt. *Nie odsyłaj niczego* zachowuje je
+  natomiast osobno. Drugie urządzenie czeka najwyżej godzinę od Twojej zgody.
+- *Otwórz kopię* zachowuje to, co przyszło, jako osobny projekt: najpierw wybierasz, gdzie trafi
+  jego plik.
+
+*Anuluj* prosi wymianę o zatrzymanie. Okno mówi, kiedy się zatrzymała i co do tego czasu już się
+stało: kopia, która dotarła już do drugiego urządzenia, tam zostaje.
+
+Zamknięcie okna kończy wymianę: nic nie nasłuchuje na tym komputerze, gdy kodu nie ma już na
+ekranie, ani po zamknięciu Skribisto.
+
+### Gdy dwa urządzenia się nie odnajdują
+
+- Oba muszą być w tej samej sieci. Sieci dla gości oraz niektóre sieci biurowe lub hotelowe
+  oddzielają od siebie swoje urządzenia: wymiana nie może tam działać.
+- Połączenie może blokować zapora. Windows i macOS mogą za pierwszym razem zapytać, czy Skribisto
+  może korzystać z sieci. Zapora w Linuksie może je zablokować bez pytania.
+- *Brak odpowiedzi od* adresu oznacza, że nic tam nie odpowiedziało: to sprawa sieci lub zapory,
+  a nie błędnego kodu.
+- Gdy kod zostaje odrzucony, porównaj to, co wpisałeś, z drugim urządzeniem. Po trzech nieudanych
+  próbach kod przestaje działać i potrzebny jest nowy.
+
+### Urządzenia, z którymi odbyła się wymiana
+
+Każdy komputer pamięta urządzenia, z którymi odbył wymianę, i mówi o tym, gdy któreś z nich
+pojawi się ponownie. *Urządzenia, z którymi odbyła się wymiana…*, w tym samym oknie, wyświetla
+ich listę. *Zapomnij* usuwa jedno z nich: jego następna wymiana jest traktowana jak pierwsza.
+
 ## Łączenie dwóch zmienionych wersji
 
 Gdy zmieniono i Twój projekt, i kopię, *Połącz je…* odczytuje oba pliki i pokazuje, co zostałoby

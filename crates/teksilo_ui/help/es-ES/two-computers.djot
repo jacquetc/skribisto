@@ -124,6 +124,62 @@ Si en cambio abre una copia con *Proyecto ▸ Abrir proyecto…*, Skribisto reco
 ya tiene y le pregunta primero si quiere comparar los dos o abrir la copia tal cual. Una copia
 abierta tal cual pasa a ser un segundo proyecto junto al primero.
 
+## Intercambiar con otro dispositivo de la misma red
+
+Cuando el otro dispositivo está cerca de usted y en la misma red local, en casa o en el trabajo,
+los dos pueden intercambiar el proyecto directamente, sin ningún archivo que llevar. Nada pasa por
+internet.
+
+1. En este ordenador, abra su proyecto, elija *Proyecto ▸ Intercambiar con otro dispositivo…* y
+   luego *Mostrar un código*. Aparece un código en pantalla, con una o varias direcciones y un
+   código de veinte letras y cifras. Sirve para un solo intercambio, durante diez minutos como
+   máximo.
+2. Otro dispositivo puede leer el código en pantalla. En otro ordenador, abra su copia del
+   proyecto, elija *Proyecto ▸ Intercambiar con otro dispositivo…*, luego *Introducir un código*,
+   y escriba una de las direcciones y el código. Las mayúsculas no importan, y los guiones pueden
+   omitirse.
+3. Este ordenador nombra el dispositivo que se ha presentado, y dice si ya ha intercambiado con él
+   antes. No se envía nada antes de que elija *Intercambiar*. Elija *Rechazar* si no es el
+   dispositivo que espera.
+
+Los dos comparan entonces sus versiones, como hace *Traer una copia…*, a partir del registro de
+estados que lleva cada archivo:
+
+- Cuando los dos tienen la misma versión, no se envía nada.
+- Cuando uno es más reciente, el otro dispositivo lo recibe. Allí donde llega, no se reemplaza
+  nada hasta que usted elija: *Comparar y decidir…* da la respuesta habitual, y *Reemplazar este
+  proyecto* conserva antes el archivo que reemplaza con sus copias de seguridad.
+- Cuando los dos han cambiado, el ordenador que mostró el código recibe la versión del otro, y el
+  otro dispositivo espera. *Comparar y decidir…* muestra qué resultaría de combinar los dos (véase
+  *Combinar dos versiones modificadas* más abajo). Una vez combinados, el proyecto combinado vuelve
+  al otro dispositivo, donde después puede reemplazar el proyecto por él. *No devolver nada*
+  mantiene en cambio los dos separados. El otro dispositivo espera hasta una hora después de su sí.
+- *Abrir la copia* conserva lo que llegó como un proyecto aparte: primero elige dónde va su
+  archivo.
+
+*Cancelar* pide al intercambio que se detenga. La ventana dice cuándo se ha detenido, y lo que ya
+había ocurrido para entonces: una copia que ya había llegado al otro dispositivo se queda allí.
+
+Cerrar la ventana termina el intercambio: ya nada escucha en este ordenador cuando el código deja
+de estar en pantalla, ni después de salir de Skribisto.
+
+### Cuando los dos dispositivos no se encuentran
+
+- Los dos deben estar en la misma red. Las redes de invitados, y algunas redes de oficina o de
+  hotel, mantienen sus dispositivos aislados entre sí: ahí un intercambio no puede funcionar.
+- Un cortafuegos puede bloquear la conexión. Windows y macOS pueden preguntar, la primera vez, si
+  Skribisto puede usar la red. Un cortafuegos en Linux puede bloquearla sin preguntar.
+- *Sin respuesta de* una dirección significa que nada respondió allí: la red o un cortafuegos, no
+  un código incorrecto.
+- Cuando se rechaza un código, compruebe lo que ha escrito con el otro dispositivo. Después de tres
+  intentos fallidos el código deja de funcionar, y hace falta uno nuevo.
+
+### Dispositivos con los que ha intercambiado
+
+Cada ordenador recuerda los dispositivos con los que ha intercambiado, y lo dice cuando uno vuelve.
+*Dispositivos con los que ha intercambiado…*, en la misma ventana, los enumera. *Olvidar* quita
+uno: su siguiente intercambio se trata como el primero.
+
 ## Combinar dos versiones modificadas
 
 Cuando su proyecto y una copia han cambiado los dos, *Combinar…* lee los dos archivos y muestra lo
