@@ -5,23 +5,26 @@
 //!
 //! Two files of one project brought together (`copy_management`, `project_merge`)
 //! keep one row a day of the progress history. A day only one side counted keeps that
-//! side's row; a day both counted since their common state shows the words of both,
-//! when that common state is known whole, and otherwise keeps this project's row, the
-//! copy's words of that day not counted for it, which the merge says
+//! side's row. A day both counted since their common state, when that common state is
+//! known whole, shows this project's figure plus the copy's less the common state's:
+//! exact when the words the two changed that day are different words (the same words
+//! written on both sides count twice, the same words taken out on both sides come off
+//! twice: a count cannot tell). Otherwise it keeps one side's row, and when that may
+//! leave out what only the copy wrote or took out that day, the merge says so
 //! (`project_merge`, its progress rows; `Notice::DayKeptMine`). So the words the copy
-//! brings in are on its days, or on none: never on two. Without more, the first
-//! record after the merge would count them again: if this project's row for today is
-//! the count taken last, today is measured from where it started, and the merged text
-//! holds the copy's words on top of it.
+//! brings in are on the days they were written, or on none: never on another day.
+//! Without more, the first record after the merge would count them again: if this
+//! project's row for today is the count taken last, today is measured from where it
+//! started, and the merged text holds the copy's words on top of it.
 //!
 //! So the merge writes today's row itself, at the moment it writes everything
 //! else, counted on the merged text, by the rule every record is counted by
-//! (`count_words`), and measured as after a row of another counting rule: today
-//! keeps what it showed, and goes on from the merged total
-//! (`record_progress_snapshot_uc::Start::Count`). Words written here earlier today
-//! stay counted; the words brought in are not counted as today's. The row
-//! is stamped after every row of the history that stays, as every record is, so it is the
-//! count taken last. Nothing new is kept in the file: it is one more row.
+//! (`count_words`), and measured from it: today keeps its figure as it stands (below
+//! nothing included, for a day whose words were taken out past its start), and goes on
+//! from the merged total (`record_progress_snapshot_uc::Start::Count`). Words written
+//! here earlier today stay counted; the words brought in are not counted as today's.
+//! The row is stamped after every row of the history that stays, as every record is,
+//! so it is the count taken last. Nothing new is kept in the file: it is one more row.
 //!
 //! Hand-written, not generated.
 

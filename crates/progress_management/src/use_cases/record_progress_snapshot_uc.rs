@@ -190,8 +190,9 @@ pub(crate) enum Start {
     /// From the count taken last, as every record of the window does
     /// ([`day_start`]).
     TakenLast,
-    /// From the count recorded, less what the day already showed: the day keeps
-    /// what it showed and adds nothing, as after a row of another counting rule.
+    /// From the count recorded, less the day's figure as it stands (below nothing
+    /// for a day whose words were taken out past its start): the day keeps what it
+    /// showed and adds nothing.
     /// What a merge records on the merged text (`crate::merged`): the words it
     /// brought in are on the days they were written, or on no day, never today.
     Count,
@@ -466,8 +467,10 @@ pub(crate) fn last_of(
 /// - Two rows of different days whose ranges overlap (a hand-edited history, or two
 ///   copies brought together) both show.
 ///
-/// With [`Start::Count`] the day is measured as in the last case, whatever the count
-/// taken last: it keeps what it showed, and goes on from `count`.
+/// With [`Start::Count`] the day keeps its figure as it stands, whatever the count taken
+/// last, and goes on from `count`: its baseline is `count` less that figure, which is
+/// below nothing for a day whose words were taken out past its start (it shows nothing,
+/// and words typed back count from that start, as with no record in between).
 fn day_start(
     existing: &[ProgressSnapshot],
     day: DateTime<Utc>,
@@ -487,22 +490,35 @@ fn day_start(
             .find(|row| Some(row.id) == id)
             .map(|row| row.updated_at);
         let showed = written(&e, before).unwrap_or(0);
+        let started = start(&e, before).unwrap_or(e.words);
         (
             at.map(|at| written_key(&e, at)),
-            start(&e, before).unwrap_or(e.words),
+            started,
             showed,
+            i128::from(e.words) - i128::from(started),
         )
     });
-    let showed = i128::from(own.map_or(0, |(_, _, showed)| showed));
+    let showed = i128::from(own.map_or(0, |(_, _, showed, _)| showed));
     let taken_last = match start_from {
         Start::TakenLast => last_of(existing, s, now),
-        Start::Count => None,
+        // The day keeps its figure as it stands, below nothing included (words of
+        // earlier days taken out): it shows what it showed, and words typed back
+        // count from where it started, as with no merge.
+        Start::Count => {
+            let net = own.map_or(0, |(_, _, _, net)| net);
+            let baseline = i128::from(count) - net;
+            return i64::try_from(baseline).unwrap_or(if baseline < 0 {
+                i64::MIN
+            } else {
+                i64::MAX
+            });
+        }
     };
     let baseline = match taken_last {
         Some((e, row)) if row.counting_rule == counting::RULE => match own {
             // The count taken last is the row the day is read from (two rows equal in
             // the order show the same): the day goes on.
-            Some((Some(key), start, _))
+            Some((Some(key), start, _, _))
                 if e.date == date && key == written_key(&e, row.updated_at) =>
             {
                 i128::from(start)
