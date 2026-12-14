@@ -131,9 +131,9 @@ los dos pueden intercambiar el proyecto directamente, sin ningún archivo que ll
 internet.
 
 1. En este ordenador, abra su proyecto, elija *Proyecto ▸ Intercambiar con otro dispositivo…* y
-   luego *Mostrar un código*. Aparece un código en pantalla, con una o varias direcciones y un
-   código de veinte letras y cifras. Sirve para un solo intercambio, durante diez minutos como
-   máximo.
+   luego *Mostrar un código*. Primero se guarda y se copia su proyecto. Aparece un código en
+   pantalla, con una o varias direcciones y un código de veinte letras y cifras. Sirve para un solo
+   intercambio, y solo durante el tiempo que indica la ventana.
 2. Otro dispositivo puede leer el código en pantalla. En otro ordenador, abra su copia del
    proyecto, elija *Proyecto ▸ Intercambiar con otro dispositivo…*, luego *Introducir un código*,
    y escriba una de las direcciones y el código. Las mayúsculas no importan, y los guiones pueden
@@ -152,10 +152,15 @@ estados que lleva cada archivo:
 - Cuando los dos han cambiado, el ordenador que mostró el código recibe la versión del otro, y el
   otro dispositivo espera. *Comparar y decidir…* muestra qué resultaría de combinar los dos (véase
   *Combinar dos versiones modificadas* más abajo). Una vez combinados, el proyecto combinado vuelve
-  al otro dispositivo, donde después puede reemplazar el proyecto por él. *No devolver nada*
-  mantiene en cambio los dos separados. El otro dispositivo espera hasta una hora después de su sí.
+  al otro dispositivo, donde después puede reemplazar el proyecto por él. Si el envío no se
+  completa, *Enviar el proyecto combinado* vuelve a intentarlo. *No devolver nada* mantiene en
+  cambio los dos separados. El otro dispositivo espera durante el tiempo que indica la ventana.
 - *Abrir la copia* conserva lo que llegó como un proyecto aparte: primero elige dónde va su
-  archivo.
+  archivo, nunca encima de un proyecto abierto en Skribisto.
+- Lo que llegó solo está en este ordenador hasta que usted lo deje. Cerrar la ventana sin haberlo
+  comparado pregunta antes: el otro dispositivo sigue teniendo su propia versión.
+- Allí donde el otro dispositivo recibió su versión, dijo que la acepta: allí no se reemplaza nada
+  hasta que alguien decida en ese dispositivo.
 
 *Cancelar* pide al intercambio que se detenga. La ventana dice cuándo se ha detenido, y lo que ya
 había ocurrido para entonces: una copia que ya había llegado al otro dispositivo se queda allí.
@@ -169,10 +174,10 @@ de estar en pantalla, ni después de salir de Skribisto.
   hotel, mantienen sus dispositivos aislados entre sí: ahí un intercambio no puede funcionar.
 - Un cortafuegos puede bloquear la conexión. Windows y macOS pueden preguntar, la primera vez, si
   Skribisto puede usar la red. Un cortafuegos en Linux puede bloquearla sin preguntar.
-- *Sin respuesta de* una dirección significa que nada respondió allí: la red o un cortafuegos, no
-  un código incorrecto.
-- Cuando se rechaza un código, compruebe lo que ha escrito con el otro dispositivo. Después de tres
-  intentos fallidos el código deja de funcionar, y hace falta uno nuevo.
+- *Sin respuesta de* una dirección significa que nada respondió allí: una dirección mal escrita,
+  la red o un cortafuegos, no un código incorrecto.
+- Cuando se rechaza un código, compruebe lo que ha escrito con el otro dispositivo. Después de
+  algunos intentos fallidos el código deja de funcionar, y hace falta uno nuevo.
 
 ### Dispositivos con los que ha intercambiado
 

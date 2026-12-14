@@ -128,8 +128,9 @@ Quando o outro dispositivo está perto de si e na mesma rede local, em casa ou n
 podem trocar o projeto diretamente, sem nenhum ficheiro para levar. Nada passa pela internet.
 
 1. Neste computador, abra o seu projeto, escolha *Projeto ▸ Trocar com outro dispositivo…* e
-   depois *Mostrar um código*. Aparece um código no ecrã, com um ou mais endereços e um código de
-   vinte letras e algarismos. Serve para uma única troca, durante dez minutos no máximo.
+   depois *Mostrar um código*. O seu projeto é primeiro guardado e copiado. Aparece um código no
+   ecrã, com um ou mais endereços e um código de vinte letras e algarismos. Serve para uma única
+   troca, e só durante o tempo que a janela indica.
 2. Outro dispositivo pode ler o código no ecrã. Noutro computador, abra a sua cópia do projeto,
    escolha *Projeto ▸ Trocar com outro dispositivo…*, depois *Introduzir um código*, e escreva um
    dos endereços e o código. As maiúsculas não importam, e os hífenes podem ser omitidos.
@@ -147,10 +148,15 @@ estados que cada ficheiro mantém:
 - Quando os dois foram alterados, o computador que mostrou o código recebe a versão do outro, e o
   outro dispositivo espera. *Comparar e decidir…* mostra o que faria juntar os dois (ver *Juntar
   duas versões alteradas* abaixo). Depois de os juntar, o projeto resultante da junção volta para o
-  outro dispositivo, onde pode então substituir o projeto por ele. *Não devolver nada* mantém, em
-  vez disso, os dois separados. O outro dispositivo espera até uma hora depois do seu sim.
+  outro dispositivo, onde pode então substituir o projeto por ele. Se o envio não chegar ao fim,
+  *Enviar o projeto resultante da junção* tenta de novo. *Não devolver nada* mantém, em vez disso,
+  os dois separados. O outro dispositivo espera durante o tempo que a janela indica.
 - *Abrir a cópia* mantém o que chegou como um projeto separado: escolhe primeiro para onde vai o
-  seu ficheiro.
+  seu ficheiro, nunca por cima de um projeto aberto no Skribisto.
+- O que chegou só fica neste computador até o deixar. Fechar a janela sem o ter comparado pergunta
+  primeiro: o outro dispositivo continua a ter a sua própria versão.
+- Onde o outro dispositivo recebeu a sua versão, disse que a aceita: nada é substituído lá enquanto
+  alguém não decidir nesse dispositivo.
 
 *Cancelar* pede à troca que pare. A janela diz quando parou, e o que já tinha acontecido até lá:
 uma cópia que já tinha chegado ao outro dispositivo fica lá.
@@ -164,9 +170,9 @@ no ecrã, nem depois de sair do Skribisto.
   hotel, mantêm os seus dispositivos separados uns dos outros: aí uma troca não pode funcionar.
 - Uma firewall pode bloquear a ligação. O Windows e o macOS podem perguntar, da primeira vez, se o
   Skribisto pode usar a rede. Uma firewall no Linux pode bloqueá-la sem perguntar.
-- *Nenhuma resposta de* um endereço quer dizer que nada respondeu aí: a rede ou uma firewall, não
-  um código errado.
-- Quando um código é recusado, verifique o que escreveu no outro dispositivo. Depois de três
+- *Nenhuma resposta de* um endereço quer dizer que nada respondeu aí: um endereço mal escrito, a
+  rede ou uma firewall, não um código errado.
+- Quando um código é recusado, verifique o que escreveu no outro dispositivo. Depois de algumas
   tentativas falhadas o código deixa de funcionar, e é preciso um novo.
 
 ### Dispositivos com que trocou

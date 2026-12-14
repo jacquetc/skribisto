@@ -135,9 +135,9 @@ les deux peuvent échanger le projet directement, sans fichier à emporter. Rien
 internet.
 
 1. Sur cet ordinateur, ouvrez votre projet, choisissez *Œuvre ▸ Échanger avec un autre
-   appareil…*, puis *Afficher un code*. Un code apparaît à l’écran, avec une ou plusieurs
-   adresses et un code de vingt lettres et chiffres. Il sert à un seul échange, pendant dix
-   minutes au plus.
+   appareil…*, puis *Afficher un code*. Votre projet est d’abord enregistré et copié. Un code
+   apparaît à l’écran, avec une ou plusieurs adresses et un code de vingt lettres et chiffres. Il
+   sert à un seul échange, et seulement pendant le temps que la fenêtre indique.
 2. Un autre appareil peut lire le code affiché. Sur un autre ordinateur, ouvrez votre copie du
    projet, choisissez *Œuvre ▸ Échanger avec un autre appareil…*, puis *Saisir un code*, et tapez
    l’une des adresses et le code. Les majuscules ne comptent pas, et les tirets peuvent être omis.
@@ -155,11 +155,15 @@ trace des états que garde chaque fichier :
 - Quand les deux ont été modifiés, l’ordinateur qui a affiché le code reçoit la version de l’autre,
   et l’autre appareil attend. *Comparer et décider…* montre ce que donnerait la fusion des deux
   (voir *Fusionner deux versions modifiées* plus bas). Une fois les deux fusionnés, le projet
-  fusionné repart vers l’autre appareil, où vous pouvez alors remplacer le projet par lui. *Ne
-  rien renvoyer* garde plutôt les deux séparés. L’autre appareil attend jusqu’à une heure après
-  votre accord.
+  fusionné repart vers l’autre appareil, où vous pouvez alors remplacer le projet par lui. Si
+  l’envoi n’aboutit pas, *Envoyer le projet fusionné* réessaie. *Ne rien renvoyer* garde plutôt
+  les deux séparés. L’autre appareil attend pendant le temps que la fenêtre indique.
 - *Ouvrir la copie* garde ce qui est arrivé comme un projet distinct : vous choisissez d’abord où
-  va son fichier.
+  va son fichier, jamais à la place d’un projet ouvert dans Skribisto.
+- Ce qui est arrivé ne reste sur cet ordinateur que jusqu’à ce que vous le laissiez. Fermer la
+  fenêtre sans l’avoir comparé demande d’abord : l’autre appareil garde sa propre version.
+- Là où l’autre appareil a reçu votre version, il a dit la prendre : rien n’y est remplacé tant
+  que personne n’a décidé sur cet appareil.
 
 *Annuler* demande à l’échange de s’arrêter. La fenêtre dit quand il s’est arrêté, et ce qui
 s’était déjà passé : une copie déjà arrivée sur l’autre appareil y reste.
@@ -174,15 +178,15 @@ n’est plus à l’écran, ni après que vous avez quitté Skribisto.
   fonctionner.
 - Un pare-feu peut bloquer la connexion. Windows et macOS peuvent demander, la première fois, si
   Skribisto peut utiliser le réseau. Un pare-feu sous Linux peut la bloquer sans rien demander.
-- *Aucune réponse de* une adresse veut dire que rien n’y a répondu : le réseau ou un pare-feu, pas
-  un code faux.
-- Quand un code est refusé, vérifiez ce que vous avez tapé sur l’autre appareil. Après trois
+- Le message *Aucune réponse de*, suivi d’une adresse, veut dire que rien n’y a répondu : une
+  adresse mal tapée, le réseau ou un pare-feu, pas un code faux.
+- Quand un code est refusé, vérifiez ce que vous avez tapé sur l’autre appareil. Après quelques
   tentatives échouées, le code ne fonctionne plus, et il en faut un nouveau.
 
-### Appareils avec qui vous avez échangé
+### Appareils avec lesquels vous avez échangé
 
 Chaque ordinateur se souvient des appareils avec qui il a échangé, et le dit quand l’un d’eux
-revient. *Appareils avec qui vous avez échangé…*, dans la même fenêtre, les liste. *Oublier* en
+revient. *Appareils avec lesquels vous avez échangé…*, dans la même fenêtre, les liste. *Oublier* en
 retire un : son prochain échange est traité comme un premier.
 
 ## Fusionner deux versions modifiées

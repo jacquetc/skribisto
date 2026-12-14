@@ -130,9 +130,9 @@ Quando l'altro dispositivo è vicino a te e sulla stessa rete locale, a casa o a
 possono scambiarsi il progetto direttamente, senza alcun file da portare. Nulla passa per internet.
 
 1. Su questo computer, apri il tuo progetto, scegli *Progetto ▸ Scambia con un altro
-   dispositivo…*, poi *Mostra un codice*. Sullo schermo compare un codice, con uno o più
-   indirizzi e un codice di venti lettere e cifre. Vale per un solo scambio, per dieci minuti al
-   massimo.
+   dispositivo…*, poi *Mostra un codice*. Il tuo progetto viene prima salvato e copiato. Sullo
+   schermo compare un codice, con uno o più indirizzi e un codice di venti lettere e cifre. Vale
+   per un solo scambio, e solo per il tempo indicato dalla finestra.
 2. Un altro dispositivo può leggere il codice sullo schermo. Su un altro computer, apri la tua
    copia del progetto, scegli *Progetto ▸ Scambia con un altro dispositivo…*, poi *Inserisci un
    codice*, e digita uno degli indirizzi e il codice. Le maiuscole non contano, e i trattini si
@@ -151,10 +151,15 @@ degli stati che ogni file conserva:
 - Quando sono stati modificati entrambi, il computer che ha mostrato il codice riceve la versione
   dell'altro, e l'altro dispositivo attende. *Confronta e decidi…* mostra che cosa darebbe unire i
   due (vedi *Unire due versioni modificate* più sotto). Una volta che li hai uniti, il progetto
-  unito torna all'altro dispositivo, dove puoi poi sostituire il progetto con esso. *Non rimandare
-  nulla* tiene invece separati i due. L'altro dispositivo attende fino a un'ora dopo il tuo sì.
+  unito torna all'altro dispositivo, dove puoi poi sostituire il progetto con esso. Se l'invio non
+  va a buon fine, *Invia il progetto unito* riprova. *Non rimandare nulla* tiene invece separati i
+  due. L'altro dispositivo attende per il tempo indicato dalla finestra.
 - *Apri la copia* conserva ciò che è arrivato come progetto separato: prima scegli dove va il suo
-  file.
+  file, mai sopra un progetto aperto in Skribisto.
+- Ciò che è arrivato resta su questo computer solo finché non lo lasci. Chiudere la finestra senza
+  averlo confrontato chiede prima conferma: l'altro dispositivo ha ancora la sua versione.
+- Dove l'altro dispositivo ha ricevuto la tua versione, ha detto di prenderla: lì non viene
+  sostituito nulla finché qualcuno non decide su quel dispositivo.
 
 *Annulla* chiede allo scambio di fermarsi. La finestra dice quando si è fermato, e che cosa era già
 successo a quel punto: una copia già arrivata sull'altro dispositivo resta lì.
@@ -168,10 +173,10 @@ che il codice non è più sullo schermo, né dopo che hai chiuso Skribisto.
   d'albergo, tengono separati i loro dispositivi: lì uno scambio non può funzionare.
 - Un firewall può bloccare la connessione. Windows e macOS possono chiedere, la prima volta, se
   Skribisto può usare la rete. Un firewall su Linux può bloccarla senza chiedere.
-- *Nessuna risposta da* un indirizzo significa che lì non ha risposto nulla: la rete o un
-  firewall, non un codice sbagliato.
+- *Nessuna risposta da* un indirizzo significa che lì non ha risposto nulla: un indirizzo scritto
+  male, la rete o un firewall, non un codice sbagliato.
 - Quando un codice viene rifiutato, confronta ciò che hai digitato con l'altro dispositivo. Dopo
-  tre tentativi falliti il codice smette di funzionare, e ne serve uno nuovo.
+  alcuni tentativi falliti il codice smette di funzionare, e ne serve uno nuovo.
 
 ### Dispositivi con cui hai fatto scambi
 

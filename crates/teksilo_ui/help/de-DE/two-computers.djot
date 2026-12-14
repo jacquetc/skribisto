@@ -137,9 +137,10 @@ können die beiden das Projekt direkt austauschen, ohne eine Datei mitzunehmen. 
 das Internet.
 
 1. Öffnen Sie auf diesem Computer Ihr Projekt, wählen Sie *Projekt ▸ Mit einem anderen Gerät
-   austauschen…* und dann *Code anzeigen*. Auf dem Bildschirm erscheint ein Code, mit einer oder
-   mehreren Adressen und einem Code aus zwanzig Buchstaben und Ziffern. Er gilt für einen einzigen
-   Austausch, höchstens zehn Minuten lang.
+   austauschen…* und dann *Code anzeigen*. Ihr Projekt wird zuerst gespeichert und kopiert. Auf
+   dem Bildschirm erscheint ein Code, mit einer oder mehreren Adressen und einem Code aus zwanzig
+   Buchstaben und Ziffern. Er gilt für einen einzigen Austausch, und nur so lange, wie das Fenster
+   angibt.
 2. Ein anderes Gerät kann den Code auf dem Bildschirm lesen. Öffnen Sie auf einem anderen Computer
    Ihre Kopie des Projekts, wählen Sie *Projekt ▸ Mit einem anderen Gerät austauschen…*, dann
    *Code eingeben*, und tippen Sie eine der Adressen und den Code ein. Groß- und Kleinschreibung
@@ -159,10 +160,16 @@ Aufzeichnung der Stände, die jede Datei führt:
   und das andere Gerät wartet. *Vergleichen und entscheiden…* zeigt, was das Zusammenführen der
   beiden ergäbe (siehe *Zwei geänderte Versionen zusammenführen* unten). Sobald Sie die beiden
   zusammengeführt haben, geht das zusammengeführte Projekt an das andere Gerät zurück, wo Sie dann
-  das Projekt durch es ersetzen können. *Nichts zurückschicken* hält die beiden stattdessen
-  getrennt. Das andere Gerät wartet nach Ihrem Ja bis zu einer Stunde.
+  das Projekt durch es ersetzen können. Kommt das Senden nicht durch, versucht es *Das
+  zusammengeführte Projekt senden* erneut. *Nichts zurückschicken* hält die beiden stattdessen
+  getrennt. Das andere Gerät wartet so lange, wie das Fenster angibt.
 - *Kopie öffnen* bewahrt das Angekommene als eigenes Projekt auf: Sie wählen zuerst, wohin seine
-  Datei kommt.
+  Datei kommt, nie über ein in Skribisto geöffnetes Projekt.
+- Das Angekommene bleibt nur so lange auf diesem Computer, bis Sie es zurücklassen. Wenn Sie das
+  Fenster schließen, ohne es verglichen zu haben, wird zuerst nachgefragt: Das andere Gerät hat
+  weiterhin seine eigene Version.
+- Wo das andere Gerät Ihre Version erhalten hat, hat es gemeldet, sie anzunehmen: Dort wird nichts
+  ersetzt, bis jemand auf diesem Gerät entscheidet.
 
 *Abbrechen* fordert den Austausch auf, zu enden. Das Fenster sagt, wann er beendet ist und was bis
 dahin bereits geschehen war: Eine Kopie, die das andere Gerät bereits erreicht hatte, bleibt dort.
@@ -178,9 +185,9 @@ Skribisto beendet haben.
 - Eine Firewall kann die Verbindung blockieren. Windows und macOS fragen beim ersten Mal
   möglicherweise, ob Skribisto das Netzwerk verwenden darf. Eine Firewall unter Linux kann sie
   blockieren, ohne zu fragen.
-- *Keine Antwort von* einer Adresse bedeutet, dass dort nichts geantwortet hat: das Netzwerk oder
-  eine Firewall, kein falscher Code.
-- Wird ein Code abgelehnt, prüfen Sie Ihre Eingabe anhand des anderen Geräts. Nach drei
+- *Keine Antwort von* einer Adresse bedeutet, dass dort nichts geantwortet hat: eine falsch
+  eingetippte Adresse, das Netzwerk oder eine Firewall, kein falscher Code.
+- Wird ein Code abgelehnt, prüfen Sie Ihre Eingabe anhand des anderen Geräts. Nach einigen
   fehlgeschlagenen Versuchen gilt der Code nicht mehr, und ein neuer ist nötig.
 
 ### Geräte, mit denen Sie ausgetauscht haben
