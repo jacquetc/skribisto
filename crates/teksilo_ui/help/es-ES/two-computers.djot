@@ -140,7 +140,9 @@ internet.
    omitirse.
 3. Este ordenador nombra el dispositivo que se ha presentado, y dice si ya ha intercambiado con él
    antes. No se envía nada antes de que elija *Intercambiar*. Elija *Rechazar* si no es el
-   dispositivo que espera.
+   dispositivo que espera. Si su copia cambia o no puede volver a leerse justo cuando va a
+   enviarse, no se envía nada, la ventana lo dice, y el otro dispositivo sigue esperando:
+   *Intercambiar* vuelve a escribir la copia y la envía.
 
 Los dos comparan entonces sus versiones, como hace *Traer una copia…*, a partir del registro de
 estados que lleva cada archivo:
@@ -152,15 +154,22 @@ estados que lleva cada archivo:
 - Cuando los dos han cambiado, el ordenador que mostró el código recibe la versión del otro, y el
   otro dispositivo espera. *Comparar y decidir…* muestra qué resultaría de combinar los dos (véase
   *Combinar dos versiones modificadas* más abajo). Una vez combinados, el proyecto combinado vuelve
-  al otro dispositivo, donde después puede reemplazar el proyecto por él. Si el envío no se
-  completa, *Enviar el proyecto combinado* vuelve a intentarlo. *No devolver nada* mantiene en
-  cambio los dos separados. El otro dispositivo espera durante el tiempo que indica la ventana.
+  al otro dispositivo, donde después puede reemplazar el proyecto por él. Si la escritura o el
+  envío se detiene antes de que algo haya llegado al otro dispositivo, la ventana lo dice, el otro
+  dispositivo sigue esperando, y *Enviar el proyecto combinado* vuelve a intentarlo. *No devolver
+  nada* mantiene en cambio los dos separados. El otro dispositivo espera durante el tiempo que
+  indica la ventana.
 - *Abrir la copia* conserva lo que llegó como un proyecto aparte: primero elige dónde va su
-  archivo, nunca encima de un proyecto abierto en Skribisto.
-- Lo que llegó solo está en este ordenador hasta que usted lo deje. Cerrar la ventana sin haberlo
-  comparado pregunta antes: el otro dispositivo sigue teniendo su propia versión.
+  archivo. La copia no se escribe encima de un proyecto abierto en Skribisto, ni encima de un
+  archivo que cambió después de que usted eligiera el lugar; un archivo que cambia en el instante
+  mismo en que se coloca allí la copia todavía puede ser reemplazado.
+- *Comparar y decidir…* guarda primero su proyecto. La ventana se cierra una vez que la comparación
+  ha empezado; si no puede empezar, la ventana dice por qué y conserva lo que llegó.
+- Lo que llegó sigue en este ordenador hasta que usted lo use o lo deje: volver a abrir la ventana
+  lo muestra de nuevo. Cerrar la ventana sin haberlo comparado pregunta antes: el otro dispositivo
+  sigue teniendo su propia versión.
 - Allí donde el otro dispositivo recibió su versión, dijo que la acepta: allí no se reemplaza nada
-  hasta que alguien decida en ese dispositivo.
+  hasta que alguien decida en el otro dispositivo.
 
 *Cancelar* pide al intercambio que se detenga. La ventana dice cuándo se ha detenido, y lo que ya
 había ocurrido para entonces: una copia que ya había llegado al otro dispositivo se queda allí.

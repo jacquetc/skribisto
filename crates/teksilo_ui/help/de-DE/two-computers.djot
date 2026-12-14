@@ -147,7 +147,10 @@ das Internet.
    spielt keine Rolle, und die Bindestriche können weggelassen werden.
 3. Dieser Computer nennt das Gerät, das sich gemeldet hat, und sagt, ob Sie bereits mit ihm
    ausgetauscht haben. Es wird nichts gesendet, bevor Sie *Austauschen* wählen. Wählen Sie
-   *Ablehnen*, wenn es nicht das Gerät ist, das Sie erwarten.
+   *Ablehnen*, wenn es nicht das Gerät ist, das Sie erwarten. Ändert sich Ihre Kopie oder lässt
+   sie sich nicht zurücklesen, gerade wenn sie gesendet werden soll, wird nichts gesendet, das
+   Fenster sagt es, und das andere Gerät wartet weiterhin: *Austauschen* schreibt die Kopie erneut
+   und sendet sie.
 
 Die beiden vergleichen dann ihre Versionen, wie es *Kopie übernehmen…* tut, anhand der
 Aufzeichnung der Stände, die jede Datei führt:
@@ -160,16 +163,22 @@ Aufzeichnung der Stände, die jede Datei führt:
   und das andere Gerät wartet. *Vergleichen und entscheiden…* zeigt, was das Zusammenführen der
   beiden ergäbe (siehe *Zwei geänderte Versionen zusammenführen* unten). Sobald Sie die beiden
   zusammengeführt haben, geht das zusammengeführte Projekt an das andere Gerät zurück, wo Sie dann
-  das Projekt durch es ersetzen können. Kommt das Senden nicht durch, versucht es *Das
-  zusammengeführte Projekt senden* erneut. *Nichts zurückschicken* hält die beiden stattdessen
-  getrennt. Das andere Gerät wartet so lange, wie das Fenster angibt.
+  das Projekt durch es ersetzen können. Bricht das Schreiben oder Senden ab, bevor irgendetwas das
+  andere Gerät erreicht hat, sagt das Fenster es, das andere Gerät wartet weiterhin, und *Das
+  zusammengeführte Projekt senden* versucht es erneut. *Nichts zurückschicken* hält die beiden
+  stattdessen getrennt. Das andere Gerät wartet so lange, wie das Fenster angibt.
 - *Kopie öffnen* bewahrt das Angekommene als eigenes Projekt auf: Sie wählen zuerst, wohin seine
-  Datei kommt, nie über ein in Skribisto geöffnetes Projekt.
-- Das Angekommene bleibt nur so lange auf diesem Computer, bis Sie es zurücklassen. Wenn Sie das
-  Fenster schließen, ohne es verglichen zu haben, wird zuerst nachgefragt: Das andere Gerät hat
-  weiterhin seine eigene Version.
+  Datei kommt. Die Kopie wird nicht über ein in Skribisto geöffnetes Projekt geschrieben, auch
+  nicht über eine Datei, die sich geändert hat, nachdem Sie den Ort gewählt haben; eine Datei, die
+  sich genau in dem Moment ändert, in dem die Kopie dort abgelegt wird, kann dennoch ersetzt werden.
+- *Vergleichen und entscheiden…* speichert zuerst Ihr Projekt. Das Fenster schließt sich, sobald
+  der Vergleich begonnen hat; kann er nicht beginnen, sagt das Fenster, warum, und behält das
+  Angekommene.
+- Das Angekommene bleibt auf diesem Computer, bis Sie es verwenden oder zurücklassen: Wenn Sie das
+  Fenster erneut öffnen, zeigt es das Angekommene wieder. Wenn Sie das Fenster schließen, ohne es
+  verglichen zu haben, wird zuerst nachgefragt: Das andere Gerät hat weiterhin seine eigene Version.
 - Wo das andere Gerät Ihre Version erhalten hat, hat es gemeldet, sie anzunehmen: Dort wird nichts
-  ersetzt, bis jemand auf diesem Gerät entscheidet.
+  ersetzt, bis jemand auf dem anderen Gerät entscheidet.
 
 *Abbrechen* fordert den Austausch auf, zu enden. Das Fenster sagt, wann er beendet ist und was bis
 dahin bereits geschehen war: Eine Kopie, die das andere Gerät bereits erreicht hatte, bleibt dort.

@@ -143,7 +143,9 @@ internet.
    l’une des adresses et le code. Les majuscules ne comptent pas, et les tirets peuvent être omis.
 3. Cet ordinateur nomme l’appareil qui s’est présenté, et dit si vous avez déjà échangé avec lui.
    Rien n’est envoyé avant que vous choisissiez *Échanger*. Choisissez *Refuser* si ce n’est pas
-   l’appareil que vous attendez.
+   l’appareil que vous attendez. Si votre copie change ou ne se relit pas au moment d’être
+   envoyée, rien n’est envoyé, la fenêtre le dit, et l’autre appareil attend toujours : *Échanger*
+   écrit de nouveau la copie et l’envoie.
 
 Les deux comparent alors leurs versions, comme le fait *Rapporter une copie…*, à partir de la
 trace des états que garde chaque fichier :
@@ -156,14 +158,21 @@ trace des états que garde chaque fichier :
   et l’autre appareil attend. *Comparer et décider…* montre ce que donnerait la fusion des deux
   (voir *Fusionner deux versions modifiées* plus bas). Une fois les deux fusionnés, le projet
   fusionné repart vers l’autre appareil, où vous pouvez alors remplacer le projet par lui. Si
-  l’envoi n’aboutit pas, *Envoyer le projet fusionné* réessaie. *Ne rien renvoyer* garde plutôt
-  les deux séparés. L’autre appareil attend pendant le temps que la fenêtre indique.
+  l’écriture ou l’envoi s’arrête avant que quoi que ce soit n’ait atteint l’autre appareil, la
+  fenêtre le dit, l’autre appareil attend toujours, et *Envoyer le projet fusionné* réessaie. *Ne rien
+  renvoyer* garde plutôt les deux séparés. L’autre appareil attend pendant le temps que la fenêtre indique.
 - *Ouvrir la copie* garde ce qui est arrivé comme un projet distinct : vous choisissez d’abord où
-  va son fichier, jamais à la place d’un projet ouvert dans Skribisto.
-- Ce qui est arrivé ne reste sur cet ordinateur que jusqu’à ce que vous le laissiez. Fermer la
-  fenêtre sans l’avoir comparé demande d’abord : l’autre appareil garde sa propre version.
+  va son fichier. Il n’est pas écrit à la place d’un projet ouvert dans Skribisto, ni d’un fichier
+  modifié après que vous avez choisi l’emplacement ; un fichier modifié à l’instant même où la
+  copie y est placée peut encore être remplacé.
+- *Comparer et décider…* enregistre d’abord votre projet. La fenêtre se ferme une fois la
+  comparaison commencée ; si elle ne peut pas commencer, la fenêtre dit pourquoi et garde ce qui
+  est arrivé.
+- Ce qui est arrivé reste sur cet ordinateur jusqu’à ce que vous l’utilisiez ou le laissiez :
+  rouvrir la fenêtre le montre de nouveau. Fermer la fenêtre sans l’avoir comparé demande
+  d’abord : l’autre appareil garde sa propre version.
 - Là où l’autre appareil a reçu votre version, il a dit la prendre : rien n’y est remplacé tant
-  que personne n’a décidé sur cet appareil.
+  que personne n’a décidé sur l’autre appareil.
 
 *Annuler* demande à l’échange de s’arrêter. La fenêtre dit quand il s’est arrêté, et ce qui
 s’était déjà passé : une copie déjà arrivée sur l’autre appareil y reste.

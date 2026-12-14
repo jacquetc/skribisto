@@ -135,7 +135,9 @@ internet.
    oraz kod. Wielkość liter nie ma znaczenia, a myślniki można pominąć.
 3. Ten komputer podaje nazwę urządzenia, które się zgłosiło, i mówi, czy była już z nim wymiana.
    Nic nie zostanie wysłane, zanim wybierzesz *Wymień się*. Wybierz *Odmów*, jeśli to nie jest
-   urządzenie, którego się spodziewasz.
+   urządzenie, którego się spodziewasz. Jeśli Twoja kopia zmieni się albo nie da się jej ponownie
+   odczytać w chwili wysyłania, nic nie zostanie wysłane, okno o tym powie, a drugie urządzenie
+   nadal czeka: *Wymień się* zapisuje kopię ponownie i ją wysyła.
 
 Oba porównują wtedy swoje wersje, tak jak robi to *Wczytaj kopię…*, na podstawie zapisu stanów,
 który przechowuje każdy plik:
@@ -147,15 +149,21 @@ który przechowuje każdy plik:
 - Gdy zmieniono obie, komputer, który pokazał kod, otrzymuje wersję drugiego urządzenia, a drugie
   urządzenie czeka. *Porównaj i zdecyduj…* pokazuje, co dałoby połączenie obu (zobacz *Łączenie
   dwóch zmienionych wersji* niżej). Gdy je połączysz, połączony projekt wraca do drugiego
-  urządzenia, gdzie możesz potem zastąpić nim projekt. Jeśli jego wysłanie się nie powiedzie,
-  *Wyślij połączony projekt* próbuje ponownie. *Nie odsyłaj niczego* zachowuje je natomiast
-  osobno. Drugie urządzenie czeka przez czas, który podaje okno.
+  urządzenia, gdzie możesz potem zastąpić nim projekt. Jeśli jego zapisywanie lub wysyłanie
+  zatrzyma się, zanim cokolwiek dotrze do drugiego urządzenia, okno o tym powie, drugie urządzenie
+  nadal czeka, a *Wyślij połączony projekt* próbuje ponownie. *Nie odsyłaj niczego* zachowuje je
+  natomiast osobno. Drugie urządzenie czeka przez czas, który podaje okno.
 - *Otwórz kopię* zachowuje to, co przyszło, jako osobny projekt: najpierw wybierasz, gdzie trafi
-  jego plik, nigdy w miejsce projektu otwartego w Skribisto.
-- To, co przyszło, jest na tym komputerze tylko do chwili, gdy to porzucisz. Zamknięcie okna bez
-  porównania najpierw o to pyta: drugie urządzenie nadal ma własną wersję.
+  jego plik. Nie jest zapisywany w miejsce projektu otwartego w Skribisto ani pliku, który zmienił
+  się po wybraniu miejsca; plik, który zmieni się dokładnie w chwili umieszczania tam kopii, nadal
+  może zostać zastąpiony.
+- *Porównaj i zdecyduj…* najpierw zapisuje Twój projekt. Okno zamyka się, gdy porównanie się
+  rozpocznie; jeśli nie może się rozpocząć, okno mówi dlaczego i zachowuje to, co przyszło.
+- To, co przyszło, zostaje na tym komputerze, dopóki tego nie użyjesz albo nie porzucisz: po
+  ponownym otwarciu okna pojawia się znowu. Zamknięcie okna bez porównania najpierw o to pyta:
+  drugie urządzenie nadal ma własną wersję.
 - Tam, gdzie drugie urządzenie otrzymało Twoją wersję, oznajmiło, że ją przyjmuje: nic tam nie
-  zostanie zastąpione, dopóki ktoś nie zdecyduje na tym urządzeniu.
+  zostanie zastąpione, dopóki ktoś nie zdecyduje na drugim urządzeniu.
 
 *Anuluj* prosi wymianę o zatrzymanie. Okno mówi, kiedy się zatrzymała i co do tego czasu już się
 stało: kopia, która dotarła już do drugiego urządzenia, tam zostaje.

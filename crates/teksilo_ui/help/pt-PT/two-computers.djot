@@ -136,7 +136,9 @@ podem trocar o projeto diretamente, sem nenhum ficheiro para levar. Nada passa p
    dos endereços e o código. As maiúsculas não importam, e os hífenes podem ser omitidos.
 3. Este computador indica o nome do dispositivo que se ligou, e diz se já trocou com ele antes.
    Nada é enviado antes de escolher *Trocar*. Escolha *Recusar* se não for o dispositivo que
-   espera.
+   espera. Se a sua cópia mudar ou não puder ser relida no momento em que vai ser enviada, nada é
+   enviado, a janela di-lo, e o outro dispositivo continua à espera: *Trocar* escreve de novo a
+   cópia e envia-a.
 
 Os dois comparam então as suas versões, como faz *Trazer uma cópia…*, a partir do registo de
 estados que cada ficheiro mantém:
@@ -148,15 +150,21 @@ estados que cada ficheiro mantém:
 - Quando os dois foram alterados, o computador que mostrou o código recebe a versão do outro, e o
   outro dispositivo espera. *Comparar e decidir…* mostra o que faria juntar os dois (ver *Juntar
   duas versões alteradas* abaixo). Depois de os juntar, o projeto resultante da junção volta para o
-  outro dispositivo, onde pode então substituir o projeto por ele. Se o envio não chegar ao fim,
-  *Enviar o projeto resultante da junção* tenta de novo. *Não devolver nada* mantém, em vez disso,
-  os dois separados. O outro dispositivo espera durante o tempo que a janela indica.
+  outro dispositivo, onde pode então substituir o projeto por ele. Se a escrita ou o envio parar
+  antes de alguma coisa chegar ao outro dispositivo, a janela di-lo, o outro dispositivo continua
+  à espera, e *Enviar o projeto resultante da junção* tenta de novo. *Não devolver nada* mantém,
+  em vez disso, os dois separados. O outro dispositivo espera durante o tempo que a janela indica.
 - *Abrir a cópia* mantém o que chegou como um projeto separado: escolhe primeiro para onde vai o
-  seu ficheiro, nunca por cima de um projeto aberto no Skribisto.
-- O que chegou só fica neste computador até o deixar. Fechar a janela sem o ter comparado pergunta
-  primeiro: o outro dispositivo continua a ter a sua própria versão.
+  seu ficheiro. A cópia não é escrita por cima de um projeto aberto no Skribisto, nem por cima de
+  um ficheiro alterado depois de ter escolhido o local; um ficheiro alterado no preciso instante em
+  que a cópia é lá colocada ainda pode ser substituído.
+- *Comparar e decidir…* guarda primeiro o seu projeto. A janela fecha-se assim que a comparação
+  começar; se não puder começar, a janela diz porquê e mantém o que chegou.
+- O que chegou fica neste computador até o usar ou o deixar: abrir de novo a janela mostra-o
+  outra vez. Fechar a janela sem o ter comparado pergunta primeiro: o outro dispositivo continua a
+  ter a sua própria versão.
 - Onde o outro dispositivo recebeu a sua versão, disse que a aceita: nada é substituído lá enquanto
-  alguém não decidir nesse dispositivo.
+  alguém não decidir no outro dispositivo.
 
 *Cancelar* pede à troca que pare. A janela diz quando parou, e o que já tinha acontecido até lá:
 uma cópia que já tinha chegado ao outro dispositivo fica lá.

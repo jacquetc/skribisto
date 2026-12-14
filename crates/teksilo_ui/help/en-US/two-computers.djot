@@ -130,7 +130,9 @@ exchange the project directly, with no file to carry. Nothing goes through the i
    the addresses and the code. Capitals do not matter, and the dashes may be left out.
 3. This computer names the device that came, and says whether you have exchanged with it before.
    Nothing is sent before you choose *Exchange*. Choose *Refuse* if it is not the device you
-   expect.
+   expect. If your copy changes or cannot be read back as it is about to be sent, nothing is
+   sent, the dialog says so, and the other device still waits: *Exchange* writes the copy again
+   and sends it.
 
 The two then compare their versions, as *Bring in a copy…* does, from the record of states each
 file keeps:
@@ -143,12 +145,18 @@ file keeps:
   other device waits. *Compare and decide…* shows what bringing the two together would do (see
   *Bringing two changed versions together* below). Once you have brought them together, the merged
   project goes back to the other device, where you can then replace the project with it. If
-  sending it does not go through, *Send the merged project* tries again. *Send nothing back*
-  keeps the two apart instead. The other device waits for the time the dialog states.
-- *Open the copy* keeps what came as a separate project: you first choose where its file goes,
-  never over a project open in Skribisto.
-- What came stays on this computer only until you leave it. Closing the dialog without comparing
-  it asks first: the other device still has its own version.
+  writing or sending it stops before anything reached the other device, the dialog says so, the
+  other device still waits, and *Send the merged project* tries again. *Send nothing back* keeps
+  the two apart instead. The other device waits for the time the dialog states.
+- *Open the copy* keeps what came as a separate project: you first choose where its file goes.
+  It is not written over a project open in Skribisto, nor over a file that changed after you
+  chose the place; a file that changes in the very moment the copy is put there can still be
+  replaced.
+- *Compare and decide…* saves your project first. The dialog closes once the comparison has
+  started; if it cannot start, the dialog says why and keeps what came.
+- What came stays on this computer until you use it or leave it: opening the dialog again shows
+  it again. Closing the dialog without comparing it asks first: the other device still has its
+  own version.
 - Where the other device received your version, it said it takes it: nothing is replaced there
   until someone decides on that device.
 
