@@ -58,6 +58,7 @@ use frontend::commands::{
 };
 use frontend::common::direct_access::binder::BinderRelationshipField;
 use frontend::common::direct_access::work::WorkRelationshipField;
+use frontend::common::undo_redo::UndoLabel;
 use frontend::trash_management::DropPosition;
 use teksilo::text_document::TextDocument;
 use teksilo::widgets::rich_text::WeakEditorHandle;
@@ -649,29 +650,28 @@ impl Widget for WherePanel {
                     );
                     return;
                 };
-                // One undo entry for the whole gesture. Answering the question and
-                // filing the note are two writes, and a writer who presses Undo straight
-                // afterwards means "no, not there" about both of them: taking back the
-                // note while leaving the tag pointing at the folder they just rejected
-                // would file every later capture there, silently, and never ask again.
-                // Composites nest (`UndoRedoManager::begin_composite` counts a level),
-                // so `create_entry`'s own composite simply joins this one.
                 let stack = deps.ids.stack_id.get();
-                let _ = undo_redo_commands::begin_composite(&deps.app_ctx, stack);
-                if !remember_folder(&deps, tag_id, folder) {
-                    undo_redo_commands::cancel_composite(&deps.app_ctx);
-                    c.show_toast(
-                        Toast::error(tr!(story_bible_modal_failed()))
-                            .scoped_id("story_bible.failed", deps.ids.work_id.get())
-                            .target_work(deps.ids.work_id.get()),
-                    );
-                    return;
-                }
-                c.dismiss_modal();
-                let landed = commit(&deps, &prefill, tag_id, folder, &selection, c);
-                undo_redo_commands::end_composite(&deps.app_ctx);
-                if let Some(item_id) = landed {
-                    announce(&deps, &prefill, item_id, tag_id, selection.as_ref(), c);
+                let answered = answer_and_file(
+                    &deps.app_ctx,
+                    stack,
+                    || remember_folder(&deps, tag_id, folder),
+                    || {
+                        c.dismiss_modal();
+                        commit(&deps, &prefill, tag_id, folder, &selection, c)
+                    },
+                );
+                match answered {
+                    Answered::NotRemembered => {
+                        c.show_toast(
+                            Toast::error(tr!(story_bible_modal_failed()))
+                                .scoped_id("story_bible.failed", deps.ids.work_id.get())
+                                .target_work(deps.ids.work_id.get()),
+                        );
+                    }
+                    Answered::Filed(item_id) => {
+                        announce(&deps, &prefill, item_id, tag_id, selection.as_ref(), c);
+                    }
+                    Answered::NotFiled => {}
                 }
             }
         };
@@ -716,6 +716,59 @@ impl Widget for WherePanel {
     fn children(&self) -> Vec<WidgetId> {
         self.root_child.into_iter().collect()
     }
+}
+
+/// How [`answer_and_file`] ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Answered {
+    /// The answer could not be written down: nothing was done.
+    NotRemembered,
+    /// The answer is written down and the note filed, as this row.
+    Filed(u64),
+    /// The answer is written down; the note was not filed (`commit` said why).
+    NotFiled,
+}
+
+/// The undo name of a capture that filed its note: the answer and the note.
+const CAPTURE_FILED: UndoLabel = UndoLabel::act("story_bible_capture");
+/// The undo name of a capture whose answer stands and whose note was not filed.
+const CAPTURE_ANSWERED: UndoLabel = UndoLabel::act("story_bible_where");
+
+/// Write the answer down (`remember`), then file the note (`file`), as one undo entry
+/// named for what it holds.
+///
+/// One entry for the whole gesture: answering the question and filing the note are
+/// two writes, and a writer who presses Undo straight afterwards means "no, not
+/// there" about both of them. Taking back the note while leaving the tag pointing at
+/// the folder they just rejected would file every later capture there, silently, and
+/// never ask again. `create_entry` opens a group of its own, nested in this one: when
+/// it cannot create the note it cancels its own level only, and the answer stays.
+///
+/// The group is named once the outcome is known, by a nested level that names a group
+/// its opener left without a name: [`CAPTURE_FILED`] when the note was filed,
+/// [`CAPTURE_ANSWERED`] when only the answer stands, so that the Edit menu says what
+/// Undo takes back.
+fn answer_and_file(
+    ctx: &AppContext,
+    stack: Option<u64>,
+    remember: impl FnOnce() -> bool,
+    file: impl FnOnce() -> Option<u64>,
+) -> Answered {
+    let _ = undo_redo_commands::begin_composite(ctx, stack);
+    if !remember() {
+        undo_redo_commands::cancel_composite(ctx);
+        return Answered::NotRemembered;
+    }
+    let landed = file();
+    let name = if landed.is_some() {
+        CAPTURE_FILED
+    } else {
+        CAPTURE_ANSWERED
+    };
+    let _ = undo_redo_commands::begin_composite_labeled(ctx, stack, Some(name));
+    undo_redo_commands::end_composite(ctx);
+    undo_redo_commands::end_composite(ctx);
+    landed.map_or(Answered::NotFiled, Answered::Filed)
 }
 
 /// Write the answer down: onto the tag when there is one, into the writer's own
@@ -814,6 +867,130 @@ mod tests {
         )
         .expect("create item")
         .id
+    }
+
+    /// A tag, and the folder the writer answers that its notes go in.
+    fn tag_and_folder(ctx: &Rc<AppContext>, work: u64, research: u64) -> (u64, u64) {
+        let folder = add(ctx, research, "Characters", BinderItemRole::Folder, 0);
+        let tag = frontend::commands::binder_tag_commands::create_binder_tag(
+            ctx,
+            None,
+            &CreateBinderTagDto {
+                name: "Character".into(),
+                ..Default::default()
+            },
+            work,
+            -1,
+        )
+        .expect("create tag")
+        .id;
+        (tag, folder)
+    }
+
+    /// Where the tag says its notes go.
+    fn creates_in(ctx: &Rc<AppContext>, tag: u64) -> Vec<u64> {
+        frontend::commands::binder_tag_commands::get_binder_tag_relationship(
+            ctx,
+            &tag,
+            &frontend::common::direct_access::binder_tag::BinderTagRelationshipField::CreatesIn,
+        )
+        .expect("read the tag")
+    }
+
+    /// The answer written down as the Tags list writes it, on the undo stack.
+    fn remember(ctx: &Rc<AppContext>, stack: Option<u64>, tag: u64, folder: u64) -> bool {
+        frontend::commands::binder_tag_commands::set_binder_tag_relationship(
+            ctx,
+            stack,
+            &frontend::direct_access::BinderTagRelationshipDto {
+                id: tag,
+                field:
+                    frontend::common::direct_access::binder_tag::BinderTagRelationshipField::CreatesIn,
+                right_ids: vec![folder],
+            },
+        )
+        .is_ok()
+    }
+
+    /// A note that cannot be filed (its binder is gone) leaves the folder answered for
+    /// the tag in place, as one undo entry named for that answer: Undo takes the answer
+    /// back, Redo puts it back, and nothing else is on the stack.
+    #[test]
+    fn a_note_that_cannot_be_filed_leaves_the_answer_as_one_named_undo_entry() {
+        let (ctx, work, _manuscript, research) = seed();
+        let (tag, folder) = tag_and_folder(&ctx, work, research);
+        let stack = Some(undo_redo_commands::create_new_stack(&ctx));
+        let draft = EntryDraft {
+            title: "Ilse".into(),
+            ..Default::default()
+        };
+        let answered = answer_and_file(
+            &ctx,
+            stack,
+            || remember(&ctx, stack, tag, folder),
+            || create::create_entry(&ctx, stack, 987_654, 0, 0, &draft).map(|c| c.item_id),
+        );
+        assert_eq!(answered, Answered::NotFiled);
+        assert_eq!(creates_in(&ctx, tag), vec![folder]);
+        assert_eq!(
+            undo_redo_commands::undo_label(&ctx, stack),
+            Some(CAPTURE_ANSWERED)
+        );
+        assert_eq!(
+            crate::edit::target_text(&crate::edit::UndoTarget::Entity(Some(CAPTURE_ANSWERED)))
+                .resolve_now(),
+            tr!(undo_target_capture_where()).resolve_now()
+        );
+
+        undo_redo_commands::undo(&ctx, stack).expect("undo");
+        assert_eq!(creates_in(&ctx, tag), Vec::<u64>::new());
+        assert!(!undo_redo_commands::can_undo(&ctx, stack), "one entry");
+        assert_eq!(
+            undo_redo_commands::redo_label(&ctx, stack),
+            Some(CAPTURE_ANSWERED)
+        );
+        undo_redo_commands::redo(&ctx, stack).expect("redo");
+        assert_eq!(creates_in(&ctx, tag), vec![folder]);
+    }
+
+    /// A note filed: the answer and the note are one undo entry, named for filing the
+    /// note; Undo takes back both, Redo puts back both.
+    #[test]
+    fn a_filed_note_and_its_answer_are_one_named_undo_entry() {
+        let (ctx, work, _manuscript, research) = seed();
+        let (tag, folder) = tag_and_folder(&ctx, work, research);
+        let stack = Some(undo_redo_commands::create_new_stack(&ctx));
+        let draft = EntryDraft {
+            title: "Ilse".into(),
+            ..Default::default()
+        };
+        let answered = answer_and_file(
+            &ctx,
+            stack,
+            || remember(&ctx, stack, tag, folder),
+            || create::create_entry(&ctx, stack, research, 1, 1, &draft).map(|c| c.item_id),
+        );
+        let Answered::Filed(note) = answered else {
+            panic!("filed: {answered:?}");
+        };
+        assert_eq!(
+            undo_redo_commands::undo_label(&ctx, stack),
+            Some(CAPTURE_FILED)
+        );
+        let note_exists = || {
+            binder_item_commands::get_binder_item(&ctx, &note)
+                .ok()
+                .flatten()
+                .is_some()
+        };
+        assert!(note_exists());
+        undo_redo_commands::undo(&ctx, stack).expect("undo");
+        assert!(!note_exists());
+        assert_eq!(creates_in(&ctx, tag), Vec::<u64>::new());
+        assert!(!undo_redo_commands::can_undo(&ctx, stack), "one entry");
+        undo_redo_commands::redo(&ctx, stack).expect("redo");
+        assert!(note_exists());
+        assert_eq!(creates_in(&ctx, tag), vec![folder]);
     }
 
     /// Trash `item` the way the binder does: the row keeps its uid and its place in

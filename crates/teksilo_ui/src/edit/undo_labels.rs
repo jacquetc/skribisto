@@ -54,6 +54,8 @@ fn entity_text(label: &UndoLabel) -> LocalizedString {
         ("set_label", _) => tr!(undo_target_set_label()),
         ("import_tags", _) => tr!(undo_target_import_tags()),
         ("import_note_templates", _) => tr!(undo_target_import_templates()),
+        ("story_bible_capture", _) => tr!(undo_target_capture()),
+        ("story_bible_where", _) => tr!(undo_target_capture_where()),
 
         // Entity CRUD: the verb carries it.
         (_, "create") => tr!(undo_target_create()),
