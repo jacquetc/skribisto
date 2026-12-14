@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Cyril Jacquet
+
 //! A text a load would refuse, block by block: which of its blocks a load accepts,
 //! and the words of the others.
 //!
