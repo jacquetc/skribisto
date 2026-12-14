@@ -4980,6 +4980,8 @@ copies-share-no-folder = Er is geen kopie geschreven: er is geen map op { $path 
 dialog-keep-received-title = De kopie als afzonderlijk project bewaren
 # { $path } is waar de kopie bewaard zou worden; { $error } waarom dat niet lukte.
 copies-keep-received-failed = De kopie kon niet worden bewaard op { $path }: { $error }
+copies-keep-received-open = Er is niets geschreven: { $path } is een project dat in Skribisto geopend is. Kies een andere naam of een andere map.
+copies-keep-received-changed = Er is niets geschreven: het bestand op { $path } is gewijzigd nadat u het koos. Bewaar de kopie opnieuw.
 copies-request-refused = Er is niets gedaan: Skribisto kon dit verzoek niet uitvoeren zoals het werd gedaan. Probeer het opnieuw; gebeurt het weer, meld het dan.
 # Gevraagd wanneer een bestand dat wordt geopend een project bevat dat de schrijver al heeft.
 copies-offer-title = U hebt dit project al
@@ -5085,7 +5087,7 @@ exchange-address-label = Adres
 exchange-address-placeholder = 192.168.1.20:41234
 exchange-code-label = Code
 exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
-exchange-entering-paste = U kunt ook de volledige tekst van de code in het veld Adres plakken: die begint met skribisto-link:.
+exchange-entering-paste = Als u de volledige tekst van de code hebt (die begint met skribisto-link:), kunt u die in plaats daarvan in het veld Adres plakken.
 exchange-entering-network = Deze computer biedt zijn eigen versie van dit project aan; hier wordt niets vervangen voordat u kiest.
 exchange-connect = Verbinden
 # Titel van het einde van een uitwisseling. { $peer } kan de naam van het andere apparaat zijn.
@@ -5094,7 +5096,7 @@ exchange-stopped-title = De uitwisseling is gestopt
 exchange-cancelled-title = Geannuleerd
 exchange-declined-title = U hebt geweigerd
 exchange-declined = U hebt { $peer } geweigerd. Er is niets verstuurd, en de sessie is gesloten.
-exchange-ended-compare-hint = Wat { $peer } stuurde, staat op deze computer. Vergelijken en beslissen laat zien hoe het zich verhoudt tot dit project: het vervangen, de twee samenvoegen, of beide bewaren.
+exchange-ended-compare-hint = Wat { $peer } stuurde, staat op deze computer. Vergelijken en beslissen laat zien hoe het zich verhoudt tot dit project: dit project erdoor vervangen, de twee samenvoegen, of beide bewaren.
 exchange-show-new-code = Een nieuwe code tonen
 exchange-try-again = Opnieuw proberen
 # Een stap is mislukt met een fout waarvoor Skribisto geen eigen woorden heeft. { $error } is die fout.
@@ -5102,9 +5104,9 @@ exchange-failed-untagged = De uitwisseling is gestopt: { $error }
 
 ## Hoe een uitwisseling is afgelopen. { $peer } is de naam van het andere apparaat.
 exchange-said-same = { $peer } en deze computer hebben dezelfde versie van dit project. Er is niets verstuurd.
-exchange-said-sent-first = { $peer } had geen kopie van dit project. Het heeft de versie van deze computer in zijn geheel ontvangen, en bewaart die.
-exchange-said-sent-newer = De versie van deze computer was de nieuwere. { $peer } heeft die in zijn geheel ontvangen, en bewaart die.
-exchange-said-sent = { $peer } heeft de versie van deze computer in zijn geheel ontvangen, en bewaart die.
+exchange-said-sent-first = { $peer } had geen kopie van dit project. Het heeft de versie van deze computer in zijn geheel ontvangen en gezegd die aan te nemen: daar wordt niets vervangen totdat wie het gebruikt, beslist.
+exchange-said-sent-newer = De versie van deze computer was de nieuwere. { $peer } heeft die in zijn geheel ontvangen en gezegd die aan te nemen: daar wordt niets vervangen totdat wie het gebruikt, beslist.
+exchange-said-sent = { $peer } heeft de versie van deze computer in zijn geheel ontvangen en gezegd die aan te nemen: daar wordt niets vervangen totdat wie het gebruikt, beslist.
 exchange-said-received-newer = { $peer } heeft een nieuwere versie van dit project, en die staat nu op deze computer. Er wordt niets vervangen totdat u kiest.
 exchange-said-received-both = De versie die { $peer } stuurde, staat op deze computer. Zij en dit project zijn allebei gewijzigd: er wordt niets vervangen totdat u kiest.
 exchange-said-received-no-common = De versie die { $peer } stuurde, staat op deze computer, maar geen van beide bestanden heeft een staat vastgelegd die het andere heeft doorlopen. Er wordt niets vervangen totdat u kiest.
@@ -5113,33 +5115,47 @@ exchange-said-peer-ended = { $peer } heeft de uitwisseling beëindigd voordat er
 exchange-said-other-project = { $peer } heeft een ander project, geen kopie van dit project. Er is in geen van beide richtingen iets verstuurd.
 exchange-said-theirs-needs-newer = De kopie die { $peer } stuurde, is geschreven door een nieuwere versie van Skribisto, dus ze kan hier niet worden gelezen. Ze is niet bewaard.
 exchange-said-theirs-unreadable = De kopie die { $peer } stuurde, kan hier niet als project worden gelezen. Ze is niet bewaard.
-exchange-said-received-peer-left = De versie die { $peer } stuurde, staat op deze computer, maar { $peer } was weg voordat het te horen kreeg wat er volgt. Er is niets naar { $peer } gestuurd: wissel later opnieuw uit om het te sturen wat u beslist. Hier wordt niets vervangen totdat u kiest.
+exchange-said-received-peer-left = De versie die { $peer } stuurde, staat op deze computer, maar { $peer } was weg voordat de uitwisseling verder kon gaan: er is niets meer naar { $peer } gestuurd. Wissel later opnieuw uit om het te sturen wat u beslist. Hier wordt niets vervangen totdat u kiest.
 exchange-said-sent-unreadable = De versie van deze computer heeft { $peer } in zijn geheel bereikt, maar { $peer } zei dat het die niet kan lezen, dus het heeft die niet aangenomen.
 exchange-said-sent-not-taken = De versie van deze computer heeft { $peer } in zijn geheel bereikt, en { $peer } heeft die niet aangenomen: het zei dat het die versie of een latere heeft, of een ander project.
 exchange-said-peer-left = { $peer } was weg voordat de uitwisseling klaar was. Er is niets naar { $peer } gestuurd, en niets van wat het stuurde wordt hier bewaard.
 exchange-said-guest-declined = { $peer } zei nee, of sloot zijn sessie, voordat er iets was verstuurd. Dit project is niet gewijzigd.
-exchange-said-no-result-guest = { $peer } heeft de versie van deze computer ontvangen en ervoor gekozen niets terug te sturen: de twee versies blijven gescheiden. Dit project is niet gewijzigd.
+exchange-said-no-result-guest = { $peer } heeft de versie van deze computer ontvangen en niets teruggestuurd. Dit project is niet gewijzigd.
 exchange-said-peer-needs-newer = { $peer } kan de versie van deze computer niet lezen: het heeft een nieuwere versie van Skribisto nodig. Hier is niets veranderd.
 exchange-said-peer-cannot-read = { $peer } kon de versie van deze computer niet lezen. Hier is niets veranderd.
 exchange-said-not-taken-held = De versie die { $peer } stuurde, is aangekomen, maar deze computer heeft die versie of een latere, dus ze is niet bewaard.
 exchange-said-not-taken-other = De versie die { $peer } stuurde, is aangekomen, maar het is een ander project, dus ze is niet bewaard.
-exchange-said-result-sent = Het samengevoegde project heeft { $peer } in zijn geheel bereikt, en { $peer } bewaart het.
+exchange-said-result-sent = Het samengevoegde project heeft { $peer } in zijn geheel bereikt, en { $peer } zei het aan te nemen: daar wordt niets vervangen totdat wie het gebruikt, beslist.
 exchange-said-nothing-sent = { $peer } heeft te horen gekregen dat er niets terugkomt: de twee versies blijven gescheiden.
 exchange-said-result-unreadable = Het samengevoegde project heeft { $peer } in zijn geheel bereikt, maar { $peer } zei dat het dat niet kan lezen, dus het heeft het niet aangenomen.
 exchange-said-result-not-taken = Het samengevoegde project heeft { $peer } in zijn geheel bereikt, en { $peer } heeft het niet aangenomen: het zei dat het die versie of een latere heeft.
 exchange-said-unsaid = De uitwisseling is afgelopen zonder te zeggen wat er is gedaan.
+exchange-checking = Het adres en de code worden gelezen…
+exchange-asking-unknown = Of { $peer } nog wacht, weet u pas wanneer u antwoordt.
+exchange-decide-unknown = Of { $peer } nog wacht, weet u pas wanneer u uw antwoord stuurt.
+exchange-decide-merged = De twee versies zijn in dit project samengevoegd. { $peer } wacht: stuur het samengevoegde project ernaartoe, of stuur niets terug.
+exchange-send-merged = Het samengevoegde project sturen
+exchange-merging-note = De samenvoeging wordt in dit project geschreven. Deze stap kan niet worden gestopt; het venster gaat vanzelf verder wanneer die klaar is.
+exchange-ended-merged = Dit project bevat de twee samengevoegde versies.
+exchange-ended-taken = Het andere apparaat had de versie van deze computer in zijn geheel ontvangen en gezegd die aan te nemen; er is geen antwoord teruggekomen.
+# Gevraagd voordat de kopie die een ander apparaat stuurde, wordt achtergelaten. { $peer } is de naam van dat apparaat.
+exchange-leave-title = Achterlaten wat { $peer } stuurde?
+exchange-leave-text = Wat { $peer } stuurde, staat alleen op deze computer totdat u het achterlaat. { $peer } heeft nog zijn eigen versie; deze computer bewaart niets van wat het stuurde.
+exchange-leave-close = Achterlaten en sluiten
+exchange-leave-again = Achterlaten en opnieuw beginnen
+exchange-said-nothing-sent-merged = Dit project bevat de twee samengevoegde versies. { $peer } heeft te horen gekregen dat er niets terugkomt: er is niets naar { $peer } gestuurd.
 
 ## Hoe een stap van een uitwisseling die is gestopt, wordt verwoord. “Het andere apparaat” is het
 ## apparaat aan de andere kant.
 exchange-cancelled-nothing = Geannuleerd. Er is niets veranderd.
 exchange-cancelled-await = Het wachten op een ander apparaat is gestopt. De code werkt niet meer.
-exchange-cancelled-write-offer = Geannuleerd voordat er iets was verstuurd. Het andere apparaat heeft nee te horen gekregen.
+exchange-cancelled-write-offer = Geannuleerd voordat de code werd getoond. Er is niets verstuurd.
 exchange-cancelled-serve = Geannuleerd voordat de kopie van dit project het andere apparaat in zijn geheel had bereikt. Niets van wat het stuurde wordt hier bewaard.
 exchange-cancelled-write-result = Het schrijven van het samengevoegde project is geannuleerd. Er is niets verstuurd.
 exchange-cancelled-reply = Geannuleerd voordat het antwoord het andere apparaat in zijn geheel had bereikt. De uitwisseling is voorbij.
 exchange-cancelled-write-mine = Geannuleerd voordat er iets was verstuurd. Dit project is niet gewijzigd.
 exchange-cancelled-join = Geannuleerd. Het andere apparaat heeft de versie van deze computer niet aangenomen, niets van wat het stuurde wordt hier bewaard, en dit project is niet gewijzigd.
-exchange-refused-cancelled-after-sent = Geannuleerd, maar pas nadat het andere apparaat de versie van deze computer in zijn geheel had ontvangen en had gezegd die te bewaren. Er is niets teruggekomen, en dit project is niet gewijzigd.
+exchange-refused-cancelled-after-sent = Geannuleerd, maar pas nadat het andere apparaat de versie van deze computer in zijn geheel had ontvangen en had gezegd die aan te nemen. Er is niets teruggekomen, en dit project is niet gewijzigd.
 exchange-refused-receipt-unconfirmed = De kopie van dit project is in zijn geheel verstuurd, maar het andere apparaat heeft niet bevestigd dat het die heeft ontvangen: misschien heeft het die, misschien niet. Hier is niets veranderd.
 exchange-refused-result-receipt-unconfirmed = Het samengevoegde project is in zijn geheel verstuurd, maar het andere apparaat heeft niet bevestigd dat het dat heeft ontvangen: misschien heeft het dat, misschien niet.
 exchange-refused-no-session-host = Deze uitwisseling is op deze computer niet meer open. Toon een nieuwe code om opnieuw uit te wisselen.
@@ -5156,10 +5172,10 @@ exchange-refused-too-many-attempts-guest = Het andere apparaat heeft zijn sessie
 exchange-refused-too-many-connections-host = Er kwamen zoveel verbindingen binnen dat de sessie is gesloten. Toon een nieuwe code om het opnieuw te proberen.
 exchange-refused-too-many-connections-guest = Het andere apparaat heeft zijn sessie gesloten na te veel verbindingen. Daar is een nieuwe code nodig.
 exchange-refused-handshake-refused = Het apparaat op dat adres heeft de uitwisseling niet geopend: het toont deze code niet, of zijn antwoord is onderweg gewijzigd. Dit betekent niet dat de code verkeerd is. Er is niets verstuurd.
-exchange-refused-copy-changed-host = Er is niets verstuurd: de kopie van dit project is gewijzigd terwijl ze werd genomen. Toon een nieuwe code om het opnieuw te proberen.
-exchange-refused-copy-changed-guest = Er is niets verstuurd: de kopie van dit project is gewijzigd terwijl ze werd genomen. Probeer het opnieuw.
-exchange-refused-result-changed = Er is niets verstuurd: het samengevoegde project is gewijzigd terwijl het werd genomen.
-exchange-refused-ended-without-result = Het andere apparaat heeft de versie van deze computer ontvangen en gezegd die te bewaren, en heeft daarna de uitwisseling beëindigd voordat het over de twee versies had beslist. Er is niets teruggekomen, en dit project is niet gewijzigd.
+exchange-refused-copy-changed-host = Er is niets verstuurd: de kopie van dit project is gewijzigd terwijl ze werd gekopieerd. Toon een nieuwe code om het opnieuw te proberen.
+exchange-refused-copy-changed-guest = Er is niets verstuurd: de kopie van dit project is gewijzigd terwijl ze werd gekopieerd. Probeer het opnieuw.
+exchange-refused-result-changed = Er is niets verstuurd: het samengevoegde project is gewijzigd terwijl het werd gekopieerd.
+exchange-refused-ended-without-result = Het andere apparaat heeft de versie van deze computer in zijn geheel ontvangen en gezegd die aan te nemen, en heeft daarna de uitwisseling beëindigd zonder een antwoord te sturen. Er is niets teruggekomen, en dit project is niet gewijzigd.
 exchange-refused-local-error = Er is iets mislukt op deze computer (een bestand, een verbinding, of zijn bron van willekeurige getallen), dus de uitwisseling is gestopt.
 exchange-refused-other-project = Er is niets verstuurd: het samengevoegde project is geen kopie van het project van het andere apparaat.
 exchange-refused-expired-host = { $minutes ->
@@ -5168,7 +5184,7 @@ exchange-refused-expired-host = { $minutes ->
 }
 exchange-refused-expired-guest = De tijd van de sessie op het andere apparaat is om. Daar is een nieuwe code nodig.
 exchange-refused-wrong-code = Wat er op dat adres antwoordde, heeft de code geweigerd. Dat bewijst niet dat de code verkeerd is: vergelijk de code en het adres met het andere apparaat, en probeer het daarna opnieuw.
-exchange-refused-unreachable = Geen antwoord van { $address }. Misschien zitten de twee apparaten niet op hetzelfde netwerk, blokkeert een firewall de verbinding, of houdt het netwerk zijn apparaten van elkaar gescheiden. Dit is geen verkeerde code.
+exchange-refused-unreachable = Geen antwoord van { $address }. Misschien is het adres of de poort verkeerd getypt, zitten de twee apparaten niet op hetzelfde netwerk, blokkeert een firewall de verbinding, of houdt het netwerk zijn apparaten van elkaar gescheiden. Dit is geen verkeerde code.
 exchange-refused-timed-out = Het andere apparaat heeft te lang niet geantwoord, dus de uitwisseling is gestopt.
 exchange-refused-peer-gone-serve = De verbinding met het andere apparaat is midden in de uitwisseling verbroken. Niets van wat het stuurde wordt hier bewaard.
 exchange-refused-peer-gone-reply = Het andere apparaat was weg voordat het antwoord het in zijn geheel had bereikt.

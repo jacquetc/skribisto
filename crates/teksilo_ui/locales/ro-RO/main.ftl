@@ -5836,6 +5836,8 @@ copies-share-no-folder = Nu a fost scrisă nicio copie: nu există niciun dosar 
 dialog-keep-received-title = Păstrează copia ca proiect separat
 # { $path } este locul unde trebuia păstrată copia; { $error } motivul pentru care nu a putut fi.
 copies-keep-received-failed = Copia nu a putut fi păstrată în { $path }: { $error }
+copies-keep-received-open = Nu s-a scris nimic: { $path } este un proiect deschis în Skribisto. Alegeți alt nume sau alt dosar.
+copies-keep-received-changed = Nu s-a scris nimic: fișierul de la { $path } s-a modificat după ce l-ați ales. Păstrați din nou copia.
 copies-request-refused = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută. Încercați din nou; dacă se repetă, raportați problema.
 # Întrebare pusă când un fișier care se deschide conține un proiect pe care scriitorul îl are deja.
 copies-offer-title = Aveți deja acest proiect
@@ -5946,7 +5948,7 @@ exchange-address-label = Adresă
 exchange-address-placeholder = 192.168.1.20:41234
 exchange-code-label = Cod
 exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
-exchange-entering-paste = Puteți și lipi textul complet al codului în câmpul Adresă: începe cu skribisto-link:.
+exchange-entering-paste = Dacă aveți textul complet al codului (începe cu skribisto-link:), îl puteți lipi în schimb în câmpul Adresă.
 exchange-entering-network = Acest calculator își oferă propria versiune a acestui proiect; nu se înlocuiește nimic aici înainte să alegeți.
 exchange-connect = Conectează
 # Titlul sfârșitului unui schimb. { $peer } poate fi numele celuilalt dispozitiv.
@@ -5955,7 +5957,7 @@ exchange-stopped-title = Schimbul s-a oprit
 exchange-cancelled-title = Anulat
 exchange-declined-title = Ați refuzat
 exchange-declined = Ați refuzat { $peer }. Nu s-a trimis nimic, iar sesiunea este închisă.
-exchange-ended-compare-hint = Ce a trimis { $peer } se află pe acest calculator. Compară și decide arată cum se raportează la acest proiect: să îl înlocuiți, să le îmbinați pe cele două sau să le păstrați pe amândouă.
+exchange-ended-compare-hint = Ce a trimis { $peer } se află pe acest calculator. Compară și decide arată cum se raportează la acest proiect: să înlocuiți acest proiect cu el, să le îmbinați pe cele două sau să le păstrați pe amândouă.
 exchange-show-new-code = Afișează un cod nou
 exchange-try-again = Încearcă din nou
 # Un pas a eșuat cu o eroare pentru care Skribisto nu are cuvinte proprii. { $error } este acea eroare.
@@ -5963,9 +5965,9 @@ exchange-failed-untagged = Schimbul s-a oprit: { $error }
 
 ## Cum s-a încheiat un schimb. { $peer } este numele celuilalt dispozitiv.
 exchange-said-same = { $peer } și acest calculator au aceeași versiune a acestui proiect. Nu s-a trimis nimic.
-exchange-said-sent-first = { $peer } nu avea nicio copie a acestui proiect. A primit întreagă versiunea acestui calculator și o păstrează.
-exchange-said-sent-newer = Versiunea acestui calculator era cea mai nouă. { $peer } a primit-o întreagă și o păstrează.
-exchange-said-sent = { $peer } a primit întreagă versiunea acestui calculator și o păstrează.
+exchange-said-sent-first = { $peer } nu avea nicio copie a acestui proiect. A primit întreagă versiunea acestui calculator și a spus că o preia: acolo nu se înlocuiește nimic până nu decide persoana care îl folosește.
+exchange-said-sent-newer = Versiunea acestui calculator era cea mai nouă. { $peer } a primit-o întreagă și a spus că o preia: acolo nu se înlocuiește nimic până nu decide persoana care îl folosește.
+exchange-said-sent = { $peer } a primit întreagă versiunea acestui calculator și a spus că o preia: acolo nu se înlocuiește nimic până nu decide persoana care îl folosește.
 exchange-said-received-newer = { $peer } are o versiune mai nouă a acestui proiect, iar ea se află acum pe acest calculator. Nu se înlocuiește nimic până nu alegeți.
 exchange-said-received-both = Versiunea trimisă de { $peer } se află pe acest calculator. Atât ea, cât și acest proiect au fost modificate: nu se înlocuiește nimic până nu alegeți.
 exchange-said-received-no-common = Versiunea trimisă de { $peer } se află pe acest calculator, dar niciunul dintre cele două fișiere nu consemnează o stare prin care a trecut celălalt. Nu se înlocuiește nimic până nu alegeți.
@@ -5974,33 +5976,47 @@ exchange-said-peer-ended = { $peer } a încheiat schimbul înainte să fie trimi
 exchange-said-other-project = { $peer } are alt proiect, nu o copie a acestuia. Nu s-a trimis nimic, în niciun sens.
 exchange-said-theirs-needs-newer = Copia trimisă de { $peer } a fost scrisă de o versiune mai nouă de Skribisto, așa că nu poate fi citită aici. Nu a fost păstrată.
 exchange-said-theirs-unreadable = Copia trimisă de { $peer } nu poate fi citită ca proiect aici. Nu a fost păstrată.
-exchange-said-received-peer-left = Versiunea trimisă de { $peer } se află pe acest calculator, dar { $peer } a plecat înainte să afle ce urmează. Nu i s-a trimis nimic: faceți din nou un schimb mai târziu pentru a-i trimite ce decideți. Nu se înlocuiește nimic aici până nu alegeți.
+exchange-said-received-peer-left = Versiunea trimisă de { $peer } se află pe acest calculator, dar { $peer } nu mai era acolo înainte ca schimbul să poată continua: nu i s-a mai trimis nimic. Faceți din nou un schimb mai târziu pentru a-i trimite ce decideți. Nu se înlocuiește nimic aici până nu alegeți.
 exchange-said-sent-unreadable = Versiunea acestui calculator a ajuns întreagă la { $peer }, dar { $peer } a spus că nu o poate citi, așa că nu a preluat-o.
 exchange-said-sent-not-taken = Versiunea acestui calculator a ajuns întreagă la { $peer }, iar { $peer } nu a preluat-o: a spus că are acea versiune sau una ulterioară, ori alt proiect.
 exchange-said-peer-left = { $peer } a plecat înainte de sfârșitul schimbului. Nu i s-a trimis nimic, iar nimic din ce a trimis nu este păstrat aici.
 exchange-said-guest-declined = { $peer } a spus nu sau și-a închis sesiunea înainte să se trimită ceva. Acest proiect nu a fost modificat.
-exchange-said-no-result-guest = { $peer } a primit versiunea acestui calculator și a ales să nu trimită nimic înapoi: cele două versiuni rămân separate. Acest proiect nu a fost modificat.
+exchange-said-no-result-guest = { $peer } a primit versiunea acestui calculator și nu a trimis nimic înapoi. Acest proiect nu a fost modificat.
 exchange-said-peer-needs-newer = { $peer } nu poate citi versiunea acestui calculator: are nevoie de o versiune mai nouă de Skribisto. Nu s-a modificat nimic aici.
 exchange-said-peer-cannot-read = { $peer } nu a putut citi versiunea acestui calculator. Nu s-a modificat nimic aici.
 exchange-said-not-taken-held = Versiunea trimisă de { $peer } a sosit, dar acest calculator are acea versiune sau una ulterioară, așa că nu a fost păstrată.
 exchange-said-not-taken-other = Versiunea trimisă de { $peer } a sosit, dar este alt proiect, așa că nu a fost păstrată.
-exchange-said-result-sent = Proiectul îmbinat a ajuns întreg la { $peer }, iar { $peer } îl păstrează.
+exchange-said-result-sent = Proiectul îmbinat a ajuns întreg la { $peer }, iar { $peer } a spus că îl preia: acolo nu se înlocuiește nimic până nu decide persoana care îl folosește.
 exchange-said-nothing-sent = S-a transmis către { $peer } că nu vine nimic înapoi: cele două versiuni rămân separate.
 exchange-said-result-unreadable = Proiectul îmbinat a ajuns întreg la { $peer }, dar { $peer } a spus că nu îl poate citi, așa că nu l-a preluat.
 exchange-said-result-not-taken = Proiectul îmbinat a ajuns întreg la { $peer }, iar { $peer } nu l-a preluat: a spus că are acea versiune sau una ulterioară.
 exchange-said-unsaid = Schimbul s-a încheiat fără să spună ce s-a făcut.
+exchange-checking = Se citesc adresa și codul…
+exchange-asking-unknown = Veți afla dacă { $peer } mai așteaptă abia când răspundeți.
+exchange-decide-unknown = Veți afla dacă { $peer } mai așteaptă abia când trimiteți răspunsul.
+exchange-decide-merged = Cele două versiuni sunt îmbinate în acest proiect. { $peer } așteaptă: trimiteți-i proiectul îmbinat sau nu trimiteți nimic înapoi.
+exchange-send-merged = Trimite proiectul îmbinat
+exchange-merging-note = Îmbinarea se scrie în acest proiect. Acest pas nu poate fi oprit; fereastra continuă singură când se termină.
+exchange-ended-merged = Acest proiect conține cele două versiuni îmbinate.
+exchange-ended-taken = Celălalt dispozitiv primise întreagă versiunea acestui calculator și spusese că o preia; nu a venit niciun răspuns înapoi.
+# Întrebare pusă înainte de a lăsa copia trimisă de alt dispozitiv. { $peer } este numele acelui dispozitiv.
+exchange-leave-title = Lăsați ce a trimis { $peer }?
+exchange-leave-text = Ce a trimis { $peer } se află pe acest calculator doar până îl lăsați. { $peer } are în continuare propria versiune; acest calculator nu păstrează nimic din ce a trimis.
+exchange-leave-close = Lasă și închide
+exchange-leave-again = Lasă și începe din nou
+exchange-said-nothing-sent-merged = Acest proiect conține cele două versiuni îmbinate. S-a transmis către { $peer } că nu vine nimic înapoi: nu i s-a trimis nimic.
 
 ## Cum se spune un pas al unui schimb care s-a oprit. „Celălalt dispozitiv” este dispozitivul
 ## de la celălalt capăt.
 exchange-cancelled-nothing = Anulat. Nu s-a modificat nimic.
 exchange-cancelled-await = S-a oprit așteptarea unui alt dispozitiv. Codul nu mai funcționează.
-exchange-cancelled-write-offer = Anulat înainte să se trimită ceva. Celălalt dispozitiv a primit un refuz.
+exchange-cancelled-write-offer = Anulat înainte să fie afișat codul. Nu s-a trimis nimic.
 exchange-cancelled-serve = Anulat înainte ca copia acestui proiect să ajungă întreagă la celălalt dispozitiv. Nimic din ce a trimis acesta nu este păstrat aici.
 exchange-cancelled-write-result = Scrierea proiectului îmbinat a fost anulată. Nu s-a trimis nimic.
 exchange-cancelled-reply = Anulat înainte ca răspunsul să ajungă întreg la celălalt dispozitiv. Schimbul s-a încheiat.
 exchange-cancelled-write-mine = Anulat înainte să se trimită ceva. Acest proiect nu a fost modificat.
 exchange-cancelled-join = Anulat. Celălalt dispozitiv nu a preluat versiunea acestui calculator, nimic din ce a trimis nu este păstrat aici, iar acest proiect nu a fost modificat.
-exchange-refused-cancelled-after-sent = Anulat, dar abia după ce celălalt dispozitiv primise întreagă versiunea acestui calculator și spusese că o păstrează. Nu a venit nimic înapoi, iar acest proiect nu a fost modificat.
+exchange-refused-cancelled-after-sent = Anulat, dar abia după ce celălalt dispozitiv primise întreagă versiunea acestui calculator și spusese că o preia. Nu a venit nimic înapoi, iar acest proiect nu a fost modificat.
 exchange-refused-receipt-unconfirmed = Copia acestui proiect a fost trimisă întreagă, dar celălalt dispozitiv nu a confirmat că a primit-o: s-ar putea să o aibă sau nu. Nu s-a modificat nimic aici.
 exchange-refused-result-receipt-unconfirmed = Proiectul îmbinat a fost trimis întreg, dar celălalt dispozitiv nu a confirmat că l-a primit: s-ar putea să îl aibă sau nu.
 exchange-refused-no-session-host = Acest schimb nu mai este deschis pe acest calculator. Afișați un cod nou pentru a face din nou un schimb.
@@ -6018,10 +6034,10 @@ exchange-refused-too-many-attempts-guest = Celălalt dispozitiv și-a închis se
 exchange-refused-too-many-connections-host = Au venit atât de multe conexiuni încât sesiunea a fost închisă. Afișați un cod nou pentru a încerca din nou.
 exchange-refused-too-many-connections-guest = Celălalt dispozitiv și-a închis sesiunea după prea multe conexiuni. Acolo este nevoie de un cod nou.
 exchange-refused-handshake-refused = Dispozitivul de la acea adresă nu a deschis schimbul: nu afișează acest cod, sau răspunsul lui a fost modificat pe drum. Asta nu înseamnă că codul este greșit. Nu s-a trimis nimic.
-exchange-refused-copy-changed-host = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era preluată. Afișați un cod nou pentru a încerca din nou.
-exchange-refused-copy-changed-guest = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era preluată. Încercați din nou.
-exchange-refused-result-changed = Nu s-a trimis nimic: proiectul îmbinat s-a modificat în timp ce era preluat.
-exchange-refused-ended-without-result = Celălalt dispozitiv a primit versiunea acestui calculator și a spus că o păstrează, apoi a încheiat schimbul înainte să decidă ce face cu cele două versiuni. Nu a venit nimic înapoi, iar acest proiect nu a fost modificat.
+exchange-refused-copy-changed-host = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era copiată. Afișați un cod nou pentru a încerca din nou.
+exchange-refused-copy-changed-guest = Nu s-a trimis nimic: copia acestui proiect s-a modificat în timp ce era copiată. Încercați din nou.
+exchange-refused-result-changed = Nu s-a trimis nimic: proiectul îmbinat s-a modificat în timp ce era copiat.
+exchange-refused-ended-without-result = Celălalt dispozitiv a primit întreagă versiunea acestui calculator și a spus că o preia, apoi a încheiat schimbul fără să trimită un răspuns. Nu a venit nimic înapoi, iar acest proiect nu a fost modificat.
 exchange-refused-local-error = Ceva a eșuat pe acest calculator (un fișier, o conexiune sau sursa lui de numere aleatorii), așa că schimbul s-a oprit.
 exchange-refused-other-project = Nu s-a trimis nimic: proiectul îmbinat nu este o copie a proiectului celuilalt dispozitiv.
 exchange-refused-expired-host = { $minutes ->
@@ -6031,7 +6047,7 @@ exchange-refused-expired-host = { $minutes ->
    }
 exchange-refused-expired-guest = Sesiunii de pe celălalt dispozitiv i-a expirat timpul. Acolo este nevoie de un cod nou.
 exchange-refused-wrong-code = Ce a răspuns la acea adresă a refuzat codul. Asta nu dovedește că codul este greșit: comparați codul și adresa cu cele de pe celălalt dispozitiv, apoi încercați din nou.
-exchange-refused-unreachable = Niciun răspuns de la { $address }. S-ar putea ca cele două dispozitive să nu fie în aceeași rețea, ca un firewall să blocheze conexiunea sau ca rețeaua să își țină dispozitivele separate unele de altele. Nu este vorba de un cod greșit.
+exchange-refused-unreachable = Niciun răspuns de la { $address }. S-ar putea ca adresa sau portul ei să fie scrise greșit, ca cele două dispozitive să nu fie în aceeași rețea, ca un firewall să blocheze conexiunea sau ca rețeaua să își țină dispozitivele separate unele de altele. Nu este vorba de un cod greșit.
 exchange-refused-timed-out = Celălalt dispozitiv nu a mai răspuns prea mult timp, așa că schimbul s-a oprit.
 exchange-refused-peer-gone-serve = Conexiunea cu celălalt dispozitiv s-a întrerupt în mijlocul schimbului. Nimic din ce a trimis nu este păstrat aici.
 exchange-refused-peer-gone-reply = Celălalt dispozitiv plecase înainte ca răspunsul să ajungă întreg la el.

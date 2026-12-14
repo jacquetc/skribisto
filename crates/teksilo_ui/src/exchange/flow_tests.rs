@@ -16,15 +16,14 @@
 //! The backend keeps its sessions in one list per process, so these tests run one
 //! at a time.
 
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use frontend::common::event::{Event, LongOperationEvent, Origin};
-use frontend::common::long_operation::{
-    LongOperation, OperationError, OperationProgress, OperationStatus,
-};
+use frontend::common::event::{Event, Origin};
+use frontend::common::long_operation::{LongOperation, OperationProgress};
 use frontend::link_management::linking::{self, Setup};
 use frontend::link_management::{
     JoinLinkDto, JoinLinkOutcome, JoinRelation, LinkJoinedDto, LinkRelation, ReplyLinkOutcome,
@@ -34,7 +33,7 @@ use teksilo::core::ModalContent;
 use teksilo::core::widget_tree::WidgetTree;
 use teksilo::prelude::*;
 
-use super::state::{Ending, Input, Stage, Step};
+use super::state::{Ending, Stage, Step};
 use super::{ExchangeViewModel, Ports};
 use crate::app::WindowRole;
 use crate::copies::CopiesViewModel;
@@ -90,7 +89,7 @@ fn last_join() -> JoinLinkDto {
 
 fn loopback() -> Ports {
     Ports {
-        prepare: Rc::new(|_, dto| linking::prepare_with(dto, &setup())),
+        prepare: Arc::new(|_, _, dto| linking::prepare_with(dto, &setup())),
         join: Rc::new(|ctx, dto| {
             LAST_JOIN.with(|j| *j.borrow_mut() = Some(dto.clone()));
             Ok(
@@ -98,6 +97,76 @@ fn loopback() -> Ports {
                     .start_operation(LoopbackJoin(dto.clone())),
             )
         }),
+        policy: device_link::AddressPolicy::Loopback,
+    }
+}
+
+/// The window around the dialog, as the application builds it for what the
+/// exchange relies on: the copies' and the exchange's own wiring (`wire`, their
+/// subscriptions and observers, unchanged), and the window's id seeding on
+/// `LoadWork` and `CloseWork` (`app::wiring::project_events`: the first `LoadWork`
+/// subscriber seeds, `CloseWork` dismisses the top overlay unless the exchange
+/// holds it, then forgets the ids).
+struct TestWindow {
+    copies: CopiesViewModel,
+    vm: ExchangeViewModel,
+    ids: crate::app_ids::AppIds,
+    app_ctx: Rc<frontend::AppContext>,
+    /// How many times `CloseWork` would have dismissed the top overlay.
+    dismissed_by_close: Rc<std::cell::Cell<u32>>,
+    /// How many `CloseWork` of this window's Work were heard.
+    closes_heard: Rc<std::cell::Cell<u32>>,
+}
+
+impl std::fmt::Debug for TestWindow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TestWindow").finish()
+    }
+}
+
+impl Widget for TestWindow {
+    fn build(&mut self, ctx: &mut BuildContext) -> Vec<WidgetId> {
+        use frontend::common::event::WorkManagementEvent;
+        self.copies.wire(ctx);
+        self.vm.wire(ctx);
+        let (ids, app_ctx) = (self.ids.clone(), self.app_ctx.clone());
+        ctx.subscribe_event(
+            Origin::WorkManagement(WorkManagementEvent::LoadWork),
+            move |event: &Event| {
+                if ids.is_bootstrap_or_own(&event.ids)
+                    && let Some(&work) = event.ids.first()
+                {
+                    ids.seed(&app_ctx, work);
+                }
+            },
+        );
+        let (ids, dismissed, heard) = (
+            self.ids.clone(),
+            self.dismissed_by_close.clone(),
+            self.closes_heard.clone(),
+        );
+        ctx.subscribe_event_with_ctx(
+            Origin::WorkManagement(WorkManagementEvent::CloseWork),
+            move |event: &Event, _c: &mut EventContext| {
+                if !ids.is_event_for_my_work(&event.ids) {
+                    return;
+                }
+                heard.set(heard.get() + 1);
+                if !super::holds_dialog_through_close(&event.ids) {
+                    dismissed.set(dismissed.get() + 1);
+                }
+                ids.clear();
+            },
+        );
+        Vec::new()
+    }
+
+    fn layout_response(&self, _proposal: SizeProposal, _ctx: &LayoutContext) -> LayoutResponse {
+        Size::new(0.0, 0.0).into()
+    }
+
+    fn children(&self) -> Vec<WidgetId> {
+        Vec::new()
     }
 }
 
@@ -105,10 +174,16 @@ fn loopback() -> Ports {
 struct Side {
     project: RealProject,
     copies: CopiesViewModel,
+    save_state: SaveStateViewModel,
     vm: ExchangeViewModel,
     tree: WidgetTree,
+    posted: crate::test_support::PostedEvents,
     /// The dialog, once built in the tree.
     dialog: Option<WidgetId>,
+    /// The dialog's own `on_dismiss`, as the framework calls it.
+    on_dismiss: Option<teksilo::core::overlay::OverlayDismissCallback>,
+    dismissed_by_close: Rc<std::cell::Cell<u32>>,
+    closes_heard: Rc<std::cell::Cell<u32>>,
     state: tempfile::TempDir,
     aside: tempfile::TempDir,
 }
@@ -116,12 +191,18 @@ struct Side {
 impl Side {
     fn new(project: RealProject, name: &'static str) -> Self {
         let save_state = SaveStateViewModel::new(project.app_ctx.clone(), project.ids.clone());
+        let request_save: Rc<dyn Fn()> = Rc::new({
+            let save_state = save_state.clone();
+            move || {
+                let _ = save_state.request_save();
+            }
+        });
         let aside = tempfile::tempdir().unwrap();
         let mut copies = CopiesViewModel::new(
             project.app_ctx.clone(),
             project.ids.clone(),
             Rc::new(|| true),
-            save_state,
+            save_state.clone(),
             SaveAsViewModel::new(
                 project.app_ctx.clone(),
                 project.ids.clone(),
@@ -144,18 +225,35 @@ impl Side {
             project.app_ctx.clone(),
             project.ids.clone(),
             Rc::new(|| true),
+            request_save,
             copies.clone(),
             Rc::new(move || name.to_string()),
             Some(state.path().to_path_buf()),
             loopback(),
         );
-        let tree = crate::test_support::tree_with_events(&project.app_ctx);
+        let (mut tree, posted) = crate::test_support::tree_with_delivered_events(&project.app_ctx);
+        let dismissed_by_close = Rc::new(std::cell::Cell::new(0));
+        let closes_heard = Rc::new(std::cell::Cell::new(0));
+        tree.add(TestWindow {
+            copies: copies.clone(),
+            vm: vm.clone(),
+            ids: project.ids.clone(),
+            app_ctx: project.app_ctx.clone(),
+            dismissed_by_close: dismissed_by_close.clone(),
+            closes_heard: closes_heard.clone(),
+        });
+        tree.layout(SizeProposal::exact(1000.0, 800.0));
         Self {
             project,
             copies,
+            save_state,
             vm,
             tree,
+            posted,
             dialog: None,
+            on_dismiss: None,
+            dismissed_by_close,
+            closes_heard,
             state,
             aside,
         }
@@ -168,10 +266,6 @@ impl Side {
 
     /// Open the exchange dialog, as *Work ▸ Exchange with another device…* does.
     fn open_dialog(&mut self) {
-        // A dialog opened before is gone: its window would have closed it.
-        if self.dialog.is_some() {
-            self.tree = crate::test_support::tree_with_events(&self.project.app_ctx);
-        }
         let vm = self.vm.clone();
         press(&mut self.tree, move |c| super::present(c, vm.clone()));
         let request = self
@@ -184,11 +278,25 @@ impl Side {
             request.title.as_deref(),
             Some("Exchange with another device")
         );
+        self.on_dismiss = request.on_dismiss.clone();
         let ModalContent::Deferred(builder) = request.content else {
             panic!("the dialog presents deferred content");
         };
+        // A dialog opened before is gone: its window took it down.
+        if let Some(old) = self.dialog.take() {
+            self.tree.destroy_subtree_for_testing(old);
+        }
         self.dialog = Some(builder(&mut self.tree));
         self.layout();
+    }
+
+    /// The dialog goes, by a path that is not its own (its window closing): the
+    /// framework calls its `on_dismiss`.
+    fn dialog_taken_down(&mut self) {
+        let dismiss = self.on_dismiss.clone().expect("the dialog was presented");
+        press(&mut self.tree, move |c| {
+            dismiss(teksilo::core::overlay::DismissReason::Programmatic, c)
+        });
     }
 
     fn layout(&mut self) {
@@ -212,8 +320,8 @@ impl Side {
         self.layout();
     }
 
-    /// Type `text` into the dialog's `nth` field.
-    fn type_into(&mut self, nth: usize, text: &str) {
+    /// The dialog's fields.
+    fn fields(&mut self) -> Vec<WidgetId> {
         self.layout();
         let mut fields = Vec::new();
         collect(
@@ -222,7 +330,12 @@ impl Side {
             "TextInputField",
             &mut fields,
         );
-        let field = fields[nth];
+        fields
+    }
+
+    /// Type `text` into the dialog's `nth` field.
+    fn type_into(&mut self, nth: usize, text: &str) {
+        let field = self.fields()[nth];
         self.tree.dispatch_event(WidgetEvent::AccessAction {
             action: teksilo::core::accesskit::Action::SetValue,
             target: Some(field),
@@ -235,73 +348,21 @@ impl Side {
         self.layout();
     }
 
-    /// The operations this side runs: the exchange's step, and the copies'.
-    fn running(&self) -> Vec<String> {
-        let mut ops: Vec<String> = self.vm.running_op().into_iter().collect();
-        ops.extend(self.copies.running_ops());
-        ops
+    /// The first control of the dialog in Tab order: where a rebuilt card puts the
+    /// focus, and its initial focus.
+    fn first_control(&mut self) -> WidgetId {
+        self.layout();
+        self.tree
+            .focusables_in_tab_order(self.dialog.unwrap())
+            .first()
+            .copied()
+            .expect("the dialog has a control")
     }
 
-    /// Tell this side's view-models of every operation of theirs that ended, as
-    /// the window's subscriptions do. Whether one was.
-    fn deliver(&mut self) -> bool {
-        let mut delivered = false;
-        for op in self.running() {
-            let status = {
-                let manager = frontend::common::long_operation::lock_or_recover(
-                    &self.project.app_ctx.long_operation_manager,
-                );
-                if manager.is_operation_finished(&op) != Some(true) {
-                    continue;
-                }
-                let detail = match manager.get_operation_outcome(&op) {
-                    Err(OperationError::Failed { detail, .. }) => detail,
-                    _ => String::new(),
-                };
-                (manager.get_operation_status(&op), detail)
-            };
-            let (kind, data) = match status {
-                (Some(OperationStatus::Completed), _) => (
-                    LongOperationEvent::Completed,
-                    serde_json::json!({ "id": op }),
-                ),
-                (Some(OperationStatus::Failed(error)), detail) => (
-                    LongOperationEvent::Failed,
-                    serde_json::json!({ "id": op, "error": error, "detail": detail }),
-                ),
-                (Some(OperationStatus::Cancelled), _) => (
-                    LongOperationEvent::Cancelled,
-                    serde_json::json!({ "id": op }),
-                ),
-                other => panic!("{op}: {other:?}"),
-            };
-            let event = Event {
-                origin: Origin::LongOperation(kind.clone()),
-                ids: vec![],
-                data: Some(data.to_string()),
-            };
-            let (vm, copies) = (self.vm.clone(), self.copies.clone());
-            press(&mut self.tree, move |c| {
-                vm.on_long_op(Some(c), &kind, &event);
-                match kind {
-                    LongOperationEvent::Completed => copies.on_long_op_completed(c, &event),
-                    LongOperationEvent::Failed => copies.on_long_op_failed(c, &event),
-                    LongOperationEvent::Cancelled => copies.on_long_op_cancelled(&event),
-                    _ => {}
-                }
-            });
-            delivered = true;
-        }
-        delivered
-    }
-
-    /// The window shows the project at `path` now, as the window's `LoadWork`
-    /// subscriber seeds it after a reopen.
-    fn window_reloaded(&mut self) {
-        let works = frontend::commands::work_commands::get_all_work(&self.project.app_ctx).unwrap();
-        let newest = works.iter().map(|w| w.id).max().expect("a Work");
-        self.project.ids.seed(&self.project.app_ctx, newest);
-        self.vm.window_changed();
+    /// Hand the window's subscriptions every backend event posted so far, as the
+    /// event loop does.
+    fn deliver(&mut self) {
+        self.posted.deliver_all(&mut self.tree);
         self.layout();
     }
 
@@ -337,6 +398,14 @@ impl Side {
         let after = self.project.scenes()[0].0;
         self.project.add_scene_after(after, title);
         self.project.save();
+    }
+
+    /// A scene added in the window and not saved: the window holds it, the
+    /// project's file does not.
+    fn add_scene_unsaved(&self, title: &str) {
+        let after = self.project.scenes()[0].0;
+        self.project.add_scene_after(after, title);
+        self.save_state.bump_dirty();
     }
 }
 
@@ -401,7 +470,11 @@ fn titles(path: &str) -> Vec<String> {
 /// dialog, typing the address and the code; the host is asked about the guest.
 fn up_to_the_question(host: &mut Side, guest: &mut Side) -> (String, String) {
     host.open_dialog();
+    // The focus opens on the first choice.
+    let first = host.first_control();
+    assert_eq!(Some(first), host.tree.find_by_label("Show a code"));
     host.click("Show a code");
+    show_code(host);
     let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
         panic!("{:?}", host.vm.stage());
     };
@@ -417,6 +490,9 @@ fn up_to_the_question(host: &mut Side, guest: &mut Side) -> (String, String) {
 
     guest.open_dialog();
     guest.click("Enter a code");
+    // The focus opens on the address field.
+    let first = guest.first_control();
+    assert!(guest.fields().contains(&first), "{first:?}");
     guest.type_into(0, &address);
     // Typed in lower case, without its dashes.
     guest.type_into(1, &shown.typed_code.replace('-', " ").to_lowercase());
@@ -427,6 +503,13 @@ fn up_to_the_question(host: &mut Side, guest: &mut Side) -> (String, String) {
     assert!(host.shows("Laptop wants to exchange this project"));
     assert!(host.shows("This is the first time Laptop connects to this computer. Make sure it is the device you are exchanging with."));
     (address, shown.typed_code)
+}
+
+/// The host's copy written, its code shown.
+fn show_code(host: &mut Side) {
+    until_one(host, "the code", |s| {
+        !matches!(s.vm.stage(), Stage::Readying { .. })
+    });
 }
 
 /// Say yes, and let the exchange run until the host's dialog no longer runs a
@@ -463,7 +546,7 @@ fn until_one(side: &mut Side, what: &str, done: impl Fn(&Side) -> bool) {
 fn compare_what_came(side: &mut Side, labels: &[&str]) -> (String, Vec<bool>) {
     side.click("Compare and decide…");
     until_one(side, "the comparison", |s| {
-        s.copies.running_ops().is_empty()
+        !s.copies.waits_for_a_save() && s.copies.running_ops().is_empty()
     });
     side.answer(labels)
 }
@@ -543,7 +626,7 @@ fn a_newer_version_on_the_other_device_replaces_this_project_once_the_writer_agr
         assert!(host.shows("Laptop has a newer version of this project, and it is on this computer now. Nothing is replaced until you choose."));
         assert!(
             guest.shows(
-                "This computer's version was the newer. Desk received it whole, and keeps it."
+                "This computer's version was the newer. Desk received it whole and said it takes it: nothing is replaced there until its writer decides."
             )
         );
         // Nothing replaced yet.
@@ -598,7 +681,7 @@ fn a_newer_version_here_reaches_the_other_device_which_replaces_its_project() {
             }
         ));
         assert!(host.shows(
-            "This computer's version was the newer. Laptop received it whole, and keeps it."
+            "This computer's version was the newer. Laptop received it whole and said it takes it: nothing is replaced there until its writer decides."
         ));
         assert!(guest.shows("Desk has a newer version of this project, and it is on this computer now. Nothing is replaced until you choose."));
         let (title, offered) = compare_what_came(&mut guest, &[REPLACE]);
@@ -639,7 +722,13 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
         assert_eq!(join.label, "Laptop");
         assert!(join.payload.is_empty() && !join.address.is_empty() && !join.mine_path.is_empty());
         assert!(host.vm.session().is_some(), "the other device waits");
-        assert!(matches!(guest.vm.stage(), Stage::Joining { .. }));
+        // The guest heard, through its own wiring, that its version was taken
+        // and that it now waits for the merge.
+        assert!(
+            matches!(guest.vm.stage(), Stage::Joining { run } if run.taken),
+            "{:?}",
+            guest.vm.stage()
+        );
         assert!(host.shows("Laptop waits for your decision"));
         assert!(host.shows("The exchange stays open up to 60 minutes after your yes."));
 
@@ -685,11 +774,22 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
             "{merged:?}"
         );
 
-        // The window opens the merged project; it is written from there and sent.
-        host.window_reloaded();
+        // The window reopened the merged project in place (the copies' own
+        // reopen): its `CloseWork` left the exchange dialog up, its `LoadWork`
+        // seeded the ids, and the exchange's own observers saw it. Nothing is fed
+        // by hand.
         until(&mut host, &mut guest, "the result goes back", |h, g| {
             matches!(h.vm.stage(), Stage::Ended(_)) && matches!(g.vm.stage(), Stage::Ended(_))
         });
+        assert!(
+            host.closes_heard.get() >= 1,
+            "the reopen closed the Work the merge started from"
+        );
+        assert_eq!(
+            host.dismissed_by_close.get(),
+            0,
+            "the dialog stays through the reopen"
+        );
         assert!(matches!(
             host.ending(),
             Ending::Replied {
@@ -698,7 +798,11 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
                 ..
             }
         ));
-        assert!(host.shows("The merged project reached Laptop whole, and Laptop keeps it."));
+        assert!(host.shows("The merged project reached Laptop whole, and Laptop said it takes it: nothing is replaced there until its writer decides."));
+        assert!(host.shows("This project holds the two versions brought together."));
+        assert!(!super::holds_dialog_through_close(&[
+            1, 2, 3, 4, 5, 6, 7, 8
+        ]));
         assert!(linking::open_session_ids().is_empty());
         assert!(matches!(
             guest.ending(),
@@ -724,6 +828,40 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
             state(&guest.project.path.to_string_lossy()),
             state(&host.project.path.to_string_lossy())
         );
+    });
+}
+
+/// The writer types while the other device waits for the decision: *Compare
+/// and decide…* saves what the window holds first, as the copies' own
+/// comparisons do, then compares. Nothing typed is left out of the comparison,
+/// and the comparison is not refused for something unsaved.
+#[test]
+fn what_is_typed_while_deciding_is_saved_before_the_comparison() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        host.add_scene("Written on the desk");
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        assert!(matches!(host.vm.stage(), Stage::Deciding { .. }));
+        host.add_scene_unsaved("Typed while deciding");
+        assert!(host.save_state.is_unsaved());
+        assert!(!titles(&host.mine()).contains(&"Typed while deciding".to_string()));
+
+        let (title, offered) = compare_what_came(&mut host, &[MERGE, OPEN_COPY, REPLACE]);
+        assert_eq!(title, "Both were changed");
+        assert_eq!(offered, [true, true, false]);
+        assert!(!host.save_state.is_unsaved());
+        assert!(titles(&host.mine()).contains(&"Typed while deciding".to_string()));
+        assert!(matches!(host.vm.stage(), Stage::Deciding { .. }));
+
+        host.click("Send nothing back");
+        until(&mut host, &mut guest, "the answer", |h, g| {
+            matches!(h.vm.stage(), Stage::Ended(_)) && matches!(g.vm.stage(), Stage::Ended(_))
+        });
+        assert!(linking::open_session_ids().is_empty());
     });
 }
 
@@ -760,7 +898,7 @@ fn both_changed_and_nothing_sent_back_keeps_the_two_apart() {
         assert!(
             host.shows("Laptop was told that nothing comes back: the two versions stay apart.")
         );
-        assert!(guest.shows("Desk received this computer's version and chose to send nothing back: the two versions stay apart. This project was not changed."));
+        assert!(guest.shows("Desk received this computer's version and sent nothing back. This project was not changed."));
         assert_eq!(state(&host.mine()), host_state);
         assert_eq!(state(&guest.mine()), guest_state);
         assert!(linking::open_session_ids().is_empty());
@@ -777,6 +915,7 @@ fn a_refused_code_is_said_for_what_it_is_and_the_host_session_goes_on() {
         let (mut host, mut guest) = two_computers();
         host.open_dialog();
         host.click("Show a code");
+        show_code(&mut host);
         let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
             panic!();
         };
@@ -828,7 +967,7 @@ fn a_cancel_while_waiting_is_a_request_and_its_ending_is_said() {
         assert!(matches!(guest.vm.stage(), Stage::Joining { .. }));
         // Escape asks the step to stop; the dialog stays and says so.
         let vm = guest.vm.clone();
-        press(&mut guest.tree, move |c| assert!(!vm.escape(c)));
+        press(&mut guest.tree, move |c| vm.escape(c));
         assert!(guest.vm.progress().get().2, "the cancel is asked");
         assert!(guest.shows("Cancelling… The exchange stops at its next step. What happened is said here when it has stopped."));
         until(&mut host, &mut guest, "the cancel", |_, g| {
@@ -845,27 +984,23 @@ fn a_cancel_while_waiting_is_a_request_and_its_ending_is_said() {
         // The host, asked meanwhile, says yes to a device that left: it ends,
         // and its session is closed.
         exchange(&mut host, &mut guest);
+        // The host learns the guest is gone either from its goodbye (the guest
+        // ended the exchange) or from the connection being reset, whichever the
+        // network delivers first; both say nothing was sent, each in its words.
         match host.ending() {
-            Ending::Served { outcome, .. } => {
-                assert!(
-                    matches!(
-                        outcome,
-                        ServeLinkOutcome::PeerDeclined | ServeLinkOutcome::PeerLeft
-                    ),
-                    "{outcome:?}"
-                )
-            }
+            Ending::Served {
+                outcome: ServeLinkOutcome::PeerDeclined,
+                ..
+            } => assert!(host.shows(
+                "Laptop ended the exchange before any copy was sent. Nothing was changed."
+            )),
             Ending::Refused {
                 step: Step::Serve,
                 error,
                 ..
-            } => {
-                assert!(
-                    error.starts_with("[link-peer-gone]")
-                        || error.starts_with("[link-session-closed]"),
-                    "{error}"
-                )
-            }
+            } if error == "[link-peer-gone]" => assert!(host.shows(
+                "The connection to the other device ended in the middle of the exchange. Nothing it sent is kept here."
+            )),
             other => panic!("{other:?}"),
         }
         assert!(linking::open_session_ids().is_empty());
@@ -898,10 +1033,66 @@ fn the_host_refuses_and_the_guest_is_told_no() {
         assert_eq!(state(&guest.mine()), guest_state);
         // The host's new code opens a new session.
         host.click("Show a new code");
+        show_code(&mut host);
         assert!(matches!(host.vm.stage(), Stage::ShowingCode { .. }));
         assert_eq!(linking::open_session_ids().len(), 1);
-        host.vm.clone().handle_for_tests(Input::Dismissed);
+        // Escape stops showing the code, and closes its session.
+        let vm = host.vm.clone();
+        press(&mut host.tree, move |c| vm.escape(c));
+        assert_eq!(host.vm.stage(), Stage::Start);
         assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+/// The dialog presented again while its session is open (the command reached
+/// with the dialog up): the session is closed first, as closing the dialog
+/// would, and the new dialog starts from the choice. Nothing is left listening
+/// unseen, and the next code is not refused as busy.
+#[test]
+fn presenting_the_dialog_again_closes_the_session_it_had() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, _guest) = two_computers();
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        assert!(matches!(host.vm.stage(), Stage::ShowingCode { .. }));
+        assert_eq!(linking::open_session_ids().len(), 1);
+
+        host.open_dialog();
+        assert_eq!(host.vm.stage(), Stage::Start);
+        assert!(linking::open_session_ids().is_empty());
+        host.click("Show a code");
+        show_code(&mut host);
+        assert!(matches!(host.vm.stage(), Stage::ShowingCode { .. }));
+        host.click("Stop");
+        assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+/// Each dialog writes into a scratch folder of its own. A new dialog keeps the
+/// last one before it (a copy that came through it may still be with the
+/// copies) and deletes the older ones with what they hold.
+#[test]
+fn only_the_last_scratch_folder_is_kept() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, _guest) = two_computers();
+        let mut folders = Vec::new();
+        for _ in 0..3 {
+            host.open_dialog();
+            host.click("Show a code");
+            show_code(&mut host);
+            folders.push(host.vm.scratch_path().expect("the host's copy was written"));
+            host.click("Stop");
+        }
+        // The third dialog kept the second's folder and deleted the first's.
+        assert!(!folders[0].exists(), "{folders:?}");
+        assert!(folders[1].is_dir() && folders[2].is_dir(), "{folders:?}");
+        host.open_dialog();
+        assert!(!folders[1].exists(), "{folders:?}");
+        assert!(folders[2].is_dir(), "the last one is kept");
+        host.click("Close");
     });
 }
 
@@ -913,8 +1104,13 @@ fn closing_the_dialog_ends_the_session_and_the_device_is_told_no() {
     with_real_messages(|| {
         let (mut host, mut guest) = two_computers();
         up_to_the_question(&mut host, &mut guest);
+        // Escape while asked does nothing: the answer is a button.
         let vm = host.vm.clone();
-        press(&mut host.tree, move |c| vm.act(c, Input::Dismissed));
+        press(&mut host.tree, move |c| vm.escape(c));
+        assert!(matches!(host.vm.stage(), Stage::Asking { .. }));
+        assert_eq!(linking::open_session_ids().len(), 1);
+        // The window closing takes the dialog down through its own `on_dismiss`.
+        host.dialog_taken_down();
         assert_eq!(host.vm.stage(), Stage::Closed);
         assert!(linking::open_session_ids().is_empty());
         until(&mut host, &mut guest, "the no", |_, g| {
@@ -945,9 +1141,8 @@ fn a_device_exchanged_with_is_known_then_forgotten() {
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].label, "Laptop");
         // At the next exchange it is known.
-        host.click("Close");
-        host.vm.clone().handle_for_tests(Input::Dismissed);
-        guest.vm.clone().handle_for_tests(Input::Dismissed);
+        host.dialog_taken_down();
+        guest.dialog_taken_down();
         up_to_the_question_known(&mut host, &mut guest);
         assert!(host.shows("You have exchanged with Laptop before."));
         host.click("Refuse");
@@ -986,6 +1181,7 @@ fn a_device_exchanged_with_is_known_then_forgotten() {
 fn up_to_the_question_known(host: &mut Side, guest: &mut Side) {
     host.open_dialog();
     host.click("Show a code");
+    show_code(host);
     let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
         panic!("{:?}", host.vm.stage());
     };
@@ -1017,31 +1213,140 @@ fn a_copy_that_came_is_kept_where_the_writer_chooses_before_it_opens() {
         assert_eq!(offered, [true]);
         let mine = host.mine();
         let before = std::fs::read(&mine).unwrap();
+        let keep = |side: &mut Side, at: &str, agreed: &str| {
+            let (copies, other, at, agreed) = (
+                side.copies.clone(),
+                incoming.clone(),
+                at.to_string(),
+                agreed.to_string(),
+            );
+            press(&mut side.tree, move |c| {
+                copies.keep_received_at(c, &other, &at, &agreed)
+            });
+        };
         // Over this project: refused, nothing written.
-        let (copies, other) = (host.copies.clone(), incoming.clone());
-        let onto = mine.clone();
-        press(&mut host.tree, move |c| {
-            copies.keep_received_at(c, &other, &onto)
-        });
+        keep(
+            &mut host,
+            &mine,
+            &crate::copies::agreed_to_replace(Path::new(&mine)),
+        );
         assert_eq!(std::fs::read(&mine).unwrap(), before);
-        // Over a folder: refused.
+        // Over a project open in another window or instance: refused.
         let elsewhere = tempfile::tempdir().unwrap();
-        let (copies, other) = (host.copies.clone(), incoming.clone());
-        let folder = elsewhere.path().to_string_lossy().into_owned();
-        press(&mut host.tree, move |c| {
-            copies.keep_received_at(c, &other, &folder)
-        });
-        assert_eq!(std::fs::read_dir(elsewhere.path()).unwrap().count(), 0);
-        // Where the writer chose: the same bytes.
+        let open_there = elsewhere.path().join("Open elsewhere.skrib");
+        std::fs::write(&open_there, b"another project").unwrap();
+        crate::shell::open_registry::claim(&open_there.to_string_lossy(), "Open elsewhere");
+        keep(
+            &mut host,
+            &open_there.to_string_lossy(),
+            &crate::copies::agreed_to_replace(&open_there),
+        );
+        assert_eq!(std::fs::read(&open_there).unwrap(), b"another project");
+        crate::shell::open_registry::release(&open_there.to_string_lossy());
+        // Over a folder: refused.
+        let folder = elsewhere.path().join("A folder");
+        std::fs::create_dir(&folder).unwrap();
+        keep(&mut host, &folder.to_string_lossy(), "");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+        // Over a file that changed after the dialog agreed to replace it: refused.
+        let there = elsewhere.path().join("There.skrib");
+        std::fs::write(&there, b"agreed").unwrap();
+        let agreed = crate::copies::agreed_to_replace(&there);
+        std::fs::write(&there, b"changed since").unwrap();
+        keep(&mut host, &there.to_string_lossy(), &agreed);
+        assert_eq!(std::fs::read(&there).unwrap(), b"changed since");
+        // Over a file nobody agreed to replace: refused.
+        keep(&mut host, &there.to_string_lossy(), "");
+        assert_eq!(std::fs::read(&there).unwrap(), b"changed since");
+        // The file agreed to: replaced whole, nothing left beside it.
+        let agreed = crate::copies::agreed_to_replace(&there);
+        keep(&mut host, &there.to_string_lossy(), &agreed);
+        assert_eq!(
+            std::fs::read(&there).unwrap(),
+            std::fs::read(&incoming).unwrap()
+        );
+        // A new place: the same bytes.
         let target = elsewhere.path().join("Novel (kept).skrib");
-        let (copies, other) = (host.copies.clone(), incoming.clone());
-        let at = target.to_string_lossy().into_owned();
-        press(&mut host.tree, move |c| {
-            copies.keep_received_at(c, &other, &at)
-        });
+        keep(&mut host, &target.to_string_lossy(), "");
         assert_eq!(
             std::fs::read(&target).unwrap(),
             std::fs::read(&incoming).unwrap()
         );
+        let strays: Vec<_> = std::fs::read_dir(elsewhere.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with(".skribisto-keep-")
+            })
+            .collect();
+        assert!(strays.is_empty(), "{strays:?}");
+    });
+}
+
+/// The guest's ending holds what came: acting on it comes first and takes the
+/// focus; closing asks before what came is left, and the question can go back.
+#[test]
+fn what_came_is_not_left_by_a_reflex() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        host.add_scene("Written on the desk");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        assert!(guest.vm.stage() != Stage::Closed);
+        let first = guest.first_control();
+        assert_eq!(Some(first), guest.tree.find_by_label("Compare and decide…"));
+        guest.click("Close");
+        assert!(matches!(guest.vm.stage(), Stage::ConfirmLeave { .. }));
+        assert!(guest.shows("Leave what Desk sent?"));
+        assert!(guest.shows("What Desk sent is on this computer only until you leave it. Desk still has its own version; this computer keeps nothing of what it sent."));
+        let first = guest.first_control();
+        assert_eq!(Some(first), guest.tree.find_by_label("Compare and decide…"));
+        // Escape goes back to the ending, the copy still there.
+        let vm = guest.vm.clone();
+        press(&mut guest.tree, move |c| vm.escape(c));
+        assert!(matches!(guest.vm.stage(), Stage::Ended(e) if e.incoming().is_some()));
+        // Leaving it is a choice of its own.
+        guest.click("Close");
+        guest.click("Leave it and close");
+        assert_eq!(guest.vm.stage(), Stage::Closed);
+    });
+}
+
+/// Enter in the code field connects, as the button does; a typo is refused before
+/// any copy of the project is written.
+#[test]
+fn enter_connects_and_a_typo_is_refused_before_anything_is_written() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (_host, mut guest) = two_computers();
+        let record_before = skrib_format::lineage::load_record(&guest.mine())
+            .map(|r| r.shared.len())
+            .unwrap_or(0);
+        guest.open_dialog();
+        guest.click("Enter a code");
+        guest.type_into(0, "192.168.1.20:41234 is not an address");
+        guest.type_into(1, "ABCD");
+        let field = guest.fields()[1];
+        guest.tree.focus(field);
+        guest.tree.press_key(Key::Enter, Modifiers::NONE);
+        guest.layout();
+        assert!(
+            matches!(
+                guest.vm.stage(),
+                Stage::Ended(Ending::Refused { step: Step::Join, ref error, .. }) if error == "[link-not-a-code]"
+            ),
+            "{:?}",
+            guest.vm.stage()
+        );
+        assert!(guest.shows("What was entered does not read as an address and a code. Check them against the other device."));
+        let record_after = skrib_format::lineage::load_record(&guest.mine())
+            .map(|r| r.shared.len())
+            .unwrap_or(0);
+        assert_eq!(record_after, record_before, "no copy was written");
+        assert!(guest.copies.running_ops().is_empty() && guest.vm.running_op().is_none());
     });
 }

@@ -48,13 +48,16 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use teksilo::prelude::*;
 
 use frontend::AppContext;
 use frontend::commands::copy_management_commands as copies_commands;
 use frontend::commands::link_management_commands as links;
+use frontend::common::database::db_context::DbContext;
 use frontend::common::event::Event;
+use frontend::common::event::EventHub;
 use frontend::copy_management::WriteSharedCopyDto;
 use frontend::link_management::{
     AwaitLinkPeerDto, CloseLinkDto, JoinLinkDto, PrepareLinkDto, PreparedLinkDto, ReplyLinkDto,
@@ -116,28 +119,63 @@ pub(crate) fn shown(prepared: &PreparedLinkDto) -> Shown {
     }
 }
 
-/// The two calls that open a session, which the tests run over loopback
-/// (`link_management::linking::prepare_with`, `join_with`). Every other step goes
-/// through `frontend`'s commands as they are.
-/// `prepare_link`, as [`Ports`] calls it.
-pub(crate) type PreparePort =
-    Rc<dyn Fn(&AppContext, &PrepareLinkDto) -> anyhow::Result<PreparedLinkDto>>;
+/// `prepare_link`, as [`Ports`] calls it: off the window's thread (it stretches
+/// the typed code with Argon2id and binds the listeners), so on the backend's own
+/// context.
+pub(crate) type PreparePort = Arc<
+    dyn Fn(&DbContext, &Arc<EventHub>, &PrepareLinkDto) -> anyhow::Result<PreparedLinkDto>
+        + Send
+        + Sync,
+>;
 /// `join_link`, as [`Ports`] calls it: the id of the long operation started.
 pub(crate) type JoinPort = Rc<dyn Fn(&AppContext, &JoinLinkDto) -> anyhow::Result<String>>;
 
+/// The two calls that open a session, and the addresses a guest may be sent to,
+/// which the tests run over loopback (`link_management::linking::prepare_with`,
+/// `join_with`, `AddressPolicy::Loopback`). Every other step goes through
+/// `frontend`'s commands as they are.
 #[derive(Clone)]
 pub(crate) struct Ports {
     pub(crate) prepare: PreparePort,
     pub(crate) join: JoinPort,
+    pub(crate) policy: device_link::AddressPolicy,
 }
 
 impl Ports {
     /// The program's: private local-network addresses only.
     pub(crate) fn program() -> Self {
         Self {
-            prepare: Rc::new(links::prepare_link),
+            prepare: Arc::new(|db, hub, dto| {
+                frontend::link_management::link_management_controller::prepare_link(db, hub, dto)
+            }),
             join: Rc::new(links::join_link),
+            policy: device_link::AddressPolicy::PrivateLan,
         }
+    }
+}
+
+/// Whether the guest's fields read as an address and a code (or a code's text),
+/// to addresses `policy` allows: the backend's own reading and refusal, made
+/// before a copy of the project is written. The refusal is the backend's tag.
+pub(crate) fn check_target(
+    target: &JoinTarget,
+    policy: device_link::AddressPolicy,
+) -> Result<(), String> {
+    let parsed = match target {
+        JoinTarget::Payload(text) => device_link::JoinTarget::scanned(text),
+        JoinTarget::Typed { address, code } => device_link::JoinTarget::typed(address, code),
+    }
+    .map_err(|_| frontend::link_management::NOT_A_CODE_TAG.to_string())?;
+    let ips: Vec<std::net::IpAddr> = match &parsed {
+        device_link::JoinTarget::Payload(p) => p.addresses.clone(),
+        device_link::JoinTarget::Typed { address, .. } => vec![address.ip()],
+    };
+    match ips.into_iter().find(|ip| !policy.allows(*ip)) {
+        Some(ip) => Err(frontend::common::refusal_tags::with_path(
+            frontend::link_management::NOT_PRIVATE_TAG,
+            &ip.to_string(),
+        )),
+        None => Ok(()),
     }
 }
 
@@ -145,6 +183,21 @@ thread_local! {
     /// The steps of exchanges running in this process, by operation id: what
     /// [`end_all`] stops when the application quits.
     static RUNNING: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+}
+
+thread_local! {
+    /// The Works whose window reopens a merge an exchange waits on: closing one
+    /// of them (to open the merged project in its place) leaves that window's
+    /// exchange dialog up ([`holds_dialog_through_close`]).
+    static HELD_THROUGH_CLOSE: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+}
+
+/// Whether closing the Works `closed` must leave the exchange dialog of their
+/// window on screen: the window is reopening the project an exchange merged,
+/// and the other device waits in that dialog for the merged project. The window's
+/// `CloseWork` handler asks this before it dismisses its top overlay.
+pub(crate) fn holds_dialog_through_close(closed: &[u64]) -> bool {
+    HELD_THROUGH_CLOSE.with(|held| closed.iter().any(|w| held.borrow().contains(w)))
 }
 
 /// End every exchange of this process as the application quits: each running
@@ -191,6 +244,9 @@ struct Inner {
     /// it could not be. A copy is written from the store.
     flush: Rc<dyn Fn() -> bool>,
     copies: CopiesViewModel,
+    /// Flushes the editors and asks for a save: what the window holds goes into
+    /// the project's file before a copy that came is compared with it.
+    request_save: Rc<dyn Fn()>,
     /// This computer's name, as the other device is told it.
     label: Rc<dyn Fn() -> String>,
     /// [`state_dir`], or a test's.
@@ -211,6 +267,9 @@ struct Inner {
     written: std::cell::Cell<u32>,
     /// The step of this window's exchange recorded in [`RUNNING`].
     mine_ops: RefCell<Vec<String>>,
+    /// The Work the window showed when the merge began: the merged project is
+    /// shown once the window shows another Work at the same path.
+    merged_from: std::cell::Cell<Option<u64>>,
 }
 
 /// The exchange of one window. Cheap to clone; clones share it.
@@ -224,6 +283,7 @@ impl ExchangeViewModel {
         app_ctx: Rc<AppContext>,
         ids: AppIds,
         flush: Rc<dyn Fn() -> bool>,
+        request_save: Rc<dyn Fn()>,
         copies: CopiesViewModel,
         label: Rc<dyn Fn() -> String>,
     ) -> Self {
@@ -231,6 +291,7 @@ impl ExchangeViewModel {
             app_ctx,
             ids,
             flush,
+            request_save,
             copies,
             label,
             state_dir(),
@@ -240,10 +301,12 @@ impl ExchangeViewModel {
 
     /// [`Self::new`], with its state folder and its two opening calls given: for
     /// tests.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn with(
         app_ctx: Rc<AppContext>,
         ids: AppIds,
         flush: Rc<dyn Fn() -> bool>,
+        request_save: Rc<dyn Fn()>,
         copies: CopiesViewModel,
         label: Rc<dyn Fn() -> String>,
         state_dir: Option<PathBuf>,
@@ -256,6 +319,7 @@ impl ExchangeViewModel {
                 app_ctx,
                 ids,
                 flush,
+                request_save,
                 copies,
                 label,
                 state_dir,
@@ -267,6 +331,7 @@ impl ExchangeViewModel {
                 kept_scratch: RefCell::new(Vec::new()),
                 written: std::cell::Cell::new(0),
                 mine_ops: RefCell::new(Vec::new()),
+                merged_from: std::cell::Cell::new(None),
             }),
         }
     }
@@ -287,8 +352,13 @@ impl ExchangeViewModel {
                 move |e: &Event, c| vm.on_long_op(Some(c), &kind, e),
             );
         }
+        // The window shows another project once both its ids name it: `seed` sets
+        // the Work before its information, so the second to change is the one
+        // that can be read; either is looked at, so no order is relied on.
         let vm = self.clone();
         ctx.effect(&self.inner.ids.work_id, move |_| vm.window_changed());
+        let vm = self.clone();
+        ctx.effect(&self.inner.ids.work_info_id, move |_| vm.window_changed());
     }
 
     /// The dialog's stage, without progress.
@@ -312,6 +382,16 @@ impl ExchangeViewModel {
         self.inner.machine.borrow().session().map(str::to_string)
     }
 
+    /// For tests: this exchange's scratch folder, once something was written in it.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn scratch_path(&self) -> Option<PathBuf> {
+        self.inner
+            .scratch
+            .borrow()
+            .as_ref()
+            .map(|s| s.path().to_path_buf())
+    }
+
     /// The long operation running, if any.
     pub(crate) fn running_op(&self) -> Option<String> {
         self.inner.machine.borrow().running_op().map(str::to_string)
@@ -325,12 +405,27 @@ impl ExchangeViewModel {
         self.inner.app_ctx.clone()
     }
 
-    /// A new dialog starts from the choice.
-    pub(crate) fn reset(&self) {
+    /// A new dialog starts from the choice. A dialog still live (its session open,
+    /// a step running) is closed first, as closing it would: nothing of it is left
+    /// listening unseen. Of the scratch folders of earlier exchanges, only the
+    /// last is kept (a copy that came through it may still be in the copies'
+    /// hands); the older ones go, with what they hold.
+    pub(crate) fn reset(&self, ctx: &mut EventContext) {
+        if self.inner.machine.borrow().is_live() {
+            self.handle(Some(ctx), Input::Dismissed);
+        }
         if let Some(scratch) = self.inner.scratch.borrow_mut().take() {
             self.inner.kept_scratch.borrow_mut().push(scratch);
         }
+        {
+            let mut kept = self.inner.kept_scratch.borrow_mut();
+            let excess = kept.len().saturating_sub(1);
+            kept.drain(..excess);
+        }
         *self.inner.machine.borrow_mut() = Exchange::new();
+        if let Some(from) = self.inner.merged_from.take() {
+            HELD_THROUGH_CLOSE.with(|h| h.borrow_mut().remove(&from));
+        }
         self.publish();
     }
 
@@ -339,30 +434,29 @@ impl ExchangeViewModel {
         self.handle(Some(ctx), input);
     }
 
-    /// For tests: feed `input` with no window event to answer from.
-    #[cfg(all(test, not(feature = "mocks")))]
-    pub(crate) fn handle_for_tests(&self, input: Input) {
-        self.handle(None, input);
-    }
-
-    /// Escape: a request to stop while a step runs; otherwise what closing the
-    /// dialog means at that point. Returns whether the dialog should close.
-    pub(crate) fn escape(&self, ctx: &mut EventContext) -> bool {
-        let stage = self.stage();
-        match stage {
-            Stage::Hosting { .. } | Stage::Joining { .. } | Stage::Replying { .. } => {
-                self.handle(Some(ctx), Input::Cancel);
-                false
-            }
-            // The other device waits for an answer: it is given by a button, not by a
-            // key pressed to leave.
-            Stage::Deciding { .. } | Stage::Merging { .. } | Stage::Reloading { .. } => false,
-            Stage::Entering { .. } => {
-                self.handle(Some(ctx), Input::Back);
-                false
-            }
-            _ => true,
-        }
+    /// Escape, by stage. While a step runs it is a request to stop. Where the
+    /// other device waits for an answer (asked, deciding, merging, reloading) it
+    /// does nothing: an answer is a button, never a key pressed to leave (a no
+    /// said by Escape would be a refusal nobody chose). It goes back from the
+    /// guest's fields and from the question of leaving a copy, and closes
+    /// elsewhere, asking first when a copy that came would be left.
+    pub(crate) fn escape(&self, ctx: &mut EventContext) {
+        let input = match self.stage() {
+            Stage::Readying { .. }
+            | Stage::Hosting { .. }
+            | Stage::Joining { .. }
+            | Stage::Replying { .. } => Input::Cancel,
+            Stage::ShowingCode { .. } => Input::Stop,
+            Stage::Asking { .. }
+            | Stage::Deciding { .. }
+            | Stage::Merging { .. }
+            | Stage::Reloading { .. }
+            | Stage::Checking
+            | Stage::Closed => return,
+            Stage::Entering { .. } | Stage::ConfirmLeave { .. } => Input::Back,
+            Stage::Start | Stage::Ended(_) => Input::Close,
+        };
+        self.handle(Some(ctx), input);
     }
 
     fn publish(&self) {
@@ -390,7 +484,20 @@ impl ExchangeViewModel {
             }
         }
         self.track_running();
+        self.release_held_dialog();
         self.publish();
+    }
+
+    /// Once the merge is no longer being written or reopened, closing the Work it
+    /// started from takes the dialog down again, as for any other dialog.
+    fn release_held_dialog(&self) {
+        let holding = matches!(
+            self.inner.machine.borrow().stage(),
+            Stage::Merging { .. } | Stage::Reloading { .. }
+        );
+        if !holding && let Some(from) = self.inner.merged_from.get() {
+            HELD_THROUGH_CLOSE.with(|h| h.borrow_mut().remove(&from));
+        }
     }
 
     /// Keep [`RUNNING`] to the step running now.
@@ -439,18 +546,43 @@ impl ExchangeViewModel {
                 let Some(state_dir) = self.inner.state_dir.clone() else {
                     return Some(Input::Prepared(Err(no_state_dir())));
                 };
-                let answer = (self.inner.ports.prepare)(
-                    app,
-                    &PrepareLinkDto {
-                        label: (self.inner.label)(),
-                        state_dir: state_dir.to_string_lossy().into_owned(),
-                    },
-                );
-                Some(Input::Prepared(
-                    answer
+                let dto = PrepareLinkDto {
+                    label: (self.inner.label)(),
+                    state_dir: state_dir.to_string_lossy().into_owned(),
+                };
+                let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
+                let prepare = self.inner.ports.prepare.clone();
+                let work = move || {
+                    prepare(&db, &hub, &dto)
                         .map(|p| (p.session_id.clone(), shown(&p)))
-                        .map_err(|e| e.to_string()),
-                ))
+                        .map_err(|e| e.to_string())
+                };
+                match ctx {
+                    // Off the window's thread; the answer comes back to it.
+                    Some(ctx) if ctx.app_state::<AsyncRuntimeHandle>().is_some() => {
+                        let vm = self.clone();
+                        ctx.spawn_local_with(
+                            async move {
+                                spawn_blocking(work)
+                                    .await
+                                    .unwrap_or_else(|e| Err(format!("{e}")))
+                            },
+                            move |answer, c| vm.act(c, Input::Prepared(answer)),
+                        )
+                        .detach();
+                        None
+                    }
+                    // No executor (a headless tree): in place.
+                    _ => Some(Input::Prepared(work())),
+                }
+            }
+            Effect::Check { target } => Some(Input::Checked(check_target(
+                &target,
+                self.inner.ports.policy,
+            ))),
+            Effect::LookAtWindow => {
+                self.window_changed();
+                None
             }
             Effect::Await { session } => Some(Input::Started(
                 links::await_link_peer(
@@ -526,21 +658,43 @@ impl ExchangeViewModel {
                 None
             }
             Effect::Close { session } => {
-                if let Err(e) = links::close_link(
-                    app,
-                    &CloseLinkDto {
-                        session_id: session,
-                    },
-                ) {
-                    eprintln!("skribisto: an exchange's session could not be closed: {e:#}");
-                }
                 self.inner.copies.unwatch_merge();
+                let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
+                let close = move || {
+                    let dto = CloseLinkDto {
+                        session_id: session,
+                    };
+                    if let Err(e) =
+                        frontend::link_management::link_management_controller::close_link(
+                            &db, &hub, &dto,
+                        )
+                    {
+                        eprintln!("skribisto: an exchange's session could not be closed: {e:#}");
+                    }
+                };
+                match ctx {
+                    // Closing joins the session's thread (at most one poll): off the
+                    // window's thread. The machine holds the session no more either
+                    // way; quitting closes what is still open (`end_all`).
+                    Some(ctx) if ctx.app_state::<AsyncRuntimeHandle>().is_some() => {
+                        ctx.spawn_local_with(
+                            async move { spawn_blocking(close).await.ok() },
+                            |_, _| {},
+                        )
+                        .detach();
+                    }
+                    _ => close(),
+                }
                 None
             }
             Effect::Compare { incoming, from: _ } => {
                 self.keep_scratch_for_copies();
                 if let Some(ctx) = ctx {
-                    self.inner.copies.compare_received(ctx, incoming);
+                    self.inner.copies.compare_received(
+                        ctx,
+                        incoming,
+                        self.inner.request_save.clone(),
+                    );
                 }
                 None
             }
@@ -549,17 +703,28 @@ impl ExchangeViewModel {
                 self.inner.copies.watch_merge(
                     incoming.clone(),
                     Rc::new(move |news| {
-                        vm.handle(
-                            None,
-                            match news {
-                                MergeNews::Started => Input::MergeStarted,
-                                MergeNews::Ended(end) => Input::MergeEnded(end),
-                            },
-                        )
+                        let input = match news {
+                            MergeNews::Started => {
+                                // The Work shown now: the merged one is another, and
+                                // closing this one must not take the dialog down.
+                                let from = vm.inner.ids.work_id.get();
+                                vm.inner.merged_from.set(from);
+                                if let Some(from) = from {
+                                    HELD_THROUGH_CLOSE.with(|h| h.borrow_mut().insert(from));
+                                }
+                                Input::MergeStarted
+                            }
+                            MergeNews::Ended(end) => Input::MergeEnded(end),
+                        };
+                        vm.handle(None, input)
                     }),
                 );
                 if let Some(ctx) = ctx {
-                    self.inner.copies.compare_received(ctx, incoming);
+                    self.inner.copies.compare_received(
+                        ctx,
+                        incoming,
+                        self.inner.request_save.clone(),
+                    );
                 }
                 None
             }
@@ -615,8 +780,16 @@ impl ExchangeViewModel {
 
     /// The window shows another project, or the same one again: a merge waiting
     /// for it to be opened goes on.
+    ///
+    /// The merged project is shown once the window shows a Work other than the one
+    /// it showed when the merge began, and that Work's file is the merged one: not
+    /// before the window has opened it (the copy sent back is written from it).
     pub(crate) fn window_changed(&self) {
         if !matches!(self.stage(), Stage::Reloading { .. }) {
+            return;
+        }
+        let work = self.inner.ids.work_id.get();
+        if work.is_none() || work == self.inner.merged_from.get() {
             return;
         }
         if let Some(path) = crate::current_project_path(&self.inner.app_ctx, &self.inner.ids) {

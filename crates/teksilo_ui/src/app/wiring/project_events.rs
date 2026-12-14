@@ -889,7 +889,11 @@ pub(in crate::app) fn install_lifecycle(
                 if !my_ids.is_event_for_my_work(&event.ids) {
                     return;
                 }
-                c.dismiss_top_overlay();
+                // Not the exchange dialog whose merge reopens this window: the
+                // other device waits in it for the merged project.
+                if !crate::exchange::holds_dialog_through_close(&event.ids) {
+                    c.dismiss_top_overlay();
+                }
                 lifecycle_close.on_close();
             },
         );

@@ -4931,6 +4931,8 @@ copies-share-no-folder = Nessuna copia è stata scritta: non c’è alcuna carte
 dialog-keep-received-title = Conserva la copia come progetto separato
 # { $path } è dove la copia doveva essere conservata; { $error } perché non è stato possibile.
 copies-keep-received-failed = Non è stato possibile conservare la copia in { $path }: { $error }
+copies-keep-received-open = Non è stato scritto nulla: { $path } è un progetto aperto in Skribisto. Scegli un altro nome o un’altra cartella.
+copies-keep-received-changed = Non è stato scritto nulla: il file in { $path } è cambiato dopo che l’hai scelto. Conserva di nuovo la copia.
 copies-request-refused = Non è stato fatto nulla: Skribisto non ha potuto eseguire questa richiesta così come è stata fatta. Riprova; se succede di nuovo, segnalalo.
 # Chiesto quando un file che viene aperto contiene un progetto che chi scrive ha già.
 copies-offer-title = Hai già questo progetto
@@ -5036,7 +5038,7 @@ exchange-address-label = Indirizzo
 exchange-address-placeholder = 192.168.1.20:41234
 exchange-code-label = Codice
 exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
-exchange-entering-paste = Puoi anche incollare il testo completo del codice nel campo Indirizzo: inizia con skribisto-link:.
+exchange-entering-paste = Se hai il testo completo del codice (inizia con skribisto-link:), puoi incollarlo invece nel campo Indirizzo.
 exchange-entering-network = Questo computer offre la propria versione di questo progetto; qui non viene sostituito nulla prima che tu scelga.
 exchange-connect = Connetti
 # Titolo della fine di uno scambio. { $peer } può essere il nome dell’altro dispositivo.
@@ -5045,7 +5047,7 @@ exchange-stopped-title = Lo scambio si è fermato
 exchange-cancelled-title = Annullato
 exchange-declined-title = Hai rifiutato
 exchange-declined = Hai rifiutato { $peer }. Non è stato inviato nulla, e la sessione è chiusa.
-exchange-ended-compare-hint = Ciò che { $peer } ha inviato è su questo computer. Confronta e decidi mostra come sta rispetto a questo progetto: sostituirlo, unire i due, oppure tenerli entrambi.
+exchange-ended-compare-hint = Ciò che { $peer } ha inviato è su questo computer. Confronta e decidi mostra come sta rispetto a questo progetto: sostituire questo progetto con esso, unire i due, oppure tenerli entrambi.
 exchange-show-new-code = Mostra un nuovo codice
 exchange-try-again = Riprova
 # Un passaggio è fallito con un errore che Skribisto non sa dire con parole proprie. { $error } è quell’errore.
@@ -5053,9 +5055,9 @@ exchange-failed-untagged = Lo scambio si è fermato: { $error }
 
 ## Come è finito uno scambio. { $peer } è il nome dell’altro dispositivo.
 exchange-said-same = { $peer } e questo computer hanno la stessa versione di questo progetto. Non è stato inviato nulla.
-exchange-said-sent-first = { $peer } non aveva alcuna copia di questo progetto. Ha ricevuto per intero la versione di questo computer, e la conserva.
-exchange-said-sent-newer = La versione di questo computer era la più recente. { $peer } l’ha ricevuta per intero, e la conserva.
-exchange-said-sent = { $peer } ha ricevuto per intero la versione di questo computer, e la conserva.
+exchange-said-sent-first = { $peer } non aveva alcuna copia di questo progetto. Ha ricevuto per intero la versione di questo computer e ha detto di prenderla: lì non viene sostituito nulla finché chi lo usa non decide.
+exchange-said-sent-newer = La versione di questo computer era la più recente. { $peer } l’ha ricevuta per intero e ha detto di prenderla: lì non viene sostituito nulla finché chi lo usa non decide.
+exchange-said-sent = { $peer } ha ricevuto per intero la versione di questo computer e ha detto di prenderla: lì non viene sostituito nulla finché chi lo usa non decide.
 exchange-said-received-newer = { $peer } ha una versione più recente di questo progetto, e ora è su questo computer. Non viene sostituito nulla finché non scegli.
 exchange-said-received-both = La versione inviata da { $peer } è su questo computer. Sia quella versione sia questo progetto sono stati modificati: non viene sostituito nulla finché non scegli.
 exchange-said-received-no-common = La versione inviata da { $peer } è su questo computer, ma nessuno dei due file registra uno stato per cui l’altro è passato. Non viene sostituito nulla finché non scegli.
@@ -5064,33 +5066,47 @@ exchange-said-peer-ended = { $peer } ha chiuso lo scambio prima che fosse inviat
 exchange-said-other-project = { $peer } ha un altro progetto, non una copia di questo. Non è stato inviato nulla in nessuna delle due direzioni.
 exchange-said-theirs-needs-newer = La copia inviata da { $peer } è stata scritta da una versione più recente di Skribisto, quindi non può essere letta qui. Non è stata conservata.
 exchange-said-theirs-unreadable = La copia inviata da { $peer } non si legge come un progetto qui. Non è stata conservata.
-exchange-said-received-peer-left = La versione inviata da { $peer } è su questo computer, ma { $peer } se n’è andato prima di sapere cosa succede dopo. Non gli è stato inviato nulla: fai di nuovo uno scambio più tardi per inviargli ciò che decidi. Qui non viene sostituito nulla finché non scegli.
+exchange-said-received-peer-left = La versione inviata da { $peer } è su questo computer, ma { $peer } non c’era più prima che lo scambio potesse proseguire: non gli è stato inviato nient’altro. Fai di nuovo uno scambio più tardi per inviargli ciò che decidi. Qui non viene sostituito nulla finché non scegli.
 exchange-said-sent-unreadable = La versione di questo computer è arrivata per intero a { $peer }, ma { $peer } ha detto di non poterla leggere, quindi non l’ha presa.
 exchange-said-sent-not-taken = La versione di questo computer è arrivata per intero a { $peer }, e { $peer } non l’ha presa: ha detto di avere quella versione o una successiva, oppure un altro progetto.
 exchange-said-peer-left = { $peer } se n’è andato prima della fine dello scambio. Non gli è stato inviato nulla, e nulla di ciò che ha inviato è conservato qui.
 exchange-said-guest-declined = { $peer } ha detto no, o ha chiuso la sua sessione, prima che fosse inviato qualcosa. Questo progetto non è stato modificato.
-exchange-said-no-result-guest = { $peer } ha ricevuto la versione di questo computer e ha scelto di non rimandare nulla: le due versioni restano separate. Questo progetto non è stato modificato.
+exchange-said-no-result-guest = { $peer } ha ricevuto la versione di questo computer e non ha rimandato nulla. Questo progetto non è stato modificato.
 exchange-said-peer-needs-newer = { $peer } non può leggere la versione di questo computer: gli serve una versione più recente di Skribisto. Qui non è cambiato nulla.
 exchange-said-peer-cannot-read = { $peer } non è riuscito a leggere la versione di questo computer. Qui non è cambiato nulla.
 exchange-said-not-taken-held = La versione inviata da { $peer } è arrivata, ma questo computer ha quella versione o una successiva, quindi non è stata conservata.
 exchange-said-not-taken-other = La versione inviata da { $peer } è arrivata, ma è un altro progetto, quindi non è stata conservata.
-exchange-said-result-sent = Il progetto unito è arrivato per intero a { $peer }, e { $peer } lo conserva.
+exchange-said-result-sent = Il progetto unito è arrivato per intero a { $peer }, e { $peer } ha detto di prenderlo: lì non viene sostituito nulla finché chi lo usa non decide.
 exchange-said-nothing-sent = { $peer } è stato avvisato che non torna indietro nulla: le due versioni restano separate.
 exchange-said-result-unreadable = Il progetto unito è arrivato per intero a { $peer }, ma { $peer } ha detto di non poterlo leggere, quindi non l’ha preso.
 exchange-said-result-not-taken = Il progetto unito è arrivato per intero a { $peer }, e { $peer } non l’ha preso: ha detto di avere quella versione o una successiva.
 exchange-said-unsaid = Lo scambio è finito senza dire che cosa è stato fatto.
+exchange-checking = Lettura dell’indirizzo e del codice…
+exchange-asking-unknown = Saprai se { $peer } attende ancora solo quando risponderai.
+exchange-decide-unknown = Saprai se { $peer } attende ancora solo quando invierai la tua risposta.
+exchange-decide-merged = Le due versioni sono unite in questo progetto. { $peer } attende: inviagli il progetto unito, oppure non rimandare nulla.
+exchange-send-merged = Invia il progetto unito
+exchange-merging-note = L’unione viene scritta in questo progetto. Questo passaggio non può essere interrotto; la finestra prosegue da sola quando è terminato.
+exchange-ended-merged = Questo progetto contiene le due versioni unite.
+exchange-ended-taken = L’altro dispositivo aveva ricevuto per intero la versione di questo computer e aveva detto di prenderla; non è tornata alcuna risposta.
+# Chiesto prima di lasciare la copia inviata da un altro dispositivo. { $peer } è il nome di quel dispositivo.
+exchange-leave-title = Lasciare ciò che { $peer } ha inviato?
+exchange-leave-text = Ciò che { $peer } ha inviato è su questo computer solo finché non lo lasci. { $peer } ha ancora la sua versione; questo computer non conserva nulla di ciò che ha inviato.
+exchange-leave-close = Lascialo e chiudi
+exchange-leave-again = Lascialo e ricomincia
+exchange-said-nothing-sent-merged = Questo progetto contiene le due versioni unite. { $peer } è stato avvisato che non torna indietro nulla: non gli è stato inviato nulla.
 
 ## Come viene detto un passaggio di uno scambio che si è fermato. «L’altro dispositivo» è il
 ## dispositivo dall’altra parte.
 exchange-cancelled-nothing = Annullato. Non è cambiato nulla.
 exchange-cancelled-await = L’attesa di un altro dispositivo è stata interrotta. Il codice non funziona più.
-exchange-cancelled-write-offer = Annullato prima che fosse inviato qualcosa. All’altro dispositivo è stato detto di no.
+exchange-cancelled-write-offer = Annullato prima che il codice fosse mostrato. Non è stato inviato nulla.
 exchange-cancelled-serve = Annullato prima che la copia di questo progetto arrivasse per intero all’altro dispositivo. Nulla di ciò che ha inviato è conservato qui.
 exchange-cancelled-write-result = La scrittura del progetto unito è stata annullata. Non è stato inviato nulla.
 exchange-cancelled-reply = Annullato prima che la risposta arrivasse per intero all’altro dispositivo. Lo scambio è finito.
 exchange-cancelled-write-mine = Annullato prima che fosse inviato qualcosa. Questo progetto non è stato modificato.
 exchange-cancelled-join = Annullato. L’altro dispositivo non ha preso la versione di questo computer, nulla di ciò che ha inviato è conservato qui, e questo progetto non è stato modificato.
-exchange-refused-cancelled-after-sent = Annullato, ma solo dopo che l’altro dispositivo aveva ricevuto per intero la versione di questo computer e aveva detto di conservarla. Non è tornato nulla, e questo progetto non è stato modificato.
+exchange-refused-cancelled-after-sent = Annullato, ma solo dopo che l’altro dispositivo aveva ricevuto per intero la versione di questo computer e aveva detto di prenderla. Non è tornato nulla, e questo progetto non è stato modificato.
 exchange-refused-receipt-unconfirmed = La copia di questo progetto è stata inviata per intero, ma l’altro dispositivo non ha confermato di averla ricevuta: potrebbe averla oppure no. Qui non è cambiato nulla.
 exchange-refused-result-receipt-unconfirmed = Il progetto unito è stato inviato per intero, ma l’altro dispositivo non ha confermato di averlo ricevuto: potrebbe averlo oppure no.
 exchange-refused-no-session-host = Questo scambio non è più aperto su questo computer. Mostra un nuovo codice per fare di nuovo uno scambio.
@@ -5107,10 +5123,10 @@ exchange-refused-too-many-attempts-guest = L’altro dispositivo ha chiuso la su
 exchange-refused-too-many-connections-host = Sono arrivate così tante connessioni che la sessione è stata chiusa. Mostra un nuovo codice per riprovare.
 exchange-refused-too-many-connections-guest = L’altro dispositivo ha chiuso la sua sessione dopo troppe connessioni. Lì serve un nuovo codice.
 exchange-refused-handshake-refused = Il dispositivo a quell’indirizzo non ha aperto lo scambio: non sta mostrando questo codice, oppure la sua risposta è stata modificata lungo il percorso. Questo non significa che il codice sia sbagliato. Non è stato inviato nulla.
-exchange-refused-copy-changed-host = Non è stato inviato nulla: la copia di questo progetto è cambiata mentre veniva presa. Mostra un nuovo codice per riprovare.
-exchange-refused-copy-changed-guest = Non è stato inviato nulla: la copia di questo progetto è cambiata mentre veniva presa. Riprova.
-exchange-refused-result-changed = Non è stato inviato nulla: il progetto unito è cambiato mentre veniva preso.
-exchange-refused-ended-without-result = L’altro dispositivo ha ricevuto la versione di questo computer e ha detto di conservarla, poi ha chiuso lo scambio prima di decidere sulle due versioni. Non è tornato nulla, e questo progetto non è stato modificato.
+exchange-refused-copy-changed-host = Non è stato inviato nulla: la copia di questo progetto è cambiata mentre veniva copiata. Mostra un nuovo codice per riprovare.
+exchange-refused-copy-changed-guest = Non è stato inviato nulla: la copia di questo progetto è cambiata mentre veniva copiata. Riprova.
+exchange-refused-result-changed = Non è stato inviato nulla: il progetto unito è cambiato mentre veniva copiato.
+exchange-refused-ended-without-result = L’altro dispositivo ha ricevuto per intero la versione di questo computer e ha detto di prenderla, poi ha chiuso lo scambio senza inviare una risposta. Non è tornato nulla, e questo progetto non è stato modificato.
 exchange-refused-local-error = Qualcosa non ha funzionato su questo computer (un file, una connessione, o la sua fonte di numeri casuali), quindi lo scambio si è fermato.
 exchange-refused-other-project = Non è stato inviato nulla: il progetto unito non è una copia del progetto dell’altro dispositivo.
 exchange-refused-expired-host = { $minutes ->
@@ -5119,7 +5135,7 @@ exchange-refused-expired-host = { $minutes ->
 }
 exchange-refused-expired-guest = La sessione sull’altro dispositivo ha esaurito il suo tempo. Lì serve un nuovo codice.
 exchange-refused-wrong-code = Ciò che ha risposto a quell’indirizzo ha rifiutato il codice. Questo non prova che il codice sia sbagliato: confronta il codice e l’indirizzo con quelli dell’altro dispositivo, poi riprova.
-exchange-refused-unreachable = Nessuna risposta da { $address }. I due dispositivi potrebbero non essere sulla stessa rete, un firewall potrebbe bloccare la connessione, oppure la rete potrebbe tenere separati i suoi dispositivi. Non si tratta di un codice sbagliato.
+exchange-refused-unreachable = Nessuna risposta da { $address }. L’indirizzo o la sua porta potrebbero essere scritti male, i due dispositivi potrebbero non essere sulla stessa rete, un firewall potrebbe bloccare la connessione, oppure la rete potrebbe tenere separati i suoi dispositivi. Non si tratta di un codice sbagliato.
 exchange-refused-timed-out = L’altro dispositivo non ha risposto per troppo tempo, quindi lo scambio si è fermato.
 exchange-refused-peer-gone-serve = La connessione con l’altro dispositivo si è interrotta a metà dello scambio. Nulla di ciò che ha inviato è conservato qui.
 exchange-refused-peer-gone-reply = L’altro dispositivo se n’era andato prima che la risposta gli arrivasse per intero.

@@ -378,6 +378,7 @@ pub(crate) fn link_tag_of(error: &str) -> Option<(&'static str, String)> {
 /// this computer whose cause the account gives.
 pub(crate) fn failure(step: Step, error: &str, detail: &str) -> (LocalizedString, Option<String>) {
     if error == super::FLUSH_FAILED {
+        // The editors could not hand their text over: nothing was written.
         return (tr!(copies_flush_failed()), None);
     }
     if let Some((tag, subject)) = link_tag_of(error)
@@ -430,13 +431,15 @@ pub(crate) enum Said {
     NothingSent,
     ResultUnreadable,
     ResultNotTaken,
+    /// The host merged here and sent nothing back.
+    NothingSentMerged,
     /// A result nobody filled in: it claims nothing.
     Unsaid,
 }
 
 impl Said {
     #[cfg(test)]
-    pub(crate) const ALL: [Said; 27] = [
+    pub(crate) const ALL: [Said; 28] = [
         Said::Same,
         Said::SentFirst,
         Said::SentNewer,
@@ -463,6 +466,7 @@ impl Said {
         Said::NothingSent,
         Said::ResultUnreadable,
         Said::ResultNotTaken,
+        Said::NothingSentMerged,
         Said::Unsaid,
     ];
 
@@ -496,6 +500,7 @@ impl Said {
             Said::NothingSent => tr!(exchange_said_nothing_sent(peer = peer)),
             Said::ResultUnreadable => tr!(exchange_said_result_unreadable(peer = peer)),
             Said::ResultNotTaken => tr!(exchange_said_result_not_taken(peer = peer)),
+            Said::NothingSentMerged => tr!(exchange_said_nothing_sent_merged(peer = peer)),
             Said::Unsaid => tr!(exchange_said_unsaid()),
         }
     }
@@ -543,11 +548,13 @@ pub(crate) fn served(outcome: &ServeLinkOutcome, relation: &LinkRelation) -> Sai
     }
 }
 
-/// The host's answer to the other device ended with `outcome`.
-pub(crate) fn replied(outcome: &ReplyLinkOutcome) -> Said {
+/// The host's answer to the other device ended with `outcome`, the project here
+/// holding the two brought together when `merged`.
+pub(crate) fn replied(outcome: &ReplyLinkOutcome, merged: bool) -> Said {
     match outcome {
         ReplyLinkOutcome::Failed => Said::Unsaid,
         ReplyLinkOutcome::Sent => Said::ResultSent,
+        ReplyLinkOutcome::NothingSent if merged => Said::NothingSentMerged,
         ReplyLinkOutcome::NothingSent => Said::NothingSent,
         ReplyLinkOutcome::SentUnreadable => Said::ResultUnreadable,
         ReplyLinkOutcome::SentNotTaken => Said::ResultNotTaken,

@@ -4,20 +4,22 @@
 //! The exchange dialog: one card whose content follows the stage of
 //! [`ExchangeViewModel`].
 //!
-//! Thin: every button feeds the machine an [`Input`], and the card is rebuilt
+//! Thin: every control feeds the machine an [`Input`], and the card is rebuilt
 //! when the stage changes (not when a step only reports progress, which is bound
 //! in place, so the keyboard stays where it was).
 //!
-//! * **Closing ends the session.** The dialog is closed by its buttons; every way
-//!   it goes, its window closing included, reaches [`Input::Dismissed`], which
+//! * **Closing ends the session.** The dialog is closed by its own controls; every
+//!   way it goes, its window closing included, reaches [`Input::Dismissed`], which
 //!   closes the session and asks a running step to stop.
-//! * **Escape** leaves where nothing is under way, goes back from the guest's
-//!   fields, and asks a running step to stop (the dialog stays, saying so, until
-//!   the step's final result). Where the other device waits for an answer, it does
-//!   nothing: the answer is a button.
-//! * **Focus** opens on the first choice, and after each change of stage on the
-//!   first control of the new one; where the writer is asked whether to exchange
-//!   with a device, *Refuse* comes first.
+//! * **Escape** ([`ExchangeViewModel::escape`]) asks a running step to stop (the
+//!   dialog stays, saying so, until the step's final result), stops showing the
+//!   code, goes back from the guest's fields, and closes elsewhere. Where the other
+//!   device waits for an answer it does nothing: the answer is a button. Leaving an
+//!   ending that holds a copy that came asks first.
+//! * **Focus** opens on each screen's first choice ([`Screen::focus`]): *Show a
+//!   code* at the start, the address field, *Refuse* before *Exchange*, *Compare
+//!   and decide…* where a copy came, *Cancel* while a step runs. After a change of
+//!   stage, the rebuilt card puts it on its first control, which is the same one.
 
 use std::rc::Rc;
 
@@ -32,7 +34,7 @@ use teksilo::widgets::{
 };
 
 use super::ExchangeViewModel;
-use super::state::{DecideNote, Ending, Input, Phase, Role as Side, Stage, Step};
+use super::state::{DecideNote, Ending, Input, Leave, Phase, Role as Side, Stage, Step};
 use super::wording::{self, display_label, minutes};
 use crate::shared::text::field_label;
 
@@ -44,12 +46,12 @@ const FOOTER_H: f32 = 52.0;
 
 /// Show the exchange dialog of `vm` over the window, starting from the choice.
 pub(crate) fn present(ctx: &mut EventContext, vm: ExchangeViewModel) {
-    vm.reset();
+    vm.reset(ctx);
     let closed = vm.clone();
     ctx.present_modal(
         ModalRequest::deferred(move |t| t.add(ExchangePanel::new(vm.clone())))
             .presentation(ModalPresentation::InTree)
-            // Closed by its own buttons and its own Escape (see the module doc).
+            // Closed by its own controls and its own Escape (see the module doc).
             .close_behavior(ModalCloseBehavior::Manual)
             .title(tr!(exchange_title()))
             .size(CARD_W as u32, CARD_H as u32)
@@ -60,7 +62,7 @@ pub(crate) fn present(ctx: &mut EventContext, vm: ExchangeViewModel) {
 pub(crate) struct ExchangePanel {
     vm: ExchangeViewModel,
     root_child: Option<WidgetId>,
-    first: Option<WidgetId>,
+    focus: Option<WidgetId>,
 }
 
 impl ExchangePanel {
@@ -68,7 +70,7 @@ impl ExchangePanel {
         Self {
             vm,
             root_child: None,
-            first: None,
+            focus: None,
         }
     }
 }
@@ -80,11 +82,14 @@ impl std::fmt::Debug for ExchangePanel {
 }
 
 /// One screen of the card.
-struct Screen {
+pub(crate) struct Screen {
     title: LocalizedString,
     body: VStack,
-    /// The footer's controls, leading first; the first takes the focus.
+    /// The footer's buttons, leading first.
     buttons: Vec<Button>,
+    /// Where the focus opens: a control of the body, or the first button when
+    /// `None`. It is the screen's first control in Tab order either way.
+    focus: Option<WidgetId>,
 }
 
 impl Widget for ExchangePanel {
@@ -94,7 +99,7 @@ impl Widget for ExchangePanel {
             .screen()
             .bind_to(id, ctx.binding_registry(), BindingLevel::Rebuild);
         let stage = self.vm.screen().get();
-        let screen = screen(&self.vm, &stage);
+        let screen = screen(&self.vm, &stage, ctx);
 
         let mut footer = HStack::new().spacing(8.0).child(Spacer::new());
         let mut first = None;
@@ -103,7 +108,7 @@ impl Widget for ExchangePanel {
             first.get_or_insert(button);
             footer = footer.child(button);
         }
-        self.first = first;
+        self.focus = screen.focus.or(first);
 
         let title = screen.title.clone();
         let vm = self.vm.clone();
@@ -148,9 +153,7 @@ impl Widget for ExchangePanel {
             WidgetEvent::KeyDown {
                 key: Key::Escape, ..
             } => {
-                if vm.escape(c) {
-                    c.dismiss_modal();
-                }
+                vm.escape(c);
                 EventResponse::Handled
             }
             _ => EventResponse::Ignored,
@@ -160,7 +163,7 @@ impl Widget for ExchangePanel {
     }
 
     fn initial_focus_hint(&self) -> Option<WidgetId> {
-        self.first
+        self.focus
     }
 
     /// Announce the dialog by its title: `present_modal` does not wrap a
@@ -215,29 +218,21 @@ fn act(vm: &ExchangeViewModel, label: LocalizedString, input: Input, filled: boo
         .on_activate_fn(move |c| vm.act(c, input.clone()))
 }
 
-fn close(label: LocalizedString, filled: bool) -> Button {
-    Button::new(label)
-        .variant(if filled {
-            ButtonVariant::Filled
-        } else {
-            ButtonVariant::Plain
-        })
-        .on_activate_fn(|c| c.dismiss_modal())
-}
-
 /// The screen of `stage`.
-fn screen(vm: &ExchangeViewModel, stage: &Stage) -> Screen {
+pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildContext) -> Screen {
     match stage {
-        Stage::Start | Stage::Closed => start(vm),
+        Stage::Start | Stage::Closed => start(vm, ctx),
+        Stage::Readying { run } => running(vm, Side::Host, None, run.step),
         Stage::ShowingCode { shown, .. } => showing(vm, shown),
-        Stage::Asking { peer, .. } => asking(vm, peer),
+        Stage::Asking { peer } => asking(vm, peer),
         Stage::Hosting { peer, run } => running(vm, Side::Host, Some(&peer.label), run.step),
         Stage::Deciding {
             peer,
             relation,
+            merged,
             note,
             ..
-        } => deciding(vm, &peer.label, relation, note.as_ref()),
+        } => deciding(vm, &peer.label, relation, *merged, note.as_ref()),
         Stage::Merging { peer, .. } => Screen {
             title: tr!(exchange_decide_title(peer = display_label(&peer.label))),
             body: VStack::new()
@@ -245,21 +240,25 @@ fn screen(vm: &ExchangeViewModel, stage: &Stage) -> Screen {
                 .child(status(tr!(exchange_merging(
                     peer = display_label(&peer.label)
                 ))))
-                .child(ProgressBar::indeterminate()),
+                .child(ProgressBar::indeterminate())
+                .child(note(tr!(exchange_merging_note()))),
             buttons: Vec::new(),
+            focus: None,
         },
         Stage::Reloading { peer, .. } => Screen {
             title: tr!(exchange_decide_title(peer = display_label(&peer.label))),
             body: VStack::new()
                 .spacing(12.0)
                 .child(status(tr!(exchange_reloading())))
-                .child(ProgressBar::indeterminate()),
+                .child(ProgressBar::indeterminate())
+                .child(note(tr!(exchange_ended_merged()))),
             buttons: vec![act(
                 vm,
                 tr!(exchange_send_nothing()),
                 Input::SendNothing,
                 false,
             )],
+            focus: None,
         },
         Stage::Replying {
             peer,
@@ -275,14 +274,25 @@ fn screen(vm: &ExchangeViewModel, stage: &Stage) -> Screen {
             }
             screen
         }
-        Stage::Entering { address, code } => entering(vm, address, code),
+        Stage::Entering { address, code } => entering(vm, address, code, ctx),
+        Stage::Checking => Screen {
+            title: tr!(exchange_entering_title()),
+            body: VStack::new()
+                .spacing(12.0)
+                .child(status(tr!(exchange_checking())))
+                .child(ProgressBar::indeterminate()),
+            buttons: Vec::new(),
+            focus: None,
+        },
         Stage::Joining { run } => running(vm, Side::Guest, None, run.step),
         Stage::Ended(ending) => ended(vm, ending),
+        Stage::ConfirmLeave { ending, then } => confirm_leave(vm, ending, *then),
     }
 }
 
-fn start(vm: &ExchangeViewModel) -> Screen {
+fn start(vm: &ExchangeViewModel, ctx: &mut BuildContext) -> Screen {
     let devices = vm.clone();
+    let show = ctx.add(act(vm, tr!(exchange_show_code()), Input::ShowCode, true));
     Screen {
         title: tr!(exchange_title()),
         body: VStack::new()
@@ -292,7 +302,7 @@ fn start(vm: &ExchangeViewModel) -> Screen {
             .child(
                 VStack::new()
                     .spacing(4.0)
-                    .child(act(vm, tr!(exchange_show_code()), Input::ShowCode, true))
+                    .child(show)
                     .child(note(tr!(exchange_show_code_hint()))),
             )
             .child(
@@ -305,8 +315,9 @@ fn start(vm: &ExchangeViewModel) -> Screen {
             Button::new(tr!(exchange_devices_button()))
                 .variant(ButtonVariant::Plain)
                 .on_activate_fn(move |c| super::devices::present(c, devices.clone())),
-            close(tr!(exchange_close()), false),
+            act(vm, tr!(exchange_close()), Input::Close, false),
         ],
+        focus: Some(show),
     }
 }
 
@@ -361,6 +372,7 @@ fn showing(vm: &ExchangeViewModel, shown: &super::state::Shown) -> Screen {
             ))))
             .child(note(tr!(exchange_showing_firewall()))),
         buttons: vec![act(vm, tr!(exchange_stop()), Input::Stop, false)],
+        focus: None,
     }
 }
 
@@ -396,14 +408,16 @@ fn asking(vm: &ExchangeViewModel, peer: &super::state::Peer) -> Screen {
             .child(text(known))
             .child(note(tr!(exchange_asking_nothing_sent())))
             .child(note(tr!(exchange_asking_limit(
-                peer = label,
+                peer = label.clone(),
                 minutes = minutes(device_link::CONFIRM_LIMIT)
-            )))),
+            ))))
+            .child(note(tr!(exchange_asking_unknown(peer = label)))),
         // Refuse first: an Enter pressed too early sends nothing.
         buttons: vec![
             act(vm, tr!(exchange_refuse()), Input::No, false),
             act(vm, tr!(exchange_accept()), Input::Yes, true),
         ],
+        focus: None,
     }
 }
 
@@ -431,7 +445,7 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
         .also_observing(&progress)
     };
     let fraction = progress.map(|(_, percent, _)| (percent / 100.0).clamp(0.0, 1.0));
-    let cancel_requested = progress.map(|(_, _, cancel)| !cancel);
+    let may_cancel = progress.map(|(_, _, cancel)| !cancel);
     let mut body = VStack::new()
         .spacing(12.0)
         .child(status(doing))
@@ -440,7 +454,7 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
         body = body.child(note(tr!(exchange_joining_limit(
             minutes = minutes(device_link::REVIEW_LIMIT)
         ))));
-    } else if matches!(step, Step::Serve | Step::WriteOffer) {
+    } else if step == Step::Serve {
         body = body.child(note(tr!(exchange_hosting_limit(
             minutes = minutes(device_link::REVIEW_LIMIT)
         ))));
@@ -453,9 +467,10 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
         buttons: vec![
             Button::new(tr!(exchange_cancel()))
                 .variant(ButtonVariant::Plain)
-                .enabled(cancel_requested)
+                .enabled(may_cancel)
                 .on_activate_fn(move |c| vm.act(c, Input::Cancel)),
         ],
+        focus: None,
     }
 }
 
@@ -484,18 +499,21 @@ fn deciding(
     vm: &ExchangeViewModel,
     peer: &str,
     relation: &frontend::link_management::LinkRelation,
+    merged: bool,
     decide_note: Option<&DecideNote>,
 ) -> Screen {
     let label = display_label(peer);
-    let said = if *relation == frontend::link_management::LinkRelation::NoCommonState {
+    let said = if merged {
+        tr!(exchange_decide_merged(peer = label.clone()))
+    } else if *relation == frontend::link_management::LinkRelation::NoCommonState {
         tr!(exchange_decide_no_common(peer = label.clone()))
     } else {
         tr!(exchange_decide_both(peer = label.clone()))
     };
-    let mut body = VStack::new()
-        .spacing(14.0)
-        .child(status(said))
-        .child(text(tr!(exchange_decide_choices(peer = label.clone()))));
+    let mut body = VStack::new().spacing(14.0).child(status(said));
+    if !merged {
+        body = body.child(text(tr!(exchange_decide_choices(peer = label.clone()))));
+    }
     match decide_note {
         Some(DecideNote::MergedNotShown) => {
             body = body.child(status(tr!(exchange_decide_merged_not_shown())));
@@ -514,17 +532,23 @@ fn deciding(
         }
         None => {}
     }
-    body = body.child(note(tr!(exchange_decide_limit(
-        minutes = minutes(device_link::REVIEW_LIMIT)
-    ))));
-    let merged_not_shown = matches!(decide_note, Some(DecideNote::MergedNotShown));
-    let mut buttons = vec![act(
-        vm,
-        tr!(exchange_send_nothing()),
-        Input::SendNothing,
-        false,
-    )];
-    if !merged_not_shown {
+    body = body
+        .child(note(tr!(exchange_decide_limit(
+            minutes = minutes(device_link::REVIEW_LIMIT)
+        ))))
+        .child(note(tr!(exchange_decide_unknown(peer = label.clone()))));
+    let not_shown = matches!(decide_note, Some(DecideNote::MergedNotShown));
+    let mut buttons = Vec::new();
+    if merged && !not_shown {
+        // After a merge: the merged project goes, or nothing; never a comparison
+        // against the project that already holds the merge.
+        buttons.push(act(
+            vm,
+            tr!(exchange_send_merged()),
+            Input::SendMerged,
+            true,
+        ));
+    } else if !merged {
         buttons.push(act(
             vm,
             tr!(exchange_compare_and_decide()),
@@ -532,46 +556,64 @@ fn deciding(
             true,
         ));
     }
+    buttons.push(act(
+        vm,
+        tr!(exchange_send_nothing()),
+        Input::SendNothing,
+        false,
+    ));
     Screen {
         title: tr!(exchange_decide_title(peer = label)),
         body,
         buttons,
+        focus: None,
     }
 }
 
-/// The guest's fields.
-fn entering(vm: &ExchangeViewModel, address: &str, code: &str) -> Screen {
+/// The guest's fields. Enter in either connects, as *Connect* does.
+fn entering(vm: &ExchangeViewModel, address: &str, code: &str, ctx: &mut BuildContext) -> Screen {
     let address = Signal::new(address.to_string());
     let code = Signal::new(code.to_string());
+    let connect_now = {
+        let (vm, address, code) = (vm.clone(), address.clone(), code.clone());
+        Rc::new(move |c: &mut EventContext| {
+            vm.act(
+                c,
+                Input::Connect {
+                    address: address.get(),
+                    code: code.get(),
+                },
+            )
+        })
+    };
+    let address_field = {
+        let connect_now = connect_now.clone();
+        ctx.add(
+            TextInput::new(address.clone())
+                .placeholder(tr!(exchange_address_placeholder()))
+                .on_submit_fn(move |c| connect_now(c))
+                .access_label(tr!(exchange_address_label())),
+        )
+    };
+    let code_field = {
+        let connect_now = connect_now.clone();
+        TextInput::new(code.clone())
+            .placeholder(tr!(exchange_code_placeholder()))
+            .on_submit_fn(move |c| connect_now(c))
+            .access_label(tr!(exchange_code_label()))
+    };
     let form = FormLayout::new()
         .label_gap(12.0)
         .row_spacing(12.0)
-        .line(
-            field_label(tr!(exchange_address_label())),
-            TextInput::new(address.clone()).placeholder(tr!(exchange_address_placeholder())),
-        )
-        .line(
-            field_label(tr!(exchange_code_label())),
-            TextInput::new(code.clone()).placeholder(tr!(exchange_code_placeholder())),
-        );
+        .line(field_label(tr!(exchange_address_label())), address_field)
+        .line(field_label(tr!(exchange_code_label())), code_field);
     let ready = address
         .zip(&code)
         .map(|(a, c)| super::state::may_connect(a, c));
-    let connect = {
-        let (vm, address, code) = (vm.clone(), address.clone(), code.clone());
-        Button::new(tr!(exchange_connect()))
-            .variant(ButtonVariant::Filled)
-            .enabled(ready)
-            .on_activate_fn(move |c| {
-                vm.act(
-                    c,
-                    Input::Connect {
-                        address: address.get(),
-                        code: code.get(),
-                    },
-                )
-            })
-    };
+    let connect = Button::new(tr!(exchange_connect()))
+        .variant(ButtonVariant::Filled)
+        .enabled(ready)
+        .on_activate_fn(move |c| connect_now(c));
     Screen {
         title: tr!(exchange_entering_title()),
         body: VStack::new()
@@ -581,31 +623,33 @@ fn entering(vm: &ExchangeViewModel, address: &str, code: &str) -> Screen {
             .child(note(tr!(exchange_entering_paste())))
             .child(note(tr!(exchange_entering_network()))),
         buttons: vec![act(vm, tr!(exchange_back()), Input::Back, false), connect],
+        focus: Some(address_field),
     }
 }
 
-/// How the exchange ended, and what can follow.
+/// How the exchange ended, and what can follow. Where a copy came, acting on it
+/// comes first.
 fn ended(vm: &ExchangeViewModel, ending: &Ending) -> Screen {
     let peer = ending.peer().map(|p| p.label.clone()).unwrap_or_default();
     let (title, said, reason) = ending_said(ending);
-    let mut body = VStack::new().spacing(14.0).child(status(said));
+    let mut body = VStack::new().spacing(14.0);
+    if ending.merged() {
+        body = body.child(status(tr!(exchange_ended_merged())));
+    }
+    body = body.child(status(said));
     if let Some(reason) = reason {
         body = body.child(note(lit!(reason)));
     }
-    if ending.incoming().is_some() {
+    if let Ending::Refused { taken: true, .. } = ending {
+        body = body.child(status(tr!(exchange_ended_taken())));
+    }
+    let comparing = ending.incoming().is_some();
+    if comparing {
         body = body.child(note(tr!(exchange_ended_compare_hint(
             peer = display_label(&peer)
         ))));
     }
     let mut buttons = Vec::new();
-    if offers_again(ending) {
-        buttons.push(match ending.role() {
-            Side::Host => act(vm, tr!(exchange_show_new_code()), Input::Again, false),
-            Side::Guest => act(vm, tr!(exchange_try_again()), Input::Again, false),
-        });
-    }
-    let comparing = ending.incoming().is_some();
-    buttons.push(close(tr!(exchange_close()), !comparing));
     if comparing {
         buttons.push(act(
             vm,
@@ -614,10 +658,48 @@ fn ended(vm: &ExchangeViewModel, ending: &Ending) -> Screen {
             true,
         ));
     }
+    if offers_again(ending) {
+        buttons.push(match ending.role() {
+            Side::Host => act(vm, tr!(exchange_show_new_code()), Input::Again, false),
+            Side::Guest => act(vm, tr!(exchange_try_again()), Input::Again, false),
+        });
+    }
+    buttons.push(act(vm, tr!(exchange_close()), Input::Close, !comparing));
     Screen {
         title,
         body,
         buttons,
+        focus: None,
+    }
+}
+
+/// Leaving an ending that holds a copy that came: what leaving it means.
+fn confirm_leave(vm: &ExchangeViewModel, ending: &Ending, then: Leave) -> Screen {
+    let peer = display_label(&ending.peer().map(|p| p.label.clone()).unwrap_or_default());
+    Screen {
+        title: tr!(exchange_leave_title(peer = peer.clone())),
+        body: VStack::new()
+            .spacing(14.0)
+            .child(status(tr!(exchange_leave_text(peer = peer)))),
+        buttons: vec![
+            act(
+                vm,
+                tr!(exchange_compare_and_decide()),
+                Input::CompareReceived,
+                true,
+            ),
+            act(vm, tr!(exchange_back()), Input::Back, false),
+            act(
+                vm,
+                match then {
+                    Leave::Close => tr!(exchange_leave_close()),
+                    Leave::Again => tr!(exchange_leave_again()),
+                },
+                Input::Leave,
+                false,
+            ),
+        ],
+        focus: None,
     }
 }
 
@@ -650,10 +732,13 @@ pub(crate) fn ending_said(ending: &Ending) -> (LocalizedString, LocalizedString,
             None,
         ),
         Ending::Replied {
-            outcome, peer: p, ..
+            outcome,
+            peer: p,
+            merged,
+            ..
         } => (
             tr!(exchange_ended_title(peer = peer)),
-            wording::replied(outcome).said(&p.label),
+            wording::replied(outcome, *merged).said(&p.label),
             None,
         ),
         Ending::Joined {

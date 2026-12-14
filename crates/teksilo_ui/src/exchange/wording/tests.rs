@@ -231,7 +231,7 @@ const REFUSALS: [(Refusal, &str); 50] = [
     ),
     (
         Refusal::CancelledWriteOffer,
-        "Cancelled before anything was sent. The other device was told no.",
+        "Cancelled before the code was shown. Nothing was sent.",
     ),
     (
         Refusal::CancelledServe,
@@ -255,7 +255,7 @@ const REFUSALS: [(Refusal, &str); 50] = [
     ),
     (
         Refusal::CancelledAfterSent,
-        "Cancelled, but only after the other device had received this computer's version whole and said it keeps it. Nothing came back, and this project was not changed.",
+        "Cancelled, but only after the other device had received this computer's version whole and said it takes it. Nothing came back, and this project was not changed.",
     ),
     (
         Refusal::ReceiptUnconfirmed,
@@ -308,19 +308,19 @@ const REFUSALS: [(Refusal, &str); 50] = [
     ),
     (
         Refusal::CopyChangedHost,
-        "Nothing was sent: this project's copy changed while it was being taken. Show a new code to try again.",
+        "Nothing was sent: this project's copy changed while it was being copied. Show a new code to try again.",
     ),
     (
         Refusal::CopyChangedGuest,
-        "Nothing was sent: this project's copy changed while it was being taken. Try again.",
+        "Nothing was sent: this project's copy changed while it was being copied. Try again.",
     ),
     (
         Refusal::ResultChanged,
-        "Nothing was sent: the merged project changed while it was being taken.",
+        "Nothing was sent: the merged project changed while it was being copied.",
     ),
     (
         Refusal::EndedWithoutResult,
-        "The other device received this computer's version and said it keeps it, then ended the exchange before deciding about the two versions. Nothing came back, and this project was not changed.",
+        "The other device received this computer's version whole and said it takes it, then ended the exchange without sending an answer. Nothing came back, and this project was not changed.",
     ),
     (
         Refusal::LocalError,
@@ -344,7 +344,7 @@ const REFUSALS: [(Refusal, &str); 50] = [
     ),
     (
         Refusal::Unreachable,
-        "No answer from 192.168.1.20:41234. The two devices may not be on the same network, a firewall may block the connection, or the network may keep its devices apart. This is not a wrong code.",
+        "No answer from 192.168.1.20:41234. The address or its port may be mistyped, the two devices may not be on the same network, a firewall may block the connection, or the network may keep its devices apart. This is not a wrong code.",
     ),
     (
         Refusal::TimedOut,
@@ -420,22 +420,22 @@ const REFUSALS: [(Refusal, &str); 50] = [
     ),
 ];
 
-const SAIDS: [(Said, &str); 27] = [
+const SAIDS: [(Said, &str); 28] = [
     (
         Said::Same,
         "Laptop and this computer hold the same version of this project. Nothing was sent.",
     ),
     (
         Said::SentFirst,
-        "Laptop had no copy of this project. It received this computer's version whole, and keeps it.",
+        "Laptop had no copy of this project. It received this computer's version whole and said it takes it: nothing is replaced there until its writer decides.",
     ),
     (
         Said::SentNewer,
-        "This computer's version was the newer. Laptop received it whole, and keeps it.",
+        "This computer's version was the newer. Laptop received it whole and said it takes it: nothing is replaced there until its writer decides.",
     ),
     (
         Said::Sent,
-        "Laptop received this computer's version whole, and keeps it.",
+        "Laptop received this computer's version whole and said it takes it: nothing is replaced there until its writer decides.",
     ),
     (
         Said::ReceivedNewer,
@@ -471,7 +471,7 @@ const SAIDS: [(Said, &str); 27] = [
     ),
     (
         Said::ReceivedPeerLeft,
-        "The version Laptop sent is on this computer, but Laptop left before it was told what comes next. Nothing was sent to it: exchange again later to send it what you decide. Nothing here is replaced until you choose.",
+        "The version Laptop sent is on this computer, but Laptop was gone before the exchange could go on: nothing more was sent to it. Exchange again later to send it what you decide. Nothing here is replaced until you choose.",
     ),
     (
         Said::SentUnreadable,
@@ -491,7 +491,7 @@ const SAIDS: [(Said, &str); 27] = [
     ),
     (
         Said::NoResultGuest,
-        "Laptop received this computer's version and chose to send nothing back: the two versions stay apart. This project was not changed.",
+        "Laptop received this computer's version and sent nothing back. This project was not changed.",
     ),
     (
         Said::PeerNeedsNewer,
@@ -511,7 +511,7 @@ const SAIDS: [(Said, &str); 27] = [
     ),
     (
         Said::ResultSent,
-        "The merged project reached Laptop whole, and Laptop keeps it.",
+        "The merged project reached Laptop whole, and Laptop said it takes it: nothing is replaced there until its writer decides.",
     ),
     (
         Said::NothingSent,
@@ -524,6 +524,10 @@ const SAIDS: [(Said, &str); 27] = [
     (
         Said::ResultNotTaken,
         "The merged project reached Laptop whole, and Laptop did not take it: it said it holds that version or a later one.",
+    ),
+    (
+        Said::NothingSentMerged,
+        "This project holds the two versions brought together. Laptop was told that nothing comes back: nothing was sent to it.",
     ),
     (
         Said::Unsaid,
@@ -794,7 +798,16 @@ fn every_reply_outcome_has_its_sentence() {
         (O::SentUnreadable, S::ResultUnreadable),
         (O::SentNotTaken, S::ResultNotTaken),
     ] {
-        assert_eq!(replied(&outcome), expected, "{outcome:?}");
+        assert_eq!(replied(&outcome, false), expected, "{outcome:?}");
+    }
+    // Merged here and nothing sent: said so, never "the two stay apart".
+    assert_eq!(replied(&O::NothingSent, true), S::NothingSentMerged);
+    for outcome in [O::Failed, O::Sent, O::SentUnreadable, O::SentNotTaken] {
+        assert_eq!(
+            replied(&outcome, true),
+            replied(&outcome, false),
+            "{outcome:?}"
+        );
     }
 }
 
@@ -835,4 +848,42 @@ fn a_failure_is_said_by_its_step_and_its_tag() {
         let forged = with_path(BUSY_TAG, "/home/tav/[link-wrong-code]");
         assert_eq!(link_tag_of(&forged).map(|(t, _)| t), Some(BUSY_TAG));
     });
+}
+
+/// Every string of the dialog, not only its sentences, reads in French as French:
+/// the two files hold the same `exchange-*` keys, and each French value differs
+/// from the English one but where the English is a placeholder to type.
+#[test]
+fn every_string_of_the_dialog_is_french_in_french() {
+    fn keys(text: &str) -> std::collections::BTreeMap<String, String> {
+        text.lines()
+            .filter_map(|line| line.split_once(" = "))
+            .filter(|(key, _)| {
+                key.starts_with("exchange-") || key.starts_with("copies-keep-received")
+            })
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect()
+    }
+    let en = keys(include_str!("../../../locales/en-US/main.ftl"));
+    let fr = keys(include_str!("../../../locales/fr-FR/main.ftl"));
+    assert_eq!(
+        en.keys().collect::<Vec<_>>(),
+        fr.keys().collect::<Vec<_>>(),
+        "the same keys"
+    );
+    let same: Vec<_> = en
+        .iter()
+        .filter(|(key, value)| fr[*key] == **value)
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        same,
+        [
+            "exchange-address-placeholder",
+            "exchange-code-label",
+            "exchange-code-placeholder",
+            "exchange-typed-code-label"
+        ],
+        "left in English"
+    );
 }

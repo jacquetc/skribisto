@@ -8,17 +8,21 @@
 //! use case to call, an operation to cancel, a session to close. It never calls
 //! anything itself, so every transition and every exit is a unit test.
 //!
-//! Three rules hold on every path, and the tests below walk each of them:
+//! Four rules hold on every path, and the tests below walk each of them:
 //!
 //! - **The session is closed on every way out.** Whatever ends the exchange (an
 //!   answer, a refusal, a cancel, the dialog closed, a "no") closes the session it
 //!   had (`close_link`), once. A session the window holds is always one the dialog
 //!   shows.
-//! - **Nothing leaves before the writer's yes.** The host's copy is written and
-//!   offered only after [`Input::Yes`], to the device [`Input::PeerCame`] named.
+//! - **Nothing leaves before the writer's yes.** The host's copy is written before
+//!   its code is shown (the dialog is modal: nothing is typed in this window
+//!   meanwhile), and offered only after [`Input::Yes`], to the device
+//!   [`Input::PeerCame`] named.
 //! - **A cancel is a request.** It asks the running step to stop and says so; the
 //!   dialog then waits for that step's single final result and reports the real
 //!   ending, which may be a completed exchange.
+//! - **A copy that came is not dropped by a reflex.** Leaving an ending that holds
+//!   one asks first ([`Stage::ConfirmLeave`]).
 
 use frontend::link_management::{
     JoinLinkOutcome, JoinRelation, LinkJoinedDto, LinkPeerDto, LinkRelation, LinkRepliedDto,
@@ -116,6 +120,13 @@ impl Phase {
     }
 }
 
+/// How far `join_link` reports being when it waits for the result of a merge
+/// (`linking::exchange_as_guest`, the `ReplyLater` branch). It gets there only
+/// after the host's receipt said it takes this device's copy (a merge is asked for
+/// only of two copies that both changed, whose receipt is "taken"): from then on,
+/// the host holds this device's version.
+pub(crate) const JOIN_WAITS_FOR_MERGE_AT: f32 = 65.0;
+
 /// The device on the other side, as the handshake proved it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Peer {
@@ -145,8 +156,9 @@ impl Peer {
     }
 }
 
-/// The codes the host shows.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+/// The codes the host shows. Its debug text shows neither code: the typed code
+/// and the modules open the session.
+#[derive(Clone, PartialEq, Eq, Default)]
 pub(crate) struct Shown {
     /// The QR code, without its quiet zone: `width` modules a side, row by row.
     pub(crate) width: usize,
@@ -156,6 +168,15 @@ pub(crate) struct Shown {
     /// The addresses listened on, each with the port, as they are typed
     /// (`192.168.1.20:41234`, `[fd12::5]:41234`).
     pub(crate) addresses: Vec<String>,
+}
+
+impl std::fmt::Debug for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Shown")
+            .field("width", &self.width)
+            .field("addresses", &self.addresses)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A step running in the backend.
@@ -169,6 +190,9 @@ pub(crate) struct Running {
     pub(crate) percent: f32,
     /// The writer asked it to stop; its final result has not come yet.
     pub(crate) cancel_requested: bool,
+    /// The guest's: the host took this device's version
+    /// ([`JOIN_WAITS_FOR_MERGE_AT`]).
+    pub(crate) taken: bool,
 }
 
 impl Running {
@@ -179,6 +203,7 @@ impl Running {
             phase: Phase::Starting,
             percent: 0.0,
             cancel_requested: false,
+            taken: false,
         }
     }
 
@@ -209,16 +234,27 @@ pub(crate) enum MergeEnd {
     NotMerged,
 }
 
+/// What follows when the writer confirms leaving a copy that came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Leave {
+    /// The dialog closes.
+    Close,
+    /// A new code (host) or the fields again (guest).
+    Again,
+}
+
 /// Where the dialog is.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Stage {
     /// The choice: show a code, enter one, or the devices exchanged with.
     Start,
+    /// The host writes the copy it will offer, before its code is shown.
+    Readying { run: Running },
     /// The host shows its codes and waits for a device.
     ShowingCode { shown: Shown, wait: Running },
     /// A device came: the writer is asked whether to exchange with it.
-    Asking { shown: Shown, peer: Peer },
-    /// The host writes its copy, then exchanges.
+    Asking { peer: Peer },
+    /// The host exchanges.
     Hosting { peer: Peer, run: Running },
     /// Both changed: the other device waits for the result of a merge, or for
     /// nothing. `merged` once the project was brought together here.
@@ -255,10 +291,14 @@ pub(crate) enum Stage {
     },
     /// The guest types the address and the code.
     Entering { address: String, code: String },
+    /// The guest's address and code are being read.
+    Checking,
     /// The guest writes its copy, then exchanges.
     Joining { run: Running },
     /// The exchange is over: what happened.
     Ended(Ending),
+    /// The writer is leaving an ending that holds a copy that came: asked first.
+    ConfirmLeave { ending: Ending, then: Leave },
     /// The dialog was closed.
     Closed,
 }
@@ -279,6 +319,8 @@ pub(crate) enum Ending {
         peer: Peer,
         /// What the writer chose to send: the merged project, or nothing.
         with_result: bool,
+        /// The two were brought together in this project.
+        merged: bool,
     },
     /// The guest's exchange answered.
     Joined {
@@ -288,20 +330,25 @@ pub(crate) enum Ending {
         incoming: String,
     },
     /// A step failed, with its error (a tag opens it when it has one) and its
-    /// whole account. `incoming` is a copy that came before and is still here.
+    /// whole account. `incoming` is a copy that came before and is still here;
+    /// `merged` when this project holds the two brought together; `taken` when
+    /// the other device had taken this device's version (the guest's).
     Refused {
         step: Step,
         error: String,
         detail: String,
         incoming: String,
         peer: Option<Peer>,
+        merged: bool,
+        taken: bool,
     },
     /// A step stopped at the writer's request with nothing past its point of no
-    /// return. `incoming` as for [`Ending::Refused`].
+    /// return. `incoming` and `merged` as for [`Ending::Refused`].
     Cancelled {
         step: Step,
         incoming: String,
         peer: Option<Peer>,
+        merged: bool,
     },
     /// The writer said no to the device that came.
     Declined { peer: Peer },
@@ -341,6 +388,16 @@ impl Ending {
             Ending::Refused { peer, .. } | Ending::Cancelled { peer, .. } => peer.as_ref(),
         }
     }
+
+    /// Whether this project holds the two brought together.
+    pub(crate) fn merged(&self) -> bool {
+        match self {
+            Ending::Replied { merged, .. }
+            | Ending::Refused { merged, .. }
+            | Ending::Cancelled { merged, .. } => *merged,
+            _ => false,
+        }
+    }
 }
 
 /// What the dialog gives the guest's exchange to open the session with.
@@ -357,8 +414,7 @@ pub(crate) enum JoinTarget {
 const PAYLOAD_PREFIX: &str = "skribisto-link:";
 
 /// What the guest's two fields give: the full text of a code when the first field
-/// holds one (pasted), else the address and the code as typed. The backend reads
-/// and checks either; nothing is judged here beyond which of the two it is.
+/// holds one (pasted), else the address and the code as typed.
 pub(crate) fn join_target(address: &str, code: &str) -> JoinTarget {
     let first = address.trim();
     if first
@@ -390,7 +446,8 @@ pub(crate) enum Input {
     ShowCode,
     /// *Enter a code*.
     EnterCode,
-    /// Back to the choice, from the guest's fields.
+    /// Back: to the choice from the guest's fields, or to the ending from the
+    /// question of leaving a copy.
     Back,
     /// The host stops showing its code.
     Stop,
@@ -400,10 +457,16 @@ pub(crate) enum Input {
     No,
     /// *Cancel* while a step runs (a request).
     Cancel,
+    /// *Close*, the dialog's own button (or Escape where it closes).
+    Close,
+    /// The writer confirms leaving the copy that came.
+    Leave,
     /// The dialog was closed, by any path (its window included).
     Dismissed,
     /// *Compare and decide…*: the copy that came goes to the existing comparison.
     CompareReceived,
+    /// *Send the merged project*, after a merge whose sending did not happen.
+    SendMerged,
     /// *Send nothing back*.
     SendNothing,
     /// *Show a new code* (host) or *Try again* (guest), after an ending.
@@ -413,6 +476,8 @@ pub(crate) enum Input {
         address: String,
         code: String,
     },
+    /// The guest's address and code read (`Ok`), or the refusal they got.
+    Checked(Result<(), String>),
     /// `prepare_link` answered.
     Prepared(Result<(String, Shown), String>),
     /// The long operation of the running step started (`Ok` with its id), or
@@ -460,7 +525,7 @@ pub(crate) enum Input {
     MergeStarted,
     /// The copies feature finished, or gave up, bringing the two together.
     MergeEnded(MergeEnd),
-    /// This window now shows the project at this path.
+    /// This window now shows the project at this path, freshly opened.
     WindowShows {
         path: String,
     },
@@ -484,6 +549,8 @@ pub(crate) enum Effect {
     },
     /// Start `reply_link`; `result` empty to send nothing.
     Reply { session: String, result: String },
+    /// Read the guest's address and code, and answer with [`Input::Checked`].
+    Check { target: JoinTarget },
     /// Start `join_link`, offering the copy at `mine`.
     Join { target: JoinTarget, mine: String },
     /// Ask the long operation to stop.
@@ -496,6 +563,8 @@ pub(crate) enum Effect {
     /// Hand the copy at `incoming` to the existing comparison, the dialog staying
     /// open: what the writer brings together is sent back.
     Review { incoming: String, from: String },
+    /// The window should look whether it shows the merged project already.
+    LookAtWindow,
     /// Close the dialog.
     Dismiss,
 }
@@ -506,7 +575,9 @@ pub(crate) struct Exchange {
     stage: Stage,
     /// The host's open session, until it is closed.
     session: Option<String>,
-    /// The guest's last fields, given back by *Try again*.
+    /// The copy the host offers, written before its code was shown.
+    offered: Option<String>,
+    /// The guest's last fields, given back by *Try again* after a refusal.
     last_entry: (String, String),
 }
 
@@ -521,6 +592,7 @@ impl Exchange {
         Self {
             stage: Stage::Start,
             session: None,
+            offered: None,
             last_entry: (String::new(), String::new()),
         }
     }
@@ -535,6 +607,12 @@ impl Exchange {
         self.session.as_deref()
     }
 
+    /// Whether the dialog is past its start and before its end: closing it now
+    /// ends something.
+    pub(crate) fn is_live(&self) -> bool {
+        !matches!(self.stage, Stage::Start | Stage::Closed)
+    }
+
     /// The long operation running, if any.
     pub(crate) fn running_op(&self) -> Option<&str> {
         self.running().and_then(|r| r.op.as_deref())
@@ -543,7 +621,8 @@ impl Exchange {
     /// The step running, if any.
     pub(crate) fn running(&self) -> Option<&Running> {
         match &self.stage {
-            Stage::ShowingCode { wait: run, .. }
+            Stage::Readying { run }
+            | Stage::ShowingCode { wait: run, .. }
             | Stage::Hosting { run, .. }
             | Stage::Replying { run, .. }
             | Stage::Joining { run } => Some(run),
@@ -553,7 +632,8 @@ impl Exchange {
 
     fn running_mut(&mut self) -> Option<&mut Running> {
         match &mut self.stage {
-            Stage::ShowingCode { wait: run, .. }
+            Stage::Readying { run }
+            | Stage::ShowingCode { wait: run, .. }
             | Stage::Hosting { run, .. }
             | Stage::Replying { run, .. }
             | Stage::Joining { run } => Some(run),
@@ -573,10 +653,28 @@ impl Exchange {
         }
     }
 
-    /// End with `ending`, the session closed.
+    /// End with `ending`, the session closed. The guest's code is kept only for a
+    /// try after a refusal or a no.
     fn end(&mut self, ending: Ending, effects: &mut Vec<Effect>) {
         self.close(effects);
+        self.offered = None;
+        let keep_fields = matches!(ending, Ending::Refused { .. } | Ending::Cancelled { .. })
+            || matches!(
+                ending,
+                Ending::Joined {
+                    outcome: JoinLinkOutcome::Declined,
+                    ..
+                }
+            );
+        if !keep_fields {
+            self.last_entry = (String::new(), String::new());
+        }
         self.stage = Stage::Ended(ending);
+    }
+
+    /// Whether a new code may be asked for from here.
+    fn may_start_host(&self) -> bool {
+        matches!(self.stage, Stage::Start)
     }
 
     /// Take `input`; the effects to run, in order.
@@ -588,13 +686,13 @@ impl Exchange {
                     effects.push(Effect::Cancel { op: op.to_string() });
                 }
                 self.close(&mut effects);
+                self.offered = None;
+                self.last_entry = (String::new(), String::new());
                 self.stage = Stage::Closed;
             }
             Input::ShowCode => {
-                if matches!(self.stage, Stage::Start)
-                    || matches!(&self.stage, Stage::Ended(e) if e.role() == Role::Host)
-                {
-                    effects.push(Effect::Prepare);
+                if self.may_start_host() {
+                    self.start_host(&mut effects);
                 }
             }
             Input::EnterCode => {
@@ -605,28 +703,66 @@ impl Exchange {
                     };
                 }
             }
-            Input::Again => {
-                if let Stage::Ended(ending) = &self.stage {
-                    match ending.role() {
-                        Role::Host => effects.push(Effect::Prepare),
-                        Role::Guest => {
-                            let (address, code) = self.last_entry.clone();
-                            self.stage = Stage::Entering { address, code };
+            Input::Again => match &self.stage {
+                Stage::Ended(ending) if ending.incoming().is_some() => {
+                    self.stage = Stage::ConfirmLeave {
+                        ending: ending.clone(),
+                        then: Leave::Again,
+                    };
+                }
+                Stage::Ended(ending) => {
+                    let role = ending.role();
+                    self.again(role, &mut effects);
+                }
+                _ => {}
+            },
+            Input::Close => match &self.stage {
+                Stage::Ended(ending) if ending.incoming().is_some() => {
+                    self.stage = Stage::ConfirmLeave {
+                        ending: ending.clone(),
+                        then: Leave::Close,
+                    };
+                }
+                Stage::Start | Stage::Ended(_) => effects.push(Effect::Dismiss),
+                _ => {}
+            },
+            Input::Leave => {
+                if let Stage::ConfirmLeave { ending, then } = &self.stage {
+                    let (role, then) = (ending.role(), *then);
+                    match then {
+                        Leave::Close => {
+                            self.stage = Stage::Closed;
+                            effects.push(Effect::Dismiss);
                         }
+                        Leave::Again => self.again(role, &mut effects),
                     }
                 }
             }
-            Input::Back => {
-                if matches!(self.stage, Stage::Entering { .. }) {
-                    self.stage = Stage::Start;
-                }
-            }
+            Input::Back => match &self.stage {
+                Stage::Entering { .. } => self.stage = Stage::Start,
+                Stage::ConfirmLeave { ending, .. } => self.stage = Stage::Ended(ending.clone()),
+                _ => {}
+            },
             Input::Prepared(answer) => {
-                // Asked from the choice, or again after an ending, and from nowhere
-                // else; a session opened meanwhile is never left open unseen.
-                let asked = matches!(self.stage, Stage::Start)
-                    || matches!(&self.stage, Stage::Ended(e) if e.role() == Role::Host);
+                // Asked by a copy just written, and from nowhere else; a session
+                // opened meanwhile is never left open unseen.
+                let asked = matches!(&self.stage, Stage::Readying { .. }) && self.offered.is_some();
+                let cancelled = self.running().is_some_and(|r| r.cancel_requested);
                 match answer {
+                    // Cancelled while the session was being opened: it is closed
+                    // at once, nothing having listened for anyone.
+                    Ok((session, _)) if asked && cancelled => {
+                        effects.push(Effect::Close { session });
+                        self.end(
+                            Ending::Cancelled {
+                                step: Step::WriteOffer,
+                                incoming: String::new(),
+                                peer: None,
+                                merged: false,
+                            },
+                            &mut effects,
+                        );
+                    }
                     Ok((session, shown)) if asked => {
                         self.session = Some(session.clone());
                         self.stage = Stage::ShowingCode {
@@ -643,6 +779,8 @@ impl Exchange {
                             error,
                             incoming: String::new(),
                             peer: None,
+                            merged: false,
+                            taken: false,
                         },
                         &mut effects,
                     ),
@@ -658,6 +796,12 @@ impl Exchange {
                         run.phase = phase;
                     }
                     run.percent = percent.clamp(0.0, 100.0);
+                    if run.step == Step::Join
+                        && run.phase == Phase::Waiting
+                        && run.percent >= JOIN_WAITS_FOR_MERGE_AT
+                    {
+                        run.taken = true;
+                    }
                 }
             }
             Input::Stop => {
@@ -666,33 +810,38 @@ impl Exchange {
                         effects.push(Effect::Cancel { op: op.clone() });
                     }
                     self.close(&mut effects);
+                    self.offered = None;
                     self.stage = Stage::Start;
                 }
             }
             Input::PeerCame { op, peer } => {
-                if let Stage::ShowingCode { shown, wait } = &self.stage
+                if let Stage::ShowingCode { wait, .. } = &self.stage
                     && wait.is(&op)
                 {
-                    self.stage = Stage::Asking {
-                        shown: shown.clone(),
-                        peer,
-                    };
+                    // The codes are no longer shown, nor kept.
+                    self.stage = Stage::Asking { peer };
                 }
             }
             Input::Yes => {
-                if let Stage::Asking { peer, .. } = &self.stage {
+                if let Stage::Asking { peer } = &self.stage {
                     let peer = peer.clone();
-                    effects.push(Effect::WriteCopy {
-                        label: peer.label.clone(),
-                    });
-                    self.stage = Stage::Hosting {
-                        peer,
-                        run: Running::new(Step::WriteOffer),
-                    };
+                    if let (Some(session), Some(offered)) =
+                        (self.session.clone(), self.offered.clone())
+                    {
+                        effects.push(Effect::Serve {
+                            session,
+                            peer_key: peer.key.clone(),
+                            offered,
+                        });
+                        self.stage = Stage::Hosting {
+                            peer,
+                            run: Running::new(Step::Serve),
+                        };
+                    }
                 }
             }
             Input::No => {
-                if let Stage::Asking { peer, .. } = &self.stage {
+                if let Stage::Asking { peer } = &self.stage {
                     let peer = peer.clone();
                     // Closing tells the device that waits no.
                     self.end(Ending::Declined { peer }, &mut effects);
@@ -701,18 +850,41 @@ impl Exchange {
             Input::Connect { address, code } => {
                 if matches!(self.stage, Stage::Entering { .. }) && may_connect(&address, &code) {
                     self.last_entry = (address.clone(), code.clone());
-                    effects.push(Effect::WriteCopy {
-                        label: String::new(),
+                    effects.push(Effect::Check {
+                        target: join_target(&address, &code),
                     });
-                    self.stage = Stage::Joining {
-                        run: Running::new(Step::WriteMine),
-                    };
+                    self.stage = Stage::Checking;
+                }
+            }
+            Input::Checked(answer) => {
+                if matches!(self.stage, Stage::Checking) {
+                    match answer {
+                        Ok(()) => {
+                            effects.push(Effect::WriteCopy {
+                                label: String::new(),
+                            });
+                            self.stage = Stage::Joining {
+                                run: Running::new(Step::WriteMine),
+                            };
+                        }
+                        Err(error) => self.end(
+                            Ending::Refused {
+                                step: Step::Join,
+                                detail: error.clone(),
+                                error,
+                                incoming: String::new(),
+                                peer: None,
+                                merged: false,
+                                taken: false,
+                            },
+                            &mut effects,
+                        ),
+                    }
                 }
             }
             Input::CopyWritten { op, path } => self.copy_written(&op, path, &mut effects),
             Input::Served { op, dto } => {
                 if let Stage::Hosting { peer, run } = &self.stage
-                    && run.step == Step::Serve
                     && run.is(&op)
                 {
                     let peer = Peer {
@@ -756,6 +928,7 @@ impl Exchange {
                     peer,
                     run,
                     with_result,
+                    merged,
                     ..
                 } = &self.stage
                     && run.step == Step::Reply
@@ -765,6 +938,7 @@ impl Exchange {
                         outcome: dto.outcome,
                         peer: peer.clone(),
                         with_result: *with_result,
+                        merged: *merged,
                     };
                     self.end(ending, &mut effects);
                 }
@@ -797,21 +971,19 @@ impl Exchange {
                 if let Some(run) = self.running_mut()
                     && run.step != Step::Await
                 {
+                    run.cancel_requested = true;
                     if let Some(op) = run.op.clone() {
-                        run.cancel_requested = true;
                         effects.push(Effect::Cancel { op });
-                    } else {
-                        // Not started yet: nothing to ask, the request is kept and
-                        // made as soon as it has an id.
-                        run.cancel_requested = true;
                     }
+                    // Not started yet: the request is kept, and made as soon as
+                    // the step has an id.
                 }
             }
             Input::CompareReceived => match &self.stage {
-                Stage::Ended(ending) => {
+                Stage::Ended(ending) | Stage::ConfirmLeave { ending, .. } => {
                     if let Some(incoming) = ending.incoming() {
-                        // The dialog goes first: what the comparison answers is shown
-                        // over the window.
+                        // The dialog goes first: what the comparison answers is
+                        // shown over the window.
                         effects.push(Effect::Dismiss);
                         effects.push(Effect::Compare {
                             incoming: incoming.to_string(),
@@ -820,12 +992,42 @@ impl Exchange {
                         self.stage = Stage::Closed;
                     }
                 }
-                Stage::Deciding { incoming, peer, .. } => effects.push(Effect::Review {
+                // Never against a project that already holds the merge.
+                Stage::Deciding {
+                    incoming,
+                    peer,
+                    merged: false,
+                    ..
+                } => effects.push(Effect::Review {
                     incoming: incoming.clone(),
                     from: peer.label.clone(),
                 }),
                 _ => {}
             },
+            Input::SendMerged => {
+                if let Stage::Deciding {
+                    peer,
+                    relation,
+                    incoming,
+                    merged: true,
+                    note,
+                } = &self.stage
+                    && note.as_ref() != Some(&DecideNote::MergedNotShown)
+                    && self.session.is_some()
+                {
+                    effects.push(Effect::WriteCopy {
+                        label: peer.label.clone(),
+                    });
+                    self.stage = Stage::Replying {
+                        peer: peer.clone(),
+                        relation: relation.clone(),
+                        run: Running::new(Step::WriteResult),
+                        incoming: incoming.clone(),
+                        merged: true,
+                        with_result: true,
+                    };
+                }
+            }
             Input::SendNothing => {
                 let decided = match &self.stage {
                     Stage::Deciding {
@@ -865,6 +1067,7 @@ impl Exchange {
                     peer,
                     relation,
                     incoming,
+                    merged: false,
                     ..
                 } = &self.stage
                 {
@@ -888,12 +1091,16 @@ impl Exchange {
                         MergeEnd::Merged {
                             target,
                             shown: true,
-                        } => Stage::Reloading {
-                            peer,
-                            relation,
-                            target,
-                            incoming,
-                        },
+                        } => {
+                            // The window may show it already.
+                            effects.push(Effect::LookAtWindow);
+                            Stage::Reloading {
+                                peer,
+                                relation,
+                                target,
+                                incoming,
+                            }
+                        }
                         MergeEnd::Merged { shown: false, .. } => Stage::Deciding {
                             peer,
                             relation,
@@ -937,6 +1144,29 @@ impl Exchange {
         effects
     }
 
+    /// The host's first step: the copy it will offer, written now (nothing is
+    /// typed in this window while the dialog is up), then the code.
+    fn start_host(&mut self, effects: &mut Vec<Effect>) {
+        self.offered = None;
+        effects.push(Effect::WriteCopy {
+            label: String::new(),
+        });
+        self.stage = Stage::Readying {
+            run: Running::new(Step::WriteOffer),
+        };
+    }
+
+    /// *Show a new code* or *Try again*, by role.
+    fn again(&mut self, role: Role, effects: &mut Vec<Effect>) {
+        match role {
+            Role::Host => self.start_host(effects),
+            Role::Guest => {
+                let (address, code) = self.last_entry.clone();
+                self.stage = Stage::Entering { address, code };
+            }
+        }
+    }
+
     /// The running step's operation started, or could not.
     fn started(&mut self, started: Result<String, String>, effects: &mut Vec<Effect>) {
         let Some(run) = self.running_mut() else {
@@ -975,33 +1205,21 @@ impl Exchange {
         }
         let cancel_requested = self.running().is_some_and(|r| r.cancel_requested);
         match &self.stage {
-            Stage::Hosting { peer, run } if run.step == Step::WriteOffer => {
-                let peer = peer.clone();
-                let Some(session) = self.session.clone() else {
-                    return;
-                };
+            Stage::Readying { run } if run.step == Step::WriteOffer => {
                 if cancel_requested {
-                    // The writing finished before the cancel reached it: nothing is
-                    // offered, and the device that waits is told no.
                     self.end(
                         Ending::Cancelled {
                             step: Step::WriteOffer,
                             incoming: String::new(),
-                            peer: Some(peer),
+                            peer: None,
+                            merged: false,
                         },
                         effects,
                     );
                     return;
                 }
-                effects.push(Effect::Serve {
-                    session,
-                    peer_key: peer.key.clone(),
-                    offered: path,
-                });
-                self.stage = Stage::Hosting {
-                    peer,
-                    run: Running::new(Step::Serve),
-                };
+                self.offered = Some(path);
+                effects.push(Effect::Prepare);
             }
             Stage::Replying {
                 peer,
@@ -1048,6 +1266,7 @@ impl Exchange {
                             step: Step::WriteMine,
                             incoming: String::new(),
                             peer: None,
+                            merged: false,
                         },
                         effects,
                     );
@@ -1078,7 +1297,7 @@ impl Exchange {
     fn fail_step(&mut self, step: Step, error: String, detail: String, effects: &mut Vec<Effect>) {
         match (&self.stage, step) {
             // The merged project could not be written for the other device: the
-            // writer may still send nothing, and the dialog says why.
+            // writer may try again, or send nothing, and the dialog says why.
             (
                 Stage::Replying {
                     peer,
@@ -1098,7 +1317,8 @@ impl Exchange {
                 };
             }
             _ => {
-                let (peer, incoming) = self.peer_and_incoming();
+                let (peer, incoming, merged) = self.what_is_here();
+                let taken = self.running().is_some_and(|r| r.taken);
                 self.end(
                     Ending::Refused {
                         step,
@@ -1106,6 +1326,8 @@ impl Exchange {
                         detail,
                         incoming,
                         peer,
+                        merged,
+                        taken,
                     },
                     effects,
                 );
@@ -1138,23 +1360,25 @@ impl Exchange {
             };
             return;
         }
-        let (peer, incoming) = self.peer_and_incoming();
+        let (peer, incoming, merged) = self.what_is_here();
         self.end(
             Ending::Cancelled {
                 step,
                 incoming,
                 peer,
+                merged,
             },
             effects,
         );
     }
 
-    /// The device on the other side, and the copy that came from it that is still
-    /// here to bring in (none once the project was brought together with it).
-    fn peer_and_incoming(&self) -> (Option<Peer>, String) {
+    /// The device on the other side, the copy that came from it that is still
+    /// here to bring in (none once the project was brought together with it), and
+    /// whether this project holds the merge.
+    fn what_is_here(&self) -> (Option<Peer>, String, bool) {
         match &self.stage {
-            Stage::Asking { peer, .. } | Stage::Hosting { peer, .. } => {
-                (Some(peer.clone()), String::new())
+            Stage::Asking { peer } | Stage::Hosting { peer, .. } => {
+                (Some(peer.clone()), String::new(), false)
             }
             Stage::Replying {
                 peer,
@@ -1168,8 +1392,9 @@ impl Exchange {
                 } else {
                     incoming.clone()
                 },
+                *merged,
             ),
-            _ => (None, String::new()),
+            _ => (None, String::new(), false),
         }
     }
 }

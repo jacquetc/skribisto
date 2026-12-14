@@ -2099,6 +2099,12 @@ impl Widget for App {
                 let editors = editors.clone();
                 Rc::new(move || editors.flush_all())
             },
+            {
+                let editors = editors.clone();
+                Rc::new(move || {
+                    let _ = editors.request_save();
+                })
+            },
             copies.clone(),
             {
                 let label = ctx

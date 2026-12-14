@@ -87,6 +87,31 @@ impl PostedEvents {
     }
 }
 
+// Its only users are flow tests, which the `mocks` build does not compile.
+#[cfg(not(feature = "mocks"))]
+impl PostedEvents {
+    /// Hands every event posted so far to the tree's subscriptions, the way the
+    /// application's event loop does: a plain subscription is called with the
+    /// event, one registered with `subscribe_event_with_ctx` with a real
+    /// `EventContext` of the tree (whatever it asks of it, a modal, a dismissal, a
+    /// toast, is queued on the tree as in a window). Returns how many it handed.
+    pub(crate) fn deliver_all(&self, tree: &mut WidgetTree) -> usize {
+        let posted = std::mem::take(&mut *self.poster.posted.lock().unwrap());
+        let count = posted.len();
+        for (sub_id, event) in posted {
+            let app = tree.app_context().clone();
+            if app.ctx_subscription_target(sub_id).is_some() {
+                tree.run_with_event_context(&mut teksilo::core::NoopWindowOps, |c| {
+                    app.dispatch_subscription_event_with_ctx(sub_id, event.as_ref(), c);
+                });
+            } else {
+                app.dispatch_subscription_event(sub_id, event.as_ref());
+            }
+        }
+        count
+    }
+}
+
 /// As [`tree_with_events`], with the events really delivered: for a test of what a
 /// widget does when the store changes under it.
 pub(crate) fn tree_with_delivered_events(app_ctx: &Rc<AppContext>) -> (WidgetTree, PostedEvents) {

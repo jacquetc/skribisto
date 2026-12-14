@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
 //! Every transition and every exit of the exchange dialog, both roles, and the
-//! three rules of the module doc walked over every stage and every input.
+//! rules of the module doc walked over every stage and every input.
 
 use super::*;
 use frontend::link_management::{LinkJoinedDto, LinkRepliedDto, LinkServedDto};
@@ -31,10 +31,36 @@ fn close(session: &str) -> Effect {
     }
 }
 
+const OFFER: &str = "/scratch/offer.skrib";
+
+/// A host writing the copy it will offer, as `op-offer`.
+fn readying() -> Exchange {
+    let mut x = Exchange::new();
+    assert_eq!(
+        x.handle(Input::ShowCode),
+        vec![Effect::WriteCopy {
+            label: String::new()
+        }]
+    );
+    assert!(x.handle(Input::Started(Ok("op-offer".into()))).is_empty());
+    assert_eq!(
+        x.session(),
+        None,
+        "nothing listens before the copy is written"
+    );
+    x
+}
+
 /// A host that showed its code, with the wait running as `op-await`.
 fn showing() -> Exchange {
-    let mut x = Exchange::new();
-    assert_eq!(x.handle(Input::ShowCode), vec![Effect::Prepare]);
+    let mut x = readying();
+    assert_eq!(
+        x.handle(Input::CopyWritten {
+            op: "op-offer".into(),
+            path: OFFER.into(),
+        }),
+        vec![Effect::Prepare]
+    );
     assert_eq!(
         x.handle(Input::Prepared(Ok(("s1".into(), shown())))),
         vec![Effect::Await {
@@ -58,31 +84,15 @@ fn asking() -> Exchange {
     x
 }
 
-/// A host that said yes: its copy is being written as `op-offer`.
-fn writing_offer() -> Exchange {
+/// A host exchanging, as `op-serve`.
+fn serving() -> Exchange {
     let mut x = asking();
     assert_eq!(
         x.handle(Input::Yes),
-        vec![Effect::WriteCopy {
-            label: "Laptop".into()
-        }]
-    );
-    assert!(x.handle(Input::Started(Ok("op-offer".into()))).is_empty());
-    x
-}
-
-/// A host exchanging, as `op-serve`.
-fn serving() -> Exchange {
-    let mut x = writing_offer();
-    assert_eq!(
-        x.handle(Input::CopyWritten {
-            op: "op-offer".into(),
-            path: "/scratch/offer.skrib".into(),
-        }),
         vec![Effect::Serve {
             session: "s1".into(),
             peer_key: "ab12".into(),
-            offered: "/scratch/offer.skrib".into(),
+            offered: OFFER.into(),
         }]
     );
     assert!(x.handle(Input::Started(Ok("op-serve".into()))).is_empty());
@@ -101,21 +111,44 @@ fn served(outcome: ServeLinkOutcome, relation: LinkRelation, incoming: &str) -> 
     }
 }
 
+const CAME: &str = "/scratch/Novel (Laptop).skrib";
+
 /// A host whose guest waits for the result of a merge.
 fn deciding() -> Exchange {
     let mut x = serving();
     assert!(
         x.handle(Input::Served {
             op: "op-serve".into(),
-            dto: served(
-                ServeLinkOutcome::Received,
-                LinkRelation::BothChanged,
-                "/scratch/Novel (Laptop).skrib"
-            ),
+            dto: served(ServeLinkOutcome::Received, LinkRelation::BothChanged, CAME),
         })
         .is_empty(),
         "the session stays open while the other device waits"
     );
+    x
+}
+
+/// A host that merged, its window showing the merged project: the merged copy is
+/// being written as `op-result`.
+fn writing_result() -> Exchange {
+    let mut x = deciding();
+    x.handle(Input::CompareReceived);
+    x.handle(Input::MergeStarted);
+    assert_eq!(
+        x.handle(Input::MergeEnded(MergeEnd::Merged {
+            target: "/books/Novel.skrib".into(),
+            shown: true,
+        })),
+        vec![Effect::LookAtWindow]
+    );
+    assert_eq!(
+        x.handle(Input::WindowShows {
+            path: "/books/Novel.skrib".into()
+        }),
+        vec![Effect::WriteCopy {
+            label: "Laptop".into()
+        }]
+    );
+    x.handle(Input::Started(Ok("op-result".into())));
     x
 }
 
@@ -134,6 +167,16 @@ fn writing_mine() -> Exchange {
             address: "192.168.1.20:41234".into(),
             code: "abcd efgh jkmn pqrs tvwx".into(),
         }),
+        vec![Effect::Check {
+            target: JoinTarget::Typed {
+                address: "192.168.1.20:41234".into(),
+                code: "abcd efgh jkmn pqrs tvwx".into(),
+            }
+        }]
+    );
+    assert_eq!(*x.stage(), Stage::Checking);
+    assert_eq!(
+        x.handle(Input::Checked(Ok(()))),
         vec![Effect::WriteCopy {
             label: String::new()
         }]
@@ -162,6 +205,33 @@ fn joining() -> Exchange {
     x
 }
 
+fn joined(outcome: JoinLinkOutcome, relation: JoinRelation, incoming: &str) -> LinkJoinedDto {
+    LinkJoinedDto {
+        outcome,
+        peer_label: "Desk".into(),
+        peer_known: true,
+        peer_key: "cd34".into(),
+        incoming_path: incoming.into(),
+        relation,
+        mine_fp: String::new(),
+        other_fp: String::new(),
+    }
+}
+
+/// A guest that received a newer version.
+fn guest_received() -> Exchange {
+    let mut x = joining();
+    x.handle(Input::Joined {
+        op: "op-join".into(),
+        dto: joined(
+            JoinLinkOutcome::Received,
+            JoinRelation::OtherIsNewer,
+            "/scratch/Novel (Desk).skrib",
+        ),
+    });
+    x
+}
+
 fn ending(x: &Exchange) -> &Ending {
     match x.stage() {
         Stage::Ended(e) => e,
@@ -172,7 +242,9 @@ fn ending(x: &Exchange) -> &Ending {
 // ── the host ─────────────────────────────────────────────────────────────────
 
 #[test]
-fn showing_a_code_opens_the_session_and_waits_for_a_device() {
+fn the_host_copy_is_written_before_the_code_is_shown() {
+    let x = readying();
+    assert!(matches!(x.stage(), Stage::Readying { run } if run.step == Step::WriteOffer));
     let x = showing();
     assert_eq!(x.session(), Some("s1"));
     match x.stage() {
@@ -185,10 +257,77 @@ fn showing_a_code_opens_the_session_and_waits_for_a_device() {
     }
 }
 
+/// A copy that could not be written refuses before any session opens: nothing
+/// listened, nobody was asked.
+#[test]
+fn a_host_copy_refused_ends_before_anything_listens() {
+    let mut x = readying();
+    let effects = x.handle(Input::Failed {
+        op: "op-offer".into(),
+        error: "[shared-copy-source-not-saved]".into(),
+        detail: String::new(),
+    });
+    assert!(effects.is_empty(), "{effects:?}");
+    assert!(matches!(
+        ending(&x),
+        Ending::Refused {
+            step: Step::WriteOffer,
+            ..
+        }
+    ));
+    assert_eq!(x.session(), None);
+}
+
+#[test]
+fn a_cancel_while_the_host_copy_is_written_sends_nothing_and_opens_nothing() {
+    let mut x = readying();
+    assert_eq!(
+        x.handle(Input::Cancel),
+        vec![Effect::Cancel {
+            op: "op-offer".into()
+        }]
+    );
+    // Written before the cancel reached it: no session is asked for.
+    assert!(
+        x.handle(Input::CopyWritten {
+            op: "op-offer".into(),
+            path: OFFER.into(),
+        })
+        .is_empty()
+    );
+    assert!(matches!(
+        ending(&x),
+        Ending::Cancelled {
+            step: Step::WriteOffer,
+            ..
+        }
+    ));
+    // Cancelled while the session was being opened: it is closed at once.
+    let mut x = readying();
+    x.handle(Input::CopyWritten {
+        op: "op-offer".into(),
+        path: OFFER.into(),
+    });
+    x.handle(Input::Cancel);
+    let effects = x.handle(Input::Prepared(Ok(("s1".into(), shown()))));
+    assert_eq!(effects, vec![close("s1")]);
+    assert!(matches!(
+        ending(&x),
+        Ending::Cancelled {
+            step: Step::WriteOffer,
+            ..
+        }
+    ));
+    assert_eq!(x.session(), None);
+}
+
 #[test]
 fn a_session_that_could_not_open_ends_with_its_refusal_and_nothing_to_close() {
-    let mut x = Exchange::new();
-    x.handle(Input::ShowCode);
+    let mut x = readying();
+    x.handle(Input::CopyWritten {
+        op: "op-offer".into(),
+        path: OFFER.into(),
+    });
     let effects = x.handle(Input::Prepared(Err("[link-busy] \"link-9\"".into())));
     assert!(effects.is_empty(), "{effects:?}");
     assert_eq!(x.session(), None);
@@ -200,8 +339,11 @@ fn a_session_that_could_not_open_ends_with_its_refusal_and_nothing_to_close() {
 
 #[test]
 fn a_session_opened_after_the_dialog_went_is_closed_unseen() {
-    let mut x = Exchange::new();
-    x.handle(Input::ShowCode);
+    let mut x = readying();
+    x.handle(Input::CopyWritten {
+        op: "op-offer".into(),
+        path: OFFER.into(),
+    });
     x.handle(Input::Dismissed);
     assert_eq!(
         x.handle(Input::Prepared(Ok(("s1".into(), shown())))),
@@ -213,8 +355,11 @@ fn a_session_opened_after_the_dialog_went_is_closed_unseen() {
 
 #[test]
 fn a_wait_that_could_not_start_ends_and_closes_the_session() {
-    let mut x = Exchange::new();
-    x.handle(Input::ShowCode);
+    let mut x = readying();
+    x.handle(Input::CopyWritten {
+        op: "op-offer".into(),
+        path: OFFER.into(),
+    });
     x.handle(Input::Prepared(Ok(("s1".into(), shown()))));
     assert_eq!(
         x.handle(Input::Started(Err("await_link_peer: no".into()))),
@@ -229,25 +374,35 @@ fn a_wait_that_could_not_start_ends_and_closes_the_session() {
     ));
 }
 
+/// The device is asked about; the codes are not kept once it came.
 #[test]
-fn a_device_that_came_is_asked_about_and_nothing_is_sent() {
+fn a_device_that_came_is_asked_about_and_the_codes_are_not_kept() {
     let x = asking();
-    assert!(matches!(x.stage(), Stage::Asking { peer: p, .. } if *p == peer()));
+    assert_eq!(*x.stage(), Stage::Asking { peer: peer() });
     assert_eq!(x.session(), Some("s1"));
+    assert!(
+        !format!("{x:?}").contains("ABCD"),
+        "no code in what is kept"
+    );
+}
+
+#[test]
+fn the_codes_are_never_in_a_debug_text() {
+    let x = showing();
+    let debug = format!("{x:?}");
+    assert!(!debug.contains("ABCD-EFGH"), "{debug}");
+    assert!(!debug.contains("modules"), "{debug}");
+    assert!(debug.contains("192.168.1.20:41234"));
 }
 
 #[test]
 fn an_answer_of_another_operation_is_ignored() {
     let mut x = showing();
-    assert!(
-        x.handle(Input::PeerCame {
+    for input in [
+        Input::PeerCame {
             op: "op-other".into(),
             peer: peer(),
-        })
-        .is_empty()
-    );
-    assert!(matches!(x.stage(), Stage::ShowingCode { .. }));
-    for input in [
+        },
         Input::Failed {
             op: "op-other".into(),
             error: "[link-expired]".into(),
@@ -311,40 +466,28 @@ fn no_closes_the_session_and_says_so() {
 }
 
 #[test]
-fn yes_writes_the_copy_for_that_device_and_nothing_is_offered_before() {
-    let x = writing_offer();
+fn yes_offers_the_copy_written_to_that_device_and_to_no_other() {
+    let x = serving();
     assert!(matches!(
         x.stage(),
-        Stage::Hosting { peer: p, run } if *p == peer() && run.step == Step::WriteOffer
+        Stage::Hosting { peer: p, run } if *p == peer() && run.step == Step::Serve
     ));
 }
 
 #[test]
 fn nothing_is_offered_without_the_yes() {
-    // A copy written that nothing asked for, while the writer is being asked, is
-    // not offered.
-    let mut x = asking();
-    assert!(
-        x.handle(Input::CopyWritten {
-            op: "op-await".into(),
-            path: "/scratch/offer.skrib".into(),
-        })
-        .is_empty()
-    );
-    assert!(matches!(x.stage(), Stage::Asking { .. }));
-    // Neither is a yes given before anyone came.
     let mut x = showing();
     assert!(x.handle(Input::Yes).is_empty());
     assert!(matches!(x.stage(), Stage::ShowingCode { .. }));
-}
-
-#[test]
-fn the_copy_written_is_offered_to_the_device_said_yes_to() {
-    let x = serving();
-    assert!(matches!(
-        x.stage(),
-        Stage::Hosting { run, .. } if run.step == Step::Serve && run.op.as_deref() == Some("op-serve")
-    ));
+    let mut x = asking();
+    for input in [
+        Input::CompareReceived,
+        Input::SendMerged,
+        Input::SendNothing,
+    ] {
+        assert!(x.handle(input).is_empty());
+        assert!(matches!(x.stage(), Stage::Asking { .. }));
+    }
 }
 
 #[test]
@@ -376,17 +519,12 @@ fn every_answer_of_the_exchange_but_a_merge_ends_it_and_closes() {
             assert!(matches!(ending(&x), Ending::Served { outcome: o, .. } if *o == outcome));
         }
     }
-    // A newer copy received ends it too, the copy offered to the comparison.
     let mut x = serving();
     x.handle(Input::Served {
         op: "op-serve".into(),
-        dto: served(
-            ServeLinkOutcome::Received,
-            LinkRelation::OtherIsNewer,
-            "/scratch/Novel (Laptop).skrib",
-        ),
+        dto: served(ServeLinkOutcome::Received, LinkRelation::OtherIsNewer, CAME),
     });
-    assert_eq!(ending(&x).incoming(), Some("/scratch/Novel (Laptop).skrib"));
+    assert_eq!(ending(&x).incoming(), Some(CAME));
     assert_eq!(x.session(), None);
 }
 
@@ -403,22 +541,6 @@ fn both_changed_keeps_the_session_for_the_answer() {
             ..
         }
     ));
-    let mut x = serving();
-    x.handle(Input::Served {
-        op: "op-serve".into(),
-        dto: served(
-            ServeLinkOutcome::Received,
-            LinkRelation::NoCommonState,
-            "/i",
-        ),
-    });
-    assert!(matches!(
-        x.stage(),
-        Stage::Deciding {
-            relation: LinkRelation::NoCommonState,
-            ..
-        }
-    ));
 }
 
 #[test]
@@ -427,7 +549,7 @@ fn compare_and_decide_hands_the_copy_to_the_comparison_and_waits() {
     assert_eq!(
         x.handle(Input::CompareReceived),
         vec![Effect::Review {
-            incoming: "/scratch/Novel (Laptop).skrib".into(),
+            incoming: CAME.into(),
             from: "Laptop".into()
         }]
     );
@@ -436,7 +558,7 @@ fn compare_and_decide_hands_the_copy_to_the_comparison_and_waits() {
 }
 
 #[test]
-fn send_nothing_back_replies_with_nothing() {
+fn send_nothing_back_replies_with_nothing_and_says_the_two_stay_apart() {
     let mut x = deciding();
     assert_eq!(
         x.handle(Input::SendNothing),
@@ -458,6 +580,7 @@ fn send_nothing_back_replies_with_nothing() {
         Ending::Replied {
             outcome: ReplyLinkOutcome::NothingSent,
             with_result: false,
+            merged: false,
             ..
         }
     ));
@@ -471,30 +594,22 @@ fn the_merge_is_written_from_the_window_and_sent_back() {
     x.handle(Input::CompareReceived);
     assert!(x.handle(Input::MergeStarted).is_empty());
     assert!(matches!(x.stage(), Stage::Merging { .. }));
-    assert!(
+    // Entering Reloading asks the window to look at once: it may show it already.
+    assert_eq!(
         x.handle(Input::MergeEnded(MergeEnd::Merged {
             target: "/books/Novel.skrib".into(),
             shown: true,
-        }))
-        .is_empty()
+        })),
+        vec![Effect::LookAtWindow]
     );
     assert!(matches!(x.stage(), Stage::Reloading { .. }));
-    // Another project shown is not the merge.
     assert!(
         x.handle(Input::WindowShows {
             path: "/books/Other.skrib".into()
         })
         .is_empty()
     );
-    assert_eq!(
-        x.handle(Input::WindowShows {
-            path: "/books/Novel.skrib".into()
-        }),
-        vec![Effect::WriteCopy {
-            label: "Laptop".into()
-        }]
-    );
-    x.handle(Input::Started(Ok("op-result".into())));
+    let mut x = writing_result();
     assert_eq!(
         x.handle(Input::CopyWritten {
             op: "op-result".into(),
@@ -520,10 +635,10 @@ fn the_merge_is_written_from_the_window_and_sent_back() {
         Ending::Replied {
             outcome: ReplyLinkOutcome::Sent,
             with_result: true,
+            merged: true,
             ..
         }
     ));
-    // Merged: the copy that came is in the project now, not offered again.
     assert_eq!(ending(&x).incoming(), None);
 }
 
@@ -559,7 +674,9 @@ fn a_merge_this_window_did_not_open_cannot_be_sent_from_it() {
             ..
         }
     ));
-    // Sending nothing is still the writer's to choose.
+    // Nothing can be sent from it, nor compared again; nothing sent stays possible.
+    assert!(x.handle(Input::SendMerged).is_empty());
+    assert!(x.handle(Input::CompareReceived).is_empty());
     assert_eq!(
         x.handle(Input::SendNothing),
         vec![Effect::Reply {
@@ -567,20 +684,30 @@ fn a_merge_this_window_did_not_open_cannot_be_sent_from_it() {
             result: String::new()
         }]
     );
+    x.handle(Input::Started(Ok("op-reply".into())));
+    x.handle(Input::Replied {
+        op: "op-reply".into(),
+        dto: LinkRepliedDto {
+            outcome: ReplyLinkOutcome::NothingSent,
+        },
+    });
+    // The ending says the merge is here.
+    assert!(matches!(
+        ending(&x),
+        Ending::Replied {
+            outcome: ReplyLinkOutcome::NothingSent,
+            merged: true,
+            ..
+        }
+    ));
 }
 
+/// After a merge whose sending did not happen, the merged project can be sent
+/// again, and the comparison is not offered against the merged project.
 #[test]
-fn a_merged_project_that_could_not_be_written_asks_again_with_why() {
-    let mut x = deciding();
-    x.handle(Input::MergeStarted);
-    x.handle(Input::MergeEnded(MergeEnd::Merged {
-        target: "/books/Novel.skrib".into(),
-        shown: true,
-    }));
-    x.handle(Input::WindowShows {
-        path: "/books/Novel.skrib".into(),
-    });
-    x.handle(Input::Started(Ok("op-result".into())));
+fn after_a_merge_the_merged_project_can_be_sent_again() {
+    // The writing failed.
+    let mut x = writing_result();
     assert!(
         x.handle(Input::Failed {
             op: "op-result".into(),
@@ -595,15 +722,18 @@ fn a_merged_project_that_could_not_be_written_asks_again_with_why() {
         Stage::Deciding { merged: true, note: Some(DecideNote::ResultNotWritten { error }), .. }
             if error.starts_with("[shared-copy-not-written]")
     ));
-    // Cancelled while it was written: asked again.
-    let mut x = deciding();
-    x.handle(Input::MergeStarted);
-    x.handle(Input::MergeEnded(MergeEnd::Merged {
-        target: "/b".into(),
-        shown: true,
-    }));
-    x.handle(Input::WindowShows { path: "/b".into() });
-    x.handle(Input::Started(Ok("op-result".into())));
+    assert!(x.handle(Input::CompareReceived).is_empty());
+    assert_eq!(
+        x.handle(Input::SendMerged),
+        vec![Effect::WriteCopy {
+            label: "Laptop".into()
+        }]
+    );
+    assert!(
+        matches!(x.stage(), Stage::Replying { run, with_result: true, merged: true, .. } if run.step == Step::WriteResult)
+    );
+    // The writing was cancelled.
+    let mut x = writing_result();
     assert_eq!(
         x.handle(Input::Cancel),
         vec![Effect::Cancel {
@@ -619,19 +749,19 @@ fn a_merged_project_that_could_not_be_written_asks_again_with_why() {
     assert!(matches!(
         x.stage(),
         Stage::Deciding {
+            merged: true,
             note: Some(DecideNote::ResultCancelled),
             ..
         }
     ));
-    // Written before the cancel reached it: nothing is sent.
-    let mut x = deciding();
-    x.handle(Input::MergeStarted);
-    x.handle(Input::MergeEnded(MergeEnd::Merged {
-        target: "/b".into(),
-        shown: true,
-    }));
-    x.handle(Input::WindowShows { path: "/b".into() });
-    x.handle(Input::Started(Ok("op-result".into())));
+    assert_eq!(
+        x.handle(Input::SendMerged),
+        vec![Effect::WriteCopy {
+            label: "Laptop".into()
+        }]
+    );
+    // Written before the cancel reached it: nothing is sent, asked again.
+    let mut x = writing_result();
     x.handle(Input::Cancel);
     assert!(
         x.handle(Input::CopyWritten {
@@ -643,10 +773,39 @@ fn a_merged_project_that_could_not_be_written_asks_again_with_why() {
     assert!(matches!(
         x.stage(),
         Stage::Deciding {
+            merged: true,
             note: Some(DecideNote::ResultCancelled),
             ..
         }
     ));
+    // Before any merge, nothing merged can be sent.
+    let mut x = deciding();
+    assert!(x.handle(Input::SendMerged).is_empty());
+}
+
+/// Every way out after a merge says the merge is in this project.
+#[test]
+fn every_ending_after_a_merge_says_the_merge_is_here() {
+    let mut x = writing_result();
+    x.handle(Input::CopyWritten {
+        op: "op-result".into(),
+        path: "/scratch/result.skrib".into(),
+    });
+    x.handle(Input::Started(Ok("op-reply".into())));
+    let mut failed = x.clone();
+    failed.handle(Input::Failed {
+        op: "op-reply".into(),
+        error: "[link-peer-gone]".into(),
+        detail: String::new(),
+    });
+    assert!(ending(&failed).merged());
+    assert_eq!(ending(&failed).incoming(), None);
+    let mut cancelled = x.clone();
+    cancelled.handle(Input::Cancel);
+    cancelled.handle(Input::Cancelled {
+        op: "op-reply".into(),
+    });
+    assert!(ending(&cancelled).merged());
 }
 
 #[test]
@@ -666,11 +825,11 @@ fn a_reply_that_failed_ends_closing_and_keeps_the_copy_that_came() {
         ending(&x),
         Ending::Refused {
             step: Step::Reply,
+            merged: false,
             ..
         }
     ));
-    // Not merged: what came may still be brought in.
-    assert_eq!(ending(&x).incoming(), Some("/scratch/Novel (Laptop).skrib"));
+    assert_eq!(ending(&x).incoming(), Some(CAME));
 }
 
 #[test]
@@ -687,23 +846,6 @@ fn a_failed_exchange_ends_with_its_step_and_closes() {
     assert!(matches!(
         ending(&x),
         Ending::Refused { step: Step::Serve, peer: Some(p), .. } if *p == peer()
-    ));
-    // A copy that could not be written either.
-    let mut x = writing_offer();
-    assert_eq!(
-        x.handle(Input::Failed {
-            op: "op-offer".into(),
-            error: "[shared-copy-source-not-saved]".into(),
-            detail: String::new(),
-        }),
-        vec![close("s1")]
-    );
-    assert!(matches!(
-        ending(&x),
-        Ending::Refused {
-            step: Step::WriteOffer,
-            ..
-        }
     ));
 }
 
@@ -724,7 +866,6 @@ fn a_cancel_is_a_request_and_the_real_ending_is_reported() {
         Some("s1"),
         "nothing is closed before the answer"
     );
-    // The exchange had finished: that is what is said.
     assert_eq!(
         x.handle(Input::Served {
             op: "op-serve".into(),
@@ -739,7 +880,6 @@ fn a_cancel_is_a_request_and_the_real_ending_is_reported() {
             ..
         }
     ));
-    // Or it stopped.
     let mut x = serving();
     x.handle(Input::Cancel);
     assert_eq!(
@@ -755,7 +895,6 @@ fn a_cancel_is_a_request_and_the_real_ending_is_reported() {
             ..
         }
     ));
-    // Or it failed past the point a cancel undoes, and says so.
     let mut x = joining();
     x.handle(Input::Cancel);
     x.handle(Input::Failed {
@@ -771,8 +910,8 @@ fn a_cancel_is_a_request_and_the_real_ending_is_reported() {
 
 #[test]
 fn a_cancel_asked_before_the_step_started_is_made_when_it_starts() {
-    let mut x = asking();
-    x.handle(Input::Yes);
+    let mut x = Exchange::new();
+    x.handle(Input::ShowCode);
     assert!(x.handle(Input::Cancel).is_empty());
     assert_eq!(
         x.handle(Input::Started(Ok("op-offer".into()))),
@@ -780,26 +919,6 @@ fn a_cancel_asked_before_the_step_started_is_made_when_it_starts() {
             op: "op-offer".into()
         }]
     );
-}
-
-#[test]
-fn a_copy_written_after_a_cancel_is_not_offered_and_the_device_is_told_no() {
-    let mut x = writing_offer();
-    x.handle(Input::Cancel);
-    assert_eq!(
-        x.handle(Input::CopyWritten {
-            op: "op-offer".into(),
-            path: "/scratch/offer.skrib".into(),
-        }),
-        vec![close("s1")]
-    );
-    assert!(matches!(
-        ending(&x),
-        Ending::Cancelled {
-            step: Step::WriteOffer,
-            ..
-        }
-    ));
 }
 
 #[test]
@@ -834,10 +953,23 @@ fn progress_moves_the_running_step_only() {
 }
 
 #[test]
-fn a_new_code_after_an_ending_opens_a_new_session() {
+fn a_new_code_after_an_ending_writes_the_copy_again_then_opens_a_new_session() {
     let mut x = asking();
     x.handle(Input::No);
-    assert_eq!(x.handle(Input::Again), vec![Effect::Prepare]);
+    assert_eq!(
+        x.handle(Input::Again),
+        vec![Effect::WriteCopy {
+            label: String::new()
+        }]
+    );
+    x.handle(Input::Started(Ok("op-offer-2".into())));
+    assert_eq!(
+        x.handle(Input::CopyWritten {
+            op: "op-offer-2".into(),
+            path: OFFER.into(),
+        }),
+        vec![Effect::Prepare]
+    );
     assert_eq!(
         x.handle(Input::Prepared(Ok(("s2".into(), shown())))),
         vec![Effect::Await {
@@ -847,35 +979,83 @@ fn a_new_code_after_an_ending_opens_a_new_session() {
     assert_eq!(x.session(), Some("s2"));
 }
 
+// ── a copy that came ─────────────────────────────────────────────────────────
+
 #[test]
 fn the_copy_that_came_goes_to_the_comparison_and_the_dialog_closes_first() {
-    let mut x = serving();
-    x.handle(Input::Served {
-        op: "op-serve".into(),
-        dto: served(
-            ServeLinkOutcome::Received,
-            LinkRelation::OtherIsNewer,
-            "/in.skrib",
-        ),
-    });
+    let mut x = guest_received();
     assert_eq!(
         x.handle(Input::CompareReceived),
         vec![
             Effect::Dismiss,
             Effect::Compare {
-                incoming: "/in.skrib".into(),
-                from: "Laptop".into()
+                incoming: "/scratch/Novel (Desk).skrib".into(),
+                from: "Desk".into()
             }
         ]
     );
     assert_eq!(*x.stage(), Stage::Closed);
-    // An ending with nothing that came offers nothing.
-    let mut x = serving();
-    x.handle(Input::Served {
-        op: "op-serve".into(),
-        dto: served(ServeLinkOutcome::Identical, LinkRelation::Identical, ""),
+}
+
+/// Closing, or starting again, from an ending that holds a copy that came asks
+/// first; the question can go back, compare, or leave.
+#[test]
+fn leaving_a_copy_that_came_asks_first() {
+    let mut x = guest_received();
+    let held = ending(&x).clone();
+    assert!(x.handle(Input::Close).is_empty());
+    assert_eq!(
+        *x.stage(),
+        Stage::ConfirmLeave {
+            ending: held.clone(),
+            then: Leave::Close
+        }
+    );
+    assert!(x.handle(Input::Back).is_empty());
+    assert_eq!(*x.stage(), Stage::Ended(held.clone()));
+    x.handle(Input::Close);
+    assert_eq!(x.handle(Input::Leave), vec![Effect::Dismiss]);
+    assert_eq!(*x.stage(), Stage::Closed);
+    // Compare from the question.
+    let mut x = guest_received();
+    x.handle(Input::Close);
+    assert_eq!(
+        x.handle(Input::CompareReceived),
+        vec![
+            Effect::Dismiss,
+            Effect::Compare {
+                incoming: "/scratch/Novel (Desk).skrib".into(),
+                from: "Desk".into()
+            }
+        ]
+    );
+    // An ending with nothing that came closes at once.
+    let mut x = asking();
+    x.handle(Input::No);
+    assert_eq!(x.handle(Input::Close), vec![Effect::Dismiss]);
+    // Starting again over a copy that came asks too (a reply that failed keeps it).
+    let mut x = deciding();
+    x.handle(Input::SendNothing);
+    x.handle(Input::Started(Ok("op-reply".into())));
+    x.handle(Input::Failed {
+        op: "op-reply".into(),
+        error: "[link-peer-gone]".into(),
+        detail: String::new(),
     });
-    assert!(x.handle(Input::CompareReceived).is_empty());
+    assert!(x.handle(Input::Again).is_empty());
+    assert!(matches!(
+        x.stage(),
+        Stage::ConfirmLeave {
+            then: Leave::Again,
+            ..
+        }
+    ));
+    assert_eq!(
+        x.handle(Input::Leave),
+        vec![Effect::WriteCopy {
+            label: String::new()
+        }]
+    );
 }
 
 // ── the guest ────────────────────────────────────────────────────────────────
@@ -904,6 +1084,32 @@ fn nothing_is_tried_with_an_empty_field() {
     }
 }
 
+/// An address and a code that do not read are refused before a copy of the
+/// project is written.
+#[test]
+fn what_does_not_read_is_refused_before_anything_is_written() {
+    let mut x = entering();
+    x.handle(Input::Connect {
+        address: "not an address".into(),
+        code: "x".into(),
+    });
+    let effects = x.handle(Input::Checked(Err("[link-not-a-code]".into())));
+    assert!(effects.is_empty(), "{effects:?}");
+    assert!(matches!(
+        ending(&x),
+        Ending::Refused { step: Step::Join, error, .. } if error == "[link-not-a-code]"
+    ));
+    // Try again gives back what was typed.
+    x.handle(Input::Again);
+    assert_eq!(
+        *x.stage(),
+        Stage::Entering {
+            address: "not an address".into(),
+            code: "x".into()
+        }
+    );
+}
+
 #[test]
 fn a_pasted_code_is_given_whole() {
     let mut x = entering();
@@ -911,6 +1117,12 @@ fn a_pasted_code_is_given_whole() {
         address: " Skribisto-Link:1?a=192.168.1.20&p=4&k=X&n=D ".into(),
         code: String::new(),
     });
+    assert_eq!(
+        x.handle(Input::Checked(Ok(()))),
+        vec![Effect::WriteCopy {
+            label: String::new()
+        }]
+    );
     x.handle(Input::Started(Ok("op-mine".into())));
     assert_eq!(
         x.handle(Input::CopyWritten {
@@ -925,25 +1137,15 @@ fn a_pasted_code_is_given_whole() {
 }
 
 #[test]
-fn joining_ends_with_the_answer_and_holds_no_session() {
-    let mut x = joining();
-    let effects = x.handle(Input::Joined {
-        op: "op-join".into(),
-        dto: LinkJoinedDto {
-            outcome: JoinLinkOutcome::Received,
-            peer_label: "Desk".into(),
-            peer_known: true,
-            peer_key: "cd34".into(),
-            incoming_path: "/scratch/Novel (Desk).skrib".into(),
-            relation: JoinRelation::OtherIsNewer,
-            mine_fp: String::new(),
-            other_fp: String::new(),
-        },
-    });
-    assert!(effects.is_empty(), "a guest has no session to close");
+fn joining_ends_with_the_answer_holds_no_session_and_forgets_the_code() {
+    let x = guest_received();
     assert_eq!(ending(&x).role(), Role::Guest);
     assert_eq!(ending(&x).incoming(), Some("/scratch/Novel (Desk).skrib"));
     assert_eq!(ending(&x).peer().map(|p| p.label.as_str()), Some("Desk"));
+    assert!(
+        !format!("{x:?}").contains("abcd efgh"),
+        "the code is not kept"
+    );
 }
 
 #[test]
@@ -958,6 +1160,7 @@ fn a_refused_join_ends_and_try_again_keeps_the_fields() {
         ending(&x),
         Ending::Refused {
             step: Step::Join,
+            taken: false,
             ..
         }
     ));
@@ -969,6 +1172,42 @@ fn a_refused_join_ends_and_try_again_keeps_the_fields() {
             code: "abcd efgh jkmn pqrs tvwx".into()
         }
     );
+}
+
+/// Once the join reports it waits for the result of a merge, the host has taken
+/// this device's version; a failure after that says so. Before, it does not.
+#[test]
+fn a_failure_after_the_host_took_this_version_says_so() {
+    for (percent, taken) in [(60.0, false), (JOIN_WAITS_FOR_MERGE_AT, true)] {
+        let mut x = joining();
+        x.handle(Input::Progress {
+            op: "op-join".into(),
+            phase: Some(Phase::Waiting),
+            percent,
+        });
+        x.handle(Input::Failed {
+            op: "op-join".into(),
+            error: "[link-timed-out]".into(),
+            detail: String::new(),
+        });
+        assert!(
+            matches!(ending(&x), Ending::Refused { taken: t, .. } if *t == taken),
+            "{percent}"
+        );
+    }
+    // Receiving the result is not waiting for it: still taken from before.
+    let mut x = joining();
+    x.handle(Input::Progress {
+        op: "op-join".into(),
+        phase: Some(Phase::Receiving),
+        percent: 80.0,
+    });
+    x.handle(Input::Failed {
+        op: "op-join".into(),
+        error: "[link-peer-gone]".into(),
+        detail: String::new(),
+    });
+    assert!(matches!(ending(&x), Ending::Refused { taken: false, .. }));
 }
 
 #[test]
@@ -1018,7 +1257,7 @@ fn the_join_target_is_read_from_the_fields() {
     );
     assert!(may_connect("SKRIBISTO-LINK:1", ""));
     assert!(!may_connect("192.168.1.20:4", " "));
-    // Anything else typed in both fields is given to the backend, which reads it.
+    // Anything else typed in both fields is read before anything is written.
     assert!(may_connect("skribisto", "code"));
 }
 
@@ -1034,9 +1273,11 @@ fn every_stage() -> Vec<(&'static str, Exchange)> {
         target: "/b".into(),
         shown: true,
     }));
-    let mut writing_result = reloading.clone();
-    writing_result.handle(Input::WindowShows { path: "/b".into() });
-    writing_result.handle(Input::Started(Ok("op-result".into())));
+    let mut merged_deciding = writing_result();
+    merged_deciding.handle(Input::Cancel);
+    merged_deciding.handle(Input::Cancelled {
+        op: "op-result".into(),
+    });
     let mut replying = deciding();
     replying.handle(Input::SendNothing);
     replying.handle(Input::Started(Ok("op-reply".into())));
@@ -1048,27 +1289,38 @@ fn every_stage() -> Vec<(&'static str, Exchange)> {
         error: "[link-timed-out]".into(),
         detail: String::new(),
     });
+    let mut confirm = guest_received();
+    confirm.handle(Input::Close);
     let mut closed = asking();
     closed.handle(Input::Dismissed);
     let mut cancelling = serving();
     cancelling.handle(Input::Cancel);
+    let mut checking = entering();
+    checking.handle(Input::Connect {
+        address: "192.168.1.20:41234".into(),
+        code: "ABCD".into(),
+    });
     vec![
         ("start", Exchange::new()),
+        ("readying", readying()),
         ("showing", showing()),
         ("asking", asking()),
-        ("writing offer", writing_offer()),
         ("serving", serving()),
         ("cancelling", cancelling),
         ("deciding", deciding()),
         ("merging", merging),
         ("reloading", reloading),
-        ("writing result", writing_result),
+        ("writing result", writing_result()),
+        ("merged deciding", merged_deciding),
         ("replying", replying),
         ("entering", entering()),
+        ("checking", checking),
         ("writing mine", writing_mine()),
         ("joining", joining()),
         ("ended host", ended_host),
         ("ended guest", ended_guest),
+        ("received", guest_received()),
+        ("confirm leave", confirm),
         ("closed", closed),
     ]
 }
@@ -1083,14 +1335,19 @@ fn every_input() -> Vec<Input> {
         Input::Yes,
         Input::No,
         Input::Cancel,
+        Input::Close,
+        Input::Leave,
         Input::Dismissed,
         Input::CompareReceived,
+        Input::SendMerged,
         Input::SendNothing,
         Input::Again,
         Input::Connect {
             address: "192.168.1.20:41234".into(),
             code: "ABCD".into(),
         },
+        Input::Checked(Ok(())),
+        Input::Checked(Err("[link-not-a-code]".into())),
         Input::Prepared(Ok(("s9".into(), shown()))),
         Input::Prepared(Err("[link-busy]".into())),
         Input::Started(Ok("op-new".into())),
@@ -1108,8 +1365,8 @@ fn every_input() -> Vec<Input> {
         Input::WindowShows { path: "/b".into() },
     ];
     for op in [
-        "op-await",
         "op-offer",
+        "op-await",
         "op-serve",
         "op-result",
         "op-reply",
@@ -1121,8 +1378,8 @@ fn every_input() -> Vec<Input> {
         inputs.extend([
             Input::Progress {
                 op: op.clone(),
-                phase: Some(Phase::Sending),
-                percent: 50.0,
+                phase: Some(Phase::Waiting),
+                percent: 70.0,
             },
             Input::PeerCame {
                 op: op.clone(),
@@ -1162,8 +1419,8 @@ fn every_input() -> Vec<Input> {
 }
 
 /// The session is closed on every way out, once; a session is held only by a
-/// stage that shows it; nothing is offered but after a yes, to that device; and
-/// a closed dialog holds nothing.
+/// stage that shows it; nothing is offered but after a yes, to that device, and
+/// no copy is written but where one is asked for; a closed dialog holds nothing.
 #[test]
 fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
     let mut checked = 0;
@@ -1181,30 +1438,19 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                 })
                 .collect();
             let context = format!("{name} + {input:?} → {effects:?}");
+            let unseen =
+                matches!(input, Input::Prepared(Ok(_))) && closes == vec!["s9".to_string()];
             match (&before_session, x.session()) {
-                (Some(s), None) => {
-                    assert_eq!(closes, vec![s.clone()], "{context}")
-                }
+                (Some(s), None) => assert_eq!(closes, vec![s.clone()], "{context}"),
                 (Some(s), Some(after)) => {
                     assert_eq!(after, s, "{context}");
-                    // Only a session opened unseen, never the one held.
-                    assert!(
-                        closes.is_empty()
-                            || matches!(input, Input::Prepared(Ok(_)))
-                                && closes == vec!["s9".to_string()],
-                        "{context}"
-                    );
+                    assert!(closes.is_empty() || unseen, "{context}");
                 }
-                // A session opened unseen is closed at once.
-                (None, None) => assert!(
-                    closes.is_empty()
-                        || matches!(input, Input::Prepared(Ok(_)))
-                            && closes == vec!["s9".to_string()],
-                    "{context}"
-                ),
-                (None, Some(_)) => assert!(matches!(input, Input::Prepared(Ok(_))), "{context}"),
+                (None, None) => assert!(closes.is_empty() || unseen, "{context}"),
+                (None, Some(_)) => {
+                    assert!(matches!(input, Input::Prepared(Ok(_))), "{context}")
+                }
             }
-            // A session is held only by a stage that shows it.
             if x.session().is_some() {
                 assert!(
                     matches!(
@@ -1221,19 +1467,17 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                     x.stage()
                 );
             }
-            if matches!(x.stage(), Stage::Closed | Stage::Ended(_) | Stage::Start) {
+            if matches!(
+                x.stage(),
+                Stage::Closed | Stage::Ended(_) | Stage::Start | Stage::ConfirmLeave { .. }
+            ) {
                 assert_eq!(x.session(), None, "{context}");
             }
-            // Nothing is offered but the copy written after the yes, to the device
-            // the yes was given to.
             for effect in &effects {
                 if let Effect::Serve { peer_key, .. } = effect {
                     assert!(
-                        matches!(
-                            &before_stage,
-                            Stage::Hosting { peer: p, run }
-                                if run.step == Step::WriteOffer && p.key == *peer_key
-                        ) && matches!(input, Input::CopyWritten { .. }),
+                        matches!(&before_stage, Stage::Asking { peer: p } if p.key == *peer_key)
+                            && input == Input::Yes,
                         "{context}"
                     );
                 }
@@ -1241,15 +1485,23 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                     assert!(
                         matches!(
                             (&before_stage, &input),
-                            (Stage::Asking { .. }, Input::Yes)
-                                | (Stage::Entering { .. }, Input::Connect { .. })
+                            (Stage::Start, Input::ShowCode)
+                                | (Stage::Ended(_), Input::Again)
+                                | (Stage::ConfirmLeave { .. }, Input::Leave)
+                                | (Stage::Checking, Input::Checked(Ok(())))
                                 | (Stage::Reloading { .. }, Input::WindowShows { .. })
+                                | (Stage::Deciding { merged: true, .. }, Input::SendMerged)
                         ),
                         "{context}"
                     );
                 }
+                if let Effect::Review { .. } = effect {
+                    assert!(
+                        matches!(&before_stage, Stage::Deciding { merged: false, .. }),
+                        "{context}"
+                    );
+                }
             }
-            // Dismissed leaves nothing running and nothing open.
             if input == Input::Dismissed {
                 assert_eq!(*x.stage(), Stage::Closed, "{context}");
                 if let Some(op) = machine.running_op() {
@@ -1282,5 +1534,6 @@ fn closing_the_dialog_at_any_stage_ends_everything_once() {
         }
         assert_eq!(effects, expected, "{name}");
         assert!(x.handle(Input::Dismissed).is_empty(), "{name}");
+        assert!(!x.is_live(), "{name}");
     }
 }
