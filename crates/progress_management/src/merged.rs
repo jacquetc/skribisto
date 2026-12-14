@@ -88,8 +88,11 @@ fn loaded(bundle: &mut WorkBundle) -> Result<LoadedWork> {
 }
 
 /// What a count reads of `loaded`: the Work, every binder's items in order with
-/// their texts, and the footnotes with the text they are anchored in. Ids are the
-/// file's, as `loaded` has them, and the Books a count names are the file's items.
+/// their texts, and the footnotes with the text they are anchored in. The Work's,
+/// binders', items' and texts' ids are the file's, as `loaded` has them, so the Books
+/// a count names are the file's items. A footnote has no file id in `loaded`: each is
+/// numbered here from 1, an id nothing reads, since a count finds a footnote's item
+/// by the text it is anchored in (`content`, a file id).
 fn gathered(loaded: &LoadedWork) -> Gathered {
     let binders = loaded
         .binders
