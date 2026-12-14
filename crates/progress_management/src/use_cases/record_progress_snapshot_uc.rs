@@ -43,7 +43,7 @@ use crate::figures::{
     DayCount, STAMP_STEP, one_per_day_of, reach, start, taken_last_by, written, written_key,
 };
 use anyhow::{Result, anyhow};
-use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use common::database::CommandUnitOfWork;
 use common::direct_access::work_info::WorkInfoRelationshipField;
 use common::entities::{ProgressSnapshot, WorkInfo};
