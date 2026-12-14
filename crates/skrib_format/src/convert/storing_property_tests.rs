@@ -17,7 +17,9 @@
 //! an address going on past what a paragraph may hold open), and what else a refused
 //! block holds that is no plain paragraph: footnotes of every shape, code blocks and
 //! raw blocks with their indentation, rows of dashes and colons that are no ruler, a
-//! caption, a heading a link and a picture are found by.
+//! caption, a heading a link and a picture are found by, a footnote opening with an
+//! attribute line, a heading whose first line holds no text after a footnote, and a
+//! table whose caption and cells are typed with combining accents.
 //!
 //! When a text is stored otherwise than written, its words are held to what was
 //! written exactly, not only counted: the text read outside every footnote, each
@@ -218,6 +220,14 @@ fn a_line() -> impl Strategy<Value = String> {
                     "> ".repeat(depth)
                 )
             }),
+        // A table whose caption comes after cells, all of it typed with combining
+        // accents: the parser gives the caption first, and composing must not leave
+        // the cells as typed.
+        1 => proptest::sample::select(vec![
+            "| e\u{301}te\u{301} | lamp |\n^ e\u{301}te\u{301}",
+            "| lamp |\n|---|\n| e\u{301}te\u{301} |\n^ night e\u{301}te\u{301}\n  e\u{301}te\u{301}",
+        ])
+        .prop_map(str::to_string),
         // A refused block holding a definition whose address goes on over more lines
         // than a paragraph may hold open, which a kept block's link is found by: an
         // address is no inline text, so it never has the store give the kept blocks up.
@@ -253,6 +263,8 @@ fn a_line() -> impl Strategy<Value = String> {
                 "> [^n]: lamp\n> night",
                 "[^n]: one lamp\n\n[^n]: two night",
                 "[^n]: ```\n  lamp\n   night\n  ```",
+                "[^n]: {.c}\n  night",
+                "[^n]: night\n\n  lamp\n# \n`\n![lamp](u)",
                 "{.c}\n[^n]: lamp",
                 "{.c}\n[n]: u",
                 "{.c}\n{#d}\n[n]: u\n v",
