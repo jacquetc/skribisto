@@ -51,13 +51,36 @@ ALLOW_NO_NETWORK = "--allow-no-network" in sys.argv[1:]
 #: Every session and folder this run made, taken down at the end.
 SESSIONS = []
 MADE = []
+#: Screenshots that show a code (their name holds "code"), kept in memory and
+#: written only once the whole run has passed: a failing run leaves no drawn
+#: code on disk.
+CODE_SHOTS = []
+
+
+#: A typed code (five groups of four), the full text of a code, the code named
+#: in the drawn code's text alternative, and the code spelled out for a screen
+#: reader: never printed, even by a failing run.
+SECRETS = [
+    (re.compile(r"\b[0-9A-Za-z]{4}(?:-[0-9A-Za-z]{4}){4}\b"), "####-####-####-####-####"),
+    (re.compile(r"skribisto-link:\S+", re.IGNORECASE), "skribisto-link:<masked>"),
+    (re.compile(r"(the code )\S+"), r"\1<masked>"),
+    (re.compile(r"(Code: )[^\n'\"]+"), r"\1<masked>"),
+]
+
+
+def mask(text):
+    """`text` with every code in it masked."""
+    text = str(text)
+    for pattern, masked in SECRETS:
+        text = pattern.sub(masked, text)
+    return text
 
 
 def fail(msg, s=None):
-    print("FAIL:", msg)
+    print("FAIL:", mask(msg))
     if s is not None:
         print("--- app log tail ---")
-        print("\n".join(open(s.log).read().splitlines()[-30:]))
+        print(mask("\n".join(open(s.log).read().splitlines()[-30:])))
         s.close()
     sys.exit(1)
 
@@ -217,8 +240,12 @@ class Session:
                 scale = float(json.loads(c["text"]).get("scale", 1.0) or 1.0)
         if png and SHOTS:
             path = os.path.join(SHOTS, name)
-            open(path, "wb").write(png)
-            print(f"  screenshot -> {path}")
+            if "code" in name:
+                CODE_SHOTS.append((path, png))
+                print(f"  screenshot (written if the run passes) -> {path}")
+            else:
+                open(path, "wb").write(png)
+                print(f"  screenshot -> {path}")
         return png, scale
 
     def close(self):
@@ -370,7 +397,7 @@ def connect(host, guest, prefix):
         return False
     m = re.search(r"the address (\S+) and the code (\S+)\.", code.get("label") or "")
     if not m:
-        fail(f"the code's text alternative names no address and code: {code}", host)
+        fail(f"the code's text alternative names no address and code: {mask(code)}", host)
     open_exchange(guest)
     guest.click("Enter a code", role="Button")
     guest.type_into(0, m.group(1))
@@ -390,7 +417,10 @@ def main():
     shutil.copy2(EXAMPLE, project)
     try:
         run(scratch, project)
+        for path, png in CODE_SHOTS:
+            open(path, "wb").write(png)
     finally:
+        CODE_SHOTS.clear()
         for x in SESSIONS:
             x.close()
         for path in MADE:
@@ -569,6 +599,56 @@ def run(scratch, project):
                 fail(f"the {side}'s project does not hold {words!r}", host)
     print("  both projects hold both scenes' words")
     guest.shot("exchange-21-guest-replaced.png")
+    host.close()
+    guest.close()
+
+    # 8. The host's yes sends nothing (its copy no longer reads as it is about to
+    #    be sent): the other device still waits, the host is asked again, and the
+    #    next yes writes the copy again and exchanges.
+    again = os.path.join(scratch, "again")
+    os.makedirs(os.path.join(again, "guest"))
+    mine = os.path.join(again, "Starforgers.skrib")
+    theirs = os.path.join(again, "guest", "Starforgers.skrib")
+    shutil.copy2(EXAMPLE, mine)
+    shutil.copy2(EXAMPLE, theirs)
+    host = Session(mine, dark=False, label="exchange-again-host")
+    guest = Session(theirs, dark=False, label="exchange-again-guest")
+    for x in (host, guest):
+        if x.find("Starforgers", exact=False, timeout=30) is None:
+            fail("the example did not load", x)
+    connect(host, guest, "exchange-22")
+    offered = offered_copies(host)
+    if len(offered) != 1:
+        fail(f"expected the one copy offered, found {len(offered)}", host)
+    with open(offered[0], "wb") as f:
+        f.write(b"no longer a project")
+    host.click("Exchange", role="Button")
+    if host.find("still waits for your answer", exact=False, timeout=120) is None:
+        fail("a yes that sent nothing did not ask again", host)
+    if host.find("could not be read back", exact=False, timeout=5) is None:
+        fail("a yes that sent nothing did not say why", host)
+    host.shot("exchange-23-host-asked-again.png")
+    if guest.find("Waiting for the other device", exact=False, timeout=5) is None:
+        fail("the guest stopped waiting", guest)
+    guest.shot("exchange-24-guest-still-waiting.png")
+    host.click("Exchange", role="Button")
+    same = "hold the same version of this project. Nothing was sent."
+    if host.find(same, exact=False, timeout=120) is None:
+        fail("the second yes did not exchange", host)
+    if guest.find(same, exact=False, timeout=120) is None:
+        fail("the guest did not hear the second yes", guest)
+    host.shot("exchange-25-host-after-retry.png")
+    guest.shot("exchange-26-guest-after-retry.png")
+    print("  a yes that sent nothing was asked again, and the next one exchanged")
+
+
+def offered_copies(s):
+    """The copies the session `s` wrote in its exchange's scratch folder."""
+    found = []
+    for d, _, files in os.walk(s.data_home):
+        if os.path.basename(d).startswith("skrib-scratch-"):
+            found += [os.path.join(d, f) for f in files if f.endswith(".skrib")]
+    return found
 
 
 if __name__ == "__main__":
