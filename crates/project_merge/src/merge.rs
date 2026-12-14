@@ -367,6 +367,119 @@ fn short(text: &str) -> String {
     out
 }
 
+/// One series of a progress row: the totals, or one Book's counts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Series {
+    Total,
+    Book(u64),
+}
+
+/// The count `row` holds for `s`, and the baseline its day is measured from when it
+/// carries one.
+fn held(row: &ProgressSnapshotFile, s: Series) -> Option<(i64, Option<i64>)> {
+    match s {
+        Series::Total => Some((row.total_word_count, row.baseline_word_count)),
+        Series::Book(id) => {
+            let n = row.book_item_ids.iter().position(|b| *b == id)?;
+            Some((
+                *row.book_word_counts.get(n)?,
+                row.baseline_book_word_counts.get(n).copied(),
+            ))
+        }
+    }
+}
+
+/// What `day` shows as written for `s` in a history read one row a day (`days_of`),
+/// by the rule every reader takes (`progress_management::figures`): its count less
+/// its baseline, never less than nothing; a row with no baseline is measured from the
+/// count of the latest earlier day holding `s`, and shows nothing when there is none.
+/// Nothing when the day's row does not hold `s`.
+fn shown(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> i64 {
+    let Some((count, baseline)) = days.get(day).and_then(|row| held(row, s)) else {
+        return 0;
+    };
+    let from = baseline.or_else(|| {
+        days.range::<str, _>((std::ops::Bound::Unbounded, std::ops::Bound::Excluded(day)))
+            .rev()
+            .find_map(|(_, row)| held(row, s).map(|(c, _)| c))
+    });
+    from.map_or(0, |from| count.saturating_sub(from).max(0))
+}
+
+/// `kept`, this project's row of a day both files counted since their common state,
+/// made to show the words written that day on both sides: for the totals and for each
+/// Book, the copy's row's words beyond what the common state's row of that day showed
+/// (several common states: the most any showed) are added to what `kept` shows, by
+/// lowering its baseline. Its counts are left as they are, so every later day is
+/// measured as before. A Book only the copy's row holds is put on `kept` with the
+/// copy's count. Words both sides wrote before they parted are in the common state's
+/// row, and are counted once.
+fn with_words_of(
+    kept: &mut ProgressSnapshotFile,
+    mine: &BTreeMap<String, &ProgressSnapshotFile>,
+    theirs: &BTreeMap<String, &ProgressSnapshotFile>,
+    bases: &[BTreeMap<String, &ProgressSnapshotFile>],
+) {
+    let day = kept.day.clone();
+    let Some(other) = theirs.get(&day) else {
+        return;
+    };
+    let extra = |s: Series| {
+        let before = bases.iter().map(|b| shown(b, &day, s)).max().unwrap_or(0);
+        shown(theirs, &day, s).saturating_sub(before).max(0)
+    };
+    let total = extra(Series::Total);
+    if total > 0 {
+        let now = shown(mine, &day, Series::Total);
+        kept.baseline_word_count = Some(kept.total_word_count - (now + total));
+    }
+    // Every Book of the row gets a baseline beside its count before one is moved, as
+    // every row the recorder writes has: a list shorter than the Books does not survive
+    // the project being saved and opened again.
+    let books: Vec<u64> = kept
+        .book_item_ids
+        .iter()
+        .copied()
+        .chain(
+            other
+                .book_item_ids
+                .iter()
+                .copied()
+                .filter(|b| !kept.book_item_ids.contains(b)),
+        )
+        .collect();
+    let gains: Vec<(u64, i64)> = books
+        .into_iter()
+        .map(|b| (b, extra(Series::Book(b))))
+        .filter(|(_, gain)| *gain > 0)
+        .collect();
+    if gains.is_empty() {
+        return;
+    }
+    if kept.baseline_book_word_counts.len() != kept.book_item_ids.len() {
+        kept.baseline_book_word_counts = kept
+            .book_item_ids
+            .iter()
+            .zip(&kept.book_word_counts)
+            .map(|(b, count)| count - shown(mine, &day, Series::Book(*b)))
+            .collect();
+    }
+    for (book, gain) in gains {
+        match kept.book_item_ids.iter().position(|b| *b == book) {
+            Some(n) => {
+                let now = shown(mine, &day, Series::Book(book));
+                kept.baseline_book_word_counts[n] = kept.book_word_counts[n] - (now + gain);
+            }
+            None => {
+                let count = held(other, Series::Book(book)).map_or(0, |(c, _)| c);
+                kept.book_item_ids.push(book);
+                kept.book_word_counts.push(count);
+                kept.baseline_book_word_counts.push(count - gain);
+            }
+        }
+    }
+}
+
 /// `rows` one per day, keyed by day: of a day held twice, the row written last, in the
 /// order every reader of the history takes (`skribisto_model::counting::written_order`,
 /// on the totals), the rest of the row deciding between two equal on it, so the order
@@ -972,8 +1085,11 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     }
 
     // One count a day: a day both have is the project's unless only the
-    // copy's changed. A side that holds a day twice says what its row written
-    // last says, the row the window reads that day from.
+    // copy's changed. A day both counted since their common state keeps the
+    // project's count and shows the words written on it on both sides
+    // (`with_words_of`); with no common state, the project's count alone. A side
+    // that holds a day twice says what its row written last says, the row the
+    // window reads that day from.
     out.progress_snapshots = {
         // What a day's row says: its totals, and the counting rule and
         // baseline they are measured by. Two rows with the same totals counted
@@ -1007,6 +1123,9 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             .iter()
             .map(|b| days_of(&b.progress_snapshots))
             .collect();
+        let (mine_days, theirs_days) = (days_of(&m.progress_snapshots), days.clone());
+        let theirs_by_day: BTreeMap<String, &ProgressSnapshotFile> =
+            theirs_days.iter().map(|(d, r)| (d.clone(), r)).collect();
         for s in days_of(&m.progress_snapshots).into_values() {
             let theirs = days.get(&s.day).cloned();
             let was: Option<Said> =
@@ -1016,11 +1135,21 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 Some(theirs) if !same(&theirs, s) => {
                     if was_same(s) {
                         // Only the copy counted that day again.
-                    } else {
-                        if !was_same(&theirs) {
-                            cx.notice(Notice::DayKeptMine { day: s.day.clone() });
-                        }
+                    } else if was_same(&theirs) {
+                        // Only this project counted that day again.
                         days.insert(s.day.clone(), s.clone());
+                    } else if bases.is_empty() {
+                        // Both counted the day, and nothing on record says which
+                        // words of it the two share: this project's count is kept.
+                        cx.notice(Notice::DayKeptMine { day: s.day.clone() });
+                        days.insert(s.day.clone(), s.clone());
+                    } else {
+                        // Both counted the day since the common state: the day
+                        // keeps this project's count, and shows the words written
+                        // on it on both sides (`with_words_of`).
+                        let mut kept = s.clone();
+                        with_words_of(&mut kept, &mine_days, &theirs_by_day, &bases_days);
+                        days.insert(s.day.clone(), kept);
                     }
                 }
                 _ => {

@@ -54,6 +54,8 @@ tempfile = "3"
 # a file read as one. A comparison is shown to tell a scratch folder that cannot
 # be written from a file that does not read: a test makes the folder fail.
 skrib_format = { workspace = true, features = ["test-placeholders", "test-scratch-faults"] }
+# A merge test puts a footnote in a text, as the window does.
+direct_access = { workspace = true }
 # An archive of something else, with members, to inspect.
 zip = { version = "9.1.2", default-features = false, features = ["deflate"] }
 

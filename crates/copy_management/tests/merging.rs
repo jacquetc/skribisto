@@ -2712,3 +2712,127 @@ fn words_a_merge_brings_in_are_not_counted_again_as_written_today() {
     assert_eq!(merged.written_on(yesterday, Some(grew[0])), typed_there);
     assert_eq!(merged.written_on(today, Some(grew[0])), typed_here);
 }
+
+impl Desk {
+    /// A footnote of `words` anchored in the `nth` scene text, in the store.
+    fn add_footnote(&self, nth: usize, words: &str) {
+        let scene = {
+            let store = self.db.get_store();
+            let contents = store.contents.read().unwrap();
+            let mut scenes: Vec<_> = contents
+                .iter()
+                .filter(|(_, c)| c.role == ContentRole::SceneText)
+                .map(|(id, _)| *id)
+                .collect();
+            scenes.sort();
+            scenes[nth]
+        };
+        direct_access::footnote::footnote_controller::create(
+            &self.db,
+            &self.hub,
+            &mut common::undo_redo::UndoRedoManager::new(),
+            None,
+            &direct_access::footnote::dtos::CreateFootnoteDto {
+                created_at: chrono::Utc::now(),
+                updated_at: chrono::Utc::now(),
+                uid: Default::default(),
+                content: Some(scene),
+                label: "1".into(),
+                body: words.into(),
+            },
+            self.work_id(),
+            -1,
+        )
+        .expect("footnote");
+    }
+}
+
+/// Seven words written on the laptop and recorded `copy_day` days from today, five at
+/// the desk recorded `desk_day` days from today, both after a count of two days ago,
+/// then the two merged and the merged project recorded as the window does: what the
+/// totals and the Book show on each of the last three days, oldest first. With
+/// `footnote`, the laptop also wrote a footnote, which no daily count counts.
+fn merged_days(copy_day: i64, desk_day: i64, footnote: bool) -> Option<([i64; 3], [i64; 3])> {
+    let today = writer_today();
+    let on = |n: i64| today + chrono::TimeDelta::days(n);
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("here")).unwrap();
+    std::fs::create_dir_all(dir.path().join("there")).unwrap();
+    let here = Desk::create(&dir.path().join("here").join("Novel.skrib"), false);
+    let start = here.record(on(-2));
+    here.save();
+    let copy = dir.path().join("there").join("Novel.skrib");
+    here.share(&copy);
+    let there = Desk::open(&copy);
+
+    there.write_scene(1, "One two three four five six seven.");
+    if footnote {
+        there.add_footnote(1, "A note of six words, not counted.");
+    }
+    let theirs = there.record(on(copy_day));
+    there.save();
+    here.write_scene(0, "Eight nine ten eleven twelve.");
+    let mine = here.record(on(desk_day));
+    here.save();
+    assert_eq!(theirs.total_word_count - start.total_word_count, 7);
+    assert_eq!(mine.total_word_count - start.total_word_count, 5);
+
+    let aside = dir.path().join("set-aside");
+    let plan = analyze(&here.path, &there.path);
+    let done = try_apply(&merging(&plan, &here.path, &there.path, &aside, &|_| None)).unwrap();
+    assert_eq!(done.outcome, CopyMergeOutcome::Merged);
+    let merged = Desk::open(&here.path);
+    let counted = merged.record(today);
+    if writer_today() != today {
+        // Midnight passed while the test ran.
+        return None;
+    }
+    assert_eq!(counted.total_word_count, start.total_word_count + 12);
+    let book = counted
+        .book_item_ids
+        .iter()
+        .zip(&counted.book_word_counts)
+        .find(|(_, words)| **words == 12)
+        .map(|(book, _)| *book)
+        .expect("the Book both scenes are in");
+    let totals = [-2, -1, 0].map(|n| merged.written_on(on(n), None));
+    let books = [-2, -1, 0].map(|n| merged.written_on(on(n), Some(book)));
+    Some((totals, books))
+}
+
+/// Whichever days the two wrote on, the merged history shows the seven words of the
+/// laptop and the five of the desk, each on its own day, and nothing twice: on one
+/// day both wrote, the twelve together. A merge made today of words both wrote
+/// yesterday files nothing today.
+#[test]
+fn a_merge_shows_the_words_of_both_on_their_days_whatever_days_they_were() {
+    for (copy_day, desk_day, expected) in [
+        (-1, 0, [0, 7, 5]),
+        (0, 0, [0, 0, 12]),
+        (-1, -1, [0, 12, 0]),
+        (0, -1, [0, 5, 7]),
+    ] {
+        let Some((totals, books)) = merged_days(copy_day, desk_day, false) else {
+            return;
+        };
+        assert_eq!(
+            totals, expected,
+            "laptop {copy_day}, desk {desk_day}: totals"
+        );
+        assert_eq!(
+            books, expected,
+            "laptop {copy_day}, desk {desk_day}: the Book"
+        );
+    }
+}
+
+/// A footnote written on the laptop is counted by no daily count, before or after the
+/// merge: the days show the same words as without it.
+#[test]
+fn a_footnote_brought_in_by_a_merge_adds_no_word_to_any_day() {
+    let Some((totals, books)) = merged_days(0, 0, true) else {
+        return;
+    };
+    assert_eq!(totals, [0, 0, 12]);
+    assert_eq!(books, [0, 0, 12]);
+}

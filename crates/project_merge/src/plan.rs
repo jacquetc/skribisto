@@ -218,7 +218,9 @@ pub enum Notice {
     CommentDetached { item: String },
     /// The copy's paragraphs were put after the project's in this text.
     KeptBoth { item: String },
-    /// Two daily counts for one day: the project's was kept.
+    /// Two daily counts for one day, with no common state to tell which words of
+    /// it the two share: the project's was kept. (With a common state, the day shows
+    /// the words of both, and nothing is said.)
     DayKeptMine { day: String },
     /// Something this item, tag or plan pointed at was removed for good, and
     /// it no longer points there.

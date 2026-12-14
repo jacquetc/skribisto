@@ -5,7 +5,8 @@
 //!
 //! Two files of one project brought together (`copy_management`, `project_merge`)
 //! keep one row a day of the progress history, each side's rows on the days they
-//! were written. The words the copy brings in were filed there, on the days it was
+//! were written; a day both counted since their common state shows the words of both
+//! (`project_merge`, its progress rows). The words the copy brings in were filed there, on the days it was
 //! written on, and come over in its rows. Without more, the first record after the
 //! merge would count them again: if this project's row for today is the count taken
 //! last, today is measured from where it started, and the merged text holds the

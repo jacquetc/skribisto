@@ -1468,3 +1468,200 @@ fn a_day_held_twice_at_one_instant_is_said_by_the_row_every_reader_takes() {
         }
     }
 }
+
+// ── Days both files counted ─────────────────────────────────────────────────
+
+/// A progress row of `day` written at `at`: the totals and two Books (items 1 and 5),
+/// each `(count, baseline)`; a Book given `None` is not on the row.
+fn counted(
+    day: &str,
+    at: &str,
+    total: (i64, i64),
+    books: [Option<(i64, i64)>; 2],
+) -> skrib_format::ProgressSnapshotFile {
+    let on: Vec<(u64, (i64, i64))> = [1u64, 5]
+        .into_iter()
+        .zip(books)
+        .filter_map(|(id, b)| Some((id, b?)))
+        .collect();
+    skrib_format::ProgressSnapshotFile {
+        file_id: 70,
+        created_at: at.into(),
+        updated_at: at.into(),
+        day: day.into(),
+        total_word_count: total.0,
+        total_char_count: None,
+        book_item_ids: on.iter().map(|(id, _)| *id).collect(),
+        book_word_counts: on.iter().map(|(_, (c, _))| *c).collect(),
+        counting_rule: 2,
+        baseline_word_count: Some(total.1),
+        baseline_book_word_counts: on.iter().map(|(_, (_, b))| *b).collect(),
+    }
+}
+
+/// What the merged history shows on `day`: for the totals, and for each Book of the
+/// day's row in the row's order.
+fn shown_on(merged: &Merged, day: &str) -> (i64, Vec<i64>) {
+    let days = days_of(&merged.bundle.progress_snapshots);
+    let books: Vec<u64> = days
+        .get(day)
+        .map(|r| r.book_item_ids.clone())
+        .unwrap_or_default();
+    (
+        shown(&days, day, Series::Total),
+        books
+            .into_iter()
+            .map(|b| shown(&days, day, Series::Book(b)))
+            .collect(),
+    )
+}
+
+/// Three days both files counted after they parted, two Books, one of which the copy
+/// left as it was on the last of them: each day shows the words written on it on both
+/// sides, for the totals and for each Book, and keeps this project's counts. A day
+/// counted before they parted shows its words once. Either file taken as this project
+/// gives the same figures, and nothing is said of a count left out.
+#[test]
+fn a_day_both_files_counted_shows_the_words_both_wrote_on_it() {
+    let mut base = project();
+    base.progress_snapshots.push(counted(
+        "2026-08-01",
+        TA,
+        (100, 90),
+        [Some((60, 55)), Some((40, 35))],
+    ));
+    let (mut mine, mut other) = pair_of(base);
+    set_text(&mut mine, 5, "Years later, mine.\n");
+    set_text(&mut other, 4, "She did not sleep, the copy.\n");
+    mine.progress_snapshots.extend([
+        counted(
+            "2026-08-02",
+            T1,
+            (110, 100),
+            [Some((65, 60)), Some((45, 40))],
+        ),
+        counted(
+            "2026-08-03",
+            T1,
+            (120, 110),
+            [Some((70, 65)), Some((50, 45))],
+        ),
+        counted(
+            "2026-08-04",
+            T1,
+            (125, 120),
+            [Some((75, 70)), Some((50, 50))],
+        ),
+    ]);
+    other.progress_snapshots.extend([
+        counted(
+            "2026-08-02",
+            T2,
+            (104, 100),
+            [Some((62, 60)), Some((42, 40))],
+        ),
+        counted(
+            "2026-08-03",
+            T2,
+            (110, 104),
+            [Some((64, 62)), Some((46, 42))],
+        ),
+        counted(
+            "2026-08-04",
+            T2,
+            (117, 110),
+            [Some((71, 64)), Some((46, 46))],
+        ),
+    ]);
+    let (mine, other) = (saved(mine, T1), saved(other, T2));
+    for (a, b) in [(&mine, &other), (&other, &mine)] {
+        let merged = run(a, b, &[]);
+        assert_eq!(shown_on(&merged, "2026-08-01"), (10, vec![5, 5]));
+        assert_eq!(shown_on(&merged, "2026-08-02"), (14, vec![7, 7]));
+        assert_eq!(shown_on(&merged, "2026-08-03"), (16, vec![7, 9]));
+        assert_eq!(shown_on(&merged, "2026-08-04"), (12, vec![12, 0]));
+        let last = days_of(&merged.bundle.progress_snapshots)["2026-08-04"].clone();
+        let kept = days_of(&a.progress_snapshots)["2026-08-04"].clone();
+        assert_eq!(
+            last.total_word_count, kept.total_word_count,
+            "its count is kept"
+        );
+        assert_eq!(last.book_word_counts, kept.book_word_counts);
+        assert!(
+            !merged
+                .plan
+                .notices
+                .iter()
+                .any(|n| matches!(n, Notice::DayKeptMine { .. })),
+            "nothing is left out to be said"
+        );
+    }
+}
+
+/// A Book only the copy's row of a shared day holds is put on the kept row with the
+/// copy's count and its words of the day; one neither changed shows nothing.
+#[test]
+fn a_book_only_the_copys_row_holds_is_counted_on_the_shared_day() {
+    let mut base = project();
+    base.progress_snapshots.push(counted(
+        "2026-08-01",
+        TA,
+        (100, 100),
+        [Some((60, 60)), None],
+    ));
+    let (mut mine, mut other) = pair_of(base);
+    set_text(&mut mine, 5, "Years later, mine.\n");
+    set_text(&mut other, 4, "She did not sleep, the copy.\n");
+    mine.progress_snapshots.push(counted(
+        "2026-08-02",
+        T1,
+        (103, 100),
+        [Some((63, 60)), None],
+    ));
+    other.progress_snapshots.push(counted(
+        "2026-08-02",
+        T2,
+        (106, 100),
+        [Some((60, 60)), Some((46, 40))],
+    ));
+    let (mine, other) = (saved(mine, T1), saved(other, T2));
+    let merged = run(&mine, &other, &[]);
+    assert_eq!(shown_on(&merged, "2026-08-02"), (9, vec![3, 6]));
+}
+
+/// The two parted in the middle of a day the common state had already counted: the
+/// words of that day written before they parted are counted once, and each side's
+/// words after it once.
+#[test]
+fn the_words_of_a_day_written_before_parting_are_counted_once() {
+    let mut base = project();
+    base.progress_snapshots.push(counted(
+        "2026-08-02",
+        TA,
+        (103, 100),
+        [Some((63, 60)), None],
+    ));
+    let (mut mine, mut other) = pair_of(base);
+    set_text(&mut mine, 5, "Years later, mine.\n");
+    set_text(&mut other, 4, "She did not sleep, the copy.\n");
+    mine.progress_snapshots = vec![counted(
+        "2026-08-02",
+        T1,
+        (108, 100),
+        [Some((68, 60)), None],
+    )];
+    other.progress_snapshots = vec![counted(
+        "2026-08-02",
+        T2,
+        (110, 100),
+        [Some((70, 60)), None],
+    )];
+    let (mine, other) = (saved(mine, T1), saved(other, T2));
+    for (a, b) in [(&mine, &other), (&other, &mine)] {
+        let merged = run(a, b, &[]);
+        assert_eq!(
+            shown_on(&merged, "2026-08-02"),
+            (3 + 5 + 7, vec![3 + 5 + 7])
+        );
+    }
+}
