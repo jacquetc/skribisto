@@ -1397,8 +1397,8 @@ fn a_copy_that_keeps_changing_is_unreadable_with_no_digest_nor_state() {
     let (dir, staging) = staging();
     let path = project(&staging.join("Novel.skrib"), false);
     let versions = [
-        std::fs::read(&project(&dir.path().join("a.skrib"), false)).unwrap(),
-        std::fs::read(&project(&dir.path().join("b.skrib"), false)).unwrap(),
+        std::fs::read(project(&dir.path().join("a.skrib"), false)).unwrap(),
+        std::fs::read(project(&dir.path().join("b.skrib"), false)).unwrap(),
     ];
     let looks = std::sync::atomic::AtomicUsize::new(0);
     let seen = inspect_with(&path, &|| {
