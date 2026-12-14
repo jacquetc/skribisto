@@ -218,9 +218,11 @@ pub enum Notice {
     CommentDetached { item: String },
     /// The copy's paragraphs were put after the project's in this text.
     KeptBoth { item: String },
-    /// Two daily counts for one day, with no common state to tell which words of
-    /// it the two share: the project's was kept. (With a common state, the day shows
-    /// the words of both, and nothing is said.)
+    /// Both files counted this day since they parted, and no common state known
+    /// whole tells which words of it the two share: the project's count was kept,
+    /// and the words only the copy wrote that day are not counted for it (they are in
+    /// the text). Not said of a day the merge could join (it shows the words of
+    /// both), nor of equal rows of two files with no state in common at all.
     DayKeptMine { day: String },
     /// Something this item, tag or plan pointed at was removed for good, and
     /// it no longer points there.

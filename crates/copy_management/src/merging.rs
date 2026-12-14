@@ -509,9 +509,9 @@ fn apply_with(
         return Ok(outcome(CopyMergeOutcome::Unanswered));
     }
     // Today's row of the progress history, counted on the merged text and
-    // measured from it: the words the copy brought in were filed on the days it
-    // was written on, and come over in its rows; counted again as today's, they
-    // would show twice (`progress_management::merged`). Before the seal, so that
+    // measured from it: the words the copy brought in are on the days they were
+    // written, or on none (`project_merge`); counted as today's, they would show
+    // twice (`progress_management::merged`). Before the seal, so that
     // the state the record names holds it.
     progress_management::merged::start_day_again(
         &mut merged.bundle,

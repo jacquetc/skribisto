@@ -193,7 +193,7 @@ pub(crate) enum Start {
     /// From the count recorded, less what the day already showed: the day keeps
     /// what it showed and adds nothing, as after a row of another counting rule.
     /// What a merge records on the merged text (`crate::merged`): the words it
-    /// brought in were filed on the days they were written.
+    /// brought in are on the days they were written, or on no day, never today.
     Count,
 }
 
@@ -455,7 +455,9 @@ pub(crate) fn last_of(
 ///   record after counts the words since the count taken last, which may be the other
 ///   copy's, and so shows as today's the words that copy did not hold. A merge made
 ///   by `apply_copy_merge` writes today's row itself, on the merged text
-///   (`crate::merged`), so that what it brought in is not counted again; two copies
+///   (`crate::merged`), so that what it brought in is not counted as today's (on a
+///   day both counted whose common state is not known whole, the copy's words of it
+///   are not counted at all, and the merge says so); two copies
 ///   brought together any other way are not told apart.
 /// - A Book left out of a record of the day (no prose to count) and back later the same
 ///   day: the replaced row held where its day started, and no row holds it any more. It

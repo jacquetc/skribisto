@@ -4849,8 +4849,12 @@ features:
   #
   # The merged project's progress history holds a row for today, on this computer's
   # calendar, counted on the merged text and measured so that today keeps what it
-  # showed: the words the copy brings in were filed on the days it was written on,
-  # and are not counted again as written today (progress_management::merged).
+  # showed: the words the copy brings in are not counted as written today
+  # (progress_management::merged). A day both files counted since their common state
+  # shows the words of both when that state is known whole (one latest common state,
+  # whose snapshot either file still holds); otherwise it keeps this project's row,
+  # the copy's words of that day are not counted for it, and a DayKeptMine notice says
+  # so. No word is counted on two days, nor twice on one.
   #
   # read_only for the reason replace_with_copy is.
   - name: apply_copy_merge
