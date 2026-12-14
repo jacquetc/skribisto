@@ -599,6 +599,19 @@ def run(scratch, project):
                 fail(f"the {side}'s project does not hold {words!r}", host)
     print("  both projects hold both scenes' words")
     guest.shot("exchange-21-guest-replaced.png")
+    # The copy that came is used: opening the dialog again shows the choice, not
+    # the ending, and its scratch folder is gone.
+    open_exchange(guest)
+    if guest.find("Compare and decide…", role="Button", timeout=2) is not None:
+        fail("the dialog still offers a copy that was used", guest)
+    end = time.time() + 30
+    while time.time() < end and offered_copies(guest):
+        time.sleep(0.5)
+    if offered_copies(guest):
+        fail("the scratch folder of a copy that was used is still there", guest)
+    guest.shot("exchange-21b-guest-after-use.png")
+    guest.click_in("Close", "Exchange with another device")
+    print("  a copy used is let go: the dialog opens on the choice, the folder is gone")
     host.close()
     guest.close()
 
