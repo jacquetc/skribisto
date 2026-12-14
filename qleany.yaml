@@ -4848,13 +4848,16 @@ features:
   # was shown. The project is replaced in one rename or not at all.
   #
   # The merged project's progress history holds a row for today, on this computer's
-  # calendar, counted on the merged text and measured so that today keeps what it
-  # showed: the words the copy brings in are not counted as written today
-  # (progress_management::merged). A day both files counted since their common state
-  # shows the words of both when that state is known whole (one latest common state,
-  # whose snapshot either file still holds); otherwise it keeps this project's row,
-  # the copy's words of that day are not counted for it, and a DayKeptMine notice says
-  # so. No word is counted on two days, nor twice on one.
+  # calendar, counted on the merged text and measured so that today keeps its figure:
+  # the words the copy brings in are not counted as written today
+  # (progress_management::merged). A day both files counted since their common state,
+  # when that state is known whole (one latest common state, whose snapshot either
+  # file still holds), shows this project's figure plus the copy's less the common
+  # state's: exact when the two files' changes that day are different words. Words
+  # written the same on both sides count twice, words taken out on both sides come off
+  # twice; a count cannot tell them apart. Otherwise the day keeps one side's row, and
+  # when what only the copy wrote or took out that day may be left out, a DayKeptMine
+  # notice says so. No word of the copy is counted on a day it was not written on.
   #
   # read_only for the reason replace_with_copy is.
   - name: apply_copy_merge
