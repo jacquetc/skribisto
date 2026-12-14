@@ -2171,3 +2171,84 @@ fn two_merges_that_each_kept_their_own_file_are_compared_against_both_sources() 
     assert_eq!(found.kind, BaseKind::None);
     assert!(found.snapshot.is_none() && found.also.is_empty());
 }
+
+// ── What a copy holds that a file has not been through ─────────────────────────
+
+/// A bundle whose record is `record`, with the state it names.
+fn holding(record: &Record) -> WorkBundle {
+    let mut b = bundle();
+    b.lineage.record = Some(record.clone());
+    b
+}
+
+/// [`only_merged_since`] of two records, each file in the state its record names.
+fn nothing_new(mine: &Record, other: &Record) -> bool {
+    only_merged_since(
+        &holding(mine),
+        &mine.head.fp,
+        &holding(other),
+        &other.head.fp,
+    )
+}
+
+/// A, from the common state 1 on through 4, took in B's line (1, then B1 = 2, then
+/// B2 = 3) as state 5: B2 is the head it took in, B1 only an ancestor of it.
+fn a_took_in_b2() -> Record {
+    let mut a = line(&[1, 4]);
+    a.take_in(&line(&[1, 2, 3]), &fp(5), T0);
+    a
+}
+
+/// A copy in a state on A's own line, or in the head A took in, holds nothing A has
+/// not been through; one in a state A merged from the two, nothing saved since, holds
+/// nothing either.
+#[test]
+fn a_state_of_my_line_or_a_head_i_took_in_holds_nothing_new() {
+    let a = a_took_in_b2();
+    assert!(nothing_new(&a, &line(&[1, 4])), "on A's own line");
+    assert!(nothing_new(&a, &line(&[1, 2, 3])), "the head A took in");
+    let mut merged = line(&[1, 4]);
+    merged.take_in(&line(&[1, 2, 3]), &fp(6), T0);
+    assert!(
+        nothing_new(&a, &merged),
+        "a merge of the two, nothing saved since"
+    );
+}
+
+/// Grok round 3, finding 1: B1, an ancestor of the head A took in, is in A's record
+/// beside that head, but A was never in it: its words may be words B2 took out, which
+/// A never held. A copy in B1, or a merge made of B1, holds something new.
+#[test]
+fn an_ancestor_taken_in_beside_a_head_is_no_state_i_was_in() {
+    let a = a_took_in_b2();
+    assert!(!nothing_new(&a, &line(&[1, 2])), "B1");
+    let mut merged = line(&[1, 4]);
+    merged.take_in(&line(&[1, 2]), &fp(6), T0);
+    assert!(!nothing_new(&a, &merged), "a merge of A's 4 and B1");
+}
+
+/// A copy whose state is a save, or that has no record, is never taken for nothing
+/// new; nor one whose record names a merge it took B1 in by, its head a save A never
+/// made (a record written by hand: it is believed only as far as A's own line and the
+/// heads A took in reach).
+#[test]
+fn a_save_a_missing_record_or_a_crafted_merge_hold_something_new() {
+    let a = a_took_in_b2();
+    assert!(!nothing_new(&a, &line(&[1, 4, 7])), "a save after A's 4");
+    let none = bundle();
+    assert!(!only_merged_since(
+        &holding(&a),
+        &a.head.fp,
+        &none,
+        &state_fingerprint(&none)
+    ));
+    // Head 8 claims to be a merge of A's 4 and B1.
+    let mut crafted = line(&[1, 4, 8]);
+    crafted.merged.push(Merged {
+        fp: fp(2),
+        generation: 2,
+        at: String::new(),
+        into: crafted.head.generation,
+    });
+    assert!(!nothing_new(&a, &crafted));
+}

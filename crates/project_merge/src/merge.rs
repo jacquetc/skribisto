@@ -455,7 +455,9 @@ fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> 
 /// figure is stored as a baseline (its count less the figure). A day both sides
 /// reduced below the common state stores that net figure as it falls, a baseline
 /// above its count, and shows nothing, as any day whose count fell below its start.
-/// A Book only the copy's row holds is put on `kept` with the copy's count.
+/// A Book only the copy's row holds is put on `kept` with the copy's count, whatever
+/// its figure, nothing included: a later row with no baseline of it is measured from
+/// that count.
 ///
 /// `None`, and nothing joined, when one of the three rows' Book lists do not line up
 /// ([`lines_up`]), or a figure or a baseline does not fit in a count: the counts are
@@ -494,10 +496,9 @@ fn with_words_of(
         if kept.book_item_ids.contains(book) {
             continue;
         }
+        // Kept whatever its figure, nothing included: its count is what a later row
+        // with no baseline of it is measured from.
         let figure = figure(Series::Book(*book))?;
-        if figure == 0 {
-            continue;
-        }
         joined.book_item_ids.push(*book);
         joined.book_word_counts.push(*count);
         joined
@@ -1168,7 +1169,8 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 .map(|b| (&b.state.fp, b.state.generation))
                 == found.newest_common.as_ref().map(|n| (&n.fp, n.generation));
         // The copy holds nothing of a writer's this project has not been through: its
-        // present state was made by bringing together states this project was in
+        // present state is one this project absorbed (its own line, or the head a
+        // merge on it took in), or was made by bringing together two such states
         // (`lineage::only_merged_since`).
         let copy_adds_nothing =
             lineage::only_merged_since(inputs.mine, &mine_state, inputs.other, &other_state);

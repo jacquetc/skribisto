@@ -1570,44 +1570,65 @@ pub struct Base {
 }
 
 /// Whether `other` holds no state of a writer's that `mine` has not been through:
-/// `mine` was in `other`'s present state, or that state was made by a merge of two
-/// states `mine` was in (the state `other` was in before it, and the head of the file
-/// it took in), with nothing saved over it since. A merge writes no words of its own,
-/// so what `other` holds of a writer's work, `mine` holds as well.
+/// `other`'s present state is one `mine` absorbed, or was made by a merge of two
+/// states `mine` absorbed (the state `other` was in before it, and the head of the
+/// file it took in), with nothing saved over it since. A merge writes no words of its
+/// own, so what `other` holds of a writer's work, `mine` holds as well.
 ///
+/// A state `mine` absorbed is one on its own line ([`Record::own_occurrences`]), or the
+/// head a merge on its own line took in: of the states that merge took in, the latest.
+/// The states taken in beside that head (the other file's earlier states, which its
+/// head may have taken words out of) are not: `mine` was never in them.
+///
+/// Two files holding the same content hold nothing new of each other. Otherwise
 /// `false` whenever the records do not say so: a file with no record, a present state
-/// a save made, a parent `mine`'s record does not hold (or no longer holds: its lists
-/// are capped). `mine_fp` and `other_fp` are their [`state_fingerprint`]s.
+/// a save made, a parent `mine` did not absorb (or whose mention its capped lists
+/// dropped). `mine_fp` and `other_fp` are their [`state_fingerprint`]s.
 pub fn only_merged_since(
     mine: &WorkBundle,
     mine_fp: &str,
     other: &WorkBundle,
     other_fp: &str,
 ) -> bool {
+    // The same content: nothing in one the other lacks, whatever the records say (a
+    // merge that changed nothing moves a line on to the state it was in).
+    if mine_fp == other_fp {
+        return true;
+    }
     if mine.lineage.record.is_none() || other.lineage.record.is_none() {
         return false;
     }
     let (m, o) = lines(&Copy::of(mine, mine_fp), &Copy::of(other, other_fp));
-    let known: BTreeSet<(&str, u64)> = m.occurrences().collect();
-    let held = |fp: &str, generation: u64| known.contains(&(fp, generation));
+    let mut absorbed: BTreeSet<(&str, u64)> = m.own_occurrences().collect();
+    let own: BTreeSet<u64> = absorbed.iter().map(|(_, generation)| *generation).collect();
+    for into in own {
+        if let Some(head) = taken_head(&m, into) {
+            absorbed.insert((head.fp.as_str(), head.generation));
+        }
+    }
+    let held = |fp: &str, generation: u64| absorbed.contains(&(fp, generation));
     if held(&o.head.fp, o.head.generation) {
         return true;
     }
     let made = o.head.generation;
-    // The head of the file taken in by the merge that made `other`'s present state:
-    // of the states that merge took in, the latest.
-    let Some(taken) = o
-        .merged
-        .iter()
-        .filter(|s| s.into == made)
-        .max_by_key(|s| s.generation)
-    else {
+    let Some(taken) = taken_head(&o, made) else {
         return false;
     };
     let Some(before) = o.ancestry.last().filter(|a| a.generation < made) else {
         return false;
     };
     held(&before.fp, before.generation) && held(&taken.fp, taken.generation)
+}
+
+/// The head of the file `record`'s line took in by the merge that made its state of
+/// generation `into`: of the states that merge took in, the latest (a head is one
+/// generation past everything its record knew). `None` when no merge made it.
+fn taken_head(record: &Record, into: u64) -> Option<&Merged> {
+    record
+        .merged
+        .iter()
+        .filter(|s| s.into == into)
+        .max_by_key(|s| s.generation)
 }
 
 /// What `mine` and `other`, two bundles as read, can be compared against.

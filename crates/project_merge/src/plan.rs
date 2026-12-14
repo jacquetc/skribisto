@@ -225,8 +225,10 @@ pub enum Notice {
     /// counted for it. Said only when that may be so: not of a day the merge joined
     /// (this project's figure plus the copy's less the common state's), nor when the
     /// copy's row of the day is that of a state both were in, or the copy holds
-    /// nothing this project has not been through (its state was made by a merge of
-    /// two states this project was in: `lineage::only_merged_since`), nor of equal
+    /// nothing this project has not been through (it holds the same text, or its
+    /// state is one this project absorbed, or was made by a merge of two such: a state
+    /// on this project's own line, or the head a merge on it took in, never one of that
+    /// head's earlier states: `lineage::only_merged_since`), nor of equal
     /// rows of two files with no state in common at all.
     DayKeptMine { day: String },
     /// Something this item, tag or plan pointed at was removed for good, and
