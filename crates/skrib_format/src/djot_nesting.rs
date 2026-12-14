@@ -576,6 +576,18 @@ pub(crate) struct LineRead {
     /// the markers of the containers around the block: raw text, which `inline` does
     /// not report. Neither of the block's fences is one.
     pub(crate) raw: Option<usize>,
+    /// The line of a link definition the line is, when it is one.
+    pub(crate) definition: Option<DefinitionLine>,
+}
+
+/// A line of a link definition. `from` is where its text starts, past the markers of
+/// the containers around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DefinitionLine {
+    /// The line that opens the definition: `[label]: address`.
+    Opens { from: usize },
+    /// A line the address goes on over, from the space that makes it one.
+    GoesOn { from: usize },
 }
 
 /// The containers open at the line being read, outermost first, and the block last
@@ -595,6 +607,8 @@ pub(crate) struct Nesting {
     top: bool,
     /// Where the line being read holds a code block's text.
     raw: Option<usize>,
+    /// The line of a link definition the line being read is.
+    definition: Option<DefinitionLine>,
 }
 
 /// Where `view`, a part of `line`, starts in it.
@@ -619,6 +633,7 @@ impl Nesting {
         self.inline = Inline::None;
         self.top = false;
         self.raw = None;
+        self.definition = None;
         let depth = self.scan(line.as_bytes(), limit);
         LineRead {
             depth,
@@ -627,6 +642,7 @@ impl Nesting {
             inline: self.inline,
             top: self.top,
             raw: self.raw,
+            definition: self.definition,
         }
     }
 
@@ -655,6 +671,11 @@ impl Nesting {
             // that closes it.
             if matches!(self.leaf, Leaf::Code { closed: false, .. }) {
                 self.raw = Some(offset_in(line, view));
+            }
+            if matches!(self.leaf, Leaf::LinkDefinition) {
+                self.definition = Some(DefinitionLine::GoesOn {
+                    from: offset_in(line, view),
+                });
             }
             self.note_continuation(line, view, caption_before);
             return self.depth();
@@ -740,6 +761,9 @@ impl Nesting {
                 }
                 Block::LinkDefinition => {
                     self.leaf = Leaf::LinkDefinition;
+                    self.definition = Some(DefinitionLine::Opens {
+                        from: offset_in(line, view),
+                    });
                     break;
                 }
                 Block::TableRow => {

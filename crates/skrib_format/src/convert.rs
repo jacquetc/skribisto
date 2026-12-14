@@ -89,7 +89,8 @@ pub struct StorableDjot {
     /// unchanged).
     pub djot: String,
     /// Whether a load would have refused the Djot as it was written, so part of it,
-    /// or all of it, is stored as its words alone: plain text, one paragraph per line.
+    /// or all of it, is stored as its words alone: plain text, a paragraph for each
+    /// line a document would show for it.
     /// A caller that can tell the writer should.
     pub flattened: bool,
 }
@@ -133,11 +134,11 @@ pub fn hold_joins_to_the_load_rule() {
 /// 2. otherwise block by block. Each block outside every container that a load accepts
 ///    on its own is stored as it is written, byte for byte, and each that it refuses
 ///    (a quotation nested past [`crate::MAX_DJOT_DEPTH`], a paragraph the parser cannot
-///    be given) as its words alone, a plain paragraph for each of its lines, with a
-///    blank line before and after. A paragraph whose lines, each read alone, would not
-///    show every word of it is one plain paragraph instead
-///    ([`crate::djot_words::block_words`]). One item of a list is such a block, so the
-///    items around a refused one stay a list each;
+///    be given) as its words alone, a plain paragraph for each line a document would
+///    show for it ([`crate::djot_words`] gives the rule), with a blank line before and
+///    after, and its link definitions after them, as definitions still: a link or a
+///    picture of a block kept as written goes on finding its address. One item of a
+///    list is such a block, so the items around a refused one stay a list each;
 /// 3. otherwise as the words of the whole text alone, the rule a conversion from
 ///    another markup follows (`within_depth`). This is what is left for a text refused
 ///    for what its blocks add up to (the sections its headings open), or one with no
@@ -450,8 +451,17 @@ fn stored_by_block(djot: &str) -> Option<String> {
             if !out.is_empty() && !out.ends_with("\n\n") {
                 out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
             }
-            for line in crate::djot_words::block_words(block)? {
+            let read = crate::djot_words::block_read(block)?;
+            for line in read.words {
                 out.push_str(&plain_text_to_djot_verbatim(&line));
+                out.push_str("\n\n");
+                ends_with_words = true;
+            }
+            // Its link definitions are no words, and a link or a picture of a block
+            // kept as written may be found by one: they are written after its words,
+            // as definitions still, so that every such link leads where it led.
+            for definition in read.definitions {
+                out.push_str(&definition);
                 out.push_str("\n\n");
                 ends_with_words = true;
             }
@@ -1541,7 +1551,8 @@ mod tests {
         assert!(stored.flattened);
         assert_eq!(
             stored.djot,
-            "An ordinary _opening_ line.\n\nthe deepest words\n\nand their second line\n\n\
+            // The refused paragraph's line break is a space, as a document shows it.
+            "An ordinary _opening_ line.\n\nthe deepest words and their second line\n\n\
              1. a *list*\n2. of two\n\n| a | b |\n|---|---|\n| c | d |\n"
         );
         assert_eq!(crate::djot_depth::check(&stored.djot), Ok(()));

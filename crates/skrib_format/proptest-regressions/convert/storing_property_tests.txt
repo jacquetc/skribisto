@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 7bccdbc7e61b56b6cb0c798ad3d81ecb97dd50e12c900807c4399cc42960f00b # shrinks to djot = "[night][n]\n\n> [n]: u\n>  \u{a0}\n> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > lamp e\u{301}te\u{301}\n"

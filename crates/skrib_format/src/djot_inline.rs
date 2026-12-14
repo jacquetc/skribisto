@@ -1361,50 +1361,57 @@ impl<'t> InlineWork<'t> {
         Ok(())
     }
 
-    /// The cells of a table row, as `jotdown`'s `parse_table` splits it: at each `|`
-    /// outside a verbatim span, after the row's own opening `|`, each cell trimmed.
+    /// The cells of a table row that hold something: see [`row_cells`].
     fn cells(&self, row: Range<usize>) -> Vec<Range<usize>> {
-        let trim = |mut cell: Range<usize>| {
-            while cell.start < cell.end && self.src[cell.start].is_ascii_whitespace() {
-                cell.start += 1;
-            }
-            while cell.end > cell.start && self.src[cell.end - 1].is_ascii_whitespace() {
-                cell.end -= 1;
-            }
-            cell
-        };
-        let row = trim(row);
-        let mut cells = Vec::new();
-        if row.is_empty() {
-            return cells;
-        }
-        let mut lexer = Lexer::new(self.src, row.start + 1, row.end);
-        let mut cell_start = row.start + 1;
-        let mut verbatim = None;
-        while let Some(token) = lexer.eat() {
-            match verbatim {
-                Some(len) => {
-                    if token.kind == Kind::Seq(Seq::Backtick) && token.len == len {
-                        lexer.verbatim = false;
-                        verbatim = None;
-                    }
-                }
-                None => match token.kind {
-                    Kind::Sym(Sym::Pipe) => {
-                        cells.push(trim(cell_start..token.start));
-                        cell_start = token.end();
-                    }
-                    Kind::Seq(Seq::Backtick) => {
-                        lexer.verbatim = true;
-                        verbatim = Some(token.len);
-                    }
-                    _ => {}
-                },
-            }
-        }
+        let mut cells = row_cells(self.src, row);
         cells.retain(|cell| !cell.is_empty());
         cells
     }
+}
+
+/// The cells of a table row, `row` of `src`, as `jotdown`'s `parse_table` splits it:
+/// at each `|` outside a verbatim span, after the row's own opening `|`, each cell
+/// trimmed. An empty cell is an empty range.
+pub(crate) fn row_cells(src: &[u8], row: Range<usize>) -> Vec<Range<usize>> {
+    let trim = |mut cell: Range<usize>| {
+        while cell.start < cell.end && src[cell.start].is_ascii_whitespace() {
+            cell.start += 1;
+        }
+        while cell.end > cell.start && src[cell.end - 1].is_ascii_whitespace() {
+            cell.end -= 1;
+        }
+        cell
+    };
+    let row = trim(row);
+    let mut cells = Vec::new();
+    if row.is_empty() {
+        return cells;
+    }
+    let mut lexer = Lexer::new(src, row.start + 1, row.end);
+    let mut cell_start = row.start + 1;
+    let mut verbatim = None;
+    while let Some(token) = lexer.eat() {
+        match verbatim {
+            Some(len) => {
+                if token.kind == Kind::Seq(Seq::Backtick) && token.len == len {
+                    lexer.verbatim = false;
+                    verbatim = None;
+                }
+            }
+            None => match token.kind {
+                Kind::Sym(Sym::Pipe) => {
+                    cells.push(trim(cell_start..token.start));
+                    cell_start = token.end();
+                }
+                Kind::Seq(Seq::Backtick) => {
+                    lexer.verbatim = true;
+                    verbatim = Some(token.len);
+                }
+                _ => {}
+            },
+        }
+    }
+    cells
 }
 
 #[cfg(test)]

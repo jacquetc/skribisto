@@ -10,15 +10,18 @@
 //! Djot gives a meaning to, letters in both forms, a character composing must leave
 //! alone, links found by a definition and by a heading, a picture, and quotations
 //! nested past what a load accepts, alone and inside a block that holds every other
-//! line with it, link definitions whose address goes on over the next line, and code
-//! going on over a line break with marks on the line after it.
+//! line with it, link definitions whose address goes on over the next line, code going
+//! on over a line break with marks on the line after it, a mark a line break cuts from
+//! what would close it, a mark written across two cells of a table, and a definition
+//! in a refused block that a kept block's link is found by.
 //!
 //! A word is owed where the parser reads it as text. What a link's definition holds is
 //! its label and its address, on its first line and on every line the address goes on
 //! over; what a picture holds is its description and its address. Neither is a word of
 //! the text: no document shows it, and a text stored as its words leaves it out
-//! ([`crate::djot_words::block_words`]). So what is owed is counted in the text the
-//! parser reads, not in the characters written (`text_read`).
+//! ([`crate::djot_words`] gives the rule). So what is owed is counted in the text the
+//! parser reads, not in the characters written (`text_read`), in every block, and so
+//! is what was kept.
 
 use proptest::prelude::*;
 
@@ -81,6 +84,9 @@ const PIECES: &[&str] = &[
     "`e\u{301}`",
     // A picture, whose description is no word of the text.
     "![lamp](u)",
+    // A link and a picture found by a definition another block may hold.
+    "[night][n]",
+    "![lamp][n]",
 ];
 
 /// What a line of pieces can open with, the pieces then being its text.
@@ -140,6 +146,66 @@ fn a_line() -> impl Strategy<Value = String> {
                     after.concat()
                 )
             }),
+        // A paragraph of three lines: code opened on the first, closed on the second
+        // after what reads alone as a mark, and then a mark the next line break cuts
+        // from what would close it. The break ends a footnote's label, where a space
+        // would not, and an attribute set opening a line belongs to nothing before it.
+        4 => (
+            proptest::sample::select(vec!["", "> "]),
+            proptest::sample::select(vec!["`", "lamp `", "night ``", ""]),
+            proptest::sample::select(vec![
+                "![lamp](u)` word[^",
+                "{#lamp}` night[^",
+                "![lamp](u)`` lamp[^",
+                "![lamp](u)` night",
+                "night[^",
+                "lamp {.c",
+                "[lamp](u",
+                "[night][e\u{301}",
+                "![lamp",
+            ]),
+            proptest::sample::select(vec![
+                "night]",
+                "lamp] night",
+                "{.c} night",
+                "{#lamp} night",
+                ".d} lamp",
+                "rl) night",
+                "] lamp",
+                "night](u) lamp",
+            ]),
+        )
+            .prop_map(|(quote, first, second, third)| {
+                format!("{quote}{first}\n{quote}{second}\n{quote}{third}")
+            }),
+        // A table's row, with a mark opened in one cell and closed in the next: each
+        // cell is read alone, so it is no mark and every character of it is text.
+        1 => (
+            proptest::sample::select(vec!["", "> ", "- "]),
+            proptest::sample::select(vec![
+                "| [lamp | night](u) |",
+                "| ![lamp | b](night) | c |",
+                "| a{% lamp | night %} | c |",
+                "| a[^lamp | night] | c |",
+                "| `lamp | night` | _lamp_ |",
+                "| _lamp | night_ | {#lamp | .c} |",
+                "| lamp | [night](u) |\n|---|---|\n| ![lamp | e\u{301}te\u{301}](u) |",
+            ]),
+        )
+            .prop_map(|(mark, row)| format!("{mark}{row}")),
+        // A block a load refuses that holds a link's definition: a div closed again,
+        // so that the blocks around it are kept as written and go on finding it.
+        1 => (
+            97usize..110,
+            proptest::sample::select(vec!["e\u{301}", "n", "lamp"]),
+            proptest::sample::select(vec![" u", " u\n v", ""]),
+        )
+            .prop_map(|(depth, label, address)| {
+                format!(
+                    "::: x\n{}lamp e\u{301}te\u{301}\n[{label}]:{address}\n:::",
+                    "> ".repeat(depth)
+                )
+            }),
     ]
 }
 
@@ -181,6 +247,7 @@ fn words_of(text: &str) -> [usize; 3] {
 /// * a picture: the description written for it goes with it, and a document shows
 ///   one character in its place, which is never stored as text;
 /// * raw inline content, which is another format's and which no document shows;
+/// * a formula, which no document shows as text either;
 /// * what a mark carries beside its text, which the parser never gives as text: an
 ///   attribute, a comment, an address, a label, a symbol's name.
 ///
@@ -192,7 +259,10 @@ fn text_read(djot: &str) -> Vec<String> {
     let no_words = |container: &Container<'_>| {
         matches!(
             container,
-            Container::LinkDefinition { .. } | Container::Image(..) | Container::RawInline { .. }
+            Container::LinkDefinition { .. }
+                | Container::Image(..)
+                | Container::RawInline { .. }
+                | Container::Math { .. }
         )
     };
     let blocks = crate::djot_words::top_blocks(djot);
@@ -215,24 +285,44 @@ fn text_read(djot: &str) -> Vec<String> {
 }
 
 /// How many times each word is owed by what `djot` is stored as, when that is not the
-/// text as written: where the parser reads it as text ([`text_read`]). Block by block:
-/// a formula is no word, nor is the label a picture or a link is found by, so a block
-/// holding either may lose what stands in it when it is stored as its words. Every
-/// other block keeps every word of its text, whatever the rest holds.
+/// text as written: where the parser reads it as text ([`text_read`]), in every block,
+/// whatever else the block holds.
 fn words_owed(djot: &str) -> [usize; 3] {
-    let mut owed = [0usize; 3];
-    for (block, read) in crate::djot_words::top_blocks(djot)
-        .into_iter()
-        .zip(text_read(djot))
-    {
-        let written = &djot[block];
-        if !written.contains("$`") && !written.contains("][") {
-            for (owed, has) in owed.iter_mut().zip(words_of(&read)) {
-                *owed += has;
-            }
+    words_read(djot)
+}
+
+/// How many times each word stands in the text the parser reads in `djot`.
+fn words_read(djot: &str) -> [usize; 3] {
+    let mut read = [0usize; 3];
+    for block in text_read(djot) {
+        for (read, has) in read.iter_mut().zip(words_of(&block)) {
+            *read += has;
         }
     }
-    owed
+    read
+}
+
+/// What each link and picture of `djot` found by a definition finds, in order, with
+/// where it starts: its kind and its address. One found by a heading's text is left
+/// out, since the heading of a refused block is stored as its words and is no
+/// heading any more.
+fn found_by_definition(djot: &str) -> Vec<(usize, String)> {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    let by_heading = links_found_by_a_heading(djot);
+    jotdown::Parser::new(djot)
+        .into_offset_iter()
+        .filter_map(|(event, range)| match event {
+            Event::Start(Container::Link(address, LinkType::Span(SpanLinkType::Reference)), _)
+                if !by_heading.contains(&range.start) =>
+            {
+                Some((range.start, format!("link {}", composed(&address))))
+            }
+            Event::Start(Container::Image(address, SpanLinkType::Reference), _) => {
+                Some((range.start, format!("picture {}", composed(&address))))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// What must be true of `djot` once [`storable_djot`] has stored it: see the module.
@@ -270,12 +360,12 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
             stored.djot
         );
     } else {
-        // Its words, at the least: none is dropped with the formatting. Counted in
-        // the Djot itself, since a block stored as written may hold a word where
-        // the plain text shows none (in math, say), against what each block owes
-        // (`words_owed`).
+        // Its words, at the least: none is dropped with the formatting. Both counts
+        // are of the text the parser reads, so that a word in an address or in a
+        // picture's description, kept with a block stored as written, stands for
+        // none that was lost.
         djot_plain_text(&stored.djot).expect("what was stored is read");
-        let kept = words_of(&stored.djot);
+        let kept = words_read(&stored.djot);
         let owed = words_owed(djot);
         prop_assert!(
             kept.iter().zip(owed).all(|(kept, owed)| *kept >= owed),
@@ -284,6 +374,27 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
             owed,
             stored.djot
         );
+
+        // The rest of the text is stored unchanged, and reads unchanged: a link or a
+        // picture of a block kept as written finds the address it found, the
+        // definition that gives it standing in a refused block or not.
+        let typed = typed_text_in_nfc(djot.to_string());
+        if stored_by_block(&typed).is_some() {
+            let kept_as_written: Vec<_> = crate::djot_words::top_blocks(&typed)
+                .into_iter()
+                .filter(|block| crate::djot_depth::admit(typed[block.clone()].to_string()).is_ok())
+                .collect();
+            let found: Vec<String> = found_by_definition(&typed)
+                .into_iter()
+                .filter(|(at, _)| kept_as_written.iter().any(|block| block.contains(at)))
+                .map(|(_, found)| found)
+                .collect();
+            let finds: Vec<String> = found_by_definition(&stored.djot)
+                .into_iter()
+                .map(|(_, found)| found)
+                .collect();
+            prop_assert_eq!(found, finds, "stored as {:?}", stored.djot);
+        }
     }
     // No text given here holds the character a document shows a picture by: none
     // is stored.
@@ -383,12 +494,12 @@ fn a_line_after_a_definition_is_owed_when_it_is_text_and_only_then() {
         ("> [n]: u\n> night\n", "lamp \u{e9}t\u{e9}\n\nnight", 1),
         // The quotation's paragraph goes on through a line of text, and a definition
         // ends it.
-        ("night\n[n]: u\n night\n", "lamp \u{e9}t\u{e9}\n\nnight", 1),
+        ("night\n[n]: u\n night\n", "lamp \u{e9}t\u{e9} night", 1),
         // No definition at all: a paragraph of the div goes on through the line that
         // looks like one, and holds it as it stands.
         (
             "\nnight\n[n]: u\n night\n",
-            "lamp \u{e9}t\u{e9}\n\nnight\n\n\\[n\\]: u\n\nnight",
+            "lamp \u{e9}t\u{e9}\n\nnight \\[n\\]: u night",
             2,
         ),
     ];
@@ -434,8 +545,9 @@ fn what_is_owed_is_the_text_the_parser_reads_and_all_of_it() {
     );
     // Nothing after the last one, and no line ending.
     assert_eq!(words_owed("night\n\n[n]: u\n lamp"), [0, 1, 0]);
-    // The blocks left out whole are left out still.
-    assert_eq!(words_owed("lamp $`night`\n\n[lamp][night]\n"), [0, 0, 0]);
+    // No block is left out whole: beside a formula, and in a link found by a label,
+    // the text is owed, and the formula and the label are not.
+    assert_eq!(words_owed("lamp $`night`\n\n[lamp][night]\n"), [2, 0, 0]);
     // A picture's description and address are not owed, and the words around it are.
     assert_eq!(words_owed("lamp ![night](night) lamp\n"), [2, 0, 0]);
     // What only looks like a picture is text.
@@ -514,7 +626,8 @@ fn a_pictures_description_is_no_word_owed_by_a_refused_block() {
 /// picture or an attribute and shows nothing. The first case is the one this property
 /// found once it looked inside one block: the quotation's paragraph goes on through
 /// two lines, the first opening code nothing closes, and `![lamp](u)` was dropped as
-/// the picture it is not.
+/// the picture it is not. What is stored is what a document shows: the break inside
+/// the code ends a paragraph, and the code is the characters written.
 #[test]
 fn code_going_on_over_a_line_break_keeps_its_words_in_a_refused_block() {
     let deep = refused_line();
@@ -522,15 +635,15 @@ fn code_going_on_over_a_line_break_keeps_its_words_in_a_refused_block() {
     let cases: &[(&str, &str)] = &[
         (
             "> `\n> ![lamp](u)\n",
-            "lamp \u{e9}t\u{e9}  !\\[lamp\\]\\(u\\)",
+            "lamp \u{e9}t\u{e9}\n\n!\\[lamp\\]\\(u\\)",
         ),
         (
             "\nnight `\n{#lamp} :lamp: night[^lamp]\n",
-            "lamp \u{e9}t\u{e9}\n\nnight  \\{#lamp\\} \\:lamp\\: night\\[\\^lamp\\]",
+            "lamp \u{e9}t\u{e9}\n\nnight\n\n\\{#lamp\\} \\:lamp\\: night\\[\\^lamp\\]",
         ),
         (
             "\n- lamp `\n  ![night](u)` lamp\n",
-            "lamp \u{e9}t\u{e9}\n\nlamp  !\\[night\\]\\(u\\) lamp",
+            "lamp \u{e9}t\u{e9}\n\nlamp\n\n!\\[night\\]\\(u\\) lamp",
         ),
         // A formula going on over the line break ends at the next line's first mark,
         // and the code after it holds `{#lamp}`.
@@ -542,7 +655,13 @@ fn code_going_on_over_a_line_break_keeps_its_words_in_a_refused_block() {
         // a picture, and goes with the formatting.
         (
             "\nnight `lamp`\n![lamp](u) night\n",
-            "lamp \u{e9}t\u{e9}\n\nnight lamp\n\nnight",
+            "lamp \u{e9}t\u{e9}\n\nnight lamp  night",
+        ),
+        // Code is stored as typed: its dashes, its quotation marks, its dots, and a
+        // backslash ending one of its lines.
+        (
+            "\nrun `rm\\\n--force \"x\" ...` now\n",
+            "lamp \u{e9}t\u{e9}\n\nrun rm\\\\\n\n\\-\\-force \\\"x\\\" \\.\\.\\. now",
         ),
     ];
     for (rest, words) in cases {
@@ -561,5 +680,201 @@ fn code_going_on_over_a_line_break_keeps_its_words_in_a_refused_block() {
     assert_eq!(
         words_owed(&format!("::: x\n{deep}\n> `\n> ![lamp](u)\n")),
         [2, 0, 1]
+    );
+}
+
+/// What a refused block is stored as shows what a document shows for the same block
+/// one level less deep, which a load accepts: the same words, as many times.
+fn assert_stored_as_shown(rest: &str) {
+    let refused = format!("::: x\n{}\n{rest}", refused_line());
+    let accepted = refused.replacen("> ", "", 2);
+    assert!(crate::djot_depth::check(&accepted).is_ok());
+    let stored = storable_djot(refused.clone()).expect("stored");
+    assert!(stored.flattened, "{rest:?}");
+    let (shown, _) = djot_plain_text(&accepted).expect("read");
+    let (is, _) = djot_plain_text(&stored.djot).expect("read");
+    let words = |text: &str| -> Vec<String> {
+        composed(text)
+            .replace([OBJECT_ANCHOR, '|'], " ")
+            .split_whitespace()
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(
+        words(&is),
+        words(&shown),
+        "{rest:?} stored as {:?}",
+        stored.djot
+    );
+    stored_as_promised(&refused).unwrap_or_else(|e| panic!("{rest:?}: {e}"));
+}
+
+/// A line break is read as the break it is, not as a space: a footnote's label is
+/// ended by it, so what follows is text. Stored with a space for the break, the
+/// paragraph read as code, a word and a footnote's mark, and `night` was not stored.
+/// The other breaks a space is not: before an attribute set opening a line, and
+/// inside a link's address or label.
+#[test]
+fn a_line_break_a_space_is_not_keeps_the_words_after_it() {
+    let deep = refused_line();
+    let djot = format!("::: x\n{deep}\n\n`\n![lamp](u)` word[^\nnight]\n");
+    let stored = storable_djot(djot.clone()).expect("stored");
+    assert_eq!(
+        stored.djot,
+        "lamp \u{e9}t\u{e9}\n\n!\\[lamp\\]\\(u\\) word\\[\\^ night\\]"
+    );
+    assert_eq!(words_owed(&djot), [2, 1, 1]);
+    stored_as_promised(&djot).expect("what is promised of every text");
+    for rest in [
+        "\n`\n![lamp](u)` word[^\nnight]\n",
+        "\nlamp[^\nnight] lamp\n",
+        "\nlamp `x\n![night](u)` {.c\nlamp} night\n",
+        "\nlamp\n{.c} night\n",
+        "\nlamp\n{#night} lamp `\n{#lamp}\n",
+        "\nlamp [night](u\nrl) lamp\n",
+        "\nlamp [night][a\nb] lamp\n",
+        "\n> lamp [night](u\n> rl) lamp `\n> ![night](u)\n",
+        "\n- lamp[^\n  night] `\n  :lamp:\n",
+    ] {
+        assert_stored_as_shown(rest);
+    }
+}
+
+/// A mark written across two cells of a table's row is no mark: the document reads
+/// each cell alone. Read as one paragraph, the row was a link, a picture, a comment
+/// or a footnote's mark, and the words in it were not stored.
+#[test]
+fn a_mark_across_two_cells_of_a_row_keeps_its_words() {
+    let deep = refused_line();
+    // (the row, the words stored for it)
+    let cases: &[(&str, &str)] = &[
+        (
+            "| [lamp | b](night) |",
+            "\\| \\[lamp \\| b\\]\\(night\\) \\|",
+        ),
+        (
+            "| ![lamp | b](night) | c |",
+            "\\| !\\[lamp \\| b\\]\\(night\\) \\| c \\|",
+        ),
+        (
+            "| a{% lamp | night %} | c |",
+            "\\| a\\{% lamp \\| night %\\} \\| c \\|",
+        ),
+        (
+            "| a[^lamp | night] | c |",
+            "\\| a\\[\\^lamp \\| night\\] \\| c \\|",
+        ),
+        // A mark inside one cell is read, and a picture there goes with the formatting.
+        (
+            "| _lamp_ | [night](u) | ![lamp](u) |",
+            "\\| lamp \\| night \\|  \\|",
+        ),
+    ];
+    for (row, words) in cases {
+        let djot = format!("::: x\n{deep}\n\n{row}\n");
+        let stored = storable_djot(djot.clone()).expect("stored");
+        assert!(stored.flattened, "{row:?}");
+        assert_eq!(
+            stored.djot,
+            format!("lamp \u{e9}t\u{e9}\n\n{words}"),
+            "{row:?}"
+        );
+        assert_stored_as_shown(&format!("\n{row}\n"));
+        // In a list item beside the refused line, through an editor's store.
+        let item = format!("kept\n\n- item\n\n  {row}\n\n  {deep}\n");
+        let by_block = djot_for_storing(item, || panic!("not asked")).expect("stored");
+        assert_eq!(
+            by_block.djot,
+            format!("kept\n\nitem\n\n{words}\n\nlamp \u{e9}t\u{e9}\n"),
+            "{row:?}"
+        );
+    }
+}
+
+/// A link or a picture of a block kept as written goes on finding its address when
+/// the definition that gives it stands in a block a load refuses: the definition is
+/// stored after the block's words, as a definition still. Without it the kept block
+/// was the same bytes, and its link led nowhere.
+#[test]
+fn a_definition_in_a_refused_block_is_kept_for_the_links_it_gives_an_address() {
+    let deep = refused_line();
+    let djot = format!(
+        "[lamp][e] and ![night][e]\n\n::: x\n{deep}\n> [e]: http://u\n>  /v\n:::\n\nlast [lamp][e]\n"
+    );
+    let stored = storable_djot(djot.clone()).expect("stored");
+    assert!(stored.flattened);
+    assert_eq!(
+        stored.djot,
+        "[lamp][e] and ![night][e]\n\nlamp \u{e9}t\u{e9}\n\n[e]: http://u\n /v\n\nlast [lamp][e]\n"
+    );
+    let finds = |djot: &str| -> Vec<String> {
+        found_by_definition(djot)
+            .into_iter()
+            .map(|(_, found)| found)
+            .collect()
+    };
+    assert_eq!(
+        finds(&stored.djot),
+        ["link http://u/v", "picture http://u/v", "link http://u/v"]
+    );
+    assert_eq!(finds(&stored.djot), finds(&djot));
+    assert_eq!(link_targets(&stored.djot), link_targets(&djot));
+    stored_as_promised(&djot).expect("what is promised of every text");
+    // The same through an editor's store, and stored again it is stored as it is.
+    let by_block = djot_for_storing(djot.clone(), || panic!("not asked")).expect("stored");
+    assert_eq!(by_block.djot, stored.djot);
+    let again = storable_djot(stored.djot.clone()).expect("stored");
+    assert_eq!((again.djot, again.flattened), (stored.djot.clone(), false));
+
+    // Two definitions of one label, the first in a kept block: the link finds what it
+    // found, whichever that was.
+    let twice = format!("[lamp][e]\n\n[e]: first\n\n::: x\n{deep}\n[e]: second\n:::\n");
+    let stored = storable_djot(twice.clone()).expect("stored");
+    assert_eq!(finds(&stored.djot), finds(&twice));
+    assert!(stored.djot.contains("[e]: first") && stored.djot.contains("[e]: second"));
+    // And the first in the refused block.
+    let twice = format!("::: x\n{deep}\n[e]: first\n:::\n\n[lamp][e]\n\n[e]: second\n");
+    let stored = storable_djot(twice.clone()).expect("stored");
+    assert_eq!(finds(&stored.djot), finds(&twice));
+
+    // A refused block that holds only a definition leaves it, and no words.
+    let only = format!("[lamp][e]\n\n{}[e]: u\n", "> ".repeat(97));
+    let stored = storable_djot(only.clone()).expect("stored");
+    assert_eq!(stored.djot, "[lamp][e]\n\n[e]: u\n");
+    assert_eq!(finds(&stored.djot), finds(&only));
+
+    // An address that goes on over a line holding a no-break space and nothing else
+    // keeps it: the case the property found, the address stored without the space.
+    let spaced = format!("[night][n]\n\n> [n]: u\n>  \u{a0}\n{deep}\n");
+    let stored = storable_djot(spaced.clone()).expect("stored");
+    assert_eq!(
+        stored.djot,
+        "[night][n]\n\nlamp \u{e9}t\u{e9}\n\n[n]: u\n \u{a0}\n"
+    );
+    assert_eq!(finds(&stored.djot), ["link u\u{a0}"]);
+    assert_eq!(finds(&stored.djot), finds(&spaced));
+
+    // What is not kept: a link found by a heading's text, when the heading stands in
+    // the refused block. The heading is stored as its words and is no heading any
+    // more, so the link, the same bytes, finds nothing. No definition could say
+    // where it led.
+    let by_heading = format!("[Title][]\n\n::: x\n{deep}\n# Title\n:::\n");
+    assert_eq!(
+        link_targets(&by_heading),
+        [("Span(Reference)".to_string(), "#Title".to_string())]
+    );
+    let stored = storable_djot(by_heading).expect("stored");
+    assert_eq!(stored.djot, "[Title][]\n\nlamp \u{e9}t\u{e9}\n\nTitle\n");
+    assert_eq!(
+        link_targets(&stored.djot),
+        [("Span(Unresolved)".to_string(), "Title".to_string())]
+    );
+
+    // A text with no block kept is its words alone: there is no link left to find
+    // anything, and no definition is written.
+    let alone = format!("::: x\n{deep}\n[lamp][e]\n\n[e]: u\n");
+    assert_eq!(
+        storable_djot(alone).expect("stored").djot,
+        "lamp \u{e9}t\u{e9} lamp"
     );
 }
