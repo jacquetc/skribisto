@@ -4994,6 +4994,12 @@ copies-newer-version-text-gone = { $name } foi escrito por uma versão do Skribi
 copies-merge-other-newer-version-gone = Nada foi escrito: { $name } foi escrito por uma versão do Skribisto mais recente do que a deste computador.
 copies-merge-mine-changed-gone = Nada foi junto: o ficheiro do seu projeto mudou entretanto.
 copies-merge-mine-changed-kept-gone = Nada foi junto: o ficheiro do seu projeto mudou entretanto. O ficheiro que lá estava antes está guardado em { $path }.
+# Uma junção não escreveu nada e guardou a cópia trazida, porque essa
+# cópia já não estava no local de onde veio: a que foi guardada é a única que resta.
+# { $path } (e { $copy }) são os locais onde os ficheiros estão guardados neste computador.
+copies-merge-incoming-kept = Nada foi junto, e o ficheiro do seu projeto está como estava. A cópia trazida já não está onde estava; está guardada em { $path }.
+copies-merge-mine-changed-incoming-kept = Nada foi junto: o ficheiro do seu projeto mudou entretanto. A cópia trazida já não está onde estava; está guardada em { $path }.
+copies-merge-mine-changed-both-kept = Nada foi junto: o ficheiro do seu projeto mudou entretanto. O ficheiro que lá estava antes está guardado em { $path }, e a cópia trazida está guardada em { $copy }.
 copies-folder-busy-gone = Nada foi feito: a pasta do projeto { $path } estava a ser substituída por outra janela ou outro programa.
 copies-folder-in-doubt-gone = Nada foi feito: uma substituição anterior da pasta do projeto foi interrompida e o Skribisto não consegue saber como a terminar em segurança. A nota que ficou é { $path }.
 copies-folder-cannot-swap-gone = Nada foi feito: a pasta do projeto { $path } não pode ser substituída por inteiro onde está.

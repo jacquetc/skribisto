@@ -5602,6 +5602,12 @@ copies-newer-version-text-gone = { $name } was written by a newer version of Skr
 copies-merge-other-newer-version-gone = Nothing was written: { $name } was written by a newer version of Skribisto than the one on this computer.
 copies-merge-mine-changed-gone = Nothing was brought together: your project's file changed meanwhile.
 copies-merge-mine-changed-kept-gone = Nothing was brought together: your project's file changed meanwhile. The file that was there before is kept at { $path }.
+# A merge wrote nothing, and kept the copy that was brought in because that
+# copy was no longer where it came from: the kept one is the only one left.
+# { $path } (and { $copy }) are where files are kept on this computer.
+copies-merge-incoming-kept = Nothing was brought together, and your project's file is as it was. The copy that was brought in is no longer where it was; it is kept at { $path }.
+copies-merge-mine-changed-incoming-kept = Nothing was brought together: your project's file changed meanwhile. The copy that was brought in is no longer where it was; it is kept at { $path }.
+copies-merge-mine-changed-both-kept = Nothing was brought together: your project's file changed meanwhile. The file that was there before is kept at { $path }, and the copy that was brought in is kept at { $copy }.
 copies-folder-busy-gone = Nothing was done: the project folder { $path } was being replaced by another window or program.
 copies-folder-in-doubt-gone = Nothing was done: an earlier replacement of the project folder was interrupted, and Skribisto cannot tell how to finish it safely. The note it left is { $path }.
 copies-folder-cannot-swap-gone = Nothing was done: the project folder { $path } cannot be replaced as a whole where it is.

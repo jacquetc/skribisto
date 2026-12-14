@@ -4988,6 +4988,12 @@ copies-newer-version-text-gone = A(z) { $name } fájlt a Skribisto egy újabb ve
 copies-merge-other-newer-version-gone = Semmi sem íródott: a(z) { $name } fájlt a Skribisto egy újabb verziója írta, mint az ezen a számítógépen lévő.
 copies-merge-mine-changed-gone = Semmi sem lett összeolvasztva: a projekt fájlja közben megváltozott.
 copies-merge-mine-changed-kept-gone = Semmi sem lett összeolvasztva: a projekt fájlja közben megváltozott. A korábban ott lévő fájl itt található: { $path }.
+# Egy összeolvasztás semmit sem írt, és megőrizte a behozott másolatot, mert az a
+# másolat már nem volt ott, ahonnan jött: a megőrzött az egyetlen, ami megmaradt.
+# A { $path } (és a { $copy }) az a hely, ahol a fájlok ezen a számítógépen megmaradnak.
+copies-merge-incoming-kept = Semmi sem lett összeolvasztva, és a projekt fájlja olyan, amilyen volt. A behozott másolat már nincs ott, ahol volt; itt őrizzük: { $path }.
+copies-merge-mine-changed-incoming-kept = Semmi sem lett összeolvasztva: a projekt fájlja közben megváltozott. A behozott másolat már nincs ott, ahol volt; itt őrizzük: { $path }.
+copies-merge-mine-changed-both-kept = Semmi sem lett összeolvasztva: a projekt fájlja közben megváltozott. A korábban ott lévő fájl itt található: { $path }, és a behozott másolat itt található: { $copy }.
 copies-folder-busy-gone = Nem történt semmi: a(z) { $path } projektmappát akkor éppen egy másik ablak vagy program cserélte.
 copies-folder-in-doubt-gone = Nem történt semmi: a projektmappa egy korábbi cseréje megszakadt, és a Skribisto nem tudja megállapítani, hogyan fejezhető be biztonságosan. A hátrahagyott jegyzet: { $path }.
 copies-folder-cannot-swap-gone = Nem történt semmi: a(z) { $path } projektmappa a helyén nem cserélhető le egészében.

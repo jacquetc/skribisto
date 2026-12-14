@@ -529,22 +529,24 @@ impl CopyNow {
 /// Whether the failure `error` says the copy that was brought in is kept on
 /// this computer, by its tag (`frontend::copy_management::copies`):
 ///
-/// - a cancel after an earlier replacement was put right, that kept the copy
-///   aside because it was no longer where it had been
+/// - a merge that replaced nothing and kept the copy aside because it was no
+///   longer where it had been (`INCOMING_KEPT_AT_TAG`), and the same after an
+///   earlier replacement was put right and a cancel
 ///   (`CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG`): the notice names the place;
-/// - for a merge (`merge`), any failure that says where a file is kept
-///   (`KEPT_AT_TAG`). A merge keeps the copy brought in with the versions it
-///   sets aside before it writes anything, and lets go of it only when nothing
-///   was replaced and the copy is still where it came from. A failure with
-///   this tag is either the one that names that kept copy (nothing replaced,
-///   the copy no longer where it was) or one past the point of no return,
-///   which lets go of nothing.
+/// - for a merge (`merge`), a failure that says where the file that was the
+///   project is kept (`KEPT_AT_TAG`). No tag says it of the copy here, and it
+///   is still so: such a merge is past its point of no return, where it lets
+///   go of nothing it kept, and it kept the copy brought in with the project's
+///   own version before it wrote anything.
 ///
-/// A replacement keeps no copy of what is brought in: its `KEPT_AT_TAG` is
-/// the file that was the project, and says nothing of the copy.
+/// A replacement keeps no copy of what is brought in: its `KEPT_AT_TAG` says
+/// nothing of the copy.
 pub(crate) fn keeps_the_copy(error: &str, merge: bool) -> bool {
-    use frontend::copy_management::copies::{CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, KEPT_AT_TAG};
+    use frontend::copy_management::copies::{
+        CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, INCOMING_KEPT_AT_TAG, KEPT_AT_TAG,
+    };
     says(error, CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG)
+        || tagged(error, INCOMING_KEPT_AT_TAG).is_some_and(|kept| !kept.is_empty())
         || (merge && tagged(error, KEPT_AT_TAG).is_some_and(|kept| !kept.is_empty()))
 }
 
@@ -2320,10 +2322,11 @@ mod flow_tests;
 mod tests {
     use super::*;
 
-    /// Only two failures say the copy that was brought in is kept on this
-    /// computer: the cancel that names where, for any operation, and a merge's
-    /// "kept at". A replacement's "kept at" is the file that was the project,
-    /// and no other tag says anything is kept.
+    /// Only these failures say the copy that was brought in is kept on this
+    /// computer: the two that name where (a merge that replaced nothing, and
+    /// the cancel after an earlier replacement was put right), for any
+    /// operation, and a merge's "kept at". A replacement's "kept at" is the
+    /// file that was the project, and no other tag says anything is kept.
     #[test]
     fn only_a_failure_that_keeps_the_copy_is_read_as_keeping_it() {
         use frontend::common::refusal_tags::with_path;
@@ -2333,6 +2336,7 @@ mod tests {
             CANCELLED_TAG,
             CANCELLED_AFTER_RECOVERY_TAG,
             CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+            INCOMING_KEPT_AT_TAG,
             KEPT_AT_TAG,
             SAME_FILE_TAG,
             BUSY_TAG,
@@ -2350,14 +2354,12 @@ mod tests {
             SCRATCH_FAILED_TAG,
         ] {
             let error = format!("{}: the cause", with_path(tag, kept));
-            assert_eq!(
-                keeps_the_copy(&error, false),
-                tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
-                "{tag}"
-            );
+            let says_so =
+                tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG || tag == INCOMING_KEPT_AT_TAG;
+            assert_eq!(keeps_the_copy(&error, false), says_so, "{tag}");
             assert_eq!(
                 keeps_the_copy(&error, true),
-                tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG || tag == KEPT_AT_TAG,
+                says_so || tag == KEPT_AT_TAG,
                 "{tag}, a merge"
             );
         }

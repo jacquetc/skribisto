@@ -5462,6 +5462,12 @@ copies-newer-version-text-gone = { $name } er skrevet af en nyere version af Skr
 copies-merge-other-newer-version-gone = Intet blev skrevet: { $name } er skrevet af en nyere version af Skribisto end den på denne computer.
 copies-merge-mine-changed-gone = Intet blev flettet: dit projekts fil blev ændret imens.
 copies-merge-mine-changed-kept-gone = Intet blev flettet: dit projekts fil blev ændret imens. Den fil, der lå der før, er gemt i { $path }.
+# En fletning skrev intet og beholdt den hentede kopi, fordi den kopi
+# ikke længere var der, hvor den kom fra: den gemte er den eneste, der er tilbage.
+# { $path } (og { $copy }) er de steder, hvor filer gemmes på denne computer.
+copies-merge-incoming-kept = Intet blev flettet, og dit projekts fil er, som den var. Den hentede kopi er ikke længere, hvor den var; den gemmes i { $path }.
+copies-merge-mine-changed-incoming-kept = Intet blev flettet: dit projekts fil blev ændret imens. Den hentede kopi er ikke længere, hvor den var; den gemmes i { $path }.
+copies-merge-mine-changed-both-kept = Intet blev flettet: dit projekts fil blev ændret imens. Den fil, der lå der før, er gemt i { $path }, og den hentede kopi er gemt i { $copy }.
 copies-folder-busy-gone = Intet blev gjort: projektmappen { $path } var ved at blive erstattet af et andet vindue eller program.
 copies-folder-in-doubt-gone = Intet blev gjort: en tidligere erstatning af projektmappen blev afbrudt, og Skribisto kan ikke afgøre, hvordan den gøres færdig uden risiko. Den efterladte note er { $path }.
 copies-folder-cannot-swap-gone = Intet blev gjort: projektmappen { $path } kan ikke erstattes som helhed, hvor den ligger.

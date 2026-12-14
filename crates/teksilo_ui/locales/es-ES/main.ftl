@@ -5088,6 +5088,12 @@ copies-newer-version-text-gone = { $name } se escribió con una versión de Skri
 copies-merge-other-newer-version-gone = No se escribió nada: { $name } se escribió con una versión de Skribisto más reciente que la de este ordenador.
 copies-merge-mine-changed-gone = No se combinó nada: el archivo de su proyecto cambió mientras tanto.
 copies-merge-mine-changed-kept-gone = No se combinó nada: el archivo de su proyecto cambió mientras tanto. El archivo que había antes se conserva en { $path }.
+# Una combinación no escribió nada, y conservó la copia traída porque esa
+# copia ya no estaba en el lugar del que venía: la conservada es la única que queda.
+# { $path } (y { $copy }) son los lugares donde se conservan archivos en este ordenador.
+copies-merge-incoming-kept = No se combinó nada, y el archivo de su proyecto está como estaba. La copia traída ya no está donde estaba; se conserva en { $path }.
+copies-merge-mine-changed-incoming-kept = No se combinó nada: el archivo de su proyecto cambió mientras tanto. La copia traída ya no está donde estaba; se conserva en { $path }.
+copies-merge-mine-changed-both-kept = No se combinó nada: el archivo de su proyecto cambió mientras tanto. El archivo que había antes se conserva en { $path }, y la copia traída se conserva en { $copy }.
 copies-folder-busy-gone = No se hizo nada: otra ventana u otro programa estaba reemplazando la carpeta del proyecto { $path }.
 copies-folder-in-doubt-gone = No se hizo nada: un reemplazo anterior de la carpeta del proyecto se interrumpió y Skribisto no puede saber cómo terminarlo con seguridad. La nota que dejó es { $path }.
 copies-folder-cannot-swap-gone = No se hizo nada: la carpeta del proyecto { $path } no puede reemplazarse entera donde está.

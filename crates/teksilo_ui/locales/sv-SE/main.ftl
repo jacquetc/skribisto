@@ -4860,6 +4860,12 @@ copies-newer-version-text-gone = { $name } skrevs av en nyare version av Skribis
 copies-merge-other-newer-version-gone = Inget skrevs: { $name } skrevs av en nyare version av Skribisto än den på den här datorn.
 copies-merge-mine-changed-gone = Inget slogs ihop: ditt projekts fil ändrades under tiden.
 copies-merge-mine-changed-kept-gone = Inget slogs ihop: ditt projekts fil ändrades under tiden. Filen som låg där förut finns sparad i { $path }.
+# En sammanslagning skrev ingenting och sparade kopian som togs in, eftersom den
+# kopian inte längre fanns där den kom ifrån: den sparade är den enda som finns kvar.
+# { $path } (och { $copy }) är där filer sparas på den här datorn.
+copies-merge-incoming-kept = Inget slogs ihop, och ditt projekts fil är som den var. Kopian som togs in finns inte längre där den var; den sparas i { $path }.
+copies-merge-mine-changed-incoming-kept = Inget slogs ihop: ditt projekts fil ändrades under tiden. Kopian som togs in finns inte längre där den var; den sparas i { $path }.
+copies-merge-mine-changed-both-kept = Inget slogs ihop: ditt projekts fil ändrades under tiden. Filen som låg där förut finns sparad i { $path }, och kopian som togs in finns sparad i { $copy }.
 copies-folder-busy-gone = Ingenting gjordes: projektmappen { $path } höll på att ersättas av ett annat fönster eller program.
 copies-folder-in-doubt-gone = Ingenting gjordes: en tidigare ersättning av projektmappen avbröts, och Skribisto kan inte avgöra hur den ska slutföras säkert. Anteckningen som lämnades är { $path }.
 copies-folder-cannot-swap-gone = Ingenting gjordes: projektmappen { $path } kan inte ersättas i sin helhet där den ligger.

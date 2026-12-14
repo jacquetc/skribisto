@@ -5086,6 +5086,12 @@ copies-newer-version-text-gone = { $name } wurde mit einer neueren Version von S
 copies-merge-other-newer-version-gone = Es wurde nichts geschrieben: { $name } wurde mit einer neueren Version von Skribisto geschrieben als der auf diesem Computer.
 copies-merge-mine-changed-gone = Es wurde nichts zusammengeführt: Die Datei Ihres Projekts hat sich inzwischen geändert.
 copies-merge-mine-changed-kept-gone = Es wurde nichts zusammengeführt: Die Datei Ihres Projekts hat sich inzwischen geändert. Die Datei, die vorher dort lag, wird unter { $path } aufbewahrt.
+# Ein Zusammenführen hat nichts geschrieben und die hereingeholte Kopie aufbewahrt, weil diese
+# Kopie nicht mehr dort war, woher sie kam: Die aufbewahrte ist die einzige, die noch übrig ist.
+# { $path } (und { $copy }) sind die Orte, an denen Dateien auf diesem Computer aufbewahrt werden.
+copies-merge-incoming-kept = Es wurde nichts zusammengeführt, und die Datei Ihres Projekts ist so, wie sie war. Die hereingeholte Kopie ist nicht mehr dort, wo sie war; sie wird unter { $path } aufbewahrt.
+copies-merge-mine-changed-incoming-kept = Es wurde nichts zusammengeführt: Die Datei Ihres Projekts hat sich inzwischen geändert. Die hereingeholte Kopie ist nicht mehr dort, wo sie war; sie wird unter { $path } aufbewahrt.
+copies-merge-mine-changed-both-kept = Es wurde nichts zusammengeführt: Die Datei Ihres Projekts hat sich inzwischen geändert. Die Datei, die vorher dort lag, wird unter { $path } aufbewahrt, und die hereingeholte Kopie wird unter { $copy } aufbewahrt.
 copies-folder-busy-gone = Es wurde nichts getan: Der Projektordner { $path } wurde gerade von einem anderen Fenster oder Programm ersetzt.
 copies-folder-in-doubt-gone = Es wurde nichts getan: Ein früheres Ersetzen des Projektordners wurde unterbrochen, und Skribisto kann nicht sicher sagen, wie es abgeschlossen werden soll. Die hinterlassene Notiz ist { $path }.
 copies-folder-cannot-swap-gone = Es wurde nichts getan: Der Projektordner { $path } kann an seinem Ort nicht als Ganzes ersetzt werden.

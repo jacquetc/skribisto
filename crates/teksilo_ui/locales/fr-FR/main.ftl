@@ -5495,6 +5495,12 @@ copies-newer-version-text-gone = { $name } a été écrit par une version de Skr
 copies-merge-other-newer-version-gone = Rien n’a été écrit : { $name } a été écrit par une version de Skribisto plus récente que celle de cet ordinateur.
 copies-merge-mine-changed-gone = Rien n’a été fusionné : le fichier de votre projet a changé entre-temps.
 copies-merge-mine-changed-kept-gone = Rien n’a été fusionné : le fichier de votre projet a changé entre-temps. Le fichier qui s’y trouvait auparavant est conservé dans { $path }.
+# Une fusion n’a rien écrit, et a conservé la copie apportée parce que cette
+# copie n’était plus là d’où elle venait : celle qui est conservée est la seule
+# qui reste. { $path } (et { $copy }) sont les endroits où des fichiers sont conservés sur cet ordinateur.
+copies-merge-incoming-kept = Rien n’a été fusionné, et le fichier de votre projet est tel qu’il était. La copie apportée n’est plus là où elle était ; elle est conservée à { $path }.
+copies-merge-mine-changed-incoming-kept = Rien n’a été fusionné : le fichier de votre projet a changé entre-temps. La copie apportée n’est plus là où elle était ; elle est conservée à { $path }.
+copies-merge-mine-changed-both-kept = Rien n’a été fusionné : le fichier de votre projet a changé entre-temps. Le fichier qui s’y trouvait auparavant est conservé dans { $path }, et la copie apportée est conservée dans { $copy }.
 copies-folder-busy-gone = Rien n’a été fait : le dossier du projet { $path } était en train d’être remplacé par une autre fenêtre ou un autre programme.
 copies-folder-in-doubt-gone = Rien n’a été fait : un remplacement précédent du dossier du projet a été interrompu, et Skribisto ne peut pas savoir comment le terminer sans risque. La note qu’il a laissée est { $path }.
 copies-folder-cannot-swap-gone = Rien n’a été fait : le dossier du projet { $path } ne peut pas être remplacé en entier là où il est.

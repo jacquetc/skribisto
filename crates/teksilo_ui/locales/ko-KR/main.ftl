@@ -3997,6 +3997,12 @@ copies-newer-version-text-gone = { $name }은(는) 이 컴퓨터에 있는 것�
 copies-merge-other-newer-version-gone = 아무것도 쓰지 않았습니다. { $name }은(는) 이 컴퓨터에 있는 것보다 더 최신 버전의 Skribisto로 작성되었습니다.
 copies-merge-mine-changed-gone = 아무것도 병합하지 않았습니다. 그동안 프로젝트 파일이 변경되었습니다.
 copies-merge-mine-changed-kept-gone = 아무것도 병합하지 않았습니다. 그동안 프로젝트 파일이 변경되었습니다. 전에 있던 파일은 { $path }에 보관되어 있습니다.
+# 병합이 아무것도 쓰지 않았고, 가져온 사본을 보관한 경우입니다. 그 사본이
+# 더 이상 원래 자리에 없었기 때문이며, 보관된 것이 남아 있는 유일한 것입니다.
+# { $path }(그리고 { $copy })는 이 컴퓨터에서 파일이 보관되어 있는 곳입니다.
+copies-merge-incoming-kept = 아무것도 병합하지 않았습니다. 프로젝트 파일은 그대로입니다. 가져온 사본은 더 이상 원래 자리에 없으며 { $path }에 보관되어 있습니다.
+copies-merge-mine-changed-incoming-kept = 아무것도 병합하지 않았습니다. 그동안 프로젝트 파일이 변경되었습니다. 가져온 사본은 더 이상 원래 자리에 없으며 { $path }에 보관되어 있습니다.
+copies-merge-mine-changed-both-kept = 아무것도 병합하지 않았습니다. 그동안 프로젝트 파일이 변경되었습니다. 전에 있던 파일은 { $path }에 보관되어 있고, 가져온 사본은 { $copy }에 보관되어 있습니다.
 copies-folder-busy-gone = 아무것도 하지 않았습니다. 프로젝트 폴더 { $path }를 다른 창이나 프로그램이 바꾸고 있었습니다.
 copies-folder-in-doubt-gone = 아무것도 하지 않았습니다. 이전에 프로젝트 폴더를 바꾸던 작업이 중단되었고, Skribisto는 이를 안전하게 마칠 방법을 알 수 없습니다. 남겨진 메모는 { $path }입니다.
 copies-folder-cannot-swap-gone = 아무것도 하지 않았습니다. 프로젝트 폴더 { $path }는 지금 있는 곳에서 통째로 바꿀 수 없습니다.

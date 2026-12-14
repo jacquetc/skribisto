@@ -259,9 +259,16 @@ pub(super) fn kept_in_backups(backups: Option<&Path>, aside: &Path, kept_mine: &
 
 /// What is said when bringing the two together failed: with the place of the
 /// file that was the project, when the error names one
-/// (`frontend::copy_management::copies::KEPT_AT_TAG`). `now`: see [`CopyNow`].
+/// (`frontend::copy_management::copies::KEPT_AT_TAG`), or with the place of the
+/// copy that was brought in, when nothing was replaced and the error names
+/// where that copy is kept (`INCOMING_KEPT_AT_TAG`): the project is then as it
+/// was, and is not said to have changed. `now`: see [`CopyNow`].
 pub(super) fn merge_failed(error: &str, now: CopyNow) -> LocalizedString {
-    match tagged(error, frontend::copy_management::copies::KEPT_AT_TAG) {
+    use frontend::copy_management::copies::{INCOMING_KEPT_AT_TAG, KEPT_AT_TAG};
+    if let Some(kept) = tagged(error, INCOMING_KEPT_AT_TAG).filter(|kept| !kept.is_empty()) {
+        return tr!(copies_merge_incoming_kept(path = kept));
+    }
+    match tagged(error, KEPT_AT_TAG) {
         Some(kept) if !kept.is_empty() => tr!(copies_merge_failed_kept(path = kept)),
         _ => super::folder_refusal(error, now)
             .or_else(|| super::failure_said(error))

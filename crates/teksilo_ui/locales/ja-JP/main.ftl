@@ -4075,6 +4075,12 @@ copies-newer-version-text-gone = { $name } は、このコンピューターの�
 copies-merge-other-newer-version-gone = 何も書き込まれませんでした。{ $name } は、このコンピューターのものより新しいバージョンの Skribisto で書き込まれています。
 copies-merge-mine-changed-gone = 何も統合されませんでした。その間にプロジェクトのファイルが変更されました。
 copies-merge-mine-changed-kept-gone = 何も統合されませんでした。その間にプロジェクトのファイルが変更されました。以前そこにあったファイルは { $path } に保管されています。
+# 統合が何も書き込まず、取り込んだコピーを保管した場合です。そのコピーが
+# 元の場所にもうなかったためで、保管されたものが残っている唯一のものです。
+# { $path }（および { $copy }）は、このコンピューター上でファイルが保管されている場所です。
+copies-merge-incoming-kept = 何も統合されませんでした。プロジェクトのファイルは元のままです。取り込んだコピーは元の場所にはもうありません。{ $path } に保管されています。
+copies-merge-mine-changed-incoming-kept = 何も統合されませんでした。その間にプロジェクトのファイルが変更されました。取り込んだコピーは元の場所にはもうありません。{ $path } に保管されています。
+copies-merge-mine-changed-both-kept = 何も統合されませんでした。その間にプロジェクトのファイルが変更されました。以前そこにあったファイルは { $path } に保管されており、取り込んだコピーは { $copy } に保管されています。
 copies-folder-busy-gone = 何も行われませんでした。プロジェクトのフォルダー { $path } は、別のウィンドウまたはプログラムによって置き換えられている最中でした。
 copies-folder-in-doubt-gone = 何も行われませんでした。以前のプロジェクトフォルダーの置き換えが中断されており、Skribisto には安全に完了させる方法がわかりません。残されたメモは { $path } です。
 copies-folder-cannot-swap-gone = 何も行われませんでした。プロジェクトのフォルダー { $path } は、その場所ではまるごと置き換えられません。

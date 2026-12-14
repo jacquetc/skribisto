@@ -5856,6 +5856,12 @@ copies-newer-version-text-gone = { $name } a fost scris de o versiune de Skribis
 copies-merge-other-newer-version-gone = Nu s-a scris nimic: { $name } a fost scris de o versiune de Skribisto mai nouă decât cea de pe acest calculator.
 copies-merge-mine-changed-gone = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp.
 copies-merge-mine-changed-kept-gone = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp. Fișierul care se afla acolo înainte este păstrat în { $path }.
+# O îmbinare nu a scris nimic și a păstrat copia adusă, pentru că acea
+# copie nu mai era acolo de unde venise: cea păstrată este singura care a rămas.
+# { $path } (și { $copy }) sunt locurile unde sunt păstrate fișierele pe acest calculator.
+copies-merge-incoming-kept = Nu s-a îmbinat nimic, iar fișierul proiectului dvs. este așa cum era. Copia adusă nu mai este unde era; este păstrată la { $path }.
+copies-merge-mine-changed-incoming-kept = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp. Copia adusă nu mai este unde era; este păstrată la { $path }.
+copies-merge-mine-changed-both-kept = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp. Fișierul care se afla acolo înainte este păstrat în { $path }, iar copia adusă este păstrată în { $copy }.
 copies-folder-busy-gone = Nu s-a făcut nimic: dosarul proiectului { $path } era în curs de înlocuire de către altă fereastră sau alt program.
 copies-folder-in-doubt-gone = Nu s-a făcut nimic: o înlocuire anterioară a dosarului proiectului a fost întreruptă, iar Skribisto nu poate ști cum să o termine în siguranță. Nota rămasă este { $path }.
 copies-folder-cannot-swap-gone = Nu s-a făcut nimic: dosarul proiectului { $path } nu poate fi înlocuit în întregime acolo unde se află.

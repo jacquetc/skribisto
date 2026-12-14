@@ -5011,6 +5011,12 @@ copies-newer-version-text-gone = { $name } er skrevet av en nyere versjon av Skr
 copies-merge-other-newer-version-gone = Ingenting ble skrevet: { $name } er skrevet av en nyere versjon av Skribisto enn den på denne datamaskinen.
 copies-merge-mine-changed-gone = Ingenting ble slått sammen: prosjektfilen din ble endret i mellomtiden.
 copies-merge-mine-changed-kept-gone = Ingenting ble slått sammen: prosjektfilen din ble endret i mellomtiden. Filen som lå der før, er tatt vare på i { $path }.
+# En sammenslåing skrev ingenting, og tok vare på kopien som ble hentet inn, fordi den
+# kopien ikke lenger var der den kom fra: den som er tatt vare på, er den eneste som er igjen.
+# { $path } (og { $copy }) er der filer tas vare på på denne datamaskinen.
+copies-merge-incoming-kept = Ingenting ble slått sammen, og prosjektfilen din er som den var. Kopien som ble hentet inn, er ikke lenger der den var; den tas vare på i { $path }.
+copies-merge-mine-changed-incoming-kept = Ingenting ble slått sammen: prosjektfilen din ble endret i mellomtiden. Kopien som ble hentet inn, er ikke lenger der den var; den tas vare på i { $path }.
+copies-merge-mine-changed-both-kept = Ingenting ble slått sammen: prosjektfilen din ble endret i mellomtiden. Filen som lå der før, er tatt vare på i { $path }, og kopien som ble hentet inn, er tatt vare på i { $copy }.
 copies-folder-busy-gone = Ingenting ble gjort: prosjektmappen { $path } holdt på å bli erstattet av et annet vindu eller program.
 copies-folder-in-doubt-gone = Ingenting ble gjort: en tidligere erstatning av prosjektmappen ble avbrutt, og Skribisto kan ikke avgjøre hvordan den skal fullføres trygt. Notatet som ble liggende er { $path }.
 copies-folder-cannot-swap-gone = Ingenting ble gjort: prosjektmappen { $path } kan ikke erstattes i sin helhet der den ligger.

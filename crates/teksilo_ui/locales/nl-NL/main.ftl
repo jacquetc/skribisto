@@ -5000,6 +5000,12 @@ copies-newer-version-text-gone = { $name } is geschreven door een nieuwere versi
 copies-merge-other-newer-version-gone = Er is niets geschreven: { $name } is geschreven door een nieuwere versie van Skribisto dan die op deze computer.
 copies-merge-mine-changed-gone = Er is niets samengevoegd: het bestand van uw project is intussen gewijzigd.
 copies-merge-mine-changed-kept-gone = Er is niets samengevoegd: het bestand van uw project is intussen gewijzigd. Het bestand dat er eerder stond, wordt bewaard in { $path }.
+# Een samenvoeging heeft niets geschreven en heeft de binnengehaalde kopie bewaard, omdat die
+# kopie niet meer stond waar ze vandaan kwam: de bewaarde kopie is de enige die er nog is.
+# { $path } (en { $copy }) zijn waar bestanden op deze computer worden bewaard.
+copies-merge-incoming-kept = Er is niets samengevoegd, en het bestand van uw project is zoals het was. De binnengehaalde kopie staat niet meer waar ze stond; ze wordt bewaard op { $path }.
+copies-merge-mine-changed-incoming-kept = Er is niets samengevoegd: het bestand van uw project is intussen gewijzigd. De binnengehaalde kopie staat niet meer waar ze stond; ze wordt bewaard op { $path }.
+copies-merge-mine-changed-both-kept = Er is niets samengevoegd: het bestand van uw project is intussen gewijzigd. Het bestand dat er eerder stond, wordt bewaard in { $path }, en de binnengehaalde kopie wordt bewaard in { $copy }.
 copies-folder-busy-gone = Er is niets gedaan: de projectmap { $path } werd op dat moment door een ander venster of programma vervangen.
 copies-folder-in-doubt-gone = Er is niets gedaan: een eerdere vervanging van de projectmap is onderbroken en Skribisto weet niet hoe die veilig af te maken. De achtergelaten notitie is { $path }.
 copies-folder-cannot-swap-gone = Er is niets gedaan: de projectmap { $path } kan op deze plek niet in zijn geheel worden vervangen.

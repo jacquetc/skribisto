@@ -4839,6 +4839,12 @@ copies-newer-version-text-gone = { $name } estis skribita de pli nova versio de 
 copies-merge-other-newer-version-gone = Nenio estis skribita: { $name } estis skribita de pli nova versio de Skribisto ol tiu en ĉi tiu komputilo.
 copies-merge-mine-changed-gone = Nenio estis kunfandita: la dosiero de via verko ŝanĝiĝis intertempe.
 copies-merge-mine-changed-kept-gone = Nenio estis kunfandita: la dosiero de via verko ŝanĝiĝis intertempe. La dosiero, kiu estis tie antaŭe, estas konservita en { $path }.
+# Kunfando skribis nenion, kaj konservis la enportitan kopion, ĉar tiu
+# kopio ne plu estis tie, de kie ĝi venis: la konservita estas la sola restanta.
+# { $path } (kaj { $copy }) estas kie dosieroj estas konservataj en ĉi tiu komputilo.
+copies-merge-incoming-kept = Nenio estis kunfandita, kaj la dosiero de via verko estas tia, kia ĝi estis. La enportita kopio ne plu estas kie ĝi estis; ĝi estas konservata ĉe { $path }.
+copies-merge-mine-changed-incoming-kept = Nenio estis kunfandita: la dosiero de via verko ŝanĝiĝis intertempe. La enportita kopio ne plu estas kie ĝi estis; ĝi estas konservata ĉe { $path }.
+copies-merge-mine-changed-both-kept = Nenio estis kunfandita: la dosiero de via verko ŝanĝiĝis intertempe. La dosiero, kiu estis tie antaŭe, estas konservita en { $path }, kaj la enportita kopio estas konservita en { $copy }.
 copies-folder-busy-gone = Nenio estis farita: alia fenestro aŭ programo estis anstataŭiganta la projektan dosierujon { $path }.
 copies-folder-in-doubt-gone = Nenio estis farita: antaŭa anstataŭigo de la projekta dosierujo estis interrompita, kaj Skribisto ne povas scii, kiel sekure fini ĝin. La lasita noto estas { $path }.
 copies-folder-cannot-swap-gone = Nenio estis farita: la projekta dosierujo { $path } ne povas esti anstataŭigita tuta tie, kie ĝi estas.

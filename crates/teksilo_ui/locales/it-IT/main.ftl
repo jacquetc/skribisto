@@ -4951,6 +4951,12 @@ copies-newer-version-text-gone = { $name } è stato scritto da una versione di S
 copies-merge-other-newer-version-gone = Non è stato scritto nulla: { $name } è stato scritto da una versione di Skribisto più recente di quella di questo computer.
 copies-merge-mine-changed-gone = Non è stato unito nulla: il file del tuo progetto è cambiato nel frattempo.
 copies-merge-mine-changed-kept-gone = Non è stato unito nulla: il file del tuo progetto è cambiato nel frattempo. Il file che c’era prima è conservato in { $path }.
+# Un’unione non ha scritto nulla, e ha conservato la copia portata perché quella
+# copia non era più nel posto da cui veniva: quella conservata è l’unica rimasta.
+# { $path } (e { $copy }) sono i posti in cui i file sono conservati su questo computer.
+copies-merge-incoming-kept = Non è stato unito nulla, e il file del tuo progetto è com’era. La copia portata non è più dov'era; è conservata in { $path }.
+copies-merge-mine-changed-incoming-kept = Non è stato unito nulla: il file del tuo progetto è cambiato nel frattempo. La copia portata non è più dov'era; è conservata in { $path }.
+copies-merge-mine-changed-both-kept = Non è stato unito nulla: il file del tuo progetto è cambiato nel frattempo. Il file che c’era prima è conservato in { $path }, e la copia portata è conservata in { $copy }.
 copies-folder-busy-gone = Non è stato fatto nulla: la cartella del progetto { $path } era in corso di sostituzione da parte di un’altra finestra o di un altro programma.
 copies-folder-in-doubt-gone = Non è stato fatto nulla: una sostituzione precedente della cartella del progetto è stata interrotta e Skribisto non può sapere come completarla in sicurezza. La nota lasciata è { $path }.
 copies-folder-cannot-swap-gone = Non è stato fatto nulla: la cartella del progetto { $path } non può essere sostituita per intero dove si trova.

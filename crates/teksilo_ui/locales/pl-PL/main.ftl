@@ -5859,6 +5859,12 @@ copies-newer-version-text-gone = { $name } zapisano w nowszej wersji Skribisto n
 copies-merge-other-newer-version-gone = Nic nie zostało zapisane: { $name } zapisano w nowszej wersji Skribisto niż ta na tym komputerze.
 copies-merge-mine-changed-gone = Niczego nie połączono: plik Twojego projektu w międzyczasie się zmienił.
 copies-merge-mine-changed-kept-gone = Niczego nie połączono: plik Twojego projektu w międzyczasie się zmienił. Plik, który był tam wcześniej, jest przechowywany w { $path }.
+# Łączenie niczego nie zapisało i zachowało wprowadzoną kopię, ponieważ tej
+# kopii nie było już tam, skąd pochodziła: zachowana kopia jest jedyną, jaka pozostała.
+# { $path } (i { $copy }) to miejsca, w których pliki są przechowywane na tym komputerze.
+copies-merge-incoming-kept = Niczego nie połączono, a plik Twojego projektu jest taki, jaki był. Wprowadzonej kopii nie ma już tam, gdzie była; jest przechowywana w { $path }.
+copies-merge-mine-changed-incoming-kept = Niczego nie połączono: plik Twojego projektu w międzyczasie się zmienił. Wprowadzonej kopii nie ma już tam, gdzie była; jest przechowywana w { $path }.
+copies-merge-mine-changed-both-kept = Niczego nie połączono: plik Twojego projektu w międzyczasie się zmienił. Plik, który był tam wcześniej, jest przechowywany w { $path }, a wprowadzona kopia jest przechowywana w { $copy }.
 copies-folder-busy-gone = Nic nie zostało zrobione: folder projektu { $path } był zastępowany przez inne okno lub inny program.
 copies-folder-in-doubt-gone = Nic nie zostało zrobione: wcześniejsze zastępowanie folderu projektu zostało przerwane i Skribisto nie wie, jak bezpiecznie je dokończyć. Pozostawiona notatka to { $path }.
 copies-folder-cannot-swap-gone = Nic nie zostało zrobione: folderu projektu { $path } nie można zastąpić w całości w miejscu, w którym się znajduje.

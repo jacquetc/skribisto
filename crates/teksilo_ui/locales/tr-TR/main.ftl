@@ -4954,6 +4954,12 @@ copies-newer-version-text-gone = { $name } Skribisto'nun bu bilgisayardakinden d
 copies-merge-other-newer-version-gone = Hiçbir şey yazılmadı: { $name } Skribisto'nun bu bilgisayardakinden daha yeni bir sürümüyle yazılmış.
 copies-merge-mine-changed-gone = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti.
 copies-merge-mine-changed-kept-gone = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti. Daha önce orada olan dosya { $path } konumunda saklanıyor.
+# Bir birleştirme hiçbir şey yazmadığında ve getirilen kopyayı sakladığında söylenir; çünkü o
+# kopya artık geldiği yerde değildi: saklanan kopya geriye kalan tek kopyadır.
+# { $path } (ve { $copy }) dosyaların bu bilgisayarda saklandığı yerlerdir.
+copies-merge-incoming-kept = Hiçbir şey birleştirilmedi ve projenizin dosyası olduğu gibi duruyor. Getirilen kopya artık olduğu yerde değil; { $path } konumunda saklanıyor.
+copies-merge-mine-changed-incoming-kept = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti. Getirilen kopya artık olduğu yerde değil; { $path } konumunda saklanıyor.
+copies-merge-mine-changed-both-kept = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti. Daha önce orada olan dosya { $path } konumunda saklanıyor, getirilen kopya da { $copy } konumunda saklanıyor.
 copies-folder-busy-gone = Hiçbir şey yapılmadı: { $path } proje klasörü başka bir pencere ya da program tarafından değiştiriliyordu.
 copies-folder-in-doubt-gone = Hiçbir şey yapılmadı: proje klasörünün önceki bir değiştirilmesi yarıda kaldı ve Skribisto bunu güvenle nasıl tamamlayacağını bilemiyor. Geride kalan not: { $path }.
 copies-folder-cannot-swap-gone = Hiçbir şey yapılmadı: { $path } proje klasörü bulunduğu yerde bütünüyle değiştirilemez.

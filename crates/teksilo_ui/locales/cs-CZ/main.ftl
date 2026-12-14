@@ -5446,6 +5446,12 @@ copies-newer-version-text-gone = { $name } zapsala novější verze Skribisto, n
 copies-merge-other-newer-version-gone = Nic se nezapsalo: { $name } zapsala novější verze Skribisto, než je ta na tomto počítači.
 copies-merge-mine-changed-gone = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil.
 copies-merge-mine-changed-kept-gone = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil. Soubor, který tam byl předtím, je uchován v { $path }.
+# Sloučení nic nezapsalo a uchovalo přinesenou kopii, protože ta
+# už nebyla tam, odkud přišla: uchovaná kopie je jediná, která zbývá.
+# { $path } (a { $copy }) jsou místa, kde se soubory uchovávají na tomto počítači.
+copies-merge-incoming-kept = Nic se nesloučilo a soubor vašeho projektu je takový, jaký byl. Přinesená kopie už není tam, kde byla; je uschována v { $path }.
+copies-merge-mine-changed-incoming-kept = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil. Přinesená kopie už není tam, kde byla; je uschována v { $path }.
+copies-merge-mine-changed-both-kept = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil. Soubor, který tam byl předtím, je uchován v { $path } a přinesená kopie je uchována v { $copy }.
 copies-folder-busy-gone = Nic se nestalo: složku projektu { $path } nahrazovalo jiné okno nebo program.
 copies-folder-in-doubt-gone = Nic se nestalo: dřívější nahrazení složky projektu bylo přerušeno a Skribisto neumí bezpečně určit, jak je dokončit. Zanechaná poznámka je { $path }.
 copies-folder-cannot-swap-gone = Nic se nestalo: složku projektu { $path } nelze na jejím místě nahradit celou.

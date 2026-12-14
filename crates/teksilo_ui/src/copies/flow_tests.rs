@@ -1905,17 +1905,21 @@ fn a_copy_kept_on_this_computer_is_never_said_to_be_gone_from_it() {
     use frontend::common::refusal_tags::with_path;
     use frontend::copy_management::copies::{
         BUSY_TAG, CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, CANCELLED_AFTER_RECOVERY_TAG,
-        CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG, KEPT_AT_TAG, NO_PLACE_TAG,
-        NOT_AN_ANSWER_TAG, NOT_ON_THIS_COMPUTER_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG,
-        SCRATCH_FAILED_TAG, SET_ASIDE_FAILED_TAG, UNPAIRED_ANSWERS_TAG,
+        CANNOT_SWAP_TAG, IN_DOUBT_TAG, INCOMING_KEPT_AT_TAG, INSIDE_TAG, KEEP_FAILED_TAG,
+        KEPT_AT_TAG, NO_PLACE_TAG, NOT_AN_ANSWER_TAG, NOT_ON_THIS_COMPUTER_TAG, NOT_WRITTEN_TAG,
+        PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG, SET_ASIDE_FAILED_TAG, UNPAIRED_ANSWERS_TAG,
     };
     with_real_messages(|| {
         let kept = "/home/tav/backups/set-aside/Novel (Laptop) (set aside).skrib";
         let cancelled = format!(
             "Cancelled. Before it stopped, an earlier replacement of this project that had been interrupted was finished or undone, and stays so. The copy that was brought in is no longer where it was; it is kept at {kept}."
         );
+        let not_merged = format!(
+            "Nothing was brought together, and your project's file is as it was. The copy that was brought in is no longer where it was; it is kept at {kept}."
+        );
         let tags = [
             CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+            INCOMING_KEPT_AT_TAG,
             CANCELLED_AFTER_RECOVERY_TAG,
             KEPT_AT_TAG,
             PROJECT_UNREADABLE_TAG,
@@ -1952,6 +1956,7 @@ fn a_copy_kept_on_this_computer_is_never_said_to_be_gone_from_it() {
                 // Where the copy that was brought in is, by what the backend
                 // says of each tag (`copy_management::copies`, `merging`).
                 let on_this_computer = tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG
+                    || tag == INCOMING_KEPT_AT_TAG
                     || (tag == KEPT_AT_TAG && reads == Reads::Merge);
                 assert_eq!(
                     recorded[0].contains(LEFT_LINE),
@@ -1961,6 +1966,18 @@ fn a_copy_kept_on_this_computer_is_never_said_to_be_gone_from_it() {
                 if tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG {
                     assert!(
                         recorded[0].contains(&title(&cancelled)),
+                        "{case}: {recorded:?}"
+                    );
+                }
+                // A merge that replaced nothing says the project is as it was,
+                // never that its file is no longer the one it was.
+                if tag == INCOMING_KEPT_AT_TAG && reads == Reads::Merge {
+                    assert!(
+                        recorded[0].contains(&title(&not_merged)),
+                        "{case}: {recorded:?}"
+                    );
+                    assert!(
+                        !recorded[0].contains("no longer the one it was"),
                         "{case}: {recorded:?}"
                     );
                 }
@@ -1977,34 +1994,81 @@ fn a_copy_kept_on_this_computer_is_never_said_to_be_gone_from_it() {
                 }
             }
         }
-        assert_eq!(kept_here, 4, "said by each of the four operations");
+        // The cancel, by each of the four operations, and the merge that
+        // replaced nothing.
+        assert_eq!(kept_here, 5, "{kept_here}");
     });
 }
 
 /// A merge that ends with nothing brought together because the project's file
-/// changed meanwhile says, in its result, where the copy that was brought in
-/// is kept when it kept it: the notice then does not say the copy is no longer
-/// on this computer, and it does when the result names no such place. The
-/// ending is given to the handler of a merge that wrote nothing, with what the
-/// merge held of the copy's folder.
+/// changed meanwhile says, in its result, where it kept the copy that was
+/// brought in, when it kept it. The notice then names that place, and never
+/// says the copy is no longer on this computer. With nothing kept of the
+/// project's file, the copy was kept because it was no longer where it came
+/// from, and that is said. With both kept, the copy is brought in again while
+/// it is still where it came from, and both places are named once it is not.
+/// With nothing kept, a copy left in the exchange is gone, and that is said.
+/// The ending is given to the handler of a merge that wrote nothing, with
+/// what the merge held of the copy's folder.
 #[test]
-fn a_merge_that_kept_the_copy_aside_does_not_say_it_is_gone() {
+fn a_merge_that_kept_the_copy_aside_says_where_and_does_not_say_it_is_gone() {
     use frontend::copy_management::CopyMergeResultDto;
     with_real_messages(|| {
-        let said = "Nothing was brought together: your project's file changed meanwhile.";
-        for kept_other in ["/home/tav/backups/set-aside/Novel (Laptop).skrib", ""] {
-            let case = format!("kept at {kept_other:?}");
+        let mine_kept = "/home/tav/backups/set-aside/Novel (set aside).skrib";
+        let copy_kept = "/home/tav/backups/set-aside/Novel (Laptop) (set aside).skrib";
+        let changed = "Nothing was brought together: your project's file changed meanwhile.";
+        let only_the_copy = format!(
+            "{changed} The copy that was brought in is no longer where it was; it is kept at {copy_kept}."
+        );
+        // What the merge kept of the project's file and of the copy, whether
+        // the writer left the copy, what is said, and whether "it is no longer
+        // on this computer" stands under it.
+        let cases = [
+            ("", copy_kept, true, only_the_copy.clone(), false),
+            ("", copy_kept, false, only_the_copy, false),
+            (
+                mine_kept,
+                copy_kept,
+                true,
+                format!(
+                    "{changed} The file that was there before is kept at {mine_kept}, and the copy that was brought in is kept at {copy_kept}."
+                ),
+                false,
+            ),
+            (
+                mine_kept,
+                copy_kept,
+                false,
+                format!(
+                    "{changed} The file that was there before is kept at {mine_kept}. Bring the copy in again."
+                ),
+                false,
+            ),
+            ("", "", true, changed.to_string(), true),
+            (
+                "",
+                "",
+                false,
+                format!("{changed} Bring the copy in again."),
+                false,
+            ),
+        ];
+        for (kept_mine, kept_other, leave, said, left_line) in cases {
+            let case = format!("kept {kept_mine:?} and {kept_other:?}, left: {leave}");
             let mut desk = Desk::each_added_a_scene();
             let mut came = Came::handed_over(&mut desk);
             let answer = desk.answer_box();
             // What the merge holds of the folder, and nothing else: the answer
-            // goes, and the writer leaves the copy.
+            // goes.
             let held: Guard = came.exchange.clone().unwrap();
             desk.tree.destroy_subtree_for_testing(answer);
-            came.left(&desk);
+            if leave {
+                came.left(&desk);
+            }
             assert!(came.is_there(), "{case}: the merge still holds it");
             let done = CopyMergeResultDto {
                 outcome: CopyMergeOutcome::MineChanged,
+                mine_aside_path: kept_mine.to_string(),
                 other_aside_path: kept_other.to_string(),
                 ..Default::default()
             };
@@ -2019,12 +2083,12 @@ fn a_merge_that_kept_the_copy_aside_does_not_say_it_is_gone() {
             });
             let recorded = REFUSALS.with(|r| r.borrow().clone());
             assert_eq!(recorded.len(), 1, "{case}: {recorded:?}");
-            assert!(!came.is_there(), "{case}: its file went with the merge");
+            assert_eq!(came.is_there(), !leave, "{case}");
             let title = format!("title: LocalizedString {{ resolved: {said:?} }}");
             assert!(recorded[0].contains(&title), "{case}: {recorded:?}");
             assert_eq!(
                 recorded[0].contains(LEFT_LINE),
-                kept_other.is_empty(),
+                left_line,
                 "{case}: {recorded:?}"
             );
         }
@@ -2204,8 +2268,9 @@ fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
     use frontend::common::refusal_tags::with_path;
     use frontend::copy_management::copies::{
         BUSY_TAG, CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, CANCELLED_AFTER_RECOVERY_TAG,
-        CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG, KEPT_AT_TAG, NO_PLACE_TAG,
-        NOT_ON_THIS_COMPUTER_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG,
+        CANNOT_SWAP_TAG, IN_DOUBT_TAG, INCOMING_KEPT_AT_TAG, INSIDE_TAG, KEEP_FAILED_TAG,
+        KEPT_AT_TAG, NO_PLACE_TAG, NOT_ON_THIS_COMPUTER_TAG, NOT_WRITTEN_TAG,
+        PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG,
     };
     use frontend::copy_management::{CopyMergeAnalysis, CopyMergeResultDto};
     with_real_messages(|| {
@@ -2261,6 +2326,7 @@ fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
             CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
             CANCELLED_AFTER_RECOVERY_TAG,
             KEPT_AT_TAG,
+            INCOMING_KEPT_AT_TAG,
             PROJECT_UNREADABLE_TAG,
             NOT_WRITTEN_TAG,
             SCRATCH_FAILED_TAG,
@@ -2292,6 +2358,8 @@ fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
         }
         // A plan that changed keeps the copy with its offer to look again: it is
         // never said over a copy that is gone, and is not listed here.
+        // (A merge that also kept the copy brought in has sentences of its own,
+        // read in `a_merge_that_kept_the_copy_aside_says_where_and_does_not_say_it_is_gone`.)
         for (outcome, kept) in [
             (CopyMergeOutcome::Unanswered, ""),
             (CopyMergeOutcome::MineChanged, ""),

@@ -786,6 +786,30 @@ pub(crate) fn not_merged(
         // The project's file was replaced by somebody else meanwhile. When a
         // copy of the file that was read is kept, it is the only one left of
         // it: the writer has to be told where it is.
+        //
+        // So has the copy that was brought in, when the merge kept it. With
+        // nothing kept of the project's file, the merge kept that copy only
+        // because it was no longer where it came from: the kept one is the
+        // only one left, wherever the copy stands for the exchange.
+        CopyMergeOutcome::MineChanged
+            if done.mine_aside_path.is_empty() && !done.other_aside_path.is_empty() =>
+        {
+            tr!(copies_merge_mine_changed_incoming_kept(
+                path = done.other_aside_path.clone()
+            ))
+        }
+        // With both kept, the copy that was brought in may still be where it
+        // came from (the merge lets go of nothing once the project's file was
+        // touched): then it is brought in again. Gone from there, the kept one
+        // is what is left of it, and is named too.
+        CopyMergeOutcome::MineChanged
+            if gone && !done.mine_aside_path.is_empty() && !done.other_aside_path.is_empty() =>
+        {
+            tr!(copies_merge_mine_changed_both_kept(
+                path = done.mine_aside_path.clone(),
+                copy = done.other_aside_path.clone()
+            ))
+        }
         CopyMergeOutcome::MineChanged if done.mine_aside_path.is_empty() => {
             if gone {
                 tr!(copies_merge_mine_changed_gone())

@@ -5066,6 +5066,12 @@ copies-newer-version-text-gone = { $name } on kirjoitettu Skribiston versiolla, 
 copies-merge-other-newer-version-gone = Mitään ei kirjoitettu: { $name } on kirjoitettu Skribiston versiolla, joka on uudempi kuin tällä tietokoneella oleva.
 copies-merge-mine-changed-gone = Mitään ei yhdistetty: projektisi tiedosto muuttui välillä.
 copies-merge-mine-changed-kept-gone = Mitään ei yhdistetty: projektisi tiedosto muuttui välillä. Aiemmin paikalla ollut tiedosto on tallessa kohteessa { $path }.
+# Yhdistäminen ei kirjoittanut mitään ja piti tuodun kopion tallessa, koska se
+# kopio ei ollut enää siellä, mistä se tuli: tallessa oleva on ainoa jäljellä oleva.
+# { $path } (ja { $copy }) ovat paikat, joissa tiedostot ovat tallessa tällä tietokoneella.
+copies-merge-incoming-kept = Mitään ei yhdistetty, ja projektisi tiedosto on ennallaan. Tuotu kopio ei ole enää siellä, missä se oli; se säilytetään kohteessa { $path }.
+copies-merge-mine-changed-incoming-kept = Mitään ei yhdistetty: projektisi tiedosto muuttui välillä. Tuotu kopio ei ole enää siellä, missä se oli; se säilytetään kohteessa { $path }.
+copies-merge-mine-changed-both-kept = Mitään ei yhdistetty: projektisi tiedosto muuttui välillä. Aiemmin paikalla ollut tiedosto on tallessa kohteessa { $path }, ja tuotu kopio on tallessa kohteessa { $copy }.
 copies-folder-busy-gone = Mitään ei tehty: toinen ikkuna tai ohjelma oli korvaamassa projektikansiota { $path }.
 copies-folder-in-doubt-gone = Mitään ei tehty: projektikansion aiempi korvaaminen keskeytyi, eikä Skribisto voi tietää, miten se viedään turvallisesti loppuun. Jäljelle jäänyt muistiinpano on { $path }.
 copies-folder-cannot-swap-gone = Mitään ei tehty: projektikansiota { $path } ei voi korvata kokonaisena siinä paikassa.
