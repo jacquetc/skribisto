@@ -23,6 +23,25 @@ pub fn write_zip(
     bundle: &WorkBundle,
     before_replace: &mut dyn FnMut() -> Result<()>,
 ) -> Result<String> {
+    write_zip_in(target, bundle, before_replace, true)
+}
+
+/// [`write_zip`] into the folder `target` names, which must be there: it is never
+/// made, and a folder that is gone is an error.
+pub fn write_zip_in_existing_folder(
+    target: &Path,
+    bundle: &WorkBundle,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+) -> Result<String> {
+    write_zip_in(target, bundle, before_replace, false)
+}
+
+fn write_zip_in(
+    target: &Path,
+    bundle: &WorkBundle,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+    make_folder: bool,
+) -> Result<String> {
     // Under the scratch root, which the app keeps on the same disk as the media
     // directory: the pictures and files are hard-linked into the staging rather
     // than copied, and none of them lands in a RAM-backed temporary folder.
@@ -34,7 +53,7 @@ pub fn write_zip(
     check_fits(staging.path(), MAX_TOTAL_BYTES)?;
 
     let parent = target.parent().filter(|p| !p.as_os_str().is_empty());
-    if let Some(p) = parent {
+    if let Some(p) = parent.filter(|_| make_folder) {
         std::fs::create_dir_all(p).with_context(|| format!("creating {}", p.display()))?;
     }
     // Beside the target, also for a bare file name: the rename cannot cross a file

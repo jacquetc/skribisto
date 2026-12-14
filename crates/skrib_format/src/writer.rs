@@ -83,6 +83,20 @@ pub fn write_bundle_guarded(
     }
 }
 
+/// A project kept as one file written at `path`, into a folder that is there: the
+/// folder is never made, and one that is gone is an error ([`write_bundle_checked`]
+/// makes it). For a copy written where a writer chose.
+pub fn write_zip_in_existing_folder(
+    path: &str,
+    bundle: &WorkBundle,
+    before_replace: &mut dyn FnMut() -> Result<()>,
+) -> Result<Written> {
+    let digest = zip_io::write_zip_in_existing_folder(Path::new(path), bundle, before_replace)?;
+    Ok(Written {
+        digest: Some(digest),
+    })
+}
+
 /// How every temporary file this crate writes beside its target is named:
 /// `.~skrib-XXXXXX.tmp`.
 ///

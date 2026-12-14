@@ -2320,3 +2320,95 @@ fn a_waiting_mark_is_not_lost_by_closing_a_clean_project() {
         }
     }
 }
+
+/// The folder is there when the copy is asked for, and gone after the project was
+/// saved for it: the copy is not written ([`COPY_NOT_WRITTEN_TAG`], which says
+/// nothing was written at its place), the project's file was saved, as any copy saves
+/// it first, and holds no mark of a copy. `[shared-copy-no-folder]`, which says the
+/// project's file was not written either, is only answered before that save.
+#[test]
+fn a_folder_gone_after_the_save_is_a_copy_not_written_of_a_saved_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+    here.write_scene(0, "Typed and not saved.");
+    let folder = dir.path().join("for the laptop");
+    std::fs::create_dir(&folder).unwrap();
+    let target = folder.join("Novel copy.skrib");
+    let gone = folder.clone();
+    let failed = copy_management::write_shared_copy_through(
+        &here.db,
+        &here.hub,
+        &WriteSharedCopyDto {
+            work_id: here.work_id(),
+            file_name: s(&target),
+            replace: String::new(),
+            media_root: String::new(),
+            label: "the laptop".into(),
+        },
+        Box::new(move || std::fs::remove_dir(&gone).unwrap()),
+    )
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&failed, copy_management::COPY_NOT_WRITTEN_TAG),
+        Some(s(&target)),
+        "{failed}"
+    );
+    assert!(!folder.exists(), "no folder made");
+    let saved = Desk::open(&here.path);
+    let store = saved.db.get_store();
+    assert!(
+        store
+            .contents
+            .read()
+            .unwrap()
+            .values()
+            .any(|c| c.data.contains("Typed and not saved.")),
+        "the project was saved"
+    );
+    let state = state_at(&here.path);
+    assert!(
+        record_at(&here.path).shared_mark(&state).is_none(),
+        "no mark"
+    );
+}
+
+/// What the folder of the place is, read through links: a link to a folder is that
+/// folder, and the copy is written in it; a link to nothing, or to a file, is no folder,
+/// refused before the project is saved.
+#[cfg(unix)]
+#[test]
+fn the_folder_of_a_copy_is_read_through_links() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+    let real = dir.path().join("real folder");
+    std::fs::create_dir(&real).unwrap();
+    let to_folder = dir.path().join("link to a folder");
+    std::os::unix::fs::symlink(&real, &to_folder).unwrap();
+    let written = here.share(&to_folder.join("copy.skrib"));
+    assert!(real.join("copy.skrib").is_file(), "{written:?}");
+
+    let file = dir.path().join("a file");
+    std::fs::write(&file, b"x").unwrap();
+    for (name, points_at) in [
+        ("link to nothing", dir.path().join("nothing here")),
+        ("link to a file", file.clone()),
+    ] {
+        let link = dir.path().join(name);
+        std::os::unix::fs::symlink(&points_at, &link).unwrap();
+        let before = std::fs::read(&here.path).unwrap();
+        let failed = here
+            .try_share(&link.join("copy.skrib"), "the laptop", "")
+            .unwrap_err();
+        assert_eq!(
+            common::refusal_tags::path_after(&failed, copy_management::COPY_NO_FOLDER_TAG),
+            Some(s(&link)),
+            "{name}: {failed}"
+        );
+        assert_eq!(
+            std::fs::read(&here.path).unwrap(),
+            before,
+            "{name}: not saved"
+        );
+    }
+}

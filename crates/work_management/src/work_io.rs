@@ -1419,17 +1419,24 @@ fn write_project(
         bundle.lineage.record.as_ref(),
         records.then_some(stamped_at.as_str()),
     );
-    let written = skrib::write_bundle_guarded(&target, shape, &bundle, before_replace, folder)
-        .map_err(|e| {
-            // Neither is a failure to word: the caller turns it into an outcome.
-            if let Some(refused) = e.downcast_ref::<crate::disk_baseline::Refused>() {
-                return anyhow::Error::new(refused.clone());
-            }
-            if let Some(changed) = e.downcast_ref::<skrib::FolderChanged>() {
-                return anyhow::Error::new(crate::disk_baseline::Refused::from_changed(changed));
-            }
-            anyhow!("writing '{target}': {e:#}")
-        })?;
+    // A copy goes into the folder the writer chose, or nowhere: its folder is never
+    // made, even one removed since it was looked at (`write_shared_copy`).
+    let write = match (&mark, shape) {
+        (Mark::Copy(_), SkribShape::ZipFile) => {
+            skrib::write_zip_in_existing_folder(&target, &bundle, before_replace)
+        }
+        _ => skrib::write_bundle_guarded(&target, shape, &bundle, before_replace, folder),
+    };
+    let written = write.map_err(|e| {
+        // Neither is a failure to word: the caller turns it into an outcome.
+        if let Some(refused) = e.downcast_ref::<crate::disk_baseline::Refused>() {
+            return anyhow::Error::new(refused.clone());
+        }
+        if let Some(changed) = e.downcast_ref::<skrib::FolderChanged>() {
+            return anyhow::Error::new(crate::disk_baseline::Refused::from_changed(changed));
+        }
+        anyhow!("writing '{target}': {e:#}")
+    })?;
     wrote_lineage(work, &g.work.unique_id, &bundle.lineage);
     // The file the project now lives in names the state the session was opened
     // on. A save says so itself (`save_in_place`), once it knows it wrote the

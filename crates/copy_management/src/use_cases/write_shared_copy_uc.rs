@@ -191,6 +191,9 @@ impl<'a> TreeReader for dyn WriteSharedCopyUnitOfWorkTrait + 'a {
 pub struct WriteSharedCopyUseCase {
     uow_factory: Box<dyn WriteSharedCopyUnitOfWorkFactoryTrait>,
     dto: WriteSharedCopyDto,
+    /// Run after the project is saved and before the copy is written. Nothing, but
+    /// for tests ([`write_shared_copy_through`]).
+    between: Box<dyn Fn() + Send + Sync>,
 }
 
 impl WriteSharedCopyUseCase {
@@ -201,6 +204,7 @@ impl WriteSharedCopyUseCase {
         WriteSharedCopyUseCase {
             uow_factory,
             dto: dto.clone(),
+            between: Box::new(|| {}),
         }
     }
 }
@@ -218,7 +222,14 @@ impl LongOperation for WriteSharedCopyUseCase {
         let uow = self.uow_factory.create();
         uow.begin_transaction()?;
         let reach = crate::copies::NoReturn::default();
-        let outcome = run(&*uow, &self.dto, &progress_callback, &cancel_flag, &reach);
+        let outcome = run(
+            &*uow,
+            &self.dto,
+            &progress_callback,
+            &cancel_flag,
+            &reach,
+            &*self.between,
+        );
         uow.end_transaction()?;
 
         let (work_id, result) = reach.ended(outcome, &cancel_flag)?;
@@ -252,6 +263,24 @@ pub const COPY_NOT_SAVED_TAG: &str = "[shared-copy-not-saved]";
 /// string.
 pub const COPY_OF_BACKUP_TAG: &str = "[shared-copy-of-backup]";
 
+/// [`WriteSharedCopyUseCase`] run at once on this thread, `between` run after the
+/// project is saved and before the copy is written. For tests, which cannot
+/// otherwise change the place between the two.
+#[doc(hidden)]
+pub fn write_shared_copy_through(
+    db_context: &common::database::db_context::DbContext,
+    event_hub: &Arc<common::event::EventHub>,
+    dto: &WriteSharedCopyDto,
+    between: Box<dyn Fn() + Send + Sync>,
+) -> Result<SharedCopyDto> {
+    let uow = crate::units_of_work::write_shared_copy_uow::WriteSharedCopyUnitOfWorkFactory::new(
+        db_context, event_hub,
+    );
+    let mut uc = WriteSharedCopyUseCase::new(Box::new(uow), dto);
+    uc.between = between;
+    uc.execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+}
+
 /// What the text of the error starts with when the project could not be saved into its own file
 /// first, so no copy was written. The project's path follows as a
 /// JSON string.
@@ -283,6 +312,7 @@ fn run(
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
     reach: &crate::copies::NoReturn,
+    between: &dyn Fn(),
 ) -> Result<(EntityId, SharedCopyDto)> {
     if dto.file_name.is_empty() {
         return Err(crate::copies::refused_alone(
@@ -411,6 +441,7 @@ fn run(
     }
     // Where the save put the project: its own path, as the save resolved it.
     let own = saved.output_path;
+    between();
 
     // The project's pictures and stored files are where the project is, not where
     // the copy goes (see `save_as_uc`).
