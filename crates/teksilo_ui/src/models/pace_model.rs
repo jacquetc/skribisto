@@ -135,10 +135,11 @@ mod imp {
     use frontend::AppContext;
     use frontend::commands::{
         binder_item_commands, holiday_commands, milestone_commands, pace_commands,
-        progress_snapshot_commands, work_commands,
+        progress_snapshot_commands, work_commands, work_info_commands,
     };
     use frontend::common::direct_access::pace::PaceRelationshipField;
     use frontend::common::direct_access::work::WorkRelationshipField;
+    use frontend::common::direct_access::work_info::WorkInfoRelationshipField;
     use frontend::common::types::EntityId;
     use frontend::direct_access::{
         CreateHolidayDto, CreateMilestoneDto, CreatePaceDto, PaceDto, PaceRelationshipDto,
@@ -181,10 +182,11 @@ mod imp {
                 .map(|it| it.word_count_goal)
                 .unwrap_or(0);
 
-            // The recorded history is every ProgressSnapshot in the store (one
-            // Work per process → all belong to this Work's WorkInfo).
-            let rows =
-                progress_snapshot_commands::get_all_progress_snapshot(ctx).unwrap_or_default();
+            // The recorded history is this project's: the rows of its own WorkInfo.
+            // The store can hold several projects, and a history's horizon is
+            // anchored on its own days only, as every record and
+            // `get_progress_history` anchor it.
+            let rows = self.history_rows();
             let (history, last) = super::book_history(&rows, self.book_item_id, Utc::now());
 
             let Some(pace) = self.find_pace() else {
@@ -401,6 +403,33 @@ mod imp {
 
         /// The one Pace whose `book_item` is this Book, or `None`. The backend
         /// does not enforce uniqueness, so pick the first defensively.
+        /// The progress rows of this window's project: those of the WorkInfo of its
+        /// Work. None when no project is open.
+        fn history_rows(&self) -> Vec<frontend::direct_access::ProgressSnapshotDto> {
+            let ctx = &self.app_ctx;
+            let Some(work_id) = self.ids.work_id.get() else {
+                return Vec::new();
+            };
+            let Some(info) = work_info_commands::get_all_work_info(ctx)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|wi| wi.work == Some(work_id))
+            else {
+                return Vec::new();
+            };
+            let ids = work_info_commands::get_work_info_relationship(
+                ctx,
+                &info.id,
+                &WorkInfoRelationshipField::ProgressSnapshots,
+            )
+            .unwrap_or_default();
+            progress_snapshot_commands::get_progress_snapshot_multi(ctx, &ids)
+                .unwrap_or_default()
+                .into_iter()
+                .flatten()
+                .collect()
+        }
+
         fn find_pace(&self) -> Option<PaceDto> {
             let ctx = &self.app_ctx;
             let work_id = self.ids.work_id.get()?;
@@ -749,5 +778,116 @@ mod tests {
         let (history, last) = book_history(&ordinary, BOOK, now);
         assert_eq!(history.len(), 2);
         assert_eq!(last.map(|d| d.words), Some(90));
+    }
+
+    /// Two projects open in one store: the window reads the history of its own
+    /// project only, as `get_progress_history` does. The other project's row filed
+    /// thirty days ahead does not move this one's horizon: this project's Book row,
+    /// stamped past a century from its own days, is no count taken last here, as it
+    /// is none for the backend. Read from every row of the store, the window took it.
+    #[test]
+    fn the_window_reads_the_history_of_its_own_project_only() {
+        use frontend::commands::{
+            progress_management_commands, progress_snapshot_commands, work_info_commands,
+        };
+        use frontend::direct_access::CreateProgressSnapshotDto;
+        use frontend::progress_management::{GetProgressHistoryDto, ProgressSeries};
+        use std::rc::Rc;
+
+        let here = crate::test_support::RealProject::empty_novel();
+        // A second project in the same store, as a second window opens one.
+        let dir = tempfile::tempdir().unwrap();
+        frontend::commands::work_management_commands::new_work(
+            &here.app_ctx,
+            &frontend::work_management::NewWorkDto {
+                goal_unit: Default::default(),
+                file_name: dir
+                    .path()
+                    .join("Other.skrib")
+                    .to_string_lossy()
+                    .into_owned(),
+                title: String::new(),
+                is_folder: false,
+                template_kind: frontend::work_management::NewWorkTemplate::EmptyNovel,
+                labels: vec![],
+                language: vec!["en-US".to_string()],
+                author_name: String::new(),
+                chapter_scene_mode: false,
+                paratext_front: Vec::new(),
+                paratext_back: Vec::new(),
+                status_names: Vec::new(),
+                status_ladder: Default::default(),
+            },
+        )
+        .expect("a second project");
+        let other = frontend::commands::work_commands::get_all_work(&here.app_ctx)
+            .unwrap()
+            .into_iter()
+            .map(|w| w.id)
+            .find(|id| *id != here.work_id)
+            .expect("two projects in the store");
+        let today = Utc::now()
+            .date_naive()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+            .and_utc();
+        let info_of = |work: u64| {
+            work_info_commands::get_all_work_info(&here.app_ctx)
+                .unwrap()
+                .into_iter()
+                .find(|wi| wi.work == Some(work))
+                .unwrap()
+                .id
+        };
+        let plant = |work: u64, day: DateTime<Utc>, at: DateTime<Utc>, book: bool| {
+            progress_snapshot_commands::create_progress_snapshot(
+                &here.app_ctx,
+                &CreateProgressSnapshotDto {
+                    created_at: at,
+                    updated_at: at,
+                    day,
+                    total_word_count: 100,
+                    total_char_count: Some(0),
+                    book_item_ids: if book { vec![BOOK] } else { vec![] },
+                    book_word_counts: if book { vec![100] } else { vec![] },
+                    counting_rule: 1,
+                    baseline_word_count: Some(100),
+                    baseline_book_word_counts: if book { vec![100] } else { vec![] },
+                },
+                info_of(work),
+                -1,
+            )
+            .unwrap();
+        };
+        let now = Utc::now();
+        plant(
+            here.work_id,
+            today - TimeDelta::days(1),
+            now + frontend::progress_management::figures::BEYOND_ANY_CLOCK + TimeDelta::days(10),
+            true,
+        );
+        plant(
+            other,
+            today + TimeDelta::days(30),
+            now - TimeDelta::hours(1),
+            false,
+        );
+
+        let model = PaceModel::new(Rc::clone(&here.app_ctx), here.ids.clone(), BOOK);
+        let state = model.load();
+        let backend = progress_management_commands::get_progress_history(
+            &here.app_ctx,
+            &GetProgressHistoryDto {
+                work_id: here.work_id,
+                series: ProgressSeries::Book,
+                book_item_id: BOOK,
+                first_day: today - TimeDelta::days(5),
+                last_day: today + TimeDelta::days(40),
+            },
+        )
+        .unwrap();
+        assert_eq!(backend.count_taken_last, None);
+        assert_eq!(state.last.map(|d| d.words), backend.count_taken_last);
+        assert_eq!(state.history.len(), 1, "only this project's row");
     }
 }
