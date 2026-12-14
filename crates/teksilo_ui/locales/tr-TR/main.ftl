@@ -4942,7 +4942,7 @@ copies-received-left = Diğer cihazın gönderdiği şey değiş tokuş penceres
 # Adlarını aldıkları cümlelerin yerine, başka bir cihazın gönderdiği şey değiş tokuş penceresinde bırakılıp retle birlikte gittiğinde söylenir: yalnızca neden hiçbir şeyin yazılmadığı, sonraki adım olmadan. Her birinin altında `copies-received-left` gösterilir.
 copies-other-windows-gone = Hiçbir şey yapılmadı: bu eser başka pencerelerde de açık.
 copies-save-running-gone = Hiçbir şey yapılmadı: bu eserin bir kaydı hâlâ sürüyordu.
-copies-save-first-gone = Hiçbir şey yapılmadı: bu projede kaydedilmemiş değişiklik var.
+copies-save-first-gone = Hiçbir şey yapılmadı: bu projede kaydedilmemiş değişiklikler var.
 copies-keep-received-open-gone = Hiçbir şey yazılmadı: { $path }, Skribisto'da açık bir proje.
 copies-share-onto-folder-gone = Hiçbir şey yazılmadı: { $path } klasör olarak tutulan bir proje.
 copies-keep-received-changed-gone = Hiçbir şey yazılmadı: { $path } konumundaki dosya, siz onu seçtikten sonra değişti.

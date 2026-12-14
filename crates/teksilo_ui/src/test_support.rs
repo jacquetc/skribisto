@@ -163,6 +163,45 @@ pub(crate) fn tree_with_delivered_events_and_toasts(
     (tree, PostedEvents { poster }, registry, host)
 }
 
+/// Put at `at` the project of the file `from` as a build of a later version
+/// of the format would have written it: a project kept as a folder whose
+/// manifest asks for a version this build does not have. Whatever was at `at`
+/// is replaced. Reading it answers that a newer version is needed.
+// Its only users are flow tests, which the `mocks` build does not compile.
+#[cfg(not(feature = "mocks"))]
+pub(crate) fn later_version_at(from: &std::path::Path, at: &std::path::Path) {
+    let mut bundle = skrib_format::read_bundle(&from.to_string_lossy()).expect("a project");
+    bundle.manifest.shape = skrib_format::ShapeTag::Folder;
+    if at.is_dir() {
+        std::fs::remove_dir_all(at).unwrap();
+    } else if at.exists() {
+        std::fs::remove_file(at).unwrap();
+    }
+    skrib_format::write_bundle(
+        &at.to_string_lossy(),
+        skrib_format::SkribShape::ExplodedFolder,
+        &bundle,
+    )
+    .unwrap();
+    let manifest = at.join("project.skrib");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let now = format!("format_version: {}", skrib_format::FORMAT_VERSION);
+    assert!(text.contains(&now), "{text}");
+    let mut text = text.replace(&now, "format_version: 9999");
+    // Its read floor, when it states one, raised out of reach too.
+    let key = "format_min_read_version: Some(";
+    if let Some(start) = text.find(key) {
+        let rest = &text[start + key.len()..];
+        let end = rest.find(')').unwrap();
+        text = format!("{}{key}9999{}", &text[..start], &rest[end..]);
+    }
+    std::fs::write(&manifest, text).unwrap();
+    assert!(matches!(
+        skrib_format::read_bundle(&at.to_string_lossy()),
+        Err(skrib_format::SkribFormatError::TooNew { .. })
+    ));
+}
+
 /// A `WidgetTree` that can host widgets which subscribe to backend events.
 ///
 /// Pass the same `AppContext` the widgets under test were built against, so their

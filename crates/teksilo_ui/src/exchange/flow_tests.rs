@@ -2099,6 +2099,60 @@ fn a_refusal_after_the_copy_was_left_says_it_is_gone() {
     });
 }
 
+/// What came was written by a newer version of the program: its answer offers
+/// nothing but Close. With the copy left in the exchange, the answer holds the
+/// last of it, and says only that a newer version wrote it: never to update and
+/// bring the copy in again, which went with the answer. With the copy not
+/// left, it says so, and the copy is there.
+#[test]
+fn the_answer_about_a_copy_from_a_newer_version_that_was_left_does_not_say_to_bring_it_again() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let here = "Novel (Laptop).skrib was written by a newer version of Skribisto. Update Skribisto on this computer, then bring the copy in again.";
+        let gone = "Novel (Laptop).skrib was written by a newer version of Skribisto than the one on this computer.";
+        for leave in [true, false] {
+            let (mut host, mut guest) = two_computers();
+            guest.add_scene("Written on the laptop");
+            up_to_the_question(&mut host, &mut guest);
+            exchange(&mut host, &mut guest);
+            let incoming = host.ending().incoming().unwrap().to_string();
+            // What came, as a build of a later version would have written it,
+            // where the exchange put it.
+            let as_it_came = tempfile::tempdir().unwrap();
+            let came = as_it_came.path().join("came.skrib");
+            std::fs::copy(&incoming, &came).unwrap();
+            crate::test_support::later_version_at(&came, Path::new(&incoming));
+            host.click("Compare and decide…");
+            if leave {
+                host.open_dialog();
+                host.click("Close");
+                host.click("Leave it and close");
+                assert!(!host.copies.has_received(&incoming));
+            }
+            until_one(&mut host, "the comparison", |s| {
+                !s.copies.waits_for_a_save() && s.copies.running_ops().is_empty()
+            });
+            let (title, offered) = host.answer(&[REPLACE, MERGE, OPEN_COPY]);
+            assert_eq!(title, "A newer Skribisto is needed", "left: {leave}");
+            assert_eq!(offered, [false, false, false], "left: {leave}");
+            assert!(Path::new(&incoming).exists(), "the answer holds it");
+            if leave {
+                assert!(host.shows(gone), "left: the answer says why, and no more");
+                assert!(!host.shows(here), "left: nothing to bring in again");
+                host.answer_taken_down();
+                assert!(!Path::new(&incoming).exists(), "it went with the answer");
+            } else {
+                assert!(host.shows(here));
+                assert!(!host.shows(gone));
+                host.answer_taken_down();
+                assert!(Path::new(&incoming).exists(), "there to bring in again");
+            }
+            host.dialog_taken_down();
+        }
+    });
+}
+
 /// The writer chose *Replace this project*, and left the copy in the exchange
 /// while the replacement ran; the replacement then ends with nothing replaced.
 /// The operation held the last of the copy: its notice says why nothing was

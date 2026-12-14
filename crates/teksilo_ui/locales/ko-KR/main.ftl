@@ -3985,7 +3985,7 @@ copies-received-left = 상대 기기가 보낸 것은 교환 창에서 버렸습
 # 이름의 바탕이 된 문장 대신 표시됩니다. 다른 기기가 보낸 것을 교환 창에서 버렸고 그것이 거절과 함께 사라졌을 때입니다. 아무것도 쓰지 않은 이유만 말하고, 다음 단계는 말하지 않습니다. 각 문장 아래에 `copies-received-left`가 표시됩니다.
 copies-other-windows-gone = 아무것도 하지 않았습니다. 이 작품은 다른 창에서도 열려 있습니다.
 copies-save-running-gone = 아무것도 하지 않았습니다. 이 작품을 아직 저장하던 중이었습니다.
-copies-save-first-gone = 아무것도 하지 않았습니다. 이 프로젝트의 변경이 저장되지 않았습니다.
+copies-save-first-gone = 아무것도 하지 않았습니다. 이 프로젝트에는 저장하지 않은 변경 사항이 있습니다.
 copies-keep-received-open-gone = 아무것도 쓰지 않았습니다. { $path }은(는) Skribisto에서 열려 있는 프로젝트입니다.
 copies-share-onto-folder-gone = 아무것도 쓰지 않았습니다. { $path }은(는) 폴더로 저장된 프로젝트입니다.
 copies-keep-received-changed-gone = 아무것도 쓰지 않았습니다. 선택한 뒤에 { $path }의 파일이 바뀌었습니다.

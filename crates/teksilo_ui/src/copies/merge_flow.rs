@@ -339,6 +339,12 @@ impl CopiesViewModel {
             }
             // Nothing started: a copy left in the exchange goes with the answer
             // that asked for this, and the notice says so.
+            //
+            // No test reaches this: the start of a long operation only queues
+            // its use case and answers `Ok` with the operation's id
+            // (`copy_management_controller::analyze_copy_merge`), and every
+            // refusal comes later, as the operation's own ending. The branch
+            // stands for a start that would one day refuse.
             Err(e) => self.refuse(
                 ctx,
                 Self::told(

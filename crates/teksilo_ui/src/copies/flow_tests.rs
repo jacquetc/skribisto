@@ -1858,6 +1858,108 @@ fn an_operation_that_fails_after_its_copy_was_left_says_it_is_gone() {
     });
 }
 
+/// What a reading or a merge finds once it has run, which makes it end with
+/// nothing done.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Finds {
+    /// The reading: the project now holds all the copy does.
+    NothingToMerge,
+    /// The reading: the copy is now one a newer version wrote.
+    ReadingNeedsNewer,
+    /// The merge: the copy is now one a newer version wrote.
+    MergeNeedsNewer,
+}
+
+/// The copy that came is read, or brought together, and the operation ends on
+/// its own with nothing done: not a failure, an ending that says why. Started
+/// from the real answer and the real review, with the copy left in the
+/// exchange meanwhile, the ending held the last of it: its notice names no next
+/// step and says the copy is no longer on this computer. With the copy not
+/// left, the same ending names its next step, and the copy is there.
+#[test]
+fn an_operation_that_ends_with_nothing_done_after_its_copy_was_left_says_it_is_gone() {
+    with_real_messages(|| {
+        let cases = [
+            (
+                Finds::NothingToMerge,
+                "The two no longer differ that way: one of them now holds everything the other does. Bring the copy in again.",
+                "The two no longer differ that way: one of them now holds everything the other does.",
+            ),
+            (
+                Finds::ReadingNeedsNewer,
+                "Novel (Laptop).skrib was written by a newer version of Skribisto. Update Skribisto on this computer, then bring the copy in again.",
+                "Novel (Laptop).skrib was written by a newer version of Skribisto than the one on this computer.",
+            ),
+            (
+                Finds::MergeNeedsNewer,
+                "Nothing was written: Novel (Laptop).skrib was written by a newer version of Skribisto. Update Skribisto on this computer, then bring the copy in again.",
+                "Nothing was written: Novel (Laptop).skrib was written by a newer version of Skribisto than the one on this computer.",
+            ),
+        ];
+        for (finds, here, gone) in cases {
+            for leave in [true, false] {
+                let case = format!("{finds:?}, left: {leave}");
+                let mut desk = Desk::each_added_a_scene();
+                let mut came = Came::handed_over(&mut desk);
+                let answer = desk.answer_box();
+                // What the operation will find, put there before it starts.
+                let newer = |came: &Came| {
+                    let as_it_came = tempfile::tempdir().unwrap();
+                    let whole = as_it_came.path().join("came.skrib");
+                    std::fs::copy(&came.path, &whole).unwrap();
+                    crate::test_support::later_version_at(&whole, Path::new(&came.path));
+                };
+                match finds {
+                    Finds::NothingToMerge => {
+                        // The copy's own work reaches the project by another
+                        // way: its file becomes the project's file.
+                        std::fs::copy(&came.path, desk.mine()).unwrap();
+                        desk.answer_in(answer, MERGE);
+                    }
+                    Finds::ReadingNeedsNewer => {
+                        newer(&came);
+                        desk.answer_in(answer, MERGE);
+                    }
+                    Finds::MergeNeedsNewer => {
+                        desk.answer_in(answer, MERGE);
+                        let review = desk.answer_box();
+                        newer(&came);
+                        desk.answer_in(review, APPLY);
+                    }
+                }
+                assert_eq!(desk.vm.pending.borrow().len(), 1, "{case}: it runs");
+                if leave {
+                    came.left(&desk);
+                }
+                assert!(came.is_there(), "{case}: the operation still reads it");
+                let mine = state(&desk.mine());
+                REFUSALS.with(|r| r.borrow_mut().clear());
+                desk.finish();
+                assert!(
+                    desk.tree.drain_pending_modal_requests().is_empty(),
+                    "{case}: nothing more is asked"
+                );
+                assert_eq!(state(&desk.mine()), mine, "{case}: nothing written");
+                let recorded = REFUSALS.with(|r| r.borrow().clone());
+                assert_eq!(recorded.len(), 1, "{case}: {recorded:?}");
+                let title = |said: &str| format!("title: LocalizedString {{ resolved: {said:?} }}");
+                if leave {
+                    assert!(recorded[0].contains(&title(gone)), "{case}: {recorded:?}");
+                    assert!(recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    for step in NEXT_STEPS {
+                        assert!(!gone.contains(step), "{case}: {gone:?} says {step:?}");
+                    }
+                    assert!(!came.is_there(), "{case}: gone, as said");
+                } else {
+                    assert!(recorded[0].contains(&title(here)), "{case}: {recorded:?}");
+                    assert!(!recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    assert!(came.is_there(), "{case}: there to bring in again");
+                }
+            }
+        }
+    });
+}
+
 /// A copy that came is still held by something else when an operation on it
 /// ends with nothing written (here the exchange, which the writer did not
 /// leave it in, then an answer still on screen): it is not said to be gone,

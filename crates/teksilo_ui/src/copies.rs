@@ -1527,9 +1527,15 @@ impl CopiesViewModel {
                 tr!(copies_unreadable_text(name = name)),
                 None,
             ),
+            // The one answer whose text names a next step ("update, then bring
+            // the copy in again") and offers nothing but Close. A copy left in
+            // the exchange goes with this box: it is told why, and no more.
             Wording::NeedsNewerVersion => (
                 tr!(copies_newer_version_title()),
-                tr!(copies_newer_version_text(name = name)),
+                match self.left_behind(&other, &guard) {
+                    CopyNow::Here => tr!(copies_newer_version_text(name = name)),
+                    CopyNow::Gone => tr!(copies_newer_version_text_gone(name = name)),
+                },
                 None,
             ),
         };
@@ -1685,6 +1691,12 @@ impl CopiesViewModel {
             }
             // Nothing started: a copy left in the exchange goes with the answer
             // that asked for this, and the notice says so.
+            //
+            // No test reaches this: the start of a long operation only queues
+            // its use case and answers `Ok` with the operation's id
+            // (`copy_management_controller::replace_with_copy`), and every
+            // refusal comes later, as the operation's own ending. The branch
+            // stands for a start that would one day refuse.
             Err(e) => self.refuse(
                 ctx,
                 Self::told(
