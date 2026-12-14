@@ -148,6 +148,7 @@ pub mod distraction_free;
 pub mod docks;
 pub mod edit;
 pub mod editors;
+pub mod exchange;
 pub mod export;
 pub mod ext;
 pub mod first_run;

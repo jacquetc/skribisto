@@ -30,6 +30,7 @@ menu-save-as-file = Enregistrer comme fichier &unique…
 menu-save-as-folder = Enregistrer comme &dossier…
 menu-share-copy = Enregistrer une &copie pour un autre appareil…
 menu-bring-in-copy = &Rapporter une copie…
+menu-exchange = Éc&hanger avec un autre appareil…
 menu-backup = Créer une copie de &secours
 menu-close-work = &Fermer l’œuvre
 menu-welcome = &Bienvenue…
@@ -5470,6 +5471,10 @@ copies-cancelled-after-recovery = Annulé. Avant l’arrêt, un remplacement ant
 copies-cancelled-after-recovery-kept-at = Annulé. Avant l’arrêt, un remplacement antérieur de ce projet, qui avait été interrompu, a été terminé ou défait, et le reste. La copie apportée n’est plus là où elle était ; elle est conservée à { $path }.
 copies-share-not-written = Aucune copie n’a été écrite à { $path }.
 copies-share-no-folder = Aucune copie n’a été écrite : il n’y a pas de dossier à { $path }. Choisissez un autre dossier.
+# Où une copie envoyée par un autre appareil lors d’un échange est gardée comme projet à part.
+dialog-keep-received-title = Garder la copie comme projet à part
+# { $path } est l’endroit où la copie devait être gardée ; { $error } la raison de l’échec.
+copies-keep-received-failed = La copie n’a pas pu être gardée à { $path } : { $error }
 copies-request-refused = Rien n’a été fait : Skribisto n’a pas pu donner suite à cette demande telle qu’elle a été faite. Réessayez ; si cela se reproduit, signalez-le.
 # Demandé quand un fichier en cours d’ouverture contient un projet que l’auteur a déjà.
 copies-offer-title = Vous avez déjà ce projet
@@ -5479,3 +5484,191 @@ copies-offer-elsewhere-text = { $name } est une copie de « { $title } », conse
 copies-offer-elsewhere-info = Ouverte telle quelle, elle devient un second projet à côté de celui-là. Pour comparer les deux, ouvrez votre projet, puis choisissez Œuvre ▸ Rapporter une copie….
 copies-offer-compare = Comparer
 copies-offer-open-mine = Ouvrir mon projet
+
+## Œuvre ▸ Échanger avec un autre appareil…
+## Deux appareils du même réseau local échangent ce projet : l’un affiche un code, l’autre le
+## saisit, et chacun reçoit ce qui lui manque. « L’autre appareil » est l’appareil de l’autre
+## côté ; { $peer } est le nom qu’il se donne. « Ce projet » est celui ouvert dans la fenêtre.
+## « Le code » s’affiche à l’écran : une image qu’un autre appareil peut lire, et la même session
+## s’ouvre avec une adresse et vingt caractères saisis sur un autre ordinateur.
+exchange-title = Échanger avec un autre appareil
+# Le nom que cet ordinateur donne à la copie qu’il envoie quand il ne connaît pas le nom de l’autre appareil.
+exchange-copy-label = Échange
+# Ce qu’on dit d’un appareil qui n’a donné aucun nom.
+exchange-unnamed-device = Un appareil sans nom
+exchange-close = Fermer
+exchange-cancel = Annuler
+exchange-back = Retour
+exchange-start-intro = Échangez ce projet avec un autre appareil : les deux comparent leurs versions, et chacun reçoit ce qui lui manque. Rien n’est remplacé sur cet ordinateur avant que vous choisissiez.
+exchange-start-network = Les deux appareils doivent être sur le même réseau local, à la maison ou au travail. Rien ne passe par internet.
+exchange-show-code = Afficher un code
+exchange-show-code-hint = Cet ordinateur affiche un code et attend l’autre appareil.
+exchange-enter-code = Saisir un code
+exchange-enter-code-hint = L’autre appareil affiche un code, et cet ordinateur le saisit.
+exchange-devices-button = Appareils avec qui vous avez échangé…
+exchange-showing-title = Montrez ce code à l’autre appareil
+exchange-showing-intro = Un autre appareil peut lire le code ci-dessous. Sur un autre ordinateur, choisissez Œuvre ▸ Échanger avec un autre appareil… ▸ Saisir un code, puis tapez l’une des adresses et le code.
+exchange-addresses-label = Adresse
+exchange-typed-code-label = Code
+exchange-typed-code-hint = Des lettres et des chiffres seulement ; les majuscules ne comptent pas, et les tirets peuvent être omis.
+# L’équivalent textuel du code affiché en image : { $code } est le code à saisir, { $address } une adresse avec son port.
+exchange-code-alternative = Un code qu’un autre appareil peut lire. Le même échange s’ouvre avec l’adresse { $address } et le code { $code }.
+# Lu par un lecteur d’écran à la place du code : { $code } est le code, une espace entre chaque caractère.
+exchange-typed-code-spoken = Code : { $code }
+exchange-waiting-for-device = En attente de l’autre appareil…
+exchange-showing-limits = Le code sert à un seul échange, pendant { $minutes } minutes au plus. Ensuite, plus rien n’écoute sur cet ordinateur.
+exchange-showing-firewall = Si l’autre appareil n’arrive pas à se connecter, un pare-feu sur cet ordinateur le bloque peut-être, ou le réseau tient ses appareils à l’écart les uns des autres.
+exchange-stop = Arrêter
+exchange-asking-title = { $peer } veut échanger ce projet
+exchange-asking-question = Échanger ce projet avec { $peer } ?
+exchange-peer-first-time = C’est la première fois que { $peer } se connecte à cet ordinateur. Assurez-vous que c’est bien l’appareil avec lequel vous échangez.
+exchange-peer-known = Vous avez déjà échangé avec { $peer }.
+exchange-peer-known-as = Vous avez déjà échangé avec cet appareil, quand il s’appelait { $known_as }.
+exchange-asking-nothing-sent = Rien de ce projet n’a été envoyé. Rien n’est envoyé avant votre réponse.
+exchange-asking-limit = { $peer } attend votre réponse pendant { $minutes } minutes au plus.
+exchange-refuse = Refuser
+exchange-accept = Échanger
+exchange-writing-title = Écriture d’une copie de ce projet
+exchange-writing-result-title = Écriture du projet fusionné pour { $peer }
+exchange-hosting-title = Échange avec { $peer }
+exchange-joining-title = Échange avec l’autre appareil
+exchange-replying-title = Envoi du projet fusionné à { $peer }
+exchange-replying-nothing-title = Dire à { $peer } que rien ne revient
+exchange-phase-writing = Écriture d’une copie de ce projet…
+exchange-phase-starting = Démarrage…
+exchange-phase-waiting-host = En attente de { $peer }…
+exchange-phase-waiting-guest = En attente de l’autre appareil : la personne qui l’utilise est peut-être en train de répondre, ou de réunir les deux versions.
+exchange-phase-sending = Envoi de la copie de ce projet…
+exchange-phase-sending-result = Envoi du projet fusionné à { $peer }…
+exchange-phase-receiving = Réception de la copie de l’autre appareil…
+exchange-phase-comparing = Comparaison des deux versions…
+exchange-cancelling = Annulation… L’échange s’arrête à sa prochaine étape. Ce qui s’est passé est dit ici une fois qu’il s’est arrêté.
+exchange-cancel-is-a-request = Annuler demande à l’échange de s’arrêter. Ce qui est déjà arrivé sur l’autre appareil y reste.
+exchange-hosting-limit = L’échange reste ouvert jusqu’à { $minutes } minutes après votre accord.
+exchange-joining-limit = Cet ordinateur attend chaque réponse de l’autre appareil pendant { $minutes } minutes au plus.
+exchange-decide-title = { $peer } attend votre décision
+exchange-decide-both = Ce projet et la version envoyée par { $peer } ont tous deux été modifiés depuis qu’ils étaient identiques.
+exchange-decide-no-common = La version envoyée par { $peer } est une copie de ce projet, mais aucun des deux fichiers ne garde trace d’un état par lequel l’autre est passé.
+exchange-decide-choices = { $peer } attend ce que vous lui renvoyez. Comparer et décider réunit les deux, et le projet fusionné part vers { $peer }. Ne rien renvoyer garde les deux séparés.
+exchange-decide-merged-not-shown = Les deux ont été réunis, mais cette fenêtre n’a pas ouvert le résultat : il ne peut donc pas être envoyé d’ici.
+exchange-decide-result-not-written = Le projet fusionné n’a pas pu être écrit pour { $peer }. Rien n’a été envoyé.
+exchange-decide-result-cancelled = L’écriture du projet fusionné a été annulée. Rien n’a été envoyé à { $peer }.
+exchange-decide-limit = L’échange reste ouvert jusqu’à { $minutes } minutes après votre accord.
+exchange-compare-and-decide = Comparer et décider…
+exchange-send-nothing = Ne rien renvoyer
+exchange-merging = Réunion des deux en cours. { $peer } attend.
+exchange-reloading = Ouverture du projet fusionné…
+exchange-entering-title = Saisissez le code affiché sur l’autre appareil
+exchange-entering-intro = Sur l’autre appareil, choisissez Afficher un code. Puis tapez ici l’une des adresses qu’il affiche, et son code.
+exchange-address-label = Adresse
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Code
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Vous pouvez aussi coller le texte complet du code dans le champ Adresse : il commence par skribisto-link:.
+exchange-entering-network = Cet ordinateur propose sa propre version de ce projet ; rien n’est remplacé ici avant que vous choisissiez.
+exchange-connect = Se connecter
+# Titre de la fin d’un échange. { $peer } peut être le nom de l’autre appareil.
+exchange-ended-title = Échange avec { $peer }
+exchange-stopped-title = L’échange s’est arrêté
+exchange-cancelled-title = Annulé
+exchange-declined-title = Vous avez refusé
+exchange-declined = Vous avez refusé { $peer }. Rien n’a été envoyé, et la session est fermée.
+exchange-ended-compare-hint = Ce que { $peer } a envoyé est sur cet ordinateur. Comparer et décider montre où il en est par rapport à ce projet : le remplacer, réunir les deux, ou garder les deux.
+exchange-show-new-code = Afficher un nouveau code
+exchange-try-again = Réessayer
+# Une étape a échoué avec une erreur que Skribisto ne sait pas dire avec ses propres mots. { $error } est cette erreur.
+exchange-failed-untagged = L’échange s’est arrêté : { $error }
+
+## Comment un échange s’est terminé. { $peer } est le nom de l’autre appareil.
+exchange-said-same = { $peer } et cet ordinateur ont la même version de ce projet. Rien n’a été envoyé.
+exchange-said-sent-first = { $peer } n’avait pas de copie de ce projet. Il a reçu en entier la version de cet ordinateur, et la garde.
+exchange-said-sent-newer = La version de cet ordinateur était la plus récente. { $peer } l’a reçue en entier, et la garde.
+exchange-said-sent = { $peer } a reçu en entier la version de cet ordinateur, et la garde.
+exchange-said-received-newer = { $peer } a une version plus récente de ce projet, et elle est maintenant sur cet ordinateur. Rien n’est remplacé tant que vous n’avez pas choisi.
+exchange-said-received-both = La version envoyée par { $peer } est sur cet ordinateur. Elle et ce projet ont tous deux été modifiés : rien n’est remplacé tant que vous n’avez pas choisi.
+exchange-said-received-no-common = La version envoyée par { $peer } est sur cet ordinateur, mais aucun des deux fichiers ne garde trace d’un état par lequel l’autre est passé. Rien n’est remplacé tant que vous n’avez pas choisi.
+exchange-said-received = La version envoyée par { $peer } est sur cet ordinateur. Rien n’est remplacé tant que vous n’avez pas choisi.
+exchange-said-peer-ended = { $peer } a mis fin à l’échange avant qu’aucune copie ne soit envoyée. Rien n’a changé.
+exchange-said-other-project = { $peer } a un autre projet, pas une copie de celui-ci. Rien n’a été envoyé, ni dans un sens ni dans l’autre.
+exchange-said-theirs-needs-newer = La copie envoyée par { $peer } a été écrite par une version plus récente de Skribisto : elle ne peut pas être lue ici. Elle n’a pas été gardée.
+exchange-said-theirs-unreadable = La copie envoyée par { $peer } ne se lit pas comme un projet ici. Elle n’a pas été gardée.
+exchange-said-received-peer-left = La version envoyée par { $peer } est sur cet ordinateur, mais { $peer } est parti avant d’apprendre la suite. Rien ne lui a été envoyé : échangez de nouveau plus tard pour lui envoyer ce que vous décidez. Rien n’est remplacé ici tant que vous n’avez pas choisi.
+exchange-said-sent-unreadable = La version de cet ordinateur est arrivée en entier sur { $peer }, mais { $peer } a dit ne pas pouvoir la lire : il ne l’a pas prise.
+exchange-said-sent-not-taken = La version de cet ordinateur est arrivée en entier sur { $peer }, et { $peer } ne l’a pas prise : il a dit avoir cette version ou une plus récente, ou un autre projet.
+exchange-said-peer-left = { $peer } est parti avant la fin de l’échange. Rien ne lui a été envoyé, et rien de ce qu’il a envoyé n’est gardé ici.
+exchange-said-guest-declined = { $peer } a dit non, ou a fermé sa session, avant que rien ne soit envoyé. Ce projet n’a pas changé.
+exchange-said-no-result-guest = { $peer } a reçu la version de cet ordinateur et a choisi de ne rien renvoyer : les deux versions restent séparées. Ce projet n’a pas changé.
+exchange-said-peer-needs-newer = { $peer } ne peut pas lire la version de cet ordinateur : il lui faut une version plus récente de Skribisto. Rien n’a changé ici.
+exchange-said-peer-cannot-read = { $peer } n’a pas pu lire la version de cet ordinateur. Rien n’a changé ici.
+exchange-said-not-taken-held = La version envoyée par { $peer } est arrivée, mais cet ordinateur a cette version ou une plus récente : elle n’a donc pas été gardée.
+exchange-said-not-taken-other = La version envoyée par { $peer } est arrivée, mais c’est un autre projet : elle n’a donc pas été gardée.
+exchange-said-result-sent = Le projet fusionné est arrivé en entier sur { $peer }, et { $peer } le garde.
+exchange-said-nothing-sent = { $peer } a appris que rien ne revient : les deux versions restent séparées.
+exchange-said-result-unreadable = Le projet fusionné est arrivé en entier sur { $peer }, mais { $peer } a dit ne pas pouvoir le lire : il ne l’a pas pris.
+exchange-said-result-not-taken = Le projet fusionné est arrivé en entier sur { $peer }, et { $peer } ne l’a pas pris : il a dit avoir cette version ou une plus récente.
+exchange-said-unsaid = L’échange s’est terminé sans dire ce qui a été fait.
+
+## Comment est dite une étape d’un échange qui s’est arrêtée. « L’autre appareil » est l’appareil
+## de l’autre côté.
+exchange-cancelled-nothing = Annulé. Rien n’a changé.
+exchange-cancelled-await = L’attente d’un autre appareil est arrêtée. Le code ne fonctionne plus.
+exchange-cancelled-write-offer = Annulé avant que rien ne soit envoyé. L’autre appareil a reçu un refus.
+exchange-cancelled-serve = Annulé avant que la copie de ce projet n’arrive en entier sur l’autre appareil. Rien de ce qu’il a envoyé n’est gardé ici.
+exchange-cancelled-write-result = L’écriture du projet fusionné a été annulée. Rien n’a été envoyé.
+exchange-cancelled-reply = Annulé avant que la réponse n’arrive en entier sur l’autre appareil. L’échange est terminé.
+exchange-cancelled-write-mine = Annulé avant que rien ne soit envoyé. Ce projet n’a pas changé.
+exchange-cancelled-join = Annulé. L’autre appareil n’a pas pris la version de cet ordinateur, rien de ce qu’il a envoyé n’est gardé ici, et ce projet n’a pas changé.
+exchange-refused-cancelled-after-sent = Annulé, mais seulement après que l’autre appareil a reçu en entier la version de cet ordinateur et a dit la garder. Rien n’est revenu, et ce projet n’a pas changé.
+exchange-refused-receipt-unconfirmed = La copie de ce projet a été envoyée en entier, mais l’autre appareil n’a pas confirmé l’avoir reçue : il l’a peut-être, peut-être pas. Rien n’a changé ici.
+exchange-refused-result-receipt-unconfirmed = Le projet fusionné a été envoyé en entier, mais l’autre appareil n’a pas confirmé l’avoir reçu : il l’a peut-être, peut-être pas.
+exchange-refused-no-session-host = Cet échange n’est plus ouvert sur cet ordinateur. Affichez un nouveau code pour échanger de nouveau.
+exchange-refused-no-session = Cet échange n’est plus ouvert sur cet ordinateur.
+exchange-refused-busy = Un autre échange est déjà ouvert dans Skribisto, peut-être dans une autre fenêtre. Terminez-le ou fermez-le d’abord.
+exchange-refused-session-closed-host = La session est terminée : elle a été fermée, son échange est fini, ou son temps est écoulé. Affichez un nouveau code pour échanger de nouveau.
+exchange-refused-session-closed-guest = L’autre appareil a mis fin à l’échange, ou plus rien n’y écoute avec ce code. Rien n’en est venu, et ce projet n’a pas changé.
+exchange-refused-session-closed = La session est terminée.
+exchange-refused-too-many-attempts-host = { $attempts } tentatives de connexion ont échoué : la session a donc été fermée. Un appareil sans le code a peut-être essayé. Affichez un nouveau code pour réessayer.
+exchange-refused-too-many-attempts-guest = L’autre appareil a fermé sa session après trop de tentatives échouées. Il y faut un nouveau code.
+exchange-refused-too-many-connections-host = Tant de connexions sont arrivées que la session a été fermée. Affichez un nouveau code pour réessayer.
+exchange-refused-too-many-connections-guest = L’autre appareil a fermé sa session après trop de connexions. Il y faut un nouveau code.
+exchange-refused-handshake-refused = L’appareil à cette adresse n’a pas ouvert l’échange : il n’affiche pas ce code, ou sa réponse a été modifiée en chemin. Cela ne veut pas dire que le code est faux. Rien n’a été envoyé.
+exchange-refused-copy-changed-host = Rien n’a été envoyé : la copie de ce projet a changé pendant qu’elle était prise. Affichez un nouveau code pour réessayer.
+exchange-refused-copy-changed-guest = Rien n’a été envoyé : la copie de ce projet a changé pendant qu’elle était prise. Réessayez.
+exchange-refused-result-changed = Rien n’a été envoyé : le projet fusionné a changé pendant qu’il était pris.
+exchange-refused-ended-without-result = L’autre appareil a reçu la version de cet ordinateur et a dit la garder, puis a mis fin à l’échange avant de décider pour les deux versions. Rien n’est revenu, et ce projet n’a pas changé.
+exchange-refused-local-error = Quelque chose a échoué sur cet ordinateur (un fichier, une connexion, ou sa source de nombres aléatoires) : l’échange s’est donc arrêté.
+exchange-refused-other-project = Rien n’a été envoyé : le projet fusionné n’est pas une copie du projet de l’autre appareil.
+exchange-refused-expired-host = Aucun appareil n’est venu pendant les { $minutes } minutes où le code fonctionnait. Affichez un nouveau code pour réessayer.
+exchange-refused-expired-guest = Le temps de la session sur l’autre appareil est écoulé. Il y faut un nouveau code.
+exchange-refused-wrong-code = Ce qui a répondu à cette adresse a refusé le code. Cela ne prouve pas que le code est faux : vérifiez le code et l’adresse sur l’autre appareil, puis réessayez.
+exchange-refused-unreachable = Aucune réponse de { $address }. Les deux appareils ne sont peut-être pas sur le même réseau, un pare-feu bloque peut-être la connexion, ou le réseau tient ses appareils à l’écart les uns des autres. Ce n’est pas un code faux.
+exchange-refused-timed-out = L’autre appareil a cessé de répondre trop longtemps : l’échange s’est donc arrêté.
+exchange-refused-peer-gone-serve = La connexion avec l’autre appareil s’est interrompue au milieu de l’échange. Rien de ce qu’il a envoyé n’est gardé ici.
+exchange-refused-peer-gone-reply = L’autre appareil était parti avant que la réponse ne lui parvienne en entier.
+exchange-refused-peer-gone-join = La connexion avec l’autre appareil s’est interrompue au milieu de l’échange. Rien de ce qu’il a envoyé n’est gardé ici, et ce projet n’a pas changé.
+exchange-refused-frame-too-large = L’autre appareil a envoyé plus qu’un message ne peut contenir : l’échange s’est donc arrêté. Rien n’en a été gardé.
+exchange-refused-transfer-damaged = Ce qui est venu de l’autre appareil ne tenait pas ensemble : coupé, trop long, ou modifié en chemin. Rien n’en a été gardé.
+exchange-refused-unexpected-message = L’autre appareil a envoyé quelque chose que l’échange n’attend pas à ce moment : l’échange s’est donc arrêté.
+exchange-refused-not-private = { $address } n’est pas sur un réseau local privé : rien ne lui a donc été envoyé. Un échange ne se connecte qu’à l’intérieur d’un réseau de maison ou de bureau.
+exchange-refused-no-private-address = Cet ordinateur n’a aucune adresse sur un réseau local privé où écouter. Connectez-le au même réseau que l’autre appareil, puis affichez un nouveau code.
+exchange-refused-not-a-code = Ce qui a été saisi ne se lit pas comme une adresse et un code. Vérifiez-les sur l’autre appareil.
+exchange-refused-other-version = L’autre appareil utilise une autre version de l’échange. Mettez Skribisto à jour sur les deux appareils, puis réessayez.
+exchange-refused-copy-too-large = Une copie de cet échange est plus grande qu’un projet ne peut l’être : l’échange s’est donc arrêté. Rien n’en a été gardé.
+exchange-refused-copy-unreadable = Rien n’a été envoyé : la copie de ce projet pour l’autre appareil n’a pas pu être relue.
+exchange-refused-result-unreadable = Rien n’a été envoyé : la copie du projet fusionné n’a pas pu être relue.
+exchange-refused-state-unreadable = Le fichier qui garde l’identité de cet ordinateur pour les échanges ne peut pas être lu : { $path }. Il a été laissé tel quel, et rien n’a été envoyé.
+exchange-refused-no-place = Rien n’a été fait : Skribisto n’a pas de dossier sur cet ordinateur pour garder ce dont un échange a besoin.
+exchange-refused-not-confirmed = Rien n’a été envoyé : l’appareil de la session n’est pas celui auquel vous avez dit oui.
+exchange-refused-wrong-step = Rien n’a été fait : la session n’en est plus à cette étape.
+
+## Appareils avec qui vous avez échangé
+exchange-devices-title = Appareils avec qui vous avez échangé
+exchange-devices-intro = Un appareil est retenu une fois que vous avez échangé avec lui, et reconnu quand il revient. Un appareil que vous oubliez est traité comme un nouvel appareil à son prochain échange.
+exchange-devices-none = Aucun appareil pour l’instant.
+# { $first } et { $last } sont une date et une heure.
+exchange-devices-dates = Premier échange { $first }. Vu pour la dernière fois { $last }.
+exchange-devices-forget = Oublier
+# Lu par un lecteur d’écran sur le bouton Oublier d’un appareil.
+exchange-devices-forget-named = Oublier { $device }
+exchange-devices-forgotten = { $device } est oublié.
+exchange-devices-not-known = { $device } était déjà oublié.

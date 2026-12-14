@@ -162,6 +162,13 @@ pub(super) fn menu(m: MenuItems, parts: &ProjectMenuParts) -> MenuItems {
             .visible(show_backup_now.clone())
             .intent("work.bring_in_copy"),
     )
+    // The same exchange over the local network, with another device that shows
+    // or enters a code: what comes back is compared as a copy brought in is.
+    .item(
+        MenuEntry::new(tr!(menu_exchange()))
+            .visible(show_backup_now.clone())
+            .intent("work.exchange"),
+    )
     // Import from… sits immediately before Export. Plume starts a new
     // work; Documents land *in* the open project — both move content
     // across the project boundary, the mirror image of Export. Submenu

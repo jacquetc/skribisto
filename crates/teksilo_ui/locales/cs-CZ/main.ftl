@@ -26,6 +26,7 @@ menu-save-as-file = Uložit jako jeden &soubor…
 menu-save-as-folder = Uložit jako slož&ku…
 menu-share-copy = Uložit kopii pro &jiné zařízení…
 menu-bring-in-copy = Načíst kopii z&pět…
+menu-exchange = Vý&měna s jiným zařízením…
 menu-backup = Zálo&hovat nyní
 menu-close-work = &Zavřít projekt
 menu-welcome = Úvo&dní obrazovka…
@@ -5421,6 +5422,10 @@ copies-cancelled-after-recovery = Zrušeno. Před zastavením bylo dřívější
 copies-cancelled-after-recovery-kept-at = Zrušeno. Před zastavením bylo dřívější přerušené nahrazení tohoto projektu dokončeno nebo vráceno a tak zůstane. Přinesená kopie už není tam, kde byla; je uschována v { $path }.
 copies-share-not-written = Do { $path } nebyla zapsána žádná kopie.
 copies-share-no-folder = Nebyla zapsána žádná kopie: v { $path } není žádná složka. Zvolte jinou složku.
+# Kde se kopie, kterou jiné zařízení poslalo při výměně, uchová jako samostatný projekt.
+dialog-keep-received-title = Ponechat kopii jako samostatný projekt
+# { $path } je místo, kde se kopie měla uchovat; { $error } důvod, proč to nešlo.
+copies-keep-received-failed = Kopii se nepodařilo uchovat v { $path }: { $error }
 copies-request-refused = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést. Zkuste to znovu; pokud se to bude opakovat, nahlaste to prosím.
 # Dotaz, když otevíraný soubor obsahuje projekt, který autor už má.
 copies-offer-title = Tento projekt už máte
@@ -5430,3 +5435,226 @@ copies-offer-elsewhere-text = { $name } je kopie projektu „{ $title }“ ulož
 copies-offer-elsewhere-info = Otevřete-li ji tak, jak je, stane se druhým projektem vedle něj. Chcete-li je porovnat, otevřete svůj projekt a pak zvolte Projekt ▸ Načíst kopii zpět….
 copies-offer-compare = Porovnat
 copies-offer-open-mine = Otevřít můj projekt
+
+## Projekt ▸ Výměna s jiným zařízením…
+## Dvě zařízení ve stejné místní síti si vymění tento projekt: jedno zobrazí kód, druhé ho zadá
+## a každé dostane, co mu chybí. „Druhé zařízení“ je zařízení na druhé straně; { $peer } je název,
+## který si samo dalo. „Tento projekt“ je projekt otevřený v okně. „Kód“ se zobrazuje na
+## obrazovce: obrázek, který jiné zařízení dokáže přečíst, a tutéž relaci otevře i adresa a dvacet
+## znaků zadaných na jiném počítači.
+exchange-title = Výměna s jiným zařízením
+# Název, který tento počítač dá odesílané kopii, když nezná název druhého zařízení.
+exchange-copy-label = Výměna
+# Říká se o zařízení, které neuvedlo žádný název. Vkládá se i za slovo „Zařízení“ („Zařízení bez názvu“).
+exchange-unnamed-device = bez názvu
+exchange-close = Zavřít
+exchange-cancel = Zrušit
+exchange-back = Zpět
+exchange-start-intro = Vyměňte si tento projekt s jiným zařízením: obě porovnají své verze a každé dostane, co mu chybí. Na tomto počítači se nic nenahradí, dokud nezvolíte.
+exchange-start-network = Obě zařízení musí být ve stejné místní síti, doma nebo v práci. Nic neprochází internetem.
+exchange-show-code = Zobrazit kód
+exchange-show-code-hint = Tento počítač zobrazí kód a čeká na druhé zařízení.
+exchange-enter-code = Zadat kód
+exchange-enter-code-hint = Druhé zařízení zobrazí kód a tento počítač ho zadá.
+exchange-devices-button = Zařízení, se kterými proběhla výměna…
+exchange-showing-title = Ukažte tento kód druhému zařízení
+exchange-showing-intro = Jiné zařízení dokáže přečíst kód níže. Na jiném počítači zvolte Projekt ▸ Výměna s jiným zařízením… ▸ Zadat kód a napište jednu z adres a kód.
+exchange-addresses-label = Adresa
+exchange-typed-code-label = Kód
+exchange-typed-code-hint = Jen písmena a číslice; na velikosti písmen nezáleží a pomlčky lze vynechat.
+# Textová alternativa kódu zobrazeného jako obrázek: { $code } je kód k napsání, { $address } adresa i s portem.
+exchange-code-alternative = Kód, který jiné zařízení dokáže přečíst. Tutéž výměnu otevře adresa { $address } a kód { $code }.
+# Čte odečítač obrazovky místo kódu: { $code } je kód s mezerou mezi znaky.
+exchange-typed-code-spoken = Kód: { $code }
+exchange-waiting-for-device = Čeká se na druhé zařízení…
+exchange-showing-limits = { $minutes ->
+    [one] Kód platí pro jednu výměnu, nejvýše { $minutes } minutu. Potom už na tomto počítači nic nenaslouchá.
+    [few] Kód platí pro jednu výměnu, nejvýše { $minutes } minuty. Potom už na tomto počítači nic nenaslouchá.
+    [many] Kód platí pro jednu výměnu, nejvýše { $minutes } minuty. Potom už na tomto počítači nic nenaslouchá.
+   *[other] Kód platí pro jednu výměnu, nejvýše { $minutes } minut. Potom už na tomto počítači nic nenaslouchá.
+}
+exchange-showing-firewall = Pokud se druhé zařízení nemůže připojit, možná ho blokuje brána firewall na tomto počítači, nebo síť drží svá zařízení od sebe odděleně.
+exchange-stop = Zastavit
+exchange-asking-title = Zařízení { $peer } si chce vyměnit tento projekt
+exchange-asking-question = Vyměnit si tento projekt se zařízením { $peer }?
+exchange-peer-first-time = Zařízení { $peer } se k tomuto počítači připojuje poprvé. Ověřte si, že je to zařízení, se kterým si projekt vyměňujete.
+exchange-peer-known = Se zařízením { $peer } už jste si projekt vyměňovali.
+exchange-peer-known-as = S tímto zařízením už jste si projekt vyměňovali, když se jmenovalo { $known_as }.
+exchange-asking-nothing-sent = Nic z tohoto projektu nebylo odesláno. Než odpovíte, nic se neodešle.
+exchange-asking-limit = { $minutes ->
+    [one] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minutu.
+    [few] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minuty.
+    [many] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minuty.
+   *[other] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minut.
+}
+exchange-refuse = Odmítnout
+exchange-accept = Vyměnit
+exchange-writing-title = Zapisuje se kopie tohoto projektu
+exchange-writing-result-title = Zapisuje se sloučený projekt pro zařízení { $peer }
+exchange-hosting-title = Výměna se zařízením { $peer }
+exchange-joining-title = Výměna s druhým zařízením
+exchange-replying-title = Odesílá se sloučený projekt do zařízení { $peer }
+exchange-replying-nothing-title = Zařízení { $peer } se oznamuje, že se nic nevrací
+exchange-phase-writing = Zapisuje se kopie tohoto projektu…
+exchange-phase-starting = Spouští se…
+exchange-phase-waiting-host = Čeká se na zařízení { $peer }…
+exchange-phase-waiting-guest = Čeká se na druhé zařízení: ten, kdo na něm píše, možná právě odpovídá nebo slučuje obě verze.
+exchange-phase-sending = Odesílá se kopie tohoto projektu…
+exchange-phase-sending-result = Odesílá se sloučený projekt do zařízení { $peer }…
+exchange-phase-receiving = Přijímá se kopie z druhého zařízení…
+exchange-phase-comparing = Porovnávají se obě verze…
+exchange-cancelling = Ruší se… Výměna se zastaví při svém dalším kroku. Co se stalo, bude uvedeno zde, až se zastaví.
+exchange-cancel-is-a-request = Zrušit žádá výměnu, aby se zastavila. Co už dorazilo do druhého zařízení, tam zůstane.
+exchange-hosting-limit = { $minutes ->
+    [one] Výměna zůstává otevřená nejvýše { $minutes } minutu od vašeho souhlasu.
+    [few] Výměna zůstává otevřená nejvýše { $minutes } minuty od vašeho souhlasu.
+    [many] Výměna zůstává otevřená nejvýše { $minutes } minuty od vašeho souhlasu.
+   *[other] Výměna zůstává otevřená nejvýše { $minutes } minut od vašeho souhlasu.
+}
+exchange-joining-limit = { $minutes ->
+    [one] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minutu.
+    [few] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minuty.
+    [many] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minuty.
+   *[other] Tento počítač čeká na každou odpověď druhého zařízení nejvýše { $minutes } minut.
+}
+exchange-decide-title = Zařízení { $peer } čeká na vaše rozhodnutí
+exchange-decide-both = Tento projekt i verze, kterou poslalo zařízení { $peer }, se od doby, kdy byly stejné, oba změnily.
+exchange-decide-no-common = Verze, kterou poslalo zařízení { $peer }, je kopie tohoto projektu, ale ani jeden soubor nemá zaznamenán stav, kterým prošel ten druhý.
+exchange-decide-choices = Zařízení { $peer } čeká, co mu pošlete zpět. Porovnat a rozhodnout sloučí obojí a sloučený projekt odejde do zařízení { $peer }. Nic neposílat zpět ponechá obojí odděleně.
+exchange-decide-merged-not-shown = Obojí bylo sloučeno, ale toto okno výsledek neotevřelo, takže ho odsud nelze odeslat.
+exchange-decide-result-not-written = Sloučený projekt pro zařízení { $peer } se nepodařilo zapsat. Nic nebylo odesláno.
+exchange-decide-result-cancelled = Zápis sloučeného projektu byl zrušen. Do zařízení { $peer } nebylo nic odesláno.
+exchange-decide-limit = { $minutes ->
+    [one] Výměna zůstává otevřená nejvýše { $minutes } minutu od vašeho souhlasu.
+    [few] Výměna zůstává otevřená nejvýše { $minutes } minuty od vašeho souhlasu.
+    [many] Výměna zůstává otevřená nejvýše { $minutes } minuty od vašeho souhlasu.
+   *[other] Výměna zůstává otevřená nejvýše { $minutes } minut od vašeho souhlasu.
+}
+exchange-compare-and-decide = Porovnat a rozhodnout…
+exchange-send-nothing = Nic neposílat zpět
+exchange-merging = Obojí se slučuje. Zařízení { $peer } čeká.
+exchange-reloading = Otevírá se sloučený projekt…
+exchange-entering-title = Zadejte kód zobrazený na druhém zařízení
+exchange-entering-intro = Na druhém zařízení zvolte Zobrazit kód. Pak sem napište jednu z adres, které zobrazuje, a jeho kód.
+exchange-address-label = Adresa
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Kód
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Do pole Adresa můžete také vložit celý text kódu: začíná na skribisto-link:.
+exchange-entering-network = Tento počítač nabízí svou vlastní verzi tohoto projektu; nic se tu nenahradí, dokud nezvolíte.
+exchange-connect = Připojit
+# Nadpis konce výměny. { $peer } může být název druhého zařízení.
+exchange-ended-title = Výměna se zařízením { $peer }
+exchange-stopped-title = Výměna se zastavila
+exchange-cancelled-title = Zrušeno
+exchange-declined-title = Odmítli jste
+exchange-declined = Zařízení { $peer } jste odmítli. Nic nebylo odesláno a relace je uzavřena.
+exchange-ended-compare-hint = To, co poslalo zařízení { $peer }, je na tomto počítači. Porovnat a rozhodnout ukáže, jak se to má k tomuto projektu: nahradit ho, sloučit obojí, nebo ponechat obojí.
+exchange-show-new-code = Zobrazit nový kód
+exchange-try-again = Zkusit znovu
+# Krok selhal s chybou, kterou Skribisto neumí popsat vlastními slovy. { $error } je ta chyba.
+exchange-failed-untagged = Výměna se zastavila: { $error }
+
+## Jak výměna skončila. { $peer } je název druhého zařízení.
+exchange-said-same = Zařízení { $peer } i tento počítač mají stejnou verzi tohoto projektu. Nic nebylo odesláno.
+exchange-said-sent-first = Zařízení { $peer } nemělo žádnou kopii tohoto projektu. Obdrželo celou verzi z tohoto počítače a ponechává si ji.
+exchange-said-sent-newer = Verze z tohoto počítače byla novější. Zařízení { $peer } ji obdrželo celou a ponechává si ji.
+exchange-said-sent = Zařízení { $peer } obdrželo celou verzi z tohoto počítače a ponechává si ji.
+exchange-said-received-newer = Zařízení { $peer } má novější verzi tohoto projektu a ta je teď na tomto počítači. Nic se nenahradí, dokud nezvolíte.
+exchange-said-received-both = Verze, kterou poslalo zařízení { $peer }, je na tomto počítači. Změnila se ona i tento projekt: nic se nenahradí, dokud nezvolíte.
+exchange-said-received-no-common = Verze, kterou poslalo zařízení { $peer }, je na tomto počítači, ale ani jeden soubor nemá zaznamenán stav, kterým prošel ten druhý. Nic se nenahradí, dokud nezvolíte.
+exchange-said-received = Verze, kterou poslalo zařízení { $peer }, je na tomto počítači. Nic se nenahradí, dokud nezvolíte.
+exchange-said-peer-ended = Zařízení { $peer } ukončilo výměnu dřív, než byla odeslána jakákoli kopie. Nic se nezměnilo.
+exchange-said-other-project = Zařízení { $peer } má jiný projekt, ne kopii tohoto. Nic nebylo odesláno ani jedním směrem.
+exchange-said-theirs-needs-newer = Kopii, kterou poslalo zařízení { $peer }, zapsala novější verze Skribisto, takže ji zde nelze přečíst. Nebyla ponechána.
+exchange-said-theirs-unreadable = Kopii, kterou poslalo zařízení { $peer }, zde nelze přečíst jako projekt. Nebyla ponechána.
+exchange-said-received-peer-left = Verze, kterou poslalo zařízení { $peer }, je na tomto počítači, ale zařízení { $peer } odešlo dřív, než se dozvědělo, co bude dál. Nic mu nebylo odesláno: vyměňte si projekt později znovu, abyste mu poslali, co rozhodnete. Nic se tu nenahradí, dokud nezvolíte.
+exchange-said-sent-unreadable = Verze z tohoto počítače dorazila do zařízení { $peer } celá, ale zařízení { $peer } oznámilo, že ji nedokáže přečíst, takže ji nepřijalo.
+exchange-said-sent-not-taken = Verze z tohoto počítače dorazila do zařízení { $peer } celá a zařízení { $peer } ji nepřijalo: oznámilo, že má tuto verzi nebo pozdější, nebo jiný projekt.
+exchange-said-peer-left = Zařízení { $peer } odešlo dřív, než výměna skončila. Nic mu nebylo odesláno a nic z toho, co poslalo, se zde neponechává.
+exchange-said-guest-declined = Zařízení { $peer } odmítlo nebo zavřelo svou relaci dřív, než bylo cokoli odesláno. Tento projekt se nezměnil.
+exchange-said-no-result-guest = Zařízení { $peer } obdrželo verzi z tohoto počítače a rozhodlo se nic neposílat zpět: obě verze zůstávají oddělené. Tento projekt se nezměnil.
+exchange-said-peer-needs-newer = Zařízení { $peer } nedokáže přečíst verzi z tohoto počítače: potřebuje novější verzi Skribisto. Zde se nic nezměnilo.
+exchange-said-peer-cannot-read = Zařízení { $peer } nedokázalo přečíst verzi z tohoto počítače. Zde se nic nezměnilo.
+exchange-said-not-taken-held = Verze, kterou poslalo zařízení { $peer }, dorazila, ale tento počítač má tuto verzi nebo pozdější, takže nebyla ponechána.
+exchange-said-not-taken-other = Verze, kterou poslalo zařízení { $peer }, dorazila, ale je to jiný projekt, takže nebyla ponechána.
+exchange-said-result-sent = Sloučený projekt dorazil do zařízení { $peer } celý a zařízení { $peer } si ho ponechává.
+exchange-said-nothing-sent = Zařízení { $peer } bylo oznámeno, že se nic nevrací: obě verze zůstávají oddělené.
+exchange-said-result-unreadable = Sloučený projekt dorazil do zařízení { $peer } celý, ale zařízení { $peer } oznámilo, že ho nedokáže přečíst, takže ho nepřijalo.
+exchange-said-result-not-taken = Sloučený projekt dorazil do zařízení { $peer } celý a zařízení { $peer } ho nepřijalo: oznámilo, že má tuto verzi nebo pozdější.
+exchange-said-unsaid = Výměna skončila, aniž by bylo uvedeno, co se provedlo.
+
+## Jak se popisuje krok výměny, která se zastavila. „Druhé zařízení“ je zařízení na druhé
+## straně.
+exchange-cancelled-nothing = Zrušeno. Nic se nezměnilo.
+exchange-cancelled-await = Čekání na jiné zařízení bylo zastaveno. Kód už neplatí.
+exchange-cancelled-write-offer = Zrušeno dřív, než bylo cokoli odesláno. Druhému zařízení bylo oznámeno odmítnutí.
+exchange-cancelled-serve = Zrušeno dřív, než kopie tohoto projektu dorazila do druhého zařízení celá. Nic z toho, co poslalo, se zde neponechává.
+exchange-cancelled-write-result = Zápis sloučeného projektu byl zrušen. Nic nebylo odesláno.
+exchange-cancelled-reply = Zrušeno dřív, než odpověď dorazila do druhého zařízení celá. Výměna skončila.
+exchange-cancelled-write-mine = Zrušeno dřív, než bylo cokoli odesláno. Tento projekt se nezměnil.
+exchange-cancelled-join = Zrušeno. Druhé zařízení verzi z tohoto počítače nepřijalo, nic z toho, co poslalo, se zde neponechává a tento projekt se nezměnil.
+exchange-refused-cancelled-after-sent = Zrušeno, ale až poté, co druhé zařízení obdrželo celou verzi z tohoto počítače a oznámilo, že si ji ponechává. Nic se nevrátilo a tento projekt se nezměnil.
+exchange-refused-receipt-unconfirmed = Kopie tohoto projektu byla odeslána celá, ale druhé zařízení nepotvrdilo, že ji obdrželo: možná ji má, možná ne. Zde se nic nezměnilo.
+exchange-refused-result-receipt-unconfirmed = Sloučený projekt byl odeslán celý, ale druhé zařízení nepotvrdilo, že ho obdrželo: možná ho má, možná ne.
+exchange-refused-no-session-host = Tato výměna už na tomto počítači není otevřená. Chcete-li si projekt vyměnit znovu, zobrazte nový kód.
+exchange-refused-no-session = Tato výměna už na tomto počítači není otevřená.
+exchange-refused-busy = Ve Skribisto je už otevřená jiná výměna, možná v jiném okně. Nejprve ji dokončete nebo zavřete.
+exchange-refused-session-closed-host = Relace skončila: byla zavřena, její výměna skončila, nebo jí vypršel čas. Chcete-li si projekt vyměnit znovu, zobrazte nový kód.
+exchange-refused-session-closed-guest = Druhé zařízení výměnu ukončilo, nebo tam s tímto kódem už nic nenaslouchá. Nic z něj nepřišlo a tento projekt se nezměnil.
+exchange-refused-session-closed = Relace skončila.
+exchange-refused-too-many-attempts-host = { $attempts ->
+    [one] { $attempts } pokus o připojení selhal, a proto byla relace zavřena: možná to zkoušelo zařízení, které kód nemá. Chcete-li to zkusit znovu, zobrazte nový kód.
+    [few] { $attempts } pokusy o připojení selhaly, a proto byla relace zavřena: možná to zkoušelo zařízení, které kód nemá. Chcete-li to zkusit znovu, zobrazte nový kód.
+    [many] { $attempts } pokusu o připojení selhalo, a proto byla relace zavřena: možná to zkoušelo zařízení, které kód nemá. Chcete-li to zkusit znovu, zobrazte nový kód.
+   *[other] { $attempts } pokusů o připojení selhalo, a proto byla relace zavřena: možná to zkoušelo zařízení, které kód nemá. Chcete-li to zkusit znovu, zobrazte nový kód.
+}
+exchange-refused-too-many-attempts-guest = Druhé zařízení zavřelo svou relaci po příliš mnoha neúspěšných pokusech. Je tam potřeba nový kód.
+exchange-refused-too-many-connections-host = Přišlo tolik připojení, že byla relace zavřena. Chcete-li to zkusit znovu, zobrazte nový kód.
+exchange-refused-too-many-connections-guest = Druhé zařízení zavřelo svou relaci po příliš mnoha připojeních. Je tam potřeba nový kód.
+exchange-refused-handshake-refused = Zařízení na této adrese výměnu neotevřelo: nezobrazuje tento kód, nebo jeho odpověď byla cestou změněna. To neznamená, že je kód chybný. Nic nebylo odesláno.
+exchange-refused-copy-changed-host = Nic nebylo odesláno: kopie tohoto projektu se během pořizování změnila. Chcete-li to zkusit znovu, zobrazte nový kód.
+exchange-refused-copy-changed-guest = Nic nebylo odesláno: kopie tohoto projektu se během pořizování změnila. Zkuste to znovu.
+exchange-refused-result-changed = Nic nebylo odesláno: sloučený projekt se během pořizování své kopie změnil.
+exchange-refused-ended-without-result = Druhé zařízení obdrželo verzi z tohoto počítače a oznámilo, že si ji ponechává, pak ale výměnu ukončilo dřív, než o obou verzích rozhodlo. Nic se nevrátilo a tento projekt se nezměnil.
+exchange-refused-local-error = Na tomto počítači něco selhalo (soubor, připojení nebo jeho zdroj náhodných čísel), a proto se výměna zastavila.
+exchange-refused-other-project = Nic nebylo odesláno: sloučený projekt není kopií projektu druhého zařízení.
+exchange-refused-expired-host = { $minutes ->
+    [one] Během { $minutes } minuty, po kterou kód platil, nepřišlo žádné zařízení. Chcete-li to zkusit znovu, zobrazte nový kód.
+    [few] Během { $minutes } minut, po které kód platil, nepřišlo žádné zařízení. Chcete-li to zkusit znovu, zobrazte nový kód.
+    [many] Během { $minutes } minuty, po kterou kód platil, nepřišlo žádné zařízení. Chcete-li to zkusit znovu, zobrazte nový kód.
+   *[other] Během { $minutes } minut, po které kód platil, nepřišlo žádné zařízení. Chcete-li to zkusit znovu, zobrazte nový kód.
+}
+exchange-refused-expired-guest = Relaci na druhém zařízení vypršel čas. Je tam potřeba nový kód.
+exchange-refused-wrong-code = To, co na této adrese odpovědělo, kód odmítlo. To nedokazuje, že je kód chybný: porovnejte kód a adresu s druhým zařízením a pak to zkuste znovu.
+exchange-refused-unreachable = Žádná odpověď od { $address }. Možná obě zařízení nejsou ve stejné síti, možná připojení blokuje brána firewall, nebo síť drží svá zařízení od sebe odděleně. Nejde o chybný kód.
+exchange-refused-timed-out = Druhé zařízení příliš dlouho neodpovídalo, a proto se výměna zastavila.
+exchange-refused-peer-gone-serve = Spojení s druhým zařízením se uprostřed výměny přerušilo. Nic z toho, co poslalo, se zde neponechává.
+exchange-refused-peer-gone-reply = Druhé zařízení odešlo dřív, než k němu odpověď dorazila celá.
+exchange-refused-peer-gone-join = Spojení s druhým zařízením se uprostřed výměny přerušilo. Nic z toho, co poslalo, se zde neponechává a tento projekt se nezměnil.
+exchange-refused-frame-too-large = Druhé zařízení poslalo víc, než se vejde do jedné zprávy, a proto se výměna zastavila. Nic z toho nebylo ponecháno.
+exchange-refused-transfer-damaged = To, co přišlo z druhého zařízení, nedrželo pohromadě: bylo zkrácené, příliš dlouhé nebo cestou změněné. Nic z toho nebylo ponecháno.
+exchange-refused-unexpected-message = Druhé zařízení poslalo něco, co výměna v tu chvíli neočekává, a proto se výměna zastavila.
+exchange-refused-not-private = Adresa { $address } není v soukromé místní síti, a proto na ni nebylo nic odesláno. Výměna se připojuje jen v rámci domácí nebo kancelářské sítě.
+exchange-refused-no-private-address = Tento počítač nemá v soukromé místní síti žádnou adresu, na které by mohl naslouchat. Připojte ho do stejné sítě jako druhé zařízení a pak zobrazte nový kód.
+exchange-refused-not-a-code = To, co bylo zadáno, nelze přečíst jako adresu a kód. Porovnejte je s druhým zařízením.
+exchange-refused-other-version = Druhé zařízení používá jinou verzi výměny. Aktualizujte Skribisto na obou zařízeních a pak to zkuste znovu.
+exchange-refused-copy-too-large = Kopie v této výměně je větší, než smí být projekt, a proto se výměna zastavila. Nic z ní nebylo ponecháno.
+exchange-refused-copy-unreadable = Nic nebylo odesláno: kopii tohoto projektu pro druhé zařízení se nepodařilo zpětně přečíst.
+exchange-refused-result-unreadable = Nic nebylo odesláno: kopii sloučeného projektu se nepodařilo zpětně přečíst.
+exchange-refused-state-unreadable = Soubor, který uchovává identitu tohoto počítače pro výměny, nelze přečíst: { $path }. Zůstal tak, jak je, a nic nebylo odesláno.
+exchange-refused-no-place = Nic se nestalo: Skribisto nemá na tomto počítači žádnou složku, kde by uchovalo, co výměna potřebuje.
+exchange-refused-not-confirmed = Nic nebylo odesláno: zařízení v relaci není to, kterému jste dali souhlas.
+exchange-refused-wrong-step = Nic se nestalo: relace už není v tomto kroku.
+
+## Zařízení, se kterými proběhla výměna
+exchange-devices-title = Zařízení, se kterými proběhla výměna
+exchange-devices-intro = Zařízení se zapamatuje, jakmile s ním proběhne výměna, a když přijde znovu, je označeno jako známé. Zařízení, které zapomenete, se při další výměně bere jako zařízení, které se připojuje poprvé.
+exchange-devices-none = Zatím žádné zařízení.
+# { $first } a { $last } jsou datum a čas.
+exchange-devices-dates = První výměna { $first }. Naposledy viděno { $last }.
+exchange-devices-forget = Zapomenout
+# Čte odečítač obrazovky na tlačítku Zapomenout u jednoho zařízení.
+exchange-devices-forget-named = Zapomenout zařízení { $device }
+exchange-devices-forgotten = Zařízení { $device } je zapomenuto.
+exchange-devices-not-known = Zařízení { $device } už bylo zapomenuto.

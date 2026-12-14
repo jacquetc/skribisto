@@ -26,6 +26,7 @@ menu-save-as-file = Za&pisz jako pojedynczy plik…
 menu-save-as-folder = Zapisz &jako folder…
 menu-share-copy = Zapisz kopię &dla innego urządzenia…
 menu-bring-in-copy = &Wczytaj kopię…
+menu-exchange = W&ymiana z innym urządzeniem…
 menu-backup = Utw&órz kopię zapasową teraz
 menu-close-work = Za&mknij projekt
 menu-welcome = Okno &startowe…
@@ -5834,6 +5835,10 @@ copies-cancelled-after-recovery = Anulowano. Zanim się zatrzymało, wcześniejs
 copies-cancelled-after-recovery-kept-at = Anulowano. Zanim się zatrzymało, wcześniejsze, przerwane zastąpienie tego projektu zostało dokończone albo cofnięte i tak pozostaje. Wprowadzonej kopii nie ma już tam, gdzie była; jest przechowywana w { $path }.
 copies-share-not-written = Nie zapisano żadnej kopii w { $path }.
 copies-share-no-folder = Nie zapisano żadnej kopii: w { $path } nie ma folderu. Wybierz inny folder.
+# Miejsce, w którym kopia przysłana przez inne urządzenie w ramach wymiany jest przechowywana jako osobny projekt.
+dialog-keep-received-title = Zachowaj kopię jako osobny projekt
+# { $path } to miejsce, w którym kopia miała zostać zachowana; { $error } to powód, dla którego się nie udało.
+copies-keep-received-failed = Nie udało się zachować kopii w { $path }: { $error }
 copies-request-refused = Nic nie zostało zrobione: Skribisto nie mógł wykonać tej prośby w takiej postaci, w jakiej przyszła. Spróbuj ponownie; jeśli to się powtórzy, zgłoś to.
 # Pytanie zadawane, gdy otwierany plik zawiera projekt, który piszący już ma.
 copies-offer-title = Masz już ten projekt
@@ -5843,3 +5848,226 @@ copies-offer-elsewhere-text = { $name } jest kopią projektu „{ $title }”, p
 copies-offer-elsewhere-info = Otwarta w obecnej postaci stanie się drugim projektem obok tamtego. Aby je porównać, otwórz swój projekt, a potem wybierz Projekt ▸ Wczytaj kopię….
 copies-offer-compare = Porównaj
 copies-offer-open-mine = Otwórz mój projekt
+
+## Projekt ▸ Wymiana z innym urządzeniem…
+## Dwa urządzenia w tej samej sieci lokalnej wymieniają się tym projektem: jedno pokazuje kod, drugie
+## go wpisuje, i każde dostaje to, czego mu brakuje. „Drugie urządzenie” to urządzenie po drugiej
+## stronie; { $peer } to nazwa, którą samo sobie nadało. „Ten projekt” to projekt otwarty w oknie.
+## „Kod” jest pokazywany na ekranie: obraz, który inne urządzenie może odczytać, a tę samą sesję
+## otwiera też adres i dwadzieścia znaków wpisanych na innym komputerze.
+exchange-title = Wymiana z innym urządzeniem
+# Nazwa, którą ten komputer nadaje wysyłanej kopii, gdy nie zna nazwy drugiego urządzenia.
+exchange-copy-label = Wymiana
+# Tak mówi się o urządzeniu, które nie podało nazwy. Wstawiane także po słowie „Urządzenie” („Urządzenie bez nazwy”).
+exchange-unnamed-device = bez nazwy
+exchange-close = Zamknij
+exchange-cancel = Anuluj
+exchange-back = Wstecz
+exchange-start-intro = Wymień się tym projektem z innym urządzeniem: oba porównują swoje wersje i każde dostaje to, czego mu brakuje. Na tym komputerze nic nie zostanie zastąpione, zanim wybierzesz.
+exchange-start-network = Oba urządzenia muszą być w tej samej sieci lokalnej, w domu lub w pracy. Nic nie przechodzi przez internet.
+exchange-show-code = Pokaż kod
+exchange-show-code-hint = Ten komputer pokazuje kod i czeka na drugie urządzenie.
+exchange-enter-code = Wpisz kod
+exchange-enter-code-hint = Drugie urządzenie pokazuje kod, a ten komputer go wpisuje.
+exchange-devices-button = Urządzenia, z którymi odbyła się wymiana…
+exchange-showing-title = Pokaż ten kod drugiemu urządzeniu
+exchange-showing-intro = Inne urządzenie może odczytać poniższy kod. Na innym komputerze wybierz Projekt ▸ Wymiana z innym urządzeniem… ▸ Wpisz kod, a potem wpisz jeden z adresów i kod.
+exchange-addresses-label = Adres
+exchange-typed-code-label = Kod
+exchange-typed-code-hint = Tylko litery i cyfry; wielkość liter nie ma znaczenia, a myślniki można pominąć.
+# Tekst zastępczy kodu pokazanego jako obraz: { $code } to kod do wpisania, { $address } to adres z portem.
+exchange-code-alternative = Kod, który inne urządzenie może odczytać. Tę samą wymianę otwiera adres { $address } i kod { $code }.
+# Odczytywane przez czytnik ekranu zamiast kodu: { $code } to kod ze spacją między znakami.
+exchange-typed-code-spoken = Kod: { $code }
+exchange-waiting-for-device = Czekanie na drugie urządzenie…
+exchange-showing-limits = { $minutes ->
+    [one] Kod służy do jednej wymiany, najwyżej przez { $minutes } minutę. Potem nic już nie nasłuchuje na tym komputerze.
+    [few] Kod służy do jednej wymiany, najwyżej przez { $minutes } minuty. Potem nic już nie nasłuchuje na tym komputerze.
+    [many] Kod służy do jednej wymiany, najwyżej przez { $minutes } minut. Potem nic już nie nasłuchuje na tym komputerze.
+   *[other] Kod służy do jednej wymiany, najwyżej przez { $minutes } minuty. Potem nic już nie nasłuchuje na tym komputerze.
+}
+exchange-showing-firewall = Jeśli drugie urządzenie nie może się połączyć, być może blokuje je zapora na tym komputerze albo sieć oddziela od siebie swoje urządzenia.
+exchange-stop = Zatrzymaj
+exchange-asking-title = Urządzenie { $peer } chce wymienić się tym projektem
+exchange-asking-question = Wymienić się tym projektem z urządzeniem { $peer }?
+exchange-peer-first-time = Urządzenie { $peer } łączy się z tym komputerem po raz pierwszy. Upewnij się, że to urządzenie, z którym się wymieniasz.
+exchange-peer-known = Wymiana z urządzeniem { $peer } już się kiedyś odbyła.
+exchange-peer-known-as = Wymiana z tym urządzeniem już się kiedyś odbyła, gdy nazywało się { $known_as }.
+exchange-asking-nothing-sent = Nic z tego projektu nie zostało wysłane. Nic nie zostanie wysłane, zanim odpowiesz.
+exchange-asking-limit = { $minutes ->
+    [one] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minutę.
+    [few] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minuty.
+    [many] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minut.
+   *[other] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minuty.
+}
+exchange-refuse = Odmów
+exchange-accept = Wymień się
+exchange-writing-title = Zapisywanie kopii tego projektu
+exchange-writing-result-title = Zapisywanie połączonego projektu dla urządzenia { $peer }
+exchange-hosting-title = Wymiana z urządzeniem { $peer }
+exchange-joining-title = Wymiana z drugim urządzeniem
+exchange-replying-title = Wysyłanie połączonego projektu do urządzenia { $peer }
+exchange-replying-nothing-title = Informowanie urządzenia { $peer }, że nic nie wraca
+exchange-phase-writing = Zapisywanie kopii tego projektu…
+exchange-phase-starting = Uruchamianie…
+exchange-phase-waiting-host = Czekanie na urządzenie { $peer }…
+exchange-phase-waiting-guest = Czekanie na drugie urządzenie: osoba, która na nim pisze, może właśnie odpowiadać albo łączyć obie wersje.
+exchange-phase-sending = Wysyłanie kopii tego projektu…
+exchange-phase-sending-result = Wysyłanie połączonego projektu do urządzenia { $peer }…
+exchange-phase-receiving = Odbieranie kopii z drugiego urządzenia…
+exchange-phase-comparing = Porównywanie obu wersji…
+exchange-cancelling = Anulowanie… Wymiana zatrzyma się na swoim następnym kroku. Gdy się zatrzyma, będzie tu napisane, co się stało.
+exchange-cancel-is-a-request = Anuluj prosi wymianę o zatrzymanie. To, co już dotarło do drugiego urządzenia, tam zostaje.
+exchange-hosting-limit = { $minutes ->
+    [one] Wymiana pozostaje otwarta najwyżej przez { $minutes } minutę od Twojej zgody.
+    [few] Wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od Twojej zgody.
+    [many] Wymiana pozostaje otwarta najwyżej przez { $minutes } minut od Twojej zgody.
+   *[other] Wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od Twojej zgody.
+}
+exchange-joining-limit = { $minutes ->
+    [one] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minutę.
+    [few] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minuty.
+    [many] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minut.
+   *[other] Ten komputer czeka na każdą odpowiedź drugiego urządzenia najwyżej { $minutes } minuty.
+}
+exchange-decide-title = Urządzenie { $peer } czeka na Twoją decyzję
+exchange-decide-both = Od czasu, gdy były takie same, zmieniono i ten projekt, i wersję wysłaną przez urządzenie { $peer }.
+exchange-decide-no-common = Wersja wysłana przez urządzenie { $peer } jest kopią tego projektu, ale żaden z dwóch plików nie zawiera zapisu stanu, przez który przeszedł drugi.
+exchange-decide-choices = Urządzenie { $peer } czeka na to, co mu odeślesz. Porównaj i zdecyduj łączy oba, a połączony projekt trafia do urządzenia { $peer }. Nie odsyłaj niczego zachowuje je osobno.
+exchange-decide-merged-not-shown = Oba zostały połączone, ale to okno nie otworzyło wyniku, więc nie można go stąd wysłać.
+exchange-decide-result-not-written = Nie udało się zapisać połączonego projektu dla urządzenia { $peer }. Nic nie zostało wysłane.
+exchange-decide-result-cancelled = Zapisywanie połączonego projektu zostało anulowane. Nic nie zostało wysłane do urządzenia { $peer }.
+exchange-decide-limit = { $minutes ->
+    [one] Wymiana pozostaje otwarta najwyżej przez { $minutes } minutę od Twojej zgody.
+    [few] Wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od Twojej zgody.
+    [many] Wymiana pozostaje otwarta najwyżej przez { $minutes } minut od Twojej zgody.
+   *[other] Wymiana pozostaje otwarta najwyżej przez { $minutes } minuty od Twojej zgody.
+}
+exchange-compare-and-decide = Porównaj i zdecyduj…
+exchange-send-nothing = Nie odsyłaj niczego
+exchange-merging = Łączenie obu. Urządzenie { $peer } czeka.
+exchange-reloading = Otwieranie połączonego projektu…
+exchange-entering-title = Wpisz kod pokazany na drugim urządzeniu
+exchange-entering-intro = Na drugim urządzeniu wybierz Pokaż kod. Potem wpisz tutaj jeden z pokazanych tam adresów i jego kod.
+exchange-address-label = Adres
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Kod
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Możesz też wkleić pełny tekst kodu w pole Adres: zaczyna się od skribisto-link:.
+exchange-entering-network = Ten komputer oferuje własną wersję tego projektu; nic tutaj nie zostanie zastąpione, zanim wybierzesz.
+exchange-connect = Nawiąż połączenie
+# Tytuł końca wymiany. { $peer } może być nazwą drugiego urządzenia.
+exchange-ended-title = Wymiana z urządzeniem { $peer }
+exchange-stopped-title = Wymiana się zatrzymała
+exchange-cancelled-title = Anulowano
+exchange-declined-title = Odmówiono
+exchange-declined = Odmówiono urządzeniu { $peer }. Nic nie zostało wysłane, a sesja jest zamknięta.
+exchange-ended-compare-hint = To, co wysłało urządzenie { $peer }, jest na tym komputerze. Porównaj i zdecyduj pokazuje, jak ma się to do tego projektu: zastąp go, połącz oba albo zachowaj oba.
+exchange-show-new-code = Pokaż nowy kod
+exchange-try-again = Spróbuj ponownie
+# Krok zakończył się błędem, którego Skribisto nie umie opisać własnymi słowami. { $error } to ten błąd.
+exchange-failed-untagged = Wymiana się zatrzymała: { $error }
+
+## Jak zakończyła się wymiana. { $peer } to nazwa drugiego urządzenia.
+exchange-said-same = Urządzenie { $peer } i ten komputer mają tę samą wersję tego projektu. Nic nie zostało wysłane.
+exchange-said-sent-first = Urządzenie { $peer } nie miało kopii tego projektu. Otrzymało w całości wersję z tego komputera i ją zachowuje.
+exchange-said-sent-newer = Wersja z tego komputera była nowsza. Urządzenie { $peer } otrzymało ją w całości i ją zachowuje.
+exchange-said-sent = Urządzenie { $peer } otrzymało w całości wersję z tego komputera i ją zachowuje.
+exchange-said-received-newer = Urządzenie { $peer } ma nowszą wersję tego projektu i jest ona teraz na tym komputerze. Nic nie zostanie zastąpione, dopóki nie wybierzesz.
+exchange-said-received-both = Wersja wysłana przez urządzenie { $peer } jest na tym komputerze. Zmieniono i ją, i ten projekt: nic nie zostanie zastąpione, dopóki nie wybierzesz.
+exchange-said-received-no-common = Wersja wysłana przez urządzenie { $peer } jest na tym komputerze, ale żaden z dwóch plików nie zawiera zapisu stanu, przez który przeszedł drugi. Nic nie zostanie zastąpione, dopóki nie wybierzesz.
+exchange-said-received = Wersja wysłana przez urządzenie { $peer } jest na tym komputerze. Nic nie zostanie zastąpione, dopóki nie wybierzesz.
+exchange-said-peer-ended = Urządzenie { $peer } zakończyło wymianę, zanim wysłano jakąkolwiek kopię. Nic się nie zmieniło.
+exchange-said-other-project = Urządzenie { $peer } ma inny projekt, a nie kopię tego. Nic nie zostało wysłane w żadną stronę.
+exchange-said-theirs-needs-newer = Kopię wysłaną przez urządzenie { $peer } zapisano w nowszej wersji Skribisto, więc nie można jej tu odczytać. Nie została zachowana.
+exchange-said-theirs-unreadable = Kopii wysłanej przez urządzenie { $peer } nie da się tu odczytać jako projektu. Nie została zachowana.
+exchange-said-received-peer-left = Wersja wysłana przez urządzenie { $peer } jest na tym komputerze, ale urządzenie { $peer } rozłączyło się, zanim dowiedziało się, co dalej. Nic nie zostało do niego wysłane: wymień się z nim ponownie później, aby wysłać mu to, co postanowisz. Nic tutaj nie zostanie zastąpione, dopóki nie wybierzesz.
+exchange-said-sent-unreadable = Wersja z tego komputera dotarła w całości do urządzenia { $peer }, ale urządzenie { $peer } odpowiedziało, że nie może jej odczytać, więc jej nie przyjęło.
+exchange-said-sent-not-taken = Wersja z tego komputera dotarła w całości do urządzenia { $peer }, a urządzenie { $peer } jej nie przyjęło: odpowiedziało, że ma tę wersję lub późniejszą albo inny projekt.
+exchange-said-peer-left = Urządzenie { $peer } rozłączyło się przed końcem wymiany. Nic nie zostało do niego wysłane i nic z tego, co wysłało, nie jest tu zachowane.
+exchange-said-guest-declined = Urządzenie { $peer } odmówiło albo zamknęło swoją sesję, zanim cokolwiek wysłano. Ten projekt się nie zmienił.
+exchange-said-no-result-guest = Urządzenie { $peer } otrzymało wersję z tego komputera i postanowiło niczego nie odsyłać: obie wersje pozostają osobno. Ten projekt się nie zmienił.
+exchange-said-peer-needs-newer = Urządzenie { $peer } nie może odczytać wersji z tego komputera: potrzebuje nowszej wersji Skribisto. Nic się tu nie zmieniło.
+exchange-said-peer-cannot-read = Urządzenie { $peer } nie mogło odczytać wersji z tego komputera. Nic się tu nie zmieniło.
+exchange-said-not-taken-held = Wersja wysłana przez urządzenie { $peer } dotarła, ale ten komputer ma tę wersję lub późniejszą, więc nie została zachowana.
+exchange-said-not-taken-other = Wersja wysłana przez urządzenie { $peer } dotarła, ale to inny projekt, więc nie została zachowana.
+exchange-said-result-sent = Połączony projekt dotarł w całości do urządzenia { $peer }, a urządzenie { $peer } go zachowuje.
+exchange-said-nothing-sent = Urządzenie { $peer } dostało informację, że nic nie wraca: obie wersje pozostają osobno.
+exchange-said-result-unreadable = Połączony projekt dotarł w całości do urządzenia { $peer }, ale urządzenie { $peer } odpowiedziało, że nie może go odczytać, więc go nie przyjęło.
+exchange-said-result-not-taken = Połączony projekt dotarł w całości do urządzenia { $peer }, a urządzenie { $peer } go nie przyjęło: odpowiedziało, że ma tę wersję lub późniejszą.
+exchange-said-unsaid = Wymiana zakończyła się bez informacji o tym, co zostało zrobione.
+
+## Jak opisany jest krok wymiany, która się zatrzymała. „Drugie urządzenie” to urządzenie po
+## drugiej stronie.
+exchange-cancelled-nothing = Anulowano. Nic się nie zmieniło.
+exchange-cancelled-await = Przestano czekać na inne urządzenie. Kod już nie działa.
+exchange-cancelled-write-offer = Anulowano, zanim cokolwiek wysłano. Drugie urządzenie dostało odmowę.
+exchange-cancelled-serve = Anulowano, zanim kopia tego projektu dotarła w całości do drugiego urządzenia. Nic z tego, co ono wysłało, nie jest tu zachowane.
+exchange-cancelled-write-result = Zapisywanie połączonego projektu zostało anulowane. Nic nie zostało wysłane.
+exchange-cancelled-reply = Anulowano, zanim odpowiedź dotarła w całości do drugiego urządzenia. Wymiana jest zakończona.
+exchange-cancelled-write-mine = Anulowano, zanim cokolwiek wysłano. Ten projekt się nie zmienił.
+exchange-cancelled-join = Anulowano. Drugie urządzenie nie przyjęło wersji z tego komputera, nic z tego, co wysłało, nie jest tu zachowane, a ten projekt się nie zmienił.
+exchange-refused-cancelled-after-sent = Anulowano, ale dopiero gdy drugie urządzenie otrzymało już w całości wersję z tego komputera i odpowiedziało, że ją zachowuje. Nic nie wróciło, a ten projekt się nie zmienił.
+exchange-refused-receipt-unconfirmed = Kopia tego projektu została wysłana w całości, ale drugie urządzenie nie potwierdziło, że ją otrzymało: może ją mieć, a może nie. Nic się tu nie zmieniło.
+exchange-refused-result-receipt-unconfirmed = Połączony projekt został wysłany w całości, ale drugie urządzenie nie potwierdziło, że go otrzymało: może go mieć, a może nie.
+exchange-refused-no-session-host = Ta wymiana nie jest już otwarta na tym komputerze. Pokaż nowy kod, aby wymienić się ponownie.
+exchange-refused-no-session = Ta wymiana nie jest już otwarta na tym komputerze.
+exchange-refused-busy = W Skribisto jest już otwarta inna wymiana, być może w innym oknie. Najpierw ją dokończ lub zamknij.
+exchange-refused-session-closed-host = Sesja się zakończyła: została zamknięta, jej wymiana dobiegła końca albo skończył się jej czas. Pokaż nowy kod, aby wymienić się ponownie.
+exchange-refused-session-closed-guest = Drugie urządzenie zakończyło wymianę albo nic już tam nie nasłuchuje z tym kodem. Nic od niego nie przyszło, a ten projekt się nie zmienił.
+exchange-refused-session-closed = Sesja się zakończyła.
+exchange-refused-too-many-attempts-host = { $attempts ->
+    [one] { $attempts } próba połączenia się nie powiodła, więc sesja została zamknięta: być może próbowało się połączyć urządzenie, które nie ma kodu. Pokaż nowy kod, aby spróbować ponownie.
+    [few] { $attempts } próby połączenia się nie powiodły, więc sesja została zamknięta: być może próbowało się połączyć urządzenie, które nie ma kodu. Pokaż nowy kod, aby spróbować ponownie.
+    [many] { $attempts } prób połączenia się nie powiodło, więc sesja została zamknięta: być może próbowało się połączyć urządzenie, które nie ma kodu. Pokaż nowy kod, aby spróbować ponownie.
+   *[other] { $attempts } próby połączenia się nie powiodło, więc sesja została zamknięta: być może próbowało się połączyć urządzenie, które nie ma kodu. Pokaż nowy kod, aby spróbować ponownie.
+}
+exchange-refused-too-many-attempts-guest = Drugie urządzenie zamknęło swoją sesję po zbyt wielu nieudanych próbach. Potrzebny jest tam nowy kod.
+exchange-refused-too-many-connections-host = Nadeszło tyle połączeń, że sesja została zamknięta. Pokaż nowy kod, aby spróbować ponownie.
+exchange-refused-too-many-connections-guest = Drugie urządzenie zamknęło swoją sesję po zbyt wielu połączeniach. Potrzebny jest tam nowy kod.
+exchange-refused-handshake-refused = Urządzenie pod tym adresem nie otworzyło wymiany: nie pokazuje tego kodu albo jego odpowiedź została zmieniona po drodze. To nie znaczy, że kod jest błędny. Nic nie zostało wysłane.
+exchange-refused-copy-changed-host = Nic nie zostało wysłane: kopia tego projektu zmieniła się w trakcie jej sporządzania. Pokaż nowy kod, aby spróbować ponownie.
+exchange-refused-copy-changed-guest = Nic nie zostało wysłane: kopia tego projektu zmieniła się w trakcie jej sporządzania. Spróbuj ponownie.
+exchange-refused-result-changed = Nic nie zostało wysłane: połączony projekt zmienił się w trakcie sporządzania jego kopii.
+exchange-refused-ended-without-result = Drugie urządzenie otrzymało wersję z tego komputera i odpowiedziało, że ją zachowuje, a potem zakończyło wymianę, zanim zdecydowało o obu wersjach. Nic nie wróciło, a ten projekt się nie zmienił.
+exchange-refused-local-error = Coś zawiodło na tym komputerze (plik, połączenie lub jego źródło liczb losowych), więc wymiana się zatrzymała.
+exchange-refused-other-project = Nic nie zostało wysłane: połączony projekt nie jest kopią projektu drugiego urządzenia.
+exchange-refused-expired-host = { $minutes ->
+    [one] W ciągu { $minutes } minuty, przez którą działał kod, nie zgłosiło się żadne urządzenie. Pokaż nowy kod, aby spróbować ponownie.
+    [few] W ciągu { $minutes } minut, przez które działał kod, nie zgłosiło się żadne urządzenie. Pokaż nowy kod, aby spróbować ponownie.
+    [many] W ciągu { $minutes } minut, przez które działał kod, nie zgłosiło się żadne urządzenie. Pokaż nowy kod, aby spróbować ponownie.
+   *[other] W ciągu { $minutes } minuty, przez które działał kod, nie zgłosiło się żadne urządzenie. Pokaż nowy kod, aby spróbować ponownie.
+}
+exchange-refused-expired-guest = Czas sesji na drugim urządzeniu minął. Potrzebny jest tam nowy kod.
+exchange-refused-wrong-code = To, co odpowiedziało pod tym adresem, odrzuciło kod. Nie dowodzi to, że kod jest błędny: porównaj kod i adres z drugim urządzeniem, a potem spróbuj ponownie.
+exchange-refused-unreachable = Brak odpowiedzi od { $address }. Być może oba urządzenia nie są w tej samej sieci, zapora blokuje połączenie albo sieć oddziela od siebie swoje urządzenia. To nie jest błędny kod.
+exchange-refused-timed-out = Drugie urządzenie zbyt długo nie odpowiadało, więc wymiana się zatrzymała.
+exchange-refused-peer-gone-serve = Połączenie z drugim urządzeniem przerwało się w trakcie wymiany. Nic z tego, co ono wysłało, nie jest tu zachowane.
+exchange-refused-peer-gone-reply = Drugiego urządzenia już nie było, zanim odpowiedź dotarła do niego w całości.
+exchange-refused-peer-gone-join = Połączenie z drugim urządzeniem przerwało się w trakcie wymiany. Nic z tego, co ono wysłało, nie jest tu zachowane, a ten projekt się nie zmienił.
+exchange-refused-frame-too-large = Drugie urządzenie wysłało więcej, niż może zmieścić jedna wiadomość, więc wymiana się zatrzymała. Nic z tego nie zostało zachowane.
+exchange-refused-transfer-damaged = To, co przyszło z drugiego urządzenia, nie było spójne: zostało ucięte, było za długie albo zmieniło się po drodze. Nic z tego nie zostało zachowane.
+exchange-refused-unexpected-message = Drugie urządzenie wysłało coś, czego wymiana w tym momencie się nie spodziewa, więc wymiana się zatrzymała.
+exchange-refused-not-private = Adres { $address } nie należy do prywatnej sieci lokalnej, więc nic nie zostało pod niego wysłane. Wymiana łączy się tylko w obrębie sieci domowej lub biurowej.
+exchange-refused-no-private-address = Ten komputer nie ma adresu w prywatnej sieci lokalnej, na którym mógłby nasłuchiwać. Połącz go z tą samą siecią co drugie urządzenie, a potem pokaż nowy kod.
+exchange-refused-not-a-code = Tego, co wpisano, nie da się odczytać jako adresu i kodu. Porównaj je z drugim urządzeniem.
+exchange-refused-other-version = Drugie urządzenie używa innej wersji wymiany. Zaktualizuj Skribisto na obu urządzeniach, a potem spróbuj ponownie.
+exchange-refused-copy-too-large = Kopia w tej wymianie jest większa, niż może być projekt, więc wymiana się zatrzymała. Nic z niej nie zostało zachowane.
+exchange-refused-copy-unreadable = Nic nie zostało wysłane: kopii tego projektu dla drugiego urządzenia nie udało się ponownie odczytać.
+exchange-refused-result-unreadable = Nic nie zostało wysłane: kopii połączonego projektu nie udało się ponownie odczytać.
+exchange-refused-state-unreadable = Nie można odczytać pliku, który przechowuje tożsamość tego komputera na potrzeby wymian: { $path }. Pozostawiono go bez zmian i nic nie zostało wysłane.
+exchange-refused-no-place = Nic nie zostało zrobione: Skribisto nie ma na tym komputerze folderu, w którym mógłby przechowywać to, czego potrzebuje wymiana.
+exchange-refused-not-confirmed = Nic nie zostało wysłane: urządzenie w sesji nie jest tym, na które wyrażono zgodę.
+exchange-refused-wrong-step = Nic nie zostało zrobione: sesja nie jest już na tym etapie.
+
+## Urządzenia, z którymi odbyła się wymiana
+exchange-devices-title = Urządzenia, z którymi odbyła się wymiana
+exchange-devices-intro = Urządzenie jest zapamiętywane po wymianie z nim i rozpoznawane jako znane, gdy pojawi się ponownie. Urządzenie, które zapomnisz, przy następnej wymianie jest traktowane jak urządzenie łączące się po raz pierwszy.
+exchange-devices-none = Na razie żadnego urządzenia.
+# { $first } i { $last } to data i godzina.
+exchange-devices-dates = Pierwsza wymiana: { $first }. Ostatnio widziane: { $last }.
+exchange-devices-forget = Zapomnij
+# Odczytywane przez czytnik ekranu na przycisku Zapomnij przy jednym urządzeniu.
+exchange-devices-forget-named = Zapomnij urządzenie { $device }
+exchange-devices-forgotten = Urządzenie { $device } zostało zapomniane.
+exchange-devices-not-known = Urządzenie { $device } było już zapomniane.

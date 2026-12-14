@@ -26,6 +26,7 @@ menu-save-as-file = Konservi kiel unu &dosieron…
 menu-save-as-folder = Konservi kie&l dosierujon…
 menu-share-copy = Konservi &kopion por alia aparato…
 menu-bring-in-copy = Enpor&ti kopion…
+menu-exchange = Inter&ŝanĝi kun alia aparato…
 menu-backup = &Sekurkopii nun
 menu-close-work = F&ermi verkon
 menu-welcome = &Bonvenon…
@@ -4814,6 +4815,10 @@ copies-cancelled-after-recovery = Nuligita. Antaŭ ol ĝi haltis, pli frua inter
 copies-cancelled-after-recovery-kept-at = Nuligita. Antaŭ ol ĝi haltis, pli frua interrompita anstataŭigo de ĉi tiu projekto estis finita aŭ malfarita, kaj tiel restas. La enportita kopio ne plu estas kie ĝi estis; ĝi estas konservata ĉe { $path }.
 copies-share-not-written = Neniu kopio estis skribita ĉe { $path }.
 copies-share-no-folder = Neniu kopio estis skribita: ne estas dosierujo ĉe { $path }. Elektu alian dosierujon.
+# Kie kopio, kiun alia aparato sendis per interŝanĝo, estas konservata kiel memstara verko.
+dialog-keep-received-title = Konservi la kopion kiel apartan verkon
+# { $path } estas kie la kopio estis konservota; { $error } kial tio ne eblis.
+copies-keep-received-failed = Ne eblis konservi la kopion ĉe { $path }: { $error }
 copies-request-refused = Nenio estis farita: Skribisto ne povis plenumi ĉi tiun peton tia, kia ĝi estis farita. Reprovu; se tio denove okazas, bonvolu raporti ĝin.
 # Demandata, kiam malfermata dosiero enhavas verkon, kiun la verkisto jam havas.
 copies-offer-title = Vi jam havas ĉi tiun verkon
@@ -4823,3 +4828,212 @@ copies-offer-elsewhere-text = { $name } estas kopio de «{ $title }», konservit
 copies-offer-elsewhere-info = Malfermite tia, kia ĝi estas, ĝi fariĝas dua verko apud tiu. Por kompari la du, malfermu vian verkon, poste elektu Verko ▸ Enporti kopion….
 copies-offer-compare = Kompari
 copies-offer-open-mine = Malfermi mian verkon
+
+## Verko ▸ Interŝanĝi kun alia aparato…
+## Du aparatoj en la sama loka reto interŝanĝas ĉi tiun verkon: unu montras kodon, la alia
+## entajpas ĝin, kaj ĉiu ricevas tion, kio mankas al ĝi. «La alia aparato» estas la aparato ĉe la
+## alia flanko; { $peer } estas la nomo, kiun ĝi donis al si. «Ĉi tiu verko» estas tiu malfermita
+## en la fenestro. «La kodo» estas montrata sur la ekrano: bildo, kiun alia aparato povas legi, kaj
+## la sama seanco malfermiĝas per adreso kaj dudek signoj tajpitaj en alia komputilo.
+exchange-title = Interŝanĝi kun alia aparato
+# La nomo, kiun ĉi tiu komputilo donas al la kopio, kiun ĝi sendas, kiam ĝi ne konas la nomon de la alia aparato.
+exchange-copy-label = Interŝanĝo
+# Dirita pri aparato, kiu donis neniun nomon.
+exchange-unnamed-device = Aparato sen nomo
+exchange-close = Fermi
+exchange-cancel = Nuligi
+exchange-back = Reen
+exchange-start-intro = Interŝanĝu ĉi tiun verkon kun alia aparato: la du komparas siajn versiojn, kaj ĉiu ricevas tion, kio mankas al ĝi. Nenio estas anstataŭigata en ĉi tiu komputilo, antaŭ ol vi elektas.
+exchange-start-network = Ambaŭ aparatoj devas esti en la sama loka reto, hejme aŭ ĉe la laborejo. Nenio trairas la interreton.
+exchange-show-code = Montri kodon
+exchange-show-code-hint = Ĉi tiu komputilo montras kodon kaj atendas la alian aparaton.
+exchange-enter-code = Entajpi kodon
+exchange-enter-code-hint = La alia aparato montras kodon, kaj ĉi tiu komputilo entajpas ĝin.
+exchange-devices-button = Aparatoj, kun kiuj vi interŝanĝis…
+exchange-showing-title = Montru ĉi tiun kodon al la alia aparato
+exchange-showing-intro = Alia aparato povas legi la suban kodon. En alia komputilo elektu Verko ▸ Interŝanĝi kun alia aparato… ▸ Entajpi kodon, kaj tajpu unu el la adresoj kaj la kodon.
+exchange-addresses-label = Adreso
+exchange-typed-code-label = Kodo
+exchange-typed-code-hint = Nur literoj kaj ciferoj; majuskloj ne gravas, kaj la streketoj povas esti ellasitaj.
+# La teksta alternativo de la kodo montrata kiel bildo: { $code } estas la tajpota kodo, { $address } adreso kun sia pordo.
+exchange-code-alternative = Kodo, kiun alia aparato povas legi. La sama interŝanĝo malfermiĝas per la adreso { $address } kaj la kodo { $code }.
+# Legata de ekranlegilo anstataŭ la kodo: { $code } estas la kodo kun spaceto inter ĝiaj signoj.
+exchange-typed-code-spoken = Kodo: { $code }
+exchange-waiting-for-device = Atendado de la alia aparato…
+exchange-showing-limits = { $minutes ->
+    [one] La kodo funkcias por unu interŝanĝo, dum maksimume { $minutes } minuto. Post tio, nenio aŭskultas en ĉi tiu komputilo.
+   *[other] La kodo funkcias por unu interŝanĝo, dum maksimume { $minutes } minutoj. Post tio, nenio aŭskultas en ĉi tiu komputilo.
+}
+exchange-showing-firewall = Se la alia aparato ne povas konektiĝi, eble fajroŝirmilo en ĉi tiu komputilo blokas ĝin, aŭ eble la reto tenas siajn aparatojn apartaj.
+exchange-stop = Ĉesi
+exchange-asking-title = { $peer } volas interŝanĝi ĉi tiun verkon
+exchange-asking-question = Ĉu interŝanĝi ĉi tiun verkon kun { $peer }?
+exchange-peer-first-time = Estas la unua fojo, ke { $peer } konektiĝas al ĉi tiu komputilo. Certiĝu, ke ĝi estas la aparato, kun kiu vi interŝanĝas.
+exchange-peer-known = Vi jam interŝanĝis kun { $peer } antaŭe.
+exchange-peer-known-as = Vi jam interŝanĝis kun ĉi tiu aparato antaŭe, kiam ĝi nomiĝis { $known_as }.
+exchange-asking-nothing-sent = Nenio el ĉi tiu verko estis sendita. Nenio estas sendata, antaŭ ol vi respondas.
+exchange-asking-limit = { $minutes ->
+    [one] { $peer } atendas vian respondon dum maksimume { $minutes } minuto.
+   *[other] { $peer } atendas vian respondon dum maksimume { $minutes } minutoj.
+}
+exchange-refuse = Rifuzi
+exchange-accept = Interŝanĝi
+exchange-writing-title = Skribado de kopio de ĉi tiu verko
+exchange-writing-result-title = Skribado de la kunfandita verko por { $peer }
+exchange-hosting-title = Interŝanĝo kun { $peer }
+exchange-joining-title = Interŝanĝo kun la alia aparato
+exchange-replying-title = Sendado de la kunfandita verko al { $peer }
+exchange-replying-nothing-title = Sciigo al { $peer }, ke nenio revenas
+exchange-phase-writing = Skribado de kopio de ĉi tiu verko…
+exchange-phase-starting = Lanĉado…
+exchange-phase-waiting-host = Atendado de { $peer }…
+exchange-phase-waiting-guest = Atendado de la alia aparato: ĝia verkisto eble respondas, aŭ kunfandas la du versiojn.
+exchange-phase-sending = Sendado de la kopio de ĉi tiu verko…
+exchange-phase-sending-result = Sendado de la kunfandita verko al { $peer }…
+exchange-phase-receiving = Ricevado de la kopio de la alia aparato…
+exchange-phase-comparing = Komparado de la du versioj…
+exchange-cancelling = Nuligado… La interŝanĝo haltas ĉe sia sekva paŝo. Kio okazis, estos dirita ĉi tie, kiam ĝi haltos.
+exchange-cancel-is-a-request = Nuligi petas la interŝanĝon halti. Kio ajn jam atingis la alian aparaton, restas tie.
+exchange-hosting-limit = { $minutes ->
+    [one] La interŝanĝo restas malfermita ĝis { $minutes } minuto post via jeso.
+   *[other] La interŝanĝo restas malfermita ĝis { $minutes } minutoj post via jeso.
+}
+exchange-joining-limit = { $minutes ->
+    [one] Ĉi tiu komputilo atendas ĉiun respondon de la alia aparato dum maksimume { $minutes } minuto.
+   *[other] Ĉi tiu komputilo atendas ĉiun respondon de la alia aparato dum maksimume { $minutes } minutoj.
+}
+exchange-decide-title = { $peer } atendas vian decidon
+exchange-decide-both = Ĉi tiu verko kaj la versio, kiun { $peer } sendis, ambaŭ estis ŝanĝitaj, de kiam ili estis samaj.
+exchange-decide-no-common = La versio, kiun { $peer } sendis, estas kopio de ĉi tiu verko, sed neniu el la du dosieroj registras staton, kiun la alia trairis.
+exchange-decide-choices = { $peer } atendas tion, kion vi resendos. Kompari kaj decidi kunfandas la du, kaj la kunfandita verko iras al { $peer }. Resendi nenion tenas la du apartaj.
+exchange-decide-merged-not-shown = La du estis kunfanditaj, sed ĉi tiu fenestro ne malfermis la rezulton, do ĝi ne povas esti sendita de ĉi tie.
+exchange-decide-result-not-written = Ne eblis skribi la kunfanditan verkon por { $peer }. Nenio estis sendita.
+exchange-decide-result-cancelled = La skribado de la kunfandita verko estis nuligita. Nenio estis sendita al { $peer }.
+exchange-decide-limit = { $minutes ->
+    [one] La interŝanĝo restas malfermita ĝis { $minutes } minuto post via jeso.
+   *[other] La interŝanĝo restas malfermita ĝis { $minutes } minutoj post via jeso.
+}
+exchange-compare-and-decide = Kompari kaj decidi…
+exchange-send-nothing = Resendi nenion
+exchange-merging = Kunfandado de la du. { $peer } atendas.
+exchange-reloading = Malfermado de la kunfandita verko…
+exchange-entering-title = Entajpu la kodon montratan sur la alia aparato
+exchange-entering-intro = Sur la alia aparato elektu Montri kodon. Poste tajpu ĉi tie unu el la adresoj, kiujn ĝi montras, kaj ĝian kodon.
+exchange-address-label = Adreso
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Kodo
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Vi ankaŭ povas alglui la tutan tekston de la kodo en la kampon Adreso: ĝi komenciĝas per skribisto-link:.
+exchange-entering-network = Ĉi tiu komputilo proponas sian propran version de ĉi tiu verko; nenio ĉi tie estas anstataŭigata, antaŭ ol vi elektas.
+exchange-connect = Konektiĝi
+# Titolo de la fino de interŝanĝo. { $peer } povas esti la nomo de la alia aparato.
+exchange-ended-title = Interŝanĝo kun { $peer }
+exchange-stopped-title = La interŝanĝo haltis
+exchange-cancelled-title = Nuligita
+exchange-declined-title = Vi rifuzis
+exchange-declined = Vi rifuzis { $peer }. Nenio estis sendita, kaj la seanco estas fermita.
+exchange-ended-compare-hint = Kion { $peer } sendis, estas en ĉi tiu komputilo. Kompari kaj decidi montras, kiel ĝi rilatas al ĉi tiu verko: anstataŭigi ĝin, kunfandi la du, aŭ konservi ambaŭ.
+exchange-show-new-code = Montri novan kodon
+exchange-try-again = Reprovi
+# Paŝo malsukcesis pro eraro, por kiu Skribisto ne havas proprajn vortojn. { $error } estas tiu eraro.
+exchange-failed-untagged = La interŝanĝo haltis: { $error }
+
+## Kiel interŝanĝo finiĝis. { $peer } estas la nomo de la alia aparato.
+exchange-said-same = { $peer } kaj ĉi tiu komputilo havas la saman version de ĉi tiu verko. Nenio estis sendita.
+exchange-said-sent-first = { $peer } havis neniun kopion de ĉi tiu verko. Ĝi plene ricevis la version de ĉi tiu komputilo, kaj konservas ĝin.
+exchange-said-sent-newer = La versio de ĉi tiu komputilo estis la pli nova. { $peer } plene ricevis ĝin, kaj konservas ĝin.
+exchange-said-sent = { $peer } plene ricevis la version de ĉi tiu komputilo, kaj konservas ĝin.
+exchange-said-received-newer = { $peer } havas pli novan version de ĉi tiu verko, kaj ĝi nun estas en ĉi tiu komputilo. Nenio estas anstataŭigata, ĝis vi elektos.
+exchange-said-received-both = La versio, kiun { $peer } sendis, estas en ĉi tiu komputilo. Ĝi kaj ĉi tiu verko ambaŭ estis ŝanĝitaj: nenio estas anstataŭigata, ĝis vi elektos.
+exchange-said-received-no-common = La versio, kiun { $peer } sendis, estas en ĉi tiu komputilo, sed neniu el la du dosieroj registras staton, kiun la alia trairis. Nenio estas anstataŭigata, ĝis vi elektos.
+exchange-said-received = La versio, kiun { $peer } sendis, estas en ĉi tiu komputilo. Nenio estas anstataŭigata, ĝis vi elektos.
+exchange-said-peer-ended = { $peer } finis la interŝanĝon, antaŭ ol iu ajn kopio estis sendita. Nenio estis ŝanĝita.
+exchange-said-other-project = { $peer } havas alian verkon, ne kopion de ĉi tiu. Nenio estis sendita en iu ajn direkto.
+exchange-said-theirs-needs-newer = La kopio, kiun { $peer } sendis, estis skribita de pli nova versio de Skribisto, do ĝi ne legeblas ĉi tie. Ĝi ne estis konservita.
+exchange-said-theirs-unreadable = La kopio, kiun { $peer } sendis, ne legeblas kiel verko ĉi tie. Ĝi ne estis konservita.
+exchange-said-received-peer-left = La versio, kiun { $peer } sendis, estas en ĉi tiu komputilo, sed { $peer } foriris, antaŭ ol oni sciigis al ĝi, kio sekvas. Nenio estis sendita al ĝi: interŝanĝu denove poste por sendi al ĝi tion, kion vi decidos. Nenio ĉi tie estas anstataŭigata, ĝis vi elektos.
+exchange-said-sent-unreadable = La versio de ĉi tiu komputilo plene atingis { $peer }, sed { $peer } diris, ke ĝi ne povas legi ĝin, do ĝi ne prenis ĝin.
+exchange-said-sent-not-taken = La versio de ĉi tiu komputilo plene atingis { $peer }, kaj { $peer } ne prenis ĝin: ĝi diris, ke ĝi havas tiun version aŭ pli postan, aŭ alian verkon.
+exchange-said-peer-left = { $peer } foriris, antaŭ ol la interŝanĝo finiĝis. Nenio estis sendita al ĝi, kaj nenio, kion ĝi sendis, estas konservata ĉi tie.
+exchange-said-guest-declined = { $peer } diris ne, aŭ fermis sian seancon, antaŭ ol io ajn estis sendita. Ĉi tiu verko ne estis ŝanĝita.
+exchange-said-no-result-guest = { $peer } ricevis la version de ĉi tiu komputilo kaj elektis resendi nenion: la du versioj restas apartaj. Ĉi tiu verko ne estis ŝanĝita.
+exchange-said-peer-needs-newer = { $peer } ne povas legi la version de ĉi tiu komputilo: ĝi bezonas pli novan version de Skribisto. Nenio estis ŝanĝita ĉi tie.
+exchange-said-peer-cannot-read = { $peer } ne povis legi la version de ĉi tiu komputilo. Nenio estis ŝanĝita ĉi tie.
+exchange-said-not-taken-held = La versio, kiun { $peer } sendis, alvenis, sed ĉi tiu komputilo havas tiun version aŭ pli postan, do ĝi ne estis konservita.
+exchange-said-not-taken-other = La versio, kiun { $peer } sendis, alvenis, sed ĝi estas alia verko, do ĝi ne estis konservita.
+exchange-said-result-sent = La kunfandita verko plene atingis { $peer }, kaj { $peer } konservas ĝin.
+exchange-said-nothing-sent = Oni sciigis al { $peer }, ke nenio revenas: la du versioj restas apartaj.
+exchange-said-result-unreadable = La kunfandita verko plene atingis { $peer }, sed { $peer } diris, ke ĝi ne povas legi ĝin, do ĝi ne prenis ĝin.
+exchange-said-result-not-taken = La kunfandita verko plene atingis { $peer }, kaj { $peer } ne prenis ĝin: ĝi diris, ke ĝi havas tiun version aŭ pli postan.
+exchange-said-unsaid = La interŝanĝo finiĝis sen diri, kio estis farita.
+
+## Kiel estas dirata paŝo de interŝanĝo, kiu haltis. «La alia aparato» estas la aparato ĉe la
+## alia flanko.
+exchange-cancelled-nothing = Nuligita. Nenio estis ŝanĝita.
+exchange-cancelled-await = La atendado de alia aparato ĉesis. La kodo ne plu funkcias.
+exchange-cancelled-write-offer = Nuligita antaŭ ol io ajn estis sendita. Oni diris ne al la alia aparato.
+exchange-cancelled-serve = Nuligita antaŭ ol la kopio de ĉi tiu verko plene atingis la alian aparaton. Nenio, kion ĝi sendis, estas konservata ĉi tie.
+exchange-cancelled-write-result = La skribado de la kunfandita verko estis nuligita. Nenio estis sendita.
+exchange-cancelled-reply = Nuligita antaŭ ol la respondo plene atingis la alian aparaton. La interŝanĝo finiĝis.
+exchange-cancelled-write-mine = Nuligita antaŭ ol io ajn estis sendita. Ĉi tiu verko ne estis ŝanĝita.
+exchange-cancelled-join = Nuligita. La alia aparato ne prenis la version de ĉi tiu komputilo, nenio, kion ĝi sendis, estas konservata ĉi tie, kaj ĉi tiu verko ne estis ŝanĝita.
+exchange-refused-cancelled-after-sent = Nuligita, sed nur post kiam la alia aparato plene ricevis la version de ĉi tiu komputilo kaj diris, ke ĝi konservas ĝin. Nenio revenis, kaj ĉi tiu verko ne estis ŝanĝita.
+exchange-refused-receipt-unconfirmed = La kopio de ĉi tiu verko estis plene sendita, sed la alia aparato ne konfirmis, ke ĝi ricevis ĝin: eble ĝi havas ĝin, eble ne. Nenio ĉi tie estis ŝanĝita.
+exchange-refused-result-receipt-unconfirmed = La kunfandita verko estis plene sendita, sed la alia aparato ne konfirmis, ke ĝi ricevis ĝin: eble ĝi havas ĝin, eble ne.
+exchange-refused-no-session-host = Ĉi tiu interŝanĝo ne plu estas malfermita en ĉi tiu komputilo. Montru novan kodon por interŝanĝi denove.
+exchange-refused-no-session = Ĉi tiu interŝanĝo ne plu estas malfermita en ĉi tiu komputilo.
+exchange-refused-busy = Alia interŝanĝo jam estas malfermita en Skribisto, eble en alia fenestro. Unue finu aŭ fermu ĝin.
+exchange-refused-session-closed-host = La seanco finiĝis: ĝi estis fermita, ĝia interŝanĝo finiĝis, aŭ ĝia tempo elĉerpiĝis. Montru novan kodon por interŝanĝi denove.
+exchange-refused-session-closed-guest = La alia aparato finis la interŝanĝon, aŭ nenio plu aŭskultas tie kun ĉi tiu kodo. Nenio venis de ĝi, kaj ĉi tiu verko ne estis ŝanĝita.
+exchange-refused-session-closed = La seanco finiĝis.
+exchange-refused-too-many-attempts-host = { $attempts ->
+    [one] { $attempts } provo konektiĝi malsukcesis, do la seanco estis fermita: eble aparato sen la kodo provis. Montru novan kodon por reprovi.
+   *[other] { $attempts } provoj konektiĝi malsukcesis, do la seanco estis fermita: eble aparato sen la kodo provis. Montru novan kodon por reprovi.
+}
+exchange-refused-too-many-attempts-guest = La alia aparato fermis sian seancon post tro multaj malsukcesaj provoj. Tie necesas nova kodo.
+exchange-refused-too-many-connections-host = Venis tiom da konektoj, ke la seanco estis fermita. Montru novan kodon por reprovi.
+exchange-refused-too-many-connections-guest = La alia aparato fermis sian seancon post tro multaj konektoj. Tie necesas nova kodo.
+exchange-refused-handshake-refused = La aparato ĉe tiu adreso ne malfermis la interŝanĝon: ĝi ne montras ĉi tiun kodon, aŭ ĝia respondo estis ŝanĝita survoje. Tio ne signifas, ke la kodo estas malĝusta. Nenio estis sendita.
+exchange-refused-copy-changed-host = Nenio estis sendita: la kopio de ĉi tiu verko ŝanĝiĝis, dum ĝi estis prenata. Montru novan kodon por reprovi.
+exchange-refused-copy-changed-guest = Nenio estis sendita: la kopio de ĉi tiu verko ŝanĝiĝis, dum ĝi estis prenata. Reprovu.
+exchange-refused-result-changed = Nenio estis sendita: la kunfandita verko ŝanĝiĝis, dum ĝi estis prenata.
+exchange-refused-ended-without-result = La alia aparato ricevis la version de ĉi tiu komputilo kaj diris, ke ĝi konservas ĝin, poste finis la interŝanĝon antaŭ ol decidi pri la du versioj. Nenio revenis, kaj ĉi tiu verko ne estis ŝanĝita.
+exchange-refused-local-error = Io malsukcesis en ĉi tiu komputilo (dosiero, konekto, aŭ ĝia fonto de hazardaj nombroj), do la interŝanĝo haltis.
+exchange-refused-other-project = Nenio estis sendita: la kunfandita verko ne estas kopio de la verko de la alia aparato.
+exchange-refused-expired-host = { $minutes ->
+    [one] Neniu aparato venis dum la { $minutes } minuto, kiam la kodo funkciis. Montru novan kodon por reprovi.
+   *[other] Neniu aparato venis dum la { $minutes } minutoj, kiam la kodo funkciis. Montru novan kodon por reprovi.
+}
+exchange-refused-expired-guest = La tempo de la seanco en la alia aparato elĉerpiĝis. Tie necesas nova kodo.
+exchange-refused-wrong-code = Kio ajn respondis ĉe tiu adreso, rifuzis la kodon. Tio ne pruvas, ke la kodo estas malĝusta: kontrolu la kodon kaj la adreson kompare kun la alia aparato, poste reprovu.
+exchange-refused-unreachable = Neniu respondo de { $address }. Eble la du aparatoj ne estas en la sama reto, eble fajroŝirmilo blokas la konekton, aŭ eble la reto tenas siajn aparatojn apartaj. Ĉi tio ne estas malĝusta kodo.
+exchange-refused-timed-out = La alia aparato ne respondis dum tro longa tempo, do la interŝanĝo haltis.
+exchange-refused-peer-gone-serve = La konekto kun la alia aparato finiĝis meze de la interŝanĝo. Nenio, kion ĝi sendis, estas konservata ĉi tie.
+exchange-refused-peer-gone-reply = La alia aparato estis for, antaŭ ol la respondo plene atingis ĝin.
+exchange-refused-peer-gone-join = La konekto kun la alia aparato finiĝis meze de la interŝanĝo. Nenio, kion ĝi sendis, estas konservata ĉi tie, kaj ĉi tiu verko ne estis ŝanĝita.
+exchange-refused-frame-too-large = La alia aparato sendis pli, ol mesaĝo povas enhavi, do la interŝanĝo haltis. Nenio el ĝi estis konservita.
+exchange-refused-transfer-damaged = Kio venis de la alia aparato, ne kohezias: tranĉita, tro longa, aŭ ŝanĝita survoje. Nenio el ĝi estis konservita.
+exchange-refused-unexpected-message = La alia aparato sendis ion, kion la interŝanĝo ne atendas en tiu momento, do la interŝanĝo haltis.
+exchange-refused-not-private = { $address } ne estas en privata loka reto, do nenio estis sendita al ĝi. Interŝanĝo konektiĝas nur ene de hejma aŭ oficeja reto.
+exchange-refused-no-private-address = Ĉi tiu komputilo havas neniun adreson en privata loka reto, ĉe kiu aŭskulti. Konektu ĝin al la sama reto kiel la alia aparato, poste montru novan kodon.
+exchange-refused-not-a-code = Kio estis entajpita, ne legeblas kiel adreso kaj kodo. Kontrolu ilin kompare kun la alia aparato.
+exchange-refused-other-version = La alia aparato uzas alian version de la interŝanĝo. Ĝisdatigu Skribiston en ambaŭ aparatoj, poste reprovu.
+exchange-refused-copy-too-large = Kopio en ĉi tiu interŝanĝo estas pli granda, ol verko rajtas esti, do la interŝanĝo haltis. Nenio el ĝi estis konservita.
+exchange-refused-copy-unreadable = Nenio estis sendita: ne eblis relegi la kopion de ĉi tiu verko por la alia aparato.
+exchange-refused-result-unreadable = Nenio estis sendita: ne eblis relegi la kopion de la kunfandita verko.
+exchange-refused-state-unreadable = La dosiero, kiu tenas la identecon de ĉi tiu komputilo por interŝanĝoj, ne legeblas: { $path }. Ĝi estis lasita tia, kia ĝi estas, kaj nenio estis sendita.
+exchange-refused-no-place = Nenio estis farita: Skribisto ne havas dosierujon en ĉi tiu komputilo por konservi tion, kion interŝanĝo bezonas.
+exchange-refused-not-confirmed = Nenio estis sendita: la aparato en la seanco ne estas tiu, al kiu vi diris jes.
+exchange-refused-wrong-step = Nenio estis farita: la seanco ne plu estas ĉe tiu paŝo.
+
+## Aparatoj, kun kiuj vi interŝanĝis
+exchange-devices-title = Aparatoj, kun kiuj vi interŝanĝis
+exchange-devices-intro = Aparato estas memorata, kiam vi interŝanĝis kun ĝi, kaj nomata konata, kiam ĝi revenas. Aparato, kiun vi forgesas, estas traktata kiel unuafoja aparato ĉe sia sekva interŝanĝo.
+exchange-devices-none = Ankoraŭ neniu aparato.
+# { $first } kaj { $last } estas dato kaj horo.
+exchange-devices-dates = Unua interŝanĝo { $first }. Laste vidita { $last }.
+exchange-devices-forget = Forgesi
+# Legata de ekranlegilo sur la butono Forgesi de unu aparato.
+exchange-devices-forget-named = Forgesi { $device }
+exchange-devices-forgotten = { $device } estas forgesita.
+exchange-devices-not-known = { $device } jam estis forgesita.

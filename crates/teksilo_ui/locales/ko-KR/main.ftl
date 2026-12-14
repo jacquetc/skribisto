@@ -26,6 +26,7 @@ menu-save-as-file = 단일 파일로 저장… (&F)
 menu-save-as-folder = 폴더로 저장… (&D)
 menu-share-copy = 다른 기기용 사본 저장… (&Y)
 menu-bring-in-copy = 사본 가져오기… (&G)
+menu-exchange = 다른 기기와 교환… (&H)
 menu-backup = 지금 백업 (&B)
 menu-close-work = 프로젝트 닫기 (&C)
 menu-welcome = 시작 화면… (&L)
@@ -3972,6 +3973,10 @@ copies-cancelled-after-recovery = 취소했습니다. 멈추기 전에, 중단�
 copies-cancelled-after-recovery-kept-at = 취소했습니다. 멈추기 전에, 중단되었던 이 프로젝트의 이전 교체가 완료되거나 되돌려졌으며 그대로 유지됩니다. 가져온 사본은 더 이상 원래 자리에 없으며 { $path }에 보관되어 있습니다.
 copies-share-not-written = { $path }에 사본을 쓰지 않았습니다.
 copies-share-no-folder = 사본을 쓰지 않았습니다. { $path }에 폴더가 없습니다. 다른 폴더를 선택하세요.
+# 교환에서 다른 기기가 보낸 사본을 별도의 프로젝트로 보관하는 곳입니다.
+dialog-keep-received-title = 사본을 별도 프로젝트로 보관
+# { $path }는 사본을 보관하려던 곳이고, { $error }는 보관할 수 없었던 이유입니다.
+copies-keep-received-failed = 사본을 { $path }에 보관하지 못했습니다: { $error }
 copies-request-refused = 아무것도 하지 않았습니다. Skribisto가 이 요청을 받은 그대로 처리할 수 없었습니다. 다시 시도하세요. 다시 일어나면 알려 주세요.
 # 여는 파일에 작가가 이미 가지고 있는 프로젝트가 들어 있을 때 묻습니다.
 copies-offer-title = 이미 가지고 있는 프로젝트입니다
@@ -3981,3 +3986,190 @@ copies-offer-elsewhere-text = { $name }은(는) { $path }에 보관된 “{ $tit
 copies-offer-elsewhere-info = 그대로 열면 그 프로젝트 옆에 두 번째 프로젝트가 됩니다. 둘을 비교하려면 내 프로젝트를 연 다음, 프로젝트 ▸ 사본 가져오기…를 선택하세요.
 copies-offer-compare = 비교
 copies-offer-open-mine = 내 프로젝트 열기
+
+## 프로젝트 ▸ 다른 기기와 교환…
+## 같은 로컬 네트워크에 있는 두 기기가 이 프로젝트를 교환합니다. 한쪽은 코드를 표시하고 다른 쪽은
+## 그 코드를 입력하며, 각자 자기에게 없는 것을 받습니다. "상대 기기"는 반대편에 있는 기기이고,
+## { $peer }는 그 기기가 스스로 붙인 이름입니다. "이 프로젝트"는 창에 열려 있는 프로젝트입니다.
+## "코드"는 화면에 표시됩니다. 다른 기기가 읽을 수 있는 그림이며, 다른 컴퓨터에서 주소와 스무 자를
+## 입력해도 같은 세션이 열립니다.
+exchange-title = 다른 기기와 교환
+# 상대 기기의 이름을 모를 때 이 컴퓨터가 보내는 사본에 붙이는 이름입니다.
+exchange-copy-label = 교환
+# 이름을 알려 주지 않은 기기를 가리키는 말입니다.
+exchange-unnamed-device = 이름 없는 기기
+exchange-close = 닫기
+exchange-cancel = 취소
+exchange-back = 뒤로
+exchange-start-intro = 이 프로젝트를 다른 기기와 교환합니다. 두 기기가 서로의 버전을 비교하고, 각자 자기에게 없는 것을 받습니다. 선택하기 전에는 이 컴퓨터에서 아무것도 바꾸지 않습니다.
+exchange-start-network = 두 기기가 집이나 직장의 같은 로컬 네트워크에 있어야 합니다. 아무것도 인터넷을 거치지 않습니다.
+exchange-show-code = 코드 표시
+exchange-show-code-hint = 이 컴퓨터가 코드를 표시하고 상대 기기를 기다립니다.
+exchange-enter-code = 코드 입력
+exchange-enter-code-hint = 상대 기기가 코드를 표시하고, 이 컴퓨터가 그 코드를 입력합니다.
+exchange-devices-button = 교환한 기기…
+exchange-showing-title = 이 코드를 상대 기기에 보여 주세요
+exchange-showing-intro = 다른 기기는 아래 코드를 읽을 수 있습니다. 다른 컴퓨터에서는 프로젝트 ▸ 다른 기기와 교환… ▸ 코드 입력을 선택하고, 주소 중 하나와 코드를 입력하세요.
+exchange-addresses-label = 주소
+exchange-typed-code-label = 코드
+exchange-typed-code-hint = 영문자와 숫자만 씁니다. 대소문자는 구분하지 않으며, 하이픈은 빼도 됩니다.
+# 그림으로 표시된 코드의 대체 텍스트입니다. { $code }는 입력할 코드이고, { $address }는 포트가 붙은 주소입니다.
+exchange-code-alternative = 다른 기기가 읽을 수 있는 코드입니다. 같은 교환은 다음 주소와 코드로도 열립니다. 주소 { $address }, 코드 { $code }.
+# 코드 대신 화면 낭독기가 읽습니다. { $code }는 글자 사이에 공백을 넣은 코드입니다.
+exchange-typed-code-spoken = 코드: { $code }
+exchange-waiting-for-device = 상대 기기를 기다리는 중…
+exchange-showing-limits = 이 코드는 한 번의 교환에만, 최대 { $minutes }분 동안 쓸 수 있습니다. 그 뒤에는 이 컴퓨터에서 연결을 기다리는 것이 아무것도 없습니다.
+exchange-showing-firewall = 상대 기기가 연결하지 못하면, 이 컴퓨터의 방화벽이 연결을 막고 있거나 네트워크가 기기들을 서로 분리하고 있을 수 있습니다.
+exchange-stop = 중지
+exchange-asking-title = { $peer }이(가) 이 프로젝트를 교환하려고 합니다
+exchange-asking-question = { $peer }과(와) 이 프로젝트를 교환할까요?
+exchange-peer-first-time = { $peer }이(가) 이 컴퓨터에 연결하는 것은 이번이 처음입니다. 지금 교환하려는 기기가 맞는지 확인하세요.
+exchange-peer-known = 전에 { $peer }과(와) 교환한 적이 있습니다.
+exchange-peer-known-as = 전에 이 기기와 교환한 적이 있습니다. 그때 이 기기의 이름은 { $known_as }(이)었습니다.
+exchange-asking-nothing-sent = 이 프로젝트의 어떤 것도 아직 보내지 않았습니다. 답하기 전에는 아무것도 보내지 않습니다.
+exchange-asking-limit = { $peer }은(는) 답을 최대 { $minutes }분 동안 기다립니다.
+exchange-refuse = 거절
+exchange-accept = 교환
+exchange-writing-title = 이 프로젝트의 사본을 쓰는 중
+exchange-writing-result-title = { $peer }용 병합된 프로젝트를 쓰는 중
+exchange-hosting-title = { $peer }과(와) 교환 중
+exchange-joining-title = 상대 기기와 교환 중
+exchange-replying-title = 병합된 프로젝트를 { $peer }에 보내는 중
+exchange-replying-nothing-title = 아무것도 돌려보내지 않는다고 { $peer }에 알리는 중
+exchange-phase-writing = 이 프로젝트의 사본을 쓰는 중…
+exchange-phase-starting = 시작하는 중…
+exchange-phase-waiting-host = { $peer }을(를) 기다리는 중…
+exchange-phase-waiting-guest = 상대 기기를 기다리는 중입니다. 그 기기의 작가가 답하고 있거나, 두 버전을 병합하고 있을 수 있습니다.
+exchange-phase-sending = 이 프로젝트의 사본을 보내는 중…
+exchange-phase-sending-result = 병합된 프로젝트를 { $peer }에 보내는 중…
+exchange-phase-receiving = 상대 기기의 사본을 받는 중…
+exchange-phase-comparing = 두 버전을 비교하는 중…
+exchange-cancelling = 취소하는 중… 교환은 다음 단계에서 멈춥니다. 멈추면 무슨 일이 있었는지 여기에 표시됩니다.
+exchange-cancel-is-a-request = ‘취소’는 교환에 멈추라고 요청하는 것입니다. 이미 상대 기기에 도착한 것은 그대로 남습니다.
+exchange-hosting-limit = 교환은 수락한 뒤 최대 { $minutes }분 동안 열려 있습니다.
+exchange-joining-limit = 이 컴퓨터는 상대 기기의 답을 하나마다 최대 { $minutes }분 동안 기다립니다.
+exchange-decide-title = { $peer }이(가) 결정을 기다리고 있습니다
+exchange-decide-both = 이 프로젝트와 { $peer }이(가) 보낸 버전은 서로 같았던 때 이후로 둘 다 변경되었습니다.
+exchange-decide-no-common = { $peer }이(가) 보낸 버전은 이 프로젝트의 사본이지만, 어느 파일에도 상대 파일이 거쳐 온 상태가 기록되어 있지 않습니다.
+exchange-decide-choices = { $peer }은(는) 돌려보낼 것을 기다리고 있습니다. ‘비교하고 결정’은 둘을 병합하고, 병합된 프로젝트는 { $peer }에 보내집니다. ‘아무것도 돌려보내지 않기’는 둘을 따로 둡니다.
+exchange-decide-merged-not-shown = 둘을 병합했지만 이 창에서 결과를 열지 않았으므로, 여기에서 보낼 수 없습니다.
+exchange-decide-result-not-written = { $peer }용 병합된 프로젝트를 쓰지 못했습니다. 아무것도 보내지 않았습니다.
+exchange-decide-result-cancelled = 병합된 프로젝트 쓰기를 취소했습니다. { $peer }에 아무것도 보내지 않았습니다.
+exchange-decide-limit = 교환은 수락한 뒤 최대 { $minutes }분 동안 열려 있습니다.
+exchange-compare-and-decide = 비교하고 결정…
+exchange-send-nothing = 아무것도 돌려보내지 않기
+exchange-merging = 둘을 병합하는 중입니다. { $peer }이(가) 기다리고 있습니다.
+exchange-reloading = 병합된 프로젝트를 여는 중…
+exchange-entering-title = 상대 기기에 표시된 코드를 입력하세요
+exchange-entering-intro = 상대 기기에서 ‘코드 표시’를 선택하세요. 그런 다음 그 기기에 표시된 주소 중 하나와 그 코드를 여기에 입력하세요.
+exchange-address-label = 주소
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = 코드
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = 코드의 전체 텍스트를 ‘주소’ 칸에 붙여 넣을 수도 있습니다. 전체 텍스트는 skribisto-link:로 시작합니다.
+exchange-entering-network = 이 컴퓨터는 이 프로젝트의 자기 버전을 내놓습니다. 선택하기 전에는 여기에서 아무것도 바꾸지 않습니다.
+exchange-connect = 연결
+# 교환이 끝났을 때의 제목입니다. { $peer }는 상대 기기의 이름일 수 있습니다.
+exchange-ended-title = { $peer }과(와)의 교환
+exchange-stopped-title = 교환이 멈췄습니다
+exchange-cancelled-title = 취소했습니다
+exchange-declined-title = 거절했습니다
+exchange-declined = { $peer }을(를) 거절했습니다. 아무것도 보내지 않았으며, 세션은 닫혔습니다.
+exchange-ended-compare-hint = { $peer }이(가) 보낸 것이 이 컴퓨터에 있습니다. ‘비교하고 결정’은 그것이 이 프로젝트와 어떤 관계인지 보여 줍니다. 이 프로젝트를 바꾸기, 둘을 병합하기, 둘 다 유지하기 중 하나입니다.
+exchange-show-new-code = 새 코드 표시
+exchange-try-again = 다시 시도
+# 한 단계가 Skribisto에 자체 설명이 없는 오류로 실패했습니다. { $error }는 그 오류입니다.
+exchange-failed-untagged = 교환이 멈췄습니다: { $error }
+
+## 교환이 어떻게 끝났는지 알리는 말. { $peer }는 상대 기기의 이름입니다.
+exchange-said-same = { $peer }과(와) 이 컴퓨터는 이 프로젝트의 같은 버전을 가지고 있습니다. 아무것도 보내지 않았습니다.
+exchange-said-sent-first = { $peer }에는 이 프로젝트의 사본이 없었습니다. { $peer }은(는) 이 컴퓨터의 버전을 온전히 받았고, 그 버전을 보관합니다.
+exchange-said-sent-newer = 이 컴퓨터의 버전이 더 최신이었습니다. { $peer }은(는) 그 버전을 온전히 받았고, 그 버전을 보관합니다.
+exchange-said-sent = { $peer }은(는) 이 컴퓨터의 버전을 온전히 받았고, 그 버전을 보관합니다.
+exchange-said-received-newer = { $peer }에 이 프로젝트의 더 최신 버전이 있으며, 그 버전은 이제 이 컴퓨터에 있습니다. 선택할 때까지 아무것도 바꾸지 않습니다.
+exchange-said-received-both = { $peer }이(가) 보낸 버전이 이 컴퓨터에 있습니다. 그 버전과 이 프로젝트 둘 다 변경되었습니다. 선택할 때까지 아무것도 바꾸지 않습니다.
+exchange-said-received-no-common = { $peer }이(가) 보낸 버전이 이 컴퓨터에 있지만, 어느 파일에도 상대 파일이 거쳐 온 상태가 기록되어 있지 않습니다. 선택할 때까지 아무것도 바꾸지 않습니다.
+exchange-said-received = { $peer }이(가) 보낸 버전이 이 컴퓨터에 있습니다. 선택할 때까지 아무것도 바꾸지 않습니다.
+exchange-said-peer-ended = 사본을 보내기 전에 { $peer }이(가) 교환을 끝냈습니다. 아무것도 변경되지 않았습니다.
+exchange-said-other-project = { $peer }에 있는 것은 이 프로젝트의 사본이 아니라 다른 프로젝트입니다. 어느 쪽으로도 아무것도 보내지 않았습니다.
+exchange-said-theirs-needs-newer = { $peer }이(가) 보낸 사본은 더 최신 버전의 Skribisto로 작성되어 여기에서 읽을 수 없습니다. 보관하지 않았습니다.
+exchange-said-theirs-unreadable = { $peer }이(가) 보낸 사본은 여기에서 프로젝트로 읽히지 않습니다. 보관하지 않았습니다.
+exchange-said-received-peer-left = { $peer }이(가) 보낸 버전이 이 컴퓨터에 있지만, { $peer }은(는) 다음에 어떻게 될지 전달받기 전에 떠났습니다. { $peer }에 아무것도 보내지 않았습니다. 결정한 것을 보내려면 나중에 다시 교환하세요. 선택할 때까지 여기에서 아무것도 바꾸지 않습니다.
+exchange-said-sent-unreadable = 이 컴퓨터의 버전이 { $peer }에 온전히 도착했지만, { $peer }이(가) 그 버전을 읽을 수 없다고 알려 와서 받아들이지 않았습니다.
+exchange-said-sent-not-taken = 이 컴퓨터의 버전이 { $peer }에 온전히 도착했지만, { $peer }은(는) 받아들이지 않았습니다. { $peer }은(는) 그 버전이나 더 이후 버전, 또는 다른 프로젝트를 가지고 있다고 알려 왔습니다.
+exchange-said-peer-left = 교환이 끝나기 전에 { $peer }이(가) 떠났습니다. { $peer }에 아무것도 보내지 않았고, { $peer }이(가) 보낸 것은 여기에 아무것도 보관하지 않았습니다.
+exchange-said-guest-declined = 아무것도 보내기 전에 { $peer }이(가) 거절했거나 세션을 닫았습니다. 이 프로젝트는 변경되지 않았습니다.
+exchange-said-no-result-guest = { $peer }은(는) 이 컴퓨터의 버전을 받았고, 아무것도 돌려보내지 않기로 했습니다. 두 버전은 따로 유지됩니다. 이 프로젝트는 변경되지 않았습니다.
+exchange-said-peer-needs-newer = { $peer }은(는) 이 컴퓨터의 버전을 읽을 수 없습니다. 더 최신 버전의 Skribisto가 필요합니다. 여기에서는 아무것도 변경되지 않았습니다.
+exchange-said-peer-cannot-read = { $peer }은(는) 이 컴퓨터의 버전을 읽지 못했습니다. 여기에서는 아무것도 변경되지 않았습니다.
+exchange-said-not-taken-held = { $peer }이(가) 보낸 버전은 도착했지만, 이 컴퓨터에 그 버전이나 더 이후 버전이 있어서 보관하지 않았습니다.
+exchange-said-not-taken-other = { $peer }이(가) 보낸 버전은 도착했지만, 다른 프로젝트여서 보관하지 않았습니다.
+exchange-said-result-sent = 병합된 프로젝트가 { $peer }에 온전히 도착했고, { $peer }은(는) 그 프로젝트를 보관합니다.
+exchange-said-nothing-sent = 아무것도 돌려보내지 않는다고 { $peer }에 알렸습니다. 두 버전은 따로 유지됩니다.
+exchange-said-result-unreadable = 병합된 프로젝트가 { $peer }에 온전히 도착했지만, { $peer }이(가) 그 프로젝트를 읽을 수 없다고 알려 와서 받아들이지 않았습니다.
+exchange-said-result-not-taken = 병합된 프로젝트가 { $peer }에 온전히 도착했지만, { $peer }은(는) 받아들이지 않았습니다. { $peer }은(는) 그 버전이나 더 이후 버전을 가지고 있다고 알려 왔습니다.
+exchange-said-unsaid = 교환이 무엇을 했는지 알리지 않고 끝났습니다.
+
+## 멈춘 교환의 단계를 알리는 말. "상대 기기"는 반대편에 있는 기기입니다.
+exchange-cancelled-nothing = 취소했습니다. 아무것도 변경되지 않았습니다.
+exchange-cancelled-await = 다른 기기를 기다리는 것을 멈췄습니다. 이 코드는 더 이상 쓸 수 없습니다.
+exchange-cancelled-write-offer = 아무것도 보내기 전에 취소했습니다. 상대 기기에는 거절을 알렸습니다.
+exchange-cancelled-serve = 이 프로젝트의 사본이 상대 기기에 온전히 도착하기 전에 취소했습니다. 상대 기기가 보낸 것은 여기에 아무것도 보관하지 않았습니다.
+exchange-cancelled-write-result = 병합된 프로젝트 쓰기를 취소했습니다. 아무것도 보내지 않았습니다.
+exchange-cancelled-reply = 답이 상대 기기에 온전히 도착하기 전에 취소했습니다. 교환은 끝났습니다.
+exchange-cancelled-write-mine = 아무것도 보내기 전에 취소했습니다. 이 프로젝트는 변경되지 않았습니다.
+exchange-cancelled-join = 취소했습니다. 상대 기기는 이 컴퓨터의 버전을 받아들이지 않았고, 상대 기기가 보낸 것은 여기에 아무것도 보관하지 않았으며, 이 프로젝트는 변경되지 않았습니다.
+exchange-refused-cancelled-after-sent = 취소했지만, 상대 기기가 이 컴퓨터의 버전을 온전히 받고 그 버전을 보관한다고 알려 온 뒤였습니다. 돌아온 것은 없으며, 이 프로젝트는 변경되지 않았습니다.
+exchange-refused-receipt-unconfirmed = 이 프로젝트의 사본을 온전히 보냈지만, 상대 기기가 받았다고 확인해 주지 않았습니다. 상대 기기에 사본이 있을 수도 있고 없을 수도 있습니다. 여기에서는 아무것도 변경되지 않았습니다.
+exchange-refused-result-receipt-unconfirmed = 병합된 프로젝트를 온전히 보냈지만, 상대 기기가 받았다고 확인해 주지 않았습니다. 상대 기기에 그 프로젝트가 있을 수도 있고 없을 수도 있습니다.
+exchange-refused-no-session-host = 이 교환은 이 컴퓨터에서 더 이상 열려 있지 않습니다. 다시 교환하려면 새 코드를 표시하세요.
+exchange-refused-no-session = 이 교환은 이 컴퓨터에서 더 이상 열려 있지 않습니다.
+exchange-refused-busy = Skribisto에 다른 교환이 이미 열려 있습니다. 다른 창에 있을 수도 있습니다. 먼저 그 교환을 끝내거나 닫으세요.
+exchange-refused-session-closed-host = 세션이 끝났습니다. 닫혔거나, 그 교환이 끝났거나, 시간이 다 되었습니다. 다시 교환하려면 새 코드를 표시하세요.
+exchange-refused-session-closed-guest = 상대 기기가 교환을 끝냈거나, 그 기기에서 이 코드로 연결을 기다리는 것이 더 이상 없습니다. 상대 기기에서 온 것은 없으며, 이 프로젝트는 변경되지 않았습니다.
+exchange-refused-session-closed = 세션이 끝났습니다.
+exchange-refused-too-many-attempts-host = 연결 시도가 { $attempts }번 실패해서 세션을 닫았습니다. 코드가 없는 기기가 시도했을 수 있습니다. 다시 시도하려면 새 코드를 표시하세요.
+exchange-refused-too-many-attempts-guest = 실패한 시도가 너무 많아서 상대 기기가 세션을 닫았습니다. 그 기기에서 새 코드가 필요합니다.
+exchange-refused-too-many-connections-host = 연결이 너무 많이 들어와서 세션을 닫았습니다. 다시 시도하려면 새 코드를 표시하세요.
+exchange-refused-too-many-connections-guest = 연결이 너무 많아서 상대 기기가 세션을 닫았습니다. 그 기기에서 새 코드가 필요합니다.
+exchange-refused-handshake-refused = 그 주소의 기기가 교환을 열지 않았습니다. 그 기기가 이 코드를 표시하고 있지 않거나, 그 기기의 응답이 도중에 바뀌었습니다. 코드가 틀렸다는 뜻은 아닙니다. 아무것도 보내지 않았습니다.
+exchange-refused-copy-changed-host = 아무것도 보내지 않았습니다. 이 프로젝트의 사본을 가져오는 동안 사본이 바뀌었습니다. 다시 시도하려면 새 코드를 표시하세요.
+exchange-refused-copy-changed-guest = 아무것도 보내지 않았습니다. 이 프로젝트의 사본을 가져오는 동안 사본이 바뀌었습니다. 다시 시도하세요.
+exchange-refused-result-changed = 아무것도 보내지 않았습니다. 병합된 프로젝트를 가져오는 동안 그 프로젝트가 바뀌었습니다.
+exchange-refused-ended-without-result = 상대 기기는 이 컴퓨터의 버전을 받고 그 버전을 보관한다고 알려 온 다음, 두 버전에 대해 결정하기 전에 교환을 끝냈습니다. 돌아온 것은 없으며, 이 프로젝트는 변경되지 않았습니다.
+exchange-refused-local-error = 이 컴퓨터에서 무언가(파일, 연결 또는 난수 공급원)가 실패해서 교환이 멈췄습니다.
+exchange-refused-other-project = 아무것도 보내지 않았습니다. 병합된 프로젝트가 상대 기기 프로젝트의 사본이 아닙니다.
+exchange-refused-expired-host = 코드가 유효했던 { $minutes }분 동안 연결한 기기가 없었습니다. 다시 시도하려면 새 코드를 표시하세요.
+exchange-refused-expired-guest = 상대 기기의 세션 시간이 다 되었습니다. 그 기기에서 새 코드가 필요합니다.
+exchange-refused-wrong-code = 그 주소에서 응답한 것이 코드를 거부했습니다. 그렇다고 코드가 틀렸다는 증거는 아닙니다. 코드와 주소를 상대 기기와 대조한 다음, 다시 시도하세요.
+exchange-refused-unreachable = { $address }에서 응답이 없습니다. 두 기기가 같은 네트워크에 있지 않거나, 방화벽이 연결을 막고 있거나, 네트워크가 기기들을 서로 분리하고 있을 수 있습니다. 코드가 틀린 것이 아닙니다.
+exchange-refused-timed-out = 상대 기기가 너무 오래 응답하지 않아서 교환이 멈췄습니다.
+exchange-refused-peer-gone-serve = 교환 도중에 상대 기기와의 연결이 끊어졌습니다. 상대 기기가 보낸 것은 여기에 아무것도 보관하지 않았습니다.
+exchange-refused-peer-gone-reply = 답이 온전히 도착하기 전에 상대 기기가 떠났습니다.
+exchange-refused-peer-gone-join = 교환 도중에 상대 기기와의 연결이 끊어졌습니다. 상대 기기가 보낸 것은 여기에 아무것도 보관하지 않았으며, 이 프로젝트는 변경되지 않았습니다.
+exchange-refused-frame-too-large = 상대 기기가 메시지 하나에 담을 수 있는 것보다 많이 보내서 교환이 멈췄습니다. 그중 아무것도 보관하지 않았습니다.
+exchange-refused-transfer-damaged = 상대 기기에서 온 것이 앞뒤가 맞지 않았습니다. 중간에 잘렸거나, 너무 길거나, 도중에 바뀌었습니다. 그중 아무것도 보관하지 않았습니다.
+exchange-refused-unexpected-message = 상대 기기가 교환의 그 시점에서 예상하지 않은 것을 보내서 교환이 멈췄습니다.
+exchange-refused-not-private = { $address }은(는) 사설 로컬 네트워크에 있지 않아서 그곳으로 아무것도 보내지 않았습니다. 교환은 가정이나 사무실 네트워크 안에서만 연결합니다.
+exchange-refused-no-private-address = 이 컴퓨터에는 연결을 기다릴 사설 로컬 네트워크 주소가 없습니다. 이 컴퓨터를 상대 기기와 같은 네트워크에 연결한 다음, 새 코드를 표시하세요.
+exchange-refused-not-a-code = 입력한 내용을 주소와 코드로 읽을 수 없습니다. 상대 기기와 대조해 확인하세요.
+exchange-refused-other-version = 상대 기기는 다른 버전의 교환을 사용합니다. 두 기기에서 Skribisto를 업데이트한 다음, 다시 시도하세요.
+exchange-refused-copy-too-large = 이 교환의 사본 하나가 프로젝트가 가질 수 있는 크기보다 커서 교환이 멈췄습니다. 그중 아무것도 보관하지 않았습니다.
+exchange-refused-copy-unreadable = 아무것도 보내지 않았습니다. 상대 기기에 보낼 이 프로젝트의 사본을 다시 읽지 못했습니다.
+exchange-refused-result-unreadable = 아무것도 보내지 않았습니다. 병합된 프로젝트의 사본을 다시 읽지 못했습니다.
+exchange-refused-state-unreadable = 교환에 쓰는 이 컴퓨터의 신원 정보를 담은 파일을 읽을 수 없습니다: { $path }. 이 파일은 그대로 두었으며, 아무것도 보내지 않았습니다.
+exchange-refused-no-place = 아무것도 하지 않았습니다. Skribisto에는 교환에 필요한 것을 보관할 폴더가 이 컴퓨터에 없습니다.
+exchange-refused-not-confirmed = 아무것도 보내지 않았습니다. 세션에 있는 기기가 수락한 기기가 아닙니다.
+exchange-refused-wrong-step = 아무것도 하지 않았습니다. 세션이 더 이상 그 단계에 있지 않습니다.
+
+## 교환한 기기
+exchange-devices-title = 교환한 기기
+exchange-devices-intro = 한 번 교환한 기기는 기억되며, 다시 오면 알려진 기기로 표시됩니다. 잊은 기기는 다음 교환 때 처음 연결하는 기기로 취급됩니다.
+exchange-devices-none = 아직 기기가 없습니다.
+# { $first }와 { $last }는 날짜와 시간입니다.
+exchange-devices-dates = 첫 교환: { $first }. 마지막 확인: { $last }.
+exchange-devices-forget = 잊기
+# 기기 하나의 ‘잊기’ 버튼에서 화면 낭독기가 읽습니다.
+exchange-devices-forget-named = { $device } 잊기
+exchange-devices-forgotten = { $device }을(를) 잊었습니다.
+exchange-devices-not-known = { $device }은(는) 이미 잊은 기기입니다.

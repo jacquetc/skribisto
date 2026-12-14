@@ -25,6 +25,7 @@ menu-save-as-file = Spara som en enda &fil…
 menu-save-as-folder = Spara som &mapp…
 menu-share-copy = Spara en k&opia för en annan enhet…
 menu-bring-in-copy = Hämta in en ko&pia…
+menu-exchange = &Utväxla med en annan enhet…
 menu-backup = Säker&hetskopiera nu
 menu-close-work = S&täng projekt
 menu-welcome = &Välkommen…
@@ -4835,6 +4836,10 @@ copies-cancelled-after-recovery = Avbrutet. Innan det stoppade slutfördes eller
 copies-cancelled-after-recovery-kept-at = Avbrutet. Innan det stoppade slutfördes eller ångrades en tidigare avbruten ersättning av det här projektet, och så förblir det. Kopian som togs in finns inte längre där den var; den sparas i { $path }.
 copies-share-not-written = Ingen kopia skrevs till { $path }.
 copies-share-no-folder = Ingen kopia skrevs: det finns ingen mapp på { $path }. Välj en annan mapp.
+# Där en kopia som en annan enhet skickade genom ett utbyte sparas som ett eget projekt.
+dialog-keep-received-title = Behåll kopian som ett separat projekt
+# { $path } är där kopian skulle sparas; { $error } varför det inte gick.
+copies-keep-received-failed = Kopian kunde inte sparas i { $path }: { $error }
 copies-request-refused = Ingenting gjordes: Skribisto kunde inte utföra den här begäran så som den gjordes. Försök igen; om det händer igen, rapportera det gärna.
 # Frågas när en fil som öppnas innehåller ett projekt som författaren redan har.
 copies-offer-title = Du har redan det här projektet
@@ -4844,3 +4849,209 @@ copies-offer-elsewhere-text = { $name } är en kopia av ”{ $title }”, som li
 copies-offer-elsewhere-info = Öppnas den som den är blir den ytterligare ett projekt vid sidan av det. Vill du jämföra de två öppnar du ditt projekt och väljer Projekt ▸ Hämta in en kopia….
 copies-offer-compare = Jämför
 copies-offer-open-mine = Öppna mitt projekt
+
+## Projekt ▸ Utväxla med en annan enhet…
+## Två enheter på samma lokala nätverk utväxlar det här projektet: den ena visar en kod, den andra
+## anger den, och var och en får det som den saknar. ”Den andra enheten” är enheten på andra
+## sidan; { $peer } är namnet den har gett sig själv. ”Det här projektet” är det som är öppet i
+## fönstret. ”Koden” visas på skärmen: en bild som en annan enhet kan läsa, och samma session
+## öppnas med en adress och tjugo tecken som skrivs på en annan dator.
+exchange-title = Utväxla med en annan enhet
+# Namnet som den här datorn ger kopian den skickar när den inte känner till den andra enhetens namn.
+exchange-copy-label = Utbyte
+# Sägs om en enhet som inte har uppgett något namn.
+exchange-unnamed-device = En enhet utan namn
+exchange-close = Stäng
+exchange-cancel = Avbryt
+exchange-back = Tillbaka
+exchange-start-intro = Utväxla det här projektet med en annan enhet: de två jämför sina versioner, och var och en får det som den saknar. Ingenting ersätts på den här datorn innan du väljer.
+exchange-start-network = Båda enheterna måste vara på samma lokala nätverk, hemma eller på jobbet. Ingenting går via internet.
+exchange-show-code = Visa en kod
+exchange-show-code-hint = Den här datorn visar en kod och väntar på den andra enheten.
+exchange-enter-code = Ange en kod
+exchange-enter-code-hint = Den andra enheten visar en kod, och den här datorn anger den.
+exchange-devices-button = Enheter du har utväxlat med…
+exchange-showing-title = Visa den här koden för den andra enheten
+exchange-showing-intro = En annan enhet kan läsa koden nedan. På en annan dator väljer du Projekt ▸ Utväxla med en annan enhet… ▸ Ange en kod och skriver en av adresserna och koden.
+exchange-addresses-label = Adress
+exchange-typed-code-label = Kod
+exchange-typed-code-hint = Bara bokstäver och siffror; stora och små bokstäver spelar ingen roll, och bindestrecken kan utelämnas.
+# Textalternativet till koden som visas som en bild: { $code } är koden som ska skrivas, { $address } en adress med sin port.
+exchange-code-alternative = En kod som en annan enhet kan läsa. Samma utbyte öppnas med adressen { $address } och koden { $code }.
+# Läses av en skärmläsare i stället för koden: { $code } är koden med ett mellanslag mellan tecknen.
+exchange-typed-code-spoken = Kod: { $code }
+exchange-waiting-for-device = Väntar på den andra enheten…
+exchange-showing-limits = Koden gäller för ett enda utbyte, i högst { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   }. Därefter lyssnar ingenting på den här datorn.
+exchange-showing-firewall = Om den andra enheten inte kan ansluta kan det bero på att en brandvägg på den här datorn blockerar den, eller på att nätverket håller sina enheter åtskilda.
+exchange-stop = Stoppa
+exchange-asking-title = { $peer } vill utväxla det här projektet
+exchange-asking-question = Utväxla det här projektet med { $peer }?
+exchange-peer-first-time = Det är första gången { $peer } ansluter till den här datorn. Kontrollera att det är enheten som du utväxlar med.
+exchange-peer-known = Du har utväxlat med { $peer } förut.
+exchange-peer-known-as = Du har utväxlat med den här enheten förut, när den hette { $known_as }.
+exchange-asking-nothing-sent = Ingenting av det här projektet har skickats. Ingenting skickas innan du svarar.
+exchange-asking-limit = { $peer } väntar på ditt svar i högst { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   }.
+exchange-refuse = Avböj
+exchange-accept = Utväxla
+exchange-writing-title = Skriver en kopia av det här projektet
+exchange-writing-result-title = Skriver det ihopslagna projektet för { $peer }
+exchange-hosting-title = Utväxlar med { $peer }
+exchange-joining-title = Utväxlar med den andra enheten
+exchange-replying-title = Skickar det ihopslagna projektet till { $peer }
+exchange-replying-nothing-title = Meddelar { $peer } att ingenting kommer tillbaka
+exchange-phase-writing = Skriver en kopia av det här projektet…
+exchange-phase-starting = Startar…
+exchange-phase-waiting-host = Väntar på { $peer }…
+exchange-phase-waiting-guest = Väntar på den andra enheten: den som skriver där kanske håller på att svara, eller att slå ihop de två versionerna.
+exchange-phase-sending = Skickar det här projektets kopia…
+exchange-phase-sending-result = Skickar det ihopslagna projektet till { $peer }…
+exchange-phase-receiving = Tar emot den andra enhetens kopia…
+exchange-phase-comparing = Jämför de två versionerna…
+exchange-cancelling = Avbryter… Utbytet stoppar vid sitt nästa steg. Vad som hände står här när det har stoppat.
+exchange-cancel-is-a-request = Avbryt ber utbytet att stoppa. Det som redan har nått den andra enheten blir kvar där.
+exchange-hosting-limit = Utbytet hålls öppet i upp till { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   } efter ditt ja.
+exchange-joining-limit = Den här datorn väntar i upp till { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   } på varje svar från den andra enheten.
+exchange-decide-title = { $peer } väntar på ditt beslut
+exchange-decide-both = Det här projektet och versionen som { $peer } skickade har båda ändrats sedan de var likadana.
+exchange-decide-no-common = Versionen som { $peer } skickade är en kopia av det här projektet, men ingen av filerna har antecknat ett skick som den andra har gått igenom.
+exchange-decide-choices = { $peer } väntar på det du skickar tillbaka. Jämför och avgör slår ihop de två, och det ihopslagna projektet går till { $peer }. Skicka ingenting tillbaka håller isär de två.
+exchange-decide-merged-not-shown = De två slogs ihop, men det här fönstret öppnade inte resultatet, så det kan inte skickas härifrån.
+exchange-decide-result-not-written = Det ihopslagna projektet kunde inte skrivas för { $peer }. Ingenting skickades.
+exchange-decide-result-cancelled = Skrivandet av det ihopslagna projektet avbröts. Ingenting skickades till { $peer }.
+exchange-decide-limit = Utbytet hålls öppet i upp till { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   } efter ditt ja.
+exchange-compare-and-decide = Jämför och avgör…
+exchange-send-nothing = Skicka ingenting tillbaka
+exchange-merging = Slår ihop de två. { $peer } väntar.
+exchange-reloading = Öppnar det ihopslagna projektet…
+exchange-entering-title = Ange koden som visas på den andra enheten
+exchange-entering-intro = På den andra enheten väljer du Visa en kod. Skriv sedan här en av adresserna som den visar, och dess kod.
+exchange-address-label = Adress
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Kod
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Du kan också klistra in kodens hela text i fältet Adress: den börjar med skribisto-link:.
+exchange-entering-network = Den här datorn erbjuder sin egen version av det här projektet; ingenting här ersätts innan du väljer.
+exchange-connect = Anslut
+# Rubrik för slutet av ett utbyte. { $peer } kan vara den andra enhetens namn.
+exchange-ended-title = Utbyte med { $peer }
+exchange-stopped-title = Utbytet har stoppat
+exchange-cancelled-title = Avbrutet
+exchange-declined-title = Du avböjde
+exchange-declined = Du avböjde { $peer }. Ingenting skickades, och sessionen är stängd.
+exchange-ended-compare-hint = Det som { $peer } skickade finns på den här datorn. Jämför och avgör visar hur det förhåller sig till det här projektet: ersätt det, slå ihop de två, eller behåll båda.
+exchange-show-new-code = Visa en ny kod
+exchange-try-again = Försök igen
+# Ett steg misslyckades med ett fel som Skribisto inte har några egna ord för. { $error } är det felet.
+exchange-failed-untagged = Utbytet stoppade: { $error }
+
+## Hur ett utbyte slutade. { $peer } är den andra enhetens namn.
+exchange-said-same = { $peer } och den här datorn har samma version av det här projektet. Ingenting skickades.
+exchange-said-sent-first = { $peer } hade ingen kopia av det här projektet. Den tog emot den här datorns version i sin helhet, och behåller den.
+exchange-said-sent-newer = Den här datorns version var den nyare. { $peer } tog emot den i sin helhet, och behåller den.
+exchange-said-sent = { $peer } tog emot den här datorns version i sin helhet, och behåller den.
+exchange-said-received-newer = { $peer } har en nyare version av det här projektet, och den finns nu på den här datorn. Ingenting ersätts förrän du väljer.
+exchange-said-received-both = Versionen som { $peer } skickade finns på den här datorn. Den och det här projektet har båda ändrats: ingenting ersätts förrän du väljer.
+exchange-said-received-no-common = Versionen som { $peer } skickade finns på den här datorn, men ingen av filerna har antecknat ett skick som den andra har gått igenom. Ingenting ersätts förrän du väljer.
+exchange-said-received = Versionen som { $peer } skickade finns på den här datorn. Ingenting ersätts förrän du väljer.
+exchange-said-peer-ended = { $peer } avslutade utbytet innan någon kopia skickades. Ingenting ändrades.
+exchange-said-other-project = { $peer } har ett annat projekt, inte en kopia av det här. Ingenting skickades åt något håll.
+exchange-said-theirs-needs-newer = Kopian som { $peer } skickade skrevs av en nyare version av Skribisto, så den kan inte läsas här. Den behölls inte.
+exchange-said-theirs-unreadable = Kopian som { $peer } skickade kan inte läsas som ett projekt här. Den behölls inte.
+exchange-said-received-peer-left = Versionen som { $peer } skickade finns på den här datorn, men { $peer } försvann innan den fick veta vad som händer härnäst. Ingenting skickades till den: utväxla igen senare för att skicka det du bestämmer. Ingenting här ersätts förrän du väljer.
+exchange-said-sent-unreadable = Den här datorns version nådde { $peer } i sin helhet, men { $peer } sa att den inte kan läsa den, så den tog den inte.
+exchange-said-sent-not-taken = Den här datorns version nådde { $peer } i sin helhet, och { $peer } tog den inte: den sa att den har den versionen eller en senare, eller ett annat projekt.
+exchange-said-peer-left = { $peer } försvann innan utbytet var klart. Ingenting skickades till den, och ingenting som den skickade behålls här.
+exchange-said-guest-declined = { $peer } sa nej, eller stängde sin session, innan något skickades. Det här projektet ändrades inte.
+exchange-said-no-result-guest = { $peer } tog emot den här datorns version och valde att inte skicka något tillbaka: de två versionerna förblir åtskilda. Det här projektet ändrades inte.
+exchange-said-peer-needs-newer = { $peer } kan inte läsa den här datorns version: den behöver en nyare version av Skribisto. Ingenting ändrades här.
+exchange-said-peer-cannot-read = { $peer } kunde inte läsa den här datorns version. Ingenting ändrades här.
+exchange-said-not-taken-held = Versionen som { $peer } skickade kom fram, men den här datorn har den versionen eller en senare, så den behölls inte.
+exchange-said-not-taken-other = Versionen som { $peer } skickade kom fram, men det är ett annat projekt, så den behölls inte.
+exchange-said-result-sent = Det ihopslagna projektet nådde { $peer } i sin helhet, och { $peer } behåller det.
+exchange-said-nothing-sent = { $peer } fick veta att ingenting kommer tillbaka: de två versionerna förblir åtskilda.
+exchange-said-result-unreadable = Det ihopslagna projektet nådde { $peer } i sin helhet, men { $peer } sa att den inte kan läsa det, så den tog det inte.
+exchange-said-result-not-taken = Det ihopslagna projektet nådde { $peer } i sin helhet, och { $peer } tog det inte: den sa att den har den versionen eller en senare.
+exchange-said-unsaid = Utbytet slutade utan att säga vad som gjordes.
+
+## Hur ett steg i ett utbyte som har stoppat beskrivs. ”Den andra enheten” är enheten på andra
+## sidan.
+exchange-cancelled-nothing = Avbrutet. Ingenting ändrades.
+exchange-cancelled-await = Slutade vänta på en annan enhet. Koden fungerar inte längre.
+exchange-cancelled-write-offer = Avbrutet innan något skickades. Den andra enheten fick ett nej.
+exchange-cancelled-serve = Avbrutet innan det här projektets kopia hade nått den andra enheten i sin helhet. Ingenting som den skickade behålls här.
+exchange-cancelled-write-result = Skrivandet av det ihopslagna projektet avbröts. Ingenting skickades.
+exchange-cancelled-reply = Avbrutet innan svaret hade nått den andra enheten i sin helhet. Utbytet är över.
+exchange-cancelled-write-mine = Avbrutet innan något skickades. Det här projektet ändrades inte.
+exchange-cancelled-join = Avbrutet. Den andra enheten tog inte den här datorns version, ingenting som den skickade behålls här, och det här projektet ändrades inte.
+exchange-refused-cancelled-after-sent = Avbrutet, men först efter att den andra enheten hade tagit emot den här datorns version i sin helhet och sagt att den behåller den. Ingenting kom tillbaka, och det här projektet ändrades inte.
+exchange-refused-receipt-unconfirmed = Det här projektets kopia skickades i sin helhet, men den andra enheten bekräftade inte att den tog emot den: den kanske har den, kanske inte. Ingenting här ändrades.
+exchange-refused-result-receipt-unconfirmed = Det ihopslagna projektet skickades i sin helhet, men den andra enheten bekräftade inte att den tog emot det: den kanske har det, kanske inte.
+exchange-refused-no-session-host = Det här utbytet är inte längre öppet på den här datorn. Visa en ny kod för att utväxla igen.
+exchange-refused-no-session = Det här utbytet är inte längre öppet på den här datorn.
+exchange-refused-busy = Ett annat utbyte är redan öppet i Skribisto, kanske i ett annat fönster. Slutför eller stäng det först.
+exchange-refused-session-closed-host = Sessionen har avslutats: den stängdes, dess utbyte är över, eller dess tid tog slut. Visa en ny kod för att utväxla igen.
+exchange-refused-session-closed-guest = Den andra enheten avslutade utbytet, eller så lyssnar ingenting där med den här koden längre. Ingenting kom därifrån, och det här projektet ändrades inte.
+exchange-refused-session-closed = Sessionen har avslutats.
+exchange-refused-too-many-attempts-host = { $attempts } anslutningsförsök misslyckades, så sessionen stängdes: en enhet utan koden kan ha försökt. Visa en ny kod för att försöka igen.
+exchange-refused-too-many-attempts-guest = Den andra enheten stängde sin session efter för många misslyckade försök. Där behövs en ny kod.
+exchange-refused-too-many-connections-host = Så många anslutningar kom att sessionen stängdes. Visa en ny kod för att försöka igen.
+exchange-refused-too-many-connections-guest = Den andra enheten stängde sin session efter för många anslutningar. Där behövs en ny kod.
+exchange-refused-handshake-refused = Enheten på den adressen öppnade inte utbytet: den visar inte den här koden, eller så ändrades dess svar på vägen. Det betyder inte att koden är fel. Ingenting skickades.
+exchange-refused-copy-changed-host = Ingenting skickades: det här projektets kopia ändrades medan den togs. Visa en ny kod för att försöka igen.
+exchange-refused-copy-changed-guest = Ingenting skickades: det här projektets kopia ändrades medan den togs. Försök igen.
+exchange-refused-result-changed = Ingenting skickades: det ihopslagna projektet ändrades medan det togs.
+exchange-refused-ended-without-result = Den andra enheten tog emot den här datorns version och sa att den behåller den, och avslutade sedan utbytet innan den hade bestämt sig om de två versionerna. Ingenting kom tillbaka, och det här projektet ändrades inte.
+exchange-refused-local-error = Något misslyckades på den här datorn (en fil, en anslutning eller dess källa till slumptal), så utbytet stoppade.
+exchange-refused-other-project = Ingenting skickades: det ihopslagna projektet är inte en kopia av den andra enhetens projekt.
+exchange-refused-expired-host = { $minutes ->
+       [one] Ingen enhet kom under den { $minutes } minut som koden fungerade.
+      *[other] Ingen enhet kom under de { $minutes } minuter som koden fungerade.
+   } Visa en ny kod för att försöka igen.
+exchange-refused-expired-guest = Sessionens tid på den andra enheten tog slut. Där behövs en ny kod.
+exchange-refused-wrong-code = Det som svarade på den adressen avvisade koden. Det bevisar inte att koden är fel: kontrollera koden och adressen mot den andra enheten och försök sedan igen.
+exchange-refused-unreachable = Inget svar från { $address }. De två enheterna kanske inte är på samma nätverk, en brandvägg kanske blockerar anslutningen, eller så håller nätverket kanske sina enheter åtskilda. Det här är inte en felaktig kod.
+exchange-refused-timed-out = Den andra enheten slutade svara för länge, så utbytet stoppade.
+exchange-refused-peer-gone-serve = Anslutningen till den andra enheten bröts mitt i utbytet. Ingenting som den skickade behålls här.
+exchange-refused-peer-gone-reply = Den andra enheten var borta innan svaret hade nått den i sin helhet.
+exchange-refused-peer-gone-join = Anslutningen till den andra enheten bröts mitt i utbytet. Ingenting som den skickade behålls här, och det här projektet ändrades inte.
+exchange-refused-frame-too-large = Den andra enheten skickade mer än ett meddelande får rymma, så utbytet stoppade. Ingenting av det behölls.
+exchange-refused-transfer-damaged = Det som kom från den andra enheten hängde inte ihop: avkortat, för långt eller ändrat på vägen. Ingenting av det behölls.
+exchange-refused-unexpected-message = Den andra enheten skickade något som utbytet inte väntar sig i det skedet, så utbytet stoppade.
+exchange-refused-not-private = { $address } är inte på ett privat lokalt nätverk, så ingenting skickades dit. Ett utbyte ansluter bara inom ett nätverk i hemmet eller på kontoret.
+exchange-refused-no-private-address = Den här datorn har ingen adress på ett privat lokalt nätverk att lyssna på. Anslut den till samma nätverk som den andra enheten och visa sedan en ny kod.
+exchange-refused-not-a-code = Det som angavs kan inte läsas som en adress och en kod. Kontrollera dem mot den andra enheten.
+exchange-refused-other-version = Den andra enheten använder en annan version av utbytet. Uppdatera Skribisto på båda enheterna och försök sedan igen.
+exchange-refused-copy-too-large = En kopia i det här utbytet är större än ett projekt får vara, så utbytet stoppade. Ingenting av den behölls.
+exchange-refused-copy-unreadable = Ingenting skickades: det här projektets kopia för den andra enheten kunde inte läsas tillbaka.
+exchange-refused-result-unreadable = Ingenting skickades: det ihopslagna projektets kopia kunde inte läsas tillbaka.
+exchange-refused-state-unreadable = Filen som innehåller den här datorns identitet för utbyten kan inte läsas: { $path }. Den lämnades som den är, och ingenting skickades.
+exchange-refused-no-place = Ingenting gjordes: Skribisto har ingen mapp på den här datorn för att spara det som ett utbyte behöver.
+exchange-refused-not-confirmed = Ingenting skickades: enheten i sessionen är inte den som du sa ja till.
+exchange-refused-wrong-step = Ingenting gjordes: sessionen är inte längre vid det steget.
+
+## Enheter du har utväxlat med
+exchange-devices-title = Enheter du har utväxlat med
+exchange-devices-intro = En enhet blir ihågkommen när du har utväxlat med den, och anges som känd när den kommer igen. En enhet som du glömmer behandlas som en enhet som kommer för första gången vid sitt nästa utbyte.
+exchange-devices-none = Ingen enhet ännu.
+# { $first } och { $last } är ett datum och ett klockslag.
+exchange-devices-dates = Första utbytet { $first }. Senast sedd { $last }.
+exchange-devices-forget = Glöm
+# Läses av en skärmläsare på knappen Glöm för en enhet.
+exchange-devices-forget-named = Glöm { $device }
+exchange-devices-forgotten = { $device } är glömd.
+exchange-devices-not-known = { $device } var redan glömd.

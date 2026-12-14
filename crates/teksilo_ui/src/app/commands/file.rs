@@ -117,6 +117,14 @@ pub(super) fn register(ctx: &mut BuildContext, deps: &CommandDeps) {
             Action::new("work.bring_in_copy").on_invoke(move |_i, c| copies.bring_in(c)),
         );
     }
+    // Work ▸ Exchange with another device…
+    {
+        let exchange = deps.exchange.clone();
+        ctx.register_action_global(
+            Action::new("work.exchange")
+                .on_invoke(move |_i, c| crate::exchange::present(c, exchange.clone())),
+        );
+    }
     // Open an already-chosen path (payload in the intent) — the switcher popover's "Open
     // here" and the import toast's "Open now", both of which live outside `App` and pick the
     // path themselves. Same guard, no picker.

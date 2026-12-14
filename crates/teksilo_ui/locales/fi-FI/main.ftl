@@ -26,6 +26,7 @@ menu-save-as-file = Tallenna &yhtenä tiedostona…
 menu-save-as-folder = Tallenna &kansiona…
 menu-share-copy = Tallenna ko&pio toista laitetta varten…
 menu-bring-in-copy = Tuo kopio pro&jektiin…
+menu-exchange = Vai&hda toisen laitteen kanssa…
 menu-backup = Varmuuskopioi &nyt
 menu-close-work = &Sulje projekti
 menu-welcome = Te&rvetuloa…
@@ -5041,6 +5042,10 @@ copies-cancelled-after-recovery = Peruttu. Ennen pysähtymistä aiempi, keskeyty
 copies-cancelled-after-recovery-kept-at = Peruttu. Ennen pysähtymistä tämän projektin aiempi, keskeytynyt korvaus vietiin loppuun tai peruttiin, ja se jää niin. Tuotu kopio ei ole enää siellä, missä se oli; se säilytetään kohteessa { $path }.
 copies-share-not-written = Kopiota ei kirjoitettu kohteeseen { $path }.
 copies-share-no-folder = Kopiota ei kirjoitettu: kohteessa { $path } ei ole kansiota. Valitse toinen kansio.
+# Paikka, johon toisen laitteen vaihdon kautta lähettämä kopio säilytetään omana projektinaan.
+dialog-keep-received-title = Säilytä kopio erillisenä projektina
+# { $path } on paikka, johon kopio oli määrä säilyttää; { $error } syy, miksi sitä ei voitu säilyttää.
+copies-keep-received-failed = Kopiota ei voitu säilyttää kohteeseen { $path }: { $error }
 copies-request-refused = Mitään ei tehty: Skribisto ei pystynyt toteuttamaan tätä pyyntöä sellaisenaan. Yritä uudelleen; jos näin käy uudestaan, ilmoita siitä.
 # Kysytään, kun avattava tiedosto sisältää projektin, joka kirjoittajalla jo on.
 copies-offer-title = Sinulla on jo tämä projekti
@@ -5050,3 +5055,195 @@ copies-offer-elsewhere-text = { $name } on kopio projektista ”{ $title }”, j
 copies-offer-elsewhere-info = Sellaisenaan avattuna siitä tulee toinen projekti sen rinnalle. Jos haluat verrata näitä kahta, avaa projektisi ja valitse Projekti ▸ Tuo kopio projektiin….
 copies-offer-compare = Vertaa
 copies-offer-open-mine = Avaa oma projektini
+
+## Projekti ▸ Vaihda toisen laitteen kanssa…
+## Kaksi saman lähiverkon laitetta vaihtavat tätä projektia: toinen näyttää koodin, toinen
+## syöttää sen, ja kumpikin saa sen, mitä siltä puuttuu. ”Toinen laite” on laite toisella
+## puolella; { $peer } on nimi, jonka se on antanut itselleen. ”Tämä projekti” on ikkunassa
+## avoinna oleva projekti. ”Koodi” näytetään näytöllä: kuva, jonka toinen laite voi lukea, ja sama
+## istunto avautuu osoitteella ja kahdellakymmenellä merkillä, jotka kirjoitetaan toisella
+## tietokoneella.
+exchange-title = Vaihda toisen laitteen kanssa
+# Nimi, jonka tämä tietokone antaa lähettämälleen kopiolle, kun se ei tiedä toisen laitteen nimeä.
+exchange-copy-label = Vaihto
+# Sanotaan laitteesta, joka ei antanut itselleen nimeä.
+exchange-unnamed-device = Nimetön laite
+exchange-close = Sulje
+exchange-cancel = Peruuta
+exchange-back = Takaisin
+exchange-start-intro = Vaihda tätä projektia toisen laitteen kanssa: ne vertaavat versioitaan, ja kumpikin saa sen, mitä siltä puuttuu. Tällä tietokoneella ei korvata mitään ennen kuin valitset.
+exchange-start-network = Molempien laitteiden on oltava samassa lähiverkossa, kotona tai työpaikalla. Mikään ei kulje internetin kautta.
+exchange-show-code = Näytä koodi
+exchange-show-code-hint = Tämä tietokone näyttää koodin ja odottaa toista laitetta.
+exchange-enter-code = Syötä koodi
+exchange-enter-code-hint = Toinen laite näyttää koodin, ja tämä tietokone syöttää sen.
+exchange-devices-button = Laitteet, joiden kanssa on vaihdettu…
+exchange-showing-title = Näytä tämä koodi toiselle laitteelle
+exchange-showing-intro = Toinen laite voi lukea alla olevan koodin. Valitse toisella tietokoneella Projekti ▸ Vaihda toisen laitteen kanssa… ▸ Syötä koodi ja kirjoita jokin osoitteista ja koodi.
+exchange-addresses-label = Osoite
+exchange-typed-code-label = Koodi
+exchange-typed-code-hint = Vain kirjaimia ja numeroita; isoilla kirjaimilla ei ole väliä, ja väliviivat voi jättää pois.
+# Kuvana näytetyn koodin tekstivastine: { $code } on kirjoitettava koodi, { $address } osoite porttinumeroineen.
+exchange-code-alternative = Koodi, jonka toinen laite voi lukea. Sama vaihto avautuu osoitteella { $address } ja koodilla { $code }.
+# Ruudunlukija lukee tämän koodin sijaan: { $code } on koodi, jonka jokaisen merkin välissä on välilyönti.
+exchange-typed-code-spoken = Koodi: { $code }
+exchange-waiting-for-device = Odotetaan toista laitetta…
+exchange-showing-limits = Koodi kelpaa yhteen vaihtoon, enintään { $minutes } minuutin ajan. Sen jälkeen tällä tietokoneella ei kuuntele mikään.
+exchange-showing-firewall = Jos toinen laite ei saa yhteyttä, tämän tietokoneen palomuuri voi estää sen, tai verkko voi pitää laitteensa erillään toisistaan.
+exchange-stop = Pysäytä
+exchange-asking-title = { $peer } haluaa vaihtaa tätä projektia
+exchange-asking-question = Vaihdetaanko tätä projektia laitteen { $peer } kanssa?
+exchange-peer-first-time = { $peer } muodostaa nyt ensimmäistä kertaa yhteyden tähän tietokoneeseen. Varmista, että se on laite, jonka kanssa olet vaihtamassa.
+exchange-peer-known = Olet vaihtanut laitteen { $peer } kanssa aiemminkin.
+exchange-peer-known-as = Olet vaihtanut tämän laitteen kanssa aiemminkin, kun sen nimi oli { $known_as }.
+exchange-asking-nothing-sent = Tästä projektista ei ole lähetetty mitään. Mitään ei lähetetä ennen kuin vastaat.
+exchange-asking-limit = { $peer } odottaa vastaustasi enintään { $minutes } minuutin ajan.
+exchange-refuse = Kieltäydy
+exchange-accept = Vaihda
+exchange-writing-title = Kirjoitetaan kopiota tästä projektista
+exchange-writing-result-title = Kirjoitetaan yhdistettyä projektia laitteelle { $peer }
+exchange-hosting-title = Vaihto laitteen { $peer } kanssa
+exchange-joining-title = Vaihto toisen laitteen kanssa
+exchange-replying-title = Lähetetään yhdistettyä projektia laitteelle { $peer }
+exchange-replying-nothing-title = Kerrotaan laitteelle { $peer }, ettei mitään palaa
+exchange-phase-writing = Kirjoitetaan kopiota tästä projektista…
+exchange-phase-starting = Aloitetaan…
+exchange-phase-waiting-host = Odotetaan laitetta { $peer }…
+exchange-phase-waiting-guest = Odotetaan toista laitetta: sen käyttäjä saattaa olla vastaamassa tai yhdistämässä kahta versiota.
+exchange-phase-sending = Lähetetään tämän projektin kopiota…
+exchange-phase-sending-result = Lähetetään yhdistettyä projektia laitteelle { $peer }…
+exchange-phase-receiving = Vastaanotetaan toisen laitteen kopiota…
+exchange-phase-comparing = Verrataan kahta versiota…
+exchange-cancelling = Perutaan… Vaihto pysähtyy seuraavassa vaiheessaan. Kun se on pysähtynyt, tässä kerrotaan, mitä tapahtui.
+exchange-cancel-is-a-request = Peruuta pyytää vaihtoa pysähtymään. Se, mikä on jo päätynyt toiselle laitteelle, jää sinne.
+exchange-hosting-limit = Vaihto pysyy avoinna enintään { $minutes } minuutin ajan siitä, kun vastasit kyllä.
+exchange-joining-limit = Tämä tietokone odottaa jokaista toisen laitteen vastausta enintään { $minutes } minuutin ajan.
+exchange-decide-title = { $peer } odottaa päätöstäsi
+exchange-decide-both = Tätä projektia ja laitteen { $peer } lähettämää versiota on kumpaakin muutettu sen jälkeen, kun ne olivat samanlaiset.
+exchange-decide-no-common = Laitteen { $peer } lähettämä versio on tämän projektin kopio, mutta kumpaankaan tiedostoon ei ole kirjattu tilaa, jonka kautta toinen on kulkenut.
+exchange-decide-choices = { $peer } odottaa, mitä lähetät takaisin. ”Vertaa ja päätä” yhdistää nämä kaksi, ja yhdistetty projekti lähtee laitteelle { $peer }. ”Älä lähetä mitään takaisin” pitää ne erillään.
+exchange-decide-merged-not-shown = Nämä kaksi yhdistettiin, mutta tämä ikkuna ei avannut tulosta, joten sitä ei voi lähettää täältä.
+exchange-decide-result-not-written = Yhdistettyä projektia ei voitu kirjoittaa laitteelle { $peer }. Mitään ei lähetetty.
+exchange-decide-result-cancelled = Yhdistetyn projektin kirjoittaminen peruttiin. Laitteelle { $peer } ei lähetetty mitään.
+exchange-decide-limit = Vaihto pysyy avoinna enintään { $minutes } minuutin ajan siitä, kun vastasit kyllä.
+exchange-compare-and-decide = Vertaa ja päätä…
+exchange-send-nothing = Älä lähetä mitään takaisin
+exchange-merging = Yhdistetään näitä kahta. { $peer } odottaa.
+exchange-reloading = Avataan yhdistettyä projektia…
+exchange-entering-title = Syötä toisella laitteella näkyvä koodi
+exchange-entering-intro = Valitse toisella laitteella Näytä koodi. Kirjoita sitten tähän jokin sen näyttämistä osoitteista ja sen koodi.
+exchange-address-label = Osoite
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Koodi
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Voit myös liittää koodin koko tekstin Osoite-kenttään: se alkaa skribisto-link:.
+exchange-entering-network = Tämä tietokone tarjoaa oman versionsa tästä projektista; täällä ei korvata mitään ennen kuin valitset.
+exchange-connect = Muodosta yhteys
+# Vaihdon päättymisen otsikko. { $peer } voi olla toisen laitteen nimi.
+exchange-ended-title = Vaihto: { $peer }
+exchange-stopped-title = Vaihto pysähtyi
+exchange-cancelled-title = Peruttu
+exchange-declined-title = Kieltäydyit
+exchange-declined = Kieltäydyit vaihdosta laitteen { $peer } kanssa. Mitään ei lähetetty, ja istunto on suljettu.
+exchange-ended-compare-hint = Mitä { $peer } lähetti, on tällä tietokoneella. ”Vertaa ja päätä” näyttää, miten se suhteutuu tähän projektiin: korvaa tämä projekti sillä, yhdistä nämä kaksi tai säilytä molemmat.
+exchange-show-new-code = Näytä uusi koodi
+exchange-try-again = Yritä uudelleen
+# Vaihe epäonnistui virheeseen, jolle Skribistolla ei ole omia sanoja. { $error } on tuo virhe.
+exchange-failed-untagged = Vaihto pysähtyi: { $error }
+
+## Miten vaihto päättyi. { $peer } on toisen laitteen nimi.
+exchange-said-same = Laitteella { $peer } ja tällä tietokoneella on sama versio tästä projektista. Mitään ei lähetetty.
+exchange-said-sent-first = Laitteella { $peer } ei ollut kopiota tästä projektista. Se sai tämän tietokoneen version kokonaisena ja säilyttää sen.
+exchange-said-sent-newer = Tämän tietokoneen versio oli uudempi. { $peer } sai sen kokonaisena ja säilyttää sen.
+exchange-said-sent = { $peer } sai tämän tietokoneen version kokonaisena ja säilyttää sen.
+exchange-said-received-newer = Laitteella { $peer } on uudempi versio tästä projektista, ja se on nyt tällä tietokoneella. Mitään ei korvata ennen kuin valitset.
+exchange-said-received-both = Laitteen { $peer } lähettämä versio on tällä tietokoneella. Sitä ja tätä projektia on kumpaakin muutettu: mitään ei korvata ennen kuin valitset.
+exchange-said-received-no-common = Laitteen { $peer } lähettämä versio on tällä tietokoneella, mutta kumpaankaan tiedostoon ei ole kirjattu tilaa, jonka kautta toinen on kulkenut. Mitään ei korvata ennen kuin valitset.
+exchange-said-received = Laitteen { $peer } lähettämä versio on tällä tietokoneella. Mitään ei korvata ennen kuin valitset.
+exchange-said-peer-ended = { $peer } päätti vaihdon ennen kuin yhtään kopiota lähetettiin. Mitään ei muutettu.
+exchange-said-other-project = Laitteella { $peer } on toinen projekti, ei kopio tästä. Mitään ei lähetetty kumpaankaan suuntaan.
+exchange-said-theirs-needs-newer = Laitteen { $peer } lähettämä kopio on kirjoitettu Skribiston uudemmalla versiolla, joten sitä ei voi lukea täällä. Sitä ei säilytetty.
+exchange-said-theirs-unreadable = Laitteen { $peer } lähettämää kopiota ei voi lukea täällä projektina. Sitä ei säilytetty.
+exchange-said-received-peer-left = Laitteen { $peer } lähettämä versio on tällä tietokoneella, mutta { $peer } lähti ennen kuin sille kerrottiin, mitä seuraavaksi tapahtuu. Sille ei lähetetty mitään: vaihda myöhemmin uudelleen, niin voit lähettää sille sen, mitä päätät. Täällä ei korvata mitään ennen kuin valitset.
+exchange-said-sent-unreadable = Tämän tietokoneen versio päätyi kokonaisena laitteelle { $peer }, mutta { $peer } sanoi, ettei voi lukea sitä, joten se ei ottanut sitä vastaan.
+exchange-said-sent-not-taken = Tämän tietokoneen versio päätyi kokonaisena laitteelle { $peer }, eikä { $peer } ottanut sitä vastaan: se sanoi, että sillä on tämä versio tai myöhempi, tai toinen projekti.
+exchange-said-peer-left = { $peer } lähti ennen kuin vaihto päättyi. Sille ei lähetetty mitään, eikä mitään sen lähettämää säilytetä täällä.
+exchange-said-guest-declined = { $peer } vastasi ei tai sulki istuntonsa ennen kuin mitään lähetettiin. Tätä projektia ei muutettu.
+exchange-said-no-result-guest = { $peer } sai tämän tietokoneen version ja päätti olla lähettämättä mitään takaisin: kaksi versiota pysyvät erillään. Tätä projektia ei muutettu.
+exchange-said-peer-needs-newer = { $peer } ei voi lukea tämän tietokoneen versiota: se tarvitsee Skribiston uudemman version. Täällä ei muutettu mitään.
+exchange-said-peer-cannot-read = { $peer } ei voinut lukea tämän tietokoneen versiota. Täällä ei muutettu mitään.
+exchange-said-not-taken-held = Laitteen { $peer } lähettämä versio saapui, mutta tällä tietokoneella on tämä versio tai myöhempi, joten sitä ei säilytetty.
+exchange-said-not-taken-other = Laitteen { $peer } lähettämä versio saapui, mutta se on toinen projekti, joten sitä ei säilytetty.
+exchange-said-result-sent = Yhdistetty projekti päätyi kokonaisena laitteelle { $peer }, ja { $peer } säilyttää sen.
+exchange-said-nothing-sent = Laitteelle { $peer } kerrottiin, ettei mitään palaa: kaksi versiota pysyvät erillään.
+exchange-said-result-unreadable = Yhdistetty projekti päätyi kokonaisena laitteelle { $peer }, mutta { $peer } sanoi, ettei voi lukea sitä, joten se ei ottanut sitä vastaan.
+exchange-said-result-not-taken = Yhdistetty projekti päätyi kokonaisena laitteelle { $peer }, eikä { $peer } ottanut sitä vastaan: se sanoi, että sillä on tämä versio tai myöhempi.
+exchange-said-unsaid = Vaihto päättyi kertomatta, mitä tehtiin.
+
+## Miten pysähtyneen vaihdon vaihe kerrotaan. ”Toinen laite” on laite toisella
+## puolella.
+exchange-cancelled-nothing = Peruttu. Mitään ei muutettu.
+exchange-cancelled-await = Toisen laitteen odottaminen lopetettiin. Koodi ei enää toimi.
+exchange-cancelled-write-offer = Peruttu ennen kuin mitään lähetettiin. Toiselle laitteelle vastattiin ei.
+exchange-cancelled-serve = Peruttu ennen kuin tämän projektin kopio päätyi kokonaisena toiselle laitteelle. Mitään sen lähettämää ei säilytetä täällä.
+exchange-cancelled-write-result = Yhdistetyn projektin kirjoittaminen peruttiin. Mitään ei lähetetty.
+exchange-cancelled-reply = Peruttu ennen kuin vastaus päätyi kokonaisena toiselle laitteelle. Vaihto on päättynyt.
+exchange-cancelled-write-mine = Peruttu ennen kuin mitään lähetettiin. Tätä projektia ei muutettu.
+exchange-cancelled-join = Peruttu. Toinen laite ei ottanut vastaan tämän tietokoneen versiota, mitään sen lähettämää ei säilytetä täällä, eikä tätä projektia muutettu.
+exchange-refused-cancelled-after-sent = Peruttu, mutta vasta sen jälkeen, kun toinen laite oli saanut tämän tietokoneen version kokonaisena ja sanonut säilyttävänsä sen. Mitään ei palannut, eikä tätä projektia muutettu.
+exchange-refused-receipt-unconfirmed = Tämän projektin kopio lähetettiin kokonaisena, mutta toinen laite ei vahvistanut saaneensa sitä: se voi olla sillä tai ei. Täällä ei muutettu mitään.
+exchange-refused-result-receipt-unconfirmed = Yhdistetty projekti lähetettiin kokonaisena, mutta toinen laite ei vahvistanut saaneensa sitä: se voi olla sillä tai ei.
+exchange-refused-no-session-host = Tämä vaihto ei ole enää avoinna tällä tietokoneella. Näytä uusi koodi, jos haluat vaihtaa uudelleen.
+exchange-refused-no-session = Tämä vaihto ei ole enää avoinna tällä tietokoneella.
+exchange-refused-busy = Skribistossa on jo avoinna toinen vaihto, ehkä toisessa ikkunassa. Vie se loppuun tai sulje se ensin.
+exchange-refused-session-closed-host = Istunto on päättynyt: se suljettiin, sen vaihto on ohi tai sen aika loppui. Näytä uusi koodi, jos haluat vaihtaa uudelleen.
+exchange-refused-session-closed-guest = Toinen laite päätti vaihdon, tai siellä ei enää kuuntele mikään tällä koodilla. Siltä ei tullut mitään, eikä tätä projektia muutettu.
+exchange-refused-session-closed = Istunto on päättynyt.
+exchange-refused-too-many-attempts-host = { $attempts ->
+    [one] { $attempts } yhteysyritys epäonnistui, joten istunto suljettiin: laite, jolla ei ole koodia, on ehkä yrittänyt. Näytä uusi koodi, jos haluat yrittää uudelleen.
+   *[other] { $attempts } yhteysyritystä epäonnistui, joten istunto suljettiin: laite, jolla ei ole koodia, on ehkä yrittänyt. Näytä uusi koodi, jos haluat yrittää uudelleen.
+}
+exchange-refused-too-many-attempts-guest = Toinen laite sulki istuntonsa liian monen epäonnistuneen yrityksen jälkeen. Siellä tarvitaan uusi koodi.
+exchange-refused-too-many-connections-host = Yhteyksiä tuli niin paljon, että istunto suljettiin. Näytä uusi koodi, jos haluat yrittää uudelleen.
+exchange-refused-too-many-connections-guest = Toinen laite sulki istuntonsa liian monen yhteyden jälkeen. Siellä tarvitaan uusi koodi.
+exchange-refused-handshake-refused = Tuossa osoitteessa oleva laite ei avannut vaihtoa: se ei näytä tätä koodia, tai sen vastausta muutettiin matkalla. Tämä ei tarkoita, että koodi on väärä. Mitään ei lähetetty.
+exchange-refused-copy-changed-host = Mitään ei lähetetty: tämän projektin kopio muuttui sitä otettaessa. Näytä uusi koodi, jos haluat yrittää uudelleen.
+exchange-refused-copy-changed-guest = Mitään ei lähetetty: tämän projektin kopio muuttui sitä otettaessa. Yritä uudelleen.
+exchange-refused-result-changed = Mitään ei lähetetty: yhdistetty projekti muuttui sitä otettaessa.
+exchange-refused-ended-without-result = Toinen laite sai tämän tietokoneen version ja sanoi säilyttävänsä sen, ja päätti sitten vaihdon ennen kuin teki päätöksen kahdesta versiosta. Mitään ei palannut, eikä tätä projektia muutettu.
+exchange-refused-local-error = Jokin epäonnistui tällä tietokoneella (tiedosto, yhteys tai sen satunnaislukujen lähde), joten vaihto pysähtyi.
+exchange-refused-other-project = Mitään ei lähetetty: yhdistetty projekti ei ole kopio toisen laitteen projektista.
+exchange-refused-expired-host = Koodi toimi { $minutes } minuutin ajan, eikä yksikään laite tullut sinä aikana. Näytä uusi koodi, jos haluat yrittää uudelleen.
+exchange-refused-expired-guest = Toisen laitteen istunnon aika loppui. Siellä tarvitaan uusi koodi.
+exchange-refused-wrong-code = Se, mikä vastasi tuossa osoitteessa, hylkäsi koodin. Se ei todista, että koodi on väärä: tarkista koodi ja osoite toisesta laitteesta ja yritä sitten uudelleen.
+exchange-refused-unreachable = Osoitteesta { $address } ei tullut vastausta. Laitteet eivät ehkä ole samassa verkossa, palomuuri voi estää yhteyden, tai verkko voi pitää laitteensa erillään toisistaan. Kyse ei ole väärästä koodista.
+exchange-refused-timed-out = Toinen laite lakkasi vastaamasta liian pitkäksi aikaa, joten vaihto pysähtyi.
+exchange-refused-peer-gone-serve = Yhteys toiseen laitteeseen katkesi kesken vaihdon. Mitään sen lähettämää ei säilytetä täällä.
+exchange-refused-peer-gone-reply = Toinen laite oli poissa ennen kuin vastaus päätyi sille kokonaisena.
+exchange-refused-peer-gone-join = Yhteys toiseen laitteeseen katkesi kesken vaihdon. Mitään sen lähettämää ei säilytetä täällä, eikä tätä projektia muutettu.
+exchange-refused-frame-too-large = Toinen laite lähetti enemmän kuin yhteen viestiin mahtuu, joten vaihto pysähtyi. Siitä ei säilytetty mitään.
+exchange-refused-transfer-damaged = Toiselta laitteelta tullut ei ollut eheä: se oli katkennut, liian pitkä tai matkalla muutettu. Siitä ei säilytetty mitään.
+exchange-refused-unexpected-message = Toinen laite lähetti jotain, mitä vaihto ei siinä vaiheessa odota, joten vaihto pysähtyi.
+exchange-refused-not-private = { $address } ei ole yksityisessä lähiverkossa, joten sinne ei lähetetty mitään. Vaihto muodostaa yhteyden vain koti- tai toimistoverkon sisällä.
+exchange-refused-no-private-address = Tällä tietokoneella ei ole yksityisen lähiverkon osoitetta, jossa kuunnella. Liitä se samaan verkkoon kuin toinen laite ja näytä sitten uusi koodi.
+exchange-refused-not-a-code = Syötettyä ei voi lukea osoitteena ja koodina. Tarkista ne toisesta laitteesta.
+exchange-refused-other-version = Toinen laite käyttää vaihdosta eri versiota. Päivitä Skribisto molemmissa laitteissa ja yritä sitten uudelleen.
+exchange-refused-copy-too-large = Eräs tämän vaihdon kopioista on suurempi kuin projekti voi olla, joten vaihto pysähtyi. Siitä ei säilytetty mitään.
+exchange-refused-copy-unreadable = Mitään ei lähetetty: tämän projektin kopiota toista laitetta varten ei voitu lukea takaisin.
+exchange-refused-result-unreadable = Mitään ei lähetetty: yhdistetyn projektin kopiota ei voitu lukea takaisin.
+exchange-refused-state-unreadable = Tiedostoa, johon tämän tietokoneen tunniste vaihtoja varten on tallennettu, ei voi lukea: { $path }. Se jätettiin ennalleen, eikä mitään lähetetty.
+exchange-refused-no-place = Mitään ei tehty: Skribistolla ei ole tällä tietokoneella kansiota, jossa säilyttää sitä, mitä vaihto tarvitsee.
+exchange-refused-not-confirmed = Mitään ei lähetetty: istunnon laite ei ole se, jolle vastasit kyllä.
+exchange-refused-wrong-step = Mitään ei tehty: istunto ei ole enää siinä vaiheessa.
+
+## Laitteet, joiden kanssa on vaihdettu
+exchange-devices-title = Laitteet, joiden kanssa on vaihdettu
+exchange-devices-intro = Laite muistetaan, kun olet vaihtanut sen kanssa, ja se tunnistetaan tutuksi, kun se tulee uudelleen. Unohtamaasi laitetta kohdellaan sen seuraavassa vaihdossa kuin ensimmäistä kertaa tulevaa laitetta.
+exchange-devices-none = Ei vielä yhtään laitetta.
+# { $first } ja { $last } ovat päivämäärä ja kellonaika.
+exchange-devices-dates = Ensimmäinen vaihto { $first }. Viimeksi nähty { $last }.
+exchange-devices-forget = Unohda
+# Ruudunlukija lukee tämän yhden laitteen Unohda-painikkeessa.
+exchange-devices-forget-named = Unohda { $device }
+exchange-devices-forgotten = { $device } on unohdettu.
+exchange-devices-not-known = { $device } oli jo unohdettu.

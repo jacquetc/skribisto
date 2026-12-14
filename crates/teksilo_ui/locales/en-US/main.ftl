@@ -33,6 +33,7 @@ menu-save-as-file = Save as single &file…
 menu-save-as-folder = Save as fol&der…
 menu-share-copy = Save a cop&y for another device…
 menu-bring-in-copy = Brin&g in a copy…
+menu-exchange = Exc&hange with another device…
 menu-backup = &Back up now
 menu-close-work = &Close Work
 menu-welcome = We&lcome…
@@ -5577,6 +5578,10 @@ copies-cancelled-after-recovery = Cancelled. Before it stopped, an earlier repla
 copies-cancelled-after-recovery-kept-at = Cancelled. Before it stopped, an earlier replacement of this project that had been interrupted was finished or undone, and stays so. The copy that was brought in is no longer where it was; it is kept at { $path }.
 copies-share-not-written = No copy was written at { $path }.
 copies-share-no-folder = No copy was written: there is no folder at { $path }. Choose another folder.
+# Where a copy another device sent through an exchange is kept as a project of its own.
+dialog-keep-received-title = Keep the copy as a separate project
+# { $path } is where the copy was to be kept; { $error } why it could not be.
+copies-keep-received-failed = The copy could not be kept at { $path }: { $error }
 copies-request-refused = Nothing was done: Skribisto could not act on this request as it was made. Try again; if it happens again, please report it.
 # Asked when a file being opened holds a project the writer already has.
 copies-offer-title = You already have this project
@@ -5586,3 +5591,191 @@ copies-offer-elsewhere-text = { $name } is a copy of “{ $title }”, kept at {
 copies-offer-elsewhere-info = Opened as it is, it becomes a second project beside that one. To compare the two, open your project, then choose Work ▸ Bring in a copy….
 copies-offer-compare = Compare
 copies-offer-open-mine = Open my project
+
+## Work ▸ Exchange with another device…
+## Two devices on the same local network exchange this project: one shows a code, the other
+## enters it, and each gets what it is missing. "The other device" is the device on the other
+## side; { $peer } is the name it gave itself. "This project" is the one open in the window.
+## "The code" is shown on screen: a picture another device can read, and the same session opens
+## with an address and twenty characters typed on another computer.
+exchange-title = Exchange with another device
+# The name this computer gives the copy it sends when it does not know the other device's name.
+exchange-copy-label = Exchange
+# Said of a device that gave no name.
+exchange-unnamed-device = A device with no name
+exchange-close = Close
+exchange-cancel = Cancel
+exchange-back = Back
+exchange-start-intro = Exchange this project with another device: the two compare their versions, and each gets what it is missing. Nothing is replaced on this computer before you choose.
+exchange-start-network = Both devices must be on the same local network, at home or at work. Nothing goes through the internet.
+exchange-show-code = Show a code
+exchange-show-code-hint = This computer shows a code and waits for the other device.
+exchange-enter-code = Enter a code
+exchange-enter-code-hint = The other device shows a code, and this computer enters it.
+exchange-devices-button = Devices exchanged with…
+exchange-showing-title = Show this code to the other device
+exchange-showing-intro = Another device can read the code below. On another computer, choose Work ▸ Exchange with another device… ▸ Enter a code, and type one of the addresses and the code.
+exchange-addresses-label = Address
+exchange-typed-code-label = Code
+exchange-typed-code-hint = Letters and digits only; capitals do not matter, and the dashes may be left out.
+# The text alternative of the code shown as a picture: { $code } is the code to type, { $address } an address with its port.
+exchange-code-alternative = A code another device can read. The same exchange opens with the address { $address } and the code { $code }.
+# Read by a screen reader instead of the code: { $code } is the code with a space between its characters.
+exchange-typed-code-spoken = Code: { $code }
+exchange-waiting-for-device = Waiting for the other device…
+exchange-showing-limits = The code works for one exchange, for { $minutes } minutes at most. After that, nothing listens on this computer.
+exchange-showing-firewall = If the other device cannot connect, a firewall on this computer may be blocking it, or the network may keep its devices apart.
+exchange-stop = Stop
+exchange-asking-title = { $peer } wants to exchange this project
+exchange-asking-question = Exchange this project with { $peer }?
+exchange-peer-first-time = This is the first time { $peer } connects to this computer. Make sure it is the device you are exchanging with.
+exchange-peer-known = You have exchanged with { $peer } before.
+exchange-peer-known-as = You have exchanged with this device before, when it was called { $known_as }.
+exchange-asking-nothing-sent = Nothing of this project has been sent. Nothing is sent before you answer.
+exchange-asking-limit = { $peer } waits up to { $minutes } minutes for your answer.
+exchange-refuse = Refuse
+exchange-accept = Exchange
+exchange-writing-title = Writing a copy of this project
+exchange-writing-result-title = Writing the merged project for { $peer }
+exchange-hosting-title = Exchanging with { $peer }
+exchange-joining-title = Exchanging with the other device
+exchange-replying-title = Sending the merged project to { $peer }
+exchange-replying-nothing-title = Telling { $peer } that nothing comes back
+exchange-phase-writing = Writing a copy of this project…
+exchange-phase-starting = Starting…
+exchange-phase-waiting-host = Waiting for { $peer }…
+exchange-phase-waiting-guest = Waiting for the other device: its writer may be answering, or bringing the two versions together.
+exchange-phase-sending = Sending this project's copy…
+exchange-phase-sending-result = Sending the merged project to { $peer }…
+exchange-phase-receiving = Receiving the other device's copy…
+exchange-phase-comparing = Comparing the two versions…
+exchange-cancelling = Cancelling… The exchange stops at its next step. What happened is said here when it has stopped.
+exchange-cancel-is-a-request = Cancel asks the exchange to stop. Whatever has already reached the other device stays there.
+exchange-hosting-limit = The exchange stays open up to { $minutes } minutes after your yes.
+exchange-joining-limit = This computer waits up to { $minutes } minutes for each answer from the other device.
+exchange-decide-title = { $peer } waits for your decision
+exchange-decide-both = This project and the version { $peer } sent were both changed since they were the same.
+exchange-decide-no-common = The version { $peer } sent is a copy of this project, but neither file records a state the other went through.
+exchange-decide-choices = { $peer } waits for what you send back. Compare and decide brings the two together, and the merged project goes to { $peer }. Send nothing back keeps the two apart.
+exchange-decide-merged-not-shown = The two were brought together, but this window did not open the result, so it cannot be sent from here.
+exchange-decide-result-not-written = The merged project could not be written for { $peer }. Nothing was sent.
+exchange-decide-result-cancelled = Writing the merged project was cancelled. Nothing was sent to { $peer }.
+exchange-decide-limit = The exchange stays open up to { $minutes } minutes after your yes.
+exchange-compare-and-decide = Compare and decide…
+exchange-send-nothing = Send nothing back
+exchange-merging = Bringing the two together. { $peer } waits.
+exchange-reloading = Opening the merged project…
+exchange-entering-title = Enter the code shown on the other device
+exchange-entering-intro = On the other device, choose Show a code. Then type here one of the addresses it shows, and its code.
+exchange-address-label = Address
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Code
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = You can also paste the full text of the code into the Address field: it starts with skribisto-link:.
+exchange-entering-network = This computer offers its own version of this project; nothing here is replaced before you choose.
+exchange-connect = Connect
+# Title of the end of an exchange. { $peer } may be the name of the other device.
+exchange-ended-title = Exchange with { $peer }
+exchange-stopped-title = The exchange stopped
+exchange-cancelled-title = Cancelled
+exchange-declined-title = You refused
+exchange-declined = You refused { $peer }. Nothing was sent, and the session is closed.
+exchange-ended-compare-hint = What { $peer } sent is on this computer. Compare and decide shows how it stands to this project: replace it, bring the two together, or keep both.
+exchange-show-new-code = Show a new code
+exchange-try-again = Try again
+# A step failed with an error Skribisto has no words of its own for. { $error } is that error.
+exchange-failed-untagged = The exchange stopped: { $error }
+
+## How an exchange ended. { $peer } is the name of the other device.
+exchange-said-same = { $peer } and this computer hold the same version of this project. Nothing was sent.
+exchange-said-sent-first = { $peer } had no copy of this project. It received this computer's version whole, and keeps it.
+exchange-said-sent-newer = This computer's version was the newer. { $peer } received it whole, and keeps it.
+exchange-said-sent = { $peer } received this computer's version whole, and keeps it.
+exchange-said-received-newer = { $peer } has a newer version of this project, and it is on this computer now. Nothing is replaced until you choose.
+exchange-said-received-both = The version { $peer } sent is on this computer. It and this project were both changed: nothing is replaced until you choose.
+exchange-said-received-no-common = The version { $peer } sent is on this computer, but neither file records a state the other went through. Nothing is replaced until you choose.
+exchange-said-received = The version { $peer } sent is on this computer. Nothing is replaced until you choose.
+exchange-said-peer-ended = { $peer } ended the exchange before any copy was sent. Nothing was changed.
+exchange-said-other-project = { $peer } holds another project, not a copy of this one. Nothing was sent either way.
+exchange-said-theirs-needs-newer = The copy { $peer } sent was written by a newer version of Skribisto, so it cannot be read here. It was not kept.
+exchange-said-theirs-unreadable = The copy { $peer } sent does not read as a project here. It was not kept.
+exchange-said-received-peer-left = The version { $peer } sent is on this computer, but { $peer } left before it was told what comes next. Nothing was sent to it: exchange again later to send it what you decide. Nothing here is replaced until you choose.
+exchange-said-sent-unreadable = This computer's version reached { $peer } whole, but { $peer } said it cannot read it, so it did not take it.
+exchange-said-sent-not-taken = This computer's version reached { $peer } whole, and { $peer } did not take it: it said it holds that version or a later one, or another project.
+exchange-said-peer-left = { $peer } left before the exchange finished. Nothing was sent to it, and nothing it sent is kept here.
+exchange-said-guest-declined = { $peer } said no, or closed its session, before anything was sent. This project was not changed.
+exchange-said-no-result-guest = { $peer } received this computer's version and chose to send nothing back: the two versions stay apart. This project was not changed.
+exchange-said-peer-needs-newer = { $peer } cannot read this computer's version: it needs a newer version of Skribisto. Nothing was changed here.
+exchange-said-peer-cannot-read = { $peer } could not read this computer's version. Nothing was changed here.
+exchange-said-not-taken-held = The version { $peer } sent came, but this computer holds that version or a later one, so it was not kept.
+exchange-said-not-taken-other = The version { $peer } sent came, but it is another project, so it was not kept.
+exchange-said-result-sent = The merged project reached { $peer } whole, and { $peer } keeps it.
+exchange-said-nothing-sent = { $peer } was told that nothing comes back: the two versions stay apart.
+exchange-said-result-unreadable = The merged project reached { $peer } whole, but { $peer } said it cannot read it, so it did not take it.
+exchange-said-result-not-taken = The merged project reached { $peer } whole, and { $peer } did not take it: it said it holds that version or a later one.
+exchange-said-unsaid = The exchange ended without saying what was done.
+
+## How a step of an exchange that stopped is said. "The other device" is the device on the
+## other side.
+exchange-cancelled-nothing = Cancelled. Nothing was changed.
+exchange-cancelled-await = Stopped waiting for another device. The code no longer works.
+exchange-cancelled-write-offer = Cancelled before anything was sent. The other device was told no.
+exchange-cancelled-serve = Cancelled before this project's copy reached the other device whole. Nothing it sent is kept here.
+exchange-cancelled-write-result = Writing the merged project was cancelled. Nothing was sent.
+exchange-cancelled-reply = Cancelled before the answer reached the other device whole. The exchange is over.
+exchange-cancelled-write-mine = Cancelled before anything was sent. This project was not changed.
+exchange-cancelled-join = Cancelled. The other device did not take this computer's version, nothing it sent is kept here, and this project was not changed.
+exchange-refused-cancelled-after-sent = Cancelled, but only after the other device had received this computer's version whole and said it keeps it. Nothing came back, and this project was not changed.
+exchange-refused-receipt-unconfirmed = This project's copy was sent whole, but the other device did not confirm it received it: it may or may not have it. Nothing here was changed.
+exchange-refused-result-receipt-unconfirmed = The merged project was sent whole, but the other device did not confirm it received it: it may or may not have it.
+exchange-refused-no-session-host = This exchange is no longer open on this computer. Show a new code to exchange again.
+exchange-refused-no-session = This exchange is no longer open on this computer.
+exchange-refused-busy = Another exchange is already open in Skribisto, perhaps in another window. Finish or close it first.
+exchange-refused-session-closed-host = The session has ended: it was closed, its exchange is over, or its time ran out. Show a new code to exchange again.
+exchange-refused-session-closed-guest = The other device ended the exchange, or nothing listens there with this code any more. Nothing came from it, and this project was not changed.
+exchange-refused-session-closed = The session has ended.
+exchange-refused-too-many-attempts-host = { $attempts } attempts to connect failed, so the session was closed: a device without the code may have tried. Show a new code to try again.
+exchange-refused-too-many-attempts-guest = The other device closed its session after too many failed attempts. A new code is needed there.
+exchange-refused-too-many-connections-host = So many connections came that the session was closed. Show a new code to try again.
+exchange-refused-too-many-connections-guest = The other device closed its session after too many connections. A new code is needed there.
+exchange-refused-handshake-refused = The device at that address did not open the exchange: it is not showing this code, or its answer was changed on the way. This does not mean the code is wrong. Nothing was sent.
+exchange-refused-copy-changed-host = Nothing was sent: this project's copy changed while it was being taken. Show a new code to try again.
+exchange-refused-copy-changed-guest = Nothing was sent: this project's copy changed while it was being taken. Try again.
+exchange-refused-result-changed = Nothing was sent: the merged project changed while it was being taken.
+exchange-refused-ended-without-result = The other device received this computer's version and said it keeps it, then ended the exchange before deciding about the two versions. Nothing came back, and this project was not changed.
+exchange-refused-local-error = Something failed on this computer (a file, a connection, or its source of random numbers), so the exchange stopped.
+exchange-refused-other-project = Nothing was sent: the merged project is not a copy of the other device's project.
+exchange-refused-expired-host = No device came in the { $minutes } minutes the code worked. Show a new code to try again.
+exchange-refused-expired-guest = The session on the other device ran out of time. A new code is needed there.
+exchange-refused-wrong-code = Whatever answered at that address refused the code. That does not prove the code is wrong: check the code and the address against the other device, then try again.
+exchange-refused-unreachable = No answer from { $address }. The two devices may not be on the same network, a firewall may block the connection, or the network may keep its devices apart. This is not a wrong code.
+exchange-refused-timed-out = The other device stopped answering for too long, so the exchange stopped.
+exchange-refused-peer-gone-serve = The connection to the other device ended in the middle of the exchange. Nothing it sent is kept here.
+exchange-refused-peer-gone-reply = The other device was gone before the answer reached it whole.
+exchange-refused-peer-gone-join = The connection to the other device ended in the middle of the exchange. Nothing it sent is kept here, and this project was not changed.
+exchange-refused-frame-too-large = The other device sent more than a message may hold, so the exchange stopped. Nothing of it was kept.
+exchange-refused-transfer-damaged = What came from the other device did not hold together: cut short, too long, or changed on the way. Nothing of it was kept.
+exchange-refused-unexpected-message = The other device sent something the exchange does not expect at that point, so the exchange stopped.
+exchange-refused-not-private = { $address } is not on a private local network, so nothing was sent to it. An exchange only connects within a home or office network.
+exchange-refused-no-private-address = This computer has no address on a private local network to listen on. Connect it to the same network as the other device, then show a new code.
+exchange-refused-not-a-code = What was entered does not read as an address and a code. Check them against the other device.
+exchange-refused-other-version = The other device uses another version of the exchange. Update Skribisto on both devices, then try again.
+exchange-refused-copy-too-large = A copy in this exchange is larger than a project may be, so the exchange stopped. Nothing of it was kept.
+exchange-refused-copy-unreadable = Nothing was sent: this project's copy for the other device could not be read back.
+exchange-refused-result-unreadable = Nothing was sent: the merged project's copy could not be read back.
+exchange-refused-state-unreadable = The file that holds this computer's identity for exchanges cannot be read: { $path }. It was left as it is, and nothing was sent.
+exchange-refused-no-place = Nothing was done: Skribisto has no folder on this computer to keep what an exchange needs.
+exchange-refused-not-confirmed = Nothing was sent: the device in the session is not the one you said yes to.
+exchange-refused-wrong-step = Nothing was done: the session is no longer at that step.
+
+## Devices exchanged with
+exchange-devices-title = Devices exchanged with
+exchange-devices-intro = A device is remembered once you have exchanged with it, and named as known when it comes again. A device you forget is treated as a first-time device at its next exchange.
+exchange-devices-none = No device yet.
+# { $first } and { $last } are a date and a time.
+exchange-devices-dates = First exchange { $first }. Last seen { $last }.
+exchange-devices-forget = Forget
+# Read by a screen reader on the Forget button of one device.
+exchange-devices-forget-named = Forget { $device }
+exchange-devices-forgotten = { $device } is forgotten.
+exchange-devices-not-known = { $device } was already forgotten.

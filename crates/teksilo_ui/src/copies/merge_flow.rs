@@ -444,11 +444,12 @@ impl CopiesViewModel {
                     Pending::Merge {
                         tracked,
                         target: mine,
-                        other,
+                        other: other.clone(),
                         aside,
                         session: session.clone(),
                     },
                 );
+                self.tell_merge(&other, super::MergeNews::Started);
                 true
             }
             Err(e) => {
@@ -460,7 +461,7 @@ impl CopiesViewModel {
 
     /// The merged project is in place on disk: show it, unless the window has
     /// moved on, and say what was done and where the two versions from before
-    /// are.
+    /// are. Returns whether the window shows it.
     pub(super) fn after_merged(
         &self,
         ctx: &mut EventContext,
@@ -469,7 +470,7 @@ impl CopiesViewModel {
         aside: &Path,
         done: &CopyMergeResultDto,
         session: &ReviewSession,
-    ) {
+    ) -> bool {
         let shown = self.show_from_disk(ctx, tracked, target, aside);
         // Backups lists the app's own folder, not the project's: only what is
         // kept there can be said to be in Backups.
@@ -504,6 +505,7 @@ impl CopiesViewModel {
             );
         }
         ctx.show_toast(self.merge_toast(toast, tracked));
+        shown
     }
 
     /// The merge ended with nothing brought together: say which way, and offer

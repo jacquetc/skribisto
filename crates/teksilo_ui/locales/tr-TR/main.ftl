@@ -26,6 +26,7 @@ menu-save-as-file = Tek do&sya olarak kaydet…
 menu-save-as-folder = Klasör &olarak kaydet…
 menu-share-copy = &Başka bir cihaz için kopya kaydet…
 menu-bring-in-copy = Kopya &getir…
+menu-exchange = Başka bir &cihazla değiş tokuş et…
 menu-backup = Şimdi &yedekle
 menu-close-work = Pro&jeyi kapat
 menu-welcome = &Hoş geldiniz…
@@ -4929,6 +4930,10 @@ copies-cancelled-after-recovery = İptal edildi. Durmadan önce, { $path } için
 copies-cancelled-after-recovery-kept-at = İptal edildi. Durmadan önce, bu projenin daha önce yarıda kalmış bir değiştirmesi tamamlandı ya da geri alındı ve öyle kalıyor. Getirilen kopya artık olduğu yerde değil; { $path } konumunda saklanıyor.
 copies-share-not-written = { $path } konumuna kopya yazılmadı.
 copies-share-no-folder = Kopya yazılmadı: { $path } konumunda bir klasör yok. Başka bir klasör seçin.
+# Bir değiş tokuş yoluyla başka bir cihazın gönderdiği kopyanın kendi başına bir proje olarak saklandığı yer.
+dialog-keep-received-title = Kopyayı ayrı bir proje olarak sakla
+# { $path } kopyanın saklanacağı yerdir; { $error } neden saklanamadığıdır.
+copies-keep-received-failed = Kopya { $path } konumunda saklanamadı: { $error }
 copies-request-refused = Hiçbir şey yapılmadı: Skribisto bu isteği yapıldığı biçimiyle yerine getiremedi. Yeniden deneyin; yine olursa lütfen bildirin.
 # Açılmakta olan dosya, yazarın zaten sahip olduğu bir projeyi içerdiğinde sorulur.
 copies-offer-title = Bu proje sizde zaten var
@@ -4938,3 +4943,191 @@ copies-offer-elsewhere-text = { $name }, şurada tutulan “{ $title }” projes
 copies-offer-elsewhere-info = Olduğu gibi açılırsa o projenin yanında ikinci bir proje olur. İkisini karşılaştırmak için projenizi açın, sonra Proje ▸ Kopya getir… komutunu seçin.
 copies-offer-compare = Karşılaştır
 copies-offer-open-mine = Projemi aç
+
+## Proje ▸ Başka bir cihazla değiş tokuş et…
+## Aynı yerel ağdaki iki cihaz bu projeyi değiş tokuş eder: biri bir kod gösterir, öteki onu
+## girer ve her biri eksik olanı alır. "Diğer cihaz", karşı taraftaki cihazdır; { $peer } onun
+## kendine verdiği addır. "Bu proje", pencerede açık olan projedir. "Kod" ekranda gösterilir:
+## başka bir cihazın okuyabildiği bir resimdir; aynı oturum, başka bir bilgisayarda yazılan bir
+## adres ve yirmi karakterle de açılır.
+exchange-title = Başka bir cihazla değiş tokuş et
+# Bu bilgisayarın, diğer cihazın adını bilmediğinde gönderdiği kopyaya verdiği ad.
+exchange-copy-label = Değiş tokuş
+# Ad vermemiş bir cihaz için söylenir.
+exchange-unnamed-device = Adı olmayan bir cihaz
+exchange-close = Kapat
+exchange-cancel = İptal
+exchange-back = Geri
+exchange-start-intro = Bu projeyi başka bir cihazla değiş tokuş edin: ikisi sürümlerini karşılaştırır ve her biri eksik olanı alır. Siz seçmeden bu bilgisayarda hiçbir şey değiştirilmez.
+exchange-start-network = İki cihaz da evde ya da işte, aynı yerel ağda olmalıdır. Hiçbir şey internetten geçmez.
+exchange-show-code = Kod göster
+exchange-show-code-hint = Bu bilgisayar bir kod gösterir ve diğer cihazı bekler.
+exchange-enter-code = Kod gir
+exchange-enter-code-hint = Diğer cihaz bir kod gösterir, bu bilgisayar da onu girer.
+exchange-devices-button = Değiş tokuş yapılan cihazlar…
+exchange-showing-title = Bu kodu diğer cihaza gösterin
+exchange-showing-intro = Başka bir cihaz aşağıdaki kodu okuyabilir. Başka bir bilgisayarda Proje ▸ Başka bir cihazla değiş tokuş et… ▸ Kod gir komutunu seçin, sonra adreslerden birini ve kodu yazın.
+exchange-addresses-label = Adres
+exchange-typed-code-label = Kod
+exchange-typed-code-hint = Yalnızca harf ve rakam; büyük ya da küçük harf fark etmez, tireler de yazılmayabilir.
+# Resim olarak gösterilen kodun metin karşılığı: { $code } yazılacak koddur, { $address } portuyla birlikte bir adrestir.
+exchange-code-alternative = Başka bir cihazın okuyabileceği bir kod. Aynı değiş tokuş, { $address } adresi ve { $code } koduyla açılır.
+# Kodun yerine ekran okuyucu tarafından okunur: { $code }, karakterleri arasında birer boşluk bulunan koddur.
+exchange-typed-code-spoken = Kod: { $code }
+exchange-waiting-for-device = Diğer cihaz bekleniyor…
+exchange-showing-limits = Kod tek bir değiş tokuş için, en fazla { $minutes } dakika geçerlidir. Bundan sonra bu bilgisayarda hiçbir şey dinlemez.
+exchange-showing-firewall = Diğer cihaz bağlanamazsa, bu bilgisayardaki bir güvenlik duvarı onu engelliyor olabilir ya da ağ, cihazlarını birbirinden ayrı tutuyor olabilir.
+exchange-stop = Durdur
+exchange-asking-title = { $peer } bu projeyi değiş tokuş etmek istiyor
+exchange-asking-question = Bu proje { $peer } ile değiş tokuş edilsin mi?
+exchange-peer-first-time = { $peer } bu bilgisayara ilk kez bağlanıyor. Değiş tokuş ettiğiniz cihazın bu olduğundan emin olun.
+exchange-peer-known = { $peer } ile daha önce değiş tokuş yaptınız.
+exchange-peer-known-as = Bu cihazla daha önce, adı { $known_as } iken değiş tokuş yaptınız.
+exchange-asking-nothing-sent = Bu projeden hiçbir şey gönderilmedi. Siz yanıt vermeden hiçbir şey gönderilmez.
+exchange-asking-limit = { $peer } yanıtınızı en fazla { $minutes } dakika bekler.
+exchange-refuse = Reddet
+exchange-accept = Değiş tokuş et
+exchange-writing-title = Bu projenin bir kopyası yazılıyor
+exchange-writing-result-title = { $peer } için birleştirilmiş proje yazılıyor
+exchange-hosting-title = { $peer } ile değiş tokuş
+exchange-joining-title = Diğer cihazla değiş tokuş
+exchange-replying-title = Birleştirilmiş proje gönderiliyor: { $peer }
+exchange-replying-nothing-title = Hiçbir şeyin geri gelmeyeceği bildiriliyor: { $peer }
+exchange-phase-writing = Bu projenin bir kopyası yazılıyor…
+exchange-phase-starting = Başlatılıyor…
+exchange-phase-waiting-host = { $peer } bekleniyor…
+exchange-phase-waiting-guest = Diğer cihaz bekleniyor: onu kullanan kişi yanıt veriyor ya da iki sürümü birleştiriyor olabilir.
+exchange-phase-sending = Bu projenin kopyası gönderiliyor…
+exchange-phase-sending-result = Birleştirilmiş proje gönderiliyor: { $peer }…
+exchange-phase-receiving = Diğer cihazın kopyası alınıyor…
+exchange-phase-comparing = İki sürüm karşılaştırılıyor…
+exchange-cancelling = İptal ediliyor… Değiş tokuş bir sonraki adımında durur. Durduğunda ne olduğu burada söylenir.
+exchange-cancel-is-a-request = İptal, değiş tokuşun durmasını ister. Diğer cihaza zaten ulaşmış olan her şey orada kalır.
+exchange-hosting-limit = Değiş tokuş, evet demenizden sonra en fazla { $minutes } dakika açık kalır.
+exchange-joining-limit = Bu bilgisayar, diğer cihazın her yanıtını en fazla { $minutes } dakika bekler.
+exchange-decide-title = { $peer } kararınızı bekliyor
+exchange-decide-both = Bu proje de { $peer } tarafından gönderilen sürüm de, aynı oldukları zamandan bu yana değişti.
+exchange-decide-no-common = { $peer } tarafından gönderilen sürüm bu projenin bir kopyası, ama iki dosyadan hiçbiri ötekinin geçtiği bir hâli kaydetmemiş.
+exchange-decide-choices = { $peer }, geri göndereceğiniz şeyi bekliyor. “Karşılaştır ve karar ver” ikisini birleştirir ve birleştirilmiş proje { $peer } tarafına gider. “Hiçbir şey geri gönderme” ikisini ayrı tutar.
+exchange-decide-merged-not-shown = İkisi birleştirildi, ama bu pencere sonucu açmadı; bu yüzden sonuç buradan gönderilemez.
+exchange-decide-result-not-written = Birleştirilmiş proje { $peer } için yazılamadı. Hiçbir şey gönderilmedi.
+exchange-decide-result-cancelled = Birleştirilmiş projenin yazılması iptal edildi. { $peer } tarafına hiçbir şey gönderilmedi.
+exchange-decide-limit = Değiş tokuş, evet demenizden sonra en fazla { $minutes } dakika açık kalır.
+exchange-compare-and-decide = Karşılaştır ve karar ver…
+exchange-send-nothing = Hiçbir şey geri gönderme
+exchange-merging = İkisi birleştiriliyor. { $peer } bekliyor.
+exchange-reloading = Birleştirilmiş proje açılıyor…
+exchange-entering-title = Diğer cihazda gösterilen kodu girin
+exchange-entering-intro = Diğer cihazda “Kod göster” seçeneğini seçin. Sonra onun gösterdiği adreslerden birini ve kodunu buraya yazın.
+exchange-address-label = Adres
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Kod
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = Kodun tam metnini Adres alanına da yapıştırabilirsiniz: skribisto-link: ile başlar.
+exchange-entering-network = Bu bilgisayar bu projenin kendi sürümünü sunar; siz seçmeden burada hiçbir şey değiştirilmez.
+exchange-connect = Bağlan
+# Bir değiş tokuşun sonunun başlığı. { $peer } diğer cihazın adı olabilir.
+exchange-ended-title = { $peer } ile değiş tokuş
+exchange-stopped-title = Değiş tokuş durdu
+exchange-cancelled-title = İptal edildi
+exchange-declined-title = Reddettiniz
+exchange-declined = { $peer } ile değiş tokuşu reddettiniz. Hiçbir şey gönderilmedi ve oturum kapandı.
+exchange-ended-compare-hint = { $peer } tarafından gönderilen şey bu bilgisayarda. “Karşılaştır ve karar ver”, bunun bu projeye göre durumunu gösterir: bu projeyi onunla değiştirmek, ikisini birleştirmek ya da ikisini de korumak.
+exchange-show-new-code = Yeni bir kod göster
+exchange-try-again = Yeniden dene
+# Bir adım, Skribisto'nun kendi sözcükleriyle anlatamadığı bir hatayla başarısız oldu. { $error } o hatadır.
+exchange-failed-untagged = Değiş tokuş durdu: { $error }
+
+## Bir değiş tokuşun nasıl bittiği. { $peer } diğer cihazın adıdır.
+exchange-said-same = { $peer } ve bu bilgisayar bu projenin aynı sürümüne sahip. Hiçbir şey gönderilmedi.
+exchange-said-sent-first = { $peer } bu projenin bir kopyasına sahip değildi. Bu bilgisayarın sürümünü bütünüyle aldı ve onu saklıyor.
+exchange-said-sent-newer = Bu bilgisayarın sürümü daha yeniydi. { $peer } onu bütünüyle aldı ve saklıyor.
+exchange-said-sent = { $peer } bu bilgisayarın sürümünü bütünüyle aldı ve saklıyor.
+exchange-said-received-newer = { $peer } bu projenin daha yeni bir sürümüne sahip ve o sürüm artık bu bilgisayarda. Siz seçene kadar hiçbir şey değiştirilmez.
+exchange-said-received-both = { $peer } tarafından gönderilen sürüm bu bilgisayarda. O da bu proje de değişti: siz seçene kadar hiçbir şey değiştirilmez.
+exchange-said-received-no-common = { $peer } tarafından gönderilen sürüm bu bilgisayarda, ama iki dosyadan hiçbiri ötekinin geçtiği bir hâli kaydetmemiş. Siz seçene kadar hiçbir şey değiştirilmez.
+exchange-said-received = { $peer } tarafından gönderilen sürüm bu bilgisayarda. Siz seçene kadar hiçbir şey değiştirilmez.
+exchange-said-peer-ended = { $peer }, herhangi bir kopya gönderilmeden değiş tokuşu sonlandırdı. Hiçbir şey değişmedi.
+exchange-said-other-project = { $peer } başka bir projeye sahip, bu projenin bir kopyasına değil. İki yönde de hiçbir şey gönderilmedi.
+exchange-said-theirs-needs-newer = { $peer } tarafından gönderilen kopya Skribisto'nun daha yeni bir sürümüyle yazılmış, bu yüzden burada okunamıyor. Saklanmadı.
+exchange-said-theirs-unreadable = { $peer } tarafından gönderilen kopya burada proje olarak okunamıyor. Saklanmadı.
+exchange-said-received-peer-left = { $peer } tarafından gönderilen sürüm bu bilgisayarda, ama { $peer }, sonrasında ne olacağı kendisine bildirilmeden ayrıldı. Ona hiçbir şey gönderilmedi: karar verdiğiniz şeyi göndermek için daha sonra yeniden değiş tokuş yapın. Siz seçene kadar burada hiçbir şey değiştirilmez.
+exchange-said-sent-unreadable = Bu bilgisayarın sürümü { $peer } tarafına bütünüyle ulaştı, ama { $peer } onu okuyamadığını söyledi, bu yüzden almadı.
+exchange-said-sent-not-taken = Bu bilgisayarın sürümü { $peer } tarafına bütünüyle ulaştı ve { $peer } onu almadı: o sürüme ya da daha yenisine veya başka bir projeye sahip olduğunu söyledi.
+exchange-said-peer-left = { $peer }, değiş tokuş bitmeden ayrıldı. Ona hiçbir şey gönderilmedi ve onun gönderdiği hiçbir şey burada saklanmıyor.
+exchange-said-guest-declined = { $peer }, herhangi bir şey gönderilmeden önce hayır dedi ya da oturumunu kapattı. Bu proje değişmedi.
+exchange-said-no-result-guest = { $peer } bu bilgisayarın sürümünü aldı ve hiçbir şey geri göndermemeyi seçti: iki sürüm ayrı kalıyor. Bu proje değişmedi.
+exchange-said-peer-needs-newer = { $peer } bu bilgisayarın sürümünü okuyamıyor: Skribisto'nun daha yeni bir sürümü gerekiyor. Burada hiçbir şey değişmedi.
+exchange-said-peer-cannot-read = { $peer } bu bilgisayarın sürümünü okuyamadı. Burada hiçbir şey değişmedi.
+exchange-said-not-taken-held = { $peer } tarafından gönderilen sürüm geldi, ama bu bilgisayar o sürüme ya da daha yenisine sahip, bu yüzden saklanmadı.
+exchange-said-not-taken-other = { $peer } tarafından gönderilen sürüm geldi, ama başka bir proje, bu yüzden saklanmadı.
+exchange-said-result-sent = Birleştirilmiş proje { $peer } tarafına bütünüyle ulaştı ve { $peer } onu saklıyor.
+exchange-said-nothing-sent = { $peer } tarafına hiçbir şeyin geri gelmeyeceği bildirildi: iki sürüm ayrı kalıyor.
+exchange-said-result-unreadable = Birleştirilmiş proje { $peer } tarafına bütünüyle ulaştı, ama { $peer } onu okuyamadığını söyledi, bu yüzden almadı.
+exchange-said-result-not-taken = Birleştirilmiş proje { $peer } tarafına bütünüyle ulaştı ve { $peer } onu almadı: o sürüme ya da daha yenisine sahip olduğunu söyledi.
+exchange-said-unsaid = Değiş tokuş, ne yapıldığını söylemeden sona erdi.
+
+## Durmuş bir değiş tokuşun bir adımının nasıl söylendiği. "Diğer cihaz", karşı taraftaki
+## cihazdır.
+exchange-cancelled-nothing = İptal edildi. Hiçbir şey değişmedi.
+exchange-cancelled-await = Başka bir cihazı beklemek durduruldu. Kod artık çalışmıyor.
+exchange-cancelled-write-offer = Herhangi bir şey gönderilmeden iptal edildi. Diğer cihaza hayır denildi.
+exchange-cancelled-serve = Bu projenin kopyası diğer cihaza bütünüyle ulaşmadan iptal edildi. Onun gönderdiği hiçbir şey burada saklanmıyor.
+exchange-cancelled-write-result = Birleştirilmiş projenin yazılması iptal edildi. Hiçbir şey gönderilmedi.
+exchange-cancelled-reply = Yanıt diğer cihaza bütünüyle ulaşmadan iptal edildi. Değiş tokuş sona erdi.
+exchange-cancelled-write-mine = Herhangi bir şey gönderilmeden iptal edildi. Bu proje değişmedi.
+exchange-cancelled-join = İptal edildi. Diğer cihaz bu bilgisayarın sürümünü almadı, onun gönderdiği hiçbir şey burada saklanmıyor ve bu proje değişmedi.
+exchange-refused-cancelled-after-sent = İptal edildi, ama ancak diğer cihaz bu bilgisayarın sürümünü bütünüyle alıp onu sakladığını söyledikten sonra. Hiçbir şey geri gelmedi ve bu proje değişmedi.
+exchange-refused-receipt-unconfirmed = Bu projenin kopyası bütünüyle gönderildi, ama diğer cihaz onu aldığını doğrulamadı: onda olabilir de olmayabilir de. Burada hiçbir şey değişmedi.
+exchange-refused-result-receipt-unconfirmed = Birleştirilmiş proje bütünüyle gönderildi, ama diğer cihaz onu aldığını doğrulamadı: onda olabilir de olmayabilir de.
+exchange-refused-no-session-host = Bu değiş tokuş artık bu bilgisayarda açık değil. Yeniden değiş tokuş yapmak için yeni bir kod gösterin.
+exchange-refused-no-session = Bu değiş tokuş artık bu bilgisayarda açık değil.
+exchange-refused-busy = Skribisto'da, belki başka bir pencerede, başka bir değiş tokuş zaten açık. Önce onu bitirin ya da kapatın.
+exchange-refused-session-closed-host = Oturum sona erdi: kapatıldı, değiş tokuşu bitti ya da süresi doldu. Yeniden değiş tokuş yapmak için yeni bir kod gösterin.
+exchange-refused-session-closed-guest = Diğer cihaz değiş tokuşu sonlandırdı ya da orada artık bu kodla hiçbir şey dinlemiyor. Ondan hiçbir şey gelmedi ve bu proje değişmedi.
+exchange-refused-session-closed = Oturum sona erdi.
+exchange-refused-too-many-attempts-host = { $attempts } bağlantı denemesi başarısız oldu, bu yüzden oturum kapatıldı: kodu olmayan bir cihaz denemiş olabilir. Yeniden denemek için yeni bir kod gösterin.
+exchange-refused-too-many-attempts-guest = Diğer cihaz, çok fazla başarısız denemeden sonra oturumunu kapattı. Orada yeni bir kod gerekiyor.
+exchange-refused-too-many-connections-host = O kadar çok bağlantı geldi ki oturum kapatıldı. Yeniden denemek için yeni bir kod gösterin.
+exchange-refused-too-many-connections-guest = Diğer cihaz, çok fazla bağlantıdan sonra oturumunu kapattı. Orada yeni bir kod gerekiyor.
+exchange-refused-handshake-refused = O adresteki cihaz değiş tokuşu açmadı: bu kodu göstermiyor ya da yanıtı yolda değiştirildi. Bu, kodun yanlış olduğu anlamına gelmez. Hiçbir şey gönderilmedi.
+exchange-refused-copy-changed-host = Hiçbir şey gönderilmedi: bu projenin kopyası alınırken değişti. Yeniden denemek için yeni bir kod gösterin.
+exchange-refused-copy-changed-guest = Hiçbir şey gönderilmedi: bu projenin kopyası alınırken değişti. Yeniden deneyin.
+exchange-refused-result-changed = Hiçbir şey gönderilmedi: birleştirilmiş proje alınırken değişti.
+exchange-refused-ended-without-result = Diğer cihaz bu bilgisayarın sürümünü aldı ve onu sakladığını söyledi, sonra iki sürüm hakkında karar vermeden değiş tokuşu sonlandırdı. Hiçbir şey geri gelmedi ve bu proje değişmedi.
+exchange-refused-local-error = Bu bilgisayarda bir şey başarısız oldu (bir dosya, bir bağlantı ya da rastgele sayı kaynağı), bu yüzden değiş tokuş durdu.
+exchange-refused-other-project = Hiçbir şey gönderilmedi: birleştirilmiş proje, diğer cihazın projesinin bir kopyası değil.
+exchange-refused-expired-host = Kodun geçerli olduğu { $minutes } dakika içinde hiçbir cihaz gelmedi. Yeniden denemek için yeni bir kod gösterin.
+exchange-refused-expired-guest = Diğer cihazdaki oturumun süresi doldu. Orada yeni bir kod gerekiyor.
+exchange-refused-wrong-code = O adreste yanıt veren şey kodu reddetti. Bu, kodun yanlış olduğunu kanıtlamaz: kodu ve adresi diğer cihazdakilerle karşılaştırın, sonra yeniden deneyin.
+exchange-refused-unreachable = { $address } adresinden yanıt yok. İki cihaz aynı ağda olmayabilir, bir güvenlik duvarı bağlantıyı engelliyor olabilir ya da ağ, cihazlarını birbirinden ayrı tutuyor olabilir. Bu bir kod yanlışlığı değil.
+exchange-refused-timed-out = Diğer cihaz çok uzun süre yanıt vermedi, bu yüzden değiş tokuş durdu.
+exchange-refused-peer-gone-serve = Diğer cihazla bağlantı, değiş tokuşun ortasında kesildi. Onun gönderdiği hiçbir şey burada saklanmıyor.
+exchange-refused-peer-gone-reply = Yanıt diğer cihaza bütünüyle ulaşmadan diğer cihaz gitmişti.
+exchange-refused-peer-gone-join = Diğer cihazla bağlantı, değiş tokuşun ortasında kesildi. Onun gönderdiği hiçbir şey burada saklanmıyor ve bu proje değişmedi.
+exchange-refused-frame-too-large = Diğer cihaz, bir iletinin alabileceğinden fazlasını gönderdi, bu yüzden değiş tokuş durdu. Bundan hiçbir şey saklanmadı.
+exchange-refused-transfer-damaged = Diğer cihazdan gelen şey bütünlüğünü korumuyordu: yarıda kesilmiş, fazla uzun ya da yolda değiştirilmiş. Bundan hiçbir şey saklanmadı.
+exchange-refused-unexpected-message = Diğer cihaz, değiş tokuşun o noktada beklemediği bir şey gönderdi, bu yüzden değiş tokuş durdu.
+exchange-refused-not-private = { $address } özel bir yerel ağda değil, bu yüzden ona hiçbir şey gönderilmedi. Bir değiş tokuş yalnızca bir ev ya da ofis ağı içinde bağlanır.
+exchange-refused-no-private-address = Bu bilgisayarın, dinleyebileceği özel bir yerel ağda adresi yok. Onu diğer cihazla aynı ağa bağlayın, sonra yeni bir kod gösterin.
+exchange-refused-not-a-code = Girilen şey bir adres ve bir kod olarak okunamıyor. Bunları diğer cihazdakilerle karşılaştırın.
+exchange-refused-other-version = Diğer cihaz, değiş tokuşun başka bir sürümünü kullanıyor. Skribisto'yu iki cihazda da güncelleyin, sonra yeniden deneyin.
+exchange-refused-copy-too-large = Bu değiş tokuştaki bir kopya, bir projenin olabileceğinden daha büyük, bu yüzden değiş tokuş durdu. Bundan hiçbir şey saklanmadı.
+exchange-refused-copy-unreadable = Hiçbir şey gönderilmedi: bu projenin diğer cihaz için hazırlanan kopyası geri okunamadı.
+exchange-refused-result-unreadable = Hiçbir şey gönderilmedi: birleştirilmiş projenin kopyası geri okunamadı.
+exchange-refused-state-unreadable = Bu bilgisayarın değiş tokuşlar için kimliğini tutan dosya okunamıyor: { $path }. Olduğu gibi bırakıldı ve hiçbir şey gönderilmedi.
+exchange-refused-no-place = Hiçbir şey yapılmadı: Skribisto'nun bu bilgisayarda, bir değiş tokuşun ihtiyaç duyduğu şeyleri saklayacak bir klasörü yok.
+exchange-refused-not-confirmed = Hiçbir şey gönderilmedi: oturumdaki cihaz, evet dediğiniz cihaz değil.
+exchange-refused-wrong-step = Hiçbir şey yapılmadı: oturum artık o adımda değil.
+
+## Değiş tokuş yapılan cihazlar
+exchange-devices-title = Değiş tokuş yapılan cihazlar
+exchange-devices-intro = Bir cihaz, onunla değiş tokuş yaptığınızda hatırlanır ve yeniden geldiğinde bilinen cihaz olarak adlandırılır. Unuttuğunuz bir cihaz, bir sonraki değiş tokuşunda ilk kez gelen bir cihaz olarak ele alınır.
+exchange-devices-none = Henüz cihaz yok.
+# { $first } ve { $last } bir tarih ve saattir.
+exchange-devices-dates = İlk değiş tokuş: { $first }. Son görülme: { $last }.
+exchange-devices-forget = Unut
+# Bir cihazın Unut düğmesinde ekran okuyucu tarafından okunur.
+exchange-devices-forget-named = Unut: { $device }
+exchange-devices-forgotten = { $device } unutuldu.
+exchange-devices-not-known = { $device } zaten unutulmuştu.

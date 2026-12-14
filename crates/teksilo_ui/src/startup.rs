@@ -789,6 +789,9 @@ pub(crate) fn shutdown(
     // presence files this process wrote beside them, whatever state its windows
     // were left in.
     crate::sync::leave_all();
+    // And end every exchange with another device: its running step stops and
+    // says goodbye, its session stops listening.
+    crate::exchange::end_all(app_ctx);
     // Unlink both sockets this instance bound — its own per-pid one, and (only
     // if it was the primary) the well-known election socket. Leaving the latter
     // behind would make the *next* launch pay one failed connect before it could

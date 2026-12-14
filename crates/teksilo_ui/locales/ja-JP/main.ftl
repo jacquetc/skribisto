@@ -26,6 +26,7 @@ menu-save-as-file = 単一ファイルとして保存(&F)…
 menu-save-as-folder = フォルダーとして保存(&D)…
 menu-share-copy = 別のデバイス用にコピーを保存(&Y)…
 menu-bring-in-copy = コピーを取り込む(&G)…
+menu-exchange = 別のデバイスと交換(&H)…
 menu-backup = 今すぐバックアップ(&B)
 menu-close-work = プロジェクトを閉じる(&C)
 menu-welcome = スタート画面(&L)…
@@ -4050,6 +4051,10 @@ copies-cancelled-after-recovery = キャンセルしました。停止する前�
 copies-cancelled-after-recovery-kept-at = キャンセルしました。停止する前に、中断されていたこのプロジェクトの以前の置き換えが完了または取り消され、そのままになっています。取り込んだコピーは元の場所にはもうありません。{ $path } に保管されています。
 copies-share-not-written = { $path } にコピーは書き込まれませんでした。
 copies-share-no-folder = コピーは書き込まれませんでした。{ $path } にフォルダーがありません。別のフォルダーを選んでください。
+# 交換で別のデバイスから送られてきたコピーを、独立したプロジェクトとして保管する場所。
+dialog-keep-received-title = コピーを別のプロジェクトとして保管
+# { $path } はコピーを保管しようとした場所、{ $error } は保管できなかった理由です。
+copies-keep-received-failed = コピーを { $path } に保管できませんでした:{ $error }
 copies-request-refused = 何も行われませんでした。Skribisto はこの依頼を、そのままの形では実行できませんでした。もう一度お試しください。再び起きる場合は報告してください。
 # 開こうとしているファイルに、書き手がすでに持っているプロジェクトが入っているときに尋ねます。
 copies-offer-title = このプロジェクトはすでにお持ちです
@@ -4059,3 +4064,190 @@ copies-offer-elsewhere-text = { $name } は、{ $path } にある「{ $title }�
 copies-offer-elsewhere-info = このまま開くと、そのプロジェクトとは別の、2つ目のプロジェクトになります。2つを比較するには、ご自分のプロジェクトを開いてから、プロジェクト ▸ コピーを取り込む… を選んでください。
 copies-offer-compare = 比較する
 copies-offer-open-mine = 自分のプロジェクトを開く
+
+## プロジェクト ▸ 別のデバイスと交換…
+## 同じローカルネットワーク上の2台のデバイスが、このプロジェクトを交換します。一方がコードを表示し、
+## もう一方がそれを入力して、それぞれが自分に欠けているものを受け取ります。「相手のデバイス」は
+## 向こう側のデバイスです。{ $peer } は、そのデバイスが自分に付けた名前です。「このプロジェクト」は、
+## ウィンドウで開いているプロジェクトです。「コード」は画面に表示されます。別のデバイスが読み取れる画像で、
+## 同じセッションは、別のコンピューターでアドレスと20文字を入力しても開きます。
+exchange-title = 別のデバイスと交換
+# 相手のデバイスの名前が分からないときに、このコンピューターが送るコピーに付ける名前。
+exchange-copy-label = 交換
+# 名前を伝えなかったデバイスを指す言葉。
+exchange-unnamed-device = 名前のないデバイス
+exchange-close = 閉じる
+exchange-cancel = キャンセル
+exchange-back = 戻る
+exchange-start-intro = このプロジェクトを別のデバイスと交換します。2台がそれぞれの版を比較し、それぞれが自分に欠けているものを受け取ります。選ぶまで、このコンピューター上では何も置き換えられません。
+exchange-start-network = 2台のデバイスは、自宅か職場の、同じローカルネットワーク上にある必要があります。何もインターネットを経由しません。
+exchange-show-code = コードを表示
+exchange-show-code-hint = このコンピューターがコードを表示し、相手のデバイスを待ちます。
+exchange-enter-code = コードを入力
+exchange-enter-code-hint = 相手のデバイスがコードを表示し、このコンピューターがそれを入力します。
+exchange-devices-button = 交換したデバイス…
+exchange-showing-title = このコードを相手のデバイスに見せてください
+exchange-showing-intro = 下のコードは、別のデバイスで読み取れます。別のコンピューターでは、プロジェクト ▸ 別のデバイスと交換… ▸ コードを入力 を選び、アドレスのどれか1つとコードを入力してください。
+exchange-addresses-label = アドレス
+exchange-typed-code-label = コード
+exchange-typed-code-hint = 英字と数字だけです。大文字と小文字は区別されず、ハイフンは省略できます。
+# 画像として表示されるコードの代替テキスト。{ $code } は入力するコード、{ $address } はポート付きのアドレスです。
+exchange-code-alternative = 別のデバイスが読み取れるコードです。同じ交換は、アドレス { $address } とコード { $code } でも開きます。
+# コードの代わりにスクリーンリーダーが読み上げます。{ $code } は、文字の間にスペースを入れたコードです。
+exchange-typed-code-spoken = コード:{ $code }
+exchange-waiting-for-device = 相手のデバイスを待っています…
+exchange-showing-limits = このコードは1回の交換にだけ、最長 { $minutes } 分間使えます。その後は、このコンピューター上で待ち受けるものは何もなくなります。
+exchange-showing-firewall = 相手のデバイスが接続できない場合は、このコンピューターのファイアウォールが接続を妨げているか、ネットワークがデバイス同士を隔離している可能性があります。
+exchange-stop = 停止
+exchange-asking-title = { $peer } がこのプロジェクトの交換を求めています
+exchange-asking-question = { $peer } とこのプロジェクトを交換しますか？
+exchange-peer-first-time = { $peer } がこのコンピューターに接続するのは、今回が初めてです。交換しようとしているデバイスであることを確かめてください。
+exchange-peer-known = { $peer } とは以前に交換したことがあります。
+exchange-peer-known-as = このデバイスとは以前に交換したことがあります。そのときの名前は { $known_as } でした。
+exchange-asking-nothing-sent = このプロジェクトのものは、まだ何も送られていません。あなたが答えるまで、何も送られません。
+exchange-asking-limit = { $peer } は、あなたの答えを最長 { $minutes } 分間待ちます。
+exchange-refuse = 拒否する
+exchange-accept = 交換する
+exchange-writing-title = このプロジェクトのコピーを書き込み中
+exchange-writing-result-title = { $peer } 用の統合したプロジェクトを書き込み中
+exchange-hosting-title = { $peer } と交換中
+exchange-joining-title = 相手のデバイスと交換中
+exchange-replying-title = 統合したプロジェクトを { $peer } に送信中
+exchange-replying-nothing-title = 何も返さないことを { $peer } に伝えています
+exchange-phase-writing = このプロジェクトのコピーを書き込んでいます…
+exchange-phase-starting = 開始しています…
+exchange-phase-waiting-host = { $peer } を待っています…
+exchange-phase-waiting-guest = 相手のデバイスを待っています。そのデバイスの書き手が答えているところか、2つの版を統合しているところかもしれません。
+exchange-phase-sending = このプロジェクトのコピーを送信しています…
+exchange-phase-sending-result = 統合したプロジェクトを { $peer } に送信しています…
+exchange-phase-receiving = 相手のデバイスのコピーを受信しています…
+exchange-phase-comparing = 2つの版を比較しています…
+exchange-cancelling = キャンセルしています… 交換は次の段階で停止します。何が起きたかは、停止したときにここに表示されます。
+exchange-cancel-is-a-request = 「キャンセル」は、交換に停止を求めるものです。すでに相手のデバイスに届いたものは、そのまま残ります。
+exchange-hosting-limit = 交換は、あなたが承諾してから最長 { $minutes } 分間開いたままになります。
+exchange-joining-limit = このコンピューターは、相手のデバイスからの返答を、1つごとに最長 { $minutes } 分間待ちます。
+exchange-decide-title = { $peer } があなたの決定を待っています
+exchange-decide-both = このプロジェクトと { $peer } が送った版は、同じだった時点の後、どちらも変更されています。
+exchange-decide-no-common = { $peer } が送った版はこのプロジェクトのコピーですが、どちらのファイルにも、もう一方がたどった状態が記録されていません。
+exchange-decide-choices = { $peer } は、あなたが送り返すものを待っています。「比較して決める」は2つを統合し、統合したプロジェクトが { $peer } に送られます。「何も送り返さない」は2つを別々のままにします。
+exchange-decide-merged-not-shown = 2つは統合されましたが、このウィンドウでは結果が開かれなかったため、ここから送ることはできません。
+exchange-decide-result-not-written = { $peer } 用の統合したプロジェクトを書き込めませんでした。何も送られていません。
+exchange-decide-result-cancelled = 統合したプロジェクトの書き込みはキャンセルされました。{ $peer } には何も送られていません。
+exchange-decide-limit = 交換は、あなたが承諾してから最長 { $minutes } 分間開いたままになります。
+exchange-compare-and-decide = 比較して決める…
+exchange-send-nothing = 何も送り返さない
+exchange-merging = 2つを統合しています。{ $peer } が待っています。
+exchange-reloading = 統合したプロジェクトを開いています…
+exchange-entering-title = 相手のデバイスに表示されているコードを入力してください
+exchange-entering-intro = 相手のデバイスで「コードを表示」を選んでください。次に、そのデバイスに表示されているアドレスのどれか1つと、そのコードをここに入力してください。
+exchange-address-label = アドレス
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = コード
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = コードの全文を「アドレス」欄に貼り付けることもできます。全文は skribisto-link: で始まります。
+exchange-entering-network = このコンピューターは、このプロジェクトの自分の版を提供します。選ぶまで、ここでは何も置き換えられません。
+exchange-connect = 接続
+# 交換の終わりに表示するタイトル。{ $peer } は相手のデバイスの名前であることがあります。
+exchange-ended-title = { $peer } との交換
+exchange-stopped-title = 交換が停止しました
+exchange-cancelled-title = キャンセルしました
+exchange-declined-title = 拒否しました
+exchange-declined = { $peer } を拒否しました。何も送られておらず、セッションは閉じられています。
+exchange-ended-compare-hint = { $peer } が送ったものは、このコンピューター上にあります。「比較して決める」は、それがこのプロジェクトに対してどういう状態かを示します。このプロジェクトを置き換える、2つを統合する、両方を残す、のいずれかです。
+exchange-show-new-code = 新しいコードを表示
+exchange-try-again = もう一度試す
+# ある段階が、Skribisto に独自の説明がないエラーで失敗しました。{ $error } はそのエラーです。
+exchange-failed-untagged = 交換が停止しました:{ $error }
+
+## 交換がどのように終わったか。{ $peer } は相手のデバイスの名前です。
+exchange-said-same = { $peer } とこのコンピューターは、このプロジェクトの同じ版を持っています。何も送られていません。
+exchange-said-sent-first = { $peer } には、このプロジェクトのコピーがありませんでした。このコンピューターの版をまるごと受け取り、保持しています。
+exchange-said-sent-newer = このコンピューターの版のほうが新しいものでした。{ $peer } はそれをまるごと受け取り、保持しています。
+exchange-said-sent = { $peer } は、このコンピューターの版をまるごと受け取り、保持しています。
+exchange-said-received-newer = { $peer } はこのプロジェクトのより新しい版を持っていて、その版は今このコンピューター上にあります。選ぶまで、何も置き換えられません。
+exchange-said-received-both = { $peer } が送った版は、このコンピューター上にあります。その版とこのプロジェクトは、どちらも変更されています。選ぶまで、何も置き換えられません。
+exchange-said-received-no-common = { $peer } が送った版はこのコンピューター上にありますが、どちらのファイルにも、もう一方がたどった状態が記録されていません。選ぶまで、何も置き換えられません。
+exchange-said-received = { $peer } が送った版は、このコンピューター上にあります。選ぶまで、何も置き換えられません。
+exchange-said-peer-ended = コピーが送られる前に、{ $peer } が交換を終了しました。何も変更されていません。
+exchange-said-other-project = { $peer } が持っているのは別のプロジェクトで、このプロジェクトのコピーではありません。どちらの方向にも、何も送られていません。
+exchange-said-theirs-needs-newer = { $peer } が送ったコピーは、より新しいバージョンの Skribisto で書き込まれているため、ここでは読み取れません。保管されませんでした。
+exchange-said-theirs-unreadable = { $peer } が送ったコピーは、ここではプロジェクトとして読み取れません。保管されませんでした。
+exchange-said-received-peer-left = { $peer } が送った版はこのコンピューター上にありますが、{ $peer } はこの後どうなるかを伝えられる前に離脱しました。{ $peer } には何も送られていません。決めたものを送るには、後でもう一度交換してください。選ぶまで、ここでは何も置き換えられません。
+exchange-said-sent-unreadable = このコンピューターの版はまるごと { $peer } に届きましたが、{ $peer } はそれを読み取れないと伝えてきたため、受け取りませんでした。
+exchange-said-sent-not-taken = このコンピューターの版はまるごと { $peer } に届きましたが、{ $peer } は受け取りませんでした。{ $peer } は、その版かそれより新しい版、または別のプロジェクトを持っていると伝えてきました。
+exchange-said-peer-left = 交換が終わる前に、{ $peer } が離脱しました。{ $peer } には何も送られておらず、{ $peer } が送ったものは、ここに何も保管されていません。
+exchange-said-guest-declined = 何かが送られる前に、{ $peer } が断ったか、セッションを閉じました。このプロジェクトは変更されていません。
+exchange-said-no-result-guest = { $peer } はこのコンピューターの版を受け取り、何も送り返さないことを選びました。2つの版は別々のままです。このプロジェクトは変更されていません。
+exchange-said-peer-needs-newer = { $peer } は、このコンピューターの版を読み取れません。より新しいバージョンの Skribisto が必要です。ここでは何も変更されていません。
+exchange-said-peer-cannot-read = { $peer } は、このコンピューターの版を読み取れませんでした。ここでは何も変更されていません。
+exchange-said-not-taken-held = { $peer } が送った版は届きましたが、このコンピューターがその版かそれより新しい版を持っているため、保管されませんでした。
+exchange-said-not-taken-other = { $peer } が送った版は届きましたが、別のプロジェクトであるため、保管されませんでした。
+exchange-said-result-sent = 統合したプロジェクトはまるごと { $peer } に届き、{ $peer } はそれを保持しています。
+exchange-said-nothing-sent = 何も返ってこないことが { $peer } に伝えられました。2つの版は別々のままです。
+exchange-said-result-unreadable = 統合したプロジェクトはまるごと { $peer } に届きましたが、{ $peer } はそれを読み取れないと伝えてきたため、受け取りませんでした。
+exchange-said-result-not-taken = 統合したプロジェクトはまるごと { $peer } に届きましたが、{ $peer } は受け取りませんでした。{ $peer } は、その版かそれより新しい版を持っていると伝えてきました。
+exchange-said-unsaid = 交換は、何が行われたかを伝えずに終了しました。
+
+## 停止した交換の、各段階の伝え方。「相手のデバイス」は向こう側のデバイスです。
+exchange-cancelled-nothing = キャンセルしました。何も変更されていません。
+exchange-cancelled-await = 別のデバイスを待つのをやめました。このコードはもう使えません。
+exchange-cancelled-write-offer = 何かが送られる前にキャンセルしました。相手のデバイスには、拒否が伝えられました。
+exchange-cancelled-serve = このプロジェクトのコピーが相手のデバイスにまるごと届く前に、キャンセルしました。相手のデバイスが送ったものは、ここに何も保管されていません。
+exchange-cancelled-write-result = 統合したプロジェクトの書き込みはキャンセルされました。何も送られていません。
+exchange-cancelled-reply = 返答が相手のデバイスにまるごと届く前に、キャンセルしました。交換は終了しています。
+exchange-cancelled-write-mine = 何かが送られる前にキャンセルしました。このプロジェクトは変更されていません。
+exchange-cancelled-join = キャンセルしました。相手のデバイスはこのコンピューターの版を受け取っておらず、相手のデバイスが送ったものはここに何も保管されておらず、このプロジェクトは変更されていません。
+exchange-refused-cancelled-after-sent = キャンセルしましたが、それは相手のデバイスがこのコンピューターの版をまるごと受け取り、保持すると伝えてきた後でした。何も返ってきておらず、このプロジェクトは変更されていません。
+exchange-refused-receipt-unconfirmed = このプロジェクトのコピーはまるごと送られましたが、相手のデバイスは受け取ったことを確認しませんでした。相手のデバイスにそれがあるかもしれないし、ないかもしれません。ここでは何も変更されていません。
+exchange-refused-result-receipt-unconfirmed = 統合したプロジェクトはまるごと送られましたが、相手のデバイスは受け取ったことを確認しませんでした。相手のデバイスにそれがあるかもしれないし、ないかもしれません。
+exchange-refused-no-session-host = この交換は、このコンピューター上ではもう開いていません。もう一度交換するには、新しいコードを表示してください。
+exchange-refused-no-session = この交換は、このコンピューター上ではもう開いていません。
+exchange-refused-busy = Skribisto では、別の交換がすでに開いています。別のウィンドウかもしれません。先にそれを終えるか、閉じてください。
+exchange-refused-session-closed-host = セッションは終了しました。閉じられたか、その交換が終わったか、時間切れになりました。もう一度交換するには、新しいコードを表示してください。
+exchange-refused-session-closed-guest = 相手のデバイスが交換を終了したか、相手のデバイスではこのコードで待ち受けるものがもうありません。相手のデバイスからは何も届いておらず、このプロジェクトは変更されていません。
+exchange-refused-session-closed = セッションは終了しました。
+exchange-refused-too-many-attempts-host = 接続の試みが { $attempts } 回失敗したため、セッションを閉じました。コードを持たないデバイスが試みた可能性があります。もう一度試すには、新しいコードを表示してください。
+exchange-refused-too-many-attempts-guest = 失敗した試みが多すぎたため、相手のデバイスがセッションを閉じました。相手のデバイスで新しいコードが必要です。
+exchange-refused-too-many-connections-host = あまりに多くの接続が来たため、セッションを閉じました。もう一度試すには、新しいコードを表示してください。
+exchange-refused-too-many-connections-guest = 接続が多すぎたため、相手のデバイスがセッションを閉じました。相手のデバイスで新しいコードが必要です。
+exchange-refused-handshake-refused = そのアドレスのデバイスは、交換を開きませんでした。このコードを表示していないか、その返答が途中で書き換えられました。これは、コードが間違っているという意味ではありません。何も送られていません。
+exchange-refused-copy-changed-host = 何も送られていません。このプロジェクトのコピーを取得している間に、そのコピーが変わりました。もう一度試すには、新しいコードを表示してください。
+exchange-refused-copy-changed-guest = 何も送られていません。このプロジェクトのコピーを取得している間に、そのコピーが変わりました。もう一度お試しください。
+exchange-refused-result-changed = 何も送られていません。統合したプロジェクトを取得している間に、それが変わりました。
+exchange-refused-ended-without-result = 相手のデバイスは、このコンピューターの版を受け取って保持すると伝えてきた後、2つの版について決める前に交換を終了しました。何も返ってきておらず、このプロジェクトは変更されていません。
+exchange-refused-local-error = このコンピューター上で何か(ファイル、接続、または乱数源)が失敗したため、交換が停止しました。
+exchange-refused-other-project = 何も送られていません。統合したプロジェクトは、相手のデバイスのプロジェクトのコピーではありません。
+exchange-refused-expired-host = コードが有効だった { $minutes } 分の間に、接続してきたデバイスはありませんでした。もう一度試すには、新しいコードを表示してください。
+exchange-refused-expired-guest = 相手のデバイスのセッションが時間切れになりました。相手のデバイスで新しいコードが必要です。
+exchange-refused-wrong-code = そのアドレスで応答したものが、コードを拒否しました。これは、コードが間違っていることの証明にはなりません。コードとアドレスを相手のデバイスと照らし合わせてから、もう一度お試しください。
+exchange-refused-unreachable = { $address } から応答がありません。2台のデバイスが同じネットワーク上にないか、ファイアウォールが接続を妨げているか、ネットワークがデバイス同士を隔離している可能性があります。コードの間違いではありません。
+exchange-refused-timed-out = 相手のデバイスの応答が長く途絶えたため、交換が停止しました。
+exchange-refused-peer-gone-serve = 交換の途中で、相手のデバイスとの接続が切れました。相手のデバイスが送ったものは、ここに何も保管されていません。
+exchange-refused-peer-gone-reply = 返答がまるごと届く前に、相手のデバイスは離脱していました。
+exchange-refused-peer-gone-join = 交換の途中で、相手のデバイスとの接続が切れました。相手のデバイスが送ったものはここに何も保管されておらず、このプロジェクトは変更されていません。
+exchange-refused-frame-too-large = 相手のデバイスが、1つのメッセージに収まる量を超えて送ってきたため、交換が停止しました。そのうち何も保管されていません。
+exchange-refused-transfer-damaged = 相手のデバイスから届いたものは、整合していませんでした。途中で切れていたか、長すぎたか、途中で書き換えられていました。そのうち何も保管されていません。
+exchange-refused-unexpected-message = 相手のデバイスが、交換のその時点では想定されていないものを送ってきたため、交換が停止しました。
+exchange-refused-not-private = { $address } はプライベートなローカルネットワーク上にないため、そこには何も送られていません。交換は、家庭やオフィスのネットワーク内でだけ接続します。
+exchange-refused-no-private-address = このコンピューターには、待ち受けに使える、プライベートなローカルネットワーク上のアドレスがありません。このコンピューターを相手のデバイスと同じネットワークに接続してから、新しいコードを表示してください。
+exchange-refused-not-a-code = 入力された内容は、アドレスとコードとして読み取れません。相手のデバイスと照らし合わせて確認してください。
+exchange-refused-other-version = 相手のデバイスは、別のバージョンの交換を使っています。両方のデバイスで Skribisto を更新してから、もう一度お試しください。
+exchange-refused-copy-too-large = この交換のコピーが、プロジェクトに許される大きさを超えているため、交換が停止しました。そのうち何も保管されていません。
+exchange-refused-copy-unreadable = 何も送られていません。相手のデバイスに送るこのプロジェクトのコピーを、読み直せませんでした。
+exchange-refused-result-unreadable = 何も送られていません。統合したプロジェクトのコピーを読み直せませんでした。
+exchange-refused-state-unreadable = 交換のためにこのコンピューターの識別情報を保管しているファイルを、読み取れません:{ $path }。そのファイルはそのままにしてあり、何も送られていません。
+exchange-refused-no-place = 何も行われませんでした。Skribisto には、交換に必要なものを保管するフォルダーが、このコンピューター上にありません。
+exchange-refused-not-confirmed = 何も送られていません。セッションにいるデバイスは、あなたが承諾したデバイスではありません。
+exchange-refused-wrong-step = 何も行われませんでした。セッションは、もうその段階にはありません。
+
+## 交換したデバイス
+exchange-devices-title = 交換したデバイス
+exchange-devices-intro = 一度交換したデバイスは記憶され、再び来たときには既知のデバイスとして表示されます。忘れたデバイスは、次の交換で初めてのデバイスとして扱われます。
+exchange-devices-none = まだデバイスはありません。
+# { $first } と { $last } は日付と時刻です。
+exchange-devices-dates = 初回の交換:{ $first }。最終確認:{ $last }。
+exchange-devices-forget = 忘れる
+# あるデバイスの「忘れる」ボタンで、スクリーンリーダーが読み上げます。
+exchange-devices-forget-named = { $device } を忘れる
+exchange-devices-forgotten = { $device } を忘れました。
+exchange-devices-not-known = { $device } はすでに忘れられています。

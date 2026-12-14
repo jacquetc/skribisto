@@ -26,6 +26,7 @@ menu-save-as-file = حفظ كملف واحد… (&F)
 menu-save-as-folder = حفظ كمجلد… (&D)
 menu-share-copy = حفظ نسخة لجهاز آخر… (&Y)
 menu-bring-in-copy = إحضار نسخة… (&G)
+menu-exchange = تبادل مع جهاز آخر… (&H)
 menu-backup = نسخ احتياطي الآن (&B)
 menu-close-work = إغلاق المشروع (&C)
 menu-welcome = الترحيب… (&L)
@@ -6483,6 +6484,10 @@ copies-cancelled-after-recovery = أُلغي. قبل التوقف، اكتمل �
 copies-cancelled-after-recovery-kept-at = أُلغي. قبل التوقف، اكتمل استبدال سابق لهذا المشروع كان قد انقطع أو تم التراجع عنه، ويبقى كذلك. النسخة التي جُلبت لم تعد في مكانها؛ وهي محفوظة في { $path }.
 copies-share-not-written = لم تُكتب أي نسخة في { $path }.
 copies-share-no-folder = لم تُكتب أي نسخة: لا يوجد مجلد في { $path }. اختر مجلدًا آخر.
+# المكان الذي تُحفظ فيه، كمشروع قائم بذاته، نسخةٌ أرسلها جهاز آخر عبر تبادل.
+dialog-keep-received-title = حفظ النسخة كمشروع منفصل
+# { $path } هو المكان الذي كانت النسخة ستُحفظ فيه، و{ $error } سبب تعذّر ذلك.
+copies-keep-received-failed = تعذّر حفظ النسخة في { $path }: { $error }
 copies-request-refused = لم يُفعل شيء: تعذّر على Skribisto تنفيذ هذا الطلب كما قُدِّم. حاول مجددًا، وإن تكرر الأمر فأبلغ عنه.
 # يُسأل عند فتح ملف يحتوي على مشروع موجود لدى الكاتب من قبل.
 copies-offer-title = هذا المشروع موجود لديك من قبل
@@ -6492,3 +6497,240 @@ copies-offer-elsewhere-text = { $name } نسخة من «{ $title }»، المح�
 copies-offer-elsewhere-info = إذا فُتحت كما هي، صارت مشروعًا ثانيًا بجانب ذلك المشروع. لمقارنتهما، افتح مشروعك، ثم اختر المشروع ▸ إحضار نسخة….
 copies-offer-compare = مقارنة
 copies-offer-open-mine = فتح مشروعي
+
+## المشروع ▸ تبادل مع جهاز آخر…
+## جهازان على الشبكة المحلية نفسها يتبادلان هذا المشروع: أحدهما يعرض رمزًا، والآخر
+## يُدخله، ويحصل كلٌّ منهما على ما ينقصه. «الجهاز الآخر» هو الجهاز في الطرف الآخر،
+## و{ $peer } هو الاسم الذي أعطاه لنفسه. «هذا المشروع» هو المشروع المفتوح في النافذة.
+## «الرمز» يُعرض على الشاشة: صورة يستطيع جهاز آخر قراءتها، والجلسة نفسها تُفتح أيضًا
+## بعنوان وعشرين محرفًا تُكتب على حاسوب آخر.
+exchange-title = تبادل مع جهاز آخر
+# الاسم الذي يعطيه هذا الحاسوب للنسخة التي يرسلها حين لا يعرف اسم الجهاز الآخر.
+exchange-copy-label = تبادل
+# يُقال عن جهاز لم يعطِ أي اسم.
+exchange-unnamed-device = جهاز بلا اسم
+exchange-close = إغلاق
+exchange-cancel = إلغاء
+exchange-back = رجوع
+exchange-start-intro = تبادل هذا المشروع مع جهاز آخر: يقارن الجهازان إصداريهما، ويحصل كلٌّ منهما على ما ينقصه. لا يُستبدل شيء على هذا الحاسوب قبل أن تختار.
+exchange-start-network = يجب أن يكون الجهازان على الشبكة المحلية نفسها، في المنزل أو في العمل. لا يمر شيء عبر الإنترنت.
+exchange-show-code = عرض رمز
+exchange-show-code-hint = يعرض هذا الحاسوب رمزًا وينتظر الجهاز الآخر.
+exchange-enter-code = إدخال رمز
+exchange-enter-code-hint = يعرض الجهاز الآخر رمزًا، ويُدخله هذا الحاسوب.
+exchange-devices-button = الأجهزة التي تبادلت معها…
+exchange-showing-title = أرِ الجهاز الآخر هذا الرمز
+exchange-showing-intro = يستطيع جهاز آخر قراءة الرمز أدناه. على حاسوب آخر، اختر المشروع ▸ تبادل مع جهاز آخر… ▸ إدخال رمز، واكتب أحد العناوين والرمز.
+exchange-addresses-label = العنوان
+exchange-typed-code-label = الرمز
+exchange-typed-code-hint = حروف وأرقام فقط؛ لا يهم إن كانت الحروف كبيرة أو صغيرة، ويمكن حذف الشَّرطات.
+# البديل النصي للرمز المعروض كصورة: { $code } هو الرمز الذي يُكتب، و{ $address } عنوان مع منفذه.
+exchange-code-alternative = رمز يستطيع جهاز آخر قراءته. التبادل نفسه يُفتح بالعنوان { $address } والرمز { $code }.
+# يقرؤه قارئ الشاشة بدلًا من الرمز: { $code } هو الرمز مع مسافة بين محارفه.
+exchange-typed-code-spoken = الرمز: { $code }
+exchange-waiting-for-device = في انتظار الجهاز الآخر…
+exchange-showing-limits = يصلح الرمز لتبادل واحد، لمدة أقصاها { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+}. بعد ذلك، لا يستمع شيء على هذا الحاسوب.
+exchange-showing-firewall = إذا تعذّر على الجهاز الآخر الاتصال، فقد يكون جدار حماية على هذا الحاسوب يحجبه، أو قد تكون الشبكة تعزل أجهزتها بعضها عن بعض.
+exchange-stop = إيقاف
+exchange-asking-title = { $peer } يريد تبادل هذا المشروع
+exchange-asking-question = هل تريد تبادل هذا المشروع مع { $peer }؟
+exchange-peer-first-time = هذه أول مرة يتصل فيها { $peer } بهذا الحاسوب. تأكّد أنه الجهاز الذي تتبادل معه.
+exchange-peer-known = سبق أن تبادلت مع { $peer }.
+exchange-peer-known-as = سبق أن تبادلت مع هذا الجهاز، حين كان اسمه { $known_as }.
+exchange-asking-nothing-sent = لم يُرسَل شيء من هذا المشروع. لا يُرسَل شيء قبل أن تجيب.
+exchange-asking-limit = ينتظر { $peer } إجابتك مدةً أقصاها { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+}.
+exchange-refuse = رفض
+exchange-accept = تبادل
+exchange-writing-title = كتابة نسخة من هذا المشروع
+exchange-writing-result-title = كتابة المشروع المدموج لـ { $peer }
+exchange-hosting-title = التبادل مع { $peer }
+exchange-joining-title = التبادل مع الجهاز الآخر
+exchange-replying-title = إرسال المشروع المدموج إلى { $peer }
+exchange-replying-nothing-title = إبلاغ { $peer } بأن لا شيء سيعود
+exchange-phase-writing = جارٍ كتابة نسخة من هذا المشروع…
+exchange-phase-starting = جارٍ البدء…
+exchange-phase-waiting-host = في انتظار { $peer }…
+exchange-phase-waiting-guest = في انتظار الجهاز الآخر: قد يكون كاتبه يجيب، أو يدمج الإصدارين.
+exchange-phase-sending = جارٍ إرسال نسخة هذا المشروع…
+exchange-phase-sending-result = جارٍ إرسال المشروع المدموج إلى { $peer }…
+exchange-phase-receiving = جارٍ استلام نسخة الجهاز الآخر…
+exchange-phase-comparing = جارٍ مقارنة الإصدارين…
+exchange-cancelling = جارٍ الإلغاء… يتوقف التبادل عند خطوته التالية. يُذكر هنا ما حدث حين يتوقف.
+exchange-cancel-is-a-request = «إلغاء» يطلب من التبادل أن يتوقف. ما وصل بالفعل إلى الجهاز الآخر يبقى هناك.
+exchange-hosting-limit = يبقى التبادل مفتوحًا مدةً أقصاها { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+} بعد موافقتك.
+exchange-joining-limit = ينتظر هذا الحاسوب كل إجابة من الجهاز الآخر مدةً أقصاها { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+}.
+exchange-decide-title = { $peer } ينتظر قرارك
+exchange-decide-both = تغيّر هذا المشروع والإصدار الذي أرسله { $peer } كلاهما منذ أن كانا متطابقين.
+exchange-decide-no-common = الإصدار الذي أرسله { $peer } نسخة من هذا المشروع، لكن لا يسجّل أيٌّ من الملفين حالة مرّ بها الآخر.
+exchange-decide-choices = ينتظر { $peer } ما سترسله إليه. «مقارنة واتخاذ القرار» يدمج الاثنين، ويذهب المشروع المدموج إلى { $peer }. «عدم إرسال شيء بالمقابل» يُبقي الاثنين منفصلين.
+exchange-decide-merged-not-shown = دُمج الاثنان، لكن هذه النافذة لم تفتح النتيجة، لذا لا يمكن إرسالها من هنا.
+exchange-decide-result-not-written = تعذّرت كتابة المشروع المدموج لـ { $peer }. لم يُرسَل شيء.
+exchange-decide-result-cancelled = أُلغيت كتابة المشروع المدموج. لم يُرسَل شيء إلى { $peer }.
+exchange-decide-limit = يبقى التبادل مفتوحًا مدةً أقصاها { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+} بعد موافقتك.
+exchange-compare-and-decide = مقارنة واتخاذ القرار…
+exchange-send-nothing = عدم إرسال شيء بالمقابل
+exchange-merging = جارٍ دمج الاثنين. { $peer } ينتظر.
+exchange-reloading = جارٍ فتح المشروع المدموج…
+exchange-entering-title = أدخل الرمز المعروض على الجهاز الآخر
+exchange-entering-intro = على الجهاز الآخر، اختر «عرض رمز». ثم اكتب هنا أحد العناوين التي يعرضها، ورمزه.
+exchange-address-label = العنوان
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = الرمز
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = يمكنك أيضًا لصق النص الكامل للرمز في حقل «العنوان»: يبدأ بـ «skribisto-link:».
+exchange-entering-network = يقدّم هذا الحاسوب إصداره الخاص من هذا المشروع؛ لا يُستبدل شيء هنا قبل أن تختار.
+exchange-connect = اتصال
+# عنوان نهاية التبادل. قد يكون { $peer } اسم الجهاز الآخر.
+exchange-ended-title = التبادل مع { $peer }
+exchange-stopped-title = توقف التبادل
+exchange-cancelled-title = أُلغي
+exchange-declined-title = رفضت
+exchange-declined = رفضت { $peer }. لم يُرسَل شيء، والجلسة مغلقة.
+exchange-ended-compare-hint = ما أرسله { $peer } موجود على هذا الحاسوب. «مقارنة واتخاذ القرار» يبيّن موقعه من هذا المشروع: استبداله، أو دمج الاثنين، أو إبقاء الاثنين.
+exchange-show-new-code = عرض رمز جديد
+exchange-try-again = إعادة المحاولة
+# فشلت خطوة بخطأ لا يملك Skribisto كلمات خاصة به لوصفه. { $error } هو ذلك الخطأ.
+exchange-failed-untagged = توقف التبادل: { $error }
+
+## كيف انتهى التبادل. { $peer } هو اسم الجهاز الآخر.
+exchange-said-same = لدى { $peer } وهذا الحاسوب الإصدار نفسه من هذا المشروع. لم يُرسَل شيء.
+exchange-said-sent-first = لم تكن لدى { $peer } نسخة من هذا المشروع. استلم إصدار هذا الحاسوب كاملًا، ويحتفظ به.
+exchange-said-sent-newer = كان إصدار هذا الحاسوب هو الأحدث. استلمه { $peer } كاملًا، ويحتفظ به.
+exchange-said-sent = استلم { $peer } إصدار هذا الحاسوب كاملًا، ويحتفظ به.
+exchange-said-received-newer = لدى { $peer } إصدار أحدث من هذا المشروع، وهو الآن على هذا الحاسوب. لا يُستبدل شيء حتى تختار.
+exchange-said-received-both = الإصدار الذي أرسله { $peer } موجود على هذا الحاسوب. تغيّر هو وهذا المشروع كلاهما: لا يُستبدل شيء حتى تختار.
+exchange-said-received-no-common = الإصدار الذي أرسله { $peer } موجود على هذا الحاسوب، لكن لا يسجّل أيٌّ من الملفين حالة مرّ بها الآخر. لا يُستبدل شيء حتى تختار.
+exchange-said-received = الإصدار الذي أرسله { $peer } موجود على هذا الحاسوب. لا يُستبدل شيء حتى تختار.
+exchange-said-peer-ended = أنهى { $peer } التبادل قبل إرسال أي نسخة. لم يتغيّر شيء.
+exchange-said-other-project = لدى { $peer } مشروع آخر، وليس نسخة من هذا المشروع. لم يُرسَل شيء في أي من الاتجاهين.
+exchange-said-theirs-needs-newer = النسخة التي أرسلها { $peer } كُتبت بإصدار أحدث من Skribisto، لذا لا يمكن قراءتها هنا. لم يُحتفظ بها.
+exchange-said-theirs-unreadable = النسخة التي أرسلها { $peer } لا تُقرأ كمشروع هنا. لم يُحتفظ بها.
+exchange-said-received-peer-left = الإصدار الذي أرسله { $peer } موجود على هذا الحاسوب، لكن { $peer } غادر قبل أن يُبلَّغ بما سيأتي بعد ذلك. لم يُرسَل إليه شيء: تبادل معه مجددًا لاحقًا لترسل إليه ما تقرّره. لا يُستبدل شيء هنا حتى تختار.
+exchange-said-sent-unreadable = وصل إصدار هذا الحاسوب إلى { $peer } كاملًا، لكن { $peer } قال إنه لا يستطيع قراءته، فلم يأخذه.
+exchange-said-sent-not-taken = وصل إصدار هذا الحاسوب إلى { $peer } كاملًا، ولم يأخذه { $peer }: قال إن لديه ذلك الإصدار أو إصدارًا لاحقًا، أو مشروعًا آخر.
+exchange-said-peer-left = غادر { $peer } قبل أن ينتهي التبادل. لم يُرسَل إليه شيء، ولا يُحتفظ هنا بشيء مما أرسله.
+exchange-said-guest-declined = قال { $peer } لا، أو أغلق جلسته، قبل إرسال أي شيء. لم يتغيّر هذا المشروع.
+exchange-said-no-result-guest = استلم { $peer } إصدار هذا الحاسوب واختار ألا يرسل شيئًا بالمقابل: يبقى الإصداران منفصلين. لم يتغيّر هذا المشروع.
+exchange-said-peer-needs-newer = لا يستطيع { $peer } قراءة إصدار هذا الحاسوب: يحتاج إلى إصدار أحدث من Skribisto. لم يتغيّر شيء هنا.
+exchange-said-peer-cannot-read = تعذّر على { $peer } قراءة إصدار هذا الحاسوب. لم يتغيّر شيء هنا.
+exchange-said-not-taken-held = وصل الإصدار الذي أرسله { $peer }، لكن لدى هذا الحاسوب ذلك الإصدار أو إصدار لاحق، لذا لم يُحتفظ به.
+exchange-said-not-taken-other = وصل الإصدار الذي أرسله { $peer }، لكنه مشروع آخر، لذا لم يُحتفظ به.
+exchange-said-result-sent = وصل المشروع المدموج إلى { $peer } كاملًا، ويحتفظ به { $peer }.
+exchange-said-nothing-sent = أُبلغ { $peer } بأن لا شيء سيعود: يبقى الإصداران منفصلين.
+exchange-said-result-unreadable = وصل المشروع المدموج إلى { $peer } كاملًا، لكن { $peer } قال إنه لا يستطيع قراءته، فلم يأخذه.
+exchange-said-result-not-taken = وصل المشروع المدموج إلى { $peer } كاملًا، ولم يأخذه { $peer }: قال إن لديه ذلك الإصدار أو إصدارًا لاحقًا.
+exchange-said-unsaid = انتهى التبادل دون أن يذكر ما الذي فُعل.
+
+## كيف تُذكر خطوة من تبادل توقف. «الجهاز الآخر» هو الجهاز في الطرف
+## الآخر.
+exchange-cancelled-nothing = أُلغي. لم يتغيّر شيء.
+exchange-cancelled-await = توقف انتظار جهاز آخر. لم يعد الرمز صالحًا.
+exchange-cancelled-write-offer = أُلغي قبل إرسال أي شيء. أُبلغ الجهاز الآخر بالرفض.
+exchange-cancelled-serve = أُلغي قبل أن تصل نسخة هذا المشروع إلى الجهاز الآخر كاملة. لا يُحتفظ هنا بشيء مما أرسله.
+exchange-cancelled-write-result = أُلغيت كتابة المشروع المدموج. لم يُرسَل شيء.
+exchange-cancelled-reply = أُلغي قبل أن يصل الرد إلى الجهاز الآخر كاملًا. انتهى التبادل.
+exchange-cancelled-write-mine = أُلغي قبل إرسال أي شيء. لم يتغيّر هذا المشروع.
+exchange-cancelled-join = أُلغي. لم يأخذ الجهاز الآخر إصدار هذا الحاسوب، ولا يُحتفظ هنا بشيء مما أرسله، ولم يتغيّر هذا المشروع.
+exchange-refused-cancelled-after-sent = أُلغي، لكن بعد أن استلم الجهاز الآخر إصدار هذا الحاسوب كاملًا وقال إنه يحتفظ به. لم يعد شيء، ولم يتغيّر هذا المشروع.
+exchange-refused-receipt-unconfirmed = أُرسلت نسخة هذا المشروع كاملة، لكن الجهاز الآخر لم يؤكد أنه استلمها: قد تكون لديه وقد لا تكون. لم يتغيّر شيء هنا.
+exchange-refused-result-receipt-unconfirmed = أُرسل المشروع المدموج كاملًا، لكن الجهاز الآخر لم يؤكد أنه استلمه: قد يكون لديه وقد لا يكون.
+exchange-refused-no-session-host = لم يعد هذا التبادل مفتوحًا على هذا الحاسوب. اعرض رمزًا جديدًا لتتبادل مجددًا.
+exchange-refused-no-session = لم يعد هذا التبادل مفتوحًا على هذا الحاسوب.
+exchange-refused-busy = هناك تبادل آخر مفتوح بالفعل في Skribisto، ربما في نافذة أخرى. أنهِه أو أغلقه أولًا.
+exchange-refused-session-closed-host = انتهت الجلسة: أُغلقت، أو انتهى تبادلها، أو نفد وقتها. اعرض رمزًا جديدًا لتتبادل مجددًا.
+exchange-refused-session-closed-guest = أنهى الجهاز الآخر التبادل، أو لم يعد شيء يستمع هناك بهذا الرمز. لم يأتِ منه شيء، ولم يتغيّر هذا المشروع.
+exchange-refused-session-closed = انتهت الجلسة.
+exchange-refused-too-many-attempts-host = { $attempts ->
+    [zero] فشلت { $attempts } محاولة اتصال
+    [one] فشلت محاولة اتصال واحدة
+    [two] فشلت محاولتا اتصال
+    [few] فشلت { $attempts } محاولات اتصال
+    [many] فشلت { $attempts } محاولة اتصال
+   *[other] فشلت { $attempts } محاولة اتصال
+}، لذا أُغلقت الجلسة: ربما حاول جهاز لا يملك الرمز. اعرض رمزًا جديدًا لتحاول مجددًا.
+exchange-refused-too-many-attempts-guest = أغلق الجهاز الآخر جلسته بعد محاولات فاشلة كثيرة جدًا. يلزم رمز جديد هناك.
+exchange-refused-too-many-connections-host = وصلت اتصالات كثيرة إلى حدّ أن الجلسة أُغلقت. اعرض رمزًا جديدًا لتحاول مجددًا.
+exchange-refused-too-many-connections-guest = أغلق الجهاز الآخر جلسته بعد اتصالات كثيرة جدًا. يلزم رمز جديد هناك.
+exchange-refused-handshake-refused = الجهاز الموجود على ذلك العنوان لم يفتح التبادل: فهو لا يعرض هذا الرمز، أو تغيّر ردّه في الطريق. هذا لا يعني أن الرمز خاطئ. لم يُرسَل شيء.
+exchange-refused-copy-changed-host = لم يُرسَل شيء: تغيّرت نسخة هذا المشروع أثناء أخذها. اعرض رمزًا جديدًا لتحاول مجددًا.
+exchange-refused-copy-changed-guest = لم يُرسَل شيء: تغيّرت نسخة هذا المشروع أثناء أخذها. حاول مجددًا.
+exchange-refused-result-changed = لم يُرسَل شيء: تغيّر المشروع المدموج أثناء أخذه.
+exchange-refused-ended-without-result = استلم الجهاز الآخر إصدار هذا الحاسوب وقال إنه يحتفظ به، ثم أنهى التبادل قبل أن يقرر بشأن الإصدارين. لم يعد شيء، ولم يتغيّر هذا المشروع.
+exchange-refused-local-error = فشل شيء على هذا الحاسوب (ملف، أو اتصال، أو مصدر الأرقام العشوائية فيه)، لذا توقف التبادل.
+exchange-refused-other-project = لم يُرسَل شيء: المشروع المدموج ليس نسخة من مشروع الجهاز الآخر.
+exchange-refused-expired-host = لم يأتِ أي جهاز طوال مدة صلاحية الرمز، وهي { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+}. اعرض رمزًا جديدًا لتحاول مجددًا.
+exchange-refused-expired-guest = نفد وقت الجلسة على الجهاز الآخر. يلزم رمز جديد هناك.
+exchange-refused-wrong-code = أيًّا كان ما أجاب على ذلك العنوان، فقد رفض الرمز. هذا لا يثبت أن الرمز خاطئ: طابِق الرمز والعنوان مع ما على الجهاز الآخر، ثم حاول مجددًا.
+exchange-refused-unreachable = لا إجابة من { $address }. قد لا يكون الجهازان على الشبكة نفسها، أو قد يحجب جدار حماية الاتصال، أو قد تكون الشبكة تعزل أجهزتها بعضها عن بعض. ليس هذا رمزًا خاطئًا.
+exchange-refused-timed-out = توقف الجهاز الآخر عن الرد مدة طويلة جدًا، لذا توقف التبادل.
+exchange-refused-peer-gone-serve = انقطع الاتصال بالجهاز الآخر في منتصف التبادل. لا يُحتفظ هنا بشيء مما أرسله.
+exchange-refused-peer-gone-reply = كان الجهاز الآخر قد غادر قبل أن يصله الرد كاملًا.
+exchange-refused-peer-gone-join = انقطع الاتصال بالجهاز الآخر في منتصف التبادل. لا يُحتفظ هنا بشيء مما أرسله، ولم يتغيّر هذا المشروع.
+exchange-refused-frame-too-large = أرسل الجهاز الآخر أكثر مما يمكن أن تحمله رسالة، لذا توقف التبادل. لم يُحتفظ بشيء منه.
+exchange-refused-transfer-damaged = ما جاء من الجهاز الآخر لم يكن متماسكًا: كان مبتورًا، أو أطول مما ينبغي، أو تغيّر في الطريق. لم يُحتفظ بشيء منه.
+exchange-refused-unexpected-message = أرسل الجهاز الآخر شيئًا لا يتوقعه التبادل في تلك المرحلة، لذا توقف التبادل.
+exchange-refused-not-private = { $address } ليس على شبكة محلية خاصة، لذا لم يُرسَل إليه شيء. لا يتصل التبادل إلا داخل شبكة منزل أو مكتب.
+exchange-refused-no-private-address = ليس لهذا الحاسوب عنوان على شبكة محلية خاصة يستمع عليه. صِله بالشبكة نفسها التي عليها الجهاز الآخر، ثم اعرض رمزًا جديدًا.
+exchange-refused-not-a-code = ما أُدخل لا يُقرأ كعنوان ورمز. طابِقهما مع ما على الجهاز الآخر.
+exchange-refused-other-version = يستخدم الجهاز الآخر إصدارًا آخر من التبادل. حدّث Skribisto على الجهازين، ثم حاول مجددًا.
+exchange-refused-copy-too-large = نسخة في هذا التبادل أكبر مما يمكن أن يكون عليه مشروع، لذا توقف التبادل. لم يُحتفظ بشيء منها.
+exchange-refused-copy-unreadable = لم يُرسَل شيء: تعذّرت إعادة قراءة نسخة هذا المشروع المعدّة للجهاز الآخر.
+exchange-refused-result-unreadable = لم يُرسَل شيء: تعذّرت إعادة قراءة نسخة المشروع المدموج.
+exchange-refused-state-unreadable = تتعذّر قراءة الملف الذي يحفظ هوية هذا الحاسوب في التبادلات: { $path }. تُرك كما هو، ولم يُرسَل شيء.
+exchange-refused-no-place = لم يُفعل شيء: ليس لدى Skribisto مجلد على هذا الحاسوب يحفظ فيه ما يحتاج إليه التبادل.
+exchange-refused-not-confirmed = لم يُرسَل شيء: الجهاز الموجود في الجلسة ليس الجهاز الذي وافقت عليه.
+exchange-refused-wrong-step = لم يُفعل شيء: لم تعد الجلسة عند تلك الخطوة.
+
+## الأجهزة التي تبادلت معها
+exchange-devices-title = الأجهزة التي تبادلت معها
+exchange-devices-intro = يُتذكَّر الجهاز بمجرد أن تتبادل معه، ويُعرَّف بأنه معروف حين يأتي مجددًا. الجهاز الذي تنساه يُعامَل كجهاز يأتي للمرة الأولى في تبادله التالي.
+exchange-devices-none = لا أجهزة بعد.
+# { $first } و{ $last } تاريخ ووقت.
+exchange-devices-dates = أول تبادل { $first }. آخر ظهور { $last }.
+exchange-devices-forget = نسيان
+# يقرؤه قارئ الشاشة على زر «نسيان» الخاص بجهاز واحد.
+exchange-devices-forget-named = نسيان { $device }
+exchange-devices-forgotten = نُسي { $device }.
+exchange-devices-not-known = كان { $device } منسيًا من قبل.

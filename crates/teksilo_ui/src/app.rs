@@ -2089,6 +2089,25 @@ impl Widget for App {
             self.role,
         );
         copies.wire(ctx);
+        // Exchanging the project with another device on the local network: one
+        // per window, bound to this window's project. What another device sends
+        // goes through `copies`, as a copy brought in does.
+        let exchange = crate::exchange::ExchangeViewModel::new(
+            self.app_ctx.clone(),
+            session.ids.clone(),
+            {
+                let editors = editors.clone();
+                Rc::new(move || editors.flush_all())
+            },
+            copies.clone(),
+            {
+                let label = ctx
+                    .settings()
+                    .signal(crate::SYNC_DEVICE_LABEL_KEY, String::new());
+                Rc::new(move || crate::exchange::this_computer(&label.get()))
+            },
+        );
+        exchange.wire(ctx);
         let command_deps = commands::CommandDeps {
             app_ctx: self.app_ctx.clone(),
             ids: session.ids.clone(),
@@ -2119,6 +2138,7 @@ impl Widget for App {
             resources: resources.clone(),
             save_as: save_as_vm.clone(),
             copies: copies.clone(),
+            exchange: exchange.clone(),
             name_picker: self.name_picker.clone(),
             unsaved: self.unsaved.clone(),
             backup_mode: self.backup_mode.clone(),

@@ -26,6 +26,7 @@ menu-save-as-file = Mentés egyetlen &fájlként…
 menu-save-as-folder = Mentés ma&ppaként…
 menu-share-copy = Más&olat mentése másik eszközhöz…
 menu-bring-in-copy = Másolat be&hozása…
+menu-exchange = &Csere másik eszközzel…
 menu-backup = &Biztonsági másolat készítése most
 menu-close-work = Projekt be&zárása
 menu-welcome = Ü&dvözlőképernyő…
@@ -4963,6 +4964,10 @@ copies-cancelled-after-recovery = Megszakítva. Leállás előtt egy korábbi, f
 copies-cancelled-after-recovery-kept-at = Megszakítva. Leállás előtt a projekt egy korábbi, félbeszakadt cseréje befejeződött vagy visszavonódott, és így is marad. A behozott másolat már nincs ott, ahol volt; itt őrizzük: { $path }.
 copies-share-not-written = Nem készült másolat ide: { $path }.
 copies-share-no-folder = Nem készült másolat: a(z) { $path } helyen nincs mappa. Válasszon másik mappát.
+# Ahol egy másik eszköz által cserében küldött másolat önálló projektként megmarad.
+dialog-keep-received-title = A másolat megtartása külön projektként
+# A { $path } az a hely, ahol a másolatot meg kellett volna tartani; az { $error } az ok, amiért nem sikerült.
+copies-keep-received-failed = A másolatot nem sikerült megtartani a(z) { $path } helyen: { $error }
 copies-request-refused = Nem történt semmi: a Skribisto nem tudta végrehajtani ezt a kérést úgy, ahogy érkezett. Próbálja újra; ha ismét előfordul, kérjük, jelentse.
 # Akkor kérdezi a program, ha a megnyitandó fájl olyan projektet tartalmaz, amely az írónak már megvan.
 copies-offer-title = Ez a projekt már megvan Önnek
@@ -4972,3 +4977,191 @@ copies-offer-elsewhere-text = A(z) { $name } a(z) „{ $title }” másolata, am
 copies-offer-elsewhere-info = Ha úgy nyitja meg, ahogy van, egy második projekt lesz belőle amellett. A kettő összehasonlításához nyissa meg a projektjét, majd válassza a Projekt ▸ Másolat behozása… parancsot.
 copies-offer-compare = Összehasonlítás
 copies-offer-open-mine = A projektem megnyitása
+
+## Projekt ▸ Csere másik eszközzel…
+## Két eszköz ugyanazon a helyi hálózaton egymással cseréli ezt a projektet: az egyik kódot jelenít
+## meg, a másik beírja, és mindkettő megkapja, ami hiányzik neki. „A másik eszköz” a túloldali
+## eszköz; a { $peer } az a név, amelyet saját magának adott. „Ez a projekt” az, amelyik az ablakban
+## meg van nyitva. „A kód” a képernyőn jelenik meg: egy kép, amelyet egy másik eszköz be tud olvasni,
+## és ugyanez a munkamenet egy címmel és húsz karakterrel is megnyílik, ha azokat egy másik
+## számítógépen beírják.
+exchange-title = Csere másik eszközzel
+# Az a név, amelyet ez a számítógép az elküldött másolatnak ad, ha nem ismeri a másik eszköz nevét.
+exchange-copy-label = Csere
+# Olyan eszközről mondjuk, amely nem adott meg nevet. Az „eszköz” szó elé is bekerül („a(z) név nélküli eszköz”).
+exchange-unnamed-device = név nélküli
+exchange-close = Bezárás
+exchange-cancel = Mégse
+exchange-back = Vissza
+exchange-start-intro = Csere egy másik eszközzel: a két eszköz összeveti ennek a projektnek a változatait, és mindkettő megkapja, ami hiányzik neki. Ezen a számítógépen semmi sem íródik felül, mielőtt Ön választana.
+exchange-start-network = A két eszköznek ugyanazon a helyi hálózaton kell lennie, otthon vagy a munkahelyen. Semmi sem megy át az interneten.
+exchange-show-code = Kód megjelenítése
+exchange-show-code-hint = Ez a számítógép kódot jelenít meg, és várja a másik eszközt.
+exchange-enter-code = Kód beírása
+exchange-enter-code-hint = A másik eszköz kódot jelenít meg, ez a számítógép pedig beírja.
+exchange-devices-button = Eszközök, amelyekkel volt már csere…
+exchange-showing-title = Mutassa meg ezt a kódot a másik eszköznek
+exchange-showing-intro = Egy másik eszköz be tudja olvasni az alábbi kódot. Egy másik számítógépen válassza a Projekt ▸ Csere másik eszközzel… ▸ Kód beírása parancsot, és írja be az egyik címet és a kódot.
+exchange-addresses-label = Cím
+exchange-typed-code-label = Kód
+exchange-typed-code-hint = Csak betűk és számjegyek; a kis- és nagybetű nem számít, a kötőjelek elhagyhatók.
+# A képként megjelenített kód szöveges megfelelője: a { $code } a beírandó kód, az { $address } egy cím a portjával.
+exchange-code-alternative = Egy kód, amelyet egy másik eszköz be tud olvasni. Ugyanez a csere a(z) { $address } címmel és a(z) { $code } kóddal nyílik meg.
+# Képernyőolvasó olvassa fel a kód helyett: a { $code } a kód, a karakterei között szóközzel.
+exchange-typed-code-spoken = Kód: { $code }
+exchange-waiting-for-device = Várakozás a másik eszközre…
+exchange-showing-limits = A kód egyetlen cseréhez használható, legfeljebb { $minutes } percig. Utána ezen a számítógépen már semmi sem figyel.
+exchange-showing-firewall = Ha a másik eszköz nem tud csatlakozni, lehet, hogy ezen a számítógépen egy tűzfal blokkolja, vagy a hálózat elszigeteli egymástól az eszközeit.
+exchange-stop = Leállítás
+exchange-asking-title = A(z) { $peer } eszköz cserélni szeretné ezt a projektet
+exchange-asking-question = Cseréli ezt a projektet a(z) { $peer } eszközzel?
+exchange-peer-first-time = A(z) { $peer } eszköz most csatlakozik először ehhez a számítógéphez. Győződjön meg róla, hogy ez az az eszköz, amellyel cserél.
+exchange-peer-known = A(z) { $peer } eszközzel már cserélt korábban.
+exchange-peer-known-as = Ezzel az eszközzel már cserélt korábban, amikor még { $known_as } volt a neve.
+exchange-asking-nothing-sent = Ebből a projektből semmi sem lett elküldve. Semmi sem megy el, mielőtt Ön válaszolna.
+exchange-asking-limit = A(z) { $peer } eszköz legfeljebb { $minutes } percig vár a válaszára.
+exchange-refuse = Elutasítás
+exchange-accept = Csere
+exchange-writing-title = A projekt másolatának írása
+exchange-writing-result-title = Az összeolvasztott projekt írása a(z) { $peer } eszköz számára
+exchange-hosting-title = Csere a(z) { $peer } eszközzel
+exchange-joining-title = Csere a másik eszközzel
+exchange-replying-title = Az összeolvasztott projekt küldése a(z) { $peer } eszköznek
+exchange-replying-nothing-title = A(z) { $peer } eszköz értesítése, hogy semmi sem jön vissza
+exchange-phase-writing = A projekt másolatának írása…
+exchange-phase-starting = Indítás…
+exchange-phase-waiting-host = Várakozás a(z) { $peer } eszközre…
+exchange-phase-waiting-guest = Várakozás a másik eszközre: aki azon ír, talán éppen válaszol, vagy összeolvasztja a két változatot.
+exchange-phase-sending = A projekt másolatának küldése…
+exchange-phase-sending-result = Az összeolvasztott projekt küldése a(z) { $peer } eszköznek…
+exchange-phase-receiving = A másik eszköz másolatának fogadása…
+exchange-phase-comparing = A két változat összehasonlítása…
+exchange-cancelling = Megszakítás… A csere a következő lépésénél áll le. Hogy mi történt, az itt olvasható, amint leállt.
+exchange-cancel-is-a-request = A Mégse a csere leállítását kéri. Ami már megérkezett a másik eszközre, az ott is marad.
+exchange-hosting-limit = A csere legfeljebb { $minutes } percig marad nyitva az Ön igenje után.
+exchange-joining-limit = Ez a számítógép a másik eszköz minden válaszára legfeljebb { $minutes } percig vár.
+exchange-decide-title = A(z) { $peer } eszköz az Ön döntésére vár
+exchange-decide-both = Ez a projekt és a(z) { $peer } eszköz által küldött változat is módosult azóta, hogy megegyeztek.
+exchange-decide-no-common = A(z) { $peer } eszköz által küldött változat ennek a projektnek a másolata, de egyik fájl sem rögzít olyan állapotot, amelyen a másik átment.
+exchange-decide-choices = A(z) { $peer } eszköz arra vár, amit Ön visszaküld. Az Összehasonlítás és döntés összeolvasztja a kettőt, és az összeolvasztott projekt a(z) { $peer } eszközre megy. A Nincs visszaküldés külön hagyja a kettőt.
+exchange-decide-merged-not-shown = A kettő össze lett olvasztva, de ez az ablak nem nyitotta meg az eredményt, ezért innen nem küldhető el.
+exchange-decide-result-not-written = Az összeolvasztott projektet nem sikerült megírni a(z) { $peer } eszköz számára. Semmi sem lett elküldve.
+exchange-decide-result-cancelled = Az összeolvasztott projekt írása megszakadt. A(z) { $peer } eszköznek semmi sem lett elküldve.
+exchange-decide-limit = A csere legfeljebb { $minutes } percig marad nyitva az Ön igenje után.
+exchange-compare-and-decide = Összehasonlítás és döntés…
+exchange-send-nothing = Nincs visszaküldés
+exchange-merging = A kettő összeolvasztása folyik. A(z) { $peer } eszköz vár.
+exchange-reloading = Az összeolvasztott projekt megnyitása…
+exchange-entering-title = Írja be a másik eszközön megjelenített kódot
+exchange-entering-intro = A másik eszközön válassza a Kód megjelenítése lehetőséget. Ezután írja be ide az ott megjelenített címek egyikét és a hozzá tartozó kódot.
+exchange-address-label = Cím
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = Kód
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = A kód teljes szövegét a Cím mezőbe is beillesztheti: ez így kezdődik: skribisto-link:.
+exchange-entering-network = Ez a számítógép felajánlja a projekt saját változatát; itt semmi sem íródik felül, mielőtt Ön választana.
+exchange-connect = Csatlakozás
+# Egy csere végének címe. A { $peer } lehet a másik eszköz neve.
+exchange-ended-title = Csere a(z) { $peer } eszközzel
+exchange-stopped-title = A csere leállt
+exchange-cancelled-title = Megszakítva
+exchange-declined-title = Ön elutasította
+exchange-declined = Ön elutasította a(z) { $peer } eszközt. Semmi sem lett elküldve, és a munkamenet lezárult.
+exchange-ended-compare-hint = Amit a(z) { $peer } eszköz küldött, az ezen a számítógépen van. Az Összehasonlítás és döntés megmutatja, hogyan viszonyul ehhez a projekthez: felülírhatja vele, összeolvaszthatja a kettőt, vagy megtarthatja mindkettőt.
+exchange-show-new-code = Új kód megjelenítése
+exchange-try-again = Újra
+# Egy lépés olyan hibával szakadt meg, amelyre a Skribisto nem tud saját szavakat. A { $error } ez a hiba.
+exchange-failed-untagged = A csere leállt: { $error }
+
+## Hogyan ért véget egy csere. A { $peer } a másik eszköz neve.
+exchange-said-same = A(z) { $peer } eszközön és ezen a számítógépen ugyanaz a változat van ebből a projektből. Semmi sem lett elküldve.
+exchange-said-sent-first = A(z) { $peer } eszközön nem volt másolat ebből a projektből. Megkapta egészében ennek a számítógépnek a változatát, és megtartja.
+exchange-said-sent-newer = Ennek a számítógépnek a változata volt az újabb. A(z) { $peer } eszköz megkapta egészében, és megtartja.
+exchange-said-sent = A(z) { $peer } eszköz megkapta egészében ennek a számítógépnek a változatát, és megtartja.
+exchange-said-received-newer = A(z) { $peer } eszközön újabb változat van ebből a projektből, és most már ezen a számítógépen is ott van. Semmi sem íródik felül, amíg Ön nem választ.
+exchange-said-received-both = A(z) { $peer } eszköz által küldött változat ezen a számítógépen van. Az is és ez a projekt is módosult: semmi sem íródik felül, amíg Ön nem választ.
+exchange-said-received-no-common = A(z) { $peer } eszköz által küldött változat ezen a számítógépen van, de egyik fájl sem rögzít olyan állapotot, amelyen a másik átment. Semmi sem íródik felül, amíg Ön nem választ.
+exchange-said-received = A(z) { $peer } eszköz által küldött változat ezen a számítógépen van. Semmi sem íródik felül, amíg Ön nem választ.
+exchange-said-peer-ended = A(z) { $peer } eszköz befejezte a cserét, mielőtt bármilyen másolat elment volna. Semmi sem változott.
+exchange-said-other-project = A(z) { $peer } eszközön egy másik projekt van, nem ennek a másolata. Egyik irányba sem ment el semmi.
+exchange-said-theirs-needs-newer = A(z) { $peer } eszköz által küldött másolatot a Skribisto egy újabb verziója írta, ezért itt nem olvasható. Nem lett megtartva.
+exchange-said-theirs-unreadable = A(z) { $peer } eszköz által küldött másolat itt nem olvasható be projektként. Nem lett megtartva.
+exchange-said-received-peer-left = A(z) { $peer } eszköz által küldött változat ezen a számítógépen van, de a(z) { $peer } eszköz kilépett, mielőtt megtudta volna, mi következik. Semmi sem lett elküldve neki: később cseréljen vele újra, hogy elküldje neki, amiről dönt. Itt semmi sem íródik felül, amíg Ön nem választ.
+exchange-said-sent-unreadable = Ennek a számítógépnek a változata egészében megérkezett a(z) { $peer } eszközre, de a(z) { $peer } eszköz azt jelezte, hogy nem tudja beolvasni, ezért nem vette át.
+exchange-said-sent-not-taken = Ennek a számítógépnek a változata egészében megérkezett a(z) { $peer } eszközre, de a(z) { $peer } eszköz nem vette át: azt jelezte, hogy neki ez a változat vagy egy későbbi van meg, vagy egy másik projekt.
+exchange-said-peer-left = A(z) { $peer } eszköz kilépett, mielőtt a csere befejeződött. Semmi sem lett elküldve neki, és semmi sem maradt meg itt abból, amit küldött.
+exchange-said-guest-declined = A(z) { $peer } eszköz nemet mondott, vagy bezárta a munkamenetét, mielőtt bármi elment volna. Ez a projekt nem változott.
+exchange-said-no-result-guest = A(z) { $peer } eszköz megkapta ennek a számítógépnek a változatát, és úgy döntött, hogy semmit nem küld vissza: a két változat külön marad. Ez a projekt nem változott.
+exchange-said-peer-needs-newer = A(z) { $peer } eszköz nem tudja beolvasni ennek a számítógépnek a változatát: a Skribisto egy újabb verziójára van szüksége. Itt semmi sem változott.
+exchange-said-peer-cannot-read = A(z) { $peer } eszköz nem tudta beolvasni ennek a számítógépnek a változatát. Itt semmi sem változott.
+exchange-said-not-taken-held = A(z) { $peer } eszköz által küldött változat megérkezett, de ezen a számítógépen ez a változat vagy egy későbbi van meg, ezért nem lett megtartva.
+exchange-said-not-taken-other = A(z) { $peer } eszköz által küldött változat megérkezett, de az egy másik projekt, ezért nem lett megtartva.
+exchange-said-result-sent = Az összeolvasztott projekt egészében megérkezett a(z) { $peer } eszközre, és a(z) { $peer } eszköz megtartja.
+exchange-said-nothing-sent = A(z) { $peer } eszköz értesült róla, hogy semmi sem jön vissza: a két változat külön marad.
+exchange-said-result-unreadable = Az összeolvasztott projekt egészében megérkezett a(z) { $peer } eszközre, de a(z) { $peer } eszköz azt jelezte, hogy nem tudja beolvasni, ezért nem vette át.
+exchange-said-result-not-taken = Az összeolvasztott projekt egészében megérkezett a(z) { $peer } eszközre, de a(z) { $peer } eszköz nem vette át: azt jelezte, hogy neki ez a változat vagy egy későbbi van meg.
+exchange-said-unsaid = A csere véget ért, de nem derült ki, mi történt.
+
+## Hogyan hangzik egy leállt csere egy lépése. „A másik eszköz” a túloldali eszköz.
+exchange-cancelled-nothing = Megszakítva. Semmi sem változott.
+exchange-cancelled-await = A várakozás egy másik eszközre leállt. A kód már nem működik.
+exchange-cancelled-write-offer = Megszakítva, mielőtt bármi elment volna. A másik eszköz elutasító választ kapott.
+exchange-cancelled-serve = Megszakítva, mielőtt a projekt másolata egészében megérkezett volna a másik eszközre. Semmi sem maradt meg itt abból, amit az küldött.
+exchange-cancelled-write-result = Az összeolvasztott projekt írása megszakadt. Semmi sem lett elküldve.
+exchange-cancelled-reply = Megszakítva, mielőtt a válasz egészében megérkezett volna a másik eszközre. A csere véget ért.
+exchange-cancelled-write-mine = Megszakítva, mielőtt bármi elment volna. Ez a projekt nem változott.
+exchange-cancelled-join = Megszakítva. A másik eszköz nem vette át ennek a számítógépnek a változatát, semmi sem maradt meg itt abból, amit az küldött, és ez a projekt nem változott.
+exchange-refused-cancelled-after-sent = Megszakítva, de csak azután, hogy a másik eszköz egészében megkapta ennek a számítógépnek a változatát, és jelezte, hogy megtartja. Semmi sem jött vissza, és ez a projekt nem változott.
+exchange-refused-receipt-unconfirmed = A projekt másolata egészében elment, de a másik eszköz nem igazolta vissza, hogy megkapta: lehet, hogy megvan neki, lehet, hogy nincs. Itt semmi sem változott.
+exchange-refused-result-receipt-unconfirmed = Az összeolvasztott projekt egészében elment, de a másik eszköz nem igazolta vissza, hogy megkapta: lehet, hogy megvan neki, lehet, hogy nincs.
+exchange-refused-no-session-host = Ez a csere már nincs nyitva ezen a számítógépen. Új cseréhez jelenítsen meg új kódot.
+exchange-refused-no-session = Ez a csere már nincs nyitva ezen a számítógépen.
+exchange-refused-busy = A Skribisto programban már nyitva van egy másik csere, talán egy másik ablakban. Előbb fejezze be vagy zárja be azt.
+exchange-refused-session-closed-host = A munkamenet véget ért: bezárták, a cseréje befejeződött, vagy lejárt az ideje. Új cseréhez jelenítsen meg új kódot.
+exchange-refused-session-closed-guest = A másik eszköz befejezte a cserét, vagy ott már semmi sem figyel ezzel a kóddal. Semmi sem jött onnan, és ez a projekt nem változott.
+exchange-refused-session-closed = A munkamenet véget ért.
+exchange-refused-too-many-attempts-host = { $attempts } csatlakozási kísérlet nem sikerült, ezért a munkamenet lezárult: lehet, hogy egy kód nélküli eszköz próbálkozott. Újabb próbálkozáshoz jelenítsen meg új kódot.
+exchange-refused-too-many-attempts-guest = A másik eszköz túl sok sikertelen kísérlet után lezárta a munkamenetét. Ott új kódra van szükség.
+exchange-refused-too-many-connections-host = Annyi csatlakozás érkezett, hogy a munkamenet lezárult. Újabb próbálkozáshoz jelenítsen meg új kódot.
+exchange-refused-too-many-connections-guest = A másik eszköz túl sok csatlakozás után lezárta a munkamenetét. Ott új kódra van szükség.
+exchange-refused-handshake-refused = Az ezen a címen lévő eszköz nem nyitotta meg a cserét: nem ezt a kódot jeleníti meg, vagy a válasza útközben megváltozott. Ez nem jelenti azt, hogy a kód hibás. Semmi sem lett elküldve.
+exchange-refused-copy-changed-host = Semmi sem lett elküldve: a projekt másolata megváltozott, miközben készült. Újabb próbálkozáshoz jelenítsen meg új kódot.
+exchange-refused-copy-changed-guest = Semmi sem lett elküldve: a projekt másolata megváltozott, miközben készült. Próbálja újra.
+exchange-refused-result-changed = Semmi sem lett elküldve: az összeolvasztott projekt megváltozott, miközben a másolata készült.
+exchange-refused-ended-without-result = A másik eszköz megkapta ennek a számítógépnek a változatát, és jelezte, hogy megtartja, majd befejezte a cserét, mielőtt döntött volna a két változatról. Semmi sem jött vissza, és ez a projekt nem változott.
+exchange-refused-local-error = Valami nem sikerült ezen a számítógépen (egy fájl, egy kapcsolat vagy a véletlenszám-forrása), ezért a csere leállt.
+exchange-refused-other-project = Semmi sem lett elküldve: az összeolvasztott projekt nem a másik eszköz projektjének a másolata.
+exchange-refused-expired-host = Abban a { $minutes } percben, amíg a kód működött, egy eszköz sem jött. Újabb próbálkozáshoz jelenítsen meg új kódot.
+exchange-refused-expired-guest = A másik eszközön lejárt a munkamenet ideje. Ott új kódra van szükség.
+exchange-refused-wrong-code = Ami azon a címen válaszolt, elutasította a kódot. Ez nem bizonyítja, hogy a kód hibás: vesse össze a kódot és a címet a másik eszközzel, majd próbálja újra.
+exchange-refused-unreachable = Nem jött válasz innen: { $address }. Lehet, hogy a két eszköz nincs ugyanazon a hálózaton, egy tűzfal blokkolja a kapcsolatot, vagy a hálózat elszigeteli egymástól az eszközeit. Ez nem hibás kód.
+exchange-refused-timed-out = A másik eszköz túl sokáig nem válaszolt, ezért a csere leállt.
+exchange-refused-peer-gone-serve = A kapcsolat a másik eszközzel a csere közepén megszakadt. Semmi sem maradt meg itt abból, amit az küldött.
+exchange-refused-peer-gone-reply = A másik eszköz már nem volt elérhető, mielőtt a válasz egészében megérkezett volna hozzá.
+exchange-refused-peer-gone-join = A kapcsolat a másik eszközzel a csere közepén megszakadt. Semmi sem maradt meg itt abból, amit az küldött, és ez a projekt nem változott.
+exchange-refused-frame-too-large = A másik eszköz többet küldött, mint amennyi egy üzenetbe belefér, ezért a csere leállt. Semmi sem maradt meg belőle.
+exchange-refused-transfer-damaged = Ami a másik eszközről jött, nem állt össze egésszé: csonka volt, túl hosszú, vagy útközben megváltozott. Semmi sem maradt meg belőle.
+exchange-refused-unexpected-message = A másik eszköz olyasmit küldött, amire a csere azon a ponton nem számít, ezért a csere leállt.
+exchange-refused-not-private = A(z) { $address } cím nincs magán helyi hálózaton, ezért semmi sem lett elküldve oda. A csere csak otthoni vagy irodai hálózaton belül csatlakozik.
+exchange-refused-no-private-address = Ennek a számítógépnek nincs olyan címe magán helyi hálózaton, amelyen figyelhetne. Csatlakoztassa ugyanarra a hálózatra, amelyen a másik eszköz van, majd jelenítsen meg új kódot.
+exchange-refused-not-a-code = A beírt szöveg nem olvasható címként és kódként. Vesse össze őket a másik eszközzel.
+exchange-refused-other-version = A másik eszköz a csere egy másik változatát használja. Frissítse a Skribisto programot mindkét eszközön, majd próbálja újra.
+exchange-refused-copy-too-large = Ebben a cserében egy másolat nagyobb, mint amekkora egy projekt lehet, ezért a csere leállt. Semmi sem maradt meg belőle.
+exchange-refused-copy-unreadable = Semmi sem lett elküldve: a projekt másik eszköznek szánt másolatát nem sikerült visszaolvasni.
+exchange-refused-result-unreadable = Semmi sem lett elküldve: az összeolvasztott projekt másolatát nem sikerült visszaolvasni.
+exchange-refused-state-unreadable = Nem olvasható az a fájl, amely ennek a számítógépnek a cserékhez használt azonosítóját tárolja: { $path }. Változatlanul maradt, és semmi sem lett elküldve.
+exchange-refused-no-place = Nem történt semmi: a Skribisto programnak nincs mappája ezen a számítógépen, ahol tárolhatná, amire egy cserének szüksége van.
+exchange-refused-not-confirmed = Semmi sem lett elküldve: a munkamenetben lévő eszköz nem az, amelyre Ön igent mondott.
+exchange-refused-wrong-step = Nem történt semmi: a munkamenet már nem ennél a lépésnél tart.
+
+## Eszközök, amelyekkel volt már csere
+exchange-devices-title = Eszközök, amelyekkel volt már csere
+exchange-devices-intro = Egy eszközt a program megjegyez, amint cserélt vele, és ismertként nevezi meg, amikor újra jön. Az elfelejtett eszközt a következő cseréjénél először jelentkező eszközként kezeli.
+exchange-devices-none = Még nincs eszköz.
+# A { $first } és a { $last } egy dátum és egy időpont.
+exchange-devices-dates = Első csere: { $first }. Utoljára látva: { $last }.
+exchange-devices-forget = Elfelejtés
+# Képernyőolvasó olvassa fel egy eszköz Elfelejtés gombján.
+exchange-devices-forget-named = A(z) { $device } eszköz elfelejtése
+exchange-devices-forgotten = A(z) { $device } eszköz elfelejtve.
+exchange-devices-not-known = A(z) { $device } eszköz már el volt felejtve.

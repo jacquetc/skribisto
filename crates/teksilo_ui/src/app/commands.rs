@@ -165,6 +165,8 @@ pub(super) struct CommandDeps {
     /// This window's copies view-model: the copy for another device, and
     /// bringing one in.
     pub copies: crate::copies::CopiesViewModel,
+    /// This window's exchange with another device.
+    pub exchange: crate::exchange::ExchangeViewModel,
     /// Derived: the work has edits not on disk.
     pub unsaved: Signal<bool>,
     /// A backup file is open here — Save is off.

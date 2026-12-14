@@ -26,6 +26,7 @@ menu-save-as-file = שמירה כקובץ יחיד… (&F)
 menu-save-as-folder = שמירה כתיקייה… (&D)
 menu-share-copy = שמירת עותק למכשיר אחר… (&Y)
 menu-bring-in-copy = הבאת עותק… (&G)
+menu-exchange = חילופים עם מכשיר אחר… (&H)
 menu-backup = גיבוי עכשיו (&B)
 menu-close-work = סגירת הפרויקט (&C)
 menu-welcome = מסך הפתיחה… (&L)
@@ -5379,6 +5380,10 @@ copies-cancelled-after-recovery = בוטל. לפני שנעצר, החלפה קו
 copies-cancelled-after-recovery-kept-at = בוטל. לפני שנעצר, החלפה קודמת של הפרויקט הזה שנקטעה הושלמה או בוטלה, וכך היא נשארת. העותק שהובא כבר אינו במקומו; הוא נשמר ב־{ $path }.
 copies-share-not-written = לא נכתב עותק ב־{ $path }.
 copies-share-no-folder = לא נכתב עותק: אין תיקייה ב־{ $path }. יש לבחור תיקייה אחרת.
+# המקום שבו עותק שמכשיר אחר שלח בחילופים נשמר כפרויקט עצמאי.
+dialog-keep-received-title = שמירת העותק כפרויקט נפרד
+# { $path } הוא המקום שבו העותק היה אמור להישמר; { $error } היא הסיבה שלא ניתן היה.
+copies-keep-received-failed = לא ניתן היה לשמור את העותק ב־{ $path }: { $error }
 copies-request-refused = לא נעשה דבר: Skribisto לא הצליח לבצע את הבקשה הזו כפי שנשלחה. נסו שוב; אם זה קורה שוב, דווחו על כך.
 # נשאל כשקובץ שנפתח מכיל פרויקט שכבר נמצא אצל הכותב.
 copies-offer-title = הפרויקט הזה כבר נמצא אצלך
@@ -5388,3 +5393,219 @@ copies-offer-elsewhere-text = { $name } הוא עותק של “{ $title }”, �
 copies-offer-elsewhere-info = אם פותחים אותו כמות שהוא, הוא הופך לפרויקט שני לצד ההוא. כדי להשוות בין השניים, יש לפתוח את הפרויקט שלך, ואז לבחור פרויקט ▸ הבאת עותק….
 copies-offer-compare = להשוות
 copies-offer-open-mine = לפתוח את הפרויקט שלי
+
+## פרויקט ▸ חילופים עם מכשיר אחר…
+## שני מכשירים באותה רשת מקומית מבצעים חילופים של הפרויקט הזה: אחד מציג קוד, השני
+## מזין אותו, וכל אחד מקבל את מה שחסר לו. „המכשיר האחר” הוא המכשיר שבצד השני;
+## { $peer } הוא השם שהוא נתן לעצמו. „הפרויקט הזה” הוא זה שפתוח בחלון.
+## „הקוד” מוצג על המסך: תמונה שמכשיר אחר יכול לקרוא, ואותו סשן נפתח גם
+## בכתובת ובעשרים תווים שמקלידים במחשב אחר.
+exchange-title = חילופים עם מכשיר אחר
+# השם שהמחשב הזה נותן לעותק שהוא שולח כשהוא לא יודע את שם המכשיר האחר.
+exchange-copy-label = חילופים
+# נאמר על מכשיר שלא נתן לעצמו שם.
+exchange-unnamed-device = מכשיר ללא שם
+exchange-close = סגירה
+exchange-cancel = ביטול
+exchange-back = חזרה
+exchange-start-intro = חילופים של הפרויקט הזה עם מכשיר אחר: שני המכשירים משווים את הגרסאות שלהם, וכל אחד מקבל את מה שחסר לו. שום דבר לא מוחלף במחשב הזה לפני שבוחרים.
+exchange-start-network = שני המכשירים צריכים להיות באותה רשת מקומית, בבית או בעבודה. שום דבר לא עובר דרך האינטרנט.
+exchange-show-code = הצגת קוד
+exchange-show-code-hint = המחשב הזה מציג קוד וממתין למכשיר האחר.
+exchange-enter-code = הזנת קוד
+exchange-enter-code-hint = המכשיר האחר מציג קוד, והמחשב הזה מזין אותו.
+exchange-devices-button = מכשירים שבוצעו איתם חילופים…
+exchange-showing-title = יש להראות את הקוד הזה למכשיר האחר
+exchange-showing-intro = מכשיר אחר יכול לקרוא את הקוד שלמטה. במחשב אחר, יש לבחור פרויקט ▸ חילופים עם מכשיר אחר… ▸ הזנת קוד, ולהקליד אחת מהכתובות ואת הקוד.
+exchange-addresses-label = כתובת
+exchange-typed-code-label = קוד
+exchange-typed-code-hint = אותיות וספרות בלבד; אין חשיבות לאותיות רישיות, ואפשר להשמיט את המקפים.
+# החלופה הטקסטואלית לקוד שמוצג כתמונה: { $code } הוא הקוד להקלדה, { $address } כתובת עם הפורט שלה.
+exchange-code-alternative = קוד שמכשיר אחר יכול לקרוא. אותם חילופים נפתחים עם הכתובת { $address } והקוד { $code }.
+# נקרא בקורא מסך במקום הקוד: { $code } הוא הקוד עם רווח בין התווים שלו.
+exchange-typed-code-spoken = קוד: { $code }
+exchange-waiting-for-device = ממתין למכשיר האחר…
+exchange-showing-limits = הקוד משמש לחילופים פעם אחת, למשך { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+} לכל היותר. אחרי זה, שום דבר לא מאזין במחשב הזה.
+exchange-showing-firewall = אם המכשיר האחר לא מצליח להתחבר, ייתכן שחומת אש במחשב הזה חוסמת אותו, או שהרשת מבודדת את המכשירים שלה זה מזה.
+exchange-stop = עצירה
+exchange-asking-title = { $peer } רוצה לבצע חילופים של הפרויקט הזה
+exchange-asking-question = לבצע חילופים של הפרויקט הזה עם { $peer }?
+exchange-peer-first-time = זו הפעם הראשונה ש־{ $peer } מתחבר למחשב הזה. יש לוודא שזה המכשיר שאיתו מתבצעים החילופים.
+exchange-peer-known = כבר ביצעת חילופים עם { $peer } בעבר.
+exchange-peer-known-as = כבר ביצעת חילופים עם המכשיר הזה בעבר, כשקראו לו { $known_as }.
+exchange-asking-nothing-sent = שום דבר מהפרויקט הזה לא נשלח. שום דבר לא נשלח לפני התשובה שלך.
+exchange-asking-limit = { $peer } ממתין לתשובה שלך עד { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+}.
+exchange-refuse = לסרב
+exchange-accept = לבצע חילופים
+exchange-writing-title = כתיבת עותק של הפרויקט הזה
+exchange-writing-result-title = כתיבת הפרויקט הממוזג עבור { $peer }
+exchange-hosting-title = חילופים עם { $peer }
+exchange-joining-title = חילופים עם המכשיר האחר
+exchange-replying-title = שליחת הפרויקט הממוזג אל { $peer }
+exchange-replying-nothing-title = הודעה ל־{ $peer } ששום דבר לא חוזר
+exchange-phase-writing = כותב עותק של הפרויקט הזה…
+exchange-phase-starting = מתחיל…
+exchange-phase-waiting-host = ממתין ל־{ $peer }…
+exchange-phase-waiting-guest = ממתין למכשיר האחר: ייתכן שמי שכותב בו עונה, או ממזג את שתי הגרסאות.
+exchange-phase-sending = שולח את העותק של הפרויקט הזה…
+exchange-phase-sending-result = שולח את הפרויקט הממוזג אל { $peer }…
+exchange-phase-receiving = מקבל את העותק של המכשיר האחר…
+exchange-phase-comparing = משווה את שתי הגרסאות…
+exchange-cancelling = מבטל… החילופים נעצרים בשלב הבא שלהם. מה שקרה יוצג כאן כשהם ייעצרו.
+exchange-cancel-is-a-request = „ביטול” מבקש מהחילופים להיעצר. מה שכבר הגיע למכשיר האחר נשאר שם.
+exchange-hosting-limit = החילופים נשארים פתוחים עד { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+} אחרי ההסכמה שלך.
+exchange-joining-limit = המחשב הזה ממתין לכל תשובה מהמכשיר האחר עד { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+}.
+exchange-decide-title = { $peer } ממתין להחלטה שלך
+exchange-decide-both = הפרויקט הזה והגרסה ש־{ $peer } שלח השתנו שניהם מאז שהיו זהים.
+exchange-decide-no-common = הגרסה ש־{ $peer } שלח היא עותק של הפרויקט הזה, אבל אף אחד מהקבצים לא מתעד מצב שהאחר עבר בו.
+exchange-decide-choices = { $peer } ממתין למה שיישלח אליו בחזרה. „להשוות ולהחליט” ממזג את השניים, והפרויקט הממוזג נשלח אל { $peer }. „לא לשלוח דבר בחזרה” משאיר את השניים נפרדים.
+exchange-decide-merged-not-shown = השניים מוזגו, אבל החלון הזה לא פתח את התוצאה, ולכן אי אפשר לשלוח אותה מכאן.
+exchange-decide-result-not-written = לא ניתן היה לכתוב את הפרויקט הממוזג עבור { $peer }. שום דבר לא נשלח.
+exchange-decide-result-cancelled = כתיבת הפרויקט הממוזג בוטלה. שום דבר לא נשלח אל { $peer }.
+exchange-decide-limit = החילופים נשארים פתוחים עד { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+} אחרי ההסכמה שלך.
+exchange-compare-and-decide = להשוות ולהחליט…
+exchange-send-nothing = לא לשלוח דבר בחזרה
+exchange-merging = ממזג את השניים. { $peer } ממתין.
+exchange-reloading = פותח את הפרויקט הממוזג…
+exchange-entering-title = יש להזין את הקוד שמוצג במכשיר האחר
+exchange-entering-intro = במכשיר האחר, יש לבחור „הצגת קוד”. אחר כך יש להקליד כאן אחת מהכתובות שהוא מציג, ואת הקוד שלו.
+exchange-address-label = כתובת
+exchange-address-placeholder = 192.168.1.20:41234
+exchange-code-label = קוד
+exchange-code-placeholder = XXXX-XXXX-XXXX-XXXX-XXXX
+exchange-entering-paste = אפשר גם להדביק את הטקסט המלא של הקוד בשדה „כתובת”: הוא מתחיל ב־„skribisto-link:”.
+exchange-entering-network = המחשב הזה מציע גרסה משלו של הפרויקט הזה; שום דבר כאן לא מוחלף לפני שבוחרים.
+exchange-connect = להתחבר
+# הכותרת של סוף החילופים. { $peer } עשוי להיות שם המכשיר האחר.
+exchange-ended-title = חילופים עם { $peer }
+exchange-stopped-title = החילופים נעצרו
+exchange-cancelled-title = בוטל
+exchange-declined-title = סירבת
+exchange-declined = סירבת ל־{ $peer }. שום דבר לא נשלח, והסשן סגור.
+exchange-ended-compare-hint = מה ש־{ $peer } שלח נמצא במחשב הזה. „להשוות ולהחליט” מראה איך הוא עומד ביחס לפרויקט הזה: להחליף אותו, למזג את השניים, או לשמור את שניהם.
+exchange-show-new-code = הצגת קוד חדש
+exchange-try-again = לנסות שוב
+# שלב נכשל בשגיאה ש־Skribisto אין לו מילים משלו לתאר אותה. { $error } היא השגיאה הזו.
+exchange-failed-untagged = החילופים נעצרו: { $error }
+
+## איך החילופים הסתיימו. { $peer } הוא שם המכשיר האחר.
+exchange-said-same = ב־{ $peer } ובמחשב הזה יש אותה גרסה של הפרויקט הזה. שום דבר לא נשלח.
+exchange-said-sent-first = ל־{ $peer } לא היה עותק של הפרויקט הזה. הוא קיבל את הגרסה של המחשב הזה בשלמותה, ושומר אותה.
+exchange-said-sent-newer = הגרסה של המחשב הזה הייתה החדשה יותר. { $peer } קיבל אותה בשלמותה, ושומר אותה.
+exchange-said-sent = { $peer } קיבל את הגרסה של המחשב הזה בשלמותה, ושומר אותה.
+exchange-said-received-newer = ל־{ $peer } יש גרסה חדשה יותר של הפרויקט הזה, והיא נמצאת עכשיו במחשב הזה. שום דבר לא מוחלף עד שבוחרים.
+exchange-said-received-both = הגרסה ש־{ $peer } שלח נמצאת במחשב הזה. היא והפרויקט הזה השתנו שניהם: שום דבר לא מוחלף עד שבוחרים.
+exchange-said-received-no-common = הגרסה ש־{ $peer } שלח נמצאת במחשב הזה, אבל אף אחד מהקבצים לא מתעד מצב שהאחר עבר בו. שום דבר לא מוחלף עד שבוחרים.
+exchange-said-received = הגרסה ש־{ $peer } שלח נמצאת במחשב הזה. שום דבר לא מוחלף עד שבוחרים.
+exchange-said-peer-ended = { $peer } סיים את החילופים לפני שנשלח עותק כלשהו. שום דבר לא השתנה.
+exchange-said-other-project = ב־{ $peer } יש פרויקט אחר, לא עותק של הפרויקט הזה. שום דבר לא נשלח לאף כיוון.
+exchange-said-theirs-needs-newer = העותק ש־{ $peer } שלח נכתב בגרסה חדשה יותר של Skribisto, ולכן אי אפשר לקרוא אותו כאן. הוא לא נשמר.
+exchange-said-theirs-unreadable = העותק ש־{ $peer } שלח אינו נקרא כאן כפרויקט. הוא לא נשמר.
+exchange-said-received-peer-left = הגרסה ש־{ $peer } שלח נמצאת במחשב הזה, אבל { $peer } עזב לפני שנאמר לו מה הלאה. שום דבר לא נשלח אליו: יש לבצע חילופים שוב מאוחר יותר כדי לשלוח לו את מה שיוחלט. שום דבר כאן לא מוחלף עד שבוחרים.
+exchange-said-sent-unreadable = הגרסה של המחשב הזה הגיעה אל { $peer } בשלמותה, אבל { $peer } אמר שהוא לא יכול לקרוא אותה, ולכן לא לקח אותה.
+exchange-said-sent-not-taken = הגרסה של המחשב הזה הגיעה אל { $peer } בשלמותה, ו־{ $peer } לא לקח אותה: הוא אמר שיש אצלו הגרסה הזו או גרסה מאוחרת יותר, או פרויקט אחר.
+exchange-said-peer-left = { $peer } עזב לפני שהחילופים הסתיימו. שום דבר לא נשלח אליו, ושום דבר ממה שהוא שלח לא נשמר כאן.
+exchange-said-guest-declined = { $peer } אמר לא, או סגר את הסשן שלו, לפני שנשלח משהו. הפרויקט הזה לא השתנה.
+exchange-said-no-result-guest = { $peer } קיבל את הגרסה של המחשב הזה ובחר לא לשלוח דבר בחזרה: שתי הגרסאות נשארות נפרדות. הפרויקט הזה לא השתנה.
+exchange-said-peer-needs-newer = { $peer } לא יכול לקרוא את הגרסה של המחשב הזה: הוא צריך גרסה חדשה יותר של Skribisto. שום דבר לא השתנה כאן.
+exchange-said-peer-cannot-read = { $peer } לא הצליח לקרוא את הגרסה של המחשב הזה. שום דבר לא השתנה כאן.
+exchange-said-not-taken-held = הגרסה ש־{ $peer } שלח הגיעה, אבל במחשב הזה יש הגרסה הזו או גרסה מאוחרת יותר, ולכן היא לא נשמרה.
+exchange-said-not-taken-other = הגרסה ש־{ $peer } שלח הגיעה, אבל זה פרויקט אחר, ולכן היא לא נשמרה.
+exchange-said-result-sent = הפרויקט הממוזג הגיע אל { $peer } בשלמותו, ו־{ $peer } שומר אותו.
+exchange-said-nothing-sent = נאמר ל־{ $peer } ששום דבר לא חוזר: שתי הגרסאות נשארות נפרדות.
+exchange-said-result-unreadable = הפרויקט הממוזג הגיע אל { $peer } בשלמותו, אבל { $peer } אמר שהוא לא יכול לקרוא אותו, ולכן לא לקח אותו.
+exchange-said-result-not-taken = הפרויקט הממוזג הגיע אל { $peer } בשלמותו, ו־{ $peer } לא לקח אותו: הוא אמר שיש אצלו הגרסה הזו או גרסה מאוחרת יותר.
+exchange-said-unsaid = החילופים הסתיימו בלי לומר מה נעשה.
+
+## איך מתואר שלב של חילופים שנעצרו. „המכשיר האחר” הוא המכשיר שבצד
+## השני.
+exchange-cancelled-nothing = בוטל. שום דבר לא השתנה.
+exchange-cancelled-await = ההמתנה למכשיר אחר נעצרה. הקוד כבר לא עובד.
+exchange-cancelled-write-offer = בוטל לפני שנשלח משהו. המכשיר האחר קיבל תשובה שלילית.
+exchange-cancelled-serve = בוטל לפני שהעותק של הפרויקט הזה הגיע למכשיר האחר בשלמותו. שום דבר ממה שהוא שלח לא נשמר כאן.
+exchange-cancelled-write-result = כתיבת הפרויקט הממוזג בוטלה. שום דבר לא נשלח.
+exchange-cancelled-reply = בוטל לפני שהתשובה הגיעה למכשיר האחר בשלמותה. החילופים הסתיימו.
+exchange-cancelled-write-mine = בוטל לפני שנשלח משהו. הפרויקט הזה לא השתנה.
+exchange-cancelled-join = בוטל. המכשיר האחר לא לקח את הגרסה של המחשב הזה, שום דבר ממה שהוא שלח לא נשמר כאן, והפרויקט הזה לא השתנה.
+exchange-refused-cancelled-after-sent = בוטל, אבל רק אחרי שהמכשיר האחר קיבל את הגרסה של המחשב הזה בשלמותה ואמר שהוא שומר אותה. שום דבר לא חזר, והפרויקט הזה לא השתנה.
+exchange-refused-receipt-unconfirmed = העותק של הפרויקט הזה נשלח בשלמותו, אבל המכשיר האחר לא אישר שקיבל אותו: ייתכן שהוא אצלו וייתכן שלא. שום דבר כאן לא השתנה.
+exchange-refused-result-receipt-unconfirmed = הפרויקט הממוזג נשלח בשלמותו, אבל המכשיר האחר לא אישר שקיבל אותו: ייתכן שהוא אצלו וייתכן שלא.
+exchange-refused-no-session-host = החילופים האלה כבר לא פתוחים במחשב הזה. כדי לבצע חילופים שוב, יש להציג קוד חדש.
+exchange-refused-no-session = החילופים האלה כבר לא פתוחים במחשב הזה.
+exchange-refused-busy = חילופים אחרים כבר פתוחים ב־Skribisto, אולי בחלון אחר. יש לסיים או לסגור אותם קודם.
+exchange-refused-session-closed-host = הסשן הסתיים: הוא נסגר, החילופים שלו הסתיימו, או שהזמן שלו נגמר. כדי לבצע חילופים שוב, יש להציג קוד חדש.
+exchange-refused-session-closed-guest = המכשיר האחר סיים את החילופים, או ששום דבר כבר לא מאזין שם עם הקוד הזה. שום דבר לא הגיע ממנו, והפרויקט הזה לא השתנה.
+exchange-refused-session-closed = הסשן הסתיים.
+exchange-refused-too-many-attempts-host = { $attempts ->
+    [one] ניסיון התחברות אחד נכשל
+    [two] שני ניסיונות התחברות נכשלו
+   *[other] { $attempts } ניסיונות התחברות נכשלו
+}, ולכן הסשן נסגר: ייתכן שמכשיר בלי הקוד ניסה. כדי לנסות שוב, יש להציג קוד חדש.
+exchange-refused-too-many-attempts-guest = המכשיר האחר סגר את הסשן שלו אחרי יותר מדי ניסיונות שנכשלו. נדרש שם קוד חדש.
+exchange-refused-too-many-connections-host = הגיעו כל כך הרבה חיבורים שהסשן נסגר. כדי לנסות שוב, יש להציג קוד חדש.
+exchange-refused-too-many-connections-guest = המכשיר האחר סגר את הסשן שלו אחרי יותר מדי חיבורים. נדרש שם קוד חדש.
+exchange-refused-handshake-refused = המכשיר בכתובת הזו לא פתח את החילופים: הוא לא מציג את הקוד הזה, או שהתשובה שלו שונתה בדרך. אין זה אומר שהקוד שגוי. שום דבר לא נשלח.
+exchange-refused-copy-changed-host = שום דבר לא נשלח: העותק של הפרויקט הזה השתנה בזמן שנלקח. כדי לנסות שוב, יש להציג קוד חדש.
+exchange-refused-copy-changed-guest = שום דבר לא נשלח: העותק של הפרויקט הזה השתנה בזמן שנלקח. יש לנסות שוב.
+exchange-refused-result-changed = שום דבר לא נשלח: הפרויקט הממוזג השתנה בזמן שנלקח.
+exchange-refused-ended-without-result = המכשיר האחר קיבל את הגרסה של המחשב הזה ואמר שהוא שומר אותה, ואז סיים את החילופים לפני שהחליט לגבי שתי הגרסאות. שום דבר לא חזר, והפרויקט הזה לא השתנה.
+exchange-refused-local-error = משהו נכשל במחשב הזה (קובץ, חיבור, או מקור המספרים האקראיים שלו), ולכן החילופים נעצרו.
+exchange-refused-other-project = שום דבר לא נשלח: הפרויקט הממוזג אינו עותק של הפרויקט של המכשיר האחר.
+exchange-refused-expired-host = { $minutes ->
+    [one] אף מכשיר לא הגיע בדקה האחת שבה הקוד עבד.
+    [two] אף מכשיר לא הגיע בשתי הדקות שבהן הקוד עבד.
+   *[other] אף מכשיר לא הגיע ב־{ $minutes } הדקות שבהן הקוד עבד.
+} כדי לנסות שוב, יש להציג קוד חדש.
+exchange-refused-expired-guest = הזמן של הסשן במכשיר האחר נגמר. נדרש שם קוד חדש.
+exchange-refused-wrong-code = מה שענה בכתובת הזו סירב לקוד. אין בכך הוכחה שהקוד שגוי: יש לבדוק את הקוד ואת הכתובת מול המכשיר האחר, ואז לנסות שוב.
+exchange-refused-unreachable = אין תשובה מ־{ $address }. ייתכן ששני המכשירים לא באותה רשת, שחומת אש חוסמת את החיבור, או שהרשת מבודדת את המכשירים שלה זה מזה. זה לא קוד שגוי.
+exchange-refused-timed-out = המכשיר האחר הפסיק לענות למשך זמן רב מדי, ולכן החילופים נעצרו.
+exchange-refused-peer-gone-serve = החיבור למכשיר האחר נקטע באמצע החילופים. שום דבר ממה שהוא שלח לא נשמר כאן.
+exchange-refused-peer-gone-reply = המכשיר האחר כבר לא היה שם לפני שהתשובה הגיעה אליו בשלמותה.
+exchange-refused-peer-gone-join = החיבור למכשיר האחר נקטע באמצע החילופים. שום דבר ממה שהוא שלח לא נשמר כאן, והפרויקט הזה לא השתנה.
+exchange-refused-frame-too-large = המכשיר האחר שלח יותר ממה שהודעה יכולה להכיל, ולכן החילופים נעצרו. שום דבר מזה לא נשמר.
+exchange-refused-transfer-damaged = מה שהגיע מהמכשיר האחר לא החזיק מעמד כשלם: קטוע, ארוך מדי, או ששונה בדרך. שום דבר מזה לא נשמר.
+exchange-refused-unexpected-message = המכשיר האחר שלח משהו שהחילופים לא מצפים לו בשלב הזה, ולכן החילופים נעצרו.
+exchange-refused-not-private = { $address } אינה ברשת מקומית פרטית, ולכן שום דבר לא נשלח אליה. חילופים מתחברים רק בתוך רשת ביתית או משרדית.
+exchange-refused-no-private-address = למחשב הזה אין כתובת ברשת מקומית פרטית שבה הוא יכול להאזין. יש לחבר אותו לאותה רשת שבה נמצא המכשיר האחר, ואז להציג קוד חדש.
+exchange-refused-not-a-code = מה שהוזן אינו נקרא ככתובת וקוד. יש לבדוק אותם מול המכשיר האחר.
+exchange-refused-other-version = המכשיר האחר משתמש בגרסה אחרת של החילופים. יש לעדכן את Skribisto בשני המכשירים, ואז לנסות שוב.
+exchange-refused-copy-too-large = עותק בחילופים האלה גדול יותר ממה שפרויקט יכול להיות, ולכן החילופים נעצרו. שום דבר ממנו לא נשמר.
+exchange-refused-copy-unreadable = שום דבר לא נשלח: לא ניתן היה לקרוא בחזרה את העותק של הפרויקט הזה שנועד למכשיר האחר.
+exchange-refused-result-unreadable = שום דבר לא נשלח: לא ניתן היה לקרוא בחזרה את העותק של הפרויקט הממוזג.
+exchange-refused-state-unreadable = אי אפשר לקרוא את הקובץ ששומר את הזהות של המחשב הזה לצורך חילופים: { $path }. הוא נשאר כפי שהוא, ושום דבר לא נשלח.
+exchange-refused-no-place = לא נעשה דבר: ל־Skribisto אין תיקייה במחשב הזה לשמור בה את מה שחילופים צריכים.
+exchange-refused-not-confirmed = שום דבר לא נשלח: המכשיר שבסשן אינו זה שהסכמת לו.
+exchange-refused-wrong-step = לא נעשה דבר: הסשן כבר אינו בשלב הזה.
+
+## מכשירים שבוצעו איתם חילופים
+exchange-devices-title = מכשירים שבוצעו איתם חילופים
+exchange-devices-intro = מכשיר נזכר אחרי שביצעת איתו חילופים, ומזוהה כמוכר כשהוא חוזר. מכשיר ששוכחים אותו מטופל בחילופים הבאים שלו כמכשיר שמתחבר בפעם הראשונה.
+exchange-devices-none = עדיין אין מכשירים.
+# { $first } ו־{ $last } הם תאריך ושעה.
+exchange-devices-dates = חילופים ראשונים { $first }. נראה לאחרונה { $last }.
+exchange-devices-forget = לשכוח
+# נקרא בקורא מסך בכפתור „לשכוח” של מכשיר אחד.
+exchange-devices-forget-named = לשכוח את { $device }
+exchange-devices-forgotten = { $device } נשכח.
+exchange-devices-not-known = { $device } כבר נשכח קודם.

@@ -43,7 +43,7 @@
 //! once this window's state is in the project's file.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -435,6 +435,23 @@ pub(crate) fn bring_together_action(
     })
 }
 
+/// What the copies feature tells an exchange about the merge it waits for
+/// ([`CopiesViewModel::watch_merge`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MergeNews {
+    /// The merge is being written.
+    Started,
+    /// It ended: brought together, or not.
+    Ended(crate::exchange::state::MergeEnd),
+}
+
+/// The exchange waiting for a merge of the copy at `other`.
+#[derive(Clone)]
+struct MergeWatch {
+    other: String,
+    tell: Rc<dyn Fn(MergeNews)>,
+}
+
 #[derive(Clone)]
 pub struct CopiesViewModel {
     app_ctx: Rc<AppContext>,
@@ -456,6 +473,14 @@ pub struct CopiesViewModel {
     /// this window's state in the project's file is running
     /// ([`Self::compare_once_saved`]).
     waiting: Rc<RefCell<Option<Waiting>>>,
+    /// The copies another device sent through an exchange (`crate::exchange`),
+    /// by path. They sit in this computer's scratch folder, which is emptied: a
+    /// writer who keeps one as a project of its own first chooses where it goes
+    /// ([`Self::keep_received`]).
+    received: Rc<RefCell<HashSet<String>>>,
+    /// The exchange whose other device waits for what this window brings
+    /// together, and the copy it waits about.
+    merge_watch: Rc<RefCell<Option<MergeWatch>>>,
 }
 
 impl CopiesViewModel {
@@ -482,6 +507,108 @@ impl CopiesViewModel {
             role,
             pending: Rc::new(RefCell::new(HashMap::new())),
             waiting: Rc::new(RefCell::new(None)),
+            received: Rc::new(RefCell::new(HashSet::new())),
+            merge_watch: Rc::new(RefCell::new(None)),
+        }
+    }
+
+    /// For tests: keep the versions set aside in `dir`, never in the
+    /// installation's own folder.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn set_aside_in(&mut self, dir: &Path) {
+        self.aside_dir = Some(dir.to_path_buf());
+    }
+
+    /// For tests: the operations running, by id.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn running_ops(&self) -> Vec<String> {
+        self.pending.borrow().keys().cloned().collect()
+    }
+
+    // ── A copy another device sent ──────────────────────────────────────────
+
+    /// Compare the copy at `incoming`, which another device sent through an
+    /// exchange, with the window's project, and answer as for a copy brought
+    /// in ([`Self::compare_with`]): replace, bring together, or keep both.
+    pub(crate) fn compare_received(&self, ctx: &mut EventContext, incoming: String) {
+        self.received.borrow_mut().insert(incoming.clone());
+        self.compare_with(ctx, incoming);
+    }
+
+    /// Tell `tell` how bringing the copy at `other` together with the project
+    /// goes, until [`Self::unwatch_merge`]: the exchange that waits sends the
+    /// result back. One watch at a time; a new one replaces it.
+    pub(crate) fn watch_merge(&self, other: String, tell: Rc<dyn Fn(MergeNews)>) {
+        *self.merge_watch.borrow_mut() = Some(MergeWatch { other, tell });
+    }
+
+    /// No exchange waits for a merge any more.
+    pub(crate) fn unwatch_merge(&self) {
+        self.merge_watch.borrow_mut().take();
+    }
+
+    /// Tell the exchange waiting about the copy at `other`, if one does.
+    fn tell_merge(&self, other: &str, news: MergeNews) {
+        let watch = self.merge_watch.borrow().clone();
+        if let Some(watch) = watch
+            && watch.other == other
+        {
+            (watch.tell)(news);
+        }
+    }
+
+    /// Keep the copy at `other`, which another device sent, as a project of its
+    /// own: the writer chooses where, it is copied there, and opened in a window
+    /// of its own. Its place in the scratch folder is not one to work in.
+    fn keep_received(&self, ctx: &mut EventContext, other: String) {
+        let req = crate::models::dialog_start_in(
+            ctx,
+            crate::models::FolderPurpose::SaveAs,
+            FileDialogRequest::save_file()
+                .title(tr!(dialog_keep_received_title()).resolve_now())
+                .default_file_name(file_name(&other))
+                .add_filter(tr!(dialog_filter_skrib()).resolve_now(), &["skrib"]),
+        );
+        let vm = self.clone();
+        let _ = ctx.save_file(req, move |res, ectx| {
+            if let FileDialogResult::Saved(Some(path)) = res {
+                crate::models::remember_dialog_file(
+                    ectx,
+                    crate::models::FolderPurpose::SaveAs,
+                    &path,
+                );
+                vm.keep_received_at(ectx, &other, &path.to_string_lossy());
+            }
+        });
+    }
+
+    /// [`Self::keep_received`], once the place is chosen.
+    pub(crate) fn keep_received_at(&self, ctx: &mut EventContext, other: &str, target: &str) {
+        let onto_project = self.project_path().is_some_and(|mine| {
+            frontend::copy_management::copies::same_place(Path::new(&mine), Path::new(target))
+        });
+        if onto_project {
+            self.refuse(ctx, Toast::warning(tr!(copies_share_onto_project())));
+            return;
+        }
+        if Path::new(target).is_dir() {
+            self.refuse(
+                ctx,
+                Toast::warning(tr!(copies_share_onto_folder(path = target.to_string()))),
+            );
+            return;
+        }
+        match std::fs::copy(other, target) {
+            Ok(_) => {
+                let _ = crate::shell::windows::open_or_focus_project(ctx, target);
+            }
+            Err(e) => self.refuse(
+                ctx,
+                Toast::error(tr!(copies_keep_received_failed(
+                    path = target.to_string(),
+                    error = e.to_string()
+                ))),
+            ),
         }
     }
 
@@ -498,6 +625,33 @@ impl CopiesViewModel {
             Origin::LongOperation(LongOperationEvent::Failed),
             move |e: &Event, c| vm.on_long_op_failed(c, e),
         );
+        let vm = self.clone();
+        ctx.subscribe_event_with_ctx(
+            Origin::LongOperation(LongOperationEvent::Cancelled),
+            move |e: &Event, _| vm.on_long_op_cancelled(e),
+        );
+    }
+
+    /// A merge stopped before it wrote anything: an exchange waiting for it is
+    /// told nothing was brought together. Nothing in this window cancels the
+    /// other operations of the copies.
+    pub(crate) fn on_long_op_cancelled(&self, event: &Event) {
+        let Some(op_id) = event_id(event) else {
+            return;
+        };
+        let is_merge = matches!(
+            self.pending.borrow().get(&op_id),
+            Some(Pending::Merge { .. })
+        );
+        if !is_merge {
+            return;
+        }
+        if let Some(Pending::Merge { other, .. }) = self.pending.borrow_mut().remove(&op_id) {
+            self.tell_merge(
+                &other,
+                MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
+            );
+        }
     }
 
     /// Where this window's project is kept, when it has a place on disk.
@@ -977,7 +1131,11 @@ impl CopiesViewModel {
                 vm.begin_analyze(c, &mine, &other);
             }
             StandardButton::No if choices.contains(&Choice::OpenCopy) => {
-                crate::shell::windows::open_or_focus_project(c, &other);
+                if vm.received.borrow().contains(&other) {
+                    vm.keep_received(c, other.clone());
+                } else {
+                    crate::shell::windows::open_or_focus_project(c, &other);
+                }
             }
             _ => {}
         }));
@@ -1261,15 +1419,35 @@ impl CopiesViewModel {
                 session,
             } => match commands::get_apply_copy_merge_result(&self.app_ctx, &op_id) {
                 Ok(Some(done)) if done.outcome == CopyMergeOutcome::Merged => {
-                    self.after_merged(ctx, &tracked, &target, &aside, &done, &session);
+                    let shown = self.after_merged(ctx, &tracked, &target, &aside, &done, &session);
+                    self.tell_merge(
+                        &other,
+                        MergeNews::Ended(crate::exchange::state::MergeEnd::Merged {
+                            target: target.clone(),
+                            shown,
+                        }),
+                    );
                 }
-                Ok(Some(done)) => self.not_merged(ctx, &tracked, &done, &target, &other),
-                Ok(None) => {}
+                Ok(Some(done)) => {
+                    self.not_merged(ctx, &tracked, &done, &target, &other);
+                    self.tell_merge(
+                        &other,
+                        MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
+                    );
+                }
+                Ok(None) => self.tell_merge(
+                    &other,
+                    MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
+                ),
                 Err(e) => {
                     ctx.show_toast(toast(
                         Toast::error(merge_flow::merge_failed(&e.to_string())),
                         &tracked,
                     ));
+                    self.tell_merge(
+                        &other,
+                        MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
+                    );
                 }
             },
         }
@@ -1315,27 +1493,7 @@ impl CopiesViewModel {
             return;
         }
         let message = match &pending {
-            Pending::Share { .. } => {
-                if let Some(path) = tagged(&error, COPY_TARGET_CHANGED_TAG) {
-                    tr!(save_as_target_changed(path = path))
-                } else if says(&error, COPY_ONTO_PROJECT_TAG) {
-                    tr!(copies_share_onto_project())
-                } else if let Some(path) = tagged(&error, COPY_ONTO_FOLDER_TAG) {
-                    tr!(copies_share_onto_folder(path = path))
-                } else if says(&error, COPY_NOT_SAVED_TAG) {
-                    tr!(copies_share_not_saved())
-                } else if says(&error, COPY_SOURCE_NOT_SAVED_TAG) {
-                    tr!(copies_share_source_not_saved())
-                } else if let Some(path) = tagged(&error, COPY_NOT_WRITTEN_TAG) {
-                    tr!(copies_share_not_written(path = path))
-                } else if let Some(path) = tagged(&error, COPY_NO_FOLDER_TAG) {
-                    tr!(copies_share_no_folder(path = path))
-                } else if let Some(said) = request_refused(&error) {
-                    said
-                } else {
-                    tr!(save_error(error = error))
-                }
-            }
+            Pending::Share { .. } => share_failed(&error),
             Pending::Compare { .. } => {
                 failure_said(&error).unwrap_or_else(|| tr!(copies_compare_failed(error = error)))
             }
@@ -1346,6 +1504,12 @@ impl CopiesViewModel {
             Pending::Texts { .. } => return,
             Pending::Merge { .. } => merge_flow::merge_failed(&error),
         };
+        if let Pending::Merge { other, .. } = &pending {
+            self.tell_merge(
+                other,
+                MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
+            );
+        }
         let tracked = pending.tracked();
         let mut toast = Toast::error(message);
         if let Some(reason) = reason {
@@ -1359,11 +1523,35 @@ impl CopiesViewModel {
     }
 }
 
+/// What is said when a copy of the project for another device could not be
+/// written (`write_shared_copy`), said by its tag.
+pub(crate) fn share_failed(error: &str) -> LocalizedString {
+    if let Some(path) = tagged(error, COPY_TARGET_CHANGED_TAG) {
+        tr!(save_as_target_changed(path = path))
+    } else if says(error, COPY_ONTO_PROJECT_TAG) {
+        tr!(copies_share_onto_project())
+    } else if let Some(path) = tagged(error, COPY_ONTO_FOLDER_TAG) {
+        tr!(copies_share_onto_folder(path = path))
+    } else if says(error, COPY_NOT_SAVED_TAG) {
+        tr!(copies_share_not_saved())
+    } else if says(error, COPY_SOURCE_NOT_SAVED_TAG) {
+        tr!(copies_share_source_not_saved())
+    } else if let Some(path) = tagged(error, COPY_NOT_WRITTEN_TAG) {
+        tr!(copies_share_not_written(path = path))
+    } else if let Some(path) = tagged(error, COPY_NO_FOLDER_TAG) {
+        tr!(copies_share_no_folder(path = path))
+    } else if let Some(said) = request_refused(error) {
+        said
+    } else {
+        tr!(save_error(error = error.to_string()))
+    }
+}
+
 /// What led to a failure the window words by its tag, as the failure itself said
 /// it (`detail`, the error with its causes): shown under the sentence, which says
 /// only what is known, never a guess at why. `None` for an error that is not one
 /// of those, or that says nothing more.
-fn reason_said(error: &str, detail: &str) -> Option<String> {
+pub(crate) fn reason_said(error: &str, detail: &str) -> Option<String> {
     use frontend::copy_management::copies::{
         NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG, SET_ASIDE_FAILED_TAG,
     };
