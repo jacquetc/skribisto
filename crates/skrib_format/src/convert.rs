@@ -340,18 +340,18 @@ fn composed_where_text(djot: &str) -> String {
             Container::Link(_, LinkType::Span(SpanLinkType::Reference))
         )
     };
-    let mut out = String::with_capacity(djot.len());
-    let mut copied = 0;
     let mut kept = 0usize;
     // Inside a link found by a heading's text: its text and its label are one
     // spelling with the heading, and composed with it.
     let mut heading_link = false;
-    let put = |out: &mut String, copied: &mut usize, range: std::ops::Range<usize>| {
-        let typed = &djot[range.clone()];
-        if range.start >= *copied && !is_composed(typed) {
-            out.push_str(&djot[*copied..range.start]);
-            out.push_str(&composed(typed));
-            *copied = range.end;
+    // What is to be composed. The parser does not give it in the order it is
+    // written (a table's caption comes before its rows), so it is put in that order
+    // before it is written out: taken as it came, a caption composed first had every
+    // cell before it left as typed, to be composed only by the next store.
+    let mut ranges: Vec<std::ops::Range<usize>> = Vec::new();
+    let put = |ranges: &mut Vec<std::ops::Range<usize>>, range: std::ops::Range<usize>| {
+        if !is_composed(&djot[range.clone()]) {
+            ranges.push(range);
         }
     };
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
@@ -363,12 +363,22 @@ fn composed_where_text(djot: &str) -> String {
             }
             Event::End(c) if is_reference(c) && heading_link => {
                 heading_link = false;
-                put(&mut out, &mut copied, range);
+                put(&mut ranges, range);
             }
             Event::Start(container, _) if kept_as_written(container) => kept += 1,
             Event::End(container) if kept_as_written(container) => kept = kept.saturating_sub(1),
-            Event::Str(_) if kept == 0 => put(&mut out, &mut copied, range),
+            Event::Str(_) if kept == 0 => put(&mut ranges, range),
             _ => {}
+        }
+    }
+    ranges.sort_by_key(|range| range.start);
+    let mut out = String::with_capacity(djot.len());
+    let mut copied = 0;
+    for range in ranges {
+        if range.start >= copied {
+            out.push_str(&djot[copied..range.start]);
+            out.push_str(&composed(&djot[range.clone()]));
+            copied = range.end;
         }
     }
     out.push_str(&djot[copied..]);
@@ -2111,6 +2121,24 @@ mod tests {
             typed_text_in_nfc(typed),
             format!("> Voir [le lien][{E}\n> ] et \u{e9}t\u{e9}.\n\n[{E}]: u\n")
         );
+    }
+
+    /// What is composed is written out in the order it stands in the text: the parser
+    /// gives a table's caption before its rows, and a caption composed first had the
+    /// cells before it left as typed, composed only by the next store. The case the
+    /// property found at 150,000 cases.
+    #[test]
+    fn a_tables_cells_are_composed_with_its_caption() {
+        let typed = format!("| lamp | {E} |\n|---|---|\n| ![lamp | {E}](u) |\n^ {E}\n{E}\n");
+        let stored = typed_text_in_nfc(typed);
+        let composed = "\u{e9}t\u{e9}";
+        assert_eq!(
+            stored,
+            format!(
+                "| lamp | {composed} |\n|---|---|\n| ![lamp | {composed}](u) |\n^ {composed}\n{composed}\n"
+            )
+        );
+        assert_eq!(typed_text_in_nfc(stored.clone()), stored);
     }
 
     /// The words alone, the last resort of a store, are in NFC too.

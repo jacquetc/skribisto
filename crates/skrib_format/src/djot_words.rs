@@ -263,6 +263,10 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
     // The kind of the leaf the lines being read go on, as the parser's inline pass
     // gathers them (`djot_inline::InlineWork::line`).
     let mut open: Option<InlineKind> = None;
+    // Where in what was found that leaf stands, once a line of it has handed over
+    // something: a heading whose first line holds no text has none yet, and the
+    // leaf found last is then another's, in a footnote before it, say.
+    let mut leaf: Option<usize> = None;
     // The attribute lines a definition opened by the line being read is given, by
     // the parser's own rule (`jotdown`'s `Parser::new`, which gathers them before it
     // reads anything else). An attribute line is one of them from where it stands
@@ -300,6 +304,17 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
         if read.closed || !leaves_attributes {
             above.clear();
         }
+        // The footnotes the line opens, whatever else it holds: an attribute line
+        // after the marker among them.
+        for (number, label) in nesting.notes_opened() {
+            debug_assert_eq!(*number, notes.len());
+            order.push(Slot::Note(notes.len()));
+            notes.push(NoteFound {
+                label: line.get(label.clone()).unwrap_or_default(),
+                attributes: standing.clone(),
+                holds: Vec::new(),
+            });
+        }
         if let Some(from) = read.attributes {
             above.push(trimmed(line.get(from..).unwrap_or_default()));
             continue;
@@ -313,15 +328,6 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
             Some(note) => note.holds.push(at),
             None => order.push(Slot::Found(at)),
         };
-        for (number, label) in nesting.notes_opened() {
-            debug_assert_eq!(*number, notes.len());
-            order.push(Slot::Note(notes.len()));
-            notes.push(NoteFound {
-                label: line.get(label.clone()).unwrap_or_default(),
-                attributes: standing.clone(),
-                holds: Vec::new(),
-            });
-        }
         match read.definition {
             Some(DefinitionLine::Opens { from }) => {
                 let mut definition = String::new();
@@ -352,6 +358,9 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
             Inline::Starts { kind, from } | Inline::Continues { kind, from } => {
                 let goes_on = matches!(read.inline, Inline::Continues { .. }) && open == Some(kind);
                 open = Some(kind);
+                if !goes_on {
+                    leaf = None;
+                }
                 let text = line.get(from..).unwrap_or_default();
                 // The parser hands over every leaf's lines without their leading
                 // whitespace but a caption's (`djot_inline::trims`), which a
@@ -374,15 +383,17 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
                     }
                 } else if trimmed(text).is_empty() {
                     // Nothing is handed over for a line left empty.
-                } else if let (true, Some(Found::Leaf(lines))) = (goes_on, found.last_mut()) {
+                } else if let Some(Found::Leaf(lines)) = leaf.and_then(|at| found.get_mut(at)) {
                     lines.push(text);
                 } else {
+                    leaf = Some(found.len());
                     place(&mut notes, &mut order, found.len());
                     found.push(Found::Leaf(vec![text]));
                 }
             }
             Inline::None => {
                 open = None;
+                leaf = None;
                 if let (Some(text), Some(Found::Code { lines, .. })) =
                     (read.raw.and_then(|from| line.get(from..)), found.last_mut())
                 {
