@@ -4936,6 +4936,27 @@ copies-keep-received-changed = Non è stato scritto nulla: il file in { $path } 
 copies-compare-not-saved = Non è stato confrontato nulla: non è stato possibile salvare prima questo progetto. Ciò che ha impedito il salvataggio dice perché.
 copies-compare-project-changed = Non è stato confrontato nulla: questa finestra ora mostra un altro progetto.
 copies-received-left = Ciò che l’altro dispositivo ha inviato è stato lasciato nella finestra di scambio: quella copia non è più su questo computer, quindi non si può riprovare. Fai di nuovo uno scambio per ricevere la copia.
+# Detto al posto delle frasi di cui portano il nome, quando ciò che un altro dispositivo ha inviato è stato lasciato nella finestra di scambio ed è sparito con il rifiuto: solo perché non è stato scritto nulla, senza alcun passo successivo. Sotto ciascuna viene mostrato `copies-received-left`.
+copies-other-windows-gone = Non è stato fatto nulla: quest’opera è aperta in altre finestre.
+copies-save-running-gone = Non è stato fatto nulla: un salvataggio di quest’opera era ancora in corso.
+copies-save-first-gone = Non è stato fatto nulla: questo progetto contiene modifiche non salvate.
+copies-keep-received-open-gone = Non è stato scritto nulla: { $path } è un progetto aperto in Skribisto.
+copies-share-onto-folder-gone = Non è stato scritto nulla: { $path } è un progetto conservato come cartella.
+copies-keep-received-changed-gone = Non è stato scritto nulla: il file in { $path } è cambiato dopo che l’hai scelto.
+copies-folder-not-whole-gone = Non è stato scritto nulla: il progetto è conservato come cartella, e non tutta quella cartella è su questo computer così com’era all’ultimo salvataggio. Un salvataggio da un altro computer potrebbe essere ancora in arrivo.
+copies-replace-moved-gone = Nulla è stato sostituito: uno dei due file è cambiato dopo il confronto.
+copies-replace-moved-kept-gone = Non è stato sostituito nulla: il file del tuo progetto è cambiato mentre la copia veniva messa al suo posto. Il file che c’era prima è conservato in { $path }.
+copies-merge-nothing-gone = I due non differiscono più in questo modo: uno contiene ora tutto ciò che contiene l’altro.
+copies-newer-version-text-gone = { $name } è stato scritto da una versione di Skribisto più recente di quella di questo computer.
+copies-merge-other-newer-version-gone = Non è stato scritto nulla: { $name } è stato scritto da una versione di Skribisto più recente di quella di questo computer.
+copies-merge-mine-changed-gone = Non è stato unito nulla: il file del tuo progetto è cambiato nel frattempo.
+copies-merge-mine-changed-kept-gone = Non è stato unito nulla: il file del tuo progetto è cambiato nel frattempo. Il file che c’era prima è conservato in { $path }.
+copies-folder-busy-gone = Non è stato fatto nulla: la cartella del progetto { $path } era in corso di sostituzione da parte di un’altra finestra o di un altro programma.
+copies-folder-in-doubt-gone = Non è stato fatto nulla: una sostituzione precedente della cartella del progetto è stata interrotta e Skribisto non può sapere come completarla in sicurezza. La nota lasciata è { $path }.
+copies-folder-cannot-swap-gone = Non è stato fatto nulla: la cartella del progetto { $path } non può essere sostituita per intero dove si trova.
+copies-folder-copy-inside-gone = Non è stato fatto nulla: la copia { $path } si trovava dentro la cartella del progetto, che viene sostituita per intero.
+copies-folder-not-here-gone = Non è stato fatto nulla: il progetto { $path } non è ancora su questo computer; il servizio che lo sincronizza per ora lo tiene altrove.
+copies-request-refused-gone = Non è stato fatto nulla: Skribisto non ha potuto eseguire questa richiesta così come è stata fatta.
 copies-request-refused = Non è stato fatto nulla: Skribisto non ha potuto eseguire questa richiesta così come è stata fatta. Riprova; se succede di nuovo, segnalalo.
 # Chiesto quando un file che viene aperto contiene un progetto che chi scrive ha già.
 copies-offer-title = Hai già questo progetto

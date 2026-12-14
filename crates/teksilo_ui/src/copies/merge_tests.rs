@@ -955,7 +955,7 @@ fn what_the_merge_is_measured_against_is_said_for_each_base() {
 fn a_plan_that_is_not_ready_says_why() {
     with_real_messages(|| {
         let name = "Novel (copy).skrib";
-        assert!(analysis_refusal(&CopyMergeAnalysis::Ready, name).is_none());
+        assert!(analysis_refusal(&CopyMergeAnalysis::Ready, name, CopyNow::Here).is_none());
         let mut sentences = Vec::new();
         for outcome in [
             CopyMergeAnalysis::NothingToMerge,
@@ -964,7 +964,8 @@ fn a_plan_that_is_not_ready_says_why() {
             CopyMergeAnalysis::DifferentProject,
             CopyMergeAnalysis::MineFolderNotWhole,
         ] {
-            let sentence = said(analysis_refusal(&outcome, name).expect("a refusal is worded"));
+            let sentence =
+                said(analysis_refusal(&outcome, name, CopyNow::Here).expect("a refusal is worded"));
             assert!(!sentence.starts_with("copies-"), "{sentence}");
             if outcome == CopyMergeAnalysis::MineFolderNotWhole {
                 assert!(sentence.starts_with("Nothing was written"), "{sentence}");
@@ -989,7 +990,7 @@ fn a_merge_that_wrote_nothing_says_so_for_each_way_it_ended() {
             outcome,
             ..Default::default()
         };
-        assert!(not_merged(&ended(CopyMergeOutcome::Merged), name).is_none());
+        assert!(not_merged(&ended(CopyMergeOutcome::Merged), name, CopyNow::Here).is_none());
         let mut sentences = Vec::new();
         for outcome in [
             CopyMergeOutcome::PlanChanged,
@@ -1000,7 +1001,7 @@ fn a_merge_that_wrote_nothing_says_so_for_each_way_it_ended() {
             CopyMergeOutcome::TargetFolderNotWhole,
             CopyMergeOutcome::TargetMissing,
         ] {
-            let sentence = said(not_merged(&ended(outcome), name).expect("worded"));
+            let sentence = said(not_merged(&ended(outcome), name, CopyNow::Here).expect("worded"));
             assert!(sentence.starts_with("Nothing was written"), "{sentence}");
             sentences.push(sentence);
         }
@@ -1021,12 +1022,12 @@ fn the_writer_is_told_where_the_only_copy_of_their_file_is_kept() {
             ..Default::default()
         };
         assert_eq!(
-            said(not_merged(&done, "x").unwrap()),
+            said(not_merged(&done, "x", CopyNow::Here).unwrap()),
             "Nothing was brought together: your project's file changed meanwhile. Bring the copy in again."
         );
         let kept = "/home/tav/backups/set-aside/Novel (set aside 2026-08-07 120000).skrib";
         done.mine_aside_path = kept.to_string();
-        let sentence = said(not_merged(&done, "x").unwrap());
+        let sentence = said(not_merged(&done, "x", CopyNow::Here).unwrap());
         assert!(sentence.contains(kept), "{sentence}");
         assert!(
             sentence.starts_with("Nothing was brought together"),

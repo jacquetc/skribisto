@@ -5431,6 +5431,27 @@ copies-keep-received-changed = Nic se nezapsalo: soubor { $path } se změnil pot
 copies-compare-not-saved = Nic se neporovnalo: tento projekt se nejprve nepodařilo uložit. Proč, uvádí to, co uložení zastavilo.
 copies-compare-project-changed = Nic se neporovnalo: toto okno teď zobrazuje jiný projekt.
 copies-received-left = To, co poslalo druhé zařízení, bylo opuštěno v okně výměny: tato kopie už na tomto počítači není, takže tohle nelze zkusit znovu. Vyměňte si projekt znovu, abyste tu kopii přijali.
+# Zobrazuje se místo vět, podle nichž jsou pojmenovány, když to, co poslalo jiné zařízení, bylo opuštěno v okně výměny a zmizelo spolu s odmítnutím: jen proč se nic nezapsalo, bez dalšího kroku. Pod každou se zobrazuje `copies-received-left`.
+copies-other-windows-gone = Nic se nestalo: toto dílo je otevřeno v dalších oknech.
+copies-save-running-gone = Nic se nestalo: ukládání tohoto díla ještě probíhalo.
+copies-save-first-gone = Nic se nestalo: tento projekt obsahuje neuložené změny.
+copies-keep-received-open-gone = Nic se nezapsalo: { $path } je projekt otevřený ve Skribisto.
+copies-share-onto-folder-gone = Nic se nezapsalo: { $path } je projekt uložený jako složka.
+copies-keep-received-changed-gone = Nic se nezapsalo: soubor { $path } se změnil poté, co jste ho zvolili.
+copies-folder-not-whole-gone = Nic se nezapsalo: projekt je uložen jako složka a ne celá tato složka je na tomto počítači v podobě, v jaké byla naposledy uložena. Uložení z jiného počítače může ještě přicházet.
+copies-replace-moved-gone = Nic se nenahradilo: jeden z obou souborů se po porovnání změnil.
+copies-replace-moved-kept-gone = Nic se nenahradilo: soubor vašeho projektu se změnil, zatímco se kopie dávala na jeho místo. Soubor, který tam byl předtím, je uchován v { $path }.
+copies-merge-nothing-gone = Oba se už tak neliší: jeden z nich teď obsahuje všechno, co druhý.
+copies-newer-version-text-gone = { $name } zapsala novější verze Skribisto, než je ta na tomto počítači.
+copies-merge-other-newer-version-gone = Nic se nezapsalo: { $name } zapsala novější verze Skribisto, než je ta na tomto počítači.
+copies-merge-mine-changed-gone = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil.
+copies-merge-mine-changed-kept-gone = Nic se nesloučilo: soubor vašeho projektu se mezitím změnil. Soubor, který tam byl předtím, je uchován v { $path }.
+copies-folder-busy-gone = Nic se nestalo: složku projektu { $path } nahrazovalo jiné okno nebo program.
+copies-folder-in-doubt-gone = Nic se nestalo: dřívější nahrazení složky projektu bylo přerušeno a Skribisto neumí bezpečně určit, jak je dokončit. Zanechaná poznámka je { $path }.
+copies-folder-cannot-swap-gone = Nic se nestalo: složku projektu { $path } nelze na jejím místě nahradit celou.
+copies-folder-copy-inside-gone = Nic se nestalo: kopie { $path } ležela ve složce projektu, která se nahrazuje celá.
+copies-folder-not-here-gone = Nic se nestalo: projekt { $path } zatím není v tomto počítači; služba, která ho synchronizuje, ho zatím drží jinde.
+copies-request-refused-gone = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést.
 copies-request-refused = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést. Zkuste to znovu; pokud se to bude opakovat, nahlaste to prosím.
 # Dotaz, když otevíraný soubor obsahuje projekt, který autor už má.
 copies-offer-title = Tento projekt už máte

@@ -5051,6 +5051,27 @@ copies-keep-received-changed = Mitään ei kirjoitettu: kohteessa { $path } olev
 copies-compare-not-saved = Mitään ei verrattu: tätä projektia ei voitu ensin tallentaa. Se, mikä esti tallennuksen, kertoo syyn.
 copies-compare-project-changed = Mitään ei verrattu: tässä ikkunassa näkyy nyt toinen projekti.
 copies-received-left = Siitä, minkä toinen laite lähetti, luovuttiin vaihtoikkunassa: toisen laitteen lähettämä kopio ei ole enää tällä tietokoneella, joten tätä ei voi yrittää uudelleen. Vaihda uudelleen, niin voit vastaanottaa kopion.
+# Sanotaan niiden lauseiden sijaan, joiden mukaan ne on nimetty, kun siitä, minkä toinen laite lähetti, luovuttiin vaihtoikkunassa ja se katosi kieltäytymisen mukana: vain se, miksi mitään ei kirjoitettu, eikä seuraavaa vaihetta. `copies-received-left` näytetään jokaisen alla.
+copies-other-windows-gone = Mitään ei tehty: tämä teos on auki muissa ikkunoissa.
+copies-save-running-gone = Mitään ei tehty: tämän teoksen tallennus oli vielä käynnissä.
+copies-save-first-gone = Mitään ei tehty: tässä projektissa on tallentamattomia muutoksia.
+copies-keep-received-open-gone = Mitään ei kirjoitettu: { $path } on Skribistossa avoinna oleva projekti.
+copies-share-onto-folder-gone = Mitään ei kirjoitettu: { $path } on kansiona säilytettävä projekti.
+copies-keep-received-changed-gone = Mitään ei kirjoitettu: kohteessa { $path } oleva tiedosto muuttui sen jälkeen, kun valitsit sen.
+copies-folder-not-whole-gone = Mitään ei kirjoitettu: projekti säilytetään kansiona, eikä koko kansio ole tällä tietokoneella sellaisena kuin se viimeksi tallennettiin. Toiselta tietokoneelta tuleva tallennus voi olla vielä tulossa.
+copies-replace-moved-gone = Mitään ei korvattu: toinen tiedostoista muuttui vertailun jälkeen.
+copies-replace-moved-kept-gone = Mitään ei korvattu: projektisi tiedosto muuttui, kun kopiota asetettiin sen paikalle. Aiemmin paikalla ollut tiedosto on tallessa kohteessa { $path }.
+copies-merge-nothing-gone = Ne eivät enää eroa sillä tavalla: toinen sisältää nyt kaiken, mitä toinen sisältää.
+copies-newer-version-text-gone = { $name } on kirjoitettu Skribiston versiolla, joka on uudempi kuin tällä tietokoneella oleva.
+copies-merge-other-newer-version-gone = Mitään ei kirjoitettu: { $name } on kirjoitettu Skribiston versiolla, joka on uudempi kuin tällä tietokoneella oleva.
+copies-merge-mine-changed-gone = Mitään ei yhdistetty: projektisi tiedosto muuttui välillä.
+copies-merge-mine-changed-kept-gone = Mitään ei yhdistetty: projektisi tiedosto muuttui välillä. Aiemmin paikalla ollut tiedosto on tallessa kohteessa { $path }.
+copies-folder-busy-gone = Mitään ei tehty: toinen ikkuna tai ohjelma oli korvaamassa projektikansiota { $path }.
+copies-folder-in-doubt-gone = Mitään ei tehty: projektikansion aiempi korvaaminen keskeytyi, eikä Skribisto voi tietää, miten se viedään turvallisesti loppuun. Jäljelle jäänyt muistiinpano on { $path }.
+copies-folder-cannot-swap-gone = Mitään ei tehty: projektikansiota { $path } ei voi korvata kokonaisena siinä paikassa.
+copies-folder-copy-inside-gone = Mitään ei tehty: kopio { $path } oli projektikansion sisällä, ja kansio korvataan kokonaisena.
+copies-folder-not-here-gone = Mitään ei tehty: projekti { $path } ei ole vielä tällä tietokoneella; sitä synkronoiva palvelu säilyttää sitä toistaiseksi muualla.
+copies-request-refused-gone = Mitään ei tehty: Skribisto ei pystynyt toteuttamaan tätä pyyntöä sellaisenaan.
 copies-request-refused = Mitään ei tehty: Skribisto ei pystynyt toteuttamaan tätä pyyntöä sellaisenaan. Yritä uudelleen; jos näin käy uudestaan, ilmoita siitä.
 # Kysytään, kun avattava tiedosto sisältää projektin, joka kirjoittajalla jo on.
 copies-offer-title = Sinulla on jo tämä projekti

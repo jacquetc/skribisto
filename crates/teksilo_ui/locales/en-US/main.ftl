@@ -5587,6 +5587,27 @@ copies-keep-received-changed = Nothing was written: the file at { $path } change
 copies-compare-not-saved = Nothing was compared: this project could not be saved first. What stopped the save says why.
 copies-compare-project-changed = Nothing was compared: this window shows another project now.
 copies-received-left = What the other device sent was left in the exchange dialog: it is no longer on this computer, so this cannot be tried again. Exchange again to receive it.
+# Said in place of the sentences they are named after, when what another device sent was left in the exchange dialog and went with the refusal: only why nothing was written, and no next step. `copies-received-left` is shown under each.
+copies-other-windows-gone = Nothing was done: this work is open in other windows.
+copies-save-running-gone = Nothing was done: a save of this work was still running.
+copies-save-first-gone = Nothing was done: this project holds changes that are not saved.
+copies-keep-received-open-gone = Nothing was written: { $path } is a project open in Skribisto.
+copies-share-onto-folder-gone = Nothing was written: { $path } is a project kept as a folder.
+copies-keep-received-changed-gone = Nothing was written: the file at { $path } changed after you chose it.
+copies-folder-not-whole-gone = Nothing was written: the project is kept as a folder, and not all of that folder is on this computer as it was last saved. A save from another computer may still be arriving.
+copies-replace-moved-gone = Nothing was replaced: one of the two files changed after they were compared.
+copies-replace-moved-kept-gone = Nothing was replaced: your project's file changed while the copy was being put in place. The file that was there before is kept at { $path }.
+copies-merge-nothing-gone = The two no longer differ that way: one of them now holds everything the other does.
+copies-newer-version-text-gone = { $name } was written by a newer version of Skribisto than the one on this computer.
+copies-merge-other-newer-version-gone = Nothing was written: { $name } was written by a newer version of Skribisto than the one on this computer.
+copies-merge-mine-changed-gone = Nothing was brought together: your project's file changed meanwhile.
+copies-merge-mine-changed-kept-gone = Nothing was brought together: your project's file changed meanwhile. The file that was there before is kept at { $path }.
+copies-folder-busy-gone = Nothing was done: the project folder { $path } was being replaced by another window or program.
+copies-folder-in-doubt-gone = Nothing was done: an earlier replacement of the project folder was interrupted, and Skribisto cannot tell how to finish it safely. The note it left is { $path }.
+copies-folder-cannot-swap-gone = Nothing was done: the project folder { $path } cannot be replaced as a whole where it is.
+copies-folder-copy-inside-gone = Nothing was done: the copy { $path } was inside the project folder, which is replaced as a whole.
+copies-folder-not-here-gone = Nothing was done: the project { $path } is not on this computer yet; the service that syncs it keeps it elsewhere for now.
+copies-request-refused-gone = Nothing was done: Skribisto could not act on this request as it was made.
 copies-request-refused = Nothing was done: Skribisto could not act on this request as it was made. Try again; if it happens again, please report it.
 # Asked when a file being opened holds a project the writer already has.
 copies-offer-title = You already have this project

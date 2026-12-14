@@ -4979,6 +4979,27 @@ copies-keep-received-changed = Nada foi escrito: o ficheiro em { $path } mudou d
 copies-compare-not-saved = Nada foi comparado: não foi possível guardar primeiro este projeto. O que impediu a gravação diz porquê.
 copies-compare-project-changed = Nada foi comparado: esta janela mostra agora outro projeto.
 copies-received-left = O que o outro dispositivo enviou foi deixado na janela de troca: essa cópia já não está neste computador, por isso não se pode tentar de novo. Troque de novo para receber a cópia.
+# Dito em vez das frases cujo nome têm, quando o que outro dispositivo enviou foi deixado na janela de troca e desapareceu com a recusa: apenas o motivo por que nada foi escrito, sem nenhum passo seguinte. Por baixo de cada uma é mostrado `copies-received-left`.
+copies-other-windows-gone = Nada foi feito: esta obra está aberta noutras janelas.
+copies-save-running-gone = Nada foi feito: ainda estava a decorrer uma gravação desta obra.
+copies-save-first-gone = Nada foi feito: este projeto tem alterações que não estão guardadas.
+copies-keep-received-open-gone = Nada foi escrito: { $path } é um projeto aberto no Skribisto.
+copies-share-onto-folder-gone = Nada foi escrito: { $path } é um projeto guardado como pasta.
+copies-keep-received-changed-gone = Nada foi escrito: o ficheiro em { $path } mudou depois de o escolher.
+copies-folder-not-whole-gone = Nada foi escrito: o projeto é guardado como pasta, e nem toda essa pasta está neste computador tal como foi guardada da última vez. Pode ainda estar a chegar uma gravação de outro computador.
+copies-replace-moved-gone = Nada foi substituído: um dos dois ficheiros mudou depois de terem sido comparados.
+copies-replace-moved-kept-gone = Nada foi substituído: o ficheiro do seu projeto mudou enquanto a cópia era posta no lugar dele. O ficheiro que lá estava antes está guardado em { $path }.
+copies-merge-nothing-gone = Os dois já não diferem assim: um contém agora tudo o que o outro contém.
+copies-newer-version-text-gone = { $name } foi escrito por uma versão do Skribisto mais recente do que a deste computador.
+copies-merge-other-newer-version-gone = Nada foi escrito: { $name } foi escrito por uma versão do Skribisto mais recente do que a deste computador.
+copies-merge-mine-changed-gone = Nada foi junto: o ficheiro do seu projeto mudou entretanto.
+copies-merge-mine-changed-kept-gone = Nada foi junto: o ficheiro do seu projeto mudou entretanto. O ficheiro que lá estava antes está guardado em { $path }.
+copies-folder-busy-gone = Nada foi feito: a pasta do projeto { $path } estava a ser substituída por outra janela ou outro programa.
+copies-folder-in-doubt-gone = Nada foi feito: uma substituição anterior da pasta do projeto foi interrompida e o Skribisto não consegue saber como a terminar em segurança. A nota que ficou é { $path }.
+copies-folder-cannot-swap-gone = Nada foi feito: a pasta do projeto { $path } não pode ser substituída por inteiro onde está.
+copies-folder-copy-inside-gone = Nada foi feito: a cópia { $path } estava dentro da pasta do projeto, que é substituída por inteiro.
+copies-folder-not-here-gone = Nada foi feito: o projeto { $path } ainda não está neste computador; o serviço que o sincroniza guarda-o noutro lugar por agora.
+copies-request-refused-gone = Nada foi feito: o Skribisto não conseguiu executar este pedido tal como foi feito.
 copies-request-refused = Nada foi feito: o Skribisto não conseguiu executar este pedido tal como foi feito. Tente de novo; se voltar a acontecer, comunique-o.
 # Perguntado quando um ficheiro que está a ser aberto contém um projeto que o escritor já tem.
 copies-offer-title = Já tem este projeto

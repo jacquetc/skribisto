@@ -26,7 +26,7 @@ use frontend::copy_management::{
 };
 
 use super::merge::{self, Answer, Review};
-use super::{COPIES_TOAST_ID, CopiesViewModel, Pending, commands, file_name, tagged};
+use super::{COPIES_TOAST_ID, CopiesViewModel, CopyNow, Pending, commands, file_name, tagged};
 use crate::shared::long_op::TrackedOp;
 use crate::toast_scope::ToastWorkExt;
 
@@ -259,13 +259,13 @@ pub(super) fn kept_in_backups(backups: Option<&Path>, aside: &Path, kept_mine: &
 
 /// What is said when bringing the two together failed: with the place of the
 /// file that was the project, when the error names one
-/// (`frontend::copy_management::copies::KEPT_AT_TAG`).
-pub(super) fn merge_failed(error: &str) -> LocalizedString {
+/// (`frontend::copy_management::copies::KEPT_AT_TAG`). `now`: see [`CopyNow`].
+pub(super) fn merge_failed(error: &str, now: CopyNow) -> LocalizedString {
     match tagged(error, frontend::copy_management::copies::KEPT_AT_TAG) {
         Some(kept) if !kept.is_empty() => tr!(copies_merge_failed_kept(path = kept)),
-        _ => super::folder_refusal(error)
+        _ => super::folder_refusal(error, now)
             .or_else(|| super::failure_said(error))
-            .or_else(|| super::request_refused(error))
+            .or_else(|| super::request_refused(error, now))
             .unwrap_or_else(|| tr!(copies_merge_failed(error = error.to_string()))),
     }
 }
@@ -307,7 +307,8 @@ impl CopiesViewModel {
         if self.project_path().as_deref() != Some(mine) {
             return;
         }
-        if !self.may_replace_now(ctx, self.left_behind(other, &guard)) {
+        let now = self.left_behind(other, &guard);
+        if !self.may_replace_now(ctx, now) {
             return;
         }
         let started = commands::analyze_copy_merge(
@@ -336,9 +337,16 @@ impl CopiesViewModel {
                     },
                 );
             }
+            // Nothing started: a copy left in the exchange goes with the answer
+            // that asked for this, and the notice says so.
             Err(e) => self.refuse(
                 ctx,
-                Toast::error(tr!(copies_merge_analyze_failed(error = e.to_string()))),
+                Self::told(
+                    true,
+                    now,
+                    None,
+                    tr!(copies_merge_analyze_failed(error = e.to_string())),
+                ),
             ),
         }
     }
@@ -353,8 +361,18 @@ impl CopiesViewModel {
         other: &str,
         guard: Option<super::Guard>,
     ) {
-        if let Some(refusal) = merge::analysis_refusal(&plan.outcome, &file_name(other)) {
-            ctx.show_toast(self.merge_toast(Toast::warning(refusal), tracked));
+        if plan.outcome != frontend::copy_management::CopyMergeAnalysis::Ready {
+            // No review opens: what kept the copy's folder for the reading lets
+            // go before anything is said. A copy the writer left in the exchange
+            // meanwhile is gone by then, and the notice says that, not what to
+            // do before bringing it in again.
+            let now = self.copy_after(other, guard);
+            if let Some(refusal) = merge::analysis_refusal(&plan.outcome, &file_name(other), now) {
+                self.show(
+                    ctx,
+                    self.merge_toast(Self::told(false, now, None, refusal), tracked),
+                );
+            }
             return;
         }
         // The window moved to another project while the two were read: a
@@ -455,7 +473,7 @@ impl CopiesViewModel {
         }
         // The review stays open on a refusal and keeps the copy: it can be
         // tried again from there.
-        if !self.may_replace_now(ctx, false) {
+        if !self.may_replace_now(ctx, CopyNow::Here) {
             return false;
         }
         let aside = self.aside_for(&mine);
@@ -490,7 +508,10 @@ impl CopiesViewModel {
                 true
             }
             Err(e) => {
-                self.refuse(ctx, Toast::error(merge_failed(&e.to_string())));
+                self.refuse(
+                    ctx,
+                    Toast::error(merge_failed(&e.to_string(), CopyNow::Here)),
+                );
                 false
             }
         }
@@ -547,6 +568,12 @@ impl CopiesViewModel {
 
     /// The merge ended with nothing brought together: say which way, and offer
     /// to read the two again when one of them changed meanwhile.
+    ///
+    /// `guard` is what kept the copy's folder for the merge. The offer to read
+    /// the two again keeps it, as long as its notice stays. Every other ending
+    /// lets it go before anything is said: a copy the writer left in the
+    /// exchange meanwhile is gone by then, and the notice says that, not what to
+    /// do before bringing it in again.
     pub(super) fn not_merged(
         &self,
         ctx: &mut EventContext,
@@ -556,17 +583,24 @@ impl CopiesViewModel {
         other: &str,
         guard: Option<super::Guard>,
     ) {
-        let Some(said) = merge::not_merged(done, &file_name(other)) else {
-            return;
-        };
-        let mut toast = Toast::warning(said);
-        if done.outcome == CopyMergeOutcome::PlanChanged {
+        let toast = if done.outcome == CopyMergeOutcome::PlanChanged {
+            let Some(said) = merge::not_merged(done, &file_name(other), CopyNow::Here) else {
+                return;
+            };
             let (vm, mine, other) = (self.clone(), mine.to_string(), other.to_string());
-            toast = toast.persistent().action(ToastAction::primary(
-                tr!(copies_merge_look_again()),
-                move |c| vm.begin_analyze_held(c, &mine, &other, guard.clone()),
-            ));
-        }
-        ctx.show_toast(self.merge_toast(toast, tracked));
+            Toast::warning(said)
+                .persistent()
+                .action(ToastAction::primary(
+                    tr!(copies_merge_look_again()),
+                    move |c| vm.begin_analyze_held(c, &mine, &other, guard.clone()),
+                ))
+        } else {
+            let now = self.copy_after(other, guard);
+            let Some(said) = merge::not_merged(done, &file_name(other), now) else {
+                return;
+            };
+            Self::told(false, now, None, said)
+        };
+        self.show(ctx, self.merge_toast(toast, tracked));
     }
 }

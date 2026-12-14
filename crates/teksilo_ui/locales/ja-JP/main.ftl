@@ -4060,6 +4060,27 @@ copies-keep-received-changed = 何も書き込まれていません。{ $path } 
 copies-compare-not-saved = 何も比較していません。先にこのプロジェクトを保存できませんでした。保存を妨げたものが、その理由を示しています。
 copies-compare-project-changed = 何も比較していません。このウィンドウには今、別のプロジェクトが表示されています。
 copies-received-left = 相手のデバイスが送ったものは、交換のウィンドウで手放されました。相手のデバイスが送ったコピーはもうこのコンピューター上にないため、これをもう一度試すことはできません。そのコピーを受け取るには、もう一度交換してください。
+# 名前の元になった文の代わりに表示されます。相手のデバイスが送ったものが交換のウィンドウで手放され、拒否とともに消えたときです。何も書き込まれなかった理由だけを伝え、次の手順は示しません。各文の下に `copies-received-left` が表示されます。
+copies-other-windows-gone = 何も行われませんでした。この作品は他のウィンドウでも開かれています。
+copies-save-running-gone = 何も行われませんでした。この作品の保存がまだ実行中でした。
+copies-save-first-gone = 何も行われませんでした。このプロジェクトには保存されていない変更があります。
+copies-keep-received-open-gone = 何も書き込まれていません。{ $path } は Skribisto で開いているプロジェクトです。
+copies-share-onto-folder-gone = 何も書き込まれませんでした。{ $path } はフォルダーとして保存されたプロジェクトです。
+copies-keep-received-changed-gone = 何も書き込まれていません。{ $path } のファイルは、選んだ後に変更されました。
+copies-folder-not-whole-gone = 何も書き込まれませんでした。このプロジェクトはフォルダーとして保存されていますが、そのフォルダー全体が、最後に保存された状態でこのコンピューターにあるわけではありません。別のコンピューターでの保存が、まだ届いている途中かもしれません。
+copies-replace-moved-gone = 何も置き換えられませんでした。比較した後に、2つのファイルのどちらかが変更されました。
+copies-replace-moved-kept-gone = 何も置き換えられませんでした。コピーを配置している間に、プロジェクトのファイルが変更されました。以前そこにあったファイルは { $path } に保管されています。
+copies-merge-nothing-gone = 2つの間に、この種の違いはなくなりました。一方がもう一方の内容をすべて含んでいます。
+copies-newer-version-text-gone = { $name } は、このコンピューターのものより新しいバージョンの Skribisto で書き込まれています。
+copies-merge-other-newer-version-gone = 何も書き込まれませんでした。{ $name } は、このコンピューターのものより新しいバージョンの Skribisto で書き込まれています。
+copies-merge-mine-changed-gone = 何も統合されませんでした。その間にプロジェクトのファイルが変更されました。
+copies-merge-mine-changed-kept-gone = 何も統合されませんでした。その間にプロジェクトのファイルが変更されました。以前そこにあったファイルは { $path } に保管されています。
+copies-folder-busy-gone = 何も行われませんでした。プロジェクトのフォルダー { $path } は、別のウィンドウまたはプログラムによって置き換えられている最中でした。
+copies-folder-in-doubt-gone = 何も行われませんでした。以前のプロジェクトフォルダーの置き換えが中断されており、Skribisto には安全に完了させる方法がわかりません。残されたメモは { $path } です。
+copies-folder-cannot-swap-gone = 何も行われませんでした。プロジェクトのフォルダー { $path } は、その場所ではまるごと置き換えられません。
+copies-folder-copy-inside-gone = 何も行われませんでした。コピー { $path } は、まるごと置き換えられるプロジェクトのフォルダーの中にありました。
+copies-folder-not-here-gone = 何も行われませんでした。プロジェクト { $path } はまだこのコンピューターにありません。同期しているサービスが、今は別の場所に置いています。
+copies-request-refused-gone = 何も行われませんでした。Skribisto はこの依頼を、そのままの形では実行できませんでした。
 copies-request-refused = 何も行われませんでした。Skribisto はこの依頼を、そのままの形では実行できませんでした。もう一度お試しください。再び起きる場合は報告してください。
 # 開こうとしているファイルに、書き手がすでに持っているプロジェクトが入っているときに尋ねます。
 copies-offer-title = このプロジェクトはすでにお持ちです

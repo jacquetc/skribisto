@@ -3982,6 +3982,27 @@ copies-keep-received-changed = 아무것도 쓰지 않았습니다. 선택한 �
 copies-compare-not-saved = 아무것도 비교하지 않았습니다. 먼저 이 프로젝트를 저장하지 못했습니다. 저장을 막은 원인이 그 이유를 알려 줍니다.
 copies-compare-project-changed = 아무것도 비교하지 않았습니다. 이 창에는 이제 다른 프로젝트가 표시되어 있습니다.
 copies-received-left = 상대 기기가 보낸 것은 교환 창에서 버렸습니다. 상대 기기가 보낸 사본은 이제 이 컴퓨터에 없으므로, 이것을 다시 시도할 수 없습니다. 그 사본을 받으려면 다시 교환하세요.
+# 이름의 바탕이 된 문장 대신 표시됩니다. 다른 기기가 보낸 것을 교환 창에서 버렸고 그것이 거절과 함께 사라졌을 때입니다. 아무것도 쓰지 않은 이유만 말하고, 다음 단계는 말하지 않습니다. 각 문장 아래에 `copies-received-left`가 표시됩니다.
+copies-other-windows-gone = 아무것도 하지 않았습니다. 이 작품은 다른 창에서도 열려 있습니다.
+copies-save-running-gone = 아무것도 하지 않았습니다. 이 작품을 아직 저장하던 중이었습니다.
+copies-save-first-gone = 아무것도 하지 않았습니다. 이 프로젝트의 변경이 저장되지 않았습니다.
+copies-keep-received-open-gone = 아무것도 쓰지 않았습니다. { $path }은(는) Skribisto에서 열려 있는 프로젝트입니다.
+copies-share-onto-folder-gone = 아무것도 쓰지 않았습니다. { $path }은(는) 폴더로 저장된 프로젝트입니다.
+copies-keep-received-changed-gone = 아무것도 쓰지 않았습니다. 선택한 뒤에 { $path }의 파일이 바뀌었습니다.
+copies-folder-not-whole-gone = 아무것도 쓰지 않았습니다. 프로젝트가 폴더로 보관되어 있는데, 그 폴더 전체가 마지막으로 저장된 상태로 이 컴퓨터에 있지는 않습니다. 다른 컴퓨터에서 저장한 내용이 아직 도착하는 중일 수 있습니다.
+copies-replace-moved-gone = 아무것도 바꾸지 않았습니다. 비교한 뒤에 두 파일 중 하나가 변경되었습니다.
+copies-replace-moved-kept-gone = 아무것도 바꾸지 않았습니다. 사본을 제자리에 놓는 동안 프로젝트 파일이 변경되었습니다. 전에 있던 파일은 { $path }에 보관되어 있습니다.
+copies-merge-nothing-gone = 둘은 더 이상 그런 식으로 다르지 않습니다. 한쪽이 이제 다른 쪽의 내용을 모두 담고 있습니다.
+copies-newer-version-text-gone = { $name }은(는) 이 컴퓨터에 있는 것보다 더 최신 버전의 Skribisto로 작성되었습니다.
+copies-merge-other-newer-version-gone = 아무것도 쓰지 않았습니다. { $name }은(는) 이 컴퓨터에 있는 것보다 더 최신 버전의 Skribisto로 작성되었습니다.
+copies-merge-mine-changed-gone = 아무것도 병합하지 않았습니다. 그동안 프로젝트 파일이 변경되었습니다.
+copies-merge-mine-changed-kept-gone = 아무것도 병합하지 않았습니다. 그동안 프로젝트 파일이 변경되었습니다. 전에 있던 파일은 { $path }에 보관되어 있습니다.
+copies-folder-busy-gone = 아무것도 하지 않았습니다. 프로젝트 폴더 { $path }를 다른 창이나 프로그램이 바꾸고 있었습니다.
+copies-folder-in-doubt-gone = 아무것도 하지 않았습니다. 이전에 프로젝트 폴더를 바꾸던 작업이 중단되었고, Skribisto는 이를 안전하게 마칠 방법을 알 수 없습니다. 남겨진 메모는 { $path }입니다.
+copies-folder-cannot-swap-gone = 아무것도 하지 않았습니다. 프로젝트 폴더 { $path }는 지금 있는 곳에서 통째로 바꿀 수 없습니다.
+copies-folder-copy-inside-gone = 아무것도 하지 않았습니다. 사본 { $path }가 통째로 바뀌는 프로젝트 폴더 안에 있었습니다.
+copies-folder-not-here-gone = 아무것도 하지 않았습니다. 프로젝트 { $path }가 아직 이 컴퓨터에 없습니다. 동기화하는 서비스가 지금은 다른 곳에 두고 있습니다.
+copies-request-refused-gone = 아무것도 하지 않았습니다. Skribisto가 이 요청을 받은 그대로 처리할 수 없었습니다.
 copies-request-refused = 아무것도 하지 않았습니다. Skribisto가 이 요청을 받은 그대로 처리할 수 없었습니다. 다시 시도하세요. 다시 일어나면 알려 주세요.
 # 여는 파일에 작가가 이미 가지고 있는 프로젝트가 들어 있을 때 묻습니다.
 copies-offer-title = 이미 가지고 있는 프로젝트입니다

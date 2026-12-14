@@ -221,7 +221,12 @@ fn act(vm: &ExchangeViewModel, label: LocalizedString, input: Input, filled: boo
 /// The screen of `stage`.
 pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildContext) -> Screen {
     match stage {
-        Stage::Start | Stage::Closed | Stage::HandedOver { .. } => start(vm, ctx),
+        Stage::Start => start(vm, ctx),
+        // The dialog is on its way out, and nothing chosen here would be taken:
+        // nothing is offered for as long as it is still drawn. Once the copy
+        // has gone to its comparison, the card stays the comparing one.
+        Stage::Closed => closed(),
+        Stage::HandedOver { ending } => comparing(ending),
         Stage::Readying { run } => running(vm, Side::Host, None, run.step),
         Stage::ShowingCode { shown, .. } => showing(vm, shown),
         Stage::Asking { peer, unsent } => asking(vm, peer, unsent.as_deref()),
@@ -288,6 +293,17 @@ pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildConte
         Stage::Ended(ending) => ended(vm, ending),
         Stage::Comparing { ending } => comparing(ending),
         Stage::ConfirmLeave { ending, then } => confirm_leave(vm, ending, *then),
+    }
+}
+
+/// The card of a dialog that was closed, until it is taken away: its title, and
+/// nothing to choose.
+fn closed() -> Screen {
+    Screen {
+        title: tr!(exchange_title()),
+        body: VStack::new(),
+        buttons: Vec::new(),
+        focus: None,
     }
 }
 

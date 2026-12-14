@@ -128,6 +128,41 @@ pub(crate) fn tree_with_delivered_events(app_ctx: &Rc<AppContext>) -> (WidgetTre
     (tree, PostedEvents { poster })
 }
 
+/// [`tree_with_delivered_events`], with a [`ToastHost`](teksilo::widgets::ToastHost)
+/// mounted over a real [`ToastRegistry`]: a toast a handler shows is built into
+/// widgets the way a window shows it, so what a test then finds in the tree (the
+/// toast named by its title, its body under it) is what the writer reads. The
+/// registry is returned for the test to bind its window to a Work, as the
+/// application does (`ToastRegistry::set_window_audience`): a toast about a Work
+/// is shown only in the windows on that Work. The last value is the host, under
+/// which the toasts are built.
+// Its only users are flow tests, which the `mocks` build does not compile.
+#[cfg(not(feature = "mocks"))]
+pub(crate) fn tree_with_delivered_events_and_toasts(
+    app_ctx: &Rc<AppContext>,
+) -> (WidgetTree, PostedEvents, ToastRegistry, WidgetId) {
+    use teksilo::widgets::{ToastHost, ToastInstallOptions};
+
+    let options = ToastInstallOptions {
+        archive: None,
+        ..ToastInstallOptions::default()
+    };
+    let registry = ToastRegistry::new(options.clone());
+    let mut state: HashMap<TypeId, Box<dyn Any>> = HashMap::new();
+    state.insert(TypeId::of::<ToastRegistry>(), Box::new(registry.clone()));
+    let mut tree = WidgetTree::new();
+    let client = EventHubClient::new(&app_ctx.event_hub);
+    client.start(app_ctx.shutdown_rx.clone());
+    let adapter = EventSourceAdapter::new(crate::EventHubSource { client });
+    let poster = Arc::new(QueuePoster::default());
+    tree.set_app_context(Rc::new(
+        TreeAppContext::with_source_and_poster(adapter, poster.clone()).with_app_state(state),
+    ));
+    tree.set_theme(teksilo::presets::intui::light());
+    let host = tree.add(ToastHost::new(registry.clone(), options));
+    (tree, PostedEvents { poster }, registry, host)
+}
+
 /// A `WidgetTree` that can host widgets which subscribe to backend events.
 ///
 /// Pass the same `AppContext` the widgets under test were built against, so their

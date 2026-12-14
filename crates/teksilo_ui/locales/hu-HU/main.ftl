@@ -4973,6 +4973,27 @@ copies-keep-received-changed = Semmi sem íródott: a(z) { $path } fájl megvál
 copies-compare-not-saved = Nem történt összehasonlítás: ezt a projektet nem sikerült előbb menteni. Hogy miért, azt az mondja meg, ami a mentést megállította.
 copies-compare-project-changed = Nem történt összehasonlítás: ez az ablak most egy másik projektet mutat.
 copies-received-left = Amit a másik eszköz küldött, azt a csereablakban otthagyta: a másik eszköz által küldött másolat már nincs ezen a számítógépen, így ezt nem lehet újra megpróbálni. Cseréljen újra, hogy megkapja a másolatot.
+# Azon mondatok helyett jelenik meg, amelyekről a nevét kapta, amikor az, amit egy másik eszköz küldött, a csereablakban maradt, és az elutasítással együtt eltűnt: csak az, hogy miért nem íródott semmi, következő lépés nélkül. Mindegyik alatt a `copies-received-left` jelenik meg.
+copies-other-windows-gone = Nem történt semmi: ez a mű más ablakokban is meg van nyitva.
+copies-save-running-gone = Nem történt semmi: a mű mentése még folyamatban volt.
+copies-save-first-gone = Nem történt semmi: ez a projekt nem mentett változtatásokat tartalmaz.
+copies-keep-received-open-gone = Semmi sem íródott: a(z) { $path } egy olyan projekt, amelyet a Skribisto éppen megnyitva tart.
+copies-share-onto-folder-gone = Semmi sem lett kiírva: a(z) { $path } egy mappaként tárolt projekt.
+copies-keep-received-changed-gone = Semmi sem íródott: a(z) { $path } fájl megváltozott, miután kiválasztotta.
+copies-folder-not-whole-gone = Semmi sem íródott: a projekt mappaként van tárolva, és ennek a mappának nem minden része van ezen a számítógépen úgy, ahogy utoljára mentették. Lehet, hogy egy másik számítógépről érkező mentés még úton van.
+copies-replace-moved-gone = Semmi sem lett felülírva: a két fájl egyike megváltozott az összehasonlítás után.
+copies-replace-moved-kept-gone = Semmi sem lett felülírva: a projekt fájlja megváltozott, miközben a másolat a helyére került volna. A korábban ott lévő fájl itt található: { $path }.
+copies-merge-nothing-gone = A kettő már nem tér el így: az egyik most mindent tartalmaz, amit a másik.
+copies-newer-version-text-gone = A(z) { $name } fájlt a Skribisto egy újabb verziója írta, mint az ezen a számítógépen lévő.
+copies-merge-other-newer-version-gone = Semmi sem íródott: a(z) { $name } fájlt a Skribisto egy újabb verziója írta, mint az ezen a számítógépen lévő.
+copies-merge-mine-changed-gone = Semmi sem lett összeolvasztva: a projekt fájlja közben megváltozott.
+copies-merge-mine-changed-kept-gone = Semmi sem lett összeolvasztva: a projekt fájlja közben megváltozott. A korábban ott lévő fájl itt található: { $path }.
+copies-folder-busy-gone = Nem történt semmi: a(z) { $path } projektmappát akkor egy másik ablak vagy program cserélte.
+copies-folder-in-doubt-gone = Nem történt semmi: a projektmappa egy korábbi cseréje megszakadt, és a Skribisto nem tudja megállapítani, hogyan fejezhető be biztonságosan. A hátrahagyott jegyzet: { $path }.
+copies-folder-cannot-swap-gone = Nem történt semmi: a(z) { $path } projektmappa a helyén nem cserélhető le egészében.
+copies-folder-copy-inside-gone = Nem történt semmi: a(z) { $path } másolat a projektmappában volt, amelyet egészében cserélünk le.
+copies-folder-not-here-gone = Nem történt semmi: a(z) { $path } projekt még nincs ezen a számítógépen; az azt szinkronizáló szolgáltatás egyelőre máshol tartja.
+copies-request-refused-gone = Nem történt semmi: a Skribisto nem tudta végrehajtani ezt a kérést úgy, ahogy érkezett.
 copies-request-refused = Nem történt semmi: a Skribisto nem tudta végrehajtani ezt a kérést úgy, ahogy érkezett. Próbálja újra; ha ismét előfordul, kérjük, jelentse.
 # Akkor kérdezi a program, ha a megnyitandó fájl olyan projektet tartalmaz, amely az írónak már megvan.
 copies-offer-title = Ez a projekt már megvan Önnek

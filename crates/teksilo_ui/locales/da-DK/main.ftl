@@ -5447,6 +5447,27 @@ copies-keep-received-changed = Intet blev skrevet: filen i { $path } ændrede si
 copies-compare-not-saved = Intet blev sammenlignet: dette projekt kunne ikke gemmes først. Det, der stoppede gemningen, fortæller hvorfor.
 copies-compare-project-changed = Intet blev sammenlignet: dette vindue viser nu et andet projekt.
 copies-received-left = Det, den anden enhed sendte, blev opgivet i udvekslingsvinduet: kopien fra den anden enhed er ikke længere på denne computer, så dette kan ikke prøves igen. Udveksl igen for at modtage kopien.
+# Siges i stedet for de sætninger, de er opkaldt efter, når det, en anden enhed sendte, blev opgivet i udvekslingsvinduet og forsvandt med afvisningen: kun hvorfor intet blev skrevet, og intet næste trin. `copies-received-left` vises under hver af dem.
+copies-other-windows-gone = Intet blev gjort: dette værk er åbent i andre vinduer.
+copies-save-running-gone = Intet blev gjort: en gemning af dette værk kørte stadig.
+copies-save-first-gone = Intet blev gjort: dette projekt indeholder ændringer, der ikke er gemt.
+copies-keep-received-open-gone = Intet blev skrevet: { $path } er et projekt, der er åbent i Skribisto.
+copies-share-onto-folder-gone = Der blev ikke skrevet noget: { $path } er et projekt, der er gemt som mappe.
+copies-keep-received-changed-gone = Intet blev skrevet: filen i { $path } ændrede sig, efter du valgte den.
+copies-folder-not-whole-gone = Intet blev skrevet: projektet er gemt som mappe, og ikke hele mappen ligger på denne computer, som den sidst blev gemt. En gemning fra en anden computer er måske stadig på vej.
+copies-replace-moved-gone = Intet blev erstattet: en af de to filer er ændret, efter at de blev sammenlignet.
+copies-replace-moved-kept-gone = Intet blev erstattet: dit projekts fil blev ændret, mens kopien blev sat i stedet. Den fil, der lå der før, er gemt i { $path }.
+copies-merge-nothing-gone = De to adskiller sig ikke længere på den måde: den ene indeholder nu alt, hvad den anden gør.
+copies-newer-version-text-gone = { $name } er skrevet af en nyere version af Skribisto end den på denne computer.
+copies-merge-other-newer-version-gone = Intet blev skrevet: { $name } er skrevet af en nyere version af Skribisto end den på denne computer.
+copies-merge-mine-changed-gone = Intet blev flettet: dit projekts fil blev ændret imens.
+copies-merge-mine-changed-kept-gone = Intet blev flettet: dit projekts fil blev ændret imens. Den fil, der lå der før, er gemt i { $path }.
+copies-folder-busy-gone = Intet blev gjort: projektmappen { $path } var ved at blive erstattet af et andet vindue eller program.
+copies-folder-in-doubt-gone = Intet blev gjort: en tidligere erstatning af projektmappen blev afbrudt, og Skribisto kan ikke afgøre, hvordan den gøres færdig uden risiko. Den efterladte note er { $path }.
+copies-folder-cannot-swap-gone = Intet blev gjort: projektmappen { $path } kan ikke erstattes som helhed, hvor den ligger.
+copies-folder-copy-inside-gone = Intet blev gjort: kopien { $path } lå i projektmappen, som erstattes som helhed.
+copies-folder-not-here-gone = Intet blev gjort: projektet { $path } er endnu ikke på denne computer; tjenesten, der synkroniserer det, har det et andet sted indtil videre.
+copies-request-refused-gone = Intet blev gjort: Skribisto kunne ikke udføre denne anmodning, som den blev givet.
 copies-request-refused = Intet blev gjort: Skribisto kunne ikke udføre denne anmodning, som den blev givet. Prøv igen; hvis det sker igen, så rapportér det venligst.
 # Spørges, når en fil, der åbnes, indeholder et projekt, som forfatteren allerede har.
 copies-offer-title = Du har allerede dette projekt

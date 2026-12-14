@@ -4996,6 +4996,27 @@ copies-keep-received-changed = Ingenting ble skrevet: filen på { $path } ble en
 copies-compare-not-saved = Ingenting ble sammenlignet: dette prosjektet kunne ikke lagres først. Det som stoppet lagringen, sier hvorfor.
 copies-compare-project-changed = Ingenting ble sammenlignet: dette vinduet viser nå et annet prosjekt.
 copies-received-left = I utvekslingsvinduet ble det gitt slipp på det den andre enheten sendte: kopien fra den andre enheten er ikke lenger på denne datamaskinen, så dette kan ikke prøves igjen. Utveksle på nytt for å ta imot kopien.
+# Sies i stedet for setningene de er oppkalt etter, når det en annen enhet sendte, ble gitt slipp på i utvekslingsvinduet og forsvant med avslaget: bare hvorfor ingenting ble skrevet, og ikke noe neste steg. `copies-received-left` vises under hver av dem.
+copies-other-windows-gone = Ingenting ble gjort: dette verket er åpent i andre vinduer.
+copies-save-running-gone = Ingenting ble gjort: en lagring av dette verket pågikk fortsatt.
+copies-save-first-gone = Ingenting ble gjort: dette prosjektet inneholder endringer som ikke er lagret.
+copies-keep-received-open-gone = Ingenting ble skrevet: { $path } er et prosjekt som er åpent i Skribisto.
+copies-share-onto-folder-gone = Ingenting ble skrevet: { $path } er et prosjekt som er lagret som mappe.
+copies-keep-received-changed-gone = Ingenting ble skrevet: filen på { $path } ble endret etter at du valgte den.
+copies-folder-not-whole-gone = Ingenting ble skrevet: prosjektet er lagret som mappe, og ikke hele mappen ligger på denne datamaskinen slik den sist ble lagret. En lagring fra en annen datamaskin kan fortsatt være på vei.
+copies-replace-moved-gone = Ingenting ble erstattet: en av de to filene ble endret etter at de ble sammenlignet.
+copies-replace-moved-kept-gone = Ingenting ble erstattet: prosjektfilen din ble endret mens kopien ble satt inn i stedet. Filen som lå der før, er tatt vare på i { $path }.
+copies-merge-nothing-gone = De to skiller seg ikke lenger på den måten: den ene inneholder nå alt den andre gjør.
+copies-newer-version-text-gone = { $name } er skrevet av en nyere versjon av Skribisto enn den på denne datamaskinen.
+copies-merge-other-newer-version-gone = Ingenting ble skrevet: { $name } er skrevet av en nyere versjon av Skribisto enn den på denne datamaskinen.
+copies-merge-mine-changed-gone = Ingenting ble slått sammen: prosjektfilen din ble endret i mellomtiden.
+copies-merge-mine-changed-kept-gone = Ingenting ble slått sammen: prosjektfilen din ble endret i mellomtiden. Filen som lå der før, er tatt vare på i { $path }.
+copies-folder-busy-gone = Ingenting ble gjort: prosjektmappen { $path } holdt på å bli erstattet av et annet vindu eller program.
+copies-folder-in-doubt-gone = Ingenting ble gjort: en tidligere erstatning av prosjektmappen ble avbrutt, og Skribisto kan ikke avgjøre hvordan den skal fullføres trygt. Notatet som ble liggende er { $path }.
+copies-folder-cannot-swap-gone = Ingenting ble gjort: prosjektmappen { $path } kan ikke erstattes i sin helhet der den ligger.
+copies-folder-copy-inside-gone = Ingenting ble gjort: kopien { $path } lå i prosjektmappen, som erstattes i sin helhet.
+copies-folder-not-here-gone = Ingenting ble gjort: prosjektet { $path } er ikke på denne datamaskinen ennå; tjenesten som synkroniserer det, har det et annet sted foreløpig.
+copies-request-refused-gone = Ingenting ble gjort: Skribisto kunne ikke utføre denne forespørselen slik den ble gitt.
 copies-request-refused = Ingenting ble gjort: Skribisto kunne ikke utføre denne forespørselen slik den ble gitt. Prøv igjen; skjer det igjen, ber vi deg melde fra.
 # Spørres når en fil som åpnes, inneholder et prosjekt forfatteren allerede har.
 copies-offer-title = Du har allerede dette prosjektet

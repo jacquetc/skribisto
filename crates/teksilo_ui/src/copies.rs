@@ -43,10 +43,11 @@
 //! once this window's state is in the project's file.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
+use teksilo::i18n::localized;
 use teksilo::prelude::*;
 use teksilo::widgets::message_box::EventContextMessageBoxExt;
 use teksilo::widgets::{MessageBox, MessageBoxButton, MessageBoxButtons, StandardButton, Toast};
@@ -271,15 +272,18 @@ fn says(error: &str, tag: &str) -> bool {
 
 /// What is said when the window asked for something that cannot be acted on as it was
 /// asked (no place given, answers that do not pair up, an answer that is not one): the
-/// writer did nothing wrong, and no tag is shown to them.
-pub(crate) fn request_refused(error: &str) -> Option<LocalizedString> {
+/// writer did nothing wrong, and no tag is shown to them. `now`: see [`CopyNow`].
+pub(crate) fn request_refused(error: &str, now: CopyNow) -> Option<LocalizedString> {
     use frontend::copy_management::copies::{
         NO_PLACE_TAG, NOT_AN_ANSWER_TAG, UNPAIRED_ANSWERS_TAG,
     };
     [NO_PLACE_TAG, UNPAIRED_ANSWERS_TAG, NOT_AN_ANSWER_TAG]
         .iter()
         .any(|tag| says(error, tag))
-        .then(|| tr!(copies_request_refused()))
+        .then(|| match now {
+            CopyNow::Here => tr!(copies_request_refused()),
+            CopyNow::Gone => tr!(copies_request_refused_gone()),
+        })
 }
 
 /// What is said when an operation of the copies failed in a way a writer can act
@@ -317,27 +321,37 @@ pub(crate) fn failure_said(error: &str) -> Option<LocalizedString> {
     None
 }
 
+/// What is said when a project kept as a folder is not whole on this computer,
+/// and nothing was written.
+pub(crate) fn folder_not_whole(now: CopyNow) -> LocalizedString {
+    match now {
+        CopyNow::Here => tr!(copies_folder_not_whole()),
+        CopyNow::Gone => tr!(copies_folder_not_whole_gone()),
+    }
+}
+
 /// What is said when a replacement ended with nothing replaced. `kept` is where
 /// the file that was the project is kept, when the project's file was replaced
 /// by somebody else meanwhile and that copy is the only one left of it: the
-/// writer has to be told where it is.
-fn not_replaced(kept: &str) -> LocalizedString {
-    if kept.is_empty() {
-        tr!(copies_replace_moved())
-    } else {
-        tr!(copies_replace_moved_kept(path = kept.to_string()))
+/// writer has to be told where it is. `now`: see [`CopyNow`].
+fn not_replaced(kept: &str, now: CopyNow) -> LocalizedString {
+    match (kept.is_empty(), now) {
+        (true, CopyNow::Here) => tr!(copies_replace_moved()),
+        (true, CopyNow::Gone) => tr!(copies_replace_moved_gone()),
+        (false, CopyNow::Here) => tr!(copies_replace_moved_kept(path = kept.to_string())),
+        (false, CopyNow::Gone) => tr!(copies_replace_moved_kept_gone(path = kept.to_string())),
     }
 }
 
 /// What is said when a replacement failed: with the place of the file that was
 /// the project, when the error names one
-/// (`frontend::copy_management::copies::KEPT_AT_TAG`).
-fn replace_failed(error: &str) -> LocalizedString {
+/// (`frontend::copy_management::copies::KEPT_AT_TAG`). `now`: see [`CopyNow`].
+fn replace_failed(error: &str, now: CopyNow) -> LocalizedString {
     match tagged(error, frontend::copy_management::copies::KEPT_AT_TAG) {
         Some(kept) if !kept.is_empty() => tr!(copies_replace_failed_kept(path = kept)),
-        _ => folder_refusal(error)
+        _ => folder_refusal(error, now)
             .or_else(|| failure_said(error))
-            .or_else(|| request_refused(error))
+            .or_else(|| request_refused(error, now))
             .unwrap_or_else(|| tr!(copies_replace_failed(error = error.to_string()))),
     }
 }
@@ -347,26 +361,47 @@ fn replace_failed(error: &str) -> LocalizedString {
 /// earlier one was interrupted and cannot be put right without guessing, the
 /// folder cannot be replaced where it is, or the copy lies inside it; or the project
 /// is not on this computer yet. The error names each by a tag
-/// (`frontend::copy_management::copies`).
-pub(crate) fn folder_refusal(error: &str) -> Option<LocalizedString> {
+/// (`frontend::copy_management::copies`). `now`: see [`CopyNow`].
+pub(crate) fn folder_refusal(error: &str, now: CopyNow) -> Option<LocalizedString> {
     use frontend::copy_management::copies::{
         BUSY_TAG, CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG,
         NOT_ON_THIS_COMPUTER_TAG,
     };
+    let gone = now == CopyNow::Gone;
     if let Some(path) = tagged(error, NOT_ON_THIS_COMPUTER_TAG) {
-        return Some(tr!(copies_folder_not_here(path = path)));
+        return Some(if gone {
+            tr!(copies_folder_not_here_gone(path = path))
+        } else {
+            tr!(copies_folder_not_here(path = path))
+        });
     }
     if let Some(path) = tagged(error, BUSY_TAG) {
-        return Some(tr!(copies_folder_busy(path = path)));
+        return Some(if gone {
+            tr!(copies_folder_busy_gone(path = path))
+        } else {
+            tr!(copies_folder_busy(path = path))
+        });
     }
     if let Some(path) = tagged(error, IN_DOUBT_TAG) {
-        return Some(tr!(copies_folder_in_doubt(path = path)));
+        return Some(if gone {
+            tr!(copies_folder_in_doubt_gone(path = path))
+        } else {
+            tr!(copies_folder_in_doubt(path = path))
+        });
     }
     if let Some(path) = tagged(error, CANNOT_SWAP_TAG) {
-        return Some(tr!(copies_folder_cannot_swap(path = path)));
+        return Some(if gone {
+            tr!(copies_folder_cannot_swap_gone(path = path))
+        } else {
+            tr!(copies_folder_cannot_swap(path = path))
+        });
     }
     if let Some(path) = tagged(error, INSIDE_TAG) {
-        return Some(tr!(copies_folder_copy_inside(path = path)));
+        return Some(if gone {
+            tr!(copies_folder_copy_inside_gone(path = path))
+        } else {
+            tr!(copies_folder_copy_inside(path = path))
+        });
     }
     if let Some(path) = tagged(error, KEEP_FAILED_TAG) {
         return Some(tr!(copies_folder_keep_failed(path = path)));
@@ -464,6 +499,60 @@ pub(crate) enum ReceivedNews {
 /// the folder is deleted with the last one.
 pub(crate) type Guard = Rc<dyn std::any::Any>;
 
+/// Where the copy a notice is about stands once the writer reads the notice.
+/// Every sentence that names a next step has two wordings, one for each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CopyNow {
+    /// It is where it was: the notice may say what to do before trying again.
+    Here,
+    /// It came from another device, the writer left it in the exchange, and it
+    /// went with what the notice is about (the answer that was on screen, or the
+    /// operation that ended). The notice says only why nothing was written;
+    /// what is said under it ([`CopiesViewModel::told`]) names the one step
+    /// left, exchanging again.
+    Gone,
+}
+
+/// What is said when the gate of a replacement ([`replace_step`]) stands in the
+/// way, and whether it is an error; `None` when nothing does.
+pub(crate) fn gate_said(step: ReplaceStep, now: CopyNow) -> Option<(bool, LocalizedString)> {
+    let gone = now == CopyNow::Gone;
+    Some(match step {
+        ReplaceStep::Go => return None,
+        ReplaceStep::OtherWindows if gone => (false, tr!(copies_other_windows_gone())),
+        ReplaceStep::OtherWindows => (false, tr!(disk_reopen_other_windows())),
+        ReplaceStep::SaveRunning if gone => (false, tr!(copies_save_running_gone())),
+        ReplaceStep::SaveRunning => (false, tr!(disk_reopen_save_running())),
+        // Names no next step: one wording.
+        ReplaceStep::FlushFailed => (true, tr!(copies_flush_failed())),
+        ReplaceStep::Unsaved if gone => (false, tr!(copies_save_first_gone())),
+        ReplaceStep::Unsaved => (false, tr!(copies_save_first())),
+    })
+}
+
+/// What is said when a copy that came was not kept at `path`, for the reason
+/// `why`.
+pub(crate) fn not_kept(why: &KeepFailed, path: &str, now: CopyNow) -> LocalizedString {
+    let path = path.to_string();
+    match (why, now) {
+        (KeepFailed::Changed, CopyNow::Here) => tr!(copies_keep_received_changed(path = path)),
+        (KeepFailed::Changed, CopyNow::Gone) => {
+            tr!(copies_keep_received_changed_gone(path = path))
+        }
+        (KeepFailed::Open, CopyNow::Here) => tr!(copies_keep_received_open(path = path)),
+        (KeepFailed::Open, CopyNow::Gone) => tr!(copies_keep_received_open_gone(path = path)),
+        (KeepFailed::OntoFolder, CopyNow::Here) => tr!(copies_share_onto_folder(path = path)),
+        (KeepFailed::OntoFolder, CopyNow::Gone) => {
+            tr!(copies_share_onto_folder_gone(path = path))
+        }
+        // Names no next step: one wording.
+        (KeepFailed::Io(error), _) => tr!(copies_keep_received_failed(
+            path = path,
+            error = error.clone()
+        )),
+    }
+}
+
 /// Who is told about a copy that came, and what keeps its folder.
 type TellReceived = Rc<dyn Fn(ReceivedNews, &mut EventContext)>;
 
@@ -510,6 +599,10 @@ pub struct CopiesViewModel {
     /// holder: a writer who keeps one as a project of its own first chooses
     /// where it goes ([`Self::keep_received`]).
     received: Rc<RefCell<HashMap<String, Received>>>,
+    /// The copies another device sent that were used (put in place of the
+    /// project, brought together with it, or kept as a project of their own),
+    /// by path: one the exchange let go because it was used was not left.
+    used: Rc<RefCell<HashSet<String>>>,
     /// What keeps the folder of a copy that came while an operation reads it,
     /// by operation id: held from its start to its end, whoever else lets go.
     op_guards: Rc<RefCell<HashMap<String, Rc<dyn std::any::Any>>>>,
@@ -543,6 +636,7 @@ impl CopiesViewModel {
             pending: Rc::new(RefCell::new(HashMap::new())),
             waiting: Rc::new(RefCell::new(None)),
             received: Rc::new(RefCell::new(HashMap::new())),
+            used: Rc::new(RefCell::new(HashSet::new())),
             op_guards: Rc::new(RefCell::new(HashMap::new())),
             merge_watch: Rc::new(RefCell::new(None)),
         }
@@ -617,6 +711,9 @@ impl CopiesViewModel {
 
     /// Tell the exchange that handed over the copy at `path`, if one did.
     fn tell_received(&self, ctx: &mut EventContext, path: &str, news: ReceivedNews) {
+        if matches!(news, ReceivedNews::Used) {
+            self.used.borrow_mut().insert(path.to_string());
+        }
         let tell = self.received.borrow().get(path).map(|r| r.tell.clone());
         if let Some(tell) = tell {
             tell(news, ctx);
@@ -764,24 +861,18 @@ impl CopiesViewModel {
         guard: Option<Guard>,
     ) {
         let mine = self.project_path();
-        let left = self.left_behind(other, &guard);
-        if open_at(Path::new(target), mine.as_deref()) {
+        let early = if open_at(Path::new(target), mine.as_deref()) {
+            Some(KeepFailed::Open)
+        } else if Path::new(target).is_dir() {
+            Some(KeepFailed::OntoFolder)
+        } else {
+            None
+        };
+        if let Some(why) = early {
+            let now = self.left_behind(other, &guard);
             self.refuse(
                 ctx,
-                Self::noting_left(
-                    Toast::warning(tr!(copies_keep_received_open(path = target.to_string()))),
-                    left,
-                ),
-            );
-            return;
-        }
-        if Path::new(target).is_dir() {
-            self.refuse(
-                ctx,
-                Self::noting_left(
-                    Toast::warning(tr!(copies_share_onto_folder(path = target.to_string()))),
-                    left,
-                ),
+                Self::told(false, now, None, not_kept(&why, target, now)),
             );
             return;
         }
@@ -797,38 +888,21 @@ impl CopiesViewModel {
         // The copy's folder stays until the copy is made, whoever else lets go of
         // it meanwhile (the dialog of the exchange opened again, its ending left).
         let done = move |result: Result<(), KeepFailed>, c: &mut EventContext| {
-            // Left in the exchange meanwhile: this holds the last of it, and it
-            // goes once this has run. A refusal says so.
-            let left = guard.is_some() && !vm.has_received(&other);
             match result {
                 Ok(()) => {
                     vm.tell_received(c, &other, ReceivedNews::Used);
                     let _ = crate::shell::windows::open_or_focus_project(c, &target);
                 }
-                Err(KeepFailed::Changed) => vm.refuse(
-                    c,
-                    Self::noting_left(
-                        Toast::warning(tr!(copies_keep_received_changed(path = target.clone()))),
-                        left,
-                    ),
-                ),
-                Err(KeepFailed::Open) => vm.refuse(
-                    c,
-                    Self::noting_left(
-                        Toast::warning(tr!(copies_keep_received_open(path = target.clone()))),
-                        left,
-                    ),
-                ),
-                Err(KeepFailed::Io(error)) => vm.refuse(
-                    c,
-                    Self::noting_left(
-                        Toast::error(tr!(copies_keep_received_failed(
-                            path = target.clone(),
-                            error = error
-                        ))),
-                        left,
-                    ),
-                ),
+                Err(why) => {
+                    // Left in the exchange meanwhile: this holds the last of it,
+                    // and it goes once this has run. The refusal says so.
+                    let now = vm.left_behind(&other, &guard);
+                    let error = matches!(why, KeepFailed::Io(_));
+                    vm.refuse(
+                        c,
+                        Self::told(error, now, None, not_kept(&why, &target, now)),
+                    );
+                }
             }
         };
         #[cfg(all(test, not(feature = "mocks")))]
@@ -929,26 +1003,83 @@ impl CopiesViewModel {
 
     /// A toast about something that did not start: scoped to the window's Work.
     fn refuse(&self, ctx: &mut EventContext, toast: Toast) {
+        let work = self.ids.work_id.get();
+        self.show(
+            ctx,
+            toast.scoped_id(COPIES_TOAST_ID, work).target_work(work),
+        );
+    }
+
+    /// Show `toast`: every notice of something refused, or ended with nothing
+    /// written, goes through here.
+    pub(super) fn show(&self, ctx: &mut EventContext, toast: Toast) {
         #[cfg(all(test, not(feature = "mocks")))]
         REFUSALS.with(|r| r.borrow_mut().push(format!("{toast:?}")));
-        let work = self.ids.work_id.get();
-        ctx.show_toast(toast.scoped_id(COPIES_TOAST_ID, work).target_work(work));
+        ctx.show_toast(toast);
     }
 
-    /// Whether the copy at `other`, which came from another device, was left by
-    /// the writer in the exchange while an answer about it was still on screen:
-    /// `guard` (what the answer held) is then all that keeps its folder, and it
-    /// goes with the answer. A refusal says so: nothing can be tried again.
-    fn left_behind(&self, other: &str, guard: &Option<Guard>) -> bool {
-        guard.is_some() && !self.has_received(other)
-    }
-
-    /// `toast`, with what remains said under it when the copy was left.
-    fn noting_left(toast: Toast, left: bool) -> Toast {
-        if left {
-            toast.body(tr!(copies_received_left()))
+    /// Where the copy at `other` stands when something chosen in the answer about
+    /// it is refused. `guard` is what the answer held. [`CopyNow::Gone`] when it
+    /// came from another device and the writer left it in the exchange while the
+    /// answer was still on screen: `guard` is then what keeps its folder, and it
+    /// goes with the answer. A copy the exchange let go because it was used was
+    /// not left.
+    pub(super) fn left_behind(&self, other: &str, guard: &Option<Guard>) -> CopyNow {
+        if guard.is_some() && !self.has_received(other) && !self.used.borrow().contains(other) {
+            CopyNow::Gone
         } else {
-            toast
+            CopyNow::Here
+        }
+    }
+
+    /// Where the copy at `other` stands once an operation that read it has ended
+    /// with nothing written. `held` is what kept its folder for the operation; it
+    /// is let go here, before anything is said, so that what is said is what is
+    /// seen: [`CopyNow::Gone`] when the copy came from another device, the
+    /// exchange no longer has it, it was not used, and its file is no longer
+    /// there. While anything else still keeps the folder (another answer, another
+    /// operation), the file is there and the copy is [`CopyNow::Here`].
+    pub(super) fn copy_after(&self, other: &str, held: Option<Guard>) -> CopyNow {
+        if held.is_none() {
+            return CopyNow::Here;
+        }
+        drop(held);
+        if !self.has_received(other)
+            && !self.used.borrow().contains(other)
+            && !Path::new(other).exists()
+        {
+            CopyNow::Gone
+        } else {
+            CopyNow::Here
+        }
+    }
+
+    /// The notice of something that wrote nothing. `said` says why, in the
+    /// wording for where the copy stands (`now`); `reason` is what the failure
+    /// itself gave, shown under the sentence.
+    ///
+    /// When the copy went with it ([`CopyNow::Gone`]), `said` is the wording that
+    /// names no next step, and what is said under it is that the copy is no
+    /// longer on this computer and that exchanging again brings it back: the
+    /// one step left.
+    pub(super) fn told(
+        error: bool,
+        now: CopyNow,
+        reason: Option<String>,
+        said: LocalizedString,
+    ) -> Toast {
+        let toast = if error {
+            Toast::error(said)
+        } else {
+            Toast::warning(said)
+        };
+        match (reason, now) {
+            (None, CopyNow::Here) => toast,
+            (Some(reason), CopyNow::Here) => toast.body(lit!(reason)),
+            (None, CopyNow::Gone) => toast.body(tr!(copies_received_left())),
+            (Some(reason), CopyNow::Gone) => toast.body(localized(move || {
+                format!("{reason} {}", tr!(copies_received_left()).resolve_now())
+            })),
         }
     }
 
@@ -1467,36 +1598,21 @@ impl CopiesViewModel {
     /// steps of [`replace_step`], asked of the window as it is. When one
     /// stands in the way, the writer is told which, and nothing is done.
     ///
-    /// `left`: the copy the replacement would read was left in the exchange, and
-    /// goes with this refusal; the refusal says so ([`Self::noting_left`]).
-    fn may_replace_now(&self, ctx: &mut EventContext, left: bool) -> bool {
-        let refuse = |ctx: &mut EventContext, toast: Toast| {
-            self.refuse(ctx, Self::noting_left(toast, left));
-        };
+    /// `now`: where the copy the replacement would read stands if this refuses
+    /// ([`Self::left_behind`]); a copy left in the exchange goes with the
+    /// refusal, which then says so and names no other step ([`Self::told`]).
+    pub(super) fn may_replace_now(&self, ctx: &mut EventContext, now: CopyNow) -> bool {
         let may_switch =
             crate::app::may_switch_project_in_place(&self.registry, &self.ids, self.role);
         let saving = self.save_state.saving().get() || self.save_as.is_running();
         let flushed = may_switch && !saving && (self.flush)();
         let unsaved = flushed && self.save_state.is_unsaved();
-        match replace_step(may_switch, saving, flushed, unsaved) {
-            ReplaceStep::OtherWindows => {
-                refuse(ctx, Toast::warning(tr!(disk_reopen_other_windows())));
-                false
-            }
-            ReplaceStep::SaveRunning => {
-                refuse(ctx, Toast::warning(tr!(disk_reopen_save_running())));
-                false
-            }
-            ReplaceStep::FlushFailed => {
-                refuse(ctx, Toast::error(tr!(copies_flush_failed())));
-                false
-            }
-            ReplaceStep::Unsaved => {
-                refuse(ctx, Toast::warning(tr!(copies_save_first())));
-                false
-            }
-            ReplaceStep::Go => true,
-        }
+        let step = replace_step(may_switch, saving, flushed, unsaved);
+        let Some((error, said)) = gate_said(step, now) else {
+            return true;
+        };
+        self.refuse(ctx, Self::told(error, now, None, said));
+        false
     }
 
     /// Where a file about to be replaced is kept: with the versions set aside,
@@ -1536,7 +1652,8 @@ impl CopiesViewModel {
         if self.project_path().as_deref() != Some(mine) {
             return;
         }
-        if !self.may_replace_now(ctx, self.left_behind(other, &guard)) {
+        let now = self.left_behind(other, &guard);
+        if !self.may_replace_now(ctx, now) {
             return;
         }
         let aside = self.aside_for(mine);
@@ -1566,9 +1683,16 @@ impl CopiesViewModel {
                     },
                 );
             }
+            // Nothing started: a copy left in the exchange goes with the answer
+            // that asked for this, and the notice says so.
             Err(e) => self.refuse(
                 ctx,
-                Toast::error(tr!(copies_replace_failed(error = e.to_string()))),
+                Self::told(
+                    true,
+                    now,
+                    None,
+                    tr!(copies_replace_failed(error = e.to_string())),
+                ),
             ),
         }
     }
@@ -1675,10 +1799,19 @@ impl CopiesViewModel {
                 Ok(None) => shown.dismiss(ctx),
                 Err(e) => {
                     shown.dismiss(ctx);
-                    ctx.show_toast(toast(
-                        Toast::error(tr!(copies_compare_failed(error = e.to_string()))),
-                        &tracked,
-                    ));
+                    let now = self.copy_after(&other, op_guard);
+                    self.show(
+                        ctx,
+                        toast(
+                            Self::told(
+                                true,
+                                now,
+                                None,
+                                tr!(copies_compare_failed(error = e.to_string())),
+                            ),
+                            &tracked,
+                        ),
+                    );
                 }
             },
             Pending::Replace {
@@ -1691,29 +1824,46 @@ impl CopiesViewModel {
                     self.after_replaced(ctx, &tracked, &target, &aside, &done.set_aside_path);
                     self.tell_received(ctx, &other, ReceivedNews::Used);
                 }
+                // Nothing was replaced. What kept the copy's folder for this lets
+                // go before anything is said: a copy the writer left in the
+                // exchange meanwhile is gone by then, and the notice says that,
+                // not what to do before bringing it in again.
+                //
                 // The project is kept as a folder, and the folder is not whole
                 // on this computer: nothing was written, and the writer is told
                 // what to wait for.
                 Ok(Some(done)) if done.outcome == ReplaceWithCopyOutcome::TargetFolderNotWhole => {
-                    ctx.show_toast(toast(
-                        Toast::warning(tr!(copies_folder_not_whole())),
-                        &tracked,
-                    ));
+                    let now = self.copy_after(&other, op_guard);
+                    self.show(
+                        ctx,
+                        toast(
+                            Self::told(false, now, None, folder_not_whole(now)),
+                            &tracked,
+                        ),
+                    );
                 }
                 // Every other outcome is one of the two files no longer being
                 // what the comparison saw. Nothing was written by this.
                 Ok(Some(done)) => {
-                    ctx.show_toast(toast(
-                        Toast::warning(not_replaced(&done.set_aside_path)),
-                        &tracked,
-                    ));
+                    let now = self.copy_after(&other, op_guard);
+                    self.show(
+                        ctx,
+                        toast(
+                            Self::told(false, now, None, not_replaced(&done.set_aside_path, now)),
+                            &tracked,
+                        ),
+                    );
                 }
                 Ok(None) => {}
                 Err(e) => {
-                    ctx.show_toast(toast(
-                        Toast::error(replace_failed(&e.to_string())),
-                        &tracked,
-                    ));
+                    let now = self.copy_after(&other, op_guard);
+                    self.show(
+                        ctx,
+                        toast(
+                            Self::told(true, now, None, replace_failed(&e.to_string(), now)),
+                            &tracked,
+                        ),
+                    );
                 }
             },
             Pending::Analyze {
@@ -1730,10 +1880,19 @@ impl CopiesViewModel {
                     }
                     Ok(None) => {}
                     Err(e) => {
-                        ctx.show_toast(toast(
-                            Toast::error(tr!(copies_merge_analyze_failed(error = e.to_string()))),
-                            &tracked,
-                        ));
+                        let now = self.copy_after(&other, op_guard);
+                        self.show(
+                            ctx,
+                            toast(
+                                Self::told(
+                                    true,
+                                    now,
+                                    None,
+                                    tr!(copies_merge_analyze_failed(error = e.to_string())),
+                                ),
+                                &tracked,
+                            ),
+                        );
                     }
                 }
             }
@@ -1767,7 +1926,10 @@ impl CopiesViewModel {
                     );
                 }
                 Ok(Some(done)) => {
-                    self.not_merged(ctx, &tracked, &done, &target, &other, session.guard());
+                    // The review has gone: what it held is all the merge holds.
+                    let held = session.guard().or(op_guard);
+                    drop(session);
+                    self.not_merged(ctx, &tracked, &done, &target, &other, held);
                     self.tell_merge(
                         &other,
                         MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
@@ -1778,10 +1940,21 @@ impl CopiesViewModel {
                     MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
                 ),
                 Err(e) => {
-                    ctx.show_toast(toast(
-                        Toast::error(merge_flow::merge_failed(&e.to_string())),
-                        &tracked,
-                    ));
+                    let held = session.guard().or(op_guard);
+                    drop(session);
+                    let now = self.copy_after(&other, held);
+                    self.show(
+                        ctx,
+                        toast(
+                            Self::told(
+                                true,
+                                now,
+                                None,
+                                merge_flow::merge_failed(&e.to_string(), now),
+                            ),
+                            &tracked,
+                        ),
+                    );
                     self.tell_merge(
                         &other,
                         MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
@@ -1795,8 +1968,9 @@ impl CopiesViewModel {
         let Some(op_id) = event_id(event) else {
             return;
         };
-        // The operation is over: what kept the folder it read lets go.
-        self.op_guards.borrow_mut().remove(&op_id);
+        // The operation is over: what kept the folder it read lets go, before
+        // anything is said of a copy that may have gone with it.
+        let op_guard = self.op_guards.borrow_mut().remove(&op_id);
         let Some(pending) = self.pending.borrow_mut().remove(&op_id) else {
             if self.waiting.borrow().is_some() && self.save_state.on_save_failed(event).is_some() {
                 let waited = self.waiting.borrow_mut().take();
@@ -1839,31 +2013,50 @@ impl CopiesViewModel {
             );
             return;
         }
-        let message = match &pending {
-            Pending::Share { .. } => share_failed(&error),
-            Pending::Compare { .. } => {
-                failure_said(&error).unwrap_or_else(|| tr!(copies_compare_failed(error = error)))
-            }
-            Pending::Replace { .. } => replace_failed(&error),
-            Pending::Analyze { .. } => folder_refusal(&error)
-                .or_else(|| failure_said(&error))
-                .unwrap_or_else(|| tr!(copies_merge_analyze_failed(error = error))),
-            Pending::Texts { .. } => return,
-            Pending::Merge { .. } => merge_flow::merge_failed(&error),
-        };
         if let Pending::Merge { other, .. } = &pending {
             self.tell_merge(
                 other,
                 MergeNews::Ended(crate::exchange::state::MergeEnd::NotMerged),
             );
         }
-        let tracked = pending.tracked();
-        let mut toast = Toast::error(message);
-        if let Some(reason) = reason {
-            toast = toast.body(lit!(reason));
+        let tracked = pending.tracked().clone();
+        // What the operation read, and what kept its folder: let go here, so
+        // that a copy the writer left in the exchange meanwhile is seen gone.
+        enum Failed {
+            Share,
+            Compare,
+            Replace,
+            Analyze,
+            Merge,
         }
-        ctx.show_toast(
-            toast
+        let (kind, other, held) = match pending {
+            Pending::Share { .. } => (Failed::Share, None, None),
+            Pending::Texts { .. } => return,
+            Pending::Compare { other, .. } => (Failed::Compare, Some(other), op_guard),
+            Pending::Replace { other, .. } => (Failed::Replace, Some(other), op_guard),
+            Pending::Analyze { other, .. } => (Failed::Analyze, Some(other), op_guard),
+            // The review has gone: what it held is all the merge holds.
+            Pending::Merge { other, session, .. } => {
+                (Failed::Merge, Some(other), session.guard().or(op_guard))
+            }
+        };
+        let now = other
+            .as_deref()
+            .map_or(CopyNow::Here, |other| self.copy_after(other, held));
+        let message = match kind {
+            Failed::Share => share_failed(&error),
+            Failed::Compare => {
+                failure_said(&error).unwrap_or_else(|| tr!(copies_compare_failed(error = error)))
+            }
+            Failed::Replace => replace_failed(&error, now),
+            Failed::Analyze => folder_refusal(&error, now)
+                .or_else(|| failure_said(&error))
+                .unwrap_or_else(|| tr!(copies_merge_analyze_failed(error = error))),
+            Failed::Merge => merge_flow::merge_failed(&error, now),
+        };
+        self.show(
+            ctx,
+            Self::told(true, now, reason, message)
                 .scoped_op_id(COPIES_TOAST_ID, tracked.work_id(), tracked.op_id())
                 .target_work(tracked.work_id()),
         );
@@ -1879,6 +2072,8 @@ pub(crate) enum KeepFailed {
     /// The place chosen is a project open in a window (now, as the copy is put
     /// there): nothing was written.
     Open,
+    /// The place chosen is a folder, a project kept as one: nothing was written.
+    OntoFolder,
     /// Reading the copy or writing the new file failed, with this error; the
     /// place holds what it held.
     Io(String),
@@ -1918,7 +2113,8 @@ thread_local! {
     /// For tests: when set, a keep is held here, unfinished, until the test runs it.
     pub(crate) static KEEPS_HELD: RefCell<Option<Vec<HeldKeep>>> =
         const { RefCell::new(None) };
-    /// For tests: every refusal said in a notice, as its text reads.
+    /// For tests: every notice of something refused, or ended with nothing
+    /// written, as it was handed to the window ([`CopiesViewModel::show`]).
     pub(crate) static REFUSALS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// For tests: what happens to the place chosen once the copy is written
     /// beside it and before it is put there.
@@ -2031,7 +2227,7 @@ pub(crate) fn share_failed(error: &str) -> LocalizedString {
         tr!(copies_share_not_written(path = path))
     } else if let Some(path) = tagged(error, COPY_NO_FOLDER_TAG) {
         tr!(copies_share_no_folder(path = path))
-    } else if let Some(said) = request_refused(error) {
+    } else if let Some(said) = request_refused(error, CopyNow::Here) {
         said
     } else {
         tr!(save_error(error = error.to_string()))
@@ -2209,8 +2405,8 @@ mod tests {
             );
             for said in [
                 failure_said(&error).expect("worded"),
-                replace_failed(&error),
-                merge_flow::merge_failed(&error),
+                replace_failed(&error, CopyNow::Here),
+                merge_flow::merge_failed(&error, CopyNow::Here),
             ] {
                 let said = said.resolve_now();
                 assert!(said.contains("/home/tav/Novel.skrib"), "{said}");

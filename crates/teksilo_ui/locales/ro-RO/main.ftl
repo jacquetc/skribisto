@@ -5841,6 +5841,27 @@ copies-keep-received-changed = Nu s-a scris nimic: fișierul de la { $path } s-a
 copies-compare-not-saved = Nu s-a comparat nimic: acest proiect nu a putut fi salvat mai întâi. Ce a oprit salvarea spune de ce.
 copies-compare-project-changed = Nu s-a comparat nimic: această fereastră arată acum alt proiect.
 copies-received-left = Ce a trimis celălalt dispozitiv a fost lăsat în fereastra de schimb: acea copie nu mai este pe acest calculator, așa că nu se poate încerca din nou. Faceți din nou un schimb pentru a primi copia.
+# Spus în locul propozițiilor al căror nume îl poartă, când ce a trimis alt dispozitiv a fost lăsat în fereastra de schimb și a dispărut odată cu refuzul: doar de ce nu s-a scris nimic, fără niciun pas următor. Sub fiecare este afișat `copies-received-left`.
+copies-other-windows-gone = Nu s-a făcut nimic: această operă este deschisă în alte ferestre.
+copies-save-running-gone = Nu s-a făcut nimic: o salvare a acestei opere era încă în desfășurare.
+copies-save-first-gone = Nu s-a făcut nimic: acest proiect conține modificări nesalvate.
+copies-keep-received-open-gone = Nu s-a scris nimic: { $path } este un proiect deschis în Skribisto.
+copies-share-onto-folder-gone = Nu s-a scris nimic: { $path } este un proiect păstrat ca dosar.
+copies-keep-received-changed-gone = Nu s-a scris nimic: fișierul de la { $path } s-a modificat după ce l-ați ales.
+copies-folder-not-whole-gone = Nu s-a scris nimic: proiectul este păstrat ca dosar, iar dosarul nu se află întreg pe acest calculator așa cum a fost salvat ultima oară. O salvare de pe alt calculator poate încă să sosească.
+copies-replace-moved-gone = Nu s-a înlocuit nimic: unul dintre cele două fișiere s-a schimbat după ce au fost comparate.
+copies-replace-moved-kept-gone = Nu s-a înlocuit nimic: fișierul proiectului dvs. s-a schimbat în timp ce copia era pusă în locul lui. Fișierul care se afla acolo înainte este păstrat în { $path }.
+copies-merge-nothing-gone = Cele două nu mai diferă astfel: unul conține acum tot ce conține celălalt.
+copies-newer-version-text-gone = { $name } a fost scris de o versiune de Skribisto mai nouă decât cea de pe acest calculator.
+copies-merge-other-newer-version-gone = Nu s-a scris nimic: { $name } a fost scris de o versiune de Skribisto mai nouă decât cea de pe acest calculator.
+copies-merge-mine-changed-gone = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp.
+copies-merge-mine-changed-kept-gone = Nu s-a îmbinat nimic: fișierul proiectului dvs. s-a schimbat între timp. Fișierul care se afla acolo înainte este păstrat în { $path }.
+copies-folder-busy-gone = Nu s-a făcut nimic: dosarul proiectului { $path } era în curs de înlocuire de către altă fereastră sau alt program.
+copies-folder-in-doubt-gone = Nu s-a făcut nimic: o înlocuire anterioară a dosarului proiectului a fost întreruptă, iar Skribisto nu poate ști cum să o termine în siguranță. Nota rămasă este { $path }.
+copies-folder-cannot-swap-gone = Nu s-a făcut nimic: dosarul proiectului { $path } nu poate fi înlocuit în întregime acolo unde se află.
+copies-folder-copy-inside-gone = Nu s-a făcut nimic: copia { $path } se afla în dosarul proiectului, care este înlocuit în întregime.
+copies-folder-not-here-gone = Nu s-a făcut nimic: proiectul { $path } nu este încă pe acest calculator; serviciul care îl sincronizează îl păstrează deocamdată în altă parte.
+copies-request-refused-gone = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută.
 copies-request-refused = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută. Încercați din nou; dacă se repetă, raportați problema.
 # Întrebare pusă când un fișier care se deschide conține un proiect pe care scriitorul îl are deja.
 copies-offer-title = Aveți deja acest proiect

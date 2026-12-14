@@ -4985,6 +4985,27 @@ copies-keep-received-changed = Er is niets geschreven: het bestand op { $path } 
 copies-compare-not-saved = Er is niets vergeleken: dit project kon niet eerst worden opgeslagen. Wat het opslaan tegenhield, zegt waarom.
 copies-compare-project-changed = Er is niets vergeleken: dit venster toont nu een ander project.
 copies-received-left = Wat het andere apparaat stuurde, is achtergelaten in het uitwisselingsvenster: die kopie staat niet meer op deze computer, dus dit kan niet opnieuw worden geprobeerd. Wissel opnieuw uit om de kopie te ontvangen.
+# Gezegd in plaats van de zinnen waarnaar ze genoemd zijn, wanneer wat een ander apparaat stuurde in het uitwisselingsvenster is achtergelaten en met de weigering is verdwenen: alleen waarom er niets is geschreven, zonder volgende stap. `copies-received-left` wordt onder elk ervan getoond.
+copies-other-windows-gone = Er is niets gedaan: dit werk is geopend in andere vensters.
+copies-save-running-gone = Er is niets gedaan: het opslaan van dit werk was nog bezig.
+copies-save-first-gone = Er is niets gedaan: dit project bevat wijzigingen die niet zijn opgeslagen.
+copies-keep-received-open-gone = Er is niets geschreven: { $path } is een project dat in Skribisto geopend is.
+copies-share-onto-folder-gone = Er is niets geschreven: { $path } is een project dat als map wordt bewaard.
+copies-keep-received-changed-gone = Er is niets geschreven: het bestand op { $path } is gewijzigd nadat u het koos.
+copies-folder-not-whole-gone = Er is niets geschreven: het project wordt als map bewaard, en niet die hele map staat op deze computer zoals ze het laatst is opgeslagen. Een opslag vanaf een andere computer komt misschien nog binnen.
+copies-replace-moved-gone = Er is niets vervangen: een van de twee bestanden is gewijzigd nadat ze waren vergeleken.
+copies-replace-moved-kept-gone = Er is niets vervangen: het bestand van uw project is gewijzigd terwijl de kopie op zijn plaats werd gezet. Het bestand dat er eerder stond, wordt bewaard in { $path }.
+copies-merge-nothing-gone = De twee verschillen niet meer op die manier: een van beide bevat nu alles wat de andere bevat.
+copies-newer-version-text-gone = { $name } is geschreven door een nieuwere versie van Skribisto dan die op deze computer.
+copies-merge-other-newer-version-gone = Er is niets geschreven: { $name } is geschreven door een nieuwere versie van Skribisto dan die op deze computer.
+copies-merge-mine-changed-gone = Er is niets samengevoegd: het bestand van uw project is intussen gewijzigd.
+copies-merge-mine-changed-kept-gone = Er is niets samengevoegd: het bestand van uw project is intussen gewijzigd. Het bestand dat er eerder stond, wordt bewaard in { $path }.
+copies-folder-busy-gone = Er is niets gedaan: de projectmap { $path } werd op dat moment door een ander venster of programma vervangen.
+copies-folder-in-doubt-gone = Er is niets gedaan: een eerdere vervanging van de projectmap is onderbroken en Skribisto weet niet hoe die veilig af te maken. De achtergelaten notitie is { $path }.
+copies-folder-cannot-swap-gone = Er is niets gedaan: de projectmap { $path } kan op deze plek niet in zijn geheel worden vervangen.
+copies-folder-copy-inside-gone = Er is niets gedaan: de kopie { $path } stond in de projectmap, die in zijn geheel wordt vervangen.
+copies-folder-not-here-gone = Er is niets gedaan: het project { $path } staat nog niet op deze computer; de dienst die het synchroniseert, bewaart het voorlopig elders.
+copies-request-refused-gone = Er is niets gedaan: Skribisto kon dit verzoek niet uitvoeren zoals het werd gedaan.
 copies-request-refused = Er is niets gedaan: Skribisto kon dit verzoek niet uitvoeren zoals het werd gedaan. Probeer het opnieuw; gebeurt het weer, meld het dan.
 # Gevraagd wanneer een bestand dat wordt geopend een project bevat dat de schrijver al heeft.
 copies-offer-title = U hebt dit project al

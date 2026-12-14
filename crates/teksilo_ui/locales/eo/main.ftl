@@ -4824,6 +4824,27 @@ copies-keep-received-changed = Nenio estis skribita: la dosiero ĉe { $path } ŝ
 copies-compare-not-saved = Nenio estis komparita: ĉi tiu verko ne povis esti unue konservita. Kio haltigis la konservadon, diras kial.
 copies-compare-project-changed = Nenio estis komparita: ĉi tiu fenestro nun montras alian verkon.
 copies-received-left = Kion la alia aparato sendis, estis lasita en la interŝanĝa fenestro: tiu kopio ne plu estas en ĉi tiu komputilo, do tio ne povas esti reprovita. Interŝanĝu denove por ricevi la kopion.
+# Dirita anstataŭ la frazoj, kies nomon ili portas, kiam tio, kion alia aparato sendis, estis lasita en la interŝanĝa fenestro kaj malaperis kun la rifuzo: nur kial nenio estis skribita, sen ia sekva paŝo. Sub ĉiu estas montrata `copies-received-left`.
+copies-other-windows-gone = Nenio estis farita: ĉi tiu verko estas malfermita en aliaj fenestroj.
+copies-save-running-gone = Nenio estis farita: konservado de ĉi tiu verko ankoraŭ funkciis.
+copies-save-first-gone = Nenio estis farita: ĉi tiu verko enhavas ŝanĝojn, kiuj ne estas konservitaj.
+copies-keep-received-open-gone = Nenio estis skribita: { $path } estas verko malfermita en Skribisto.
+copies-share-onto-folder-gone = Nenio estis skribita: { $path } estas verko konservita kiel dosierujo.
+copies-keep-received-changed-gone = Nenio estis skribita: la dosiero ĉe { $path } ŝanĝiĝis post kiam vi elektis ĝin.
+copies-folder-not-whole-gone = Nenio estis skribita: ĉi tiu verko estas konservita kiel dosierujo, kaj ne la tuta dosierujo troviĝas sur ĉi tiu komputilo tia, kia ĝi estis laste konservita. Konservo de alia komputilo eble ankoraŭ alvenas.
+copies-replace-moved-gone = Nenio estis anstataŭigita: unu el la du dosieroj ŝanĝiĝis post la komparo.
+copies-replace-moved-kept-gone = Nenio estis anstataŭigita: la dosiero de via verko ŝanĝiĝis, dum la kopio estis metata en ĝian lokon. La dosiero, kiu estis tie antaŭe, estas konservita en { $path }.
+copies-merge-nothing-gone = La du ne plu malsamas tiel: unu nun enhavas ĉion, kion enhavas la alia.
+copies-newer-version-text-gone = { $name } estis skribita de pli nova versio de Skribisto ol tiu en ĉi tiu komputilo.
+copies-merge-other-newer-version-gone = Nenio estis skribita: { $name } estis skribita de pli nova versio de Skribisto ol tiu en ĉi tiu komputilo.
+copies-merge-mine-changed-gone = Nenio estis kunfandita: la dosiero de via verko ŝanĝiĝis intertempe.
+copies-merge-mine-changed-kept-gone = Nenio estis kunfandita: la dosiero de via verko ŝanĝiĝis intertempe. La dosiero, kiu estis tie antaŭe, estas konservita en { $path }.
+copies-folder-busy-gone = Nenio estis farita: alia fenestro aŭ programo estis anstataŭiganta la projektan dosierujon { $path }.
+copies-folder-in-doubt-gone = Nenio estis farita: antaŭa anstataŭigo de la projekta dosierujo estis interrompita, kaj Skribisto ne povas scii, kiel sekure fini ĝin. La lasita noto estas { $path }.
+copies-folder-cannot-swap-gone = Nenio estis farita: la projekta dosierujo { $path } ne povas esti anstataŭigita tuta tie, kie ĝi estas.
+copies-folder-copy-inside-gone = Nenio estis farita: la kopio { $path } troviĝis en la projekta dosierujo, kiu estas anstataŭigata tuta.
+copies-folder-not-here-gone = Nenio estis farita: la projekto { $path } ankoraŭ ne estas en ĉi tiu komputilo; la servo, kiu sinkronigas ĝin, tenas ĝin aliloke nuntempe.
+copies-request-refused-gone = Nenio estis farita: Skribisto ne povis plenumi ĉi tiun peton tia, kia ĝi estis farita.
 copies-request-refused = Nenio estis farita: Skribisto ne povis plenumi ĉi tiun peton tia, kia ĝi estis farita. Reprovu; se tio denove okazas, bonvolu raporti ĝin.
 # Demandata, kiam malfermata dosiero enhavas verkon, kiun la verkisto jam havas.
 copies-offer-title = Vi jam havas ĉi tiun verkon

@@ -5071,6 +5071,27 @@ copies-keep-received-changed = Es wurde nichts geschrieben: Die Datei unter { $p
 copies-compare-not-saved = Es wurde nichts verglichen: Dieses Projekt konnte nicht zuerst gespeichert werden. Was das Speichern verhindert hat, sagt, warum.
 copies-compare-project-changed = Es wurde nichts verglichen: Dieses Fenster zeigt jetzt ein anderes Projekt.
 copies-received-left = Was das andere Gerät gesendet hat, wurde im Austauschfenster zurückgelassen: Die gesendete Kopie ist nicht mehr auf diesem Computer, daher kann dies nicht erneut versucht werden. Tauschen Sie erneut aus, um die Kopie zu empfangen.
+# Wird anstelle der Sätze gesagt, nach denen sie benannt sind, wenn das, was ein anderes Gerät gesendet hat, im Austauschfenster zurückgelassen wurde und mit der Ablehnung verschwunden ist: nur, warum nichts geschrieben wurde, ohne nächsten Schritt. `copies-received-left` wird unter jedem angezeigt.
+copies-other-windows-gone = Es wurde nichts getan: Dieses Werk ist in anderen Fenstern geöffnet.
+copies-save-running-gone = Es wurde nichts getan: Das Speichern dieses Werks lief noch.
+copies-save-first-gone = Es wurde nichts getan: Dieses Projekt enthält Änderungen, die nicht gespeichert sind.
+copies-keep-received-open-gone = Es wurde nichts geschrieben: { $path } ist ein in Skribisto geöffnetes Projekt.
+copies-share-onto-folder-gone = Es wurde nichts geschrieben: { $path } ist ein Projekt, das als Ordner gespeichert ist.
+copies-keep-received-changed-gone = Es wurde nichts geschrieben: Die Datei unter { $path } hat sich geändert, nachdem Sie sie gewählt haben.
+copies-folder-not-whole-gone = Es wurde nichts geschrieben: Das Projekt wird als Ordner aufbewahrt, und dieser Ordner liegt nicht vollständig so auf diesem Computer, wie er zuletzt gespeichert wurde. Eine Speicherung von einem anderen Computer ist vielleicht noch unterwegs.
+copies-replace-moved-gone = Es wurde nichts ersetzt: Eine der beiden Dateien hat sich nach dem Vergleich geändert.
+copies-replace-moved-kept-gone = Es wurde nichts ersetzt: Die Datei Ihres Projekts hat sich geändert, während die Kopie an ihre Stelle gesetzt wurde. Die Datei, die vorher dort lag, wird unter { $path } aufbewahrt.
+copies-merge-nothing-gone = Die beiden unterscheiden sich so nicht mehr: Eines von ihnen enthält jetzt alles, was das andere enthält.
+copies-newer-version-text-gone = { $name } wurde mit einer neueren Version von Skribisto geschrieben als der auf diesem Computer.
+copies-merge-other-newer-version-gone = Es wurde nichts geschrieben: { $name } wurde mit einer neueren Version von Skribisto geschrieben als der auf diesem Computer.
+copies-merge-mine-changed-gone = Es wurde nichts zusammengeführt: Die Datei Ihres Projekts hat sich inzwischen geändert.
+copies-merge-mine-changed-kept-gone = Es wurde nichts zusammengeführt: Die Datei Ihres Projekts hat sich inzwischen geändert. Die Datei, die vorher dort lag, wird unter { $path } aufbewahrt.
+copies-folder-busy-gone = Es wurde nichts getan: Der Projektordner { $path } wurde gerade von einem anderen Fenster oder Programm ersetzt.
+copies-folder-in-doubt-gone = Es wurde nichts getan: Ein früheres Ersetzen des Projektordners wurde unterbrochen, und Skribisto kann nicht sicher sagen, wie es abgeschlossen werden soll. Die hinterlassene Notiz ist { $path }.
+copies-folder-cannot-swap-gone = Es wurde nichts getan: Der Projektordner { $path } kann an seinem Ort nicht als Ganzes ersetzt werden.
+copies-folder-copy-inside-gone = Es wurde nichts getan: Die Kopie { $path } lag im Projektordner, der als Ganzes ersetzt wird.
+copies-folder-not-here-gone = Es wurde nichts getan: Das Projekt { $path } ist noch nicht auf diesem Computer; der Dienst, der es synchronisiert, bewahrt es vorerst anderswo auf.
+copies-request-refused-gone = Es wurde nichts getan: Skribisto konnte diese Anfrage so, wie sie gestellt wurde, nicht ausführen.
 copies-request-refused = Es wurde nichts getan: Skribisto konnte diese Anfrage so, wie sie gestellt wurde, nicht ausführen. Versuchen Sie es erneut; wenn es wieder geschieht, melden Sie es bitte.
 # Frage, wenn eine Datei, die geöffnet wird, ein Projekt enthält, das es schon gibt.
 copies-offer-title = Dieses Projekt haben Sie bereits

@@ -171,6 +171,11 @@ impl Widget for TestWindow {
     }
 }
 
+/// The window of a [`Side`].
+fn window() -> teksilo::core::TeksiloWindowId {
+    teksilo::core::TeksiloWindowId::new(1)
+}
+
 /// One computer: its project, its window's view-models, and the dialog's tree.
 struct Side {
     project: RealProject,
@@ -179,6 +184,12 @@ struct Side {
     vm: ExchangeViewModel,
     tree: WidgetTree,
     posted: crate::test_support::PostedEvents,
+    /// The window's notices, shown in the tree as a window shows them.
+    toasts: teksilo::widgets::ToastRegistry,
+    /// What the notices are built under.
+    toast_host: WidgetId,
+    /// Whether the editors hand their text over when the copies ask.
+    flush_ok: Rc<std::cell::Cell<bool>>,
     /// The dialog, once built in the tree.
     dialog: Option<WidgetId>,
     /// The dialog's own `on_dismiss`, as the framework calls it.
@@ -193,6 +204,12 @@ struct Side {
 
 impl Side {
     fn new(project: RealProject, name: &'static str) -> Self {
+        Self::with_role(project, name, WindowRole::Owner)
+    }
+
+    /// [`Self::new`], for a window of the given role on its Work.
+    fn with_role(project: RealProject, name: &'static str, role: WindowRole) -> Self {
+        let flush_ok = Rc::new(std::cell::Cell::new(true));
         let save_state = SaveStateViewModel::new(project.app_ctx.clone(), project.ids.clone());
         let request_save: Rc<dyn Fn()> = Rc::new({
             let save_state = save_state.clone();
@@ -204,7 +221,10 @@ impl Side {
         let mut copies = CopiesViewModel::new(
             project.app_ctx.clone(),
             project.ids.clone(),
-            Rc::new(|| true),
+            Rc::new({
+                let flush_ok = flush_ok.clone();
+                move || flush_ok.get()
+            }),
             save_state.clone(),
             SaveAsViewModel::new(
                 project.app_ctx.clone(),
@@ -220,7 +240,7 @@ impl Side {
                 Signal::new(false),
             ),
             WorkRegistry::new(),
-            WindowRole::Owner,
+            role,
         );
         copies.set_aside_in(aside.path());
         let state = tempfile::tempdir().unwrap();
@@ -234,7 +254,21 @@ impl Side {
             Some(state.path().to_path_buf()),
             loopback(),
         );
-        let (mut tree, posted) = crate::test_support::tree_with_delivered_events(&project.app_ctx);
+        let (mut tree, posted, toasts, toast_host) =
+            crate::test_support::tree_with_delivered_events_and_toasts(&project.app_ctx);
+        tree.set_window_state(teksilo::core::window::WindowState::new(
+            teksilo::core::WindowStateInit {
+                id: window(),
+                string_id: Some("project".to_string()),
+                placement: teksilo::core::window::WindowPlacement::Floating,
+                title: "Novel".to_string(),
+                size: (1000, 800),
+                position: (0, 0),
+                focused: true,
+                resizable: true,
+                always_on_top: false,
+            },
+        ));
         let dismissed_by_close = Rc::new(std::cell::Cell::new(0));
         let closes_heard = Rc::new(std::cell::Cell::new(0));
         tree.add(TestWindow {
@@ -253,6 +287,9 @@ impl Side {
             vm,
             tree,
             posted,
+            toasts,
+            toast_host,
+            flush_ok,
             dialog: None,
             on_dismiss: None,
             dismissed_by_close,
@@ -409,6 +446,43 @@ impl Side {
         self.answer_taken_down();
     }
 
+    /// The notices the window shows, as it shows them: each one's title, then
+    /// every line of text under that title, in order (what the notice says
+    /// under its title comes first, then the notice's own controls).
+    fn notices(&mut self) -> Vec<(String, Vec<String>)> {
+        // The window shows the notices about the Work it is on, as the
+        // application binds it when a Work is loaded.
+        let work = self.project.ids.work_id.get();
+        self.toasts
+            .set_window_audience(window(), work.map(teksilo::widgets::ToastAudience::new));
+        self.layout();
+        let mut surfaces = Vec::new();
+        collect(&self.tree, self.toast_host, "ToastSurface", &mut surfaces);
+        surfaces
+            .into_iter()
+            .filter_map(|surface| {
+                let title = self
+                    .tree
+                    .try_accessibility_node(surface)?
+                    .name()?
+                    .to_string();
+                let mut under = Vec::new();
+                said_under(&self.tree, surface, &title, &mut under);
+                under.dedup();
+                Some((title, under))
+            })
+            .collect()
+    }
+
+    /// What the notice titled `title` says under its title, or `None` when the
+    /// window shows no such notice.
+    fn notice(&mut self, title: &str) -> Option<Vec<String>> {
+        self.notices()
+            .into_iter()
+            .find(|(shown, _)| shown == title)
+            .map(|(_, under)| under)
+    }
+
     fn ending(&self) -> Ending {
         match self.vm.stage() {
             Stage::Ended(e) => e,
@@ -443,6 +517,20 @@ fn collect(tree: &WidgetTree, root: WidgetId, needle: &str, out: &mut Vec<Widget
     }
 }
 
+/// What the widgets under `root` say, in order, `title` apart.
+fn said_under(tree: &WidgetTree, root: WidgetId, title: &str, out: &mut Vec<String>) {
+    for child in tree.children(root) {
+        if let Some(name) = tree
+            .try_accessibility_node(child)
+            .and_then(|node| node.name().map(str::to_string))
+            .filter(|name| !name.is_empty() && name != title)
+        {
+            out.push(name);
+        }
+        said_under(tree, child, title, out);
+    }
+}
+
 /// Deliver what ends on either side until `done` holds.
 fn until(host: &mut Side, guest: &mut Side, what: &str, done: impl Fn(&Side, &Side) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(120);
@@ -465,13 +553,21 @@ fn until(host: &mut Side, guest: &mut Side, what: &str, done: impl Fn(&Side, &Si
 /// Two computers with the same project: the host's, and a copy of its file opened
 /// by another backend.
 fn two_computers() -> (Side, Side) {
+    two_computers_with(WindowRole::Owner)
+}
+
+/// [`two_computers`], the host's window having the role `host_role` on its Work.
+fn two_computers_with(host_role: WindowRole) -> (Side, Side) {
     let host = RealProject::empty_novel();
     host.save();
     let dir = tempfile::tempdir().unwrap();
     let theirs = dir.path().join("Novel.skrib");
     std::fs::copy(&host.path, &theirs).unwrap();
     let guest = RealProject::opened(theirs, dir);
-    (Side::new(host, "Desk"), Side::new(guest, "Laptop"))
+    (
+        Side::with_role(host, "Desk", host_role),
+        Side::new(guest, "Laptop"),
+    )
 }
 
 fn state(path: &str) -> String {
@@ -1717,50 +1813,399 @@ fn a_copy_used_after_the_dialog_opened_again_is_let_go() {
     });
 }
 
-/// The writer left the copy while its comparison ran, then chose something in
-/// the answer that is refused: the refusal says the copy is gone and nothing
-/// can be tried again, which is what remains once the answer has gone.
+/// What is said under a notice when the copy it is about was left in the
+/// exchange and went with it.
+const LEFT_LINE: &str = "What the other device sent was left in the exchange dialog: it is no longer on this computer, so this cannot be tried again. Exchange again to receive it.";
+
+/// The words a notice uses to send the writer back to a copy: none of them may
+/// stand in the title of a notice about a copy that is gone.
+const NEXT_STEPS: [&str; 9] = [
+    "again",
+    "Choose",
+    "Close them",
+    "first",
+    "Try",
+    "Move the copy",
+    "Update Skribisto",
+    "Look at",
+    "Open the project",
+];
+
+/// A refusal of something chosen in the answer about a copy that came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Refused {
+    /// *Open the copy*, kept onto a project open in another window.
+    KeepOntoOpen,
+    /// *Open the copy*, kept onto a project kept as a folder.
+    KeepOntoFolder,
+    /// *Open the copy*, and a file appears at the place while the copy is written.
+    KeepChanged,
+    /// *Open the copy*, and a project is opened at the place while the copy is written.
+    KeepOpenedMeanwhile,
+    /// *Open the copy*, into a folder that is not there.
+    KeepUnwritable,
+    /// *Replace this project* with something unsaved here.
+    ReplaceUnsaved,
+    /// *Replace this project* while a save runs.
+    ReplaceSaveRunning,
+    /// *Replace this project* when the editors cannot hand over their text.
+    ReplaceUnreadText,
+    /// *Replace this project* from a window that is not alone on its Work.
+    ReplaceOtherWindows,
+    /// *Bring them together…* with something unsaved here.
+    MergeUnsaved,
+}
+
+impl Refused {
+    const ALL: [Refused; 10] = [
+        Refused::KeepOntoOpen,
+        Refused::KeepOntoFolder,
+        Refused::KeepChanged,
+        Refused::KeepOpenedMeanwhile,
+        Refused::KeepUnwritable,
+        Refused::ReplaceUnsaved,
+        Refused::ReplaceSaveRunning,
+        Refused::ReplaceUnreadText,
+        Refused::ReplaceOtherWindows,
+        Refused::MergeUnsaved,
+    ];
+
+    fn choice(self) -> &'static str {
+        match self {
+            Refused::KeepOntoOpen
+            | Refused::KeepOntoFolder
+            | Refused::KeepChanged
+            | Refused::KeepOpenedMeanwhile
+            | Refused::KeepUnwritable => OPEN_COPY,
+            Refused::ReplaceUnsaved
+            | Refused::ReplaceSaveRunning
+            | Refused::ReplaceUnreadText
+            | Refused::ReplaceOtherWindows => REPLACE,
+            Refused::MergeUnsaved => MERGE,
+        }
+    }
+
+    /// What the refusal's notice is titled, about the place `path`: with the
+    /// copy still here (`gone` false), and once it has gone with the refusal.
+    /// For [`Refused::KeepUnwritable`] the title goes on with the system's own
+    /// error, which is not spelled here.
+    fn title(self, path: &str, gone: bool) -> String {
+        match (self, gone) {
+            (Refused::KeepOntoOpen | Refused::KeepOpenedMeanwhile, false) => format!(
+                "Nothing was written: {path} is a project open in Skribisto. Choose another name or another folder."
+            ),
+            (Refused::KeepOntoOpen | Refused::KeepOpenedMeanwhile, true) => {
+                format!("Nothing was written: {path} is a project open in Skribisto.")
+            }
+            (Refused::KeepOntoFolder, false) => format!(
+                "Nothing was written: {path} is a project kept as a folder. Choose another name."
+            ),
+            (Refused::KeepOntoFolder, true) => {
+                format!("Nothing was written: {path} is a project kept as a folder.")
+            }
+            (Refused::KeepChanged, false) => format!(
+                "Nothing was written: the file at {path} changed after you chose it. Keep the copy again."
+            ),
+            (Refused::KeepChanged, true) => {
+                format!("Nothing was written: the file at {path} changed after you chose it.")
+            }
+            (Refused::KeepUnwritable, _) => format!("The copy could not be kept at {path}: "),
+            (Refused::ReplaceUnsaved | Refused::MergeUnsaved, false) => {
+                "Save this project first: a copy is compared with what is on disk.".to_string()
+            }
+            (Refused::ReplaceUnsaved | Refused::MergeUnsaved, true) => {
+                "Nothing was done: this project holds changes that are not saved.".to_string()
+            }
+            (Refused::ReplaceSaveRunning, false) => {
+                "A save of this work is still running. Choose again when it has finished."
+                    .to_string()
+            }
+            (Refused::ReplaceSaveRunning, true) => {
+                "Nothing was done: a save of this work was still running.".to_string()
+            }
+            (Refused::ReplaceUnreadText, _) => {
+                "The text being edited could not be read. Nothing was done.".to_string()
+            }
+            (Refused::ReplaceOtherWindows, false) => {
+                "This work is open in other windows. Close them, then choose again.".to_string()
+            }
+            (Refused::ReplaceOtherWindows, true) => {
+                "Nothing was done: this work is open in other windows.".to_string()
+            }
+        }
+    }
+}
+
+/// Bring `host` to the answer about the copy `guest` sent that offers
+/// `refused`'s choice, then have that choice refused, the copy having been left
+/// in the exchange first when `leave`. Returns where the copy was, and the
+/// place the refusal names (empty when it names none).
+fn refuse_the_choice(
+    host: &mut Side,
+    guest: &mut Side,
+    refused: Refused,
+    leave: bool,
+    place: &Path,
+) -> (String, String) {
+    let choice = refused.choice();
+    guest.add_scene("Written on the laptop");
+    if refused == Refused::MergeUnsaved {
+        // Both changed: the copy is compared from the decision.
+        host.add_scene("Written on the desk");
+    }
+    up_to_the_question(host, guest);
+    exchange(host, guest);
+    let incoming = match host.vm.stage() {
+        Stage::Ended(ending) => ending.incoming().unwrap().to_string(),
+        Stage::Deciding { incoming, .. } => incoming,
+        other => panic!("{refused:?}: {other:?}"),
+    };
+    host.click("Compare and decide…");
+    if leave {
+        // The dialog again while the comparison runs, and what came is left: by
+        // its own button from the ending; from the decision, the dialog opened
+        // again lets it go.
+        host.open_dialog();
+        if refused != Refused::MergeUnsaved {
+            host.click("Close");
+            host.click("Leave it and close");
+        }
+        assert!(!host.copies.has_received(&incoming), "{refused:?}: left");
+    }
+    until_one(host, "the comparison", |s| {
+        !s.copies.waits_for_a_save() && s.copies.running_ops().is_empty()
+    });
+    let (_, offered) = host.answer(&[choice]);
+    assert_eq!(offered, [true], "{refused:?}");
+    assert!(Path::new(&incoming).exists(), "the answer still holds it");
+    let target = match refused {
+        Refused::KeepOntoOpen => {
+            let open_there = place.join("Open elsewhere.skrib");
+            std::fs::write(&open_there, b"another project").unwrap();
+            crate::shell::open_registry::claim(&open_there.to_string_lossy(), "Open");
+            open_there
+        }
+        Refused::KeepOntoFolder => {
+            let folder = place.join("Kept as a folder");
+            std::fs::create_dir(&folder).unwrap();
+            folder
+        }
+        Refused::KeepChanged => {
+            crate::copies::WHILE_KEEPING.with(|w| {
+                *w.borrow_mut() = Some(Box::new(|to: &Path| {
+                    std::fs::write(to, b"written meanwhile").unwrap();
+                }));
+            });
+            place.join("Novel (kept).skrib")
+        }
+        Refused::KeepOpenedMeanwhile => {
+            crate::copies::WHILE_KEEPING.with(|w| {
+                *w.borrow_mut() = Some(Box::new(|to: &Path| {
+                    crate::shell::open_registry::claim(&to.to_string_lossy(), "Open");
+                }));
+            });
+            place.join("Novel (kept).skrib")
+        }
+        Refused::KeepUnwritable => place.join("no such folder").join("Novel (kept).skrib"),
+        Refused::ReplaceUnsaved | Refused::MergeUnsaved => {
+            host.add_scene_unsaved("Typed here");
+            std::path::PathBuf::new()
+        }
+        Refused::ReplaceSaveRunning => {
+            host.save_state.saving().set(true);
+            std::path::PathBuf::new()
+        }
+        Refused::ReplaceUnreadText => {
+            host.flush_ok.set(false);
+            std::path::PathBuf::new()
+        }
+        Refused::ReplaceOtherWindows => std::path::PathBuf::new(),
+    };
+    let target = target.to_string_lossy().into_owned();
+    if choice == OPEN_COPY {
+        crate::copies::KEEP_DIALOG.with(|k| k.borrow_mut().push_back(Some(target.clone())));
+    }
+    crate::copies::REFUSALS.with(|r| r.borrow_mut().clear());
+    host.answer_with(choice);
+    crate::copies::WHILE_KEEPING.with(|w| w.borrow_mut().take());
+    crate::shell::open_registry::release(&target);
+    host.save_state.saving().set(false);
+    (incoming, target)
+}
+
+/// The writer left the copy while its answer was on screen, then chose
+/// something in the answer that is refused. Whatever the refusal, its notice
+/// says only why nothing was written, and under it that the copy is no longer
+/// on this computer and that exchanging again brings it: no title sends the
+/// writer back to a copy that went with the answer. With the copy not left,
+/// the same refusal says what to do before trying again, and the copy is there
+/// to try with.
 #[test]
 fn a_refusal_after_the_copy_was_left_says_it_is_gone() {
     let _one = one_at_a_time();
     let _registry = IsolatedOpenRegistry::new();
     with_real_messages(|| {
-        let left_line = "What the other device sent was left in the exchange dialog: it is no longer on this computer, so this cannot be tried again. Exchange again to receive it.";
-        for choice in [OPEN_COPY, REPLACE] {
+        for refused in Refused::ALL {
+            for leave in [true, false] {
+                let (mut host, mut guest) =
+                    two_computers_with(if refused == Refused::ReplaceOtherWindows {
+                        WindowRole::Attached
+                    } else {
+                        WindowRole::Owner
+                    });
+                let place = tempfile::tempdir().unwrap();
+                let (incoming, target) =
+                    refuse_the_choice(&mut host, &mut guest, refused, leave, place.path());
+                let case = format!("{refused:?}, left: {leave}");
+                let shown = host.notices();
+                // One notice, and it is the refusal recorded.
+                assert_eq!(shown.len(), 1, "{case}: {shown:?}");
+                let (title, under) = &shown[0];
+                let recorded = crate::copies::REFUSALS.with(|r| r.borrow().clone());
+                assert_eq!(recorded.len(), 1, "{case}: {recorded:?}");
+                assert!(
+                    recorded[0]
+                        .contains(&format!("title: LocalizedString {{ resolved: {title:?} }}")),
+                    "{case}: {recorded:?}"
+                );
+                let expected = refused.title(&target, leave);
+                if refused == Refused::KeepUnwritable {
+                    assert!(title.starts_with(&expected), "{case}: {title}");
+                } else {
+                    assert_eq!(title, &expected, "{case}");
+                }
+                if leave {
+                    // Why nothing was written, and no way back to the copy: the
+                    // program's own words, the place named apart.
+                    let own_words = expected.replace(&target, "");
+                    for step in NEXT_STEPS {
+                        assert!(!own_words.contains(step), "{case}: {title:?} says {step:?}");
+                    }
+                    assert_eq!(under.first().map(String::as_str), Some(LEFT_LINE), "{case}");
+                    assert!(recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    assert!(!Path::new(&incoming).exists(), "{case}: gone, as said");
+                } else {
+                    assert!(
+                        !under.iter().any(|line| line == LEFT_LINE),
+                        "{case}: {under:?}"
+                    );
+                    assert!(!recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    assert!(host.copies.has_received(&incoming), "{case}");
+                    assert!(Path::new(&incoming).exists(), "{case}: still there");
+                }
+                host.dialog_taken_down();
+            }
+        }
+    });
+}
+
+/// The writer chose *Replace this project*, and left the copy in the exchange
+/// while the replacement ran; the replacement then ends with nothing replaced.
+/// The operation held the last of the copy: its notice says why nothing was
+/// replaced and that the copy is gone, never to bring it in again. With the
+/// copy not left, the same ending says to bring it in again, and it is there.
+#[test]
+fn a_replacement_that_ends_after_the_copy_was_left_says_it_is_gone() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let here = "Nothing was replaced: one of the two files changed after they were compared. Bring the copy in again.";
+        let gone = "Nothing was replaced: one of the two files changed after they were compared.";
+        for leave in [true, false] {
             let (mut host, mut guest) = two_computers();
             guest.add_scene("Written on the laptop");
             up_to_the_question(&mut host, &mut guest);
             exchange(&mut host, &mut guest);
             let incoming = host.ending().incoming().unwrap().to_string();
-            host.click("Compare and decide…");
-            host.open_dialog();
-            host.click("Close");
-            host.click("Leave it and close");
-            until_one(&mut host, "the comparison", |s| {
+            compare_what_came(&mut host, &[REPLACE]);
+            // While the answer is on screen, the project's file changes: another
+            // session saves it. The replacement will find it is not what was
+            // compared.
+            host.add_scene("Written meanwhile");
+            let mine = std::fs::read(host.mine()).unwrap();
+            crate::copies::REFUSALS.with(|r| r.borrow_mut().clear());
+            host.answer_with(REPLACE);
+            assert_eq!(host.copies.running_ops().len(), 1, "the replacement runs");
+            if leave {
+                host.open_dialog();
+                host.click("Close");
+                host.click("Leave it and close");
+                assert!(!host.copies.has_received(&incoming));
+            }
+            assert!(
+                Path::new(&incoming).exists(),
+                "the replacement still reads it"
+            );
+            until_one(&mut host, "the replacement", |s| {
                 s.copies.running_ops().is_empty()
             });
-            host.answer(&[choice]);
-            crate::copies::REFUSALS.with(|r| r.borrow_mut().clear());
-            let elsewhere = tempfile::tempdir().unwrap();
-            if choice == OPEN_COPY {
-                // Kept onto a project open in another window: refused.
-                let open_there = elsewhere.path().join("Open elsewhere.skrib");
-                std::fs::write(&open_there, b"another project").unwrap();
-                crate::shell::open_registry::claim(&open_there.to_string_lossy(), "Open");
-                crate::copies::KEEP_DIALOG.with(|k| {
-                    k.borrow_mut()
-                        .push_back(Some(open_there.to_string_lossy().into()))
-                });
-                host.answer_with(choice);
-                crate::shell::open_registry::release(&open_there.to_string_lossy());
+            assert_eq!(
+                std::fs::read(host.mine()).unwrap(),
+                mine,
+                "nothing replaced"
+            );
+            let recorded = crate::copies::REFUSALS.with(|r| r.borrow().join("\n"));
+            if leave {
+                let under = host
+                    .notice(gone)
+                    .unwrap_or_else(|| panic!("left: the notice shown is {:?}", host.notices()));
+                assert_eq!(under.first().map(String::as_str), Some(LEFT_LINE));
+                assert!(host.notice(here).is_none(), "nothing to bring in again");
+                assert!(!recorded.contains("Bring the copy in again"), "{recorded}");
+                assert!(recorded.contains(LEFT_LINE), "{recorded}");
+                assert!(!Path::new(&incoming).exists(), "gone, as said");
             } else {
-                // Replace while something here is unsaved: refused.
-                host.add_scene_unsaved("Typed here");
-                host.answer_with(choice);
+                let under = host.notice(here).unwrap_or_else(|| {
+                    panic!("not left: the notice shown is {:?}", host.notices())
+                });
+                assert!(!under.iter().any(|line| line == LEFT_LINE), "{under:?}");
+                assert!(!recorded.contains(LEFT_LINE), "{recorded}");
+                assert!(Path::new(&incoming).exists(), "there to bring in again");
             }
-            let said = crate::copies::REFUSALS.with(|r| r.borrow().join("\n"));
-            assert!(said.contains(left_line), "{choice}: {said}");
-            assert!(!Path::new(&incoming).exists(), "{choice}: gone, as said");
+            host.dialog_taken_down();
+        }
+    });
+}
+
+/// Once the comparison of the copy has started, or the copy was left, the
+/// dialog is on its way out and takes nothing more: for as long as its card is
+/// still drawn, it offers nothing to choose.
+#[test]
+fn a_dialog_on_its_way_out_offers_nothing() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        for handed_over in [true, false] {
+            let (mut host, mut guest) = two_computers();
+            guest.add_scene("Written on the laptop");
+            up_to_the_question(&mut host, &mut guest);
+            exchange(&mut host, &mut guest);
+            if handed_over {
+                host.click("Compare and decide…");
+                assert!(matches!(host.vm.stage(), Stage::HandedOver { .. }));
+                assert!(host.shows("Comparing what Laptop sent"));
+            } else {
+                host.click("Close");
+                host.click("Leave it and close");
+                assert_eq!(host.vm.stage(), Stage::Closed);
+            }
+            // The card is still built: nothing removed it in this turn.
+            let dialog = host.dialog.unwrap();
+            for label in [
+                "Show a code",
+                "Enter a code",
+                "Close",
+                "Devices exchanged with…",
+            ] {
+                assert!(!host.shows(label), "{:?} offers {label:?}", host.vm.stage());
+            }
+            host.layout();
+            assert_eq!(
+                host.tree.focusables_in_tab_order(dialog),
+                Vec::<WidgetId>::new(),
+                "{:?}",
+                host.vm.stage()
+            );
             host.dialog_taken_down();
         }
     });

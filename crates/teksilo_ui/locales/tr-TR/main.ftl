@@ -4939,6 +4939,27 @@ copies-keep-received-changed = Hiçbir şey yazılmadı: { $path } konumundaki d
 copies-compare-not-saved = Hiçbir şey karşılaştırılmadı: bu proje önce kaydedilemedi. Kaydetmeyi durduran şey nedenini söylüyor.
 copies-compare-project-changed = Hiçbir şey karşılaştırılmadı: bu pencere artık başka bir proje gösteriyor.
 copies-received-left = Diğer cihazın gönderdiği şey değiş tokuş penceresinde bırakıldı: diğer cihazın gönderdiği kopya artık bu bilgisayarda değil, bu yüzden bu yeniden denenemez. Kopyayı almak için yeniden değiş tokuş yapın.
+# Adlarını aldıkları cümlelerin yerine, başka bir cihazın gönderdiği şey değiş tokuş penceresinde bırakılıp retle birlikte gittiğinde söylenir: yalnızca neden hiçbir şeyin yazılmadığı, sonraki adım olmadan. Her birinin altında `copies-received-left` gösterilir.
+copies-other-windows-gone = Hiçbir şey yapılmadı: bu eser başka pencerelerde de açık.
+copies-save-running-gone = Hiçbir şey yapılmadı: bu eserin bir kaydı hâlâ sürüyordu.
+copies-save-first-gone = Hiçbir şey yapılmadı: bu projede kaydedilmemiş değişiklik var.
+copies-keep-received-open-gone = Hiçbir şey yazılmadı: { $path }, Skribisto'da açık bir proje.
+copies-share-onto-folder-gone = Hiçbir şey yazılmadı: { $path } klasör olarak tutulan bir proje.
+copies-keep-received-changed-gone = Hiçbir şey yazılmadı: { $path } konumundaki dosya, siz onu seçtikten sonra değişti.
+copies-folder-not-whole-gone = Hiçbir şey yazılmadı: proje bir klasör olarak tutuluyor ve bu klasörün tamamı, en son kaydedildiği haliyle bu bilgisayarda değil. Başka bir bilgisayardan yapılan bir kayıt hâlâ geliyor olabilir.
+copies-replace-moved-gone = Hiçbir şey değiştirilmedi: iki dosyadan biri karşılaştırmadan sonra değişti.
+copies-replace-moved-kept-gone = Hiçbir şey değiştirilmedi: kopya yerine konurken projenizin dosyası değişti. Daha önce orada olan dosya { $path } konumunda saklanıyor.
+copies-merge-nothing-gone = İkisi artık bu şekilde ayrılmıyor: biri şimdi ötekinin içerdiği her şeyi içeriyor.
+copies-newer-version-text-gone = { $name } Skribisto'nun bu bilgisayardakinden daha yeni bir sürümüyle yazılmış.
+copies-merge-other-newer-version-gone = Hiçbir şey yazılmadı: { $name } Skribisto'nun bu bilgisayardakinden daha yeni bir sürümüyle yazılmış.
+copies-merge-mine-changed-gone = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti.
+copies-merge-mine-changed-kept-gone = Hiçbir şey birleştirilmedi: bu arada projenizin dosyası değişti. Daha önce orada olan dosya { $path } konumunda saklanıyor.
+copies-folder-busy-gone = Hiçbir şey yapılmadı: { $path } proje klasörü başka bir pencere ya da program tarafından değiştiriliyordu.
+copies-folder-in-doubt-gone = Hiçbir şey yapılmadı: proje klasörünün önceki bir değiştirilmesi yarıda kaldı ve Skribisto bunu güvenle nasıl tamamlayacağını bilemiyor. Geride kalan not: { $path }.
+copies-folder-cannot-swap-gone = Hiçbir şey yapılmadı: { $path } proje klasörü bulunduğu yerde bütünüyle değiştirilemez.
+copies-folder-copy-inside-gone = Hiçbir şey yapılmadı: { $path } kopyası, bütünüyle değiştirilen proje klasörünün içindeydi.
+copies-folder-not-here-gone = Hiçbir şey yapılmadı: { $path } projesi henüz bu bilgisayarda değil; onu eşitleyen hizmet şimdilik başka bir yerde tutuyor.
+copies-request-refused-gone = Hiçbir şey yapılmadı: Skribisto bu isteği yapıldığı biçimiyle yerine getiremedi.
 copies-request-refused = Hiçbir şey yapılmadı: Skribisto bu isteği yapıldığı biçimiyle yerine getiremedi. Yeniden deneyin; yine olursa lütfen bildirin.
 # Açılmakta olan dosya, yazarın zaten sahip olduğu bir projeyi içerdiğinde sorulur.
 copies-offer-title = Bu proje sizde zaten var

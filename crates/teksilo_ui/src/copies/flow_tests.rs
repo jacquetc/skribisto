@@ -697,12 +697,12 @@ fn a_project_that_changed_after_the_answer_is_not_replaced() {
 fn the_writer_is_told_where_the_only_copy_of_their_file_is_kept() {
     with_real_messages(|| {
         let kept = "/home/tav/backups/set-aside/Novel (set aside 2026-08-07 120000).skrib";
-        let said = super::not_replaced(kept).resolve_now();
+        let said = super::not_replaced(kept, super::CopyNow::Here).resolve_now();
         assert!(said.contains(kept), "{said}");
         assert!(said.starts_with("Nothing was replaced"), "{said}");
         // With nothing kept, there is nothing to name.
         assert_eq!(
-            super::not_replaced("").resolve_now(),
+            super::not_replaced("", super::CopyNow::Here).resolve_now(),
             "Nothing was replaced: one of the two files changed after they were compared. Bring the copy in again."
         );
 
@@ -713,14 +713,14 @@ fn the_writer_is_told_where_the_only_copy_of_their_file_is_kept() {
                 kept
             )
         );
-        let said = super::replace_failed(&error).resolve_now();
+        let said = super::replace_failed(&error, super::CopyNow::Here).resolve_now();
         assert_eq!(
             said,
             format!(
                 "The project could not be replaced, and its file is no longer the one it was. The file that was there before is kept at {kept}."
             )
         );
-        let said = super::replace_failed("disk full").resolve_now();
+        let said = super::replace_failed("disk full", super::CopyNow::Here).resolve_now();
         assert_eq!(said, "The project could not be replaced: disk full");
     });
 }
@@ -1050,13 +1050,13 @@ fn a_failed_merge_says_where_the_file_that_was_the_project_is_kept() {
             )
         );
         assert_eq!(
-            merge_flow::merge_failed(&error).resolve_now(),
+            merge_flow::merge_failed(&error, super::CopyNow::Here).resolve_now(),
             format!(
                 "The two could not be brought together, and the project's file is no longer the one it was. The file that was there before is kept at {kept}."
             )
         );
         assert_eq!(
-            merge_flow::merge_failed("disk full").resolve_now(),
+            merge_flow::merge_failed("disk full", super::CopyNow::Here).resolve_now(),
             "The two could not be brought together: disk full"
         );
     });
@@ -1558,8 +1558,8 @@ fn a_folder_that_could_not_be_replaced_is_said_in_words() {
                 frontend::common::refusal_tags::with_path(tag, path)
             );
             for said in [
-                super::replace_failed(&error).resolve_now(),
-                merge_flow::merge_failed(&error).resolve_now(),
+                super::replace_failed(&error, super::CopyNow::Here).resolve_now(),
+                merge_flow::merge_failed(&error, super::CopyNow::Here).resolve_now(),
             ] {
                 assert!(said.starts_with("Nothing was done"), "{said}");
                 assert!(said.contains(path), "{said}");
@@ -1589,8 +1589,8 @@ fn a_refused_request_never_shows_a_tag_to_the_writer() {
             ),
         ] {
             for said in [
-                super::replace_failed(&error).resolve_now(),
-                merge_flow::merge_failed(&error).resolve_now(),
+                super::replace_failed(&error, super::CopyNow::Here).resolve_now(),
+                merge_flow::merge_failed(&error, super::CopyNow::Here).resolve_now(),
             ] {
                 assert!(said.starts_with("Nothing was done"), "{said}");
                 assert!(!said.contains('['), "{said}");
@@ -1625,4 +1625,519 @@ fn a_folder_kept_beside_the_project_is_not_said_to_be_in_backups() {
         "/home/tav/.local/share/skribisto/set-aside/Novel.skrib"
     ));
     assert!(merge_flow::kept_in_backups(Some(backups), backups, ""));
+}
+
+// ── A copy another device sent, left while something still reads it ──────────
+
+/// What is said under a notice when the copy it is about was left in the
+/// exchange and went with it.
+const LEFT_LINE: &str = "What the other device sent was left in the exchange dialog: it is no longer on this computer, so this cannot be tried again. Exchange again to receive it.";
+
+/// The words a notice uses to send the writer back to a copy.
+const NEXT_STEPS: [&str; 9] = [
+    "again",
+    "Choose",
+    "Close them",
+    "first",
+    "Try",
+    "Move the copy",
+    "Update Skribisto",
+    "Look at",
+    "Open the project",
+];
+
+/// The copy of `desk`, as an exchange hands over what another device sent.
+struct Came {
+    /// Where the copy is, in the exchange's folder.
+    path: String,
+    /// The exchange's own hold on that folder, until the writer leaves the copy.
+    exchange: Option<Rc<tempfile::TempDir>>,
+}
+
+impl Came {
+    /// Hand the copy of `desk` to its comparison, from a folder the exchange
+    /// keeps, and let the comparison start.
+    fn handed_over(desk: &mut Desk) -> Self {
+        let scratch = Rc::new(tempfile::tempdir().unwrap());
+        let path = scratch.path().join("Novel (Laptop).skrib");
+        std::fs::copy(desk.copy(), &path).unwrap();
+        let path = path.to_string_lossy().into_owned();
+        let (vm, incoming) = (desk.vm.clone(), path.clone());
+        let request_save = desk.request_save();
+        // Handed over once: the button pressed here stays in the tree, and must
+        // not be one more holder of the folder.
+        let guard = std::cell::Cell::new(Some(scratch.clone()));
+        press(&mut desk.tree, move |c| {
+            if let Some(guard) = guard.take() {
+                vm.compare_received(
+                    c,
+                    incoming.clone(),
+                    request_save.clone(),
+                    guard,
+                    Rc::new(|_, _| {}),
+                )
+            }
+        });
+        assert_eq!(desk.vm.pending.borrow().len(), 1, "the comparison runs");
+        Self {
+            path,
+            exchange: Some(scratch),
+        }
+    }
+
+    /// The writer leaves the copy in the exchange, which lets go of it.
+    fn left(&mut self, desk: &Desk) {
+        desk.vm.forget_received(&self.path);
+        self.exchange.take();
+    }
+
+    fn is_there(&self) -> bool {
+        Path::new(&self.path).exists()
+    }
+}
+
+impl Desk {
+    /// The comparison running ends, and its answer is shown: the box, built in
+    /// the tree.
+    fn answer_box(&mut self) -> teksilo::core::widget_id::WidgetId {
+        self.finish();
+        let request = self
+            .tree
+            .drain_pending_modal_requests()
+            .pop()
+            .expect("the comparison is answered")
+            .request;
+        let ModalContent::Deferred(builder) = request.content else {
+            panic!("a MessageBox presents deferred content");
+        };
+        let built = builder(&mut self.tree);
+        self.tree.layout(SizeProposal::exact(900.0, 600.0));
+        built
+    }
+
+    /// Click `label` in the dialog `built`, which then goes, as a dialog goes
+    /// once answered: what it held goes with it.
+    fn answer_in(&mut self, built: teksilo::core::widget_id::WidgetId, label: &str) {
+        self.click(label);
+        self.tree.destroy_subtree_for_testing(built);
+    }
+
+    /// Wait for the one operation running, and tell the view-model it failed
+    /// with `error`, as the backend's event does.
+    fn fail(&mut self, error: &str) {
+        let op_id = {
+            let pending = self.vm.pending.borrow();
+            assert_eq!(pending.len(), 1, "one operation is running");
+            pending.keys().next().unwrap().clone()
+        };
+        let completion = self
+            .project
+            .app_ctx
+            .long_operation_manager
+            .lock()
+            .unwrap()
+            .completion_signal();
+        assert!(
+            completion.wait_for(&op_id, Some(std::time::Duration::from_secs(60))),
+            "the operation never finished"
+        );
+        let failed = Event {
+            origin: Origin::LongOperation(LongOperationEvent::Failed),
+            ids: vec![],
+            data: Some(serde_json::json!({ "id": op_id, "error": error }).to_string()),
+        };
+        let vm = self.vm.clone();
+        press(&mut self.tree, move |c| vm.on_long_op_failed(c, &failed));
+    }
+}
+
+/// An operation of the copies that reads what another device sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reads {
+    Comparison,
+    Replacement,
+    Reading,
+    Merge,
+}
+
+/// The writer leaves what another device sent while an operation still reads
+/// it, and the operation then fails. Whichever operation it is, it held the
+/// last of the copy: its notice says why nothing was done, in the wording that
+/// names no next step, and under it that the copy is no longer on this
+/// computer. With the copy not left, the same failure says what to do before
+/// trying again, and the copy is there to try with.
+#[test]
+fn an_operation_that_fails_after_its_copy_was_left_says_it_is_gone() {
+    use frontend::common::refusal_tags::with_path;
+    use frontend::copy_management::copies::{BUSY_TAG, NOT_ON_THIS_COMPUTER_TAG};
+    with_real_messages(|| {
+        let busy = with_path(BUSY_TAG, "/home/tav/Novel");
+        let not_here = with_path(NOT_ON_THIS_COMPUTER_TAG, "/home/tav/Novel");
+        let cases = [
+            (
+                Reads::Comparison,
+                "disk full",
+                "The two could not be compared: disk full",
+                "The two could not be compared: disk full",
+            ),
+            (
+                Reads::Replacement,
+                busy.as_str(),
+                "Nothing was done: the project folder /home/tav/Novel is being replaced by another window or program right now. Try again in a moment.",
+                "Nothing was done: the project folder /home/tav/Novel was being replaced by another window or program.",
+            ),
+            (
+                Reads::Reading,
+                not_here.as_str(),
+                "Nothing was done: the project /home/tav/Novel is not on this computer yet; the service that syncs it keeps it elsewhere for now. Let it bring the project onto this computer, then try again.",
+                "Nothing was done: the project /home/tav/Novel is not on this computer yet; the service that syncs it keeps it elsewhere for now.",
+            ),
+            (
+                Reads::Merge,
+                busy.as_str(),
+                "Nothing was done: the project folder /home/tav/Novel is being replaced by another window or program right now. Try again in a moment.",
+                "Nothing was done: the project folder /home/tav/Novel was being replaced by another window or program.",
+            ),
+        ];
+        for (reads, error, here, gone) in cases {
+            for leave in [true, false] {
+                let case = format!("{reads:?}, left: {leave}");
+                let mut desk = match reads {
+                    Reads::Comparison | Reads::Replacement => {
+                        let mut desk = Desk::new();
+                        desk.share();
+                        desk.write_on_the_copy("Written elsewhere");
+                        desk
+                    }
+                    Reads::Reading | Reads::Merge => Desk::each_added_a_scene(),
+                };
+                let mut came = Came::handed_over(&mut desk);
+                // Up to the operation that will fail, started as the writer
+                // starts it: from the answer, and from the review.
+                match reads {
+                    Reads::Comparison => {}
+                    Reads::Replacement => {
+                        let answer = desk.answer_box();
+                        desk.answer_in(answer, REPLACE);
+                    }
+                    Reads::Reading => {
+                        let answer = desk.answer_box();
+                        desk.answer_in(answer, MERGE);
+                    }
+                    Reads::Merge => {
+                        let answer = desk.answer_box();
+                        desk.answer_in(answer, MERGE);
+                        let review = desk.answer_box();
+                        desk.answer_in(review, APPLY);
+                    }
+                }
+                assert_eq!(desk.vm.pending.borrow().len(), 1, "{case}: it runs");
+                if leave {
+                    came.left(&desk);
+                }
+                assert!(came.is_there(), "{case}: the operation still reads it");
+                REFUSALS.with(|r| r.borrow_mut().clear());
+                desk.fail(error);
+                let recorded = REFUSALS.with(|r| r.borrow().clone());
+                assert_eq!(recorded.len(), 1, "{case}: {recorded:?}");
+                let title = |said: &str| format!("title: LocalizedString {{ resolved: {said:?} }}");
+                if leave {
+                    assert!(recorded[0].contains(&title(gone)), "{case}: {recorded:?}");
+                    assert!(recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    for step in NEXT_STEPS {
+                        assert!(!gone.contains(step), "{case}: {gone:?} says {step:?}");
+                    }
+                    assert!(!came.is_there(), "{case}: gone, as said");
+                } else {
+                    assert!(recorded[0].contains(&title(here)), "{case}: {recorded:?}");
+                    assert!(!recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    assert!(came.is_there(), "{case}: there to try again with");
+                }
+            }
+        }
+    });
+}
+
+/// A copy that came is still held by something else when an operation on it
+/// ends with nothing written (here the exchange, which the writer did not
+/// leave it in, then an answer still on screen): it is not said to be gone,
+/// because it is not.
+#[test]
+fn a_copy_something_else_still_holds_is_not_said_to_be_gone() {
+    with_real_messages(|| {
+        let mut desk = Desk::new();
+        desk.share();
+        desk.write_on_the_copy("Written elsewhere");
+        let mut came = Came::handed_over(&mut desk);
+        let answer = desk.answer_box();
+        // A second comparison of the same copy, while the first answer is on
+        // screen; the writer then leaves the copy, and the comparison fails.
+        let (vm, incoming) = (desk.vm.clone(), came.path.clone());
+        press(&mut desk.tree, move |c| {
+            vm.compare_with(c, incoming.clone())
+        });
+        came.left(&desk);
+        REFUSALS.with(|r| r.borrow_mut().clear());
+        desk.fail("disk full");
+        let recorded = REFUSALS.with(|r| r.borrow().join("\n"));
+        assert!(
+            recorded.contains("The two could not be compared: disk full"),
+            "{recorded}"
+        );
+        assert!(!recorded.contains(LEFT_LINE), "{recorded}");
+        assert!(came.is_there(), "the answer on screen still holds it");
+        desk.tree.destroy_subtree_for_testing(answer);
+        assert!(!came.is_there(), "it went with the answer");
+    });
+}
+
+/// A copy the exchange let go because it was used (here, kept as a project of
+/// its own while a replacement of it still ran) was not left: when the
+/// replacement then fails, its notice does not say the copy was left in the
+/// exchange.
+#[test]
+fn a_copy_that_was_used_is_not_said_to_have_been_left() {
+    with_real_messages(|| {
+        let mut desk = Desk::new();
+        desk.share();
+        desk.write_on_the_copy("Written elsewhere");
+        let mut came = Came::handed_over(&mut desk);
+        let answer = desk.answer_box();
+        desk.answer_in(answer, REPLACE);
+        // Used meanwhile: the exchange hears of it and lets go, as it does.
+        let (vm, path) = (desk.vm.clone(), came.path.clone());
+        press(&mut desk.tree, move |c| {
+            vm.tell_received(c, &path, ReceivedNews::Used)
+        });
+        came.left(&desk);
+        REFUSALS.with(|r| r.borrow_mut().clear());
+        desk.fail("disk full");
+        let recorded = REFUSALS.with(|r| r.borrow().join("\n"));
+        assert!(
+            recorded.contains("The project could not be replaced: disk full"),
+            "{recorded}"
+        );
+        assert!(!recorded.contains(LEFT_LINE), "{recorded}");
+    });
+}
+
+/// Every sentence that can stand over "the copy is no longer on this computer"
+/// names no next step: the one left is said under it. Each differs from the
+/// sentence said while the copy is still there, wherever that one names a step.
+#[test]
+fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
+    use frontend::common::refusal_tags::with_path;
+    use frontend::copy_management::copies::{
+        BUSY_TAG, CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG, NO_PLACE_TAG,
+        NOT_ON_THIS_COMPUTER_TAG,
+    };
+    use frontend::copy_management::{CopyMergeAnalysis, CopyMergeResultDto};
+    with_real_messages(|| {
+        let path = "/home/tav/Novel";
+        // Each sentence, as a function of where the copy stands.
+        type Said = Box<dyn Fn(CopyNow) -> LocalizedString>;
+        let mut sentences: Vec<(String, Said)> = Vec::new();
+        for step in [
+            ReplaceStep::OtherWindows,
+            ReplaceStep::SaveRunning,
+            ReplaceStep::FlushFailed,
+            ReplaceStep::Unsaved,
+        ] {
+            sentences.push((
+                format!("{step:?}"),
+                Box::new(move |now| gate_said(step, now).expect("worded").1),
+            ));
+        }
+        assert!(gate_said(ReplaceStep::Go, CopyNow::Gone).is_none());
+        for why in [
+            KeepFailed::Changed,
+            KeepFailed::Open,
+            KeepFailed::OntoFolder,
+            KeepFailed::Io("disk full".to_string()),
+        ] {
+            sentences.push((
+                format!("{why:?}"),
+                Box::new(move |now| not_kept(&why, path, now)),
+            ));
+        }
+        sentences.push(("folder not whole".into(), Box::new(folder_not_whole)));
+        for kept in ["", "/home/tav/set-aside/Novel.skrib"] {
+            sentences.push((
+                format!("not replaced, kept {kept:?}"),
+                Box::new(move |now| not_replaced(kept, now)),
+            ));
+        }
+        for tag in [
+            NOT_ON_THIS_COMPUTER_TAG,
+            BUSY_TAG,
+            IN_DOUBT_TAG,
+            CANNOT_SWAP_TAG,
+            INSIDE_TAG,
+            KEEP_FAILED_TAG,
+            NO_PLACE_TAG,
+        ] {
+            let error = format!("{}: the cause", with_path(tag, path));
+            let failed = error.clone();
+            sentences.push((
+                format!("replace failed {tag}"),
+                Box::new(move |now| replace_failed(&failed, now)),
+            ));
+            sentences.push((
+                format!("merge failed {tag}"),
+                Box::new(move |now| merge_flow::merge_failed(&error, now)),
+            ));
+        }
+        for outcome in [
+            CopyMergeAnalysis::NothingToMerge,
+            CopyMergeAnalysis::OtherUnreadable,
+            CopyMergeAnalysis::OtherNeedsNewerVersion,
+            CopyMergeAnalysis::DifferentProject,
+            CopyMergeAnalysis::MineFolderNotWhole,
+        ] {
+            sentences.push((
+                format!("{outcome:?}"),
+                Box::new(move |now| {
+                    merge::analysis_refusal(&outcome, "Novel (Laptop).skrib", now).expect("worded")
+                }),
+            ));
+        }
+        // A plan that changed keeps the copy with its offer to look again: it is
+        // never said over a copy that is gone, and is not listed here.
+        for (outcome, kept) in [
+            (CopyMergeOutcome::Unanswered, ""),
+            (CopyMergeOutcome::MineChanged, ""),
+            (
+                CopyMergeOutcome::MineChanged,
+                "/home/tav/set-aside/Novel.skrib",
+            ),
+            (CopyMergeOutcome::OtherUnreadable, ""),
+            (CopyMergeOutcome::OtherNeedsNewerVersion, ""),
+            (CopyMergeOutcome::DifferentProject, ""),
+            (CopyMergeOutcome::TargetFolderNotWhole, ""),
+            (CopyMergeOutcome::TargetMissing, ""),
+        ] {
+            let done = CopyMergeResultDto {
+                outcome: outcome.clone(),
+                mine_aside_path: kept.to_string(),
+                ..Default::default()
+            };
+            sentences.push((
+                format!("{outcome:?}, kept {kept:?}"),
+                Box::new(move |now| {
+                    merge::not_merged(&done, "Novel (Laptop).skrib", now).expect("worded")
+                }),
+            ));
+        }
+        let mut twins = 0;
+        for (name, said) in &sentences {
+            let (here, gone) = (
+                said(CopyNow::Here).resolve_now(),
+                said(CopyNow::Gone).resolve_now(),
+            );
+            assert!(!gone.starts_with("copies-"), "{name}: {gone}");
+            for step in NEXT_STEPS {
+                assert!(!gone.contains(step), "{name}: {gone:?} says {step:?}");
+            }
+            if NEXT_STEPS.iter().any(|step| here.contains(step)) {
+                assert_ne!(here, gone, "{name}");
+                twins += 1;
+            } else {
+                assert_eq!(here, gone, "{name}: one wording is enough");
+            }
+        }
+        // The other-windows, save-running and unsaved gates; three ways a keep
+        // is refused; the folder not whole; two replacements that moved; five
+        // folder refusals and the refused request, for a replacement and for a
+        // merge; two readings; four merges that wrote nothing.
+        assert_eq!(twins, 3 + 3 + 1 + 2 + 2 * 6 + 3 + 4, "{twins}");
+    });
+}
+
+/// In every language, a sentence said over "the copy is no longer on this
+/// computer" is there, is not the sentence it stands in for, and is shorter
+/// than it: the step that sentence names is what was taken out. (One is a
+/// sentence of its own, and is only asked to differ.)
+#[test]
+fn every_language_words_a_copy_that_is_gone_without_its_next_step() {
+    let pairs = [
+        ("disk-reopen-other-windows", "copies-other-windows-gone"),
+        ("disk-reopen-save-running", "copies-save-running-gone"),
+        ("copies-save-first", "copies-save-first-gone"),
+        (
+            "copies-keep-received-open",
+            "copies-keep-received-open-gone",
+        ),
+        ("copies-share-onto-folder", "copies-share-onto-folder-gone"),
+        (
+            "copies-keep-received-changed",
+            "copies-keep-received-changed-gone",
+        ),
+        ("copies-folder-not-whole", "copies-folder-not-whole-gone"),
+        ("copies-replace-moved", "copies-replace-moved-gone"),
+        (
+            "copies-replace-moved-kept",
+            "copies-replace-moved-kept-gone",
+        ),
+        ("copies-merge-nothing", "copies-merge-nothing-gone"),
+        (
+            "copies-newer-version-text",
+            "copies-newer-version-text-gone",
+        ),
+        (
+            "copies-merge-other-newer-version",
+            "copies-merge-other-newer-version-gone",
+        ),
+        (
+            "copies-merge-mine-changed",
+            "copies-merge-mine-changed-gone",
+        ),
+        (
+            "copies-merge-mine-changed-kept",
+            "copies-merge-mine-changed-kept-gone",
+        ),
+        ("copies-folder-busy", "copies-folder-busy-gone"),
+        ("copies-folder-in-doubt", "copies-folder-in-doubt-gone"),
+        (
+            "copies-folder-cannot-swap",
+            "copies-folder-cannot-swap-gone",
+        ),
+        (
+            "copies-folder-copy-inside",
+            "copies-folder-copy-inside-gone",
+        ),
+        ("copies-folder-not-here", "copies-folder-not-here-gone"),
+        ("copies-request-refused", "copies-request-refused-gone"),
+    ];
+    let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("locales");
+    let mut seen = 0;
+    for entry in std::fs::read_dir(&locales).unwrap() {
+        let locale = entry.unwrap().path();
+        let file = locale.join("main.ftl");
+        if !file.is_file() {
+            continue;
+        }
+        seen += 1;
+        let text = std::fs::read_to_string(&file).unwrap();
+        let value = |key: &str| {
+            text.lines()
+                .find_map(|line| line.strip_prefix(&format!("{key} = ")))
+                .unwrap_or_else(|| panic!("{}: no {key}", file.display()))
+                .to_string()
+        };
+        for (base, gone) in pairs {
+            let (base_said, gone_said) = (value(base), value(gone));
+            assert_ne!(base_said, gone_said, "{}: {gone}", file.display());
+            // `copies-save-first` is an instruction from its first word: its
+            // sentence for a copy that is gone is written anew, not cut from it.
+            if base != "copies-save-first" {
+                assert!(
+                    gone_said.chars().count() < base_said.chars().count(),
+                    "{}: {gone} is not shorter than {base}",
+                    file.display()
+                );
+            }
+        }
+        assert!(!value("copies-received-left").is_empty());
+    }
+    assert_eq!(seen, 24, "every language");
 }

@@ -29,6 +29,8 @@ use frontend::copy_management::{
     CopyMergeAnalysis, CopyMergeBase, CopyMergeOutcome, CopyMergePlanDto, CopyMergeResultDto,
 };
 
+use super::CopyNow;
+
 /// The writer's answer to one question.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Answer {
@@ -744,23 +746,39 @@ pub(crate) fn base_line(base: &CopyMergeBase) -> LocalizedString {
 }
 
 /// What is said when the two files gave no plan. `None` for a plan that is
-/// ready. `name` is the copy's file name.
-pub(crate) fn analysis_refusal(outcome: &CopyMergeAnalysis, name: &str) -> Option<LocalizedString> {
+/// ready. `name` is the copy's file name; `now`, where the copy stands once this
+/// is read ([`CopyNow`]).
+pub(crate) fn analysis_refusal(
+    outcome: &CopyMergeAnalysis,
+    name: &str,
+    now: CopyNow,
+) -> Option<LocalizedString> {
     let name = name.to_string();
+    let gone = now == CopyNow::Gone;
     Some(match outcome {
         CopyMergeAnalysis::Ready => return None,
+        CopyMergeAnalysis::NothingToMerge if gone => tr!(copies_merge_nothing_gone()),
         CopyMergeAnalysis::NothingToMerge => tr!(copies_merge_nothing()),
         CopyMergeAnalysis::OtherUnreadable => tr!(copies_unreadable_text(name = name)),
+        CopyMergeAnalysis::OtherNeedsNewerVersion if gone => {
+            tr!(copies_newer_version_text_gone(name = name))
+        }
         CopyMergeAnalysis::OtherNeedsNewerVersion => tr!(copies_newer_version_text(name = name)),
         CopyMergeAnalysis::DifferentProject => tr!(copies_different_text(name = name)),
-        CopyMergeAnalysis::MineFolderNotWhole => tr!(copies_folder_not_whole()),
+        CopyMergeAnalysis::MineFolderNotWhole => super::folder_not_whole(now),
     })
 }
 
 /// What is said when a merge ended with nothing brought together. `None` for
-/// one that was. `name` is the copy's file name.
-pub(crate) fn not_merged(done: &CopyMergeResultDto, name: &str) -> Option<LocalizedString> {
+/// one that was. `name` is the copy's file name; `now`, where the copy stands
+/// once this is read ([`CopyNow`]).
+pub(crate) fn not_merged(
+    done: &CopyMergeResultDto,
+    name: &str,
+    now: CopyNow,
+) -> Option<LocalizedString> {
     let name = name.to_string();
+    let gone = now == CopyNow::Gone;
     Some(match done.outcome {
         CopyMergeOutcome::Merged => return None,
         CopyMergeOutcome::PlanChanged => tr!(copies_merge_plan_changed()),
@@ -769,7 +787,16 @@ pub(crate) fn not_merged(done: &CopyMergeResultDto, name: &str) -> Option<Locali
         // copy of the file that was read is kept, it is the only one left of
         // it: the writer has to be told where it is.
         CopyMergeOutcome::MineChanged if done.mine_aside_path.is_empty() => {
-            tr!(copies_merge_mine_changed())
+            if gone {
+                tr!(copies_merge_mine_changed_gone())
+            } else {
+                tr!(copies_merge_mine_changed())
+            }
+        }
+        CopyMergeOutcome::MineChanged if gone => {
+            tr!(copies_merge_mine_changed_kept_gone(
+                path = done.mine_aside_path.clone()
+            ))
         }
         CopyMergeOutcome::MineChanged => {
             tr!(copies_merge_mine_changed_kept(
@@ -777,11 +804,14 @@ pub(crate) fn not_merged(done: &CopyMergeResultDto, name: &str) -> Option<Locali
             ))
         }
         CopyMergeOutcome::OtherUnreadable => tr!(copies_merge_other_unreadable(name = name)),
+        CopyMergeOutcome::OtherNeedsNewerVersion if gone => {
+            tr!(copies_merge_other_newer_version_gone(name = name))
+        }
         CopyMergeOutcome::OtherNeedsNewerVersion => {
             tr!(copies_merge_other_newer_version(name = name))
         }
         CopyMergeOutcome::DifferentProject => tr!(copies_merge_different_project(name = name)),
-        CopyMergeOutcome::TargetFolderNotWhole => tr!(copies_folder_not_whole()),
+        CopyMergeOutcome::TargetFolderNotWhole => super::folder_not_whole(now),
         CopyMergeOutcome::TargetMissing => tr!(copies_merge_target_missing()),
     })
 }
