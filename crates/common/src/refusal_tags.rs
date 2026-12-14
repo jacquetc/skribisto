@@ -55,7 +55,8 @@
 //!   `[anchor-in-trash]`, `[no-book-to-end]`.
 //! - `prose_management::outcome`: `[stale-prose revision=<revision>]`.
 //! - `copy_management::copies`, each followed by a path: `[copies-cancelled]` (no
-//!   path), `[copies-kept-at]`, `[copies-same-file]`, `[copies-busy]`,
+//!   path), `[copies-kept-at]`, `[copies-incoming-kept-at]`, `[copies-same-file]`,
+//!   `[copies-busy]`,
 //!   `[copies-in-doubt]`, `[copies-cannot-swap]`, `[copies-inside-project]` (also of
 //!   a presence file's project path, `copy_management::staged`),
 //!   `[copies-keep-failed]`, `[copies-not-on-this-computer]`,

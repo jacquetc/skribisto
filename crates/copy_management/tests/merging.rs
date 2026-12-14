@@ -1350,7 +1350,10 @@ fn a_conflict_whose_answer_was_not_sent_writes_nothing() {
 }
 
 /// The copy brought in is moved or removed while the merge runs, and the
-/// write then fails: the copy kept of it is the only one left, and stays.
+/// write then fails: the copy kept of it is the only one left, and stays. The
+/// error says so by the tag of a kept copy of what was brought in, never by
+/// the one that says the project's own file is no longer the one in place:
+/// the project is as it was.
 #[test]
 fn a_failed_merge_keeps_the_copy_of_a_file_that_is_no_longer_there() {
     let (dir, here, there) = each_wrote_a_scene();
@@ -1365,11 +1368,19 @@ fn a_failed_merge_keeps_the_copy_of_a_file_that_is_no_longer_there() {
         anyhow::bail!("the disk is full")
     })
     .unwrap_err();
+    let with_causes = format!("{error:#}");
     let error = error.to_string();
-    let tag = copy_management::copies::KEPT_AT_TAG;
+    let tag = copy_management::copies::INCOMING_KEPT_AT_TAG;
     let kept = PathBuf::from(
         common::refusal_tags::path_after(&error, tag).unwrap_or_else(|| panic!("{error}")),
     );
+    assert_eq!(
+        common::refusal_tags::path_after(&error, copy_management::copies::KEPT_AT_TAG),
+        None,
+        "{error}"
+    );
+    // What stopped the merge is the cause, after the path.
+    assert!(with_causes.contains("the disk is full"), "{with_causes}");
     assert_eq!(std::fs::read(&kept).unwrap(), other_before);
     assert_eq!(std::fs::read(&here.path).unwrap(), mine_before);
     // Only that one is kept: the project is still there.

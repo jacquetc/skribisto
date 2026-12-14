@@ -20,7 +20,7 @@
 //!
 //! A replacement or a merge that ends without doing what it was asked fails
 //! with an error whose text says which way, by a tag: [`CANCELLED_TAG`],
-//! [`SAME_FILE_TAG`], [`KEPT_AT_TAG`], [`BUSY_TAG`], [`IN_DOUBT_TAG`],
+//! [`SAME_FILE_TAG`], [`KEPT_AT_TAG`], [`INCOMING_KEPT_AT_TAG`], [`BUSY_TAG`], [`IN_DOUBT_TAG`],
 //! [`CANNOT_SWAP_TAG`], [`INSIDE_TAG`], [`KEEP_FAILED_TAG`],
 //! [`NOT_ON_THIS_COMPUTER_TAG`], [`PROJECT_UNREADABLE_TAG`],
 //! [`SET_ASIDE_FAILED_TAG`], [`NOT_WRITTEN_TAG`], [`CANCELLED_AFTER_RECOVERY_TAG`].
@@ -94,11 +94,20 @@ pub const CANCELLED_AFTER_RECOVERY_TAG: &str = "[copies-cancelled-after-recovery
 /// and the copy is kept there.
 pub const CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG: &str = "[copies-cancelled-after-recovery-kept-at]";
 
-/// What the text of an error of [`replace`] starts with when the file that was at the
-/// target is no longer there and the copy kept of it is the only one left: this,
-/// then the path of that copy. The interface has to name
-/// that file to the writer.
+/// What the text of an error of [`replace`] or of a merge starts with when the file
+/// (or folder) that was the project is no longer the one in place and the copy kept
+/// of it is the only one left: this, then the path of that copy. The interface has
+/// to name that file to the writer. It is always about the project's own previous
+/// version, never about the copy brought in ([`INCOMING_KEPT_AT_TAG`]).
 pub const KEPT_AT_TAG: &str = "[copies-kept-at]";
+
+/// What the text of an error of a merge starts with when nothing was replaced (the
+/// project is as it was) but the copy brought in is no longer where it came from, so
+/// that the copy the merge kept of it before writing is the only one left: this, then
+/// the path of that kept copy. Whatever stopped the merge (a cancel, a write that
+/// failed, a folder held by another replacement) is the error's cause. The interface
+/// has to name that file to the writer, and must not say the project changed.
+pub const INCOMING_KEPT_AT_TAG: &str = "[copies-incoming-kept-at]";
 
 /// What the text of an error starts with when the copy to bring in is the project's
 /// own file: this, then its path.
@@ -417,20 +426,31 @@ impl NoReturn {
     ///
     /// A cancel before the point of no return does not say "nothing changed"
     /// when something did. An error that says where a copy is kept
-    /// ([`KEPT_AT_TAG`]) is told as it is. An earlier replacement put right first ends it
-    /// [`CANCELLED_AFTER_RECOVERY_TAG`], told as it is, never as a bare
-    /// cancellation.
+    /// ([`KEPT_AT_TAG`], [`INCOMING_KEPT_AT_TAG`]) is told as it is. An earlier
+    /// replacement put right first ends it [`CANCELLED_AFTER_RECOVERY_TAG`], told as
+    /// it is, never as a bare cancellation; with the copy brought in kept aside
+    /// ([`INCOMING_KEPT_AT_TAG`]), [`CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG`], which
+    /// says both.
     pub(crate) fn ended<T>(&self, result: Result<T>, cancel: &AtomicBool) -> Result<T> {
         let past = self.past.get();
         let cancelled = cancel.load(Ordering::Relaxed);
         let put_right = self.put_right.borrow().clone();
         // What stays on disk is always said first: a copy kept that is now the
         // only one of a file is no cancellation, cancel or not.
-        let kept_at = match &result {
-            Err(e) => common::refusal_tags::path_after(&e.to_string(), KEPT_AT_TAG),
-            Ok(_) => None,
+        let (kept_at, incoming_kept_at) = match &result {
+            Err(e) => {
+                let said = e.to_string();
+                (
+                    common::refusal_tags::path_after(&said, KEPT_AT_TAG),
+                    common::refusal_tags::path_after(&said, INCOMING_KEPT_AT_TAG),
+                )
+            }
+            Ok(_) => (None, None),
         };
-        if let (Some(kept), Some(target), false, true) = (&kept_at, &put_right, past, cancelled) {
+        // Only of the copy brought in: this tag's sentence names that copy.
+        if let (Some(kept), Some(target), false, true) =
+            (&incoming_kept_at, &put_right, past, cancelled)
+        {
             let cause = result.err().map(|e| format!("{e:#}")).unwrap_or_default();
             return Err(common::long_operation::past_no_return(refused(
                 CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
@@ -441,7 +461,9 @@ impl NoReturn {
             )));
         }
         match result {
-            Err(e) if kept_at.is_some() => Err(common::long_operation::past_no_return(e)),
+            Err(e) if kept_at.is_some() || incoming_kept_at.is_some() => {
+                Err(common::long_operation::past_no_return(e))
+            }
             Ok(_) | Err(_) if !past && cancelled && put_right.is_some() => {
                 let target = put_right.clone().unwrap_or_default();
                 Err(common::long_operation::past_no_return(refused(
@@ -872,6 +894,9 @@ fn replace_with(
             Err(e) if e.downcast_ref::<disk_baseline::Refused>().is_some() => {
                 return Ok(outcome(ReplaceWithCopyOutcome::MineChanged));
             }
+            // Only a test raises this, from the step it is given, to stop the swap
+            // as a power cut would (`folder_swap::Interrupted`): outside tests the
+            // step does nothing, and no notice is ever worded from it.
             Err(e) if e.downcast_ref::<folder_swap::Interrupted>().is_some() => return Err(e),
             // The reason in the message itself: it is all the writer is
             // shown.
@@ -1209,6 +1234,7 @@ mod tests {
             CANCELLED_AFTER_RECOVERY_TAG,
             CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
             KEPT_AT_TAG,
+            INCOMING_KEPT_AT_TAG,
             SAME_FILE_TAG,
             BUSY_TAG,
             IN_DOUBT_TAG,
@@ -1256,13 +1282,16 @@ mod tests {
     fn a_cancel_that_leaves_a_kept_copy_says_where_it_is() {
         let cancel = AtomicBool::new(true);
         let reach = NoReturn::default();
-        let kept = refused(KEPT_AT_TAG, "/aside/copy (set aside).skrib", "gone".into());
-        let ended = reach.ended::<()>(Err(kept), &cancel).unwrap_err();
-        assert!(common::long_operation::is_past_no_return(&ended));
-        assert_eq!(
-            common::refusal_tags::path_after(&ended.to_string(), KEPT_AT_TAG).as_deref(),
-            Some("/aside/copy (set aside).skrib")
-        );
+        for tag in [INCOMING_KEPT_AT_TAG, KEPT_AT_TAG] {
+            let kept = refused(tag, "/aside/copy (set aside).skrib", "gone".into());
+            let ended = reach.ended::<()>(Err(kept), &cancel).unwrap_err();
+            assert!(common::long_operation::is_past_no_return(&ended), "{tag}");
+            assert_eq!(
+                common::refusal_tags::path_after(&ended.to_string(), tag).as_deref(),
+                Some("/aside/copy (set aside).skrib"),
+                "{tag}"
+            );
+        }
         let plain = reach
             .ended::<()>(Err(anyhow!("{CANCELLED_TAG}")), &cancel)
             .unwrap_err();
@@ -1277,7 +1306,11 @@ mod tests {
         let cancel = AtomicBool::new(true);
         let reach = NoReturn::default();
         reach.put_right_at(Path::new("/books/Novel"));
-        let kept = refused(KEPT_AT_TAG, "/aside/copy (set aside).skrib", "gone".into());
+        let kept = refused(
+            INCOMING_KEPT_AT_TAG,
+            "/aside/copy (set aside).skrib",
+            "gone".into(),
+        );
         let ended = reach.ended::<()>(Err(kept), &cancel).unwrap_err();
         assert!(common::long_operation::is_past_no_return(&ended));
         assert_eq!(
@@ -1287,6 +1320,15 @@ mod tests {
             )
             .as_deref(),
             Some("/aside/copy (set aside).skrib")
+        );
+        // A kept copy of the file that was the project is not the copy brought
+        // in, and is never said to be: it is told as it is.
+        let mine = refused(KEPT_AT_TAG, "/aside/Novel (set aside).skrib", "gone".into());
+        let ended = reach.ended::<()>(Err(mine), &cancel).unwrap_err();
+        assert!(common::long_operation::is_past_no_return(&ended));
+        assert_eq!(
+            common::refusal_tags::path_after(&ended.to_string(), KEPT_AT_TAG).as_deref(),
+            Some("/aside/Novel (set aside).skrib")
         );
         // Without a kept copy, the recovery alone.
         let plain = reach

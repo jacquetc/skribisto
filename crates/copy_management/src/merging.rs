@@ -629,13 +629,15 @@ fn apply_with(
             Err(kept_other.clone())
         }
     };
-    // An error of a merge that replaced nothing: with where the copy is kept
-    // when it is the only one left of it: the tag, then the path (`copies::refused`).
+    // An error of a merge that replaced nothing: with where the copy brought in
+    // is kept when it is the only one left of it: the tag, then the path
+    // (`copies::refused`). Not `KEPT_AT_TAG`, which says the project's own file
+    // is no longer the one in place: here it is.
     let nothing_replaced = |e: anyhow::Error| -> anyhow::Error {
         match forget_both() {
             Ok(()) => e,
             Err(kept) => crate::copies::refused(
-                KEPT_AT_TAG,
+                crate::copies::INCOMING_KEPT_AT_TAG,
                 kept.display(),
                 format!(
                     "{e:#}; the copy that was to be brought in is no longer at '{}'",
@@ -700,6 +702,9 @@ fn apply_with(
                         }),
                     };
                 }
+                // Only a test raises this, from the step it is given, to stop the swap
+                // as a power cut would (`folder_swap::Interrupted`): outside tests the
+                // step does nothing, and no notice is ever worded from it.
                 Err(e) if e.downcast_ref::<folder_swap::Interrupted>().is_some() => return Err(e),
                 Err(e)
                     if e.downcast_ref::<folder_swap::Busy>().is_some()
