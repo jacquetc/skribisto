@@ -435,8 +435,12 @@ impl ExchangeViewModel {
     /// nothing of it is left listening unseen, and its scratch folder goes (but
     /// for what the copies still hold of it).
     pub(crate) fn reset(&self, ctx: &mut EventContext) {
+        let comparing = matches!(self.stage(), Stage::Comparing { .. });
         let unleft = self.inner.machine.borrow().unleft().cloned();
-        if let Some(ending) = unleft {
+        if comparing {
+            // The save before the comparison is still running: the dialog shows
+            // that, and hears how it ends, as before.
+        } else if let Some(ending) = unleft {
             *self.inner.machine.borrow_mut() = Exchange::showing(ending);
         } else {
             if self.inner.machine.borrow().is_live() {
@@ -475,6 +479,7 @@ impl ExchangeViewModel {
             | Stage::Reloading { .. }
             | Stage::Checking
             | Stage::Comparing { .. }
+            | Stage::HandedOver { .. }
             | Stage::Closed => return,
             Stage::Entering { .. } | Stage::ConfirmLeave { .. } => Input::Back,
             Stage::Start | Stage::Ended(_) => Input::Close,

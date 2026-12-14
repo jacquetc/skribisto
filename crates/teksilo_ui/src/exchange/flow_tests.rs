@@ -1303,7 +1303,7 @@ fn a_window_closed_with_a_copy_handed_over_frees_the_exchange_and_its_folder() {
         up_to_the_question(&mut host, &mut guest);
         exchange(&mut host, &mut guest);
         compare_what_came(&mut host, &[OPEN_COPY]);
-        assert_eq!(host.vm.stage(), Stage::Closed);
+        assert!(matches!(host.vm.stage(), Stage::HandedOver { .. }));
         let (weak, folder) = (
             host.vm.weak_for_tests(),
             host.vm.scratch_path().expect("the copy came into it"),
@@ -1593,7 +1593,10 @@ fn a_keep_cancelled_can_be_tried_again_from_the_dialog() {
         let incoming = ending.incoming().unwrap().to_string();
         let came = std::fs::read(&incoming).unwrap();
         compare_what_came(&mut host, &[OPEN_COPY]);
-        assert_eq!(host.vm.stage(), Stage::Closed, "the comparison started");
+        assert!(
+            matches!(host.vm.stage(), Stage::HandedOver { .. }),
+            "the comparison started"
+        );
         crate::copies::KEEP_DIALOG.with(|k| k.borrow_mut().push_back(None));
         host.answer_with(OPEN_COPY);
         assert!(Path::new(&incoming).exists(), "cancelled: the copy stays");
@@ -1632,7 +1635,10 @@ fn a_copy_left_while_its_comparison_runs_is_still_there_for_the_answer() {
         let incoming = host.ending().incoming().unwrap().to_string();
         let came = std::fs::read(&incoming).unwrap();
         host.click("Compare and decide…");
-        assert_eq!(host.vm.stage(), Stage::Closed, "the comparison started");
+        assert!(
+            matches!(host.vm.stage(), Stage::HandedOver { .. }),
+            "the comparison started"
+        );
         // Left before its answer is delivered.
         host.open_dialog();
         host.click("Close");
@@ -1660,6 +1666,132 @@ fn a_copy_left_while_its_comparison_runs_is_still_there_for_the_answer() {
             !Path::new(&incoming).exists(),
             "let go once nothing uses it"
         );
+    });
+}
+
+/// The comparison has started and the dialog closed; the writer opens the dialog
+/// again (its ending comes back), then uses the copy from the answer. The copy
+/// counts as used wherever the ending is: the card stops offering it, Close
+/// asks nothing, and its folder goes once nothing reads it.
+#[test]
+fn a_copy_used_after_the_dialog_opened_again_is_let_go() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        let incoming = ending.incoming().unwrap().to_string();
+        let came = std::fs::read(&incoming).unwrap();
+        host.click("Compare and decide…");
+        assert!(matches!(host.vm.stage(), Stage::HandedOver { .. }));
+        host.open_dialog();
+        assert_eq!(host.vm.stage(), Stage::Ended(ending.clone()));
+        until_one(&mut host, "the comparison", |s| {
+            s.copies.running_ops().is_empty()
+        });
+        host.answer(&[OPEN_COPY]);
+        let place = tempfile::tempdir().unwrap();
+        let target = place.path().join("Novel (kept).skrib");
+        crate::copies::KEEP_DIALOG.with(|k| {
+            k.borrow_mut()
+                .push_back(Some(target.to_string_lossy().into()))
+        });
+        host.answer_with(OPEN_COPY);
+        assert_eq!(std::fs::read(&target).unwrap(), came);
+        assert_eq!(
+            host.vm.stage(),
+            Stage::Ended(ending.without_incoming()),
+            "the card no longer offers the copy"
+        );
+        assert!(!host.shows("Compare and decide…"));
+        assert!(!Path::new(&incoming).exists(), "used, then let go");
+        host.click("Close");
+        assert_eq!(host.vm.stage(), Stage::Ended(ending.without_incoming()));
+        assert!(
+            !host.shows("Leave it and close"),
+            "nothing is left to leave"
+        );
+    });
+}
+
+/// The writer left the copy while its comparison ran, then chose something in
+/// the answer that is refused: the refusal says the copy is gone and nothing
+/// can be tried again, which is what remains once the answer has gone.
+#[test]
+fn a_refusal_after_the_copy_was_left_says_it_is_gone() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let left_line = "What the other device sent was left in the exchange dialog: it is no longer on this computer, so this cannot be tried again. Exchange again to receive it.";
+        for choice in [OPEN_COPY, REPLACE] {
+            let (mut host, mut guest) = two_computers();
+            guest.add_scene("Written on the laptop");
+            up_to_the_question(&mut host, &mut guest);
+            exchange(&mut host, &mut guest);
+            let incoming = host.ending().incoming().unwrap().to_string();
+            host.click("Compare and decide…");
+            host.open_dialog();
+            host.click("Close");
+            host.click("Leave it and close");
+            until_one(&mut host, "the comparison", |s| {
+                s.copies.running_ops().is_empty()
+            });
+            host.answer(&[choice]);
+            crate::copies::REFUSALS.with(|r| r.borrow_mut().clear());
+            let elsewhere = tempfile::tempdir().unwrap();
+            if choice == OPEN_COPY {
+                // Kept onto a project open in another window: refused.
+                let open_there = elsewhere.path().join("Open elsewhere.skrib");
+                std::fs::write(&open_there, b"another project").unwrap();
+                crate::shell::open_registry::claim(&open_there.to_string_lossy(), "Open");
+                crate::copies::KEEP_DIALOG.with(|k| {
+                    k.borrow_mut()
+                        .push_back(Some(open_there.to_string_lossy().into()))
+                });
+                host.answer_with(choice);
+                crate::shell::open_registry::release(&open_there.to_string_lossy());
+            } else {
+                // Replace while something here is unsaved: refused.
+                host.add_scene_unsaved("Typed here");
+                host.answer_with(choice);
+            }
+            let said = crate::copies::REFUSALS.with(|r| r.borrow().join("\n"));
+            assert!(said.contains(left_line), "{choice}: {said}");
+            assert!(!Path::new(&incoming).exists(), "{choice}: gone, as said");
+            host.dialog_taken_down();
+        }
+    });
+}
+
+/// The dialog is presented again while it is on the comparison's save (the
+/// command reached with the dialog up): it stays on that card and hears how the
+/// save ends, as before.
+#[test]
+fn presenting_the_dialog_again_while_comparing_keeps_the_card() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let ending = host.ending();
+        host.add_scene_unsaved("Typed here");
+        host.project.make_unwritable();
+        host.click("Compare and decide…");
+        assert!(matches!(host.vm.stage(), Stage::Comparing { .. }));
+        host.open_dialog();
+        assert!(matches!(host.vm.stage(), Stage::Comparing { .. }));
+        until_one(&mut host, "the save's failure", |s| {
+            !matches!(s.vm.stage(), Stage::Comparing { .. })
+        });
+        assert_eq!(host.vm.stage(), Stage::Ended(ending));
+        assert!(host.shows(
+            "Nothing was compared: this project could not be saved first. What stopped the save says why."
+        ));
     });
 }
 

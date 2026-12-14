@@ -5070,6 +5070,7 @@ copies-keep-received-open = Es wurde nichts geschrieben: { $path } ist ein in Sk
 copies-keep-received-changed = Es wurde nichts geschrieben: Die Datei unter { $path } hat sich geändert, nachdem Sie sie gewählt haben. Bewahren Sie die Kopie erneut auf.
 copies-compare-not-saved = Es wurde nichts verglichen: Dieses Projekt konnte nicht zuerst gespeichert werden. Was das Speichern verhindert hat, sagt, warum.
 copies-compare-project-changed = Es wurde nichts verglichen: Dieses Fenster zeigt jetzt ein anderes Projekt.
+copies-received-left = Was das andere Gerät gesendet hat, wurde im Austauschfenster zurückgelassen: Die gesendete Kopie ist nicht mehr auf diesem Computer, daher kann dies nicht erneut versucht werden. Tauschen Sie erneut aus, um die Kopie zu empfangen.
 copies-request-refused = Es wurde nichts getan: Skribisto konnte diese Anfrage so, wie sie gestellt wurde, nicht ausführen. Versuchen Sie es erneut; wenn es wieder geschieht, melden Sie es bitte.
 # Frage, wenn eine Datei, die geöffnet wird, ein Projekt enthält, das es schon gibt.
 copies-offer-title = Dieses Projekt haben Sie bereits

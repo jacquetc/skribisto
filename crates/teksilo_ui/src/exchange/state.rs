@@ -24,7 +24,10 @@
 //! - **A copy that came is not dropped by a reflex.** Leaving an ending that holds
 //!   one asks first ([`Stage::ConfirmLeave`]). Handing it to the comparison closes
 //!   the dialog only once the comparison has started ([`Stage::Comparing`]), and
-//!   the ending is kept ([`Exchange::unleft`]) until the copy is used or left.
+//!   the ending is kept ([`Stage::HandedOver`]) until the copy is used or left.
+//!   The ending that holds a copy not yet used nor left is read from the stage
+//!   alone ([`Exchange::unleft`]): there is no second record of it to fall out
+//!   of step.
 //! - **Nothing sent, the other device still waits.** A serve or a reply the
 //!   backend refuses before it takes the other device ([`still_waits`]) leaves the
 //!   session open: the writer is asked again.
@@ -350,6 +353,10 @@ pub(crate) enum Stage {
     ConfirmLeave { ending: Ending, then: Leave },
     /// The dialog was closed.
     Closed,
+    /// The dialog closed once the comparison of the copy that came started; the
+    /// ending is kept, and the dialog opens on it again, until the copy is used
+    /// or left.
+    HandedOver { ending: Ending },
 }
 
 /// How an exchange ended, as the backend established it.
@@ -656,9 +663,6 @@ pub(crate) struct Exchange {
     offered: Option<String>,
     /// The guest's last fields, given back by *Try again* after a refusal.
     last_entry: (String, String),
-    /// The ending whose copy was handed to the comparison and is neither used nor
-    /// left: the dialog shows it again when it is opened again.
-    unleft: Option<Ending>,
     /// What is said over an ending, when the comparison did not start.
     ended_note: Option<String>,
 }
@@ -676,7 +680,6 @@ impl Exchange {
             session: None,
             offered: None,
             last_entry: (String::new(), String::new()),
-            unleft: None,
             ended_note: None,
         }
     }
@@ -690,17 +693,19 @@ impl Exchange {
     }
 
     /// The ending whose copy that came is still here, neither used nor left: the
-    /// one shown, or the one handed to the comparison.
+    /// one shown, the one being handed to the comparison, or the one handed to
+    /// it. The stage is the only record of it.
     pub(crate) fn unleft(&self) -> Option<&Ending> {
         match &self.stage {
             Stage::Ended(ending)
             | Stage::ConfirmLeave { ending, .. }
             | Stage::Comparing { ending }
+            | Stage::HandedOver { ending }
                 if ending.incoming().is_some() =>
             {
                 Some(ending)
             }
-            _ => self.unleft.as_ref(),
+            _ => None,
         }
     }
 
@@ -722,7 +727,10 @@ impl Exchange {
     /// Whether the dialog is past its start and before its end: closing it now
     /// ends something.
     pub(crate) fn is_live(&self) -> bool {
-        !matches!(self.stage, Stage::Start | Stage::Closed)
+        !matches!(
+            self.stage,
+            Stage::Start | Stage::Closed | Stage::HandedOver { .. }
+        )
     }
 
     /// The long operation running, if any.
@@ -800,9 +808,14 @@ impl Exchange {
                 self.close(&mut effects);
                 self.offered = None;
                 self.last_entry = (String::new(), String::new());
-                match &self.stage {
-                    // Handed over: the comparison goes on, and the ending is kept.
-                    Stage::Comparing { ending } => self.unleft = Some(ending.clone()),
+                self.stage = match &self.stage {
+                    // Handed over, or being handed over: the comparison goes on,
+                    // and the ending is kept.
+                    Stage::Comparing { ending } | Stage::HandedOver { ending } => {
+                        Stage::HandedOver {
+                            ending: ending.clone(),
+                        }
+                    }
                     // Closed by another path than its buttons (its window): what
                     // came is left with it.
                     Stage::Ended(ending) | Stage::ConfirmLeave { ending, .. } => {
@@ -811,10 +824,10 @@ impl Exchange {
                                 incoming: incoming.to_string(),
                             });
                         }
+                        Stage::Closed
                     }
-                    _ => {}
-                }
-                self.stage = Stage::Closed;
+                    _ => Stage::Closed,
+                };
             }
             Input::ShowCode => {
                 if self.may_start_host() {
@@ -860,7 +873,6 @@ impl Exchange {
                             incoming: incoming.to_string(),
                         });
                     }
-                    self.unleft = None;
                     match then {
                         Leave::Close => {
                             self.stage = Stage::Closed;
@@ -1155,9 +1167,9 @@ impl Exchange {
                     // What the comparison answers is shown over the window. The
                     // ending is kept: the dialog opens on it again until its
                     // copy is used or left.
-                    self.unleft = Some(ending.clone());
+                    let ending = ending.clone();
                     effects.push(Effect::Dismiss);
-                    self.stage = Stage::Closed;
+                    self.stage = Stage::HandedOver { ending };
                 }
             }
             Input::CompareRefused(why) => match &self.stage {
@@ -1192,13 +1204,18 @@ impl Exchange {
             }
             Input::ReceivedUsed { path } => {
                 // Used: it replaced this project, was brought together with it, or
-                // was kept as a project of its own. Nothing is left to come back to.
-                if self
-                    .unleft
-                    .as_ref()
-                    .is_some_and(|e| e.incoming() == Some(path.as_str()))
-                {
-                    self.unleft = None;
+                // was kept as a project of its own. Nothing is left to come back
+                // to, wherever the ending is: handed over (the dialog closed), or
+                // shown again. On the decision (the other device waiting) the copy
+                // is never "unleft", and its folder is where the reply is written.
+                if self.unleft().and_then(Ending::incoming) == Some(path.as_str()) {
+                    self.stage = match &self.stage {
+                        Stage::HandedOver { .. } => Stage::Closed,
+                        Stage::Ended(ending)
+                        | Stage::ConfirmLeave { ending, .. }
+                        | Stage::Comparing { ending } => Stage::Ended(ending.without_incoming()),
+                        other => other.clone(),
+                    };
                     effects.push(Effect::Release { incoming: path });
                 }
             }

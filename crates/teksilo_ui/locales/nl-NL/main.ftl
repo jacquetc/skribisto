@@ -4984,6 +4984,7 @@ copies-keep-received-open = Er is niets geschreven: { $path } is een project dat
 copies-keep-received-changed = Er is niets geschreven: het bestand op { $path } is gewijzigd nadat u het koos. Bewaar de kopie opnieuw.
 copies-compare-not-saved = Er is niets vergeleken: dit project kon niet eerst worden opgeslagen. Wat het opslaan tegenhield, zegt waarom.
 copies-compare-project-changed = Er is niets vergeleken: dit venster toont nu een ander project.
+copies-received-left = Wat het andere apparaat stuurde, is achtergelaten in het uitwisselingsvenster: die kopie staat niet meer op deze computer, dus dit kan niet opnieuw worden geprobeerd. Wissel opnieuw uit om de kopie te ontvangen.
 copies-request-refused = Er is niets gedaan: Skribisto kon dit verzoek niet uitvoeren zoals het werd gedaan. Probeer het opnieuw; gebeurt het weer, meld het dan.
 # Gevraagd wanneer een bestand dat wordt geopend een project bevat dat de schrijver al heeft.
 copies-offer-title = U hebt dit project al

@@ -5050,6 +5050,7 @@ copies-keep-received-open = Mitään ei kirjoitettu: { $path } on Skribistossa a
 copies-keep-received-changed = Mitään ei kirjoitettu: kohteessa { $path } oleva tiedosto muuttui sen jälkeen, kun valitsit sen. Säilytä kopio uudelleen.
 copies-compare-not-saved = Mitään ei verrattu: tätä projektia ei voitu ensin tallentaa. Se, mikä esti tallennuksen, kertoo syyn.
 copies-compare-project-changed = Mitään ei verrattu: tässä ikkunassa näkyy nyt toinen projekti.
+copies-received-left = Siitä, minkä toinen laite lähetti, luovuttiin vaihtoikkunassa: toisen laitteen lähettämä kopio ei ole enää tällä tietokoneella, joten tätä ei voi yrittää uudelleen. Vaihda uudelleen, niin voit vastaanottaa kopion.
 copies-request-refused = Mitään ei tehty: Skribisto ei pystynyt toteuttamaan tätä pyyntöä sellaisenaan. Yritä uudelleen; jos näin käy uudestaan, ilmoita siitä.
 # Kysytään, kun avattava tiedosto sisältää projektin, joka kirjoittajalla jo on.
 copies-offer-title = Sinulla on jo tämä projekti

@@ -5072,6 +5072,7 @@ copies-keep-received-open = No se ha escrito nada: { $path } es un proyecto abie
 copies-keep-received-changed = No se ha escrito nada: el archivo en { $path } cambió después de que usted lo eligiera. Vuelva a conservar la copia.
 copies-compare-not-saved = No se ha comparado nada: no se pudo guardar primero este proyecto. Lo que impidió guardarlo dice por qué.
 copies-compare-project-changed = No se ha comparado nada: esta ventana muestra ahora otro proyecto.
+copies-received-left = Lo que envió el otro dispositivo se dejó en la ventana de intercambio: esa copia ya no está en este ordenador, así que no se puede volver a intentar. Vuelva a intercambiar para recibir la copia.
 copies-request-refused = No se hizo nada: Skribisto no pudo llevar a cabo esta petición tal como se hizo. Vuelva a intentarlo; si vuelve a ocurrir, infórmelo, por favor.
 # Se pregunta cuando un archivo que se está abriendo contiene un proyecto que el escritor ya tiene.
 copies-offer-title = Ya tiene este proyecto

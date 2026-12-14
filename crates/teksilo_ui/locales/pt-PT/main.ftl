@@ -4978,6 +4978,7 @@ copies-keep-received-open = Nada foi escrito: { $path } é um projeto aberto no 
 copies-keep-received-changed = Nada foi escrito: o ficheiro em { $path } mudou depois de o escolher. Guarde a cópia de novo.
 copies-compare-not-saved = Nada foi comparado: não foi possível guardar primeiro este projeto. O que impediu a gravação diz porquê.
 copies-compare-project-changed = Nada foi comparado: esta janela mostra agora outro projeto.
+copies-received-left = O que o outro dispositivo enviou foi deixado na janela de troca: essa cópia já não está neste computador, por isso não se pode tentar de novo. Troque de novo para receber a cópia.
 copies-request-refused = Nada foi feito: o Skribisto não conseguiu executar este pedido tal como foi feito. Tente de novo; se voltar a acontecer, comunique-o.
 # Perguntado quando um ficheiro que está a ser aberto contém um projeto que o escritor já tem.
 copies-offer-title = Já tem este projeto

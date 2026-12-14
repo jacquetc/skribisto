@@ -5446,6 +5446,7 @@ copies-keep-received-open = Intet blev skrevet: { $path } er et projekt, der er 
 copies-keep-received-changed = Intet blev skrevet: filen i { $path } ændrede sig, efter du valgte den. Behold kopien igen.
 copies-compare-not-saved = Intet blev sammenlignet: dette projekt kunne ikke gemmes først. Det, der stoppede gemningen, fortæller hvorfor.
 copies-compare-project-changed = Intet blev sammenlignet: dette vindue viser nu et andet projekt.
+copies-received-left = Det, den anden enhed sendte, blev opgivet i udvekslingsvinduet: kopien fra den anden enhed er ikke længere på denne computer, så dette kan ikke prøves igen. Udveksl igen for at modtage kopien.
 copies-request-refused = Intet blev gjort: Skribisto kunne ikke udføre denne anmodning, som den blev givet. Prøv igen; hvis det sker igen, så rapportér det venligst.
 # Spørges, når en fil, der åbnes, indeholder et projekt, som forfatteren allerede har.
 copies-offer-title = Du har allerede dette projekt

@@ -1037,7 +1037,8 @@ fn the_copy_that_came_goes_to_the_comparison_and_the_dialog_closes_once_it_start
     );
     assert!(matches!(x.stage(), Stage::Comparing { .. }));
     assert_eq!(x.handle(Input::CompareStarted), vec![Effect::Dismiss]);
-    assert_eq!(*x.stage(), Stage::Closed);
+    assert!(matches!(x.stage(), Stage::HandedOver { .. }));
+    assert!(!x.is_live());
 }
 
 /// Closing, or starting again, from an ending that holds a copy that came asks
@@ -1515,7 +1516,12 @@ fn the_dialog_goes_only_once_the_comparison_has_started() {
         }
     );
     assert_eq!(x.handle(Input::CompareStarted), vec![Effect::Dismiss]);
-    assert_eq!(*x.stage(), Stage::Closed);
+    assert_eq!(
+        *x.stage(),
+        Stage::HandedOver {
+            ending: came.clone()
+        }
+    );
     assert_eq!(x.unleft(), Some(&came), "kept for the next opening");
     // Its dismissal, after, changes nothing.
     assert!(x.handle(Input::Dismissed).is_empty());
@@ -1548,6 +1554,39 @@ fn a_comparison_that_did_not_start_is_said_on_the_ending() {
         } if why == "Save the project first."
     ));
     assert_eq!(d.session(), Some("s1"));
+}
+
+/// The machine a new dialog installs on an ending not left (`Exchange::showing`)
+/// hears that its copy was used like the one that handed it over: the card stops
+/// offering it, and its folder is let go. Shown again, or being left, alike.
+#[test]
+fn a_copy_used_while_its_ending_is_shown_again_is_let_go() {
+    let came = ending(&guest_received()).clone();
+    let path = came.incoming().unwrap().to_string();
+    let mut shown = Exchange::showing(came.clone());
+    assert_eq!(
+        shown.handle(Input::ReceivedUsed { path: path.clone() }),
+        vec![Effect::Release {
+            incoming: path.clone()
+        }]
+    );
+    assert_eq!(*shown.stage(), Stage::Ended(came.without_incoming()));
+    assert_eq!(shown.unleft(), None);
+    assert_eq!(shown.handle(Input::Close), vec![Effect::Dismiss]);
+    let mut leaving = Exchange::showing(came.clone());
+    leaving.handle(Input::Close);
+    assert_eq!(
+        leaving.handle(Input::ReceivedUsed { path: path.clone() }),
+        vec![Effect::Release { incoming: path }]
+    );
+    assert_eq!(*leaving.stage(), Stage::Ended(came.without_incoming()));
+    // On the decision, a use never lets the folder go: the reply is written there.
+    let mut d = deciding();
+    assert!(
+        d.handle(Input::ReceivedUsed { path: CAME.into() })
+            .is_empty()
+    );
+    assert!(matches!(d.stage(), Stage::Deciding { .. }));
 }
 
 /// The copy that came is no longer there when it is to be compared: the ending
@@ -1912,7 +1951,16 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                 }
             }
             if input == Input::Dismissed {
-                assert_eq!(*x.stage(), Stage::Closed, "{context}");
+                // Closed; or, with the copy handed to the comparison, still
+                // handed over (the comparison goes on).
+                if matches!(
+                    before_stage,
+                    Stage::Comparing { .. } | Stage::HandedOver { .. }
+                ) {
+                    assert!(matches!(x.stage(), Stage::HandedOver { .. }), "{context}");
+                } else {
+                    assert_eq!(*x.stage(), Stage::Closed, "{context}");
+                }
                 if let Some(op) = machine.running_op() {
                     assert!(
                         effects.contains(&Effect::Cancel { op: op.to_string() }),

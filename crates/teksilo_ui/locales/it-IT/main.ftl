@@ -4935,6 +4935,7 @@ copies-keep-received-open = Non è stato scritto nulla: { $path } è un progetto
 copies-keep-received-changed = Non è stato scritto nulla: il file in { $path } è cambiato dopo che l’hai scelto. Conserva di nuovo la copia.
 copies-compare-not-saved = Non è stato confrontato nulla: non è stato possibile salvare prima questo progetto. Ciò che ha impedito il salvataggio dice perché.
 copies-compare-project-changed = Non è stato confrontato nulla: questa finestra ora mostra un altro progetto.
+copies-received-left = Ciò che l’altro dispositivo ha inviato è stato lasciato nella finestra di scambio: quella copia non è più su questo computer, quindi non si può riprovare. Fai di nuovo uno scambio per ricevere la copia.
 copies-request-refused = Non è stato fatto nulla: Skribisto non ha potuto eseguire questa richiesta così come è stata fatta. Riprova; se succede di nuovo, segnalalo.
 # Chiesto quando un file che viene aperto contiene un progetto che chi scrive ha già.
 copies-offer-title = Hai già questo progetto

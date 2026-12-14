@@ -221,7 +221,7 @@ fn act(vm: &ExchangeViewModel, label: LocalizedString, input: Input, filled: boo
 /// The screen of `stage`.
 pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildContext) -> Screen {
     match stage {
-        Stage::Start | Stage::Closed => start(vm, ctx),
+        Stage::Start | Stage::Closed | Stage::HandedOver { .. } => start(vm, ctx),
         Stage::Readying { run } => running(vm, Side::Host, None, run.step),
         Stage::ShowingCode { shown, .. } => showing(vm, shown),
         Stage::Asking { peer, unsent } => asking(vm, peer, unsent.as_deref()),

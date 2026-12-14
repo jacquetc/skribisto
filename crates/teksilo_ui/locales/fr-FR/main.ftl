@@ -5479,6 +5479,7 @@ copies-keep-received-open = Rien n’a été écrit : { $path } est un projet ou
 copies-keep-received-changed = Rien n’a été écrit : le fichier { $path } a changé après que vous l’avez choisi. Gardez de nouveau la copie.
 copies-compare-not-saved = Rien n’a été comparé : ce projet n’a pas pu être enregistré d’abord. Ce qui a arrêté l’enregistrement dit pourquoi.
 copies-compare-project-changed = Rien n’a été comparé : cette fenêtre montre maintenant un autre projet.
+copies-received-left = Ce que l’autre appareil a envoyé a été laissé dans la fenêtre d’échange : il n’est plus sur cet ordinateur, on ne peut donc pas réessayer. Échangez de nouveau pour le recevoir.
 copies-request-refused = Rien n’a été fait : Skribisto n’a pas pu donner suite à cette demande telle qu’elle a été faite. Réessayez ; si cela se reproduit, signalez-le.
 # Demandé quand un fichier en cours d’ouverture contient un projet que l’auteur a déjà.
 copies-offer-title = Vous avez déjà ce projet

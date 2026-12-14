@@ -764,17 +764,24 @@ impl CopiesViewModel {
         guard: Option<Guard>,
     ) {
         let mine = self.project_path();
+        let left = self.left_behind(other, &guard);
         if open_at(Path::new(target), mine.as_deref()) {
             self.refuse(
                 ctx,
-                Toast::warning(tr!(copies_keep_received_open(path = target.to_string()))),
+                Self::noting_left(
+                    Toast::warning(tr!(copies_keep_received_open(path = target.to_string()))),
+                    left,
+                ),
             );
             return;
         }
         if Path::new(target).is_dir() {
             self.refuse(
                 ctx,
-                Toast::warning(tr!(copies_share_onto_folder(path = target.to_string()))),
+                Self::noting_left(
+                    Toast::warning(tr!(copies_share_onto_folder(path = target.to_string()))),
+                    left,
+                ),
             );
             return;
         }
@@ -790,7 +797,9 @@ impl CopiesViewModel {
         // The copy's folder stays until the copy is made, whoever else lets go of
         // it meanwhile (the dialog of the exchange opened again, its ending left).
         let done = move |result: Result<(), KeepFailed>, c: &mut EventContext| {
-            let _held = &guard;
+            // Left in the exchange meanwhile: this holds the last of it, and it
+            // goes once this has run. A refusal says so.
+            let left = guard.is_some() && !vm.has_received(&other);
             match result {
                 Ok(()) => {
                     vm.tell_received(c, &other, ReceivedNews::Used);
@@ -798,18 +807,27 @@ impl CopiesViewModel {
                 }
                 Err(KeepFailed::Changed) => vm.refuse(
                     c,
-                    Toast::warning(tr!(copies_keep_received_changed(path = target.clone()))),
+                    Self::noting_left(
+                        Toast::warning(tr!(copies_keep_received_changed(path = target.clone()))),
+                        left,
+                    ),
                 ),
                 Err(KeepFailed::Open) => vm.refuse(
                     c,
-                    Toast::warning(tr!(copies_keep_received_open(path = target.clone()))),
+                    Self::noting_left(
+                        Toast::warning(tr!(copies_keep_received_open(path = target.clone()))),
+                        left,
+                    ),
                 ),
                 Err(KeepFailed::Io(error)) => vm.refuse(
                     c,
-                    Toast::error(tr!(copies_keep_received_failed(
-                        path = target.clone(),
-                        error = error
-                    ))),
+                    Self::noting_left(
+                        Toast::error(tr!(copies_keep_received_failed(
+                            path = target.clone(),
+                            error = error
+                        ))),
+                        left,
+                    ),
                 ),
             }
         };
@@ -866,6 +884,10 @@ impl CopiesViewModel {
             return;
         };
         self.op_guards.borrow_mut().remove(&op_id);
+        // Only a merge is ever cancelled under these copies. A save the comparison
+        // waits on is never cancelled: nothing in the program asks a save to stop
+        // (the save's own view-model has no cancel), and a comparison that waits
+        // hears of the save's end through `resume_waiting` or `on_long_op_failed`.
         let is_merge = matches!(
             self.pending.borrow().get(&op_id),
             Some(Pending::Merge { .. })
@@ -907,8 +929,27 @@ impl CopiesViewModel {
 
     /// A toast about something that did not start: scoped to the window's Work.
     fn refuse(&self, ctx: &mut EventContext, toast: Toast) {
+        #[cfg(all(test, not(feature = "mocks")))]
+        REFUSALS.with(|r| r.borrow_mut().push(format!("{toast:?}")));
         let work = self.ids.work_id.get();
         ctx.show_toast(toast.scoped_id(COPIES_TOAST_ID, work).target_work(work));
+    }
+
+    /// Whether the copy at `other`, which came from another device, was left by
+    /// the writer in the exchange while an answer about it was still on screen:
+    /// `guard` (what the answer held) is then all that keeps its folder, and it
+    /// goes with the answer. A refusal says so: nothing can be tried again.
+    fn left_behind(&self, other: &str, guard: &Option<Guard>) -> bool {
+        guard.is_some() && !self.has_received(other)
+    }
+
+    /// `toast`, with what remains said under it when the copy was left.
+    fn noting_left(toast: Toast, left: bool) -> Toast {
+        if left {
+            toast.body(tr!(copies_received_left()))
+        } else {
+            toast
+        }
     }
 
     // ── Save a copy for another device ──────────────────────────────────────
@@ -1425,7 +1466,13 @@ impl CopiesViewModel {
     /// Whether the project's file may be replaced under this window now: the
     /// steps of [`replace_step`], asked of the window as it is. When one
     /// stands in the way, the writer is told which, and nothing is done.
-    fn may_replace_now(&self, ctx: &mut EventContext) -> bool {
+    ///
+    /// `left`: the copy the replacement would read was left in the exchange, and
+    /// goes with this refusal; the refusal says so ([`Self::noting_left`]).
+    fn may_replace_now(&self, ctx: &mut EventContext, left: bool) -> bool {
+        let refuse = |ctx: &mut EventContext, toast: Toast| {
+            self.refuse(ctx, Self::noting_left(toast, left));
+        };
         let may_switch =
             crate::app::may_switch_project_in_place(&self.registry, &self.ids, self.role);
         let saving = self.save_state.saving().get() || self.save_as.is_running();
@@ -1433,19 +1480,19 @@ impl CopiesViewModel {
         let unsaved = flushed && self.save_state.is_unsaved();
         match replace_step(may_switch, saving, flushed, unsaved) {
             ReplaceStep::OtherWindows => {
-                self.refuse(ctx, Toast::warning(tr!(disk_reopen_other_windows())));
+                refuse(ctx, Toast::warning(tr!(disk_reopen_other_windows())));
                 false
             }
             ReplaceStep::SaveRunning => {
-                self.refuse(ctx, Toast::warning(tr!(disk_reopen_save_running())));
+                refuse(ctx, Toast::warning(tr!(disk_reopen_save_running())));
                 false
             }
             ReplaceStep::FlushFailed => {
-                self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
+                refuse(ctx, Toast::error(tr!(copies_flush_failed())));
                 false
             }
             ReplaceStep::Unsaved => {
-                self.refuse(ctx, Toast::warning(tr!(copies_save_first())));
+                refuse(ctx, Toast::warning(tr!(copies_save_first())));
                 false
             }
             ReplaceStep::Go => true,
@@ -1489,7 +1536,7 @@ impl CopiesViewModel {
         if self.project_path().as_deref() != Some(mine) {
             return;
         }
-        if !self.may_replace_now(ctx) {
+        if !self.may_replace_now(ctx, self.left_behind(other, &guard)) {
             return;
         }
         let aside = self.aside_for(mine);
@@ -1871,6 +1918,8 @@ thread_local! {
     /// For tests: when set, a keep is held here, unfinished, until the test runs it.
     pub(crate) static KEEPS_HELD: RefCell<Option<Vec<HeldKeep>>> =
         const { RefCell::new(None) };
+    /// For tests: every refusal said in a notice, as its text reads.
+    pub(crate) static REFUSALS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// For tests: what happens to the place chosen once the copy is written
     /// beside it and before it is put there.
     pub(crate) static WHILE_KEEPING: RefCell<Option<PlaceChange>> =

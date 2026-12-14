@@ -4938,6 +4938,7 @@ copies-keep-received-open = Hiçbir şey yazılmadı: { $path }, Skribisto'da a�
 copies-keep-received-changed = Hiçbir şey yazılmadı: { $path } konumundaki dosya, siz onu seçtikten sonra değişti. Kopyayı yeniden saklayın.
 copies-compare-not-saved = Hiçbir şey karşılaştırılmadı: bu proje önce kaydedilemedi. Kaydetmeyi durduran şey nedenini söylüyor.
 copies-compare-project-changed = Hiçbir şey karşılaştırılmadı: bu pencere artık başka bir proje gösteriyor.
+copies-received-left = Diğer cihazın gönderdiği şey değiş tokuş penceresinde bırakıldı: diğer cihazın gönderdiği kopya artık bu bilgisayarda değil, bu yüzden bu yeniden denenemez. Kopyayı almak için yeniden değiş tokuş yapın.
 copies-request-refused = Hiçbir şey yapılmadı: Skribisto bu isteği yapıldığı biçimiyle yerine getiremedi. Yeniden deneyin; yine olursa lütfen bildirin.
 # Açılmakta olan dosya, yazarın zaten sahip olduğu bir projeyi içerdiğinde sorulur.
 copies-offer-title = Bu proje sizde zaten var

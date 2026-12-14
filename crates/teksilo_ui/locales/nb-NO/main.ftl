@@ -4995,6 +4995,7 @@ copies-keep-received-open = Ingenting ble skrevet: { $path } er et prosjekt som 
 copies-keep-received-changed = Ingenting ble skrevet: filen på { $path } ble endret etter at du valgte den. Behold kopien på nytt.
 copies-compare-not-saved = Ingenting ble sammenlignet: dette prosjektet kunne ikke lagres først. Det som stoppet lagringen, sier hvorfor.
 copies-compare-project-changed = Ingenting ble sammenlignet: dette vinduet viser nå et annet prosjekt.
+copies-received-left = I utvekslingsvinduet ble det gitt slipp på det den andre enheten sendte: kopien fra den andre enheten er ikke lenger på denne datamaskinen, så dette kan ikke prøves igjen. Utveksle på nytt for å ta imot kopien.
 copies-request-refused = Ingenting ble gjort: Skribisto kunne ikke utføre denne forespørselen slik den ble gitt. Prøv igjen; skjer det igjen, ber vi deg melde fra.
 # Spørres når en fil som åpnes, inneholder et prosjekt forfatteren allerede har.
 copies-offer-title = Du har allerede dette prosjektet

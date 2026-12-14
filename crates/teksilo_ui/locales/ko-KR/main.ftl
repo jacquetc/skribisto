@@ -3981,6 +3981,7 @@ copies-keep-received-open = 아무것도 쓰지 않았습니다. { $path }은(�
 copies-keep-received-changed = 아무것도 쓰지 않았습니다. 선택한 뒤에 { $path }의 파일이 바뀌었습니다. 사본을 다시 보관하세요.
 copies-compare-not-saved = 아무것도 비교하지 않았습니다. 먼저 이 프로젝트를 저장하지 못했습니다. 저장을 막은 원인이 그 이유를 알려 줍니다.
 copies-compare-project-changed = 아무것도 비교하지 않았습니다. 이 창에는 이제 다른 프로젝트가 표시되어 있습니다.
+copies-received-left = 상대 기기가 보낸 것은 교환 창에서 버렸습니다. 상대 기기가 보낸 사본은 이제 이 컴퓨터에 없으므로, 이것을 다시 시도할 수 없습니다. 그 사본을 받으려면 다시 교환하세요.
 copies-request-refused = 아무것도 하지 않았습니다. Skribisto가 이 요청을 받은 그대로 처리할 수 없었습니다. 다시 시도하세요. 다시 일어나면 알려 주세요.
 # 여는 파일에 작가가 이미 가지고 있는 프로젝트가 들어 있을 때 묻습니다.
 copies-offer-title = 이미 가지고 있는 프로젝트입니다

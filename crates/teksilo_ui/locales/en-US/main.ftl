@@ -5586,6 +5586,7 @@ copies-keep-received-open = Nothing was written: { $path } is a project open in 
 copies-keep-received-changed = Nothing was written: the file at { $path } changed after you chose it. Keep the copy again.
 copies-compare-not-saved = Nothing was compared: this project could not be saved first. What stopped the save says why.
 copies-compare-project-changed = Nothing was compared: this window shows another project now.
+copies-received-left = What the other device sent was left in the exchange dialog: it is no longer on this computer, so this cannot be tried again. Exchange again to receive it.
 copies-request-refused = Nothing was done: Skribisto could not act on this request as it was made. Try again; if it happens again, please report it.
 # Asked when a file being opened holds a project the writer already has.
 copies-offer-title = You already have this project

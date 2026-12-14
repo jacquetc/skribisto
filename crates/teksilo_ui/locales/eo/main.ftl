@@ -4823,6 +4823,7 @@ copies-keep-received-open = Nenio estis skribita: { $path } estas verko malfermi
 copies-keep-received-changed = Nenio estis skribita: la dosiero ĉe { $path } ŝanĝiĝis post kiam vi elektis ĝin. Konservu la kopion denove.
 copies-compare-not-saved = Nenio estis komparita: ĉi tiu verko ne povis esti unue konservita. Kio haltigis la konservadon, diras kial.
 copies-compare-project-changed = Nenio estis komparita: ĉi tiu fenestro nun montras alian verkon.
+copies-received-left = Kion la alia aparato sendis, estis lasita en la interŝanĝa fenestro: tiu kopio ne plu estas en ĉi tiu komputilo, do tio ne povas esti reprovita. Interŝanĝu denove por ricevi la kopion.
 copies-request-refused = Nenio estis farita: Skribisto ne povis plenumi ĉi tiun peton tia, kia ĝi estis farita. Reprovu; se tio denove okazas, bonvolu raporti ĝin.
 # Demandata, kiam malfermata dosiero enhavas verkon, kiun la verkisto jam havas.
 copies-offer-title = Vi jam havas ĉi tiun verkon

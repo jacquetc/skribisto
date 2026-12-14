@@ -5840,6 +5840,7 @@ copies-keep-received-open = Nu s-a scris nimic: { $path } este un proiect deschi
 copies-keep-received-changed = Nu s-a scris nimic: fișierul de la { $path } s-a modificat după ce l-ați ales. Păstrați din nou copia.
 copies-compare-not-saved = Nu s-a comparat nimic: acest proiect nu a putut fi salvat mai întâi. Ce a oprit salvarea spune de ce.
 copies-compare-project-changed = Nu s-a comparat nimic: această fereastră arată acum alt proiect.
+copies-received-left = Ce a trimis celălalt dispozitiv a fost lăsat în fereastra de schimb: acea copie nu mai este pe acest calculator, așa că nu se poate încerca din nou. Faceți din nou un schimb pentru a primi copia.
 copies-request-refused = Nu s-a făcut nimic: Skribisto nu a putut îndeplini această cerere așa cum a fost făcută. Încercați din nou; dacă se repetă, raportați problema.
 # Întrebare pusă când un fișier care se deschide conține un proiect pe care scriitorul îl are deja.
 copies-offer-title = Aveți deja acest proiect

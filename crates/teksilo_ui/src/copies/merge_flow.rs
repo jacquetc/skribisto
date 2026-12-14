@@ -307,7 +307,7 @@ impl CopiesViewModel {
         if self.project_path().as_deref() != Some(mine) {
             return;
         }
-        if !self.may_replace_now(ctx) {
+        if !self.may_replace_now(ctx, self.left_behind(other, &guard)) {
             return;
         }
         let started = commands::analyze_copy_merge(
@@ -453,7 +453,9 @@ impl CopiesViewModel {
         if unanswered > 0 || self.project_path().as_deref() != Some(mine.as_str()) {
             return false;
         }
-        if !self.may_replace_now(ctx) {
+        // The review stays open on a refusal and keeps the copy: it can be
+        // tried again from there.
+        if !self.may_replace_now(ctx, false) {
             return false;
         }
         let aside = self.aside_for(&mine);

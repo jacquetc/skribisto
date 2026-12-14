@@ -5843,6 +5843,7 @@ copies-keep-received-open = Nic nie zostało zapisane: { $path } to projekt otwa
 copies-keep-received-changed = Nic nie zostało zapisane: plik { $path } zmienił się po jego wybraniu. Zachowaj kopię ponownie.
 copies-compare-not-saved = Nic nie zostało porównane: nie udało się najpierw zapisać tego projektu. Przyczynę wskazuje to, co zatrzymało zapisywanie.
 copies-compare-project-changed = Nic nie zostało porównane: to okno pokazuje teraz inny projekt.
+copies-received-left = To, co wysłało drugie urządzenie, zostało porzucone w oknie wymiany: ta kopia nie jest już na tym komputerze, więc nie można spróbować ponownie. Wymień się ponownie, aby otrzymać tę kopię.
 copies-request-refused = Nic nie zostało zrobione: Skribisto nie mógł wykonać tej prośby w takiej postaci, w jakiej przyszła. Spróbuj ponownie; jeśli to się powtórzy, zgłoś to.
 # Pytanie zadawane, gdy otwierany plik zawiera projekt, który piszący już ma.
 copies-offer-title = Masz już ten projekt

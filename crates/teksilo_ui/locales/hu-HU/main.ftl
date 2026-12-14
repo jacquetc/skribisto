@@ -4972,6 +4972,7 @@ copies-keep-received-open = Semmi sem íródott: a(z) { $path } egy olyan projek
 copies-keep-received-changed = Semmi sem íródott: a(z) { $path } fájl megváltozott, miután kiválasztotta. Tartsa meg újra a másolatot.
 copies-compare-not-saved = Nem történt összehasonlítás: ezt a projektet nem sikerült előbb menteni. Hogy miért, azt az mondja meg, ami a mentést megállította.
 copies-compare-project-changed = Nem történt összehasonlítás: ez az ablak most egy másik projektet mutat.
+copies-received-left = Amit a másik eszköz küldött, azt a csereablakban otthagyta: a másik eszköz által küldött másolat már nincs ezen a számítógépen, így ezt nem lehet újra megpróbálni. Cseréljen újra, hogy megkapja a másolatot.
 copies-request-refused = Nem történt semmi: a Skribisto nem tudta végrehajtani ezt a kérést úgy, ahogy érkezett. Próbálja újra; ha ismét előfordul, kérjük, jelentse.
 # Akkor kérdezi a program, ha a megnyitandó fájl olyan projektet tartalmaz, amely az írónak már megvan.
 copies-offer-title = Ez a projekt már megvan Önnek

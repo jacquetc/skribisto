@@ -5430,6 +5430,7 @@ copies-keep-received-open = Nic se nezapsalo: { $path } je projekt otevřený ve
 copies-keep-received-changed = Nic se nezapsalo: soubor { $path } se změnil poté, co jste ho zvolili. Ponechte kopii znovu.
 copies-compare-not-saved = Nic se neporovnalo: tento projekt se nejprve nepodařilo uložit. Proč, uvádí to, co uložení zastavilo.
 copies-compare-project-changed = Nic se neporovnalo: toto okno teď zobrazuje jiný projekt.
+copies-received-left = To, co poslalo druhé zařízení, bylo opuštěno v okně výměny: tato kopie už na tomto počítači není, takže tohle nelze zkusit znovu. Vyměňte si projekt znovu, abyste tu kopii přijali.
 copies-request-refused = Nic se nestalo: Skribisto tento požadavek v podobě, v jaké přišel, nemohlo provést. Zkuste to znovu; pokud se to bude opakovat, nahlaste to prosím.
 # Dotaz, když otevíraný soubor obsahuje projekt, který autor už má.
 copies-offer-title = Tento projekt už máte
