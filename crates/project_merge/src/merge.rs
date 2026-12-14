@@ -433,8 +433,8 @@ fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> 
 }
 
 /// `kept`, this project's row of a day both files counted since their common state,
-/// made to show the words written that day on both sides, for the totals and for each
-/// Book: what this project's row shows, plus what the copy's row shows, less what the
+/// made to show what was written that day on both sides, for the totals and for each
+/// Book (exact when the two changed different words, below): what this project's row shows, plus what the copy's row shows, less what the
 /// common state's row of that day showed, which both carry. A row that does not hold a
 /// Book shows nothing in it: the common state's figure for a Book one side no longer
 /// holds is taken off it all the same, and a Book the common state did not hold shows
@@ -1113,8 +1113,9 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
 
     // One count a day: a day both have is the project's unless only the
     // copy's changed. A day both counted since their common state keeps the
-    // project's count and shows the words written on it on both sides
-    // (`with_words_of`); with no common state, the project's count alone. A side
+    // project's count and shows this project's figure plus the copy's less the
+    // common state's (`with_words_of`: exact when the two changed different words);
+    // with no common state, the project's count alone. A side
     // that holds a day twice says what its row written last says, the row the
     // window reads that day from.
     out.progress_snapshots = {

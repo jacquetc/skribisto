@@ -200,8 +200,9 @@ fn churn(f: &mut File, d: i64, times: usize, clock: &mut Clock) {
 }
 
 /// Both files counted a day since they parted, with the same figures: 50 words each
-/// over a common row of 1000 from 1000. The day shows the 100 words, whichever file is
-/// this project.
+/// over a common row of 1000 from 1000, different words (each file writes its own
+/// scene). The day shows the 100 words, whichever file is this project. (Had the two
+/// written the same 50 words, it would show 100 all the same: a count cannot tell.)
 #[test]
 fn a_day_both_counted_with_the_same_figures_shows_both() {
     let mut clock = Clock(0);
