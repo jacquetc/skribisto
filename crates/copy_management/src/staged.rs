@@ -43,7 +43,10 @@
 //!
 //! # What is there is an answer
 //!
-//! An inspection fails only when it is cancelled. Nothing there, a file of zero
+//! An inspection fails only when it is cancelled, when this computer's scratch folder
+//! cannot hold the private copy it reads ([`crate::copies::SCRATCH_FAILED_TAG`]), or
+//! when what is there is larger than a project is read up to
+//! ([`crate::copies::TOO_LARGE_TAG`]): those say nothing of the file. Nothing there, a file of zero
 //! bytes, a placeholder whose data a file provider has not brought in, a file
 //! that cannot be read, another project, a project cut short in transfer: each
 //! is a [`StagedCopyCondition`], with what could be seen beside it.
@@ -84,8 +87,12 @@
 //! as a project, or reads as what was copied, and its digest is of those bytes.
 //! The cost is disk, not memory: the copy is streamed 64 KiB at a time, and stays
 //! in the scratch folder, where a single file is already unpacked to be read, only
-//! while it is inspected. A placeholder is never copied (see below), and a folder
-//! holding one is looked at where it is: it gives no digest.
+//! while it is inspected, up to what a project is read up to anywhere
+//! (`skrib_format::MAX_PROJECT_BYTES`, 8 GiB). A folder's copy is of exactly the tree
+//! its digest is of: a link inside it is neither followed nor copied. A placeholder is
+//! never copied (see below), and a folder holding one is looked at where it is: it
+//! gives no digest. A copy that cannot be made is never made up for by reading what
+//! is there where it is: that would be two looks again.
 //!
 //! A copy that is whole also gives the name of the state it holds
 //! (`skrib_format::lineage::state_fingerprint`, read from the project as the
@@ -200,8 +207,9 @@ impl Found {
     }
 }
 
-/// What is at `dto.path`, and what lies beside it. Reads, writes nothing, and
-/// fails only when cancelled (see the module docs).
+/// What is at `dto.path`, and what lies beside it. Reads, writes nothing but its
+/// private copy, and fails only when cancelled, when the scratch folder fails, or
+/// when what is there is too large to copy (see the module docs).
 pub fn inspect(
     dto: &InspectStagedCopyDto,
     progress: &(dyn Fn(OperationProgress) + Send),
@@ -267,8 +275,14 @@ pub fn inspect(
 /// give a torn read, never the digest of one version with the state of another.
 ///
 /// Not copied, and looked at where it is as before: nothing there, a placeholder
-/// anywhere (never read: reading one makes the system fetch it), something that
-/// cannot be read or copied. None of these gives a state.
+/// anywhere (never read: reading one makes the system fetch it). What cannot be read
+/// to be copied is `Unreadable`, with no digest and no state. When the copy cannot be
+/// made for this computer's sake (its scratch folder cannot be made or written), or
+/// what is there is larger than a project is read up to
+/// ([`skrib_format::MAX_PROJECT_BYTES`]), nothing is said of the file: the inspection
+/// fails, [`crate::copies::SCRATCH_FAILED_TAG`] or [`crate::copies::TOO_LARGE_TAG`].
+/// What is at the path is never read again where it is to make up for it: that
+/// second look could pair the digest of one version with the state of another.
 fn steady(
     path: &Path,
     project: &Path,
@@ -276,16 +290,8 @@ fn steady(
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
 ) -> Result<Found> {
-    let scratch = match skrib_format::scratch::tempdir() {
-        Ok(scratch) => scratch,
-        Err(e) => {
-            eprintln!(
-                "skrib: no scratch folder to read the copy at '{}' in: {e}",
-                path.display()
-            );
-            return look_at(path, project, own, progress, cancel);
-        }
-    };
+    let scratch = skrib_format::scratch::tempdir_or_scratch_failed()
+        .map_err(|e| crate::copies::scratch_error(anyhow::Error::new(e)))?;
     // The copy is the reading the digest is taken from: it is that phase, and a
     // cancel asked for then stops it at its next 64 KiB.
     progress(OperationProgress::new(
@@ -293,102 +299,266 @@ fn steady(
         Some(PHASE_DIGESTING.to_string()),
     ));
     let stop = stop_of(cancel);
-    let copied = if project.is_dir() {
+    let mut budget = Budget::for_copy_of(path, ceiling());
+    let is_dir = project.is_dir();
+    // A folder that holds no project to read is said so from its metadata, as where
+    // it is, and nothing of it is copied: no digest, no state, nothing two looks
+    // could pair.
+    if is_dir && let Some(found) = no_project_in(project) {
+        return Ok(found);
+    }
+    let copied = if is_dir {
         let to = scratch.path().join(
             project
                 .file_name()
                 .map(|n| n.to_os_string())
                 .unwrap_or_else(|| "project".into()),
         );
-        copy_tree_until(project, &to, &stop).map(|done| done.then_some((to.clone(), to)))
+        copy_tree_until(project, &to, &stop, &mut budget).map(|done| done.then(|| to.clone()))
     } else {
         let to = scratch.path().join(
             path.file_name()
                 .map(|n| n.to_os_string())
                 .unwrap_or_else(|| "copy.skrib".into()),
         );
-        copy_file_until(path, &to, &stop).map(|done| done.then(|| (to.clone(), to)))
+        copy_file_until(path, &to, &stop, &mut budget).map(|done| done.then(|| to.clone()))
     };
     if cancel.load(Ordering::Relaxed) {
         return Err(cancelled());
     }
     match copied {
-        Ok(Some((at, names))) => look_at(&at, &names, own, progress, cancel),
+        Ok(Some(at)) => look_at(&at, &at, own, progress, cancel),
         // A placeholder, or nothing there: looked at where it is, read no further.
         Ok(None) => look_at(path, project, own, progress, cancel),
-        Err(e) => {
+        Err(Copying::Scratch(e)) => Err(crate::copies::scratch_error(anyhow::Error::new(e))),
+        Err(Copying::TooLarge) => Err(crate::copies::refused(
+            crate::copies::TOO_LARGE_TAG,
+            path.display(),
+            format!(
+                "the copy at '{}' holds more than the {} MiB a project is read up to",
+                path.display(),
+                budget.ceiling >> 20
+            ),
+        )),
+        Err(Copying::Source(e)) => {
             eprintln!(
                 "skrib: the copy at '{}' could not be read whole: {e}",
                 path.display()
             );
-            look_at(path, project, own, progress, cancel)
+            let shape = if is_dir {
+                StagedCopyShape::Folder
+            } else {
+                StagedCopyShape::SingleFile
+            };
+            Ok(Found::of(StagedCopyCondition::Unreadable, shape))
         }
+    }
+}
+
+/// Why a copy into the scratch folder was not made.
+enum Copying {
+    /// What is at the path could not be read: the file's own failure.
+    Source(std::io::Error),
+    /// The scratch folder could not be written: this computer's.
+    Scratch(skrib_format::scratch::ScratchFailed),
+    /// More bytes than the ceiling ([`Budget`]).
+    TooLarge,
+}
+
+/// The bytes a copy may still write: no more than the ceiling in all, and, for a
+/// test, a scratch folder that fills after so many
+/// (`skrib_format::scratch::copy_writes_fail_after`).
+struct Budget {
+    ceiling: u64,
+    fails_after: Option<u64>,
+    written: u64,
+}
+
+impl Budget {
+    fn for_copy_of(path: &Path, ceiling: u64) -> Self {
+        Budget {
+            ceiling,
+            fails_after: skrib_format::scratch::copy_writes_fail_after(path),
+            written: 0,
+        }
+    }
+
+    /// `n` more bytes to write into `to`: refused past the ceiling, or past a full
+    /// scratch folder.
+    fn take(&mut self, n: u64, to: &Path) -> std::result::Result<(), Copying> {
+        self.written = self.written.saturating_add(n);
+        if self.written > self.ceiling {
+            return Err(Copying::TooLarge);
+        }
+        if self.fails_after.is_some_and(|after| self.written > after) {
+            return Err(scratch_failed(
+                skrib_format::scratch::ScratchStep::Write,
+                to,
+                std::io::Error::new(
+                    std::io::ErrorKind::StorageFull,
+                    "a test's fault: the scratch folder is full",
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn scratch_failed(
+    step: skrib_format::scratch::ScratchStep,
+    path: &Path,
+    source: std::io::Error,
+) -> Copying {
+    Copying::Scratch(skrib_format::scratch::ScratchFailed {
+        step,
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+std::thread_local! {
+    /// A ceiling set by a test on its own thread ([`ceiling_for_tests`]).
+    static CEILING: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The most bytes an inspection copies: what a project is read up to anywhere
+/// (`skrib_format::MAX_PROJECT_BYTES`), or a test's own.
+fn ceiling() -> u64 {
+    CEILING
+        .with(|c| c.get())
+        .unwrap_or(skrib_format::MAX_PROJECT_BYTES)
+}
+
+/// For tests: inspections on this thread copy at most `bytes`, until the guard
+/// returned is dropped.
+#[doc(hidden)]
+pub fn ceiling_for_tests(bytes: u64) -> CeilingGuard {
+    CEILING.with(|c| c.set(Some(bytes)));
+    CeilingGuard(())
+}
+
+/// The ceiling a test set, in place while this lives ([`ceiling_for_tests`]).
+#[doc(hidden)]
+#[must_use = "the ceiling holds only while the guard lives"]
+pub struct CeilingGuard(());
+
+impl Drop for CeilingGuard {
+    fn drop(&mut self) {
+        CEILING.with(|c| c.set(None));
     }
 }
 
 /// The file at `from` streamed into `to`, looking at `stop` every 64 KiB. `false`,
 /// with nothing copied, when it is not a regular file whose data is here (nothing
-/// there, a folder, a placeholder).
-fn copy_file_until(from: &Path, to: &Path, stop: &dyn Fn() -> bool) -> std::io::Result<bool> {
-    use std::io::{Read, Write};
+/// there, a folder, a placeholder). A link at `from` itself is followed: it is the
+/// path given (see the module docs).
+fn copy_file_until(
+    from: &Path,
+    to: &Path,
+    stop: &dyn Fn() -> bool,
+    budget: &mut Budget,
+) -> std::result::Result<bool, Copying> {
     let md = match std::fs::metadata(from) {
         Ok(md) => md,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(e),
+        // Nothing there, or a path through something that is no folder.
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(false);
+        }
+        Err(e) => return Err(Copying::Source(e)),
     };
     if !md.is_file() || disk_state::is_dataless(&md) {
         return Ok(false);
     }
-    let mut src = std::fs::File::open(from)?;
-    let mut dst = std::fs::File::create(to)?;
+    copy_bytes_until(from, to, stop, budget).map(|()| true)
+}
+
+/// The bytes of the file at `from` streamed into `to`.
+fn copy_bytes_until(
+    from: &Path,
+    to: &Path,
+    stop: &dyn Fn() -> bool,
+    budget: &mut Budget,
+) -> std::result::Result<(), Copying> {
+    use skrib_format::scratch::ScratchStep;
+    use std::io::{Read, Write};
+    let mut src = std::fs::File::open(from).map_err(Copying::Source)?;
+    let mut dst =
+        std::fs::File::create(to).map_err(|e| scratch_failed(ScratchStep::File, to, e))?;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         if stop() {
-            return Err(std::io::Error::other("stopped"));
+            return Err(Copying::Source(std::io::Error::other("stopped")));
         }
-        let n = src.read(&mut buf)?;
+        let n = src.read(&mut buf).map_err(Copying::Source)?;
         if n == 0 {
             break;
         }
-        dst.write_all(&buf[..n])?;
+        budget.take(n as u64, to)?;
+        dst.write_all(&buf[..n])
+            .map_err(|e| scratch_failed(ScratchStep::Write, to, e))?;
     }
-    dst.flush()?;
-    Ok(true)
+    dst.flush()
+        .map_err(|e| scratch_failed(ScratchStep::Write, to, e))
 }
 
-/// The folder `from` copied into `to`, every file streamed as [`copy_file_until`]
-/// does, links followed as the inspection follows them. `false`, with what was
-/// copied left to the scratch folder's removal, when anything in it is a placeholder:
-/// the folder is then looked at where it is, and none of it read.
-fn copy_tree_until(from: &Path, to: &Path, stop: &dyn Fn() -> bool) -> std::io::Result<bool> {
-    let md = std::fs::metadata(from)?;
+/// The folder `from` copied into `to`: exactly the tree [`folder_digest`] and the
+/// listing are of (`Listing::scan_every_file`): every regular file and folder,
+/// streamed as [`copy_file_until`] does; a link inside it neither followed nor
+/// copied, as the inspection where it is neither follows nor counts one; a file or a
+/// folder gone since it was listed left out, as there. `false`, with what was copied
+/// left to the scratch folder's removal, when anything in it is a placeholder: the
+/// folder is then looked at where it is, and none of it read. At most the budget's
+/// ceiling in all.
+fn copy_tree_until(
+    from: &Path,
+    to: &Path,
+    stop: &dyn Fn() -> bool,
+    budget: &mut Budget,
+) -> std::result::Result<bool, Copying> {
+    use skrib_format::scratch::ScratchStep;
+    let md = std::fs::metadata(from).map_err(Copying::Source)?;
     if disk_state::is_dataless(&md) {
         return Ok(false);
     }
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let path = entry.path();
-        let target = to.join(entry.file_name());
-        let link = entry.file_type()?.is_symlink();
-        let md = if link {
-            match std::fs::metadata(&path) {
-                Ok(md) => md,
-                // A link to nothing: there is nothing to copy.
-                Err(_) => continue,
-            }
-        } else {
-            entry.metadata()?
-        };
-        if disk_state::is_dataless(&md) {
-            return Ok(false);
+    let mut pending = vec![(from.to_path_buf(), to.to_path_buf())];
+    while let Some((dir, into)) = pending.pop() {
+        if stop() {
+            return Err(Copying::Source(std::io::Error::other("stopped")));
         }
-        if md.is_dir() {
-            if !copy_tree_until(&path, &target, stop)? {
+        std::fs::create_dir_all(&into)
+            .map_err(|e| scratch_failed(ScratchStep::Folder, &into, e))?;
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            // A folder removed while the walk was on its way to it.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && dir != from => continue,
+            Err(e) => return Err(Copying::Source(e)),
+        };
+        for entry in entries {
+            let entry = entry.map_err(Copying::Source)?;
+            let target = into.join(entry.file_name());
+            // Not followed: a link is neither a file nor a folder here.
+            let md = match entry.metadata() {
+                Ok(md) => md,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(Copying::Source(e)),
+            };
+            if disk_state::is_dataless(&md) {
                 return Ok(false);
             }
-        } else if md.is_file() && !copy_file_until(&path, &target, stop)? {
-            return Ok(false);
+            if md.is_dir() {
+                pending.push((entry.path(), target));
+            } else if md.is_file() {
+                match copy_bytes_until(&entry.path(), &target, stop, budget) {
+                    // Gone since it was listed: the same answer as never there.
+                    Err(Copying::Source(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    other => other?,
+                }
+            }
         }
     }
     Ok(true)
@@ -531,6 +701,40 @@ fn look_at(
     Ok(found)
 }
 
+/// What the folder `root` is when it holds no project to read, told from metadata
+/// alone, nothing in it read: a placeholder itself, or its manifest one; no manifest,
+/// or one that is no regular file (a link included); what cannot be looked at. `None`
+/// when its manifest is a regular file here.
+fn no_project_in(root: &Path) -> Option<Found> {
+    let folder = |condition| Some(Found::of(condition, StagedCopyShape::Folder));
+    let unreadable = |e: std::io::Error| {
+        eprintln!(
+            "skrib: the folder '{}' cannot be looked at: {e}",
+            root.display()
+        );
+        folder(StagedCopyCondition::Unreadable)
+    };
+    match std::fs::symlink_metadata(root) {
+        Ok(md) if disk_state::is_dataless(&md) => {
+            return folder(StagedCopyCondition::NotDownloaded);
+        }
+        Ok(_) => {}
+        Err(e) => return unreadable(e),
+    }
+    // No manifest, no project: nothing more is read.
+    let manifest = root.join(MANIFEST_NAME);
+    match std::fs::symlink_metadata(&manifest) {
+        // The manifest itself is not here: nothing is read to say more.
+        Ok(md) if disk_state::is_dataless(&md) => folder(StagedCopyCondition::NotDownloaded),
+        Ok(md) if md.is_file() => None,
+        Ok(_) => folder(StagedCopyCondition::NotAProject),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            folder(StagedCopyCondition::NotAProject)
+        }
+        Err(e) => unreadable(e),
+    }
+}
+
 /// What is in the folder `root`: whether it holds a project's manifest first,
 /// then, in one reading of every file, its listing and its digest, then which
 /// project it is and whether it is whole, judged as opening it judges it
@@ -549,26 +753,8 @@ fn look_at_folder(
         );
         folder(StagedCopyCondition::Unreadable)
     };
-    match std::fs::symlink_metadata(root) {
-        Ok(md) if disk_state::is_dataless(&md) => {
-            return Ok(folder(StagedCopyCondition::NotDownloaded));
-        }
-        Ok(_) => {}
-        Err(e) => return Ok(unreadable(e)),
-    }
-    // No manifest, no project: nothing more is read.
-    let manifest = root.join(MANIFEST_NAME);
-    match std::fs::symlink_metadata(&manifest) {
-        // The manifest itself is not here: nothing is read to say more.
-        Ok(md) if disk_state::is_dataless(&md) => {
-            return Ok(folder(StagedCopyCondition::NotDownloaded));
-        }
-        Ok(md) if md.is_file() => {}
-        Ok(_) => return Ok(folder(StagedCopyCondition::NotAProject)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(folder(StagedCopyCondition::NotAProject));
-        }
-        Err(e) => return Ok(unreadable(e)),
+    if let Some(found) = no_project_in(root) {
+        return Ok(found);
     }
     // The folder as it is before anything of it is read as a project, as an
     // open takes it, and its digest, in one reading.

@@ -148,7 +148,7 @@ const MAX_ENTRIES: usize = 200_000;
 /// bomb; this is the backstop for the shape the ratio guard cannot see — a merely
 /// enormous file. One member (a single embedded image) may be as large as the whole,
 /// so the two ceilings are one number.
-const MAX_TOTAL_BYTES: u64 = 8 << 30;
+pub const MAX_TOTAL_BYTES: u64 = 8 << 30;
 
 /// Above the guard's floor, the most times over its compressed size a `.skrib`, or
 /// one member of it, may unpack to.

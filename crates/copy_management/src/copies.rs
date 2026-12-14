@@ -188,6 +188,12 @@ pub const NOT_WRITTEN_TAG: &str = "[copies-not-written]";
 /// a merge, of either file. Neither file is at fault, and nothing was done.
 pub const SCRATCH_FAILED_TAG: &str = "[copies-scratch-failed]";
 
+/// What the text of an error starts with when a copy looked at in a staging folder
+/// (`crate::staged::inspect`) holds more than a project is read up to
+/// (`skrib_format::MAX_PROJECT_BYTES`): it is not copied to be looked at, and nothing
+/// is said of it. This, then the path given.
+pub const TOO_LARGE_TAG: &str = "[copies-too-large]";
+
 /// The project at `path` cannot be read: [`PROJECT_UNREADABLE_TAG`], with what
 /// the reading said as its cause.
 pub(crate) fn read_project(path: &str) -> Result<WorkBundle> {
@@ -218,7 +224,7 @@ pub(crate) fn read_project_until(path: &str, stop: &dyn Fn() -> bool) -> Result<
 /// A failure of this computer's scratch folder: [`SCRATCH_FAILED_TAG`] with the
 /// folder scratch folders are made in, what failed and what the system said as its
 /// cause, and still told apart by its type ([`is_scratch_failure`]).
-fn scratch_error(inner: anyhow::Error) -> anyhow::Error {
+pub(crate) fn scratch_error(inner: anyhow::Error) -> anyhow::Error {
     let root = skrib_format::scratch::root();
     inner.context(common::refusal_tags::with_path(
         SCRATCH_FAILED_TAG,

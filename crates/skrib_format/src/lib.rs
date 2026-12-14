@@ -158,6 +158,9 @@ pub mod xml_depth;
 /// crate's own bundle reader — goes through it.
 pub mod zip_guard;
 mod zip_io;
+/// The most bytes a project read from an archive may unpack to: what a copy of a
+/// project is read up to anywhere (`zip_io`).
+pub use zip_io::MAX_TOTAL_BYTES as MAX_PROJECT_BYTES;
 
 // On-disk bundle DTOs + the in-memory `WorkBundle`. Public so an external
 // producer (the Plume importer) can build a bundle directly, exactly the way

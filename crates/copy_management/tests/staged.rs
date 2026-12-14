@@ -1436,3 +1436,215 @@ fn a_folder_changed_while_it_is_read_is_answered_as_the_folder_read() {
         "the folder now holds another text"
     );
 }
+
+/// Grok round 2, finding 5: the private copy cannot be made (the scratch folder fills
+/// while the copy is written), and a sync service replaces the file meanwhile. The
+/// inspection never pairs the digest of one version with the state of another: it
+/// says this computer's scratch folder failed, and reads no project.
+#[test]
+fn a_copy_that_cannot_be_made_private_gives_no_state_of_another_version() {
+    let (dir, staging) = staging();
+    let path = project(&staging.join("Novel.skrib"), false);
+    let first_digest = digest_of(&path);
+    let later = project(&dir.path().join("later.skrib"), false);
+    let later_bytes = std::fs::read(&later).unwrap();
+    // The scratch folder is full while the copy is written; by the time the project
+    // would be read, it has room again (the fault is lifted), and the file is
+    // another version.
+    let fault = std::sync::Mutex::new(Some(skrib::scratch::fault_reads_in(
+        &staging,
+        skrib::scratch::Fault::FailWritesAfter(1024),
+    )));
+    let reads = std::sync::atomic::AtomicUsize::new(0);
+    let progress = |p: OperationProgress| {
+        if p.message.as_deref() == Some(PHASE_READING) {
+            reads.fetch_add(1, Ordering::SeqCst);
+            fault.lock().unwrap().take();
+            std::fs::write(&path, &later_bytes).unwrap();
+        }
+    };
+    let seen = staged::inspect(&ask(&path), &progress, &AtomicBool::new(false));
+    match seen {
+        Ok(seen) => {
+            assert!(
+                seen.state_fp.is_empty() || seen.digest != first_digest,
+                "a mixed pair: the digest of the first version with a state ({:?})",
+                seen.condition
+            );
+            panic!("an answer about the file, for a failure of the scratch folder: {seen:?}");
+        }
+        Err(e) => {
+            assert_eq!(
+                common::refusal_tags::path_after(
+                    &e.to_string(),
+                    copy_management::copies::SCRATCH_FAILED_TAG
+                ),
+                Some(s(&skrib::scratch::root())),
+                "{e:#}"
+            );
+            assert_eq!(reads.load(Ordering::SeqCst), 0, "no project read");
+        }
+    }
+}
+
+// ── Links in a folder ───────────────────────────────────────────────────────────
+
+/// The regular files under `root`, links neither followed nor counted: the tree the
+/// folder's digest is of. Paths relative to `root`, with their lengths.
+fn regular_files(root: &Path) -> std::collections::BTreeMap<PathBuf, u64> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries {
+            let entry = entry.unwrap();
+            let md = std::fs::symlink_metadata(entry.path()).unwrap();
+            if md.is_dir() {
+                stack.push(entry.path());
+            } else if md.is_file() {
+                out.insert(
+                    entry.path().strip_prefix(root).unwrap().to_path_buf(),
+                    md.len(),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// What the inspection of the folder `root` copied into its scratch folder, read when
+/// it starts reading the project: the regular files of the copy (found by the
+/// folder's name, made unique by the test), and the answer.
+fn copied_while_inspected(
+    root: &Path,
+) -> (
+    Option<std::collections::BTreeMap<PathBuf, u64>>,
+    anyhow::Result<StagedCopyDto>,
+) {
+    let name = root.file_name().unwrap().to_owned();
+    let seen = std::sync::Mutex::new(None);
+    let progress = |p: OperationProgress| {
+        if p.message.as_deref() != Some(PHASE_READING) {
+            return;
+        }
+        for entry in std::fs::read_dir(skrib::scratch::root()).unwrap().flatten() {
+            let copy = entry.path().join(&name);
+            if entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("skrib-scratch-")
+                && copy.is_dir()
+            {
+                *seen.lock().unwrap() = Some(regular_files(&copy));
+            }
+        }
+    };
+    let answer = staged::inspect(&ask(root), &progress, &AtomicBool::new(false));
+    (seen.into_inner().unwrap(), answer)
+}
+
+/// A folder project under a name no other test's has.
+fn unique_folder(dir: &tempfile::TempDir, staging: &Path) -> PathBuf {
+    let name = format!(
+        "Linked-{}",
+        dir.path().file_name().unwrap().to_string_lossy()
+    );
+    project(&staging.join(name), true)
+}
+
+/// Grok round 2, finding 4: a link inside the folder to the folder itself. The copy
+/// is of exactly the files the folder's digest is of, links neither followed nor
+/// copied: it does not grow with the link, and the answer is the folder's.
+#[cfg(unix)]
+#[test]
+fn a_link_looping_back_into_the_folder_is_not_followed() {
+    let (dir, staging) = staging();
+    let root = unique_folder(&dir, &staging);
+    let digest = staged::folder_digest(&root).unwrap().unwrap();
+    let files = regular_files(&root);
+    std::os::unix::fs::symlink(".", root.join("loop")).unwrap();
+    let (copied, seen) = copied_while_inspected(&root);
+    let seen = seen.unwrap();
+    assert_eq!(copied, Some(files));
+    assert_eq!(seen.condition, StagedCopyCondition::Whole);
+    assert_eq!(seen.digest, digest);
+}
+
+/// A link to a tree outside the folder, holding a large file: not copied.
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_tree_outside_the_folder_is_not_copied() {
+    let (dir, staging) = staging();
+    let root = unique_folder(&dir, &staging);
+    let files = regular_files(&root);
+    let outside = dir.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("big.bin"), vec![7u8; 3 << 20]).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("assets-elsewhere")).unwrap();
+    let (copied, seen) = copied_while_inspected(&root);
+    assert_eq!(copied, Some(files));
+    assert_eq!(seen.unwrap().condition, StagedCopyCondition::Whole);
+}
+
+/// The manifest is a link to a file outside the folder. Looked at where it is, that
+/// is no manifest (`NotAProject`); the copy says the same, never `Whole` from bytes
+/// the folder does not hold.
+#[cfg(unix)]
+#[test]
+fn a_manifest_that_is_a_link_outside_is_no_manifest() {
+    let (dir, staging) = staging();
+    let root = unique_folder(&dir, &staging);
+    let manifest = root.join(skrib::MANIFEST_NAME);
+    let outside = dir.path().join("manifest-elsewhere");
+    std::fs::rename(&manifest, &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, &manifest).unwrap();
+    let seen = staged::inspect(&ask(&root), &|_| {}, &AtomicBool::new(false)).unwrap();
+    assert_eq!(seen.condition, StagedCopyCondition::NotAProject);
+    assert!(seen.state_fp.is_empty());
+}
+
+/// What is there is larger than a project is read up to (here a test's ceiling of
+/// 4 KiB): it is not copied, and nothing is said of the file, a single file or a
+/// folder; the error names it. Under the ceiling, the same copies are inspected.
+#[test]
+fn a_copy_larger_than_a_project_is_read_up_to_is_refused_by_name() {
+    let (_dir, staging) = staging();
+    let file = project(&staging.join("Novel.skrib"), false);
+    let folder = project(&staging.join("Novel"), true);
+    {
+        let _ceiling = staged::ceiling_for_tests(4 << 10);
+        for path in [&file, &folder] {
+            let failed = staged::inspect(&ask(path), &|_| {}, &AtomicBool::new(false))
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                common::refusal_tags::path_after(&failed, copy_management::copies::TOO_LARGE_TAG),
+                Some(s(path)),
+                "{failed}"
+            );
+        }
+    }
+    for path in [&file, &folder] {
+        assert_eq!(inspect(path).condition, StagedCopyCondition::Whole);
+    }
+}
+
+/// The scratch folder fills while a folder is copied: this computer's failure, said
+/// as such, nothing said of the folder.
+#[test]
+fn a_folder_that_cannot_be_copied_for_the_scratch_folders_sake_says_so() {
+    let (_dir, staging) = staging();
+    let folder = project(&staging.join("Novel"), true);
+    let _fault =
+        skrib::scratch::fault_reads_in(&staging, skrib::scratch::Fault::FailWritesAfter(1024));
+    let failed = staged::inspect(&ask(&folder), &|_| {}, &AtomicBool::new(false))
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&failed, copy_management::copies::SCRATCH_FAILED_TAG),
+        Some(s(&skrib::scratch::root())),
+        "{failed}"
+    );
+}

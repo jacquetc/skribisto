@@ -194,6 +194,31 @@ impl Drop for Faulted {
     }
 }
 
+/// For tests (feature `test-scratch-faults`): after how many bytes a copy of `source`
+/// written into a scratch folder fails as a full disk does, when a
+/// [`Fault::FailWritesAfter`] was made for a folder holding it ([`fault_reads_in`]).
+/// Always `None` without the feature: a caller copying into a scratch folder asks
+/// this, and no fault is ever made outside the tests.
+pub fn copy_writes_fail_after(source: &Path) -> Option<u64> {
+    #[cfg(any(test, feature = "test-scratch-faults"))]
+    {
+        faults()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .find(|(folder, _)| source.starts_with(folder))
+            .and_then(|(_, fault)| match fault {
+                Fault::FailWritesAfter(n) => Some(*n),
+                Fault::LockAfterMake => None,
+            })
+    }
+    #[cfg(not(any(test, feature = "test-scratch-faults")))]
+    {
+        let _ = source;
+        None
+    }
+}
+
 /// The fault for a read of the archive at `archive`, unpacked into the scratch
 /// folder `dir` just made: [`Fault::LockAfterMake`] is made here.
 #[cfg(any(test, feature = "test-scratch-faults"))]

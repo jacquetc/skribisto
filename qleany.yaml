@@ -4927,9 +4927,16 @@ features:
   # a folder, in a staging folder): the digest of what is there, its shape, whether it is
   # whole and why not, which project it is, and what lies beside it: conflict copies a
   # sync service made of it and presence files of the computers that have it open.
-  # Reads, writes nothing. What is there, whatever it is, is an answer, never a failure:
-  # nothing there, a file that does not read, another project. A file whose data a file
-  # provider has not brought in is never read, nor anything named after it.
+  # Reads, and writes nothing but a private copy of what is there, in this computer's
+  # scratch folder, which the digest and the state are both taken from (one reading:
+  # never the digest of one version with the state of another). What is there, whatever
+  # it is, is an answer: nothing there, a file that does not read, another project. It
+  # fails, saying nothing of the file, only when cancelled, when the scratch folder
+  # cannot hold the copy ([copies-scratch-failed]), or when what is there is larger than
+  # a project is read up to, 8 GiB ([copies-too-large], then the path). A folder's copy
+  # is of the files its digest is of: a link inside it is neither followed nor copied.
+  # A file whose data a file provider has not brought in is never read, nor anything
+  # named after it.
   #
   # The path is named as the project is named in the synced folder the staging folder
   # mirrors (see copy_management::staged): a folder; a file; or a project.skrib, which
