@@ -9,5 +9,7 @@ pub mod merged;
 pub mod progress_management_controller;
 mod units_of_work;
 pub(crate) mod use_cases;
+/// Hand-written: the writer's calendar day, the one source of the day a row is filed under.
+pub mod writer_day;
 pub use dtos::*;
 pub use use_cases::record_progress_snapshot_uc::counts_by_another_rule;

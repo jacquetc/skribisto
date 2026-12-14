@@ -294,9 +294,27 @@ pub fn apply(
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
 ) -> Result<CopyMergeResultDto> {
+    apply_on(
+        dto,
+        progress_management::writer_day::today(),
+        progress,
+        cancel,
+    )
+}
+
+/// [`apply`], today's progress row filed under `today`, the writer's calendar day
+/// when the merge was asked for (`progress_management::writer_day`): the long
+/// operation takes it on the caller's thread, before it runs on its own.
+pub fn apply_on(
+    dto: &ApplyCopyMergeDto,
+    today: chrono::NaiveDate,
+    progress: &(dyn Fn(OperationProgress) + Send),
+    cancel: &AtomicBool,
+) -> Result<CopyMergeResultDto> {
     let reach = NoReturn::default();
     let result = apply_with(
         dto,
+        today,
         progress,
         cancel,
         &|write| write(),
@@ -321,7 +339,16 @@ pub fn apply_through(
     around: &dyn Fn(&mut Writing<'_>) -> Result<()>,
 ) -> Result<CopyMergeResultDto> {
     let reach = NoReturn::default();
-    let result = apply_with(dto, progress, cancel, around, &mut |_| Ok(()), &reach);
+    let today = progress_management::writer_day::today();
+    let result = apply_with(
+        dto,
+        today,
+        progress,
+        cancel,
+        around,
+        &mut |_| Ok(()),
+        &reach,
+    );
     reach.ended(result, cancel)
 }
 
@@ -335,7 +362,8 @@ pub fn apply_stepping(
     at: &mut dyn FnMut(Step) -> Result<()>,
 ) -> Result<CopyMergeResultDto> {
     let reach = NoReturn::default();
-    let result = apply_with(dto, progress, cancel, &|write| write(), at, &reach);
+    let today = progress_management::writer_day::today();
+    let result = apply_with(dto, today, progress, cancel, &|write| write(), at, &reach);
     reach.ended(result, cancel)
 }
 
@@ -347,6 +375,7 @@ enum InPlace {
 
 fn apply_with(
     dto: &ApplyCopyMergeDto,
+    today: chrono::NaiveDate,
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
     around: &dyn Fn(&mut Writing<'_>) -> Result<()>,
@@ -513,10 +542,7 @@ fn apply_with(
     // written, or on none (`project_merge`); counted as today's, they would show
     // twice (`progress_management::merged`). Before the seal, so that
     // the state the record names holds it.
-    progress_management::merged::start_day_again(
-        &mut merged.bundle,
-        chrono::Local::now().date_naive(),
-    )?;
+    progress_management::merged::start_day_again(&mut merged.bundle, today)?;
     // One moment for the whole write: the versions the history records and
     // the state the record names (`project_merge::seal`).
     project_merge::seal(&mut merged, &mine, &other, chrono::Utc::now());

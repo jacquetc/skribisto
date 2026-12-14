@@ -5965,6 +5965,7 @@ dependencies = [
  "anyhow",
  "blake3",
  "chrono",
+ "jiff",
  "serde",
  "serde_json",
  "skribisto-common",
@@ -6237,6 +6238,7 @@ version = "3.6.2"
 dependencies = [
  "anyhow",
  "chrono",
+ "jiff",
  "proptest",
  "serde",
  "serde_json",

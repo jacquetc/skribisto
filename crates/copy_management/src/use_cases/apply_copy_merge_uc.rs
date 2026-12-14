@@ -25,6 +25,9 @@ pub trait ApplyCopyMergeUnitOfWorkTrait: QueryUnitOfWork + Send + Sync {
 pub struct ApplyCopyMergeUseCase {
     uow_factory: Box<dyn ApplyCopyMergeUnitOfWorkFactoryTrait>,
     dto: ApplyCopyMergeDto,
+    /// The writer's calendar day when the merge was asked for, taken on the caller's
+    /// thread (`progress_management::writer_day`): today's progress row goes under it.
+    today: chrono::NaiveDate,
 }
 
 impl ApplyCopyMergeUseCase {
@@ -35,6 +38,7 @@ impl ApplyCopyMergeUseCase {
         ApplyCopyMergeUseCase {
             uow_factory,
             dto: dto.clone(),
+            today: progress_management::writer_day::today(),
         }
     }
 }
@@ -48,7 +52,8 @@ impl LongOperation for ApplyCopyMergeUseCase {
         cancel_flag: Arc<AtomicBool>,
     ) -> Result<Self::Output> {
         progress_callback(OperationProgress::new(0.0, Some("Starting…".to_string())));
-        let result = crate::merging::apply(&self.dto, &progress_callback, &cancel_flag)?;
+        let result =
+            crate::merging::apply_on(&self.dto, self.today, &progress_callback, &cancel_flag)?;
         self.uow_factory
             .create()
             .publish_apply_copy_merge_event(vec![], None);

@@ -2551,13 +2551,18 @@ fn the_reason_of_a_failed_merge_is_read_from_its_own_account() {
 
 // ── apply_copy_merge: the day's count ───────────────────────────────────────
 
+/// The day these tests merge on, set for the test's thread
+/// (`progress_management::writer_day`), so that a test running across midnight files
+/// and reads the same day. Keep the guard for the test's length.
+fn fixed_today() -> progress_management::writer_day::TodayGuard {
+    progress_management::writer_day::override_today(
+        chrono::NaiveDate::from_ymd_opt(2026, 11, 10).unwrap(),
+    )
+}
+
 /// Today on the writer's calendar, as the window files a day: midnight UTC.
 fn writer_today() -> chrono::DateTime<chrono::Utc> {
-    chrono::Local::now()
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .unwrap()
-        .and_utc()
+    progress_management::writer_day::today_key()
 }
 
 impl Desk {
@@ -2629,6 +2634,7 @@ impl Desk {
 /// words written here earlier today stay counted.
 #[test]
 fn words_a_merge_brings_in_are_not_counted_again_as_written_today() {
+    let _day = fixed_today();
     let today = writer_today();
     let yesterday = today - chrono::TimeDelta::days(1);
     let dir = tempfile::tempdir().unwrap();
@@ -2658,10 +2664,6 @@ fn words_a_merge_brings_in_are_not_counted_again_as_written_today() {
     let plan = analyze(&here.path, &there.path);
     let done = try_apply(&merging(&plan, &here.path, &there.path, &aside, &|_| None)).unwrap();
     assert_eq!(done.outcome, CopyMergeOutcome::Merged);
-    if writer_today() != today {
-        // Midnight passed while the test ran: the merge wrote another day.
-        return;
-    }
 
     // The merged file holds one row for today, written by the merge: counted on
     // the merged text, for the totals and the Book, and measured so that today
@@ -2752,7 +2754,8 @@ impl Desk {
 /// then the two merged and the merged project recorded as the window does: what the
 /// totals and the Book show on each of the last three days, oldest first. With
 /// `footnote`, the laptop also wrote a footnote, which no daily count counts.
-fn merged_days(copy_day: i64, desk_day: i64, footnote: bool) -> Option<([i64; 3], [i64; 3])> {
+fn merged_days(copy_day: i64, desk_day: i64, footnote: bool) -> ([i64; 3], [i64; 3]) {
+    let _day = fixed_today();
     let today = writer_today();
     let on = |n: i64| today + chrono::TimeDelta::days(n);
     let dir = tempfile::tempdir().unwrap();
@@ -2783,10 +2786,6 @@ fn merged_days(copy_day: i64, desk_day: i64, footnote: bool) -> Option<([i64; 3]
     assert_eq!(done.outcome, CopyMergeOutcome::Merged);
     let merged = Desk::open(&here.path);
     let counted = merged.record(today);
-    if writer_today() != today {
-        // Midnight passed while the test ran.
-        return None;
-    }
     assert_eq!(counted.total_word_count, start.total_word_count + 12);
     let book = counted
         .book_item_ids
@@ -2797,7 +2796,7 @@ fn merged_days(copy_day: i64, desk_day: i64, footnote: bool) -> Option<([i64; 3]
         .expect("the Book both scenes are in");
     let totals = [-2, -1, 0].map(|n| merged.written_on(on(n), None));
     let books = [-2, -1, 0].map(|n| merged.written_on(on(n), Some(book)));
-    Some((totals, books))
+    (totals, books)
 }
 
 /// Whichever days the two wrote on, the merged history shows the seven words of the
@@ -2812,9 +2811,7 @@ fn a_merge_shows_the_words_of_both_on_their_days_whatever_days_they_were() {
         (-1, -1, [0, 12, 0]),
         (0, -1, [0, 5, 7]),
     ] {
-        let Some((totals, books)) = merged_days(copy_day, desk_day, false) else {
-            return;
-        };
+        let (totals, books) = merged_days(copy_day, desk_day, false);
         assert_eq!(
             totals, expected,
             "laptop {copy_day}, desk {desk_day}: totals"
@@ -2830,9 +2827,34 @@ fn a_merge_shows_the_words_of_both_on_their_days_whatever_days_they_were() {
 /// merge: the days show the same words as without it.
 #[test]
 fn a_footnote_brought_in_by_a_merge_adds_no_word_to_any_day() {
-    let Some((totals, books)) = merged_days(0, 0, true) else {
-        return;
-    };
+    let (totals, books) = merged_days(0, 0, true);
     assert_eq!(totals, [0, 0, 12]);
     assert_eq!(books, [0, 0, 12]);
+}
+
+/// The merge files today's row under the writer's calendar day, the one the window
+/// files its rows under (`progress_management::writer_day`), whatever the machine's
+/// other clocks say: with the writer's zone fourteen hours ahead of UTC, and twelve
+/// behind (between them, one of the two is on another day than any other zone at
+/// any moment), the merge's row is under that zone's today.
+#[test]
+fn a_merge_files_today_under_the_writers_calendar_day() {
+    for hours in [14, -12] {
+        let zone = jiff::tz::TimeZone::fixed(jiff::tz::offset(hours));
+        let _zone = progress_management::writer_day::override_zone(zone);
+        let today = progress_management::writer_day::today_key();
+        let (dir, here, there) = each_wrote_a_scene();
+        let aside = dir.path().join("set-aside");
+        let plan = analyze(&here.path, &there.path);
+        let done = try_apply(&merging(&plan, &here.path, &there.path, &aside, &|_| None)).unwrap();
+        assert_eq!(done.outcome, CopyMergeOutcome::Merged);
+        let rows = skrib::read_bundle(&s(&here.path))
+            .unwrap()
+            .progress_snapshots;
+        let written_last = rows
+            .iter()
+            .max_by_key(|r| r.updated_at.clone())
+            .expect("the merge's row");
+        assert_eq!(written_last.day, today.to_rfc3339(), "zone {hours:+}");
+    }
 }

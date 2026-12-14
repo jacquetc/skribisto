@@ -32,6 +32,9 @@ uuid = { workspace = true }
 # counting policy/cache — count_words counts exactly what export would emit.
 skrib_format = { workspace = true }
 skribisto_model = { workspace = true }
+# The writer's calendar day, in the machine's time zone as the window reads it
+# (`writer_day`): the one source of the day a progress row is filed under.
+jiff = "0.2"
 
 [dev-dependencies]
 # Test setup only: build a real store (new_work) and read snapshots back.

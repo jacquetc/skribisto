@@ -170,9 +170,11 @@ impl Zone {
     }
 }
 
+/// The machine's zone, from the one source of the writer's calendar
+/// (`progress_management::writer_day`), which also files the day of a progress row.
 #[cfg(not(test))]
 fn writer_zone() -> Zone {
-    Zone(TimeZone::system())
+    Zone(frontend::progress_management::writer_day::zone())
 }
 
 #[cfg(test)]
@@ -223,7 +225,8 @@ pub fn iso_day(t: DateTime<Utc>) -> String {
 /// writer in Los Angeles had their evening's words credited to the next day,
 /// and one in Tokyo wrote all morning on a day the planner said had not begun.
 pub fn today() -> NaiveDate {
-    Zone::writer().civil(Utc::now()).date()
+    frontend::progress_management::writer_day::date_in(&Zone::writer().0, Utc::now())
+        .unwrap_or_else(|| Zone::writer().civil(Utc::now()).date())
 }
 
 /// [`iso_stamp`] for an instant kept as RFC 3339 text, as a backup's manifest
@@ -253,6 +256,9 @@ thread_local! {
 #[must_use = "the override ends when the guard is dropped"]
 pub(crate) struct WriterZoneGuard {
     previous: Option<Zone>,
+    /// The same zone set where the day of a progress row is read, so that both read
+    /// one calendar.
+    _days: frontend::progress_management::writer_day::ZoneGuard,
 }
 
 #[cfg(test)]
@@ -269,8 +275,12 @@ impl Drop for WriterZoneGuard {
 /// Code that takes a `&Zone` is simply handed one.
 #[cfg(test)]
 pub(crate) fn override_writer_zone(zone: Zone) -> WriterZoneGuard {
+    let days = frontend::progress_management::writer_day::override_zone(zone.0.clone());
     let previous = WRITER_OVERRIDE.with(|o| o.borrow_mut().replace(zone));
-    WriterZoneGuard { previous }
+    WriterZoneGuard {
+        previous,
+        _days: days,
+    }
 }
 
 /// Zones for tests, spelled as fixed offsets or POSIX rules so they need no time

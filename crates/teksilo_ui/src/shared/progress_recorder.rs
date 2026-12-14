@@ -33,7 +33,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, NaiveTime, Utc};
+use chrono::{DateTime, Utc};
 
 use frontend::AppContext;
 use frontend::commands::progress_management_commands;
@@ -225,10 +225,11 @@ impl ProgressRecorder {
 /// day that is has to be the writer's. Taken from UTC's calendar instead, a
 /// writer in Los Angeles had the words of their evening credited to the next
 /// day, a day the Pace planner had not reached yet.
+///
+/// The encoding is `progress_management::writer_day::key`, the one the merge of two
+/// copies files its row of today under too.
 fn snapshot_day() -> DateTime<Utc> {
-    crate::shared::stamps::today()
-        .and_time(NaiveTime::MIN)
-        .and_utc()
+    frontend::progress_management::writer_day::key(crate::shared::stamps::today())
 }
 
 #[cfg(test)]
@@ -366,7 +367,11 @@ mod tests {
     fn todays_snapshot_is_filed_under_the_writers_day() {
         let _ahead = override_writer_zone(Zone::a_day_ahead());
         let day = snapshot_day();
-        assert_eq!(day.time(), NaiveTime::MIN, "a day key is a midnight");
+        assert_eq!(
+            day.time(),
+            chrono::NaiveTime::MIN,
+            "a day key is a midnight"
+        );
         assert!(
             day.date_naive() > Utc::now().date_naive(),
             "the writer's today, {}, is already past UTC's",
