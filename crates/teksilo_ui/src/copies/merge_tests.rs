@@ -375,7 +375,7 @@ fn each_notice_is_one_sentence_and_the_base_is_said_once() {
             lines,
             [
                 "The order of “Manuscript” could not be brought together. This project's order is kept, and what the copy adds comes after its neighbours.",
-                "Both counted words on 2026-08-07. This project's count is kept.",
+                "Both counted words on 2026-08-07. This project's count is kept. Which words of that day the two share cannot be told, so the words only the copy wrote that day are not counted for it. The text keeps them.",
             ]
         );
 
