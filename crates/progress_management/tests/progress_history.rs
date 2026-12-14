@@ -723,8 +723,12 @@ fn both_anchors_agree(p: &Project) {
                 ))
             })
             .collect();
-        let own_days: Vec<NaiveDate> = entries.iter().map(|(d, _, _)| d.date).collect();
-        let all_days: Vec<NaiveDate> = rows.iter().map(|r| r.day.date_naive()).collect();
+        let own_days: Vec<(NaiveDate, DateTime<Utc>)> =
+            entries.iter().map(|(d, at, _)| (d.date, *at)).collect();
+        let all_days: Vec<(NaiveDate, DateTime<Utc>)> = rows
+            .iter()
+            .map(|r| (r.day.date_naive(), r.updated_at))
+            .collect();
         assert_eq!(
             taken_last(entries.clone(), own_days, now).map(|(_, _, id)| id),
             taken_last(entries, all_days, now).map(|(_, _, id)| id),
@@ -978,4 +982,46 @@ fn reading_the_history_rewrites_nothing() {
     assert_eq!(rows_after, rows_before);
     save(&opened.db, &opened.hub, opened.work_id);
     assert_eq!(state(&path), state_before);
+}
+
+/// Every day of the history past, so its horizon is anchored on now: a row stamped at
+/// that bound, then the same record of the next day twice. The record is stamped a
+/// step after the row, which stays, and the second record, made at once, finds the
+/// first one the count taken last and writes nothing. Before, the record was past the
+/// bound until the clock moved a millisecond on, and the same record, made within it,
+/// wrote again. The same with the record of the row's own day, which replaces it.
+#[test]
+fn the_same_record_at_the_bound_of_the_horizon_writes_nothing_again() {
+    let today = midnight_today();
+    for recorded in (0..40).map(|n| if n % 2 == 0 { -39 } else { -40 }) {
+        let p = new_project();
+        plant_on(
+            &p,
+            plus(today, -40),
+            row_of(
+                100,
+                Some(100),
+                &[],
+                Utc::now() + progress_management::figures::BEYOND_ANY_CLOCK,
+            ),
+        );
+        let again = || {
+            record_progress_snapshot(
+                &p.db,
+                &p.hub,
+                &RecordProgressSnapshotDto {
+                    work_id: p.work_id,
+                    day: plus(today, recorded),
+                    total_word_count: 100,
+                    total_char_count: 500,
+                    book_item_ids: vec![],
+                    book_word_counts: vec![],
+                },
+            )
+            .unwrap()
+            .written
+        };
+        again();
+        assert!(!again(), "the same record of day {recorded} wrote again");
+    }
 }

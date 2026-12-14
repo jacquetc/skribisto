@@ -18,7 +18,7 @@
 //! keeps what it showed, and goes on from the merged total
 //! (`record_progress_snapshot_uc::Start::Count`). Words written here earlier today
 //! stay counted; the words brought in are counted once, on their own days. The row
-//! is stamped after every row of the history, as every record is, so it is the
+//! is stamped after every row of the history that stays, as every record is, so it is the
 //! count taken last. Nothing new is kept in the file: it is one more row.
 //!
 //! Hand-written, not generated.

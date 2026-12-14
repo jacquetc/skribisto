@@ -40,7 +40,7 @@
 use crate::ProgressSnapshotRecordedDto;
 use crate::RecordProgressSnapshotDto;
 use crate::figures::{
-    DayCount, horizon, one_per_day_of, start, taken_last_by, written, written_key,
+    DayCount, STAMP_STEP, one_per_day_of, reach, start, taken_last_by, written, written_key,
 };
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
@@ -241,16 +241,19 @@ pub(crate) fn record_from<R: SnapshotRows + ?Sized>(
         .zip(&dto.book_word_counts)
         .map(|(&id, &count)| day_start(&existing, day_key, Series::Book(id), count, now, from))
         .collect();
-    // Written after every row of the history, even by a clock behind the one that
-    // wrote one of them: the count taken last is the row written last. A row stamped
-    // beyond any clock does not move it (`figures::BEYOND_ANY_CLOCK`). One millisecond
-    // after, the coarsest an instant is kept to anywhere (the entity's own serialized
-    // form), so the order holds whatever an instant goes through.
-    let horizon = horizon(existing.iter().map(|s| s.day.date_naive()), now);
-    let written_at = existing
+    // Written after every row of the history that stays, even by a clock behind the
+    // one that wrote one of them: the count taken last is the row written last. The
+    // day's own rows are replaced, and are not stamped after. A row stamped beyond any
+    // clock does not move it (`figures::BEYOND_ANY_CLOCK`). One step after
+    // (`figures::STAMP_STEP`), so that the row stays within the reach of the history
+    // it joins (`figures::reach`): it follows a row that stays and is within it, and
+    // is a clock's at once, for every reader. Stamped after a row it replaces, it
+    // could follow nothing that stays, and be past the bound until the clock moved on.
+    let horizon = reach(kept.iter().map(|s| (s.day.date_naive(), s.updated_at)), now);
+    let written_at = kept
         .iter()
         .filter(|s| horizon.is_none_or(|h| s.updated_at <= h))
-        .filter_map(|s| s.updated_at.checked_add_signed(TimeDelta::milliseconds(1)))
+        .filter_map(|s| s.updated_at.checked_add_signed(STAMP_STEP))
         .fold(now, DateTime::max);
     let row = ProgressSnapshot {
         created_at: now,
@@ -322,7 +325,10 @@ pub fn counts_by_another_rule(
     // Every row holds the totals: the rows read are the whole history, and so are
     // the days the horizon is anchored on.
     let snapshots: Vec<_> = snapshots.into_iter().collect();
-    let days: Vec<NaiveDate> = snapshots.iter().map(|(_, _, _, _, date)| *date).collect();
+    let days: Vec<(NaiveDate, DateTime<Utc>)> = snapshots
+        .iter()
+        .map(|(at, _, _, _, date)| (*date, *at))
+        .collect();
     taken_last_by(
         snapshots
             .into_iter()
@@ -396,7 +402,8 @@ pub(crate) fn last_of(
             .filter_map(|row| Some((entry(row, s)?, row.updated_at, row))),
         // The horizon of the whole history, whatever series is read: the one every
         // record is stamped by (`record`).
-        rows.iter().map(|row| row.day.date_naive()),
+        rows.iter()
+            .map(|row| (row.day.date_naive(), row.updated_at)),
         now,
         |row| row.counting_rule,
     )
@@ -433,7 +440,8 @@ pub(crate) fn last_of(
 ///   anything is typed (`record_opening_snapshot`).
 ///
 /// The baseline is stored as it falls, below zero or above the count included. A row
-/// this recorder writes is stamped written after every row of the history, so the count
+/// this recorder writes is stamped written after every row of the history that stays,
+/// and within its reach (`figures::reach`), so the count
 /// taken last is the one its records took last even by a clock set back; and since no
 /// record changes another day's figure, a history it writes alone shows each word typed
 /// exactly once.

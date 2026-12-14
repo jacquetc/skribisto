@@ -119,7 +119,7 @@ fn book_history(
         .collect();
     let last = taken_last(
         counts.iter().map(|(count, at)| (*count, *at, ())),
-        rows.iter().map(|s| s.day.date_naive()),
+        rows.iter().map(|s| (s.day.date_naive(), s.updated_at)),
         now,
     )
     .map(|(count, _, ())| count);

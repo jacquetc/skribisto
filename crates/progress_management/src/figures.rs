@@ -22,7 +22,8 @@
 //!
 //! Which rows a clock can have written is one question for the whole history, not one
 //! per series: the [`horizon`] is anchored on the days of every row, whatever series it
-//! holds, and every reader passes them ([`taken_last`]'s `history`). A record is stamped
+//! holds, closed over the step a record is stamped by ([`reach`]), and every reader
+//! passes the rows ([`taken_last`]'s `history`). A record is stamped
 //! after every row inside that horizon, so it is the count taken last of every series
 //! it holds. Anchored on one series' days, a Book whose latest day is earlier than the
 //! history's would leave out the very row a record of it had just written.
@@ -66,6 +67,37 @@ pub fn horizon(
     anchor.checked_add_signed(BEYOND_ANY_CLOCK)
 }
 
+/// How far after a row a record is stamped: one millisecond, the coarsest an instant
+/// is kept to anywhere (the entity's own serialized form), so the order holds whatever
+/// an instant goes through.
+pub const STAMP_STEP: TimeDelta = TimeDelta::milliseconds(1);
+
+/// The latest instant a row of the history `rows` (each row's day, and the instant it
+/// was last written) is taken as written by a clock, as of `now`: the [`horizon`] of
+/// their days, and past it every row stamped within [`STAMP_STEP`] after one taken so,
+/// as a record stamps itself after the rows it takes. Without that closure a row inside
+/// the horizon by less than a step would be followed by a record stamped just past it,
+/// which no reader would take for the count taken last until the clock moved on. The
+/// bound grows by one step a row at most. `None` when nothing is beyond.
+pub fn reach(
+    rows: impl IntoIterator<Item = (NaiveDate, DateTime<Utc>)>,
+    now: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    let rows: Vec<(NaiveDate, DateTime<Utc>)> = rows.into_iter().collect();
+    let mut bound = horizon(rows.iter().map(|(day, _)| *day), now)?;
+    let mut stamps: Vec<DateTime<Utc>> = rows.iter().map(|(_, at)| *at).collect();
+    stamps.sort();
+    for at in stamps {
+        if at > bound {
+            break;
+        }
+        if let Some(next) = at.checked_add_signed(STAMP_STEP) {
+            bound = bound.max(next);
+        }
+    }
+    Some(bound)
+}
+
 /// One day's entry in one series of the history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DayCount {
@@ -103,15 +135,16 @@ pub fn one_per_day_of<T>(mut entries: Vec<(DayCount, DateTime<Utc>, T)>) -> Vec<
 
 /// Of `entries`, each with the instant its row was last written, the count taken last
 /// as of `now`: the one written last ([`written_key`], then the later day), leaving out
-/// a row stamped after the [`horizon`] of `history`, the days of every row of the
-/// history the entries are read from (not only of the rows holding their series).
+/// a row stamped past the [`reach`] of `history`, every row of the history the entries
+/// are read from (its day and the instant it was written; not only the rows holding
+/// their series).
 ///
 /// A row left out so is still read for its own day ([`one_per_day`]): the day shows what
 /// it holds, and a record of that day keeps what the day showed, as for any day. It is
 /// only never the count others are counted from, nor one rows are stamped after.
 pub fn taken_last<T>(
     entries: impl IntoIterator<Item = (DayCount, DateTime<Utc>, T)>,
-    history: impl IntoIterator<Item = NaiveDate>,
+    history: impl IntoIterator<Item = (NaiveDate, DateTime<Utc>)>,
     now: DateTime<Utc>,
 ) -> Option<(DayCount, DateTime<Utc>, T)> {
     taken_last_by(entries, history, now, |_| ())
@@ -121,11 +154,11 @@ pub fn taken_last<T>(
 /// the larger last, so that the order is total.
 pub fn taken_last_by<T, K: Ord>(
     entries: impl IntoIterator<Item = (DayCount, DateTime<Utc>, T)>,
-    history: impl IntoIterator<Item = NaiveDate>,
+    history: impl IntoIterator<Item = (NaiveDate, DateTime<Utc>)>,
     now: DateTime<Utc>,
     tie: impl Fn(&T) -> K,
 ) -> Option<(DayCount, DateTime<Utc>, T)> {
-    let horizon = horizon(history, now);
+    let horizon = reach(history, now);
     entries
         .into_iter()
         .filter(|(_, at, _)| horizon.is_none_or(|h| *at <= h))
@@ -170,6 +203,11 @@ pub fn days_written(history: &[DayCount]) -> Vec<(NaiveDate, i64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The history `rows` make: each one's day and instant.
+    fn rows_of<T>(rows: &[(DayCount, DateTime<Utc>, T)]) -> Vec<(NaiveDate, DateTime<Utc>)> {
+        rows.iter().map(|(d, at, _)| (d.date, *at)).collect()
+    }
 
     fn day(d: u32, words: i64, baseline: Option<i64>) -> DayCount {
         DayCount {
@@ -227,8 +265,8 @@ mod tests {
             (day(3, 1000, None), at(20), 'b'),
             (day(9, 50, None), DateTime::<Utc>::MAX_UTC, 'c'),
         ];
-        let days: Vec<NaiveDate> = rows.iter().map(|(d, _, _)| d.date).collect();
-        assert_eq!(taken_last(rows, days, now).map(|(_, _, t)| t), Some('b'));
+        let history = rows_of(&rows);
+        assert_eq!(taken_last(rows, history, now).map(|(_, _, t)| t), Some('b'));
         assert_eq!(taken_last(Vec::<(DayCount, _, ())>::new(), [], now), None);
     }
 
@@ -268,7 +306,7 @@ mod tests {
         for set_back in [0, 5, 60 * 11] {
             let then = now - TimeDelta::minutes(set_back);
             assert_eq!(
-                taken_last(rows.clone(), [today], then).map(|(_, _, t)| t),
+                taken_last(rows.clone(), rows_of(&rows), then).map(|(_, _, t)| t),
                 Some('d'),
                 "set back {set_back} minutes"
             );
@@ -302,13 +340,13 @@ mod tests {
             (entry(999), limit + TimeDelta::milliseconds(1), 'z'),
         ];
         assert_eq!(
-            taken_last(rows.clone(), [today], now).map(|(_, _, t)| t),
+            taken_last(rows.clone(), rows_of(&rows), now).map(|(_, _, t)| t),
             Some('a')
         );
         assert_eq!(
             taken_last(
                 vec![(entry(100), now, 'a'), (entry(999), limit, 'y')],
-                [today],
+                [(today, now), (today, limit)],
                 now
             )
             .map(|(_, _, t)| t),
@@ -334,7 +372,7 @@ mod tests {
         let b = (day(2, 1000, Some(900)), at(1), 2_i64);
         for rows in [vec![a, b], vec![b, a]] {
             assert_eq!(
-                taken_last_by(rows, [a.0.date], now, |r| *r).map(|(_, _, r)| r),
+                taken_last_by(rows, [(a.0.date, a.1)], now, |r| *r).map(|(_, _, r)| r),
                 Some(2)
             );
         }
@@ -361,12 +399,51 @@ mod tests {
             (entry(180), far + TimeDelta::milliseconds(1), 'b'),
         ];
         // The series' own days alone: both rows are past its horizon.
-        assert_eq!(taken_last(rows.clone(), [today], now), None);
+        assert_eq!(taken_last(rows.clone(), rows_of(&rows), now), None);
         // The history holds a day thirty days ahead: both are inside, and the later
         // one is the count taken last.
         assert_eq!(
-            taken_last(rows, [today, ahead], now).map(|(_, _, t)| t),
+            taken_last(
+                rows.clone(),
+                rows_of(&rows).into_iter().chain([(ahead, now)]),
+                now
+            )
+            .map(|(_, _, t)| t),
             Some('b')
+        );
+    }
+
+    /// A row inside the horizon by less than a step, and the record stamped a step
+    /// after it, as a record stamps itself: both are a clock's, and the record is the
+    /// count taken last at once, without waiting for the clock to move on. A row past
+    /// the horizon by more than a step after the last one taken is still left out.
+    #[test]
+    fn a_record_stamped_a_step_after_a_row_inside_the_horizon_is_inside_it() {
+        let now = DateTime::parse_from_rfc3339("2026-11-10T12:00:00+00:00")
+            .unwrap()
+            .with_timezone(&Utc);
+        let past = now.date_naive() - TimeDelta::days(30);
+        let entry = |words| DayCount {
+            date: past,
+            words,
+            baseline: Some(0),
+        };
+        let edge = horizon([past], now).unwrap();
+        assert_eq!(
+            edge,
+            now + BEYOND_ANY_CLOCK,
+            "anchored on now: every day is past"
+        );
+        let rows = vec![
+            (entry(100), edge, 'a'),
+            (entry(110), edge + STAMP_STEP, 'b'),
+            (entry(120), edge + STAMP_STEP * 2, 'c'),
+            (entry(999), edge + STAMP_STEP * 4, 'z'),
+        ];
+        assert_eq!(reach(rows_of(&rows), now), Some(edge + STAMP_STEP * 3));
+        assert_eq!(
+            taken_last(rows.clone(), rows_of(&rows), now).map(|(_, _, t)| t),
+            Some('c')
         );
     }
 }

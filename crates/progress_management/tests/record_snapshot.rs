@@ -187,7 +187,9 @@ fn a_row_filed_under_a_later_day_stays_and_today_counts_from_it() {
             };
             (count, s.updated_at, ())
         }),
-        snapshots(&db).iter().map(|s| s.day.date_naive()),
+        snapshots(&db)
+            .iter()
+            .map(|s| (s.day.date_naive(), s.updated_at)),
         Utc::now(),
     )
     .map(|(count, _, ())| count.words);
@@ -1428,7 +1430,7 @@ fn the_row_written_last_stays_last_through_the_millisecond_form_rows_are_kept_in
         taken_last(
             rows.clone(),
             rows.iter()
-                .map(|(count, _, ())| count.date)
+                .map(|(count, at, ())| (count.date, *at))
                 .collect::<Vec<_>>(),
             Utc::now()
         )

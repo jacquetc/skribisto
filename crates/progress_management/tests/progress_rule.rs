@@ -24,7 +24,8 @@
 //!    since its first record: no word lost, none shown twice.
 //! B. Any history, drawn with rows of either rule, with or without baselines, several
 //!    rows on one day, rows written at one instant, ahead of now, a century ahead, at
-//!    the edge of the horizon (a century and an hour to five days ahead: past the horizon
+//!    the edge of the horizon (a century and up to five days ahead, the bound itself
+//!    included: past the horizon
 //!    of a series whose latest day is today, inside the one of a history holding a later
 //!    day, drawn with rows filed up to four days after the real today), at the last
 //!    instant a project file can hold: a record deletes exactly its day's rows,
@@ -99,8 +100,25 @@ fn file_end() -> DateTime<Utc> {
 
 /// The last instant a row of `rows` can have been written at by a clock that told the
 /// time, as of `now`: a century after the later of `now` and the end of the latest day
-/// of `rows` that is itself within a century of `now`.
+/// of `rows` that is itself within a century of `now`; and past it, every row stamped
+/// within a millisecond after one taken so, as a record is stamped after the rows it
+/// takes.
 fn beyond_any_clock(rows: &[ProgressSnapshotDto], now: DateTime<Utc>) -> DateTime<Utc> {
+    let mut bound = horizon_of(rows, now);
+    let mut stamps: Vec<DateTime<Utc>> = rows.iter().map(|r| r.updated_at).collect();
+    stamps.sort();
+    for at in stamps {
+        if at > bound {
+            break;
+        }
+        bound = bound.max(at + TimeDelta::milliseconds(1));
+    }
+    bound
+}
+
+/// A century after the later of `now` and the end of the latest day of `rows` within a
+/// century of `now`.
+fn horizon_of(rows: &[ProgressSnapshotDto], now: DateTime<Utc>) -> DateTime<Utc> {
     let century = TimeDelta::days(36_525);
     let anchor = rows
         .iter()
@@ -248,7 +266,7 @@ fn window(
     // The window's anchor: the days of every row of the history, whatever it holds.
     let last = taken_last(
         counts.iter().map(|(c, at)| (*c, *at, ())),
-        rows.iter().map(|r| r.day.date_naive()),
+        rows.iter().map(|r| (r.day.date_naive(), r.updated_at)),
         now,
     )
     .map(|(c, _, ())| (c.date, c.words, c.baseline));
@@ -1028,12 +1046,22 @@ fn check_record(
         "every Book has its baseline"
     );
     prop_assert!(new.baseline_word_count.is_some());
+    // After every row that stays: the day's own rows are replaced, and gone.
+    let stays: Vec<ProgressSnapshotDto> = before
+        .iter()
+        .filter(|b| b.day.date_naive() != day)
+        .cloned()
+        .collect();
     prop_assert!(
-        before
+        stays
             .iter()
-            .filter(|b| b.updated_at <= beyond_any_clock(before, now))
+            .filter(|b| b.updated_at <= beyond_any_clock(&stays, now))
             .all(|b| b.updated_at < new.updated_at),
-        "the new row is written after every row"
+        "the new row is written after every row that stays"
+    );
+    prop_assert!(
+        new.updated_at <= beyond_any_clock(after, now),
+        "the new row is a clock's at once"
     );
     prop_assert!(
         new.updated_at <= file_end(),
@@ -1100,7 +1128,7 @@ fn drawn() -> impl Strategy<Value = Drawn> {
             8 => (0i64..20).prop_map(When::Before),
             4 => (0i64..20).prop_map(When::After),
             1 => Just(When::Far),
-            3 => (1i64..130).prop_map(When::Edge),
+            3 => (0i64..130).prop_map(When::Edge),
             1 => Just(When::FileEnd),
         ],
         any::<bool>(),
