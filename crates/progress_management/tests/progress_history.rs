@@ -580,14 +580,19 @@ fn a_row_beyond_any_clock_shows_its_day_and_is_never_the_count_taken_last() {
 
 // ── One horizon for the whole history ───────────────────────────────────────────────
 
-/// Today at midnight UTC, and the day `n` days from it.
-fn today_plus(n: i64) -> DateTime<Utc> {
+/// Today at midnight UTC, read once by each test: a test that ran across midnight
+/// would otherwise file and read its rows on two different days.
+fn midnight_today() -> DateTime<Utc> {
     Utc::now()
         .date_naive()
         .and_hms_opt(0, 0, 0)
         .unwrap()
         .and_utc()
-        + TimeDelta::days(n)
+}
+
+/// The day `n` days from `today`.
+fn plus(today: DateTime<Utc>, n: i64) -> DateTime<Utc> {
+    today + TimeDelta::days(n)
 }
 
 /// A row holding the totals and the Books given, each with its count and baseline.
@@ -625,9 +630,16 @@ type Around = (Vec<(i64, i64)>, Option<(i64, i64)>);
 
 /// What `s` shows from `first` to `last` days from today: (days from today, words),
 /// and its count taken last with its day from today.
-fn read_around(p: &Project, s: ProgressSeries, book: u64, first: i64, last: i64) -> Around {
-    let h = read(p, s, book, today_plus(first), today_plus(last));
-    let from_today = |d: &DateTime<Utc>| (*d - today_plus(0)).num_days();
+fn read_around(
+    p: &Project,
+    today: DateTime<Utc>,
+    s: ProgressSeries,
+    book: u64,
+    first: i64,
+    last: i64,
+) -> Around {
+    let h = read(p, s, book, plus(today, first), plus(today, last));
+    let from_today = |d: &DateTime<Utc>| (*d - today).num_days();
     (
         h.days
             .iter()
@@ -649,10 +661,11 @@ fn read_around(p: &Project, s: ProgressSeries, book: u64, first: i64, last: i64)
 #[test]
 fn a_book_is_read_by_the_horizon_of_the_whole_history() {
     let p = new_project();
+    let today = midnight_today();
     let now = Utc::now();
     plant_on(
         &p,
-        today_plus(-1),
+        plus(today, -1),
         row_of(
             100,
             Some(100),
@@ -662,16 +675,16 @@ fn a_book_is_read_by_the_horizon_of_the_whole_history() {
     );
     plant_on(
         &p,
-        today_plus(30),
+        plus(today, 30),
         row_of(100, Some(100), &[], now - TimeDelta::hours(1)),
     );
-    record(&p, today_plus(0), 150, &[(BOOK, 150)]);
-    record(&p, today_plus(0), 180, &[(BOOK, 180)]);
+    record(&p, plus(today, 0), 150, &[(BOOK, 150)]);
+    record(&p, plus(today, 0), 180, &[(BOOK, 180)]);
 
-    let (book, book_last) = read_around(&p, ProgressSeries::Book, BOOK, -1, 0);
+    let (book, book_last) = read_around(&p, today, ProgressSeries::Book, BOOK, -1, 0);
     assert_eq!(book, vec![(-1, 0), (0, 80)]);
     assert_eq!(book_last, Some((180, 0)));
-    let (totals, totals_last) = read_around(&p, ProgressSeries::Total, 0, -1, 30);
+    let (totals, totals_last) = read_around(&p, today, ProgressSeries::Total, 0, -1, 30);
     assert_eq!(totals, vec![(-1, 0), (0, 80), (30, 0)]);
     assert_eq!(totals_last, Some((180, 0)));
 }
@@ -729,23 +742,24 @@ fn ago(hours: i64) -> DateTime<Utc> {
 #[test]
 fn a_book_added_later_reads_as_before() {
     let p = new_project();
-    plant_on(&p, today_plus(-5), row_of(100, Some(90), &[], ago(120)));
+    let today = midnight_today();
+    plant_on(&p, plus(today, -5), row_of(100, Some(90), &[], ago(120)));
     plant_on(
         &p,
-        today_plus(-3),
+        plus(today, -3),
         row_of(150, Some(100), &[(BOOK, 20, 0)], ago(72)),
     );
     plant_on(
         &p,
-        today_plus(-1),
+        plus(today, -1),
         row_of(200, Some(150), &[(BOOK, 50, 20)], ago(24)),
     );
-    plant_on(&p, today_plus(2), row_of(210, Some(200), &[], ago(1)));
+    plant_on(&p, plus(today, 2), row_of(210, Some(200), &[], ago(1)));
     both_anchors_agree(&p);
-    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -10, 10);
+    let (book, last) = read_around(&p, today, ProgressSeries::Book, BOOK, -10, 10);
     assert_eq!(book, vec![(-3, 20), (-1, 30)]);
     assert_eq!(last, Some((50, -1)));
-    let (totals, last) = read_around(&p, ProgressSeries::Total, 0, -10, 10);
+    let (totals, last) = read_around(&p, today, ProgressSeries::Total, 0, -10, 10);
     assert_eq!(totals, vec![(-5, 10), (-3, 50), (-1, 50), (2, 10)]);
     assert_eq!(last, Some((210, 2)));
 }
@@ -755,23 +769,24 @@ fn a_book_added_later_reads_as_before() {
 #[test]
 fn a_book_without_rows_for_a_long_time_reads_as_before() {
     let p = new_project();
+    let today = midnight_today();
     plant_on(
         &p,
-        today_plus(-60),
+        plus(today, -60),
         row_of(500, Some(400), &[(BOOK, 300, 250)], ago(1440)),
     );
     plant_on(
         &p,
-        today_plus(-59),
+        plus(today, -59),
         row_of(520, Some(500), &[(BOOK, 320, 300)], ago(1416)),
     );
-    plant_on(&p, today_plus(-1), row_of(900, Some(880), &[], ago(24)));
-    plant_on(&p, today_plus(3), row_of(950, Some(900), &[], ago(1)));
+    plant_on(&p, plus(today, -1), row_of(900, Some(880), &[], ago(24)));
+    plant_on(&p, plus(today, 3), row_of(950, Some(900), &[], ago(1)));
     both_anchors_agree(&p);
-    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -70, 10);
+    let (book, last) = read_around(&p, today, ProgressSeries::Book, BOOK, -70, 10);
     assert_eq!(book, vec![(-60, 50), (-59, 20)]);
     assert_eq!(last, Some((320, -59)));
-    let (totals, last) = read_around(&p, ProgressSeries::Total, 0, -70, 10);
+    let (totals, last) = read_around(&p, today, ProgressSeries::Total, 0, -70, 10);
     assert_eq!(totals, vec![(-60, 100), (-59, 20), (-1, 20), (3, 50)]);
     assert_eq!(last, Some((950, 3)));
 }
@@ -781,9 +796,10 @@ fn a_book_without_rows_for_a_long_time_reads_as_before() {
 #[test]
 fn books_removed_or_ending_on_other_days_read_as_before() {
     let p = new_project();
+    let today = midnight_today();
     plant_on(
         &p,
-        today_plus(-12),
+        plus(today, -12),
         row_of(
             300,
             Some(250),
@@ -793,7 +809,7 @@ fn books_removed_or_ending_on_other_days_read_as_before() {
     );
     plant_on(
         &p,
-        today_plus(-10),
+        plus(today, -10),
         row_of(
             360,
             Some(300),
@@ -803,18 +819,18 @@ fn books_removed_or_ending_on_other_days_read_as_before() {
     );
     plant_on(
         &p,
-        today_plus(1),
+        plus(today, 1),
         row_of(400, Some(360), &[(OTHER_BOOK, 270, 230)], ago(2)),
     );
-    plant_on(&p, today_plus(4), row_of(420, Some(400), &[], ago(1)));
+    plant_on(&p, plus(today, 4), row_of(420, Some(400), &[], ago(1)));
     both_anchors_agree(&p);
-    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -20, 10);
+    let (book, last) = read_around(&p, today, ProgressSeries::Book, BOOK, -20, 10);
     assert_eq!(book, vec![(-12, 20), (-10, 30)]);
     assert_eq!(last, Some((130, -10)));
-    let (other, last) = read_around(&p, ProgressSeries::Book, OTHER_BOOK, -20, 10);
+    let (other, last) = read_around(&p, today, ProgressSeries::Book, OTHER_BOOK, -20, 10);
     assert_eq!(other, vec![(-12, 30), (-10, 30), (1, 40)]);
     assert_eq!(last, Some((270, 1)));
-    let (_, last) = read_around(&p, ProgressSeries::Total, 0, -20, 10);
+    let (_, last) = read_around(&p, today, ProgressSeries::Total, 0, -20, 10);
     assert_eq!(last, Some((420, 4)));
 }
 
@@ -823,18 +839,19 @@ fn books_removed_or_ending_on_other_days_read_as_before() {
 #[test]
 fn a_record_after_thirty_days_away_reads_as_before() {
     let p = new_project();
+    let today = midnight_today();
     plant_on(
         &p,
-        today_plus(-31),
+        plus(today, -31),
         row_of(300, Some(300), &[(BOOK, 300, 300)], ago(744)),
     );
-    plant_on(&p, today_plus(2), row_of(300, Some(300), &[], ago(2)));
-    record(&p, today_plus(0), 380, &[(BOOK, 380)]);
+    plant_on(&p, plus(today, 2), row_of(300, Some(300), &[], ago(2)));
+    record(&p, plus(today, 0), 380, &[(BOOK, 380)]);
     both_anchors_agree(&p);
-    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -40, 10);
+    let (book, last) = read_around(&p, today, ProgressSeries::Book, BOOK, -40, 10);
     assert_eq!(book, vec![(-31, 0), (0, 80)]);
     assert_eq!(last, Some((380, 0)));
-    let (totals, last) = read_around(&p, ProgressSeries::Total, 0, -40, 10);
+    let (totals, last) = read_around(&p, today, ProgressSeries::Total, 0, -40, 10);
     assert_eq!(totals, vec![(-31, 0), (0, 80), (2, 0)]);
     assert_eq!(last, Some((380, 0)));
 }
@@ -843,9 +860,10 @@ fn a_record_after_thirty_days_away_reads_as_before() {
 #[test]
 fn a_first_day_row_reads_as_before() {
     let p = new_project();
+    let today = midnight_today();
     plant_on(
         &p,
-        today_plus(0),
+        plus(today, 0),
         Row {
             day: 0,
             at: ago(1),
@@ -857,7 +875,7 @@ fn a_first_day_row_reads_as_before() {
         },
     );
     both_anchors_agree(&p);
-    let (book, last) = read_around(&p, ProgressSeries::Book, BOOK, -1, 1);
+    let (book, last) = read_around(&p, today, ProgressSeries::Book, BOOK, -1, 1);
     assert_eq!(book, vec![(0, 0)]);
     assert_eq!(last, Some((100, 0)));
 }
@@ -871,10 +889,11 @@ fn reading_the_history_rewrites_nothing() {
     use common::long_operation::LongOperationManager;
     use work_management::{LoadWorkDto, SaveWorkDto};
     let p = new_project();
+    let today = midnight_today();
     let now = Utc::now();
     plant_on(
         &p,
-        today_plus(-1),
+        plus(today, -1),
         row_of(
             100,
             Some(100),
@@ -884,10 +903,10 @@ fn reading_the_history_rewrites_nothing() {
     );
     plant_on(
         &p,
-        today_plus(30),
+        plus(today, 30),
         row_of(100, Some(100), &[], now - TimeDelta::hours(1)),
     );
-    record(&p, today_plus(0), 180, &[(BOOK, 180)]);
+    record(&p, plus(today, 0), 180, &[(BOOK, 180)]);
 
     let save = |db: &DbContext, hub: &Arc<EventHub>, work_id: u64| {
         let mut mgr = LongOperationManager::new();
@@ -941,14 +960,14 @@ fn reading_the_history_rewrites_nothing() {
         (ProgressSeries::Book, BOOK),
         (ProgressSeries::Book, OTHER_BOOK),
     ] {
-        read(&opened, s, book, today_plus(-40), today_plus(40));
+        read(&opened, s, book, plus(today, -40), plus(today, 40));
     }
     let opening = progress_management::progress_management_controller::record_opening_snapshot(
         &opened.db,
         &opened.hub,
         &progress_management::RecordOpeningSnapshotDto {
             work_id: opened.work_id,
-            day: today_plus(0),
+            day: plus(today, 0),
         },
     )
     .unwrap();
