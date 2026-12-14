@@ -1858,6 +1858,179 @@ fn an_operation_that_fails_after_its_copy_was_left_says_it_is_gone() {
     });
 }
 
+/// `reads`, started on a copy that came as the writer starts it (from the
+/// answer, and from the review), and still running.
+fn running(reads: Reads) -> (Desk, Came) {
+    let mut desk = match reads {
+        Reads::Comparison | Reads::Replacement => {
+            let mut desk = Desk::new();
+            desk.share();
+            desk.write_on_the_copy("Written elsewhere");
+            desk
+        }
+        Reads::Reading | Reads::Merge => Desk::each_added_a_scene(),
+    };
+    let came = Came::handed_over(&mut desk);
+    match reads {
+        Reads::Comparison => {}
+        Reads::Replacement => {
+            let answer = desk.answer_box();
+            desk.answer_in(answer, REPLACE);
+        }
+        Reads::Reading => {
+            let answer = desk.answer_box();
+            desk.answer_in(answer, MERGE);
+        }
+        Reads::Merge => {
+            let answer = desk.answer_box();
+            desk.answer_in(answer, MERGE);
+            let review = desk.answer_box();
+            desk.answer_in(review, APPLY);
+        }
+    }
+    assert_eq!(desk.vm.pending.borrow().len(), 1, "{reads:?}: it runs");
+    (desk, came)
+}
+
+/// "The copy is no longer on this computer" is never said of a copy that is
+/// kept on this computer. Every failure an operation of the copies can end
+/// with, by its tag, for each operation, with the copy left in the exchange
+/// and its file gone from where the exchange had it: the line is under the
+/// notice, unless the failure says the copy that was brought in is kept aside
+/// (a cancel after an earlier replacement was put right, which names where; a
+/// merge that says where a file is kept, which keeps the copy brought in with
+/// it). Under those, nothing says the copy is gone.
+#[test]
+fn a_copy_kept_on_this_computer_is_never_said_to_be_gone_from_it() {
+    use frontend::common::refusal_tags::with_path;
+    use frontend::copy_management::copies::{
+        BUSY_TAG, CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, CANCELLED_AFTER_RECOVERY_TAG,
+        CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG, KEPT_AT_TAG, NO_PLACE_TAG,
+        NOT_AN_ANSWER_TAG, NOT_ON_THIS_COMPUTER_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG,
+        SCRATCH_FAILED_TAG, SET_ASIDE_FAILED_TAG, UNPAIRED_ANSWERS_TAG,
+    };
+    with_real_messages(|| {
+        let kept = "/home/tav/backups/set-aside/Novel (Laptop) (set aside).skrib";
+        let cancelled = format!(
+            "Cancelled. Before it stopped, an earlier replacement of this project that had been interrupted was finished or undone, and stays so. The copy that was brought in is no longer where it was; it is kept at {kept}."
+        );
+        let tags = [
+            CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+            CANCELLED_AFTER_RECOVERY_TAG,
+            KEPT_AT_TAG,
+            PROJECT_UNREADABLE_TAG,
+            SET_ASIDE_FAILED_TAG,
+            NOT_WRITTEN_TAG,
+            SCRATCH_FAILED_TAG,
+            NOT_ON_THIS_COMPUTER_TAG,
+            BUSY_TAG,
+            IN_DOUBT_TAG,
+            CANNOT_SWAP_TAG,
+            INSIDE_TAG,
+            KEEP_FAILED_TAG,
+            NO_PLACE_TAG,
+            UNPAIRED_ANSWERS_TAG,
+            NOT_AN_ANSWER_TAG,
+        ];
+        let title = |said: &str| format!("title: LocalizedString {{ resolved: {said:?} }}");
+        let mut kept_here = 0;
+        for reads in [
+            Reads::Comparison,
+            Reads::Replacement,
+            Reads::Reading,
+            Reads::Merge,
+        ] {
+            for tag in tags {
+                let case = format!("{reads:?}, {tag}");
+                let (mut desk, mut came) = running(reads);
+                came.left(&desk);
+                REFUSALS.with(|r| r.borrow_mut().clear());
+                desk.fail(&format!("{}: the cause", with_path(tag, kept)));
+                let recorded = REFUSALS.with(|r| r.borrow().clone());
+                assert_eq!(recorded.len(), 1, "{case}: {recorded:?}");
+                assert!(!came.is_there(), "{case}: its file went with the operation");
+                // Where the copy that was brought in is, by what the backend
+                // says of each tag (`copy_management::copies`, `merging`).
+                let on_this_computer = tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG
+                    || (tag == KEPT_AT_TAG && reads == Reads::Merge);
+                assert_eq!(
+                    recorded[0].contains(LEFT_LINE),
+                    !on_this_computer,
+                    "{case}: {recorded:?}"
+                );
+                if tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG {
+                    assert!(
+                        recorded[0].contains(&title(&cancelled)),
+                        "{case}: {recorded:?}"
+                    );
+                }
+                // Whatever the table above says: a notice that names where the
+                // copy brought in is kept does not say it is gone.
+                if recorded[0].contains("The copy that was brought in") {
+                    assert!(recorded[0].contains(kept), "{case}: {recorded:?}");
+                    assert!(!recorded[0].contains(LEFT_LINE), "{case}: {recorded:?}");
+                    assert!(
+                        !recorded[0].contains("no longer on this computer"),
+                        "{case}: {recorded:?}"
+                    );
+                    kept_here += 1;
+                }
+            }
+        }
+        assert_eq!(kept_here, 4, "said by each of the four operations");
+    });
+}
+
+/// A merge that ends with nothing brought together because the project's file
+/// changed meanwhile says, in its result, where the copy that was brought in
+/// is kept when it kept it: the notice then does not say the copy is no longer
+/// on this computer, and it does when the result names no such place. The
+/// ending is given to the handler of a merge that wrote nothing, with what the
+/// merge held of the copy's folder.
+#[test]
+fn a_merge_that_kept_the_copy_aside_does_not_say_it_is_gone() {
+    use frontend::copy_management::CopyMergeResultDto;
+    with_real_messages(|| {
+        let said = "Nothing was brought together: your project's file changed meanwhile.";
+        for kept_other in ["/home/tav/backups/set-aside/Novel (Laptop).skrib", ""] {
+            let case = format!("kept at {kept_other:?}");
+            let mut desk = Desk::each_added_a_scene();
+            let mut came = Came::handed_over(&mut desk);
+            let answer = desk.answer_box();
+            // What the merge holds of the folder, and nothing else: the answer
+            // goes, and the writer leaves the copy.
+            let held: Guard = came.exchange.clone().unwrap();
+            desk.tree.destroy_subtree_for_testing(answer);
+            came.left(&desk);
+            assert!(came.is_there(), "{case}: the merge still holds it");
+            let done = CopyMergeResultDto {
+                outcome: CopyMergeOutcome::MineChanged,
+                other_aside_path: kept_other.to_string(),
+                ..Default::default()
+            };
+            let tracked = TrackedOp::start(&desk.project.ids, "merge".to_string());
+            let (vm, mine, other) = (desk.vm.clone(), desk.mine(), came.path.clone());
+            let held = std::cell::Cell::new(Some(held));
+            REFUSALS.with(|r| r.borrow_mut().clear());
+            press(&mut desk.tree, move |c| {
+                if let Some(held) = held.take() {
+                    vm.not_merged(c, &tracked, &done, &mine, &other, Some(held))
+                }
+            });
+            let recorded = REFUSALS.with(|r| r.borrow().clone());
+            assert_eq!(recorded.len(), 1, "{case}: {recorded:?}");
+            assert!(!came.is_there(), "{case}: its file went with the merge");
+            let title = format!("title: LocalizedString {{ resolved: {said:?} }}");
+            assert!(recorded[0].contains(&title), "{case}: {recorded:?}");
+            assert_eq!(
+                recorded[0].contains(LEFT_LINE),
+                kept_other.is_empty(),
+                "{case}: {recorded:?}"
+            );
+        }
+    });
+}
+
 /// What a reading or a merge finds once it has run, which makes it end with
 /// nothing done.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2030,8 +2203,9 @@ fn a_copy_that_was_used_is_not_said_to_have_been_left() {
 fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
     use frontend::common::refusal_tags::with_path;
     use frontend::copy_management::copies::{
-        BUSY_TAG, CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG, NO_PLACE_TAG,
-        NOT_ON_THIS_COMPUTER_TAG,
+        BUSY_TAG, CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, CANCELLED_AFTER_RECOVERY_TAG,
+        CANNOT_SWAP_TAG, IN_DOUBT_TAG, INSIDE_TAG, KEEP_FAILED_TAG, KEPT_AT_TAG, NO_PLACE_TAG,
+        NOT_ON_THIS_COMPUTER_TAG, NOT_WRITTEN_TAG, PROJECT_UNREADABLE_TAG, SCRATCH_FAILED_TAG,
     };
     use frontend::copy_management::{CopyMergeAnalysis, CopyMergeResultDto};
     with_real_messages(|| {
@@ -2077,6 +2251,19 @@ fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
             INSIDE_TAG,
             KEEP_FAILED_TAG,
             NO_PLACE_TAG,
+            // These name no next step about the copy, and have one wording.
+            // (The set-aside failure is one more, left out for its last word:
+            // "could not be kept in … first" is no step, and "first" is how the
+            // steps of this list are told apart.)
+            // Whether "the copy is no longer on this computer" may stand under
+            // each is another rule, kept by
+            // `a_copy_kept_on_this_computer_is_never_said_to_be_gone_from_it`.
+            CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+            CANCELLED_AFTER_RECOVERY_TAG,
+            KEPT_AT_TAG,
+            PROJECT_UNREADABLE_TAG,
+            NOT_WRITTEN_TAG,
+            SCRATCH_FAILED_TAG,
         ] {
             let error = format!("{}: the cause", with_path(tag, path));
             let failed = error.clone();

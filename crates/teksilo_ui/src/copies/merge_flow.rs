@@ -605,7 +605,16 @@ impl CopiesViewModel {
             let Some(said) = merge::not_merged(done, &file_name(other), now) else {
                 return;
             };
-            Self::told(false, now, None, said)
+            // A merge that kept the copy brought in (it was no longer where
+            // it came from, or the project's file was replaced by somebody
+            // else after the merge wrote) names where in its result: that
+            // copy is on this computer, and is not said to be gone from it.
+            Self::told(
+                false,
+                now.unless_kept(!done.other_aside_path.is_empty()),
+                None,
+                said,
+            )
         };
         self.show(ctx, self.merge_toast(toast, tracked));
     }

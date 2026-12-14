@@ -513,6 +513,41 @@ pub(crate) enum CopyNow {
     Gone,
 }
 
+impl CopyNow {
+    /// Where the copy stands for what is said *under* a notice
+    /// ([`CopiesViewModel::told`]), when what ended may have kept the copy
+    /// aside (`kept`: [`keeps_the_copy`], or a merge's result naming where).
+    /// Such a copy is on this computer, whatever became of the file the
+    /// exchange had: "it is no longer on this computer" is never said of it.
+    /// The sentence over it keeps the wording for `self`: the file that was
+    /// brought in is not where it was, and nothing sends the writer back to it.
+    pub(crate) fn unless_kept(self, kept: bool) -> Self {
+        if kept { CopyNow::Here } else { self }
+    }
+}
+
+/// Whether the failure `error` says the copy that was brought in is kept on
+/// this computer, by its tag (`frontend::copy_management::copies`):
+///
+/// - a cancel after an earlier replacement was put right, that kept the copy
+///   aside because it was no longer where it had been
+///   (`CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG`): the notice names the place;
+/// - for a merge (`merge`), any failure that says where a file is kept
+///   (`KEPT_AT_TAG`). A merge keeps the copy brought in with the versions it
+///   sets aside before it writes anything, and lets go of it only when nothing
+///   was replaced and the copy is still where it came from. A failure with
+///   this tag is either the one that names that kept copy (nothing replaced,
+///   the copy no longer where it was) or one past the point of no return,
+///   which lets go of nothing.
+///
+/// A replacement keeps no copy of what is brought in: its `KEPT_AT_TAG` is
+/// the file that was the project, and says nothing of the copy.
+pub(crate) fn keeps_the_copy(error: &str, merge: bool) -> bool {
+    use frontend::copy_management::copies::{CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG, KEPT_AT_TAG};
+    says(error, CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG)
+        || (merge && tagged(error, KEPT_AT_TAG).is_some_and(|kept| !kept.is_empty()))
+}
+
 /// What is said when the gate of a replacement ([`replace_step`]) stands in the
 /// way, and whether it is an error; `None` when nothing does.
 pub(crate) fn gate_said(step: ReplaceStep, now: CopyNow) -> Option<(bool, LocalizedString)> {
@@ -1812,14 +1847,15 @@ impl CopiesViewModel {
                 Err(e) => {
                     shown.dismiss(ctx);
                     let now = self.copy_after(&other, op_guard);
+                    let error = e.to_string();
                     self.show(
                         ctx,
                         toast(
                             Self::told(
                                 true,
-                                now,
+                                now.unless_kept(keeps_the_copy(&error, false)),
                                 None,
-                                tr!(copies_compare_failed(error = e.to_string())),
+                                tr!(copies_compare_failed(error = error)),
                             ),
                             &tracked,
                         ),
@@ -1869,10 +1905,16 @@ impl CopiesViewModel {
                 Ok(None) => {}
                 Err(e) => {
                     let now = self.copy_after(&other, op_guard);
+                    let error = e.to_string();
                     self.show(
                         ctx,
                         toast(
-                            Self::told(true, now, None, replace_failed(&e.to_string(), now)),
+                            Self::told(
+                                true,
+                                now.unless_kept(keeps_the_copy(&error, false)),
+                                None,
+                                replace_failed(&error, now),
+                            ),
                             &tracked,
                         ),
                     );
@@ -1893,14 +1935,15 @@ impl CopiesViewModel {
                     Ok(None) => {}
                     Err(e) => {
                         let now = self.copy_after(&other, op_guard);
+                        let error = e.to_string();
                         self.show(
                             ctx,
                             toast(
                                 Self::told(
                                     true,
-                                    now,
+                                    now.unless_kept(keeps_the_copy(&error, false)),
                                     None,
-                                    tr!(copies_merge_analyze_failed(error = e.to_string())),
+                                    tr!(copies_merge_analyze_failed(error = error)),
                                 ),
                                 &tracked,
                             ),
@@ -1955,14 +1998,15 @@ impl CopiesViewModel {
                     let held = session.guard().or(op_guard);
                     drop(session);
                     let now = self.copy_after(&other, held);
+                    let error = e.to_string();
                     self.show(
                         ctx,
                         toast(
                             Self::told(
                                 true,
-                                now,
+                                now.unless_kept(keeps_the_copy(&error, true)),
                                 None,
-                                merge_flow::merge_failed(&e.to_string(), now),
+                                merge_flow::merge_failed(&error, now),
                             ),
                             &tracked,
                         ),
@@ -2055,6 +2099,9 @@ impl CopiesViewModel {
         let now = other
             .as_deref()
             .map_or(CopyNow::Here, |other| self.copy_after(other, held));
+        // A failure that says the copy brought in is kept on this computer is
+        // not followed by "it is no longer on this computer".
+        let under = now.unless_kept(keeps_the_copy(&error, matches!(kind, Failed::Merge)));
         let message = match kind {
             Failed::Share => share_failed(&error),
             Failed::Compare => {
@@ -2068,7 +2115,7 @@ impl CopiesViewModel {
         };
         self.show(
             ctx,
-            Self::told(true, now, reason, message)
+            Self::told(true, under, reason, message)
                 .scoped_op_id(COPIES_TOAST_ID, tracked.work_id(), tracked.op_id())
                 .target_work(tracked.work_id()),
         );
@@ -2272,6 +2319,55 @@ mod flow_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only two failures say the copy that was brought in is kept on this
+    /// computer: the cancel that names where, for any operation, and a merge's
+    /// "kept at". A replacement's "kept at" is the file that was the project,
+    /// and no other tag says anything is kept.
+    #[test]
+    fn only_a_failure_that_keeps_the_copy_is_read_as_keeping_it() {
+        use frontend::common::refusal_tags::with_path;
+        use frontend::copy_management::copies::*;
+        let kept = "/home/tav/set-aside/Novel (Laptop).skrib";
+        for tag in [
+            CANCELLED_TAG,
+            CANCELLED_AFTER_RECOVERY_TAG,
+            CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+            KEPT_AT_TAG,
+            SAME_FILE_TAG,
+            BUSY_TAG,
+            IN_DOUBT_TAG,
+            CANNOT_SWAP_TAG,
+            INSIDE_TAG,
+            KEEP_FAILED_TAG,
+            NOT_ON_THIS_COMPUTER_TAG,
+            NO_PLACE_TAG,
+            UNPAIRED_ANSWERS_TAG,
+            NOT_AN_ANSWER_TAG,
+            PROJECT_UNREADABLE_TAG,
+            SET_ASIDE_FAILED_TAG,
+            NOT_WRITTEN_TAG,
+            SCRATCH_FAILED_TAG,
+        ] {
+            let error = format!("{}: the cause", with_path(tag, kept));
+            assert_eq!(
+                keeps_the_copy(&error, false),
+                tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
+                "{tag}"
+            );
+            assert_eq!(
+                keeps_the_copy(&error, true),
+                tag == CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG || tag == KEPT_AT_TAG,
+                "{tag}, a merge"
+            );
+        }
+        assert!(!keeps_the_copy("disk full", true));
+        // A "kept at" that names no place keeps nothing.
+        assert!(!keeps_the_copy(&with_path(KEPT_AT_TAG, ""), true));
+        assert_eq!(CopyNow::Gone.unless_kept(true), CopyNow::Here);
+        assert_eq!(CopyNow::Gone.unless_kept(false), CopyNow::Gone);
+        assert_eq!(CopyNow::Here.unless_kept(false), CopyNow::Here);
+    }
 
     const ALL: [CopyRelation; 8] = [
         CopyRelation::OtherUnreadable,
