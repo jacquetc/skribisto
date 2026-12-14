@@ -1569,6 +1569,47 @@ pub struct Base {
     pub texts: BTreeMap<TextKey, TextBase>,
 }
 
+/// Whether `other` holds no state of a writer's that `mine` has not been through:
+/// `mine` was in `other`'s present state, or that state was made by a merge of two
+/// states `mine` was in (the state `other` was in before it, and the head of the file
+/// it took in), with nothing saved over it since. A merge writes no words of its own,
+/// so what `other` holds of a writer's work, `mine` holds as well.
+///
+/// `false` whenever the records do not say so: a file with no record, a present state
+/// a save made, a parent `mine`'s record does not hold (or no longer holds: its lists
+/// are capped). `mine_fp` and `other_fp` are their [`state_fingerprint`]s.
+pub fn only_merged_since(
+    mine: &WorkBundle,
+    mine_fp: &str,
+    other: &WorkBundle,
+    other_fp: &str,
+) -> bool {
+    if mine.lineage.record.is_none() || other.lineage.record.is_none() {
+        return false;
+    }
+    let (m, o) = lines(&Copy::of(mine, mine_fp), &Copy::of(other, other_fp));
+    let known: BTreeSet<(&str, u64)> = m.occurrences().collect();
+    let held = |fp: &str, generation: u64| known.contains(&(fp, generation));
+    if held(&o.head.fp, o.head.generation) {
+        return true;
+    }
+    let made = o.head.generation;
+    // The head of the file taken in by the merge that made `other`'s present state:
+    // of the states that merge took in, the latest.
+    let Some(taken) = o
+        .merged
+        .iter()
+        .filter(|s| s.into == made)
+        .max_by_key(|s| s.generation)
+    else {
+        return false;
+    };
+    let Some(before) = o.ancestry.last().filter(|a| a.generation < made) else {
+        return false;
+    };
+    held(&before.fp, before.generation) && held(&taken.fp, taken.generation)
+}
+
 /// What `mine` and `other`, two bundles as read, can be compared against.
 ///
 /// `mine_fp` and `other_fp` are their [`state_fingerprint`]s.

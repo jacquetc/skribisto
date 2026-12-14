@@ -219,10 +219,15 @@ pub enum Notice {
     /// The copy's paragraphs were put after the project's in this text.
     KeptBoth { item: String },
     /// Both files counted this day since they parted, and no common state known
-    /// whole tells which words of it the two share: the project's count was kept,
-    /// and the words only the copy wrote that day are not counted for it (they are in
-    /// the text). Not said of a day the merge could join (it shows the words of
-    /// both), nor of equal rows of two files with no state in common at all.
+    /// whole tells which words of it the two share (or the rows could not be
+    /// joined: Book lists that do not line up, counts no figure fits): the project's
+    /// count was kept, and what only the copy wrote or took out that day may not be
+    /// counted for it. Said only when that may be so: not of a day the merge joined
+    /// (this project's figure plus the copy's less the common state's), nor when the
+    /// copy's row of the day is that of a state both were in, or the copy holds
+    /// nothing this project has not been through (its state was made by a merge of
+    /// two states this project was in: `lineage::only_merged_since`), nor of equal
+    /// rows of two files with no state in common at all.
     DayKeptMine { day: String },
     /// Something this item, tag or plan pointed at was removed for good, and
     /// it no longer points there.

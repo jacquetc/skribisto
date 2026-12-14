@@ -6265,6 +6265,7 @@ dependencies = [
  "skribisto-binder-ordering",
  "skribisto-common",
  "skribisto-model",
+ "skribisto-progress-management",
  "skribisto-skrib-format",
  "tempfile",
  "uuid",

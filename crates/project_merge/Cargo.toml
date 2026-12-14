@@ -29,6 +29,9 @@ blake3 = "1"
 chrono = { workspace = true }
 
 [dev-dependencies]
+# The days tests start the day of a merge again on the merged text, as a merge
+# applied does (`progress_management::merged`).
+progress_management = { workspace = true }
 binder_ordering = { workspace = true }
 proptest = { workspace = true }
 tempfile = "3"

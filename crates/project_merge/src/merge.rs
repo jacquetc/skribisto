@@ -368,18 +368,34 @@ fn short(text: &str) -> String {
 }
 
 /// One series of a progress row: the totals, or one Book's counts.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Series {
     Total,
     Book(u64),
 }
 
+/// Whether the Book lists of `row` line up: one count for each Book, a baseline for
+/// each Book or none at all (a row recorded before every row carried baselines), and
+/// no Book twice. A row read from a file may be cut short or edited by hand; one whose
+/// lists do not line up holds no Book that can be read ([`held`]), and its day is never
+/// joined.
+fn lines_up(row: &ProgressSnapshotFile) -> bool {
+    let books = row.book_item_ids.len();
+    row.book_word_counts.len() == books
+        && (row.baseline_book_word_counts.is_empty()
+            || row.baseline_book_word_counts.len() == books)
+        && row.book_item_ids.iter().collect::<BTreeSet<_>>().len() == books
+}
+
 /// The count `row` holds for `s`, and the baseline its day is measured from when it
-/// carries one.
+/// carries one. No Book of a row whose lists do not line up ([`lines_up`]).
 fn held(row: &ProgressSnapshotFile, s: Series) -> Option<(i64, Option<i64>)> {
     match s {
         Series::Total => Some((row.total_word_count, row.baseline_word_count)),
         Series::Book(id) => {
+            if !lines_up(row) {
+                return None;
+            }
             let n = row.book_item_ids.iter().position(|b| *b == id)?;
             Some((
                 *row.book_word_counts.get(n)?,
@@ -389,102 +405,106 @@ fn held(row: &ProgressSnapshotFile, s: Series) -> Option<(i64, Option<i64>)> {
     }
 }
 
+/// The count of `s` on the latest day before `day` whose row holds it.
+fn earlier(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> Option<i64> {
+    days.range::<str, _>((std::ops::Bound::Unbounded, std::ops::Bound::Excluded(day)))
+        .rev()
+        .find_map(|(_, row)| held(row, s).map(|(c, _)| c))
+}
+
 /// What `day` shows as written for `s` in a history read one row a day (`days_of`),
 /// by the rule every reader takes (`progress_management::figures`): [`raw`], never less
 /// than nothing; nothing when the day's row does not hold `s`. The tests read the
 /// merged history by it.
 #[cfg(test)]
 fn shown(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> i64 {
-    raw(days, day, s).map_or(0, |r| r.max(0))
+    raw(days, day, s).map_or(0, |r| i64::try_from(r.max(0)).unwrap_or(i64::MAX))
 }
 
-/// What `day`'s row holds for `s` as written, not yet clamped: its count less the count
-/// it is measured from (its baseline, or the count of the latest earlier day holding
-/// `s` for a row with no baseline; nothing when there is none, as [`shown`]). `None`
-/// when there is no row that day, or the row does not hold `s`.
-fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> Option<i64> {
+/// What `day`'s row holds for `s` as written, not yet clamped, and exactly (the counts
+/// are a file's, any `i64`): its count less the count it is measured from (its
+/// baseline, or the count of the latest earlier day holding `s` for a row with no
+/// baseline; nothing when there is none, as [`shown`]). `None` when there is no row
+/// that day, or the row does not hold `s`.
+fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> Option<i128> {
     let (count, baseline) = days.get(day).and_then(|row| held(row, s))?;
-    let from = baseline.or_else(|| {
-        days.range::<str, _>((std::ops::Bound::Unbounded, std::ops::Bound::Excluded(day)))
-            .rev()
-            .find_map(|(_, row)| held(row, s).map(|(c, _)| c))
-    });
-    Some(from.map_or(0, |from| count.saturating_sub(from)))
+    let from = baseline.or_else(|| earlier(days, day, s));
+    Some(from.map_or(0, |from| i128::from(count) - i128::from(from)))
 }
 
 /// `kept`, this project's row of a day both files counted since their common state,
 /// made to show the words written that day on both sides, for the totals and for each
 /// Book: what this project's row shows, plus what the copy's row shows, less what the
-/// common state's row of that day showed, which both carry. A Book only one of the two
-/// rows holds shows what that row shows (the common state's words of the day are on
-/// that row alone). The figure is the same whichever file is this project.
+/// common state's row of that day showed, which both carry. A row that does not hold a
+/// Book shows nothing in it: the common state's figure for a Book one side no longer
+/// holds is taken off it all the same, and a Book the common state did not hold shows
+/// what the rows holding it show. The figure is the same whichever file is this
+/// project.
+///
+/// So the figures are linear in the three rows. When on each of the three the Books it
+/// holds sum to its totals, and every Book the common state's row holds is held by one
+/// of the two, the joined row's Books sum to its totals. (A row whose Book was taken out
+/// with words of earlier days is not such a row: its totals lose those words, and no
+/// Book it holds does.)
+///
+/// That is exact when the words the two changed that day are different words: the
+/// same words written on both sides are counted twice, the same words removed on both
+/// sides taken out twice. A count cannot tell.
 ///
 /// Its counts are left as they are, so every later day is measured as before; the
 /// figure is stored as a baseline (its count less the figure). A day both sides
 /// reduced below the common state stores that net figure as it falls, a baseline
 /// above its count, and shows nothing, as any day whose count fell below its start.
 /// A Book only the copy's row holds is put on `kept` with the copy's count.
+///
+/// `None`, and nothing joined, when one of the three rows' Book lists do not line up
+/// ([`lines_up`]), or a figure or a baseline does not fit in a count: the counts are
+/// read from files, and can be any number.
 fn with_words_of(
-    kept: &mut ProgressSnapshotFile,
+    kept: &ProgressSnapshotFile,
     mine: &BTreeMap<String, &ProgressSnapshotFile>,
     theirs: &BTreeMap<String, &ProgressSnapshotFile>,
     base: &BTreeMap<String, &ProgressSnapshotFile>,
-) {
+) -> Option<ProgressSnapshotFile> {
     let day = kept.day.clone();
-    let Some(other) = theirs.get(&day) else {
-        return;
-    };
-    let figure = |s: Series| match (raw(mine, &day, s), raw(theirs, &day, s)) {
-        (Some(m), Some(t)) => Some(m + t - raw(base, &day, s).unwrap_or(0)),
-        (Some(m), None) => Some(m),
-        (None, Some(t)) => Some(t),
-        (None, None) => None,
-    };
-    if let Some(total) = figure(Series::Total) {
-        kept.baseline_word_count = Some(kept.total_word_count - total);
+    let other = theirs.get(&day)?;
+    let rows = [Some(kept), Some(*other), base.get(&day).copied()];
+    if !rows.into_iter().flatten().all(lines_up) {
+        return None;
     }
-    // Every Book of the row has a baseline beside its count before one is set, as
-    // every row the recorder writes has: a list shorter than the Books does not survive
-    // the project being saved and opened again.
-    if kept.baseline_book_word_counts.len() != kept.book_item_ids.len() {
-        kept.baseline_book_word_counts = kept
-            .book_item_ids
-            .iter()
-            .zip(&kept.book_word_counts)
-            .map(|(b, count)| count - raw(mine, &day, Series::Book(*b)).unwrap_or(0))
-            .collect();
-    }
-    let books: Vec<u64> = kept
-        .book_item_ids
-        .iter()
-        .copied()
-        .chain(
-            other
-                .book_item_ids
-                .iter()
-                .copied()
-                .filter(|b| !kept.book_item_ids.contains(b)),
-        )
-        .collect();
-    for book in books {
-        let Some(figure) = figure(Series::Book(book)) else {
-            continue;
-        };
-        match kept.book_item_ids.iter().position(|b| *b == book) {
-            Some(n) => {
-                kept.baseline_book_word_counts[n] = kept.book_word_counts[n] - figure;
-            }
-            None => {
-                if figure == 0 {
-                    continue;
-                }
-                let count = held(other, Series::Book(book)).map_or(0, |(c, _)| c);
-                kept.book_item_ids.push(book);
-                kept.book_word_counts.push(count);
-                kept.baseline_book_word_counts.push(count - figure);
-            }
+    let figure = |s: Series| -> Option<i128> {
+        let (m, t) = (raw(mine, &day, s), raw(theirs, &day, s));
+        if m.is_none() && t.is_none() {
+            return None;
         }
+        // A row that does not hold a Book shows nothing in it.
+        Some(m.unwrap_or(0) + t.unwrap_or(0) - raw(base, &day, s).unwrap_or(0))
+    };
+    let fits = |n: i128| i64::try_from(n).ok();
+    let mut joined = kept.clone();
+    let total = figure(Series::Total)?;
+    joined.baseline_word_count = Some(fits(i128::from(kept.total_word_count) - total)?);
+    let mut baselines = Vec::with_capacity(kept.book_item_ids.len());
+    for (book, count) in kept.book_item_ids.iter().zip(&kept.book_word_counts) {
+        let figure = figure(Series::Book(*book))?;
+        baselines.push(fits(i128::from(*count) - figure)?);
     }
+    joined.baseline_book_word_counts = baselines;
+    for (book, count) in other.book_item_ids.iter().zip(&other.book_word_counts) {
+        if kept.book_item_ids.contains(book) {
+            continue;
+        }
+        let figure = figure(Series::Book(*book))?;
+        if figure == 0 {
+            continue;
+        }
+        joined.book_item_ids.push(*book);
+        joined.book_word_counts.push(*count);
+        joined
+            .baseline_book_word_counts
+            .push(fits(i128::from(*count) - figure)?);
+    }
+    Some(joined)
 }
 
 /// `rows` one per day, keyed by day: of a day held twice, the row written last, in the
@@ -1146,8 +1166,20 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 .as_ref()
                 .map(|b| (&b.state.fp, b.state.generation))
                 == found.newest_common.as_ref().map(|n| (&n.fp, n.generation));
+        // The copy holds nothing of a writer's this project has not been through: its
+        // present state was made by bringing together states this project was in
+        // (`lineage::only_merged_since`).
+        let copy_adds_nothing =
+            lineage::only_merged_since(inputs.mine, &mine_state, inputs.other, &other_state);
         for s in days_of(&m.progress_snapshots).into_values() {
             let theirs = days.get(&s.day).cloned();
+            // Whether `row` is, said for said, the day's row of a state both files were
+            // in (each common state whose snapshot is at hand).
+            let in_common = |row: &ProgressSnapshotFile| {
+                bases_days
+                    .iter()
+                    .any(|b| b.get(&s.day).is_some_and(|r| said(r) == said(row)))
+            };
             let was: Option<Said> =
                 agreed(bases_days.iter().map(|b| b.get(&s.day).copied().map(said))).flatten();
             let was_same = |row: &ProgressSnapshotFile| was.as_ref() == Some(&said(row));
@@ -1160,20 +1192,32 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             } else if was_same(&theirs) {
                 // Only this project counted that day again.
                 days.insert(s.day.clone(), s.clone());
-            } else if joinable {
+            } else if let Some(kept) = joinable
+                .then(|| with_words_of(s, &mine_days, &theirs_by_day, &bases_days[0]))
+                .flatten()
+            {
                 // Both counted the day since the common state, the same figures or
                 // not: the day keeps this project's count and shows the words written
                 // on it on both sides (`with_words_of`).
-                let mut kept = s.clone();
-                with_words_of(&mut kept, &mine_days, &theirs_by_day, &bases_days[0]);
                 days.insert(s.day.clone(), kept);
+            } else if in_common(&theirs) || copy_adds_nothing {
+                // The copy counted nothing on the day since a state both were in, or
+                // holds nothing this project has not been through: whatever its row
+                // counts, this project's does, or said it could not when it took it
+                // in. This project's row is kept, and nothing is left out.
+                days.insert(s.day.clone(), s.clone());
+            } else if in_common(s) {
+                // This project counted nothing on the day since a state both were in:
+                // the copy's row counts whatever this project's does. It is kept.
             } else {
-                // Nothing on record tells which words of the day the two share: this
-                // project's row is kept, and that the copy's words of the day are not
-                // counted is said. Equal figures say it too, when the two have a state
-                // in common: two writers can each have counted the same number of
-                // different words. Two files with no state in common at all are said
-                // to be so (`NoCommonState`), and an equal row then says nothing more.
+                // Nothing on record tells which words of the day the two share (or the
+                // rows cannot be joined: Book lists that do not line up, counts no
+                // figure fits): this project's row is kept, and that what only the
+                // copy wrote or took out that day is not counted is said. Equal figures
+                // say it too, when the two have a state in common: two writers can
+                // each have counted the same number of different words. Two files with
+                // no state in common at all are said to be so (`NoCommonState`), and
+                // an equal row then says nothing more.
                 if !same(&theirs, s) || found.newest_common.is_some() {
                     cx.notice(Notice::DayKeptMine { day: s.day.clone() });
                 }
