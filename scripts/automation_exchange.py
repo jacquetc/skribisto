@@ -19,14 +19,24 @@ cache and state all under the scratch folder, never the operator's own.
   6. two instances of this checkout, each in its own sandbox with its own copy
      of the example: one shows a code, the other types the address and the code
      it shows; the first is asked about the second by name, says yes, and both
-     say the two hold the same version.
+     say the two hold the same version;
+  7. two more, each having written in a different scene: the host is told both
+     changed, brings the two together through the copies' review, the window
+     reopens the merged project with the dialog still up, the merged project
+     goes back, and the guest replaces its project with it: both files then hold
+     both scenes' words.
 
 No other device is addressed: the guest's refusals are the backend's own, made
-before any connection; the host listens only while its code is on screen (a few
-seconds), on this computer's private addresses, with a single-use secret; and in
-6 the guest connects to this computer's own address.
+before any connection; the host listens only while its code is on screen, on
+this computer's private addresses, with a single-use secret; in 6 and 7 the guest
+connects to this computer's own address. A computer with no private network
+address fails the probe, unless `--allow-no-network` is given (then 6 and 7 are
+skipped, and said so).
 
-Screenshots go to `$EXCHANGE_SHOTS` when set, else the scratch folder.
+Screenshots are saved only when `$EXCHANGE_SHOTS` names a folder: they show the
+example's text and this computer's addresses, and belong with a report, never in
+the repository. Everything else the probe makes (sandboxes, copies, logs) is
+removed when it ends, whatever the outcome.
 """
 import base64, json, os, re, select, shutil, subprocess, sys, tempfile, time
 
@@ -36,7 +46,11 @@ import automation_fixture as fixture  # noqa: E402
 MCP = fixture.mcp_binary()
 EXAMPLE = fixture.repo_path("resources/examples/starforgers/Starforgers.skrib")
 SCRATCH = fixture.SCRATCH if os.path.isdir(fixture.SCRATCH) else tempfile.gettempdir()
-SHOTS = os.environ.get("EXCHANGE_SHOTS") or SCRATCH
+SHOTS = os.environ.get("EXCHANGE_SHOTS")
+ALLOW_NO_NETWORK = "--allow-no-network" in sys.argv[1:]
+#: Every session and folder this run made, taken down at the end.
+SESSIONS = []
+MADE = []
 
 
 def fail(msg, s=None):
@@ -51,7 +65,11 @@ def fail(msg, s=None):
 class Session:
     def __init__(self, project, dark, label=None):
         label = label or ("exchange-dark" if dark else "exchange")
+        SESSIONS.append(self)
+        self.app = None
+        self.mcp = None
         root = os.path.join(SCRATCH, f"probe-{label}-{os.getpid()}")
+        MADE.append(root)
         extra = {name: os.path.join(root, sub) for name, sub in (
             ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache"), ("XDG_STATE_HOME", "state"))}
         for path in extra.values():
@@ -62,11 +80,12 @@ class Session:
         self.data_home = extra["XDG_DATA_HOME"]
         pins = fixture.config_pins_file(
             {"ui.locale": "en-US", "ui.dark": dark, "ui.show_welcome": False}, label=label)
-        self.log = tempfile.NamedTemporaryFile(suffix=".log", delete=False).name
+        MADE.append(pins)
+        MADE.append(os.path.join(SCRATCH, f"probe-config-{label}-{os.getpid()}"))
+        self.log = tempfile.NamedTemporaryFile(suffix=".log", delete=False, dir=root).name
         self.app = subprocess.Popen(fixture.launch_argv(project, pins=pins),
                                     stdout=open(self.log, "w"), stderr=subprocess.STDOUT,
                                     env=env)
-        self.mcp = None
         try:
             endpoint = fixture.wait_for_bridge(self.log, self.app)
         except RuntimeError as e:
@@ -187,23 +206,32 @@ class Session:
         time.sleep(0.4)
 
     def shot(self, name):
+        """The window as an image: saved as `name` when screenshots are asked for.
+        Returns the PNG bytes and the device scale, for a probe that reads it."""
         res, _ = self.call("screenshot")
+        png, scale = None, 1.0
         for c in res.get("content", []):
             if c.get("type") == "image":
-                path = os.path.join(SHOTS, name)
-                open(path, "wb").write(base64.b64decode(c["data"]))
-                print(f"  screenshot -> {path}")
-                return
-        print(f"  (no screenshot for {name})")
+                png = base64.b64decode(c["data"])
+            elif c.get("type") == "text" and c.get("text", "").strip().startswith("{"):
+                scale = float(json.loads(c["text"]).get("scale", 1.0) or 1.0)
+        if png and SHOTS:
+            path = os.path.join(SHOTS, name)
+            open(path, "wb").write(png)
+            print(f"  screenshot -> {path}")
+        return png, scale
 
     def close(self):
         for p in (self.mcp, self.app):
+            if p is None:
+                continue
             if p and p.poll() is None:
                 p.terminate()
-        try:
-            self.app.wait(timeout=5)
-        except Exception:
-            self.app.kill()
+        if self.app is not None:
+            try:
+                self.app.wait(timeout=5)
+            except Exception:
+                self.app.kill()
 
 
 def open_exchange(s):
@@ -218,151 +246,329 @@ def open_exchange(s):
 
 
 def show_code(s, shot, stop=True):
+    """*Show a code*: the code's node, or a failure. A computer with no private
+    address is refused in words; that fails the probe unless asked to allow it."""
     s.click("Show a code", role="Button")
-    code = s.find("A code another device can read.", exact=False, timeout=15)
-    refused = s.find("no address on a private local network", exact=False, timeout=1)
-    if code is not None:
-        print(f"  the code is shown: {code.get('role')} {code.get('label')[:60]}…")
-        s.shot(shot)
-        if stop:
-            s.click("Stop", role="Button")
-            if s.find("Show a code", role="Button") is None:
-                fail("Stop did not go back to the choice", s)
-        return code
-    if refused is not None:
-        # A computer on no private network: said so, and nothing listens.
-        print("  this computer has no private network address: refused in words")
-        s.shot(shot)
-        return False
+    end = time.time() + 30
+    while time.time() < end:
+        code = s.find("A code another device can read.", exact=False, timeout=1)
+        if code is not None:
+            print(f"  the code is shown: {code.get('role')}")
+            s.shot(shot)
+            if stop:
+                s.click("Stop", role="Button")
+                if s.find("Show a code", role="Button") is None:
+                    fail("Stop did not go back to the choice", s)
+            return code
+        if s.find("no address on a private local network", exact=False, timeout=1):
+            s.shot(shot)
+            if ALLOW_NO_NETWORK:
+                print("  this computer has no private network address: refused in words")
+                return None
+            fail("this computer has no private network address (--allow-no-network to allow)", s)
     fail("Show a code neither showed a code nor said why", s)
 
 
+def png_pixels(png):
+    """(width, height, rows of (r, g, b)) of an 8-bit RGB or RGBA PNG."""
+    import struct
+    import zlib
+    if png[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    pos, idat, width = 8, b"", 0
+    while pos < len(png):
+        length, kind = struct.unpack(">I4s", png[pos:pos + 8])
+        data = png[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour = struct.unpack(">IIBB", data[:10])
+            if depth != 8 or colour not in (2, 6):
+                raise ValueError(f"PNG depth {depth}, colour type {colour}")
+            bpp = 3 if colour == 2 else 4
+        elif kind == b"IDAT":
+            idat += data
+        pos += 12 + length
+    raw = zlib.decompress(idat)
+    stride = width * bpp
+    rows, prev = [], bytearray(stride)
+    for y in range(height):
+        f = raw[y * (stride + 1)]
+        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b = prev[x]
+            c = prev[x - bpp] if x >= bpp else 0
+            if f == 1:
+                line[x] = (line[x] + a) & 255
+            elif f == 2:
+                line[x] = (line[x] + b) & 255
+            elif f == 3:
+                line[x] = (line[x] + (a + b) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pred = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                line[x] = (line[x] + pred) & 255
+        rows.append([tuple(line[i:i + 3]) for i in range(0, stride, bpp)])
+        prev = line
+    return width, height, rows
+
+
+def check_code_colours(s, code, name):
+    """The drawn code, read back from the window's pixels: only black and white,
+    both present, and a white border (the quiet zone) all round."""
+    png, scale = s.shot(name)
+    if not png:
+        fail("no screenshot to read the code from", s)
+    _, _, rows = png_pixels(png)
+    b = code["bounds"]
+    x0, y0 = int(round(b["x"] * scale)) + 2, int(round(b["y"] * scale)) + 2
+    x1, y1 = int(round((b["x"] + b["width"]) * scale)) - 2, int(round((b["y"] + b["height"]) * scale)) - 2
+    dark = light = other = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r, g, bl = rows[y][x]
+            if max(r, g, bl) <= 24:
+                dark += 1
+            elif min(r, g, bl) >= 231:
+                light += 1
+            else:
+                other += 1
+    if not dark or not light or other > (dark + light) // 100:
+        fail(f"the code is not black on white: {dark} dark, {light} light, {other} other", s)
+    border = [rows[y0][x] for x in range(x0, x1)] + [rows[y][x0] for y in range(y0, y1)]
+    if any(min(p) < 231 for p in border):
+        fail("the code has no white quiet zone on its edge", s)
+    print(f"  the code reads black on white ({dark} dark, {light} light, {other} other px)")
+
+
+def write_in(s, row_label, words):
+    """Open the binder row `row_label` and type `words` into its text."""
+    row = s.find(row_label, exact=True, timeout=20)
+    if row is None:
+        fail(f"no {row_label!r} row in the binder", s)
+    s.call("invoke_action", {"node": row["id"], "action": "click"})
+    time.sleep(1.0)
+    editors = [n for n in s.nodes() if n.get("role") == "MultilineTextInput"]
+    if not editors:
+        fail(f"no editor after opening {row_label!r}", s)
+    body = max(editors, key=lambda n: (n.get("bounds") or {}).get("height", 0))
+    s.call("type_text", {"node": body["id"], "text": words})
+    time.sleep(0.8)
+
+
+def holds(path, words):
+    """Whether the project file at `path` (one file, a zip) holds `words`."""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return any(words.encode() in z.read(n) for n in z.namelist())
+
+
+def connect(host, guest, prefix):
+    """Host shows a code, guest types it in; returns once the host is asked."""
+    open_exchange(host)
+    code = show_code(host, f"{prefix}-host-code.png", stop=False)
+    if code is None:
+        return False
+    m = re.search(r"the address (\S+) and the code (\S+)\.", code.get("label") or "")
+    if not m:
+        fail(f"the code's text alternative names no address and code: {code}", host)
+    open_exchange(guest)
+    guest.click("Enter a code", role="Button")
+    guest.type_into(0, m.group(1))
+    guest.type_into(1, m.group(2))
+    guest.click("Connect", role="Button")
+    if host.find("wants to exchange this project", exact=False, timeout=60) is None:
+        fail("the host was not asked about the device that came", host)
+    return True
+
+
 def main():
-    os.makedirs(SHOTS, exist_ok=True)
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
     scratch = tempfile.mkdtemp(prefix="skribisto-exchange-", dir=SCRATCH)
+    MADE.append(scratch)
     project = os.path.join(scratch, "Starforgers.skrib")
     shutil.copy2(EXAMPLE, project)
+    try:
+        run(scratch, project)
+    finally:
+        for x in SESSIONS:
+            x.close()
+        for path in MADE:
+            if os.path.isdir(path):
+                shutil.rmtree(path, ignore_errors=True)
+            elif os.path.exists(path):
+                os.remove(path)
+    print("PASS")
 
+
+def run(scratch, project):
     s = Session(project, dark=False)
-    try:
-        if s.find("Starforgers", exact=False, timeout=30) is None:
-            fail("the example did not load", s)
+    if s.find("Starforgers", exact=False, timeout=30) is None:
+        fail("the example did not load", s)
 
-        # 1. The dialog, on its three choices.
-        open_exchange(s)
-        for label in ("Enter a code", "Devices exchanged with…", "Close"):
-            if s.find(label, role="Button", timeout=3) is None:
-                fail(f"the dialog does not offer {label!r}", s)
-        s.shot("exchange-1-start.png")
+    # 1. The dialog, on its three choices.
+    open_exchange(s)
+    for label in ("Enter a code", "Devices exchanged with…", "Close"):
+        if s.find(label, role="Button", timeout=3) is None:
+            fail(f"the dialog does not offer {label!r}", s)
+    s.shot("exchange-1-start.png")
 
-        # 2. No device in a fresh sandbox.
-        s.click("Devices exchanged with…", role="Button")
-        if s.find("No device yet.", timeout=5) is None:
-            fail("the devices dialog does not say it lists none", s)
-        s.shot("exchange-2-devices.png")
-        s.click_in("Close", "Devices exchanged with")
+    # 2. No device in a fresh sandbox.
+    s.click("Devices exchanged with…", role="Button")
+    if s.find("No device yet.", timeout=5) is None:
+        fail("the devices dialog does not say it lists none", s)
+    s.shot("exchange-2-devices.png")
+    s.click_in("Close", "Devices exchanged with")
 
-        # 3. An address outside any private network: refused before anything is sent.
-        s.click("Enter a code", role="Button")
-        time.sleep(0.5)
-        if len(s.fields()) < 2:
-            fail("the guest's two fields are not there", s)
-        s.shot("exchange-3-enter.png")
-        s.type_into(0, "203.0.113.5:41234")
-        s.type_into(1, "ABCD-EFGH-JKMN-PQRS-TVWX")
-        s.click("Connect", role="Button")
-        said = s.find("is not on a private local network", exact=False, timeout=60)
-        if said is None:
-            fail("an address outside a private network was not refused in words", s)
-        if s.find("Try again", role="Button", timeout=2) is None:
-            fail("a refused guest is not offered to try again", s)
-        if s.find("Show a new code", role="Button", timeout=1) is not None:
-            fail("a guest was offered to show a code", s)
-        s.shot("exchange-4-not-private.png")
+    # 3. An address outside any private network: refused before anything is written.
+    s.click("Enter a code", role="Button")
+    time.sleep(0.5)
+    if len(s.fields()) < 2:
+        fail("the guest's two fields are not there", s)
+    s.shot("exchange-3-enter.png")
+    s.type_into(0, "203.0.113.5:41234")
+    s.type_into(1, "ABCD-EFGH-JKMN-PQRS-TVWX")
+    s.click("Connect", role="Button")
+    if s.find("is not on a private local network", exact=False, timeout=60) is None:
+        fail("an address outside a private network was not refused in words", s)
+    if s.find("Try again", role="Button", timeout=2) is None:
+        fail("a refused guest is not offered to try again", s)
+    if s.find("Show a new code", role="Button", timeout=1) is not None:
+        fail("a guest was offered to show a code", s)
+    s.shot("exchange-4-not-private.png")
 
-        # 4. A text that is no address.
-        s.click("Try again", role="Button")
-        s.type_into(0, " (no address here)")
-        s.click("Connect", role="Button")
-        if s.find("does not read as an address and a code", exact=False, timeout=60) is None:
-            fail("a text that is no address was not refused as such", s)
-        s.shot("exchange-5-not-a-code.png")
-        s.click("Try again", role="Button")
-        s.click("Back", role="Button")
+    # 4. A text that is no address.
+    s.click("Try again", role="Button")
+    s.type_into(0, " (no address here)")
+    s.click("Connect", role="Button")
+    if s.find("does not read as an address and a code", exact=False, timeout=60) is None:
+        fail("a text that is no address was not refused as such", s)
+    s.shot("exchange-5-not-a-code.png")
+    s.click("Try again", role="Button")
+    s.click("Back", role="Button")
 
-        # 5. The code, then Stop.
-        show_code(s, "exchange-6-code.png")
-        s.click_in("Close", "Exchange with another device")
-        keys = [os.path.join(d, f) for d, _, files in os.walk(s.data_home)
-                for f in files if f == "device-key"]
-        if not keys:
-            fail("no device key in the sandbox's data directory", s)
-        for key in keys:
-            if os.path.basename(os.path.dirname(key)) != "device-link" or \
-                    os.path.basename(os.path.dirname(os.path.dirname(key))) != "sync":
-                fail(f"the device key is not in sync/device-link: {key}", s)
-            mode = os.stat(key).st_mode & 0o777
-            if mode != 0o600:
-                fail(f"the device key is readable by others ({oct(mode)})", s)
-            print(f"  the device key is in the sandbox, {key}, mode {oct(mode)}")
-    finally:
-        s.close()
+    # 5. The code, then Stop.
+    code = show_code(s, "exchange-6-code.png", stop=False)
+    if code is not None:
+        check_code_colours(s, code, "exchange-6-code.png")
+        s.click("Stop", role="Button")
+    s.click_in("Close", "Exchange with another device")
+    keys = [os.path.join(d, f) for d, _, files in os.walk(s.data_home)
+            for f in files if f == "device-key"]
+    if not keys:
+        fail("no device key in the sandbox's data directory", s)
+    for key in keys:
+        if os.path.basename(os.path.dirname(key)) != "device-link" or \
+                os.path.basename(os.path.dirname(os.path.dirname(key))) != "sync":
+            fail(f"the device key is not in sync/device-link: {key}", s)
+        mode = os.stat(key).st_mode & 0o777
+        if mode != 0o600:
+            fail(f"the device key is readable by others ({oct(mode)})", s)
+        print(f"  the device key is in the sandbox's sync/device-link, mode {oct(mode)}")
+    s.close()
 
-    # The dark theme: the code stays dark on light.
+    # The dark theme: the code stays black on white, read from the pixels.
     d = Session(project, dark=True)
-    try:
-        if d.find("Starforgers", exact=False, timeout=30) is None:
-            fail("the example did not load (dark)", d)
-        open_exchange(d)
-        show_code(d, "exchange-7-code-dark.png")
-        d.click_in("Close", "Exchange with another device")
-    finally:
-        d.close()
+    if d.find("Starforgers", exact=False, timeout=30) is None:
+        fail("the example did not load (dark)", d)
+    open_exchange(d)
+    code = show_code(d, "exchange-7-code-dark.png", stop=False)
+    if code is not None:
+        check_code_colours(d, code, "exchange-7-code-dark.png")
+        d.click("Stop", role="Button")
+    d.click_in("Close", "Exchange with another device")
+    d.close()
 
-    # Two instances of this checkout: a host and a guest on this computer.
+    # 6. Two instances of this checkout, the same version.
     other = os.path.join(scratch, "guest")
     os.makedirs(other)
     shutil.copy2(EXAMPLE, os.path.join(other, "Starforgers.skrib"))
     host = Session(project, dark=False, label="exchange-host")
     guest = Session(os.path.join(other, "Starforgers.skrib"), dark=False, label="exchange-guest")
-    try:
-        for x in (host, guest):
-            if x.find("Starforgers", exact=False, timeout=30) is None:
-                fail("the example did not load", x)
-        open_exchange(host)
-        code = show_code(host, "exchange-8-host-code.png", stop=False)
-        if not code:
-            print("SKIP: this computer has no private network address to listen on")
-            sys.exit(fixture.SKIP_EXIT)
-        m = re.search(r"the address (\S+) and the code (\S+)\.", code.get("label") or "")
-        if not m:
-            fail(f"the code's text alternative names no address and code: {code}", host)
-        address, typed = m.group(1), m.group(2)
-        open_exchange(guest)
-        guest.click("Enter a code", role="Button")
-        guest.type_into(0, address)
-        guest.type_into(1, typed)
-        guest.click("Connect", role="Button")
-        if host.find("wants to exchange this project", exact=False, timeout=60) is None:
-            fail("the host was not asked about the device that came", host)
-        if host.find("This is the first time", exact=False, timeout=3) is None:
-            fail("a device met for the first time is not said so", host)
-        host.shot("exchange-9-host-asking.png")
-        guest.shot("exchange-10-guest-waiting.png")
-        host.click("Exchange", role="Button")
-        same = "hold the same version of this project. Nothing was sent."
-        if host.find(same, exact=False, timeout=120) is None:
-            fail("the host did not say the two are the same", host)
-        if guest.find(same, exact=False, timeout=120) is None:
-            fail("the guest did not say the two are the same", guest)
-        host.shot("exchange-11-host-ended.png")
-        guest.shot("exchange-12-guest-ended.png")
-        host.click_in("Close", "Exchange with another device")
-        guest.click_in("Close", "Exchange with another device")
-    finally:
-        host.close()
-        guest.close()
-    print("PASS")
+    for x in (host, guest):
+        if x.find("Starforgers", exact=False, timeout=30) is None:
+            fail("the example did not load", x)
+    if not connect(host, guest, "exchange-8"):
+        print("SKIP part 6 and 7: no private network address (allowed)")
+        return
+    if host.find("This is the first time", exact=False, timeout=3) is None:
+        fail("a device met for the first time is not said so", host)
+    host.shot("exchange-9-host-asking.png")
+    guest.shot("exchange-10-guest-waiting.png")
+    host.click("Exchange", role="Button")
+    same = "hold the same version of this project. Nothing was sent."
+    if host.find(same, exact=False, timeout=120) is None:
+        fail("the host did not say the two are the same", host)
+    if guest.find(same, exact=False, timeout=120) is None:
+        fail("the guest did not say the two are the same", guest)
+    host.shot("exchange-11-host-ended.png")
+    guest.shot("exchange-12-guest-ended.png")
+    host.click_in("Close", "Exchange with another device")
+    guest.click_in("Close", "Exchange with another device")
+    host.close()
+    guest.close()
+
+    # 7. Both changed: merged on the host, sent back, replaced on the guest.
+    both = os.path.join(scratch, "both")
+    os.makedirs(os.path.join(both, "guest"))
+    mine = os.path.join(both, "Starforgers.skrib")
+    theirs = os.path.join(both, "guest", "Starforgers.skrib")
+    shutil.copy2(EXAMPLE, mine)
+    shutil.copy2(EXAMPLE, theirs)
+    host = Session(mine, dark=False, label="exchange-merge-host")
+    guest = Session(theirs, dark=False, label="exchange-merge-guest")
+    for x in (host, guest):
+        if x.find("Starforgers", exact=False, timeout=30) is None:
+            fail("the example did not load", x)
+    written_here, written_there = "Written on the desk qz7.", "Written on the laptop kw3."
+    write_in(host, "Prologue", written_here)
+    write_in(guest, "Chapter 1", written_there)
+    connect(host, guest, "exchange-13")
+    host.click("Exchange", role="Button")
+    if host.find("waits for your decision", exact=False, timeout=120) is None:
+        fail("the host was not asked what to send back", host)
+    host.shot("exchange-14-host-deciding.png")
+    guest.shot("exchange-15-guest-waiting-merge.png")
+    host.click("Compare and decide…", role="Button")
+    if host.find("Bring them together…", role="Button", timeout=60) is None:
+        fail("the comparison did not offer to bring the two together", host)
+    host.shot("exchange-16-host-both-changed.png")
+    host.click("Bring them together…", role="Button")
+    if host.find("Bring together", role="Button", timeout=60) is None:
+        fail("the review did not open", host)
+    host.shot("exchange-17-host-review.png")
+    # Every text both changed is a question: keep both versions of each, so
+    # that both sides' words are in the merged project.
+    boths = [n for n in host.nodes() if n.get("label") == "Both"]
+    if not boths and host.find("answers are still needed", exact=False, timeout=1):
+        fail("the review asks questions but offers no 'Both'", host)
+    for n in boths:
+        host.call("invoke_action", {"node": n["id"], "action": "click"})
+        time.sleep(0.3)
+    host.click("Bring together", role="Button")
+    sent = "The merged project reached"
+    if host.find(sent, exact=False, timeout=180) is None:
+        host.shot("exchange-debug-host-merge.png")
+        fail("the merged project was not sent back", host)
+    host.shot("exchange-18-host-sent.png")
+    if guest.find("has a newer version of this project", exact=False, timeout=120) is None:
+        guest.shot("exchange-debug-guest-merge.png")
+        fail("the guest did not receive the merged project", guest)
+    guest.shot("exchange-19-guest-received.png")
+    guest.click("Compare and decide…", role="Button")
+    if guest.find("Replace this project", role="Button", timeout=60) is None:
+        fail("the guest's comparison does not offer to replace", guest)
+    guest.shot("exchange-20-guest-newer.png")
+    guest.click("Replace this project", role="Button")
+    end = time.time() + 60
+    while time.time() < end and not holds(theirs, written_here):
+        time.sleep(0.5)
+    for path, side in ((mine, "host"), (theirs, "guest")):
+        for words in (written_here, written_there):
+            if not holds(path, words):
+                fail(f"the {side}'s project does not hold {words!r}", host)
+    print("  both projects hold both scenes' words")
+    guest.shot("exchange-21-guest-replaced.png")
 
 
 if __name__ == "__main__":
