@@ -1368,62 +1368,71 @@ fn state_at(path: &Path) -> String {
     skrib::lineage::state_fingerprint(&skrib::read_bundle(&s(path)).unwrap())
 }
 
-/// A copy replaced by another version once, between its digest and the reading of
-/// the project: the inspection looks again, and its digest, condition and state are
-/// all of the version now there.
+/// A copy replaced by another version while the project is read, and put back, as a
+/// sync service can (A, then B, then A): the inspection read one private copy of
+/// what was there, so its digest, condition, identity and state are all of that one
+/// version, whatever the place holds after.
 #[test]
-fn a_copy_replaced_while_it_is_looked_at_is_answered_as_one_version() {
+fn a_copy_replaced_while_it_is_read_is_answered_as_the_version_read() {
     let (dir, staging) = staging();
     let path = project(&staging.join("Novel.skrib"), false);
+    let first = std::fs::read(&path).unwrap();
+    let (first_digest, first_state) = (digest_of(&path), state_at(&path));
     let later = project(&dir.path().join("later.skrib"), false);
     let later_bytes = std::fs::read(&later).unwrap();
-    let replaced = std::sync::atomic::AtomicBool::new(false);
+    let swaps = std::sync::atomic::AtomicUsize::new(0);
     let seen = inspect_with(&path, &|| {
-        if !replaced.swap(true, Ordering::SeqCst) {
-            std::fs::write(&path, &later_bytes).unwrap();
-        }
+        swaps.fetch_add(1, Ordering::SeqCst);
+        std::fs::write(&path, &later_bytes).unwrap();
     });
-    assert!(replaced.load(Ordering::SeqCst));
+    assert_eq!(swaps.load(Ordering::SeqCst), 1, "read once");
     assert_eq!(seen.condition, StagedCopyCondition::Whole);
-    assert_eq!(seen.digest, digest_of(&path));
-    assert_eq!(seen.state_fp, state_at(&path));
-    assert_eq!(seen.unique_id, unique_id_at(&path));
+    assert_eq!(seen.digest, first_digest);
+    assert_eq!(seen.state_fp, first_state);
+    assert_ne!(
+        seen.state_fp,
+        state_at(&path),
+        "the place now holds the other"
+    );
+    // Put back: the place holds the first version again, and the answer still
+    // pairs that version's digest with that version's state.
+    std::fs::write(&path, &first).unwrap();
+    assert_eq!(digest_of(&path), seen.digest);
+    assert_eq!(state_at(&path), seen.state_fp);
 }
 
-/// A copy replaced at every look never holds still: it is answered as one that could
-/// not be read, with neither digest nor state.
+/// The same for a project kept as a folder: a text of it rewritten while the project
+/// is read changes nothing of the answer, whose digest and state are both of the
+/// folder copied.
 #[test]
-fn a_copy_that_keeps_changing_is_unreadable_with_no_digest_nor_state() {
-    let (dir, staging) = staging();
-    let path = project(&staging.join("Novel.skrib"), false);
-    let versions = [
-        std::fs::read(project(&dir.path().join("a.skrib"), false)).unwrap(),
-        std::fs::read(project(&dir.path().join("b.skrib"), false)).unwrap(),
-    ];
-    let looks = std::sync::atomic::AtomicUsize::new(0);
-    let seen = inspect_with(&path, &|| {
-        let n = looks.fetch_add(1, Ordering::SeqCst);
-        std::fs::write(&path, &versions[n % 2]).unwrap();
-    });
-    assert_eq!(looks.load(Ordering::SeqCst), 3, "three looks");
-    assert_eq!(seen.condition, StagedCopyCondition::Unreadable);
-    assert_eq!(seen.digest, "");
-    assert_eq!(seen.state_fp, "");
-}
-
-/// The same for a project kept as a folder: a file of it rewritten between the
-/// digest and the reading makes the inspection look again.
-#[test]
-fn a_folder_changed_while_it_is_looked_at_is_answered_as_one_version() {
+fn a_folder_changed_while_it_is_read_is_answered_as_the_folder_read() {
     let (_dir, staging) = staging();
     let root = project(&staging.join("Novel"), true);
-    let litter = root.join(".scratch-note");
-    let changed = std::sync::atomic::AtomicBool::new(false);
-    let seen = inspect_with(&root, &|| {
-        if !changed.swap(true, Ordering::SeqCst) {
-            std::fs::write(&litter, b"written while it was read").unwrap();
+    let before = staged::folder_digest(&root).unwrap().unwrap();
+    let state_before = state_at(&root);
+    let mut texts = Vec::new();
+    let mut stack = vec![root.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.to_string_lossy().ends_with(".djot") {
+                texts.push(path);
+            }
         }
+    }
+    texts.sort();
+    let text = texts.first().expect("a text of the project").clone();
+    let seen = inspect_with(&root, &|| {
+        std::fs::write(&text, "Rewritten while it was read.\n").unwrap();
     });
-    assert!(changed.load(Ordering::SeqCst));
-    assert_eq!(seen.digest, staged::folder_digest(&root).unwrap().unwrap());
+    assert_eq!(seen.condition, StagedCopyCondition::Whole);
+    assert_eq!(seen.digest, before);
+    assert_eq!(seen.state_fp, state_before);
+    assert_ne!(
+        state_at(&root),
+        state_before,
+        "the folder now holds another text"
+    );
 }

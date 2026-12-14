@@ -4962,9 +4962,7 @@ features:
         enum_name: StagedCopyCondition
         enum_values:
         # First, so that a result nobody filled in claims nothing: something is
-        # there and could not be read (no permission, an input/output error), or it
-        # changed each time it was looked at, three times in a row (a sync service
-        # still writing it): then neither digest nor state is given.
+        # there and could not be read (no permission, an input/output error).
         - Unreadable
         # A project, read whole, that a comparison, a replacement or a merge may take.
         - Whole
@@ -5010,7 +5008,10 @@ features:
       # copy_management::staged::folder_digest. Empty when not all of it was read:
       # nothing there, a placeholder (for a folder, one anywhere in it, even one the
       # project does not need), something that could not be read, a folder that holds
-      # no project.skrib.
+      # no project.skrib. The digest, the condition and state_fp are all of one reading
+      # of what is there (copied once into this computer's scratch folder and read
+      # from that copy), so they are of one version even when a sync service writes
+      # the copy meanwhile.
       - name: digest
         type: string
       # The project's identity, as its manifest states it, even when the rest does not

@@ -75,12 +75,17 @@
 //!
 //! # The state
 //!
-//! The digest is taken first, the project read after it: a copy replaced in between
-//! would give the digest of one version and the condition and state of another. So
-//! the digest is taken again once the project has been read, and when the two differ
-//! the copy is looked at again; one that keeps changing, three looks in a row, is
-//! `Unreadable`, with neither digest nor state. A copy is therefore read once more
-//! than its condition needs.
+//! The digest and the state are of the same bytes: what is at the path is first
+//! copied, streamed once, into this computer's scratch folder, and both are taken
+//! from that private copy. Read where it is, a copy replaced while it was read (a
+//! sync service writing it) could give the digest of one version with the state of
+//! another, even two digests taken before and after agreeing (A, then B, then A
+//! again). A copy written into while it is copied is a torn read: it does not read
+//! as a project, or reads as what was copied, and its digest is of those bytes.
+//! The cost is disk, not memory: the copy is streamed 64 KiB at a time, and stays
+//! in the scratch folder, where a single file is already unpacked to be read, only
+//! while it is inspected. A placeholder is never copied (see below), and a folder
+//! holding one is looked at where it is: it gives no digest.
 //!
 //! A copy that is whole also gives the name of the state it holds
 //! (`skrib_format::lineage::state_fingerprint`, read from the project as the
@@ -93,21 +98,23 @@
 //!
 //! # What is read, and how often
 //!
-//! A single file is read twice: once whole for its digest, and once by the
-//! reading of the project (`skrib_format::read_bundle_until`), which extracts
-//! the archive to make sure every part of it reads; its first sixteen bytes are
-//! also read to tell its kind, and on a failure its directory, to tell an
-//! archive of something else from a project cut short. A folder is read once
-//! whole, for its listing and its digest together
-//! (`Listing::scan_every_file`), then its text is read again by the reading of
-//! the project, which points at its pictures and stored files without reading
-//! them. The second reading cannot take the bytes of the first: it parses them,
-//! by paths it learns as it goes.
+//! What is at the path is read once, where it is: streamed into the private copy
+//! (above). Everything after reads that copy. A single file's copy is read twice:
+//! once whole for its digest, and once by the reading of the project
+//! (`skrib_format::read_bundle_until`), which extracts the archive to make sure
+//! every part of it reads; its first sixteen bytes are also read to tell its kind,
+//! and on a failure its directory, to tell an archive of something else from a
+//! project cut short. A folder's copy is read once whole, for its listing and its
+//! digest together (`Listing::scan_every_file`), then its text is read again by the
+//! reading of the project, which points at its pictures and stored files without
+//! reading them. The second reading cannot take the bytes of the first: it parses
+//! them, by paths it learns as it goes. Both are of the copy, so of one version.
 //!
 //! # Cancelling
 //!
-//! An inspection writes nothing, so it has no point of no return. A cancel
-//! stops it at its next look at the flag: every 64 KiB of a file it hashes,
+//! An inspection writes nothing but its private copy, so it has no point of no
+//! return. A cancel stops it at its next look at the flag: every 64 KiB of a file
+//! it copies or hashes,
 //! between two files of a folder, before each member of an archive it extracts
 //! and every write of it, and between two steps. A folder's text is read
 //! without a look inside it (pictures and stored files are not read there). It
@@ -253,15 +260,15 @@ pub fn inspect(
     Ok(out)
 }
 
-/// How many times a copy is looked at before it is taken as changing under the look.
-const LOOKS: usize = 3;
-
-/// What is at `path`, as one version of it: [`look_at`], then the digest taken again
-/// once the project has been read. The digest is taken before the project is read, so
-/// a copy replaced in between (a sync service writing it) would give the digest of one
-/// version and the condition and state of another. When the two digests differ, the
-/// copy is looked at again, up to [`LOOKS`] times; a copy that never holds still is
-/// [`StagedCopyCondition::Unreadable`], with no digest and no state.
+/// What is at `path`, as one version of it: what is there is first copied into this
+/// computer's scratch folder, its bytes streamed once, and the digest, condition,
+/// identity and state are all taken from that private copy, which nothing else
+/// writes. A copy replaced while it is read (a sync service writing it) can then
+/// give a torn read, never the digest of one version with the state of another.
+///
+/// Not copied, and looked at where it is as before: nothing there, a placeholder
+/// anywhere (never read: reading one makes the system fetch it), something that
+/// cannot be read or copied. None of these gives a state.
 fn steady(
     path: &Path,
     project: &Path,
@@ -269,47 +276,122 @@ fn steady(
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
 ) -> Result<Found> {
-    let mut shape = StagedCopyShape::Unknown;
-    for _ in 0..LOOKS {
-        let found = look_at(path, project, own, progress, cancel)?;
-        if found.digest.is_empty() {
-            return Ok(found);
+    let scratch = match skrib_format::scratch::tempdir() {
+        Ok(scratch) => scratch,
+        Err(e) => {
+            eprintln!(
+                "skrib: no scratch folder to read the copy at '{}' in: {e}",
+                path.display()
+            );
+            return look_at(path, project, own, progress, cancel);
         }
-        crate::copies::stop_if_cancelled(cancel)?;
-        if digest_again(path, project, cancel)?.as_deref() == Some(found.digest.as_str()) {
-            return Ok(found);
-        }
-        eprintln!(
-            "skrib: the copy at '{}' changed while it was looked at",
-            path.display()
-        );
-        shape = found.shape;
-    }
-    Ok(Found::of(StagedCopyCondition::Unreadable, shape))
-}
-
-/// The digest of what is at `path` now, as [`look_at`] takes it: `None` when it cannot
-/// be taken (nothing there, a placeholder, a read that fails).
-fn digest_again(path: &Path, project: &Path, cancel: &AtomicBool) -> Result<Option<String>> {
+    };
+    // The copy is the reading the digest is taken from: it is that phase, and a
+    // cancel asked for then stops it at its next 64 KiB.
+    progress(OperationProgress::new(
+        5.0,
+        Some(PHASE_DIGESTING.to_string()),
+    ));
     let stop = stop_of(cancel);
-    let digest = if project.is_dir() {
-        let mut records = FolderRecords::default();
-        match Listing::scan_every_file(project, &stop, &mut |rel, len, digest| {
-            records.add(rel, len, digest)
-        }) {
-            Ok(_) => records.digest(),
-            Err(_) => None,
-        }
+    let copied = if project.is_dir() {
+        let to = scratch.path().join(
+            project
+                .file_name()
+                .map(|n| n.to_os_string())
+                .unwrap_or_else(|| "project".into()),
+        );
+        copy_tree_until(project, &to, &stop).map(|done| done.then_some((to.clone(), to)))
     } else {
-        match disk_state::probe_until(path, &stop) {
-            Ok(DiskState::File { digest, .. }) => Some(digest),
-            _ => None,
-        }
+        let to = scratch.path().join(
+            path.file_name()
+                .map(|n| n.to_os_string())
+                .unwrap_or_else(|| "copy.skrib".into()),
+        );
+        copy_file_until(path, &to, &stop).map(|done| done.then(|| (to.clone(), to)))
     };
     if cancel.load(Ordering::Relaxed) {
         return Err(cancelled());
     }
-    Ok(digest)
+    match copied {
+        Ok(Some((at, names))) => look_at(&at, &names, own, progress, cancel),
+        // A placeholder, or nothing there: looked at where it is, read no further.
+        Ok(None) => look_at(path, project, own, progress, cancel),
+        Err(e) => {
+            eprintln!(
+                "skrib: the copy at '{}' could not be read whole: {e}",
+                path.display()
+            );
+            look_at(path, project, own, progress, cancel)
+        }
+    }
+}
+
+/// The file at `from` streamed into `to`, looking at `stop` every 64 KiB. `false`,
+/// with nothing copied, when it is not a regular file whose data is here (nothing
+/// there, a folder, a placeholder).
+fn copy_file_until(from: &Path, to: &Path, stop: &dyn Fn() -> bool) -> std::io::Result<bool> {
+    use std::io::{Read, Write};
+    let md = match std::fs::metadata(from) {
+        Ok(md) => md,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    if !md.is_file() || disk_state::is_dataless(&md) {
+        return Ok(false);
+    }
+    let mut src = std::fs::File::open(from)?;
+    let mut dst = std::fs::File::create(to)?;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        if stop() {
+            return Err(std::io::Error::other("stopped"));
+        }
+        let n = src.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        dst.write_all(&buf[..n])?;
+    }
+    dst.flush()?;
+    Ok(true)
+}
+
+/// The folder `from` copied into `to`, every file streamed as [`copy_file_until`]
+/// does, links followed as the inspection follows them. `false`, with what was
+/// copied left to the scratch folder's removal, when anything in it is a placeholder:
+/// the folder is then looked at where it is, and none of it read.
+fn copy_tree_until(from: &Path, to: &Path, stop: &dyn Fn() -> bool) -> std::io::Result<bool> {
+    let md = std::fs::metadata(from)?;
+    if disk_state::is_dataless(&md) {
+        return Ok(false);
+    }
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let path = entry.path();
+        let target = to.join(entry.file_name());
+        let link = entry.file_type()?.is_symlink();
+        let md = if link {
+            match std::fs::metadata(&path) {
+                Ok(md) => md,
+                // A link to nothing: there is nothing to copy.
+                Err(_) => continue,
+            }
+        } else {
+            entry.metadata()?
+        };
+        if disk_state::is_dataless(&md) {
+            return Ok(false);
+        }
+        if md.is_dir() {
+            if !copy_tree_until(&path, &target, stop)? {
+                return Ok(false);
+            }
+        } else if md.is_file() && !copy_file_until(&path, &target, stop)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The error a cancelled inspection ends with, as every other look at the flag
