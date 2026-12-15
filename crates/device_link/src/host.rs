@@ -271,26 +271,37 @@ impl Shared {
         // Once a guest is in (or the session is over), a refusal of an attempt that
         // was still under way counts for nothing: it cannot end the session of a
         // guest that proved the code.
+        //
+        // The look, the count and the end are one step under the state lock: the
+        // session's thread, which takes a guest in under that lock, cannot do so
+        // between the look and the end.
         let state = self.lock();
         if !matches!(*state, State::Listening) {
             return false;
         }
-        drop(state);
+        #[cfg(test)]
+        before_count();
         let failures = self.failures.fetch_add(1, Ordering::Relaxed) + 1;
-        if failures >= MAX_FAILED_ATTEMPTS {
-            if let Some(held_channel) = self.end(EndReason::TooManyAttempts) {
-                held_channel.end();
-            }
-            return true;
+        if failures < MAX_FAILED_ATTEMPTS {
+            return false;
         }
-        false
+        // It was listening: it holds no channel.
+        if let Some(held_channel) = self.end_from(state, EndReason::TooManyAttempts) {
+            held_channel.end();
+        }
+        true
     }
 
     /// End the session for `reason` unless it has ended. Whatever channel the state
     /// holds is handed back, to be ended outside the lock, with whether its guest
     /// still waits for the writer's answer. The codes are wiped.
     fn end(&self, reason: EndReason) -> Option<Held> {
-        let mut state = self.lock();
+        self.end_from(self.lock(), reason)
+    }
+
+    /// [`Shared::end`], from a state the caller already holds locked: what it saw
+    /// there and the end are one step.
+    fn end_from(&self, mut state: MutexGuard<'_, State>, reason: EndReason) -> Option<Held> {
         let mut held_channel = match std::mem::replace(&mut *state, State::Ended(reason)) {
             State::Parked(channel) => Some(Held {
                 channel: *channel,
@@ -317,6 +328,19 @@ impl Shared {
         *held(&self.codes) = None;
         self.changed.notify_all();
         held_channel
+    }
+}
+
+/// For tests: what runs inside [`Shared::count_refusal`] between its look at the
+/// state and its count. It must not look at the session's state itself (the count
+/// holds it locked).
+#[cfg(test)]
+pub(crate) static BEFORE_COUNT: Mutex<Option<Box<dyn Fn() + Send>>> = Mutex::new(None);
+
+#[cfg(test)]
+fn before_count() {
+    if let Some(hook) = held(&BEFORE_COUNT).as_ref() {
+        hook();
     }
 }
 

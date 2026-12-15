@@ -2304,6 +2304,13 @@ fn a_guest_lost_while_its_writer_decides_is_seen_in_seconds() {
     assert!(crate::KEEPALIVE_EVERY * 3 < crate::GUEST_CONFIRM_LIMIT);
 }
 
+/// The next message on `channel`, waited for in real time: one that never comes
+/// fails the test, where a read on a clock that does not move would hang it.
+fn heard(channel: &mut Channel, what: &str) -> Message {
+    soon(what, || channel.peer_left());
+    channel.recv(&never(), Wait::Idle, "a message").unwrap()
+}
+
 /// Sets its flag when dropped, also while a failed test unwinds: a thread that
 /// waits on it ends, so a failure is a failure and not a hang.
 struct RaiseOnDrop<'a>(&'a AtomicBool);
@@ -2658,3 +2665,67 @@ fn a_no_said_over_an_unread_keep_alive_is_heard() {
     host.close();
 }
 
+/// Clears the hook of a refusal's count when dropped.
+struct NoHook;
+
+impl Drop for NoHook {
+    fn drop(&mut self) {
+        *crate::host::BEFORE_COUNT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = None;
+    }
+}
+
+/// A refusal counted just as a guest proves the code: the look at the session, the
+/// count and the end are one step, so the guest is not taken in between the look
+/// and an end by that count. Whichever comes first, no guest that is in has its
+/// session ended as too many attempts.
+#[test]
+fn a_refusal_counted_as_a_guest_comes_in_ends_no_guest_that_is_in() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = Arc::new(host_on(&clock));
+    host.attempt_ends(LinkError::WrongCode { said_last: false });
+    host.attempt_ends(LinkError::WrongCode { said_last: false });
+    soon("two attempts counted", || host.failed_attempts() == 2);
+    let came_in = Arc::new(AtomicBool::new(false));
+    let reaching = Arc::new(std::sync::Mutex::new(None));
+    let _hook = NoHook;
+    {
+        let (host, clock) = (host.clone(), clock.clone());
+        let (came_in, reaching) = (came_in.clone(), reaching.clone());
+        let hook = move || {
+            // Between the look and the count, a guest proves the code, and is given
+            // a second to be taken in, if anything lets it.
+            let (target, clock) = (scanned(&host), clock.clone());
+            *reaching.lock().unwrap() = Some(std::thread::spawn(move || {
+                reach_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock)
+            }));
+            let until = std::time::Instant::now() + Duration::from_secs(1);
+            while host.listening() && std::time::Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            came_in.store(!host.listening(), std::sync::atomic::Ordering::SeqCst);
+        };
+        *crate::host::BEFORE_COUNT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = Some(Box::new(hook));
+    }
+    let last = host.refusal_counted();
+    let came_in = came_in.load(std::sync::atomic::Ordering::SeqCst);
+    let guest = reaching.lock().unwrap().take().unwrap();
+    soon("the guest's reach ends", || guest.is_finished());
+    let reached = guest.join().unwrap();
+    assert!(
+        !(came_in && host.stage() == HostStage::Ended(EndReason::TooManyAttempts)),
+        "a guest was taken in between the look and the count, and its session ended by it"
+    );
+    // Here the count came first: it was the last, and the guest finds no session.
+    assert!(last);
+    assert_eq!(host.stage(), HostStage::Ended(EndReason::TooManyAttempts));
+    assert_eq!(host.failed_attempts(), 3);
+    if let Ok(mut channel) = reached {
+        // Its handshake had ended on its own thread: the session never took it.
+        assert_eq!(heard(&mut channel, "a goodbye"), Message::Bye);
+    }
+}
