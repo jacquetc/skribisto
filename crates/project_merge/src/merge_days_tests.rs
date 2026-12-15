@@ -525,6 +525,35 @@ fn words_written_on_a_joined_day_after_the_join_count_once() {
     }
 }
 
+/// The common state of a join is named on its row too. A wrote 10 and was copied to
+/// B, C and P; B (20) and C (30) were joined on another computer over A's state, and P
+/// wrote 40. Brought together, the two were last in A's state, which neither file was
+/// in when a day was joined, only the join's common state: its part, the snapshot gone,
+/// says it showed 10. 60 + 50 − 10 = 100.
+#[test]
+fn the_common_state_of_an_earlier_join_is_named_by_its_part() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    let a_state = lineage::state_fingerprint(&a.b);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    let mut p = fork(&mut a, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 30, &mut clock);
+    write(&mut p, 1, 40, &mut clock);
+    let (mut x, _) = merge(&b, &c, 60, &mut clock);
+    assert_eq!(shows(&x, 1), 60);
+    assert_eq!(parts(&x, 1).get(&a_state), Some(&10));
+    churn(&mut x, 5, 4, &mut clock);
+    churn(&mut p, 6, 4, &mut clock);
+    for (m, o) in [(&x, &p), (&p, &x)] {
+        let (z, notices) = merge(m, o, x.count + p.count - 10, &mut clock);
+        assert_eq!(shows(&z, 1), 100);
+        assert!(!left_out(&notices));
+    }
+}
+
 /// Both files hold a join of the same day, made from different states: A's line with
 /// B, and A's copy, which wrote 5 more first, with C. Only the first names the state
 /// the two were last in together (A's, at 10); the second names A's copy's later state
@@ -551,6 +580,71 @@ fn different_joins_of_one_day_are_joined_from_the_part_naming_the_common_state()
         let (z, notices) = merge(p, q, x.count + y.count - 10, &mut clock);
         assert_eq!(shows(&z, 1), 65);
         assert!(!left_out(&notices));
+    }
+}
+
+/// `b` with every item numbered `by` more, as a load and a save may number them: the
+/// same project, the same state (a state's name restates ids by place).
+fn shift_items(b: &mut WorkBundle, by: u64) {
+    let shift = |id: &mut u64| *id += by;
+    for bb in &mut b.binders {
+        bb.binder.item_order.iter_mut().for_each(shift);
+        for it in &mut bb.items {
+            let item = &mut it.item;
+            shift(&mut item.file_id);
+            item.reference_ids.iter_mut().for_each(shift);
+            item.point_of_view_ids.iter_mut().for_each(shift);
+            item.book_ids.iter_mut().for_each(shift);
+        }
+    }
+    for t in &mut b.trash_infos {
+        t.trashed_binder_item.iter_mut().for_each(shift);
+    }
+    for p in &mut b.paces {
+        p.book_item.iter_mut().for_each(shift);
+        for ms in &mut p.milestones {
+            ms.target_item.iter_mut().for_each(shift);
+        }
+    }
+    for row in &mut b.progress_snapshots {
+        row.book_item_ids.iter_mut().for_each(shift);
+        for part in &mut row.joined {
+            part.book_item_ids.iter_mut().for_each(shift);
+        }
+    }
+}
+
+/// The three computers writing in a Book, the copy's file numbering its items otherwise
+/// than this one: a part's Books are the merge's numbering like the row's, and the Book
+/// shows 60 as the totals do.
+#[test]
+fn a_parts_books_are_read_in_the_merges_numbering() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    write_in(&mut a, 1, 1, 10, &mut clock);
+    let a2 = fork(&mut a, &mut clock);
+    write_in(&mut b, 1, 1, 20, &mut clock);
+    write_in(&mut c, 1, 1, 30, &mut clock);
+    let (mut x, _) = merge(&a, &b, 30, &mut clock);
+    let (mut y, _) = merge(&a2, &c, 40, &mut clock);
+    churn(&mut x, 5, 4, &mut clock);
+    churn(&mut y, 6, 4, &mut clock);
+    let named = lineage::state_fingerprint(&y.b);
+    shift_items(&mut y.b, 100);
+    assert_eq!(lineage::state_fingerprint(&y.b), named, "the same state");
+    for (p, q) in [(&x, &y), (&y, &x)] {
+        let (z, notices) = merge(p, q, x.count + y.count - 10, &mut clock);
+        assert!(!left_out(&notices));
+        let days = days_of(&z.b.progress_snapshots);
+        let row = days[&day(1)];
+        assert_eq!(shows(&z, 1), 60);
+        assert_eq!(row.book_item_ids.len(), 1);
+        assert_eq!(
+            raw(&days, &day(1), Series::Book(row.book_item_ids[0])),
+            Some(60)
+        );
     }
 }
 

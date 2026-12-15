@@ -1444,7 +1444,8 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 .filter(|p| p.state == named.fp);
             let first = parts.next()?;
             // Two parts naming the state that differ say nothing that can be trusted.
-            (parts.all(|p| p == first) && part_lines_up(first)).then(|| first.clone())
+            // (One whose Book lists do not line up is refused by `with_words_of`.)
+            parts.all(|p| p == first).then(|| first.clone())
         };
         // The copy holds nothing of a writer's this project has not been through: its
         // present state is one this project absorbed (its own line, or the head a
