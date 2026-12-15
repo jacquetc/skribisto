@@ -7,9 +7,13 @@
 //! fields. Read strictly: a field out of range, bytes left over, or text that is
 //! not UTF-8 is [`LinkError::TransferDamaged`]. The exchange, in order (version 2):
 //!
-//! 0. guest → host: [`Message::Answer`], the guest's writer's answer about the host
-//!    the handshake proved, bound to this session's handshake; nothing else comes
-//!    before it, and for a no nothing else comes at all;
+//! 0. host → guest: [`Message::Label`], the host's name, under keys the code
+//!    entered; guest → host: [`Message::Answer`], the guest's writer's answer about
+//!    the host the handshake proved, bound to this session's handshake; for a no
+//!    nothing else comes at all. While the guest's writer decides, and then the
+//!    host's, both sides say [`Message::Judging`] every [`crate::KEEPALIVE_EVERY`]
+//!    (`Channel::keep_alive`), and a side that hears nothing for
+//!    [`crate::KEEPALIVES_UNHEARD`] of its own takes the connection as lost;
 //! 1. host → guest: [`Message::Decision`] (the host's writer said yes or no);
 //! 2. host → guest: [`Message::Offer`], what the host's copy is (its size among it);
 //!    guest → host: its own [`Message::Offer`] (none for a device that has no copy
@@ -81,7 +85,8 @@ pub enum Message {
     },
     /// The receiver of a copy is still comparing it with its own: said every
     /// `KEEPALIVE_EVERY` until its receipt, so the sender can tell a receiver at work
-    /// from one that stopped answering.
+    /// from one that stopped answering. Also said by both sides while a writer
+    /// decides (`Channel::keep_alive`).
     Judging,
     /// The guest's writer's answer about the host the handshake proved: `send`
     /// when the guest goes on (its copy may follow), else no; `transcript` is the

@@ -59,6 +59,11 @@ pub enum LinkError {
     /// The other device stopped answering for longer than the step waits.
     #[error("the other device did not answer in time ({waiting_for})")]
     TimedOut { waiting_for: &'static str },
+    /// The other device stopped saying it is still there while a writer decided:
+    /// the connection was lost on the way (a network that dropped it, a device
+    /// gone), not a writer that did not answer.
+    #[error("the connection to the other device was lost: it stopped saying it is still there")]
+    ConnectionLost,
     /// The connection ended without the other device saying goodbye.
     #[error("the other device went away")]
     PeerGone,

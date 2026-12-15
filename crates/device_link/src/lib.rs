@@ -103,7 +103,7 @@ mod protocol_tests;
 mod test_support;
 
 pub use address::AddressPolicy;
-pub use channel::{Channel, PeerIdentity, ReceivedFile};
+pub use channel::{Channel, KEEPALIVES_UNHEARD, KeepAlive, PeerIdentity, ReceivedFile};
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use error::LinkError;
 pub use handshake::VERSION;

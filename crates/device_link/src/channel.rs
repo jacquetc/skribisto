@@ -61,6 +61,30 @@ impl PeerIdentity {
     }
 }
 
+/// Where a wait that keeps the connection alive stands ([`Channel::keep_alive`]):
+/// when this side last said it is still there, and how many times it has said so
+/// since it last heard from the other side.
+#[derive(Debug, Clone, Copy)]
+pub struct KeepAlive {
+    last_sent: Instant,
+    unheard: u32,
+}
+
+impl KeepAlive {
+    /// A wait that begins at `now`, on the session's clock.
+    pub fn from(now: Instant) -> Self {
+        KeepAlive {
+            last_sent: now,
+            unheard: 0,
+        }
+    }
+}
+
+/// How many keep-alives this side sends without hearing from the other before it
+/// takes the connection as lost: the other side, which says one every
+/// [`crate::KEEPALIVE_EVERY`] too, missed one interval and more.
+pub const KEEPALIVES_UNHEARD: u32 = 2;
+
 /// A file received whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceivedFile {
@@ -123,6 +147,61 @@ impl Channel {
     pub fn answer(&mut self, send: bool, cancel: &AtomicBool) -> Result<(), LinkError> {
         let transcript = self.transcript;
         self.send(&Message::Answer { send, transcript }, cancel)
+    }
+
+    /// One look of a wait on which neither side has anything to say but that it is
+    /// still there (a writer deciding): what came, if the other side said anything
+    /// but [`Message::Judging`]; nothing otherwise. Says [`Message::Judging`] every
+    /// [`crate::KEEPALIVE_EVERY`] on the session's clock; after
+    /// [`KEEPALIVES_UNHEARD`] of them with nothing heard, the connection is lost
+    /// ([`LinkError::ConnectionLost`]): a path that drops a quiet connection without
+    /// a word is seen in seconds, not at the writer's limit. Does not wait: called
+    /// once every [`crate::POLL`] or so.
+    pub fn keep_alive(
+        &mut self,
+        state: &mut KeepAlive,
+        cancel: &AtomicBool,
+    ) -> Result<Option<Message>, LinkError> {
+        self.conn.check(cancel)?;
+        while self.peer_left() {
+            match self.recv(cancel, Wait::Idle, "word from the other device")? {
+                Message::Judging => state.unheard = 0,
+                other => return Ok(Some(other)),
+            }
+        }
+        let now = self.conn.now();
+        if now >= state.last_sent + crate::KEEPALIVE_EVERY {
+            if state.unheard >= KEEPALIVES_UNHEARD {
+                return Err(LinkError::ConnectionLost);
+            }
+            self.send(&Message::Judging, cancel)?;
+            #[cfg(any(test, feature = "test-support"))]
+            crate::KEEPALIVES_SENT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            state.unheard += 1;
+            state.last_sent = now;
+        }
+        Ok(None)
+    }
+
+    /// The next message other than a keep-alive, by `until` on the session's clock,
+    /// keeping the connection alive meanwhile ([`Channel::keep_alive`]): for a wait
+    /// on a writer.
+    pub fn recv_keeping_alive(
+        &mut self,
+        cancel: &AtomicBool,
+        until: Instant,
+        waiting_for: &'static str,
+    ) -> Result<Message, LinkError> {
+        let mut state = KeepAlive::from(self.conn.now());
+        loop {
+            if let Some(message) = self.keep_alive(&mut state, cancel)? {
+                return Ok(message);
+            }
+            if self.conn.now() >= until {
+                return Err(LinkError::TimedOut { waiting_for });
+            }
+            std::thread::sleep(crate::POLL);
+        }
     }
 
     /// The moment `after` from now, on the session's clock: a deadline for

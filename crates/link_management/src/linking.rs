@@ -172,7 +172,9 @@ pub const UNREACHABLE_TAG: &str = "[link-unreachable]";
 /// The other device stopped answering during the exchange, for longer than this
 /// side waits. No path.
 pub const TIMED_OUT_TAG: &str = "[link-timed-out]";
-/// The connection ended in the middle of the exchange, without a goodbye. No path.
+/// The connection ended in the middle of the exchange, without a goodbye, or was
+/// lost while a writer decided (the other side stopped saying it is still there).
+/// No path.
 pub const PEER_GONE_TAG: &str = "[link-peer-gone]";
 /// A frame announced more than any frame may hold; nothing of it was read. No path.
 pub const FRAME_TOO_LARGE_TAG: &str = "[link-frame-too-large]";
@@ -377,7 +379,7 @@ fn told(e: LinkError, session: &str) -> anyhow::Error {
             refused(UNREACHABLE_TAG, address, cause)
         }
         LinkError::TimedOut { .. } => refused_alone(TIMED_OUT_TAG, why),
-        LinkError::PeerGone => refused_alone(PEER_GONE_TAG, why),
+        LinkError::PeerGone | LinkError::ConnectionLost => refused_alone(PEER_GONE_TAG, why),
         LinkError::FrameTooLarge { .. } => refused_alone(FRAME_TOO_LARGE_TAG, why),
         LinkError::TransferDamaged { .. } => refused_alone(TRANSFER_DAMAGED_TAG, why),
         LinkError::UnexpectedMessage { .. } => refused_alone(UNEXPECTED_MESSAGE_TAG, why),
@@ -1331,10 +1333,17 @@ fn exchange_as_host(
     channel
         .send(&Message::Offer(my_offer.clone()), cancel)
         .map_err(link)?;
-    let their_offer = match channel
+    // The guest said it is still there until it read the yes: what it said then
+    // may come before its offer.
+    let mut next = channel
         .recv(cancel, Wait::Idle, "the guest's offer")
-        .map_err(link)?
-    {
+        .map_err(link)?;
+    while next == Message::Judging {
+        next = channel
+            .recv(cancel, Wait::Idle, "the guest's offer")
+            .map_err(link)?;
+    }
+    let their_offer = match next {
         Message::Offer(offer) => offer,
         Message::Bye => {
             served.outcome = ServeLinkOutcome::PeerDeclined;
@@ -1593,6 +1602,9 @@ enum GuestEnd {
     Unanswered,
     /// The host ended its session meanwhile.
     HostLeft,
+    /// The host stopped saying it is still there: the connection was lost on the
+    /// way.
+    Lost,
 }
 
 impl GuestEnd {
@@ -1603,16 +1615,18 @@ impl GuestEnd {
                 "this device's writer did not answer within the time the host waits: the host ended its session, and nothing was sent",
             ),
             GuestEnd::HostLeft => told(LinkError::SessionClosed, ""),
+            GuestEnd::Lost => told(LinkError::ConnectionLost, ""),
         }
     }
 }
 
 impl Guest {
-    /// How the host's leaving is said: the host says nothing before this side's
-    /// answer, so anything from it is its goodbye, or its end; past its limit for
-    /// that answer, that is why.
+    /// How the host's leaving is said: past its limit for this side's answer, or
+    /// within [`GUEST_GRACE`] of it, that is why (the host's limit runs from a
+    /// moment a little earlier than this side's, and its goodbye takes a moment to
+    /// come); before that, it closed its session.
     fn host_left(&self) -> GuestEnd {
-        if self.clock.now() >= self.until {
+        if self.clock.now() + GUEST_GRACE >= self.until {
             GuestEnd::Unanswered
         } else {
             GuestEnd::HostLeft
@@ -1787,21 +1801,26 @@ const GUEST_GRACE: Duration = Duration::from_secs(5);
 /// ended otherwise), or at `until` and [`GUEST_GRACE`] if the host is still silent;
 /// its channel closed with a goodbye.
 fn watch_guest(guest: &Guest) {
+    let never = AtomicBool::new(false);
+    let mut keeping = device_link::KeepAlive::from(guest.clock.now());
     loop {
         if guest.stop.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
         {
             let mut held = lock(&guest.channel);
-            let Some(channel) = held.as_ref() else {
+            let Some(channel) = held.as_mut() else {
                 return;
             };
-            let end = if channel.peer_left() {
-                Some(guest.host_left())
-            } else if guest.clock.now() >= guest.until + GUEST_GRACE {
-                Some(GuestEnd::Unanswered)
-            } else {
-                None
+            // Both sides say every KEEPALIVE_EVERY that they are still there: the
+            // host says nothing else before this side's answer but its goodbye.
+            let end = match channel.keep_alive(&mut keeping, &never) {
+                Ok(None) if guest.clock.now() >= guest.until + GUEST_GRACE => {
+                    Some(GuestEnd::Unanswered)
+                }
+                Ok(None) => None,
+                Err(LinkError::ConnectionLost) => Some(GuestEnd::Lost),
+                Ok(Some(_)) | Err(_) => Some(guest.host_left()),
             };
             if let Some(end) = end {
                 *lock(&guest.ended) = Some(end);
@@ -1938,12 +1957,9 @@ fn exchange_as_guest(
     let link = |e: LinkError| told(e, "");
     let host = channel.peer().clone();
     report(progress, 5.0, PHASE_WAITING);
+    // The host's writer decides: both sides say they are still there meanwhile.
     let decision = channel
-        .recv(
-            cancel,
-            Wait::Until(channel.deadline_in(yes_wait)),
-            "the host's answer",
-        )
+        .recv_keeping_alive(cancel, channel.deadline_in(yes_wait), "the host's answer")
         .map_err(link)?;
     match decision {
         Message::Decision(Decision::Accept) => {}
@@ -2267,6 +2283,7 @@ mod tests {
                 Some(HANDSHAKE_REFUSED_TAG),
             ),
             (LinkError::PeerDeclined, Some(PEER_DECLINED_TAG)),
+            (LinkError::ConnectionLost, Some(PEER_GONE_TAG)),
             (LinkError::PeerUnanswered, Some(UNANSWERED_TAG)),
             (
                 LinkError::CopyRefusedTooLarge { size: 2, limit: 1 },

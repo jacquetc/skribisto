@@ -6,7 +6,7 @@
 
 use crate::address::AddressPolicy;
 use crate::channel::Channel;
-use crate::clock::ManualClock;
+use crate::clock::{Clock, ManualClock};
 use crate::code::TypedCode;
 use crate::handshake::{self, Mode};
 use crate::host::{EndReason, HostStage};
@@ -154,7 +154,7 @@ fn a_wrong_secret_is_refused_and_counted() {
     wait_for_stage(&host, |_| host.failed_attempts() == 2);
 
     // The right one still opens it.
-    join_as(
+    let _guest = join_as(
         &scanned(&host),
         &DeviceKeys::generate().unwrap(),
         "x",
@@ -698,7 +698,8 @@ fn a_cancelled_wait_leaves_the_session_listening() {
         Err(LinkError::Cancelled)
     ));
     assert_eq!(host.stage(), HostStage::Listening);
-    join_as(
+    // Held: a guest gone is seen, and ends the session.
+    let _guest = join_as(
         &scanned(&host),
         &DeviceKeys::generate().unwrap(),
         "x",
@@ -1215,7 +1216,7 @@ fn a_stalled_attempt_does_not_keep_the_real_guest_out() {
     let mut stalled = raw_stream(&host);
     std::io::Write::write_all(&mut stalled, &7u32.to_be_bytes()).unwrap();
     soon("the connection is taken", || host.connections() == 1);
-    join_as(
+    let _guest = join_as(
         &scanned(&host),
         &DeviceKeys::generate().unwrap(),
         "the laptop",
@@ -2267,4 +2268,158 @@ fn a_device_without_the_code_learns_no_label() {
     .unwrap();
     let guest = join_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock).unwrap();
     assert_eq!(guest.peer().label, "the desk");
+}
+
+// ── keep-alives while a writer decides ───────────────────────────────────────
+
+fn keepalives() -> u64 {
+    crate::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// A guest whose connection is lost while its writer decides (it says nothing,
+/// not even that it is still there) is seen within a few keep-alive intervals,
+/// long before the writer's limit, and ends the session as gone.
+#[test]
+fn a_guest_lost_while_its_writer_decides_is_seen_in_seconds() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let _silent = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    for _ in 0..crate::KEEPALIVES_UNHEARD {
+        let before = keepalives();
+        clock.advance(crate::KEEPALIVE_EVERY);
+        soon("the host says it is still there", || keepalives() > before);
+        assert_eq!(host.stage(), HostStage::PeerDeciding);
+    }
+    clock.advance(crate::KEEPALIVE_EVERY);
+    wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerLeft));
+    assert!(matches!(waited(&host), Err(LinkError::PeerGone)));
+    assert!(crate::KEEPALIVE_EVERY * 3 < crate::GUEST_CONFIRM_LIMIT);
+}
+
+/// Sets its flag when dropped, also while a failed test unwinds: a thread that
+/// waits on it ends, so a failure is a failure and not a hang.
+struct RaiseOnDrop<'a>(&'a AtomicBool);
+
+impl Drop for RaiseOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Wait up to two seconds for `done`; whether it came.
+fn within_two_seconds(mut done: impl FnMut() -> bool) -> bool {
+    let until = std::time::Instant::now() + Duration::from_secs(2);
+    while !done() {
+        if std::time::Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    true
+}
+
+/// While the guest's writer decides, and then the host's, both sides say they are
+/// still there, and the session lives through many intervals.
+#[test]
+fn both_sides_say_they_are_still_there_while_writers_decide() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    let keep_going = |guest: &mut Channel, stop: &AtomicBool, started: &AtomicBool| {
+        let mut state = crate::KeepAlive::from(clock.now());
+        started.store(true, std::sync::atomic::Ordering::SeqCst);
+        while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+            assert_eq!(guest.keep_alive(&mut state, &never()).unwrap(), None);
+            std::thread::sleep(crate::POLL);
+        }
+    };
+    // Twelve intervals in all, each heard by both sides: never three unheard.
+    let intervals = |n: usize| {
+        for _ in 0..n {
+            let before = keepalives();
+            clock.advance(crate::KEEPALIVE_EVERY);
+            soon("both sides say they are still there", || {
+                keepalives() >= before + 2
+            });
+        }
+    };
+    for phase in 0..2 {
+        let (stop, started) = (AtomicBool::new(false), AtomicBool::new(false));
+        std::thread::scope(|scope| {
+            let _stop = RaiseOnDrop(&stop);
+            let kept = scope.spawn(|| keep_going(&mut guest, &stop, &started));
+            soon("the guest keeps going", || {
+                started.load(std::sync::atomic::Ordering::SeqCst)
+            });
+            intervals(6);
+            stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            kept.join().unwrap();
+        });
+        if phase == 0 {
+            assert_eq!(host.stage(), HostStage::PeerDeciding);
+            guest.answer(true, &never()).unwrap();
+            assert!(waited(&host).is_ok());
+        }
+    }
+    assert_eq!(host.stage(), HostStage::PeerArrived);
+    let mut served = host
+        .take_confirmed(&waited(&host).unwrap().key_hex())
+        .unwrap();
+    served
+        .send(&Message::Decision(Decision::Accept), &never())
+        .unwrap();
+    assert_eq!(
+        guest
+            .recv_keeping_alive(&never(), clock.now() + CONFIRM_LIMIT, "the yes")
+            .unwrap(),
+        Message::Decision(Decision::Accept)
+    );
+}
+
+/// A guest that said yes and waits for the host's writer sees a host whose
+/// connection was lost (it says nothing more) within a few intervals, as a lost
+/// connection, not as a writer that did not answer.
+#[test]
+fn a_host_lost_while_its_writer_decides_is_seen_in_seconds() {
+    let _serial = serial();
+    // The host's channel is taken, so nothing keeps it alive: as a lost path.
+    let (clock, _host, _served, mut guest) = connected();
+    let cancel = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let _cancel = RaiseOnDrop(&cancel);
+        let waiting = scope.spawn(|| {
+            guest.recv_keeping_alive(&cancel, clock.now() + CONFIRM_LIMIT, "the host's answer")
+        });
+        // Each interval moved once the guest has said it is there; the first may
+        // be moved before the guest's wait began, and is not counted.
+        let mut moved = 0;
+        while !waiting.is_finished() && moved < crate::KEEPALIVES_UNHEARD + 3 {
+            let before = keepalives();
+            clock.advance(crate::KEEPALIVE_EVERY);
+            moved += 1;
+            within_two_seconds(|| keepalives() > before || waiting.is_finished());
+        }
+        soon("the guest gives up", || waiting.is_finished());
+        assert!(moved <= crate::KEEPALIVES_UNHEARD + 2, "{moved} intervals");
+        assert!(matches!(
+            waiting.join().unwrap(),
+            Err(LinkError::ConnectionLost)
+        ));
+    });
 }

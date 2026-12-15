@@ -3555,3 +3555,111 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
     assert!(common::refusal_tags::opens(&e, TIMED_OUT_TAG), "{e}");
     close(&prepared);
 }
+
+/// The host's limit for the guest's answer runs from a moment a little earlier than
+/// the guest's own: a host that ends the session at its limit is said to the guest
+/// as its writer not having answered in time, not as a host that closed its
+/// session, when its goodbye comes within the grace of the guest's own limit.
+#[test]
+fn a_host_that_times_the_guest_out_is_said_as_unanswered() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let (host_clock, guest_clock) = (Arc::new(ManualClock::new()), Arc::new(ManualClock::new()));
+    let host_setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: host_clock.clone(),
+    };
+    let guest_setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: guest_clock.clone(),
+    };
+    let prepared = prepare(&host, &host_setup);
+    let (phases, waiting) = await_watched(&prepared);
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached =
+        linking::reach_with(&dto.reach(), &guest_setup, &quiet(), &never()).expect("reach");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !phases_seen(&phases, linking::PHASE_PEER_DECIDING) {
+        assert!(std::time::Instant::now() < until, "the guest decides");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // The guest's clock three seconds short of its own limit; the host's at its.
+    guest_clock.advance(link_management::GUEST_CONFIRM_LIMIT - Duration::from_secs(3));
+    host_clock.advance(link_management::GUEST_CONFIRM_LIMIT);
+    let e = waiting.join().unwrap().unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, UNANSWERED_TAG), "{e}");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let e = loop {
+        let e = linking::join(&dto.join(&reached), &quiet(), &never())
+            .unwrap_err()
+            .to_string();
+        if !common::refusal_tags::opens(&e, NOT_CONFIRMED_TAG)
+            && (common::refusal_tags::opens(&e, UNANSWERED_TAG)
+                || common::refusal_tags::opens(&e, SESSION_CLOSED_TAG))
+        {
+            break e;
+        }
+        assert!(std::time::Instant::now() < until, "{e}");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(common::refusal_tags::opens(&e, UNANSWERED_TAG), "{e}");
+    close(&prepared);
+}
+
+/// A guest says it is still there until it reads the host's yes: a keep-alive it
+/// sent just before is read by the host ahead of its offer, and passed over.
+#[test]
+fn a_keep_alive_ahead_of_the_guests_offer_is_passed_over() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, _guest, _there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let mut guest = pretender(&prepared.payload);
+    let peer = await_peer(&prepared);
+    let offered = host.offer(&here);
+    let serving = {
+        let (prepared, peer, scratch) = (prepared.clone(), peer.clone(), s(&host.scratch));
+        std::thread::spawn(move || {
+            linking::serve(
+                &ServeLinkDto {
+                    session_id: prepared.session_id.clone(),
+                    peer_key: peer.peer_key.clone(),
+                    offered_path: s(&offered),
+                    scratch_dir: scratch,
+                },
+                &quiet(),
+                &never(),
+            )
+        })
+    };
+    let wait = device_link::Wait::Idle;
+    let mut next = || loop {
+        match guest.recv(&never(), wait, "the host").unwrap() {
+            device_link::Message::Judging => continue,
+            other => break other,
+        }
+    };
+    assert_eq!(
+        next(),
+        device_link::Message::Decision(device_link::Decision::Accept)
+    );
+    assert!(matches!(next(), device_link::Message::Offer(_)));
+    guest
+        .send(&device_link::Message::Judging, &never())
+        .unwrap();
+    guest
+        .send(
+            &device_link::Message::Offer(device_link::Offer {
+                copy: Some(device_link::CopyFacts {
+                    size: 1,
+                    state_fp: "x".into(),
+                    unique_id: "another project".into(),
+                }),
+            }),
+            &never(),
+        )
+        .unwrap();
+    let served = serving.join().unwrap().expect("serve");
+    assert_eq!(served.outcome, ServeLinkOutcome::DifferentProject);
+    drop(guest);
+    close(&prepared);
+}

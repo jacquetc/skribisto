@@ -49,7 +49,6 @@ use crate::message::{Decision, Message};
 use crate::payload::{MAX_ADDRESSES, Payload};
 use crate::qr::QrMatrix;
 use crate::state::DeviceKeys;
-use crate::wire::Wait;
 use crate::wire::{Conn, POLL};
 use crate::{
     CONFIRM_LIMIT, GUEST_CONFIRM_LIMIT, LISTEN_FOR, LinkError, MAX_ATTEMPTS_AT_ONCE,
@@ -185,9 +184,11 @@ enum State {
     Listening,
     /// The guest's channel is with the thread that reads its answer.
     Deciding,
-    Arrived(Channel),
+    /// The guest said yes: who it is. Its channel is with the thread that keeps it
+    /// alive ([`Shared::keep`]) until the caller takes it.
+    Arrived(PeerIdentity),
     InUse,
-    Parked(Channel),
+    Parked(Box<Channel>),
     Ended(EndReason),
 }
 
@@ -243,6 +244,10 @@ struct Shared {
     /// A device of another version of the exchange tried to join, and no wait for
     /// a guest has said so yet.
     other_version: AtomicBool,
+    /// The guest's channel while it waits for this side's writer: the thread that
+    /// read its answer keeps it alive there ([`Channel::keep_alive`]) until
+    /// [`HostSession::take_confirmed`] or the session's end takes it.
+    keep: Mutex<Option<Channel>>,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -286,24 +291,29 @@ impl Shared {
     /// still waits for the writer's answer. The codes are wiped.
     fn end(&self, reason: EndReason) -> Option<Held> {
         let mut state = self.lock();
-        let held_channel = match std::mem::replace(&mut *state, State::Ended(reason)) {
-            State::Arrived(channel) => Some(Held {
-                channel,
-                unanswered: true,
-            }),
+        let mut held_channel = match std::mem::replace(&mut *state, State::Ended(reason)) {
             State::Parked(channel) => Some(Held {
-                channel,
+                channel: *channel,
                 unanswered: false,
             }),
             State::Ended(was) => {
                 *state = State::Ended(was);
                 None
             }
-            State::Listening | State::Deciding | State::InUse => None,
+            State::Listening | State::Deciding | State::Arrived(_) | State::InUse => None,
         };
         self.closed.store(true, Ordering::Relaxed);
         self.stop_listening();
         drop(state);
+        // A guest that said yes, kept alive meanwhile, waits for this side's writer:
+        // it is told no. The keeping thread lets go of it within a poll of the
+        // closed flag.
+        if let Some(channel) = held(&self.keep).take() {
+            held_channel = Some(Held {
+                channel,
+                unanswered: true,
+            });
+        }
         *held(&self.codes) = None;
         self.changed.notify_all();
         held_channel
@@ -418,6 +428,7 @@ impl HostSession {
                 typed: typed.shown(),
             })),
             other_version: AtomicBool::new(false),
+            keep: Mutex::new(None),
         });
         let (results_to, results) = channel();
         #[cfg(test)]
@@ -562,7 +573,7 @@ impl HostSession {
                 return Err(LinkError::OtherVersion);
             }
             match &*state {
-                State::Arrived(ch) => return Ok(ch.peer().clone()),
+                State::Arrived(peer) => return Ok(peer.clone()),
                 State::Deciding => {
                     if !said_deciding {
                         said_deciding = true;
@@ -598,11 +609,17 @@ impl HostSession {
     pub fn take_confirmed(&self, peer_key: &str) -> Result<Channel, LinkError> {
         let mut state = self.shared.lock();
         match std::mem::replace(&mut *state, State::Listening) {
-            State::Arrived(ch) => {
-                if !ch.peer().key_hex().eq_ignore_ascii_case(peer_key.trim()) {
-                    *state = State::Arrived(ch);
+            State::Arrived(peer) => {
+                if !peer.key_hex().eq_ignore_ascii_case(peer_key.trim()) {
+                    *state = State::Arrived(peer);
                     return Err(LinkError::NotConfirmed);
                 }
+                // The keeping thread lets go of it within one of its looks.
+                let Some(ch) = held(&self.shared.keep).take() else {
+                    // It found the guest gone a moment ago; the session ends so.
+                    *state = State::Arrived(peer);
+                    return Err(LinkError::PeerGone);
+                };
                 *state = State::InUse;
                 *held(&self.shared.confirmed_at) = Some(self.shared.clock.now());
                 Ok(ch)
@@ -633,7 +650,7 @@ impl HostSession {
         let mut state = self.shared.lock();
         match &*state {
             State::InUse => {
-                *state = State::Parked(channel);
+                *state = State::Parked(Box::new(channel));
                 Ok(())
             }
             State::Ended(reason) => {
@@ -658,7 +675,7 @@ impl HostSession {
         match std::mem::replace(&mut *state, State::Listening) {
             State::Parked(ch) => {
                 *state = State::InUse;
-                Ok(ch)
+                Ok(*ch)
             }
             other => {
                 let error = match &other {
@@ -812,10 +829,81 @@ struct HostSecrets {
     version: u8,
 }
 
+/// The thread that reads the guest's answer (see [`Worker::start_answer`]).
+fn keep_guest(
+    mut channel: Channel,
+    until: Instant,
+    shared: &Shared,
+    answers_to: &Sender<Answered>,
+) {
+    let never = AtomicBool::new(false);
+    let read = channel.recv_keeping_alive(&never, until, "the guest's answer");
+    let ends = |mut channel: Channel, reason: EndReason| {
+        channel.detach();
+        channel.finish();
+        let _ = answers_to.send(Answered::Ends(reason));
+    };
+    match read {
+        // Taken only with this session's handshake hash: an answer given in another
+        // session, or replayed, is not this one.
+        Ok(Message::Answer { send, transcript }) if transcript == channel.transcript() => {
+            if !send {
+                return ends(channel, EndReason::PeerDeclined);
+            }
+        }
+        Ok(Message::Bye) | Err(LinkError::PeerGone | LinkError::ConnectionLost) => {
+            return ends(channel, EndReason::PeerLeft);
+        }
+        Err(LinkError::TimedOut { .. }) => return ends(channel, EndReason::PeerUnanswered),
+        // The session ended meanwhile: the guest is told goodbye.
+        Err(LinkError::SessionClosed) => return ends(channel, EndReason::Closed),
+        Ok(_) | Err(_) => return ends(channel, EndReason::PeerAnsweredWrong),
+    }
+    // Yes: the guest waits for this side's writer, kept alive meanwhile.
+    let peer = channel.peer().clone();
+    let mut state = crate::channel::KeepAlive::from(channel_now(&channel));
+    *held(&shared.keep) = Some(channel);
+    if answers_to.send(Answered::Yes(peer)).is_err() {
+        if let Some(channel) = held(&shared.keep).take() {
+            channel.finish();
+        }
+        return;
+    }
+    loop {
+        let mut slot = held(&shared.keep);
+        // Taken by the caller, or by the session's end.
+        let Some(channel) = slot.as_mut() else {
+            return;
+        };
+        let gone = match channel.keep_alive(&mut state, &never) {
+            Ok(None) => None,
+            // The session ended: its end takes the channel and tells the guest no.
+            Err(LinkError::SessionClosed) => return,
+            Ok(Some(Message::Bye)) | Err(_) => Some(EndReason::PeerLeft),
+            // Nothing else is said by a guest that waits.
+            Ok(Some(_)) => Some(EndReason::PeerAnsweredWrong),
+        };
+        if let Some(reason) = gone {
+            if let Some(channel) = slot.take() {
+                drop(slot);
+                ends(channel, reason);
+            }
+            return;
+        }
+        drop(slot);
+        std::thread::sleep(POLL);
+    }
+}
+
+/// The session's clock as `channel` reads it.
+fn channel_now(channel: &Channel) -> Instant {
+    channel.deadline_in(Duration::ZERO)
+}
+
 /// What the thread that reads the guest's answer found.
 enum Answered {
-    /// Yes, for this session: the guest's channel, to be offered to the caller.
-    Yes(Box<Channel>),
+    /// Yes, for this session: who the guest is; its channel is in [`Shared::keep`].
+    Yes(PeerIdentity),
     /// The session ends, for this reason (its channel already ended).
     Ends(EndReason),
 }
@@ -876,10 +964,11 @@ impl Worker {
                 channel.finish();
             }
         }
-        while let Ok(answered) = self.answers.try_recv() {
-            if let Answered::Yes(channel) = answered {
-                channel.finish();
-            }
+        // What the answer said comes too late to matter; a guest still kept is let
+        // go.
+        while self.answers.try_recv().is_ok() {}
+        if let Some(channel) = held(&self.shared.keep).take() {
+            channel.finish();
         }
     }
 
@@ -887,18 +976,15 @@ impl Worker {
     fn take_answer(&mut self) {
         while let Ok(answered) = self.answers.try_recv() {
             match answered {
-                Answered::Yes(channel) => {
+                Answered::Yes(peer) => {
                     let mut state = self.shared.lock();
                     if matches!(*state, State::Deciding) {
                         // This side's writer's time to answer runs from the yes, and
                         // is set before anyone can see the guest.
                         *held(&self.shared.arrived_at) = Some(self.shared.clock.now());
-                        *state = State::Arrived(*channel);
+                        *state = State::Arrived(peer);
                         drop(state);
                         self.shared.changed.notify_all();
-                    } else {
-                        drop(state);
-                        channel.finish();
                     }
                 }
                 Answered::Ends(reason) => self.end(reason),
@@ -906,52 +992,20 @@ impl Worker {
         }
     }
 
-    /// Read the guest's answer on a thread of its own: the session's thread keeps
-    /// looking at the limits meanwhile, and its end stops the read at once.
-    fn start_answer(&mut self, mut channel: Channel, until: Instant) {
+    /// Read the guest's answer on a thread of its own, then keep the guest alive
+    /// while this side's writer decides: the session's thread keeps looking at the
+    /// limits meanwhile, and its end stops the thread at once.
+    ///
+    /// Both waits are on writers, so each side says it is still there every
+    /// `KEEPALIVE_EVERY` ([`Channel::keep_alive`]): a guest whose connection was lost
+    /// on the way is seen in seconds and ends the session as gone
+    /// ([`EndReason::PeerLeft`]), not as a writer that did not answer.
+    fn start_answer(&mut self, channel: Channel, until: Instant) {
         let answers_to = self.answers_to.clone();
+        let shared = self.shared.clone();
         let started = std::thread::Builder::new()
             .name(ANSWER_THREAD.into())
-            .spawn(move || {
-                let never = AtomicBool::new(false);
-                let read = channel.recv(&never, Wait::Until(until), "the guest's answer");
-                let answered = match read {
-                    // Taken only with this session's handshake hash: an answer
-                    // given in another session, or replayed, is not this one.
-                    Ok(Message::Answer { send, transcript })
-                        if transcript == channel.transcript() =>
-                    {
-                        if send {
-                            Answered::Yes(Box::new(channel))
-                        } else {
-                            channel.finish();
-                            Answered::Ends(EndReason::PeerDeclined)
-                        }
-                    }
-                    Ok(Message::Bye) | Err(LinkError::PeerGone) => {
-                        channel.finish();
-                        Answered::Ends(EndReason::PeerLeft)
-                    }
-                    Err(LinkError::TimedOut { .. }) => {
-                        channel.finish();
-                        Answered::Ends(EndReason::PeerUnanswered)
-                    }
-                    // The session ended meanwhile: the guest is told goodbye.
-                    Err(LinkError::SessionClosed) => {
-                        channel.finish();
-                        Answered::Ends(EndReason::Closed)
-                    }
-                    Ok(_) | Err(_) => {
-                        channel.finish();
-                        Answered::Ends(EndReason::PeerAnsweredWrong)
-                    }
-                };
-                if let Err(unread) = answers_to.send(answered)
-                    && let Answered::Yes(channel) = unread.0
-                {
-                    channel.finish();
-                }
-            });
+            .spawn(move || keep_guest(channel, until, &shared, &answers_to));
         match started {
             Ok(handle) => self.answer = Some(handle),
             Err(e) => {
