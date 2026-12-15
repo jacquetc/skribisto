@@ -3969,6 +3969,32 @@ fn a_yes_said_over_an_unread_keep_alive_goes_through() {
     close(&prepared);
 }
 
+/// A reach cancelled while it takes the copy offered stops there: nothing is
+/// reached, and nothing is left in the scratch folder.
+#[test]
+fn a_reach_cancelled_while_it_takes_the_copy_reaches_nobody() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let cancel = AtomicBool::new(true);
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &cancel)
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, CANCELLED_TAG), "{e}");
+    let offered: Vec<_> = std::fs::read_dir(&guest.scratch)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().starts_with(".offered-"))
+        .collect();
+    assert!(offered.is_empty());
+    assert_eq!(
+        linking::open_session_ids(),
+        vec![prepared.session_id.clone()]
+    );
+    close(&prepared);
+}
+
 /// A reach beside a join finds the slot taken at every moment of the join, also
 /// the one where the join has taken the channel out of the session: the slot is
 /// marked as joining in the same step as the session is found held.

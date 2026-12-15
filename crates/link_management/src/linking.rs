@@ -64,11 +64,13 @@
 //! move, and while this side compares a copy that came: the cancel reaches that
 //! comparison (`Channel::recv_file` hands it a stop flag, which
 //! `copy_management::copies::compare` and `skrib_format::read_bundle_until` look
-//! at), and a comparison stopped sends no receipt and keeps nothing. The one read
-//! a cancel does not cut is the private copy of this side's own file, taken at the
-//! start of a step before anything is sent or the guest is taken: a copy to the
-//! scratch folder and one read of it. [`await_peer`] is the exception: a cancel
-//! stops the wait only, and the session listens on. Once this side's copy has gone whole to the other device,
+//! at), and a comparison stopped sends no receipt and keeps nothing. The private
+//! copy of this side's own file, taken at the start of a step before anything is
+//! sent or the guest is taken, stops at a cancel between two blocks of its copy
+//! (the one read of it that follows is not cut), and the cancel ends the host's
+//! session there as it does later in the step: the guest that waits is told.
+//! [`await_peer`] is the exception: a cancel stops the wait only, and the session
+//! listens on. Once this side's copy has gone whole to the other device,
 //! something was done that a cancel does not undo: an error after that point is
 //! marked (`common::long_operation::past_no_return`), and the operation fails rather
 //! than says it was cancelled.
@@ -659,13 +661,38 @@ impl Drop for Snapshot {
 }
 
 /// The snapshot of the single-file project at `source`, in `scratch`.
-fn snapshot(source: &str, scratch: &Path) -> Result<Snapshot> {
-    snapshot_with(source, scratch, &|| {})
+fn snapshot(source: &str, scratch: &Path, cancel: &AtomicBool) -> Result<Snapshot> {
+    snapshot_with(source, scratch, cancel, &|| {})
+}
+
+/// [`snapshot`] for a step of the host's ([`serve`], [`reply`]): a cancel while
+/// the copy is taken ends the session, as a cancel later in the step does. The
+/// guest that waits for the writer is told no, and one that waits for a reply,
+/// goodbye. Any other failure leaves the session as it was.
+fn snapshot_or_end(
+    open: &Open,
+    source: &str,
+    scratch: &Path,
+    cancel: &AtomicBool,
+) -> Result<Snapshot> {
+    snapshot(source, scratch, cancel).inspect_err(|e| {
+        if common::refusal_tags::opens(&e.to_string(), CANCELLED_TAG) {
+            open.session.close();
+            if let Some(awaited) = lock(&open.peer).as_ref() {
+                live_end(&open.state_dir, &awaited.key);
+            }
+        }
+    })
 }
 
 /// [`snapshot`], calling `between` once the bytes are copied and before the
 /// source is looked at again. For tests, which change the source there.
-fn snapshot_with(source: &str, scratch: &Path, between: &dyn Fn()) -> Result<Snapshot> {
+fn snapshot_with(
+    source: &str,
+    scratch: &Path,
+    cancel: &AtomicBool,
+    between: &dyn Fn(),
+) -> Result<Snapshot> {
     let unreadable = |why: String| refused(COPY_UNREADABLE_TAG, source, why);
     match skrib_format::detect_shape(source) {
         Ok(SkribShape::ZipFile) => {}
@@ -699,6 +726,12 @@ fn snapshot_with(source: &str, scratch: &Path, between: &dyn Fn()) -> Result<Sna
     let mut size: u64 = 0;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
+        // A cancel stops a long copy too, the copy removed.
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            drop(to);
+            discard(&path);
+            return Err(told(LinkError::Cancelled, ""));
+        }
         let n = match std::io::Read::read(&mut from, &mut buf) {
             Ok(0) => break,
             Ok(n) => n,
@@ -1262,7 +1295,7 @@ pub fn serve(
     };
     // What is offered is taken once, before the guest is: a copy that does not
     // read leaves the guest waiting for the writer, and the session as it was.
-    let mine = snapshot(&dto.offered_path, &scratch)?;
+    let mine = snapshot_or_end(&open, &dto.offered_path, &scratch, cancel)?;
     let mut channel = open
         .session
         .take_confirmed(&awaited.key)
@@ -1487,7 +1520,7 @@ pub fn reply(
                 &dto.session_id,
             ));
         };
-        let taken = snapshot(&dto.result_path, &scratch)?;
+        let taken = snapshot_or_end(&open, &dto.result_path, &scratch, cancel)?;
         // A result of another project than the guest's is refused here, before a
         // byte leaves: the host can tell that itself.
         let theirs = lock(&open.guest_project).clone();
@@ -1837,11 +1870,14 @@ fn reach_on(
     };
     // What is offered is taken once, now, before the host is reached: a copy that
     // does not read reaches nobody, and join_link has nothing left to do before its
-    // yes but say it.
+    // yes but say it. Its price is one more copy of the project on disk and the
+    // time to write it, for every reach, also one whose code is then refused or
+    // whose writer then declines; it is removed with the session, and a cancel
+    // stops the copying between two blocks.
     let mine = if dto.mine_path.trim().is_empty() {
         None
     } else {
-        Some(snapshot(&dto.mine_path, &scratch)?)
+        Some(snapshot(&dto.mine_path, &scratch, cancel)?)
     };
     let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
     report(progress, 2.0, PHASE_WAITING);
@@ -2530,9 +2566,14 @@ mod tests {
         std::fs::write(&source, b"PK\x03\x04 not much").unwrap();
         let scratch = dir.path().join("scratch");
         std::fs::create_dir(&scratch).unwrap();
-        let e = snapshot_with(&source.to_string_lossy(), &scratch, &|| {
-            std::fs::write(&source, b"PK\x03\x04 a longer file now").unwrap();
-        })
+        let e = snapshot_with(
+            &source.to_string_lossy(),
+            &scratch,
+            &AtomicBool::new(false),
+            &|| {
+                std::fs::write(&source, b"PK\x03\x04 a longer file now").unwrap();
+            },
+        )
         .unwrap_err()
         .to_string();
         assert_eq!(
@@ -2589,6 +2630,23 @@ mod tests {
             );
         }
     }
+
+    /// A cancel stops the private copy of the file offered between two blocks,
+    /// and nothing of it is left in the scratch folder.
+    #[test]
+    fn a_cancel_stops_the_copy_being_taken() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("offer.skrib");
+        std::fs::write(&source, b"PK\x03\x04 not much").unwrap();
+        let scratch = dir.path().join("scratch");
+        std::fs::create_dir(&scratch).unwrap();
+        let e = snapshot(&source.to_string_lossy(), &scratch, &AtomicBool::new(true))
+            .unwrap_err()
+            .to_string();
+        assert!(common::refusal_tags::opens(&e, CANCELLED_TAG), "{e}");
+        assert_eq!(std::fs::read_dir(&scratch).unwrap().count(), 0);
+    }
+
     /// Whether a guest's session is held is answered without waiting on whoever
     /// holds its channel for a look: a channel in use is a session held.
     #[test]
