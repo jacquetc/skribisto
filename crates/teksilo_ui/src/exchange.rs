@@ -411,6 +411,12 @@ impl ExchangeViewModel {
         self.inner.machine.borrow().session().map(str::to_string)
     }
 
+    /// For tests: whether an end of a guest's session waits for its reach.
+    #[cfg(all(test, not(feature = "mocks")))]
+    pub(crate) fn has_pending_end(&self) -> bool {
+        self.inner.machine.borrow().has_pending_end()
+    }
+
     /// For tests: this exchange's scratch folder, once something was written in it.
     #[cfg(all(test, not(feature = "mocks")))]
     pub(crate) fn scratch_path(&self) -> Option<PathBuf> {

@@ -87,7 +87,7 @@ impl LongOperation for LoopbackReach {
         } else {
             &cancel
         };
-        linking::reach_told_with(
+        let reached = linking::reach_told_with(
             &self.0,
             &setup(),
             &*progress,
@@ -101,12 +101,30 @@ impl LongOperation for LoopbackReach {
                     data: Some(said.to_string()),
                 })
             }),
-        )
+        );
+        // For a test: held, the session registered, before the reach answers.
+        let until = Instant::now() + Duration::from_secs(60);
+        while REACHED_HELD.load(std::sync::atomic::Ordering::SeqCst) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        reached
     }
 }
 
 /// For a test: reaches wait while this is set.
 static REACH_HELD: AtomicBool = AtomicBool::new(false);
+
+/// For a test: a reach that has registered its session waits before it answers.
+static REACHED_HELD: AtomicBool = AtomicBool::new(false);
+
+/// Lets held reaches answer when dropped, also while a failed test unwinds.
+struct ReleaseReached;
+
+impl Drop for ReleaseReached {
+    fn drop(&mut self) {
+        REACHED_HELD.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
 
 /// For a test: reaches do not hear their cancel (it comes too late).
 static REACH_DEAF: AtomicBool = AtomicBool::new(false);
@@ -3120,6 +3138,60 @@ fn the_addresses_allowed_are_the_only_ones_shown() {
         assert!(linking::open_session_ids().is_empty());
     });
 }
+
+/// The host leaves while the guest's reach is still answering: the end, told
+/// before the question is up, is kept, and the question is taken down as soon as
+/// it would show.
+#[test]
+fn a_host_that_leaves_before_the_question_shows_is_said() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+            panic!("{:?}", host.vm.stage());
+        };
+        guest.open_dialog();
+        guest.click("Enter a code");
+        guest.type_into(0, &shown.addresses[0]);
+        guest.type_into(1, &shown.typed_code);
+        let _release = ReleaseReached;
+        REACHED_HELD.store(true, std::sync::atomic::Ordering::SeqCst);
+        guest.click("Connect");
+        // The guest writes its copy, then reaches the host; its reach is held
+        // before it answers.
+        until(&mut host, &mut guest, "the guest is in", |h, _| {
+            h.vm.progress().get().0 == super::state::Phase::PeerDeciding
+        });
+        assert!(matches!(guest.vm.stage(), Stage::Joining { .. }));
+        host.click("Stop");
+        // The guest's watcher sees the host go and tells it, while the reach waits.
+        until_one(
+            &mut guest,
+            "the end is told before the reach answers",
+            |g| g.vm.has_pending_end(),
+        );
+        assert!(matches!(guest.vm.stage(), Stage::Joining { .. }));
+        REACHED_HELD.store(false, std::sync::atomic::Ordering::SeqCst);
+        until_one(&mut guest, "the guest is told", |g| {
+            matches!(g.vm.stage(), Stage::Ended(_))
+        });
+        assert!(matches!(
+            guest.ending(),
+            Ending::Refused { step: Step::Confirm, ref error, .. }
+                if error.starts_with(frontend::link_management::SESSION_CLOSED_TAG)
+        ));
+        assert!(
+            guest.shows(
+                "The other device closed its session before you answered. Nothing was sent."
+            )
+        );
+        assert!(linking::open_session_ids().is_empty());
+    });
+}
+
 /// A reach to a code whose session is gone (closed, or stale) says so, not that
 /// the other device left while the writer decided: the writer was asked nothing.
 #[test]

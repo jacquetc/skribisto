@@ -760,6 +760,9 @@ pub(crate) struct Exchange {
     offered: Option<String>,
     /// The guest's last fields, given back by *Try again* after a refusal.
     last_entry: (String, String),
+    /// The end of a guest's session told before the reach that opened it had
+    /// answered: applied as soon as it does, if it names that session.
+    pending_end: Option<(String, String)>,
     /// What is said over an ending, when the comparison did not start.
     ended_note: Option<String>,
 }
@@ -777,6 +780,7 @@ impl Exchange {
             session: None,
             offered: None,
             last_entry: (String::new(), String::new()),
+            pending_end: None,
             ended_note: None,
         }
     }
@@ -813,6 +817,12 @@ impl Exchange {
 
     pub(crate) fn stage(&self) -> &Stage {
         &self.stage
+    }
+
+    /// For tests: whether an end of a guest's session waits for its reach.
+    #[cfg(test)]
+    pub(crate) fn has_pending_end(&self) -> bool {
+        self.pending_end.is_some()
     }
 
     /// The session the window holds open, if any.
@@ -875,6 +885,7 @@ impl Exchange {
     fn end(&mut self, ending: Ending, effects: &mut Vec<Effect>) {
         self.close(effects);
         self.offered = None;
+        self.pending_end = None;
         let keep_fields = matches!(
             ending,
             Ending::Refused { .. } | Ending::Cancelled { .. } | Ending::Withheld { .. }
@@ -934,6 +945,7 @@ impl Exchange {
                 }
                 self.close(&mut effects);
                 self.offered = None;
+                self.pending_end = None;
                 self.last_entry = (String::new(), String::new());
                 self.stage = match &self.stage {
                     // Handed over, or being handed over: the comparison goes on,
@@ -1274,8 +1286,14 @@ impl Exchange {
                             &mut effects,
                         );
                     } else {
-                        self.session = Some(session);
+                        self.session = Some(session.clone());
                         self.stage = Stage::Confirming { peer, unsent: None };
+                        // Its end came before it: the question is taken down at once.
+                        if let Some((ended, error)) = self.pending_end.take()
+                            && ended == session
+                        {
+                            self.question_ended(error, &mut effects);
+                        }
                     }
                 }
             }
@@ -1315,6 +1333,10 @@ impl Exchange {
             Input::GuestEnded { session, error } => match &self.stage {
                 Stage::Confirming { .. } if self.session.as_deref() == Some(session.as_str()) => {
                     self.question_ended(error, &mut effects);
+                }
+                // The reach has not answered yet: kept until it does.
+                Stage::Joining { run, .. } if run.step == Step::Reach => {
+                    self.pending_end = Some((session, error));
                 }
                 _ => {}
             },

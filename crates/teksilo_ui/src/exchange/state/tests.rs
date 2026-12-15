@@ -2394,3 +2394,44 @@ fn another_versions_attempt_leaves_the_code_up() {
     });
     assert!(matches!(x.stage(), Stage::Asking { .. }));
 }
+
+/// The end of a guest's session told before the reach that opened it answered is
+/// kept, and takes the question down as soon as that reach installs the session;
+/// one of another session is not.
+#[test]
+fn a_guest_end_told_before_the_reach_answered_is_kept() {
+    let mut x = reaching();
+    let said = "[link-session-closed] \"link-g\"".to_string();
+    assert!(
+        x.handle(Input::GuestEnded {
+            session: "link-g".into(),
+            error: said.clone(),
+        })
+        .is_empty()
+    );
+    assert_eq!(
+        x.handle(Input::Reached {
+            op: "op-reach".into(),
+            session: "link-g".into(),
+            peer: desk(),
+        }),
+        vec![Effect::Close {
+            session: "link-g".into()
+        }]
+    );
+    assert!(matches!(
+        ending(&x),
+        Ending::Refused { step: Step::Confirm, error, .. } if *error == said
+    ));
+    let mut x = reaching();
+    x.handle(Input::GuestEnded {
+        session: "link-other".into(),
+        error: "[link-session-closed] \"link-other\"".into(),
+    });
+    x.handle(Input::Reached {
+        op: "op-reach".into(),
+        session: "link-g".into(),
+        peer: desk(),
+    });
+    assert!(matches!(x.stage(), Stage::Confirming { .. }));
+}
