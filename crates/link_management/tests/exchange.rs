@@ -3517,7 +3517,10 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
         )
     };
     raised(&waiting, "the guest waits for the yes");
-    clock.advance(linking::DEFAULT_WAIT - Duration::from_secs(1));
+    // The documented defaults, not the constants that hold them: eleven minutes for
+    // the yes, the host's review limit afterwards.
+    assert_eq!(linking::DEFAULT_WAIT, Duration::from_secs(11 * 60));
+    clock.advance(Duration::from_secs(11 * 60) - Duration::from_secs(1));
     std::thread::sleep(Duration::from_millis(300));
     assert!(
         !joining.is_finished(),
@@ -3544,7 +3547,7 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
     let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
     assert_eq!(served.relation, LinkRelation::BothChanged);
     raised(&waiting, "the guest waits for the result");
-    clock.advance(linking::DEFAULT_REVIEW_WAIT - Duration::from_secs(60));
+    clock.advance(link_management::REVIEW_LIMIT - Duration::from_secs(60));
     std::thread::sleep(Duration::from_millis(300));
     assert!(!joining.is_finished(), "still waiting at 59 minutes");
     clock.advance(Duration::from_secs(61));
