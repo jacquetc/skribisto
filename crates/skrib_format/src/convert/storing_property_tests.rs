@@ -320,6 +320,7 @@ fn a_line() -> impl Strategy<Value = String> {
                 "{#id}\n{.c}\n```\nlamp\n```",
                 "{#Title}\n\nlamp",
                 "{#Title}\nlamp",
+                "[^n]: {.c}",
             ]),
             proptest::sample::select(vec![
                 "::: x\nDEEP\nHELD\n:::",
@@ -327,6 +328,8 @@ fn a_line() -> impl Strategy<Value = String> {
                 "DEEP\n\nHELD",
                 // Inside the refused block, a block of its own.
                 "::: x\nDEEP\n\nHELD\n:::",
+                // What is held directly above the refused block, a line of it.
+                "HELD\nDEEP",
                 // An attribute line directly above the refused block.
                 "{#Title}\nDEEP\n\nHELD\n\n# Title",
             ]),
@@ -1155,14 +1158,12 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                 })
                 .collect();
             prop_assert_eq!(kept.len(), alone.len(), "the kept blocks read alone");
-            // That is the one exemption, and only where it applies: a link found by a
-            // heading finds something else than it found only when the heading it
-            // found stands in no block kept as written, or when it is the same heading
-            // under another id, one of the same text before it being no heading now.
+            // What each finds is told by element, not by address: the headings left
+            // in what is stored are the kept blocks' headings, in order, whatever
+            // number composing gives their ids. A heading's id is matched exactly,
+            // the first that has it, as a load resolves it.
             let headings = headings_at(&typed);
             let in_kept = |at: usize| kept_as_written.iter().any(|(block, _)| block.contains(&at));
-            // The kept blocks' headings are the headings of their reading alone, in
-            // order: by its id there, where each stands in the text.
             let kept_headings: Vec<usize> = headings
                 .iter()
                 .map(|(_, at)| *at)
@@ -1170,32 +1171,44 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                 .collect();
             let alone_headings = headings_at(&alone_text);
             prop_assert_eq!(kept_headings.len(), alone_headings.len());
-            // The heading an address names, by its id exactly, the first that has it.
+            let stored_headings = headings_at(&stored.djot);
+            prop_assert_eq!(kept_headings.len(), stored_headings.len());
             let heading = |address: &str, headings: &[(String, usize)]| {
                 let id = address.strip_prefix('#')?;
                 headings.iter().position(|(heading, _)| heading == id)
             };
+            // One exemption, and only where it applies: a link found by a heading
+            // that stands in a refused block finds what the kept blocks let it find,
+            // since that heading is stored as its words and is no heading any more.
             let mut found: Vec<(String, String)> = Vec::new();
             for (whole, alone) in kept.into_iter().zip(alone) {
-                if whole.by_heading && whole.finds != alone.finds {
-                    let was = heading(&whole.address, &headings).map(|at| headings[at].1);
-                    let is = heading(&alone.address, &alone_headings).map(|at| kept_headings[at]);
-                    prop_assert!(
-                        was.is_some_and(|at| !in_kept(at) || is == Some(at)),
-                        "{} found {:?}, and the kept blocks alone find {:?}: {:?}",
-                        whole.at,
-                        whole.finds,
-                        alone.finds,
-                        stored.djot
-                    );
-                    found.push((alone.finds, alone.attributes));
-                } else {
-                    found.push((whole.finds, whole.attributes));
-                }
+                let finds = match heading(&whole.address, &headings) {
+                    Some(at) => match kept_headings
+                        .iter()
+                        .position(|&kept| kept == headings[at].1)
+                    {
+                        Some(kept) => format!("heading {kept}"),
+                        None if whole.by_heading => {
+                            match heading(&alone.address, &alone_headings) {
+                                Some(kept) => format!("heading {kept}"),
+                                None => alone.finds.clone(),
+                            }
+                        }
+                        None => whole.finds.clone(),
+                    },
+                    None => whole.finds.clone(),
+                };
+                found.push((finds, whole.attributes));
             }
             let finds: Vec<(String, String)> = found_by_reference(&stored.djot)
                 .into_iter()
-                .map(|reference| (reference.finds, reference.attributes))
+                .map(|reference| {
+                    let finds = match heading(&reference.address, &stored_headings) {
+                        Some(kept) => format!("heading {kept}"),
+                        None => reference.finds,
+                    };
+                    (finds, reference.attributes)
+                })
                 .collect();
             prop_assert_eq!(found, finds, "stored as {:?}", stored.djot);
         } else {
