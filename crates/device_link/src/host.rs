@@ -860,12 +860,15 @@ struct HostSecrets {
 /// The thread that reads the guest's answer (see [`Worker::start_answer`]).
 fn keep_guest(
     mut channel: Channel,
+    since: Instant,
     until: Instant,
     shared: &Shared,
     answers_to: &Sender<Answered>,
 ) {
     let never = AtomicBool::new(false);
-    let read = channel.recv_keeping_alive(&never, until, "the guest's answer");
+    // Counted from the moment the guest came in, not from whenever this thread got
+    // to run: its keep-alives fall due from there.
+    let read = channel.recv_keeping_alive_since(&never, since, until, "the guest's answer");
     let ends = |mut channel: Channel, reason: EndReason| {
         channel.detach();
         channel.finish();
@@ -1028,12 +1031,12 @@ impl Worker {
     /// `KEEPALIVE_EVERY` ([`Channel::keep_alive`]): a guest whose connection was lost
     /// on the way is seen in seconds and ends the session as gone
     /// ([`EndReason::PeerLeft`]), not as a writer that did not answer.
-    fn start_answer(&mut self, channel: Channel, until: Instant) {
+    fn start_answer(&mut self, channel: Channel, since: Instant, until: Instant) {
         let answers_to = self.answers_to.clone();
         let shared = self.shared.clone();
         let started = std::thread::Builder::new()
             .name(ANSWER_THREAD.into())
-            .spawn(move || keep_guest(channel, until, &shared, &answers_to));
+            .spawn(move || keep_guest(channel, since, until, &shared, &answers_to));
         match started {
             Ok(handle) => self.answer = Some(handle),
             Err(e) => {
@@ -1105,7 +1108,7 @@ impl Worker {
                         // stop.
                         self.shared.stop_listening();
                         self.shared.changed.notify_all();
-                        self.start_answer(channel, now + self.guest_confirm_limit);
+                        self.start_answer(channel, now, now + self.guest_confirm_limit);
                     } else {
                         drop(state);
                         channel.finish();

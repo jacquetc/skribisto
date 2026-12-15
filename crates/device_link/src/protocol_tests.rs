@@ -407,6 +407,7 @@ fn the_guest_is_offered_only_once_its_writer_said_yes() {
         });
         assert!(!waiting.is_finished());
         guest.answer(true, &never()).unwrap();
+        soon("the wait ends with the guest", || waiting.is_finished());
         let peer = waiting.join().unwrap().unwrap();
         assert_eq!(peer.label, "the laptop");
     });
@@ -1339,9 +1340,21 @@ fn an_unanswered_guest_is_told_no_at_the_confirmation_limit() {
     clock.advance(CONFIRM_LIMIT);
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::Unanswered));
     assert_eq!(
-        guest.recv(&never(), Wait::Idle, "a decision").unwrap(),
+        next_but_keepalives(&mut guest),
         Message::Decision(Decision::Decline)
     );
+}
+
+/// The next message on `channel` other than a keep-alive: what a guest that waits
+/// with [`Channel::recv_keeping_alive`] would take. One move of the clock past
+/// `KEEPALIVE_EVERY` lets the host say it is still there before what follows.
+fn next_but_keepalives(channel: &mut Channel) -> Message {
+    loop {
+        match channel.recv(&never(), Wait::Idle, "a message").unwrap() {
+            Message::Judging => continue,
+            other => return other,
+        }
+    }
 }
 
 /// A copy is sent only once the other device says it came whole: a receiver that
@@ -2284,7 +2297,7 @@ fn a_guest_lost_while_its_writer_decides_is_seen_in_seconds() {
     let _serial = serial();
     let clock = Arc::new(ManualClock::new());
     let host = host_on(&clock);
-    let _silent = reach_as(
+    let mut silent = reach_as(
         &scanned(&host),
         &DeviceKeys::generate().unwrap(),
         "x",
@@ -2292,10 +2305,14 @@ fn a_guest_lost_while_its_writer_decides_is_seen_in_seconds() {
     )
     .unwrap();
     wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    // Each interval seen on the silent guest's own wire (it reads, and says
+    // nothing back): this host's keep-alive, not any other test's.
     for _ in 0..crate::KEEPALIVES_UNHEARD {
-        let before = keepalives();
         clock.advance(crate::KEEPALIVE_EVERY);
-        soon("the host says it is still there", || keepalives() > before);
+        assert_eq!(
+            heard(&mut silent, "the host's keep-alive"),
+            Message::Judging
+        );
         assert_eq!(host.stage(), HostStage::PeerDeciding);
     }
     clock.advance(crate::KEEPALIVE_EVERY);

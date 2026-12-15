@@ -213,7 +213,20 @@ impl Channel {
         until: Instant,
         waiting_for: &'static str,
     ) -> Result<Message, LinkError> {
-        let mut state = KeepAlive::from(self.conn.now());
+        let since = self.conn.now();
+        self.recv_keeping_alive_since(cancel, since, until, waiting_for)
+    }
+
+    /// [`Channel::recv_keeping_alive`], the wait counted from `since` (the moment it
+    /// began, which may be before the thread that waits got to run).
+    pub fn recv_keeping_alive_since(
+        &mut self,
+        cancel: &AtomicBool,
+        since: Instant,
+        until: Instant,
+        waiting_for: &'static str,
+    ) -> Result<Message, LinkError> {
+        let mut state = KeepAlive::from(since);
         loop {
             if let Some(message) = self.keep_alive(&mut state, cancel)? {
                 return Ok(message);
