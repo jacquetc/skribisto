@@ -156,3 +156,31 @@ pub(crate) fn soon(what: &str, mut done: impl FnMut() -> bool) {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+/// `host.wait_for_peer`, bounded in real time: a wait that would never end (a
+/// mutation that loses what it waits for) fails the test after ten seconds
+/// instead of hanging it.
+pub(crate) fn waited(host: &HostSession) -> Result<crate::PeerIdentity, crate::LinkError> {
+    let cancel = AtomicBool::new(false);
+    let done = AtomicBool::new(false);
+    let result = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let until = Instant::now() + Duration::from_secs(10);
+            while !done.load(std::sync::atomic::Ordering::SeqCst) {
+                if Instant::now() >= until {
+                    cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let result = host.wait_for_peer(&cancel, &|| {});
+        done.store(true, std::sync::atomic::Ordering::SeqCst);
+        result
+    });
+    assert!(
+        !matches!(result, Err(crate::LinkError::Cancelled)),
+        "the wait for a guest did not end within ten seconds"
+    );
+    result
+}

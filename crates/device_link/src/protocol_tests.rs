@@ -35,7 +35,7 @@ fn connected() -> (Arc<ManualClock>, crate::HostSession, Channel, Channel) {
         &clock,
     )
     .unwrap();
-    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
+    let peer = waited(&host).unwrap();
     let served = host.take_confirmed(&peer.key_hex()).unwrap();
     (clock, host, served, guest)
 }
@@ -78,7 +78,7 @@ fn a_guest_with_the_qr_code_opens_the_session() {
     assert_eq!(guest.peer().key, host_public);
     assert_eq!(guest.peer().label, "the desk");
 
-    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
+    let peer = waited(&host).unwrap();
     assert_eq!(peer.key, *guest_keys.public());
     assert_eq!(peer.label, "the laptop");
     assert_eq!(host.stage(), HostStage::PeerArrived);
@@ -120,7 +120,7 @@ fn a_guest_with_the_typed_code_opens_the_session() {
     .unwrap();
     assert_eq!(guest.peer().label, "the desk");
     assert_eq!(
-        host.wait_for_peer(&never(), &|| {}).unwrap().label,
+        waited(&host).unwrap().label,
         "the laptop"
     );
 }
@@ -164,7 +164,7 @@ fn a_wrong_secret_is_refused_and_counted() {
         &clock,
     )
     .unwrap();
-    assert!(host.wait_for_peer(&never(), &|| {}).is_ok());
+    assert!(waited(&host).is_ok());
 }
 
 /// The third failed attempt closes the session and says so; a fourth finds nothing
@@ -191,7 +191,7 @@ fn a_fourth_attempt_finds_the_session_closed() {
     let e = join_as(&target, &keys, "x", &clock).unwrap_err();
     assert!(matches!(e, LinkError::SessionClosed), "{e}");
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::TooManyAttempts)
     ));
 }
@@ -286,7 +286,7 @@ fn a_second_connection_during_a_session_is_refused() {
         &clock,
     )
     .unwrap();
-    host.wait_for_peer(&never(), &|| {}).unwrap();
+    waited(&host).unwrap();
     let e = join_as(
         &scanned(&host),
         &DeviceKeys::generate().unwrap(),
@@ -295,7 +295,7 @@ fn a_second_connection_during_a_session_is_refused() {
     )
     .unwrap_err();
     assert!(matches!(e, LinkError::SessionClosed), "{e}");
-    assert_eq!(host.wait_for_peer(&never(), &|| {}).unwrap().label, "a");
+    assert_eq!(waited(&host).unwrap().label, "a");
 }
 
 /// A guest of another version of the exchange (an older build, 1, or a later one,
@@ -325,7 +325,7 @@ fn a_guest_of_another_version_is_told_so_and_the_host_too() {
         assert!(matches!(e, LinkError::OtherVersion), "{version}: {e}");
         assert!(e.to_string().contains("update both"), "{e}");
         wait_for_stage(&host, |_| host.failed_attempts() == 1);
-        let said = host.wait_for_peer(&never(), &|| {}).unwrap_err();
+        let said = waited(&host).unwrap_err();
         assert!(matches!(said, LinkError::OtherVersion), "{version}: {said}");
         assert!(host.listening(), "{version}");
         // Said once: the next wait waits for the next guest.
@@ -341,7 +341,7 @@ fn a_guest_of_another_version_is_told_so_and_the_host_too() {
                 )
             })
         };
-        let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
+        let peer = waited(&host).unwrap();
         assert_eq!(peer.label, "the laptop");
         drop(joining.join().unwrap().unwrap());
         host.close();
@@ -373,7 +373,7 @@ fn a_host_of_another_version_refuses_this_guest() {
         assert!(matches!(e, LinkError::OtherVersion), "{version}: {e}");
         wait_for_stage(&host, |_| host.failed_attempts() == 1);
         assert!(matches!(
-            host.wait_for_peer(&never(), &|| {}),
+            waited(&host),
             Err(LinkError::OtherVersion)
         ));
         host.close();
@@ -439,7 +439,7 @@ fn the_guests_no_ends_the_session_and_is_said() {
     .unwrap();
     wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
     guest.answer(false, &never()).unwrap();
-    let e = host.wait_for_peer(&never(), &|| {}).unwrap_err();
+    let e = waited(&host).unwrap_err();
     assert!(matches!(e, LinkError::PeerDeclined), "{e}");
     assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerDeclined));
     // The host's only word after a no is its goodbye.
@@ -471,7 +471,7 @@ fn a_yes_of_another_session_or_out_of_its_place_counts_for_nothing() {
         )
         .unwrap();
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::TransferDamaged { .. })
     ));
     assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerAnsweredWrong));
@@ -494,7 +494,7 @@ fn a_yes_of_another_session_or_out_of_its_place_counts_for_nothing() {
     guest
         .send_raw(second.len() as u32, &second, &never())
         .unwrap();
-    assert!(host.wait_for_peer(&never(), &|| {}).is_err());
+    assert!(waited(&host).is_err());
     assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerAnsweredWrong));
     drop(guest);
     host.close();
@@ -505,7 +505,7 @@ fn a_yes_of_another_session_or_out_of_its_place_counts_for_nothing() {
     guest
         .send_raw(recorded.len() as u32, &recorded, &never())
         .unwrap();
-    assert!(host.wait_for_peer(&never(), &|| {}).is_err());
+    assert!(waited(&host).is_err());
     assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerAnsweredWrong));
     drop(guest);
     host.close();
@@ -532,7 +532,7 @@ fn a_guest_that_does_not_answer_or_leaves_ends_the_session() {
     clock.advance(Duration::from_secs(1));
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerUnanswered));
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::PeerUnanswered)
     ));
     drop(guest);
@@ -549,7 +549,7 @@ fn a_guest_that_does_not_answer_or_leaves_ends_the_session() {
     drop(guest);
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerLeft));
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::PeerGone)
     ));
 }
@@ -681,7 +681,7 @@ fn the_listener_is_gone_after_close() {
     );
     assert!(!host.listening());
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::SessionClosed)
     ));
     let e = join_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock).unwrap_err();
@@ -703,7 +703,7 @@ fn the_listener_is_gone_after_its_time() {
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::Expired));
     assert!(!host.listening());
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::Expired)
     ));
 }
@@ -726,7 +726,7 @@ fn a_cancelled_wait_leaves_the_session_listening() {
         &clock,
     )
     .unwrap();
-    assert!(host.wait_for_peer(&never(), &|| {}).is_ok());
+    assert!(waited(&host).is_ok());
 }
 
 /// The guest is handed over only under its own key: that is the writer's yes.
@@ -746,7 +746,7 @@ fn the_guest_is_taken_only_under_its_own_key() {
         &clock,
     )
     .unwrap();
-    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
+    let peer = waited(&host).unwrap();
     assert!(matches!(
         host.take_confirmed(&"00".repeat(32)),
         Err(LinkError::NotConfirmed)
@@ -778,7 +778,7 @@ fn closing_tells_a_waiting_guest_no() {
         &clock,
     )
     .unwrap();
-    host.wait_for_peer(&never(), &|| {}).unwrap();
+    waited(&host).unwrap();
     host.close();
     assert_eq!(
         guest.recv(&never(), Wait::Idle, "a decision").unwrap(),
@@ -1163,7 +1163,7 @@ fn a_bare_connect_is_not_an_attempt_but_a_flood_ends_the_session() {
     });
     assert!(!host.listening());
     assert!(matches!(
-        host.wait_for_peer(&never(), &|| {}),
+        waited(&host),
         Err(LinkError::TooManyConnections)
     ));
 }
@@ -1247,7 +1247,7 @@ fn a_stalled_attempt_does_not_keep_the_real_guest_out() {
     )
     .unwrap();
     assert_eq!(
-        host.wait_for_peer(&never(), &|| {}).unwrap().label,
+        waited(&host).unwrap().label,
         "the laptop"
     );
     // The stalled attempt stops as listening does, and is not counted.
@@ -1361,7 +1361,7 @@ fn an_unanswered_guest_is_told_no_at_the_confirmation_limit() {
         &clock,
     )
     .unwrap();
-    host.wait_for_peer(&never(), &|| {}).unwrap();
+    waited(&host).unwrap();
     clock.advance(CONFIRM_LIMIT);
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::Unanswered));
     assert_eq!(
@@ -1661,7 +1661,7 @@ fn a_pretender_on_the_first_address_does_not_stop_the_guest() {
     .unwrap();
     assert_eq!(guest.peer().label, "the desk");
     assert_eq!(
-        host.wait_for_peer(&never(), &|| {}).unwrap().label,
+        waited(&host).unwrap().label,
         "the laptop"
     );
     fake.join().unwrap();
@@ -2145,7 +2145,7 @@ fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
     )
     .unwrap();
     guest.answer(true, &never()).unwrap();
-    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
+    let peer = waited(&host).unwrap();
     let mut served = host.take_confirmed(&peer.key_hex()).unwrap();
     // The absolute wait is far past one move: only the frame's wait can end it.
     assert!(crate::judge_limit(100) > crate::IDLE_LIMIT);
@@ -2181,4 +2181,57 @@ fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
         "{e}"
     );
     drop(served);
+}
+
+// ── review 1 and Grok round 1 ────────────────────────────────────────────────
+
+/// An attempt that ends once a guest is in counts for nothing: not a failure,
+/// not a word of another version, and it cannot end the session of a guest that
+/// proved the code, however many end so. While listening, failed attempts are
+/// counted as before.
+#[test]
+fn a_late_failed_attempt_counts_for_nothing_once_a_guest_is_in() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    host.attempt_ends(LinkError::OtherVersion);
+    host.attempt_ends(LinkError::WrongCode { said_last: false });
+    soon("two attempts counted", || host.failed_attempts() == 2);
+    // A guest gets in; attempts that were under way end after it.
+    let mut guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "the laptop",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    for _ in 0..3 {
+        host.attempt_ends(LinkError::OtherVersion);
+        host.attempt_ends(LinkError::WrongCode { said_last: false });
+    }
+    assert!(!host.refusal_counted(), "a late refusal is not the last");
+    soon("the late attempts are taken", || host.attempts_running() == 0);
+    session_looked(&host);
+    assert_eq!(host.stage(), HostStage::PeerDeciding);
+    assert_eq!(host.failed_attempts(), 2);
+    // The guest's yes still offers it: no word of another version comes first.
+    guest.answer(true, &never()).unwrap();
+    assert_eq!(waited(&host).unwrap().label, "the laptop");
+}
+
+/// The first addresses that bind are kept: one that cannot be bound does not keep
+/// a later one, past the most a code names, out.
+#[test]
+fn the_first_addresses_that_bind_are_kept() {
+    let _serial = serial();
+    // Documentation addresses: no interface of this computer has them, so they
+    // cannot be bound.
+    let mut candidates: Vec<std::net::IpAddr> = (1..=crate::payload::MAX_ADDRESSES as u8)
+        .map(|n| std::net::IpAddr::from([192, 0, 2, n]))
+        .collect();
+    candidates.push("127.0.0.1".parse().unwrap());
+    let (listeners, bound, _port) = crate::host::bind_first(&candidates).unwrap();
+    assert_eq!(bound, vec!["127.0.0.1".parse::<std::net::IpAddr>().unwrap()]);
+    assert_eq!(listeners.len(), 1);
 }

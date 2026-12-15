@@ -263,6 +263,14 @@ impl Shared {
     /// Count a refused attempt; at the last one, end the session, its listeners
     /// dropped, before the caller sends the refusal. `true` when it was the last.
     fn count_refusal(&self) -> bool {
+        // Once a guest is in (or the session is over), a refusal of an attempt that
+        // was still under way counts for nothing: it cannot end the session of a
+        // guest that proved the code.
+        let state = self.lock();
+        if !matches!(*state, State::Listening) {
+            return false;
+        }
+        drop(state);
         let failures = self.failures.fetch_add(1, Ordering::Relaxed) + 1;
         if failures >= MAX_FAILED_ATTEMPTS {
             if let Some(held_channel) = self.end(EndReason::TooManyAttempts) {
@@ -333,6 +341,9 @@ pub struct HostSession {
     port: u16,
     label: String,
     qr: QrMatrix,
+    /// For tests: where an attempt's end is handed to the session's thread.
+    #[cfg(test)]
+    results_to: Sender<Result<Channel, Failed>>,
 }
 
 impl std::fmt::Debug for HostSession {
@@ -352,8 +363,9 @@ impl HostSession {
             Some(allowed) => config.policy.allowed_listen_addresses(allowed)?,
             None => config.policy.listen_addresses()?,
         };
-        candidates.truncate(MAX_ADDRESSES);
-        let (listeners, addresses, port) = match (bind_all(&candidates), &config.allowed) {
+        // Bound first, then cut: the first MAX_ADDRESSES that bind are kept, so an
+        // address that cannot be bound does not keep a later one out.
+        let (listeners, addresses, port) = match (bind_first(&candidates), &config.allowed) {
             (Ok(bound), _) => bound,
             // Not one of the addresses the caller named could be bound.
             (Err(e), Some(_)) => {
@@ -408,6 +420,8 @@ impl HostSession {
             other_version: AtomicBool::new(false),
         });
         let (results_to, results) = channel();
+        #[cfg(test)]
+        let late_results_to = results_to.clone();
         let (answers_to, answers) = channel();
         let worker = Worker {
             shared: shared.clone(),
@@ -434,7 +448,27 @@ impl HostSession {
             port,
             label,
             qr,
+            #[cfg(test)]
+            results_to: late_results_to,
         })
+    }
+
+    /// For tests: an attempt that ends with `error` now, as one under way would
+    /// (counted, as one that spoke), handed to the session's thread.
+    #[cfg(test)]
+    pub(crate) fn attempt_ends(&self, error: LinkError) {
+        self.shared.attempts_open.fetch_add(1, Ordering::SeqCst);
+        let _ = self.results_to.send(Err(Failed {
+            error,
+            counted: true,
+            already_counted: false,
+        }));
+    }
+
+    /// For tests: a refusal counted as an attempt's own thread counts it.
+    #[cfg(test)]
+    pub(crate) fn refusal_counted(&self) -> bool {
+        self.shared.count_refusal()
     }
 
     /// The text of the QR code; empty once the session has ended.
@@ -521,7 +555,10 @@ impl HostSession {
         let mut state = self.shared.lock();
         let mut said_deciding = false;
         loop {
-            if self.shared.other_version.swap(false, Ordering::SeqCst) {
+            // Only while listening: once a guest is in, that is what the wait says.
+            if matches!(*state, State::Listening)
+                && self.shared.other_version.swap(false, Ordering::SeqCst)
+            {
                 return Err(LinkError::OtherVersion);
             }
             match &*state {
@@ -701,6 +738,17 @@ fn ended(reason: EndReason) -> LinkError {
 /// Bind one listener per address, all on one port the system picks. An address that
 /// cannot be bound is left out; a port another program holds on one of them is
 /// drawn again.
+pub(crate) fn bind_first(
+    candidates: &[IpAddr],
+) -> Result<(Vec<TcpListener>, Vec<IpAddr>, u16), LinkError> {
+    let (mut listeners, mut bound, port) = bind_all(candidates)?;
+    listeners.truncate(MAX_ADDRESSES);
+    bound.truncate(MAX_ADDRESSES);
+    Ok((listeners, bound, port))
+}
+
+/// Bind every one of `candidates` that can be, on one port the system picks (see
+/// [`bind_first`], which keeps the first [`MAX_ADDRESSES`]).
 fn bind_all(candidates: &[IpAddr]) -> Result<(Vec<TcpListener>, Vec<IpAddr>, u16), LinkError> {
     let mut last_error = None;
     for _ in 0..BIND_TRIES {
@@ -967,6 +1015,9 @@ impl Worker {
                         let now = self.shared.clock.now();
                         *held(&self.shared.deciding_since) = Some(now);
                         *state = State::Deciding;
+                        // A word of another version, not yet said, is no longer
+                        // news: a guest of this version is in.
+                        self.shared.other_version.store(false, Ordering::SeqCst);
                         drop(state);
                         // One guest: nothing listens any more, and the other attempts
                         // stop.
@@ -983,6 +1034,14 @@ impl Worker {
                     counted,
                     already_counted,
                 }) => {
+                    // An attempt that ends once a guest is in (or the session is over)
+                    // counts for nothing: no failure, no word of another version. It
+                    // was under way when the guest got in, and cannot end the session
+                    // of a guest that proved the code.
+                    if !matches!(*self.shared.lock(), State::Listening) {
+                        drop(taken);
+                        continue;
+                    }
                     // Said to the caller waiting for a guest: a device of another
                     // version tried, and both need updating.
                     if matches!(error, LinkError::OtherVersion) {
