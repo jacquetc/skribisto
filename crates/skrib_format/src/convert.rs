@@ -243,12 +243,13 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
 /// is everything that is not prose to it, where another spelling of the same letters
 /// is another meaning: code spans and code blocks, raw inline and raw blocks, math,
 /// and what a mark carries beside its text (a link's address, an attribute's value, a
-/// footnote's label, a symbol's name), a link definition, and the text of a link that
-/// is found by it (`[text][]` names its definition by its text, so the two are one
-/// spelling; a link that is not written with its address beside it is left alone).
-/// One such link is not left alone: the one found by a heading's text, which has no
-/// definition and is one spelling with the heading. Its text is composed with the
-/// heading's, so that it goes on finding it.
+/// footnote's label, a symbol's name), a link definition, and the label of a link or
+/// a picture written by reference (`[text][label]`, `![alt][label]`): it names a
+/// definition, so another spelling would name another. The text of one is text and is
+/// composed, but where the text is the label (`[text][]`), which is kept with it.
+/// A link or a picture found by a heading's text is composed whole, its text and its
+/// label: it has no definition, and is one spelling with the heading, which is
+/// composed, so it goes on finding it.
 ///
 /// A change of form must change nothing else. The result is kept only when it reads
 /// as the same text, block for block, as `djot` does; otherwise `djot` is returned as
@@ -267,29 +268,41 @@ pub fn typed_text_in_nfc(djot: String) -> String {
     }
 }
 
-/// Where each link of `djot` found by a heading's text starts: a link by reference
-/// the parser resolves to an address no definition gives. A link found by a definition
-/// has that definition's address exactly; the label itself is not read here, since the
-/// parser makes it of its pieces line by line past the containers' markers, and what
-/// closes the link runs on over the link's own attributes (`][label]{.c}`).
-fn links_found_by_a_heading(djot: &str) -> std::collections::HashSet<usize> {
-    let (defined, by_reference) = links_by_reference(djot);
-    by_reference
-        .into_iter()
-        .filter(|(_, address)| !defined.contains(address))
-        .map(|(start, _)| start)
-        .collect()
+/// How a link or a picture written by reference is composed: see [`references`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reference {
+    /// Found by a heading's text: its text, its label and the heading are one
+    /// spelling, all composed.
+    ByHeading,
+    /// Its label written apart from its text (`[text][label]`): the label is kept as
+    /// written, and the text is text, composed.
+    Labelled,
+    /// Its text is its label (`[text][]`), and no heading finds it: kept as written.
+    TextIsLabel,
 }
 
-/// The addresses `djot`'s link definitions give, each as the parser gives it (the
-/// lines of the address, each without the whitespace around it, one after the
-/// other), and where each link by reference the parser resolves starts, with the
-/// address it resolves to.
-fn links_by_reference(djot: &str) -> (std::collections::HashSet<String>, Vec<(usize, String)>) {
+/// Each link and picture of `djot` written by reference, by where it starts, and how
+/// it is composed. One is found by a heading when the parser resolves it to an
+/// address no definition gives: one found by a definition has that definition's
+/// address exactly. Its label is not read here for that, since the parser makes it
+/// of its pieces line by line past the containers' markers; what closes it says only
+/// whether a label is written at all (`][]` or `][label]`, its own attributes after).
+fn references(djot: &str) -> std::collections::HashMap<usize, Reference> {
     use jotdown::{Container, Event, LinkType, SpanLinkType};
+    let by_reference = |container: &Container<'_>| match container {
+        Container::Link(address, LinkType::Span(how)) | Container::Image(address, how) => match how
+        {
+            SpanLinkType::Reference => Some(Some(address.to_string())),
+            SpanLinkType::Unresolved => Some(None),
+            SpanLinkType::Inline => None,
+        },
+        _ => None,
+    };
     let mut defined = std::collections::HashSet::new();
     let mut definition: Option<String> = None;
-    let mut by_reference = Vec::new();
+    // Those open, innermost last: where each starts and the address it resolves to.
+    let mut open: Vec<(usize, Option<String>)> = Vec::new();
+    let mut found: Vec<(usize, Option<String>, bool)> = Vec::new();
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
         match event {
             Event::Start(Container::LinkDefinition { .. }, _) => definition = Some(String::new()),
@@ -301,13 +314,32 @@ fn links_by_reference(djot: &str) -> (std::collections::HashSet<String>, Vec<(us
             Event::End(Container::LinkDefinition { .. }) => {
                 defined.extend(definition.take());
             }
-            Event::Start(Container::Link(address, LinkType::Span(SpanLinkType::Reference)), _) => {
-                by_reference.push((range.start, address.to_string()));
+            Event::Start(container, _) => {
+                if let Some(resolved) = by_reference(&container) {
+                    open.push((range.start, resolved));
+                }
+            }
+            Event::End(container) => {
+                if by_reference(&container).is_some()
+                    && let Some((start, resolved)) = open.pop()
+                {
+                    found.push((start, resolved, djot[range].starts_with("][]")));
+                }
             }
             _ => {}
         }
     }
-    (defined, by_reference)
+    found
+        .into_iter()
+        .map(|(start, resolved, text_is_label)| {
+            let how = match resolved {
+                Some(address) if !defined.contains(&address) => Reference::ByHeading,
+                _ if text_is_label => Reference::TextIsLabel,
+                _ => Reference::Labelled,
+            };
+            (start, how)
+        })
+        .collect()
 }
 
 /// `djot` with the text the parser reads as text composed, and what is kept byte for
@@ -315,7 +347,7 @@ fn links_by_reference(djot: &str) -> (std::collections::HashSet<String>, Vec<(us
 fn composed_where_text(djot: &str) -> String {
     use jotdown::{Container, Event, LinkType, SpanLinkType};
     use skribisto_model::text_form::{composed, is_composed};
-    let by_heading = links_found_by_a_heading(djot);
+    let references = references(djot);
     let kept_as_written = |container: &Container<'_>| {
         matches!(
             container,
@@ -325,25 +357,22 @@ fn composed_where_text(djot: &str) -> String {
                 | Container::CodeBlock { .. }
                 | Container::RawBlock { .. }
                 | Container::LinkDefinition { .. }
-                | Container::Link(
-                    _,
-                    LinkType::AutoLink
-                        | LinkType::Email
-                        | LinkType::Span(SpanLinkType::Reference | SpanLinkType::Unresolved)
-                )
-                | Container::Image(_, SpanLinkType::Reference | SpanLinkType::Unresolved)
+                | Container::Link(_, LinkType::AutoLink | LinkType::Email)
         )
     };
     let is_reference = |c: &Container<'_>| {
         matches!(
             c,
-            Container::Link(_, LinkType::Span(SpanLinkType::Reference))
+            Container::Link(
+                _,
+                LinkType::Span(SpanLinkType::Reference | SpanLinkType::Unresolved)
+            ) | Container::Image(_, SpanLinkType::Reference | SpanLinkType::Unresolved)
         )
     };
     let mut kept = 0usize;
-    // Inside a link found by a heading's text: its text and its label are one
-    // spelling with the heading, and composed with it.
-    let mut heading_link = false;
+    // The links and pictures by reference open, innermost last, and how each is
+    // composed: one inside what is kept as written is kept with it.
+    let mut open: Vec<Option<Reference>> = Vec::new();
     // What is to be composed. The parser does not give it in the order it is
     // written (a table's caption comes before its rows), so it is put in that order
     // before it is written out: taken as it came, a caption composed first had every
@@ -356,15 +385,19 @@ fn composed_where_text(djot: &str) -> String {
     };
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
         match &event {
-            Event::Start(c, _)
-                if is_reference(c) && kept == 0 && by_heading.contains(&range.start) =>
-            {
-                heading_link = true;
+            Event::Start(c, _) if is_reference(c) => {
+                let how = references.get(&range.start).copied().filter(|_| kept == 0);
+                if how != Some(Reference::ByHeading) && how != Some(Reference::Labelled) {
+                    kept += 1;
+                }
+                open.push(how);
             }
-            Event::End(c) if is_reference(c) && heading_link => {
-                heading_link = false;
-                put(&mut ranges, range);
-            }
+            Event::End(c) if is_reference(c) => match open.pop().flatten() {
+                // Its label, in what closes it, is one spelling with the heading.
+                Some(Reference::ByHeading) => put(&mut ranges, range),
+                Some(Reference::Labelled) => {}
+                _ => kept = kept.saturating_sub(1),
+            },
             Event::Start(container, _) if kept_as_written(container) => kept += 1,
             Event::End(container) if kept_as_written(container) => kept = kept.saturating_sub(1),
             Event::Str(_) if kept == 0 => put(&mut ranges, range),
@@ -447,8 +480,11 @@ fn stored_by_block(djot: &str) -> Option<String> {
     // block, which a block kept as written must not be read into.
     let mut ends_in_a_note = false;
     // The attribute lines that stand directly above the block being read, each a
-    // block of its own: a refused block's definitions may be given them.
+    // block of its own, and those blocks as written. They are the next block's: kept
+    // with it when it is kept, and given by the parser's rule when it is refused
+    // (`djot_words::block_read`), which stores them where it gave them or not at all.
     let mut above: Vec<&str> = Vec::new();
+    let mut held = String::new();
     for range in crate::djot_words::top_blocks(djot) {
         let block = &djot[range];
         let as_written = if crate::djot_depth::check(block).is_ok() {
@@ -459,11 +495,13 @@ fn stored_by_block(djot: &str) -> Option<String> {
                 .map(std::borrow::Cow::Owned)
         };
         if let Some(kept_block) = as_written {
-            match crate::djot_words::attribute_line(block) {
-                Some(line) => above.push(line),
-                None => above.clear(),
+            if let Some(line) = crate::djot_words::attribute_line(block) {
+                above.push(line);
+                held.push_str(&kept_block);
+                continue;
             }
-            let block = kept_block;
+            above.clear();
+            let block = std::mem::take(&mut held) + &kept_block;
             if !trim_djot_whitespace(&block).is_empty() {
                 kept = true;
                 if std::mem::take(&mut ends_in_a_note) && block.starts_with([' ', '\t']) {
@@ -484,6 +522,7 @@ fn stored_by_block(djot: &str) -> Option<String> {
             // a picture of a block kept as written may be found by.
             let read = crate::djot_words::block_read(block, &above)?;
             above.clear();
+            held.clear();
             let written = read.written();
             if !written.is_empty() {
                 ends_with_words = true;
@@ -491,6 +530,12 @@ fn stored_by_block(djot: &str) -> Option<String> {
             }
             out.push_str(&written);
         }
+    }
+    // Attribute lines that end the text are given to nothing, and are kept as written.
+    if !held.is_empty() {
+        kept = true;
+        out.push_str(&held);
+        ends_with_words = false;
     }
     if !kept {
         return None;
@@ -2121,6 +2166,69 @@ mod tests {
             typed_text_in_nfc(typed),
             format!("> Voir [le lien][{E}\n> ] et \u{e9}t\u{e9}.\n\n[{E}]: u\n")
         );
+    }
+
+    /// A picture found by a heading's text is composed with the heading, its label and
+    /// its description: it goes on finding it, and the text around it is composed.
+    /// Taken as kept as written, its label stayed as typed while the heading was
+    /// composed, so the two read otherwise and the whole text was stored as typed.
+    #[test]
+    fn a_picture_found_by_a_heading_is_composed_with_it() {
+        let c = "\u{e9}t\u{e9}";
+        for (typed, stored) in [
+            (
+                format!("# Un {E}\n\nVoir ![lampe][Un {E}] et {E}.\n"),
+                format!("# Un {c}\n\nVoir ![lampe][Un {c}] et {c}.\n"),
+            ),
+            (
+                format!("# Un {E}\n\nVoir ![Un {E}][] et {E}.\n"),
+                format!("# Un {c}\n\nVoir ![Un {c}][] et {c}.\n"),
+            ),
+            (
+                format!("# Un {E}\n\nVoir ![lampe {E}][Un {E}]{{.c}} et {E}.\n"),
+                format!("# Un {c}\n\nVoir ![lampe {c}][Un {c}]{{.c}} et {c}.\n"),
+            ),
+        ] {
+            let is = typed_text_in_nfc(typed.clone());
+            assert_eq!(is, stored);
+            assert_eq!(link_targets(&is), link_targets(&typed));
+            assert!(link_targets(&is)[0].0.contains("Reference"), "{is:?}");
+        }
+    }
+
+    /// The text of a link or a picture whose label is written apart from it is text,
+    /// and is composed; the label, and the definition it names, are kept as typed.
+    /// Where the text is the label (`[text][]`), it is kept with it.
+    #[test]
+    fn the_text_of_a_link_with_a_label_of_its_own_is_composed() {
+        let c = "\u{e9}t\u{e9}";
+        for (typed, stored) in [
+            (
+                format!(
+                    "Voir [le lien {E}][label]{{.c}} et {E}.\n\n[label]: https://example.org/\n"
+                ),
+                format!(
+                    "Voir [le lien {c}][label]{{.c}} et {c}.\n\n[label]: https://example.org/\n"
+                ),
+            ),
+            (
+                format!("Voir [le lien {E}][{E}] et ![{E}][{E}].\n\n[{E}]: u\n"),
+                format!("Voir [le lien {c}][{E}] et ![{c}][{E}].\n\n[{E}]: u\n"),
+            ),
+            (
+                format!("Voir [{E}][] et {E}.\n\n[{E}]: u\n"),
+                format!("Voir [{E}][] et {c}.\n\n[{E}]: u\n"),
+            ),
+            // One that finds nothing: its label is kept, its text composed.
+            (
+                format!("Voir [le lien {E}][nulle part] et {E}.\n"),
+                format!("Voir [le lien {c}][nulle part] et {c}.\n"),
+            ),
+        ] {
+            let is = typed_text_in_nfc(typed.clone());
+            assert_eq!(is, stored);
+            assert_eq!(link_targets(&is), link_targets(&typed));
+        }
     }
 
     /// What is composed is written out in the order it stands in the text: the parser

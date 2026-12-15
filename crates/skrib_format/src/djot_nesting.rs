@@ -622,6 +622,23 @@ pub(crate) struct LineRead {
     pub(crate) closed: bool,
     /// Whether the line is the fence that opens a div.
     pub(crate) div: bool,
+    /// The first element the line opens, in the order the parser enters them: the
+    /// one the block attribute lines standing above it are given to.
+    pub(crate) opens: Option<Opened>,
+}
+
+/// What a line opens first ([`LineRead::opens`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Opened {
+    /// A paragraph.
+    Paragraph,
+    /// A code block, or a raw block.
+    Fence,
+    /// A footnote definition, by its number ([`LineRead::note`]).
+    Note(usize),
+    /// Anything else: a quotation, a list's item, a div, a heading, a table, a
+    /// link's definition, a thematic break.
+    Other,
 }
 
 /// The fence that opens a code block.
@@ -678,6 +695,8 @@ pub(crate) struct Nesting {
     closed: bool,
     /// Whether the line being read opens a div.
     div: bool,
+    /// The first element the line being read opens.
+    opens: Option<Opened>,
 }
 
 /// Where `view`, a part of `line`, starts in it.
@@ -708,6 +727,7 @@ impl Nesting {
         self.attributes = None;
         self.closed = false;
         self.div = false;
+        self.opens = None;
         let depth = self.scan(line.as_bytes(), limit);
         LineRead {
             depth,
@@ -725,6 +745,7 @@ impl Nesting {
             attributes: self.attributes,
             closed: self.closed,
             div: self.div,
+            opens: self.opens,
         }
     }
 
@@ -820,6 +841,12 @@ impl Nesting {
 
     /// Read `view` as the first line of a new block inside the innermost open container,
     /// opening every container its markers open.
+    /// Note `opened` as what the line being read opens first, unless something
+    /// opened before it on the line.
+    fn opened(&mut self, opened: Opened) {
+        self.opens.get_or_insert(opened);
+    }
+
     fn open(&mut self, line: &[u8], mut view: &[u8], limit: usize) -> usize {
         self.leaf = Leaf::None;
         while self.frames.len() <= limit {
@@ -830,10 +857,13 @@ impl Nesting {
                     let (whitespace, content) = trimmed(view);
                     if content.first() == Some(&b'{') {
                         self.attributes = Some(offset_in(line, view) + whitespace);
+                    } else {
+                        self.opened(Opened::Other);
                     }
                     break;
                 }
                 Block::Paragraph => {
+                    self.opened(Opened::Paragraph);
                     self.leaf = Leaf::Paragraph;
                     self.inline = Inline::Starts {
                         kind: InlineKind::Paragraph,
@@ -842,6 +872,7 @@ impl Nesting {
                     break;
                 }
                 Block::Heading(level) => {
+                    self.opened(Opened::Other);
                     self.leaf = Leaf::Heading(level);
                     self.heading = Some(level);
                     // Only a heading outside every container opens a section.
@@ -858,6 +889,7 @@ impl Nesting {
                     break;
                 }
                 Block::LinkDefinition => {
+                    self.opened(Opened::Other);
                     self.leaf = Leaf::LinkDefinition;
                     self.definition = Some(DefinitionLine::Opens {
                         from: offset_in(line, view),
@@ -865,6 +897,7 @@ impl Nesting {
                     break;
                 }
                 Block::TableRow => {
+                    self.opened(Opened::Other);
                     self.leaf = Leaf::Table {
                         caption: false,
                         blank: false,
@@ -882,6 +915,7 @@ impl Nesting {
                     ..
                 } => {
                     // A div's content starts on the line after its fence.
+                    self.opened(Opened::Other);
                     self.div = true;
                     self.frames.push(Frame::Div {
                         indent,
@@ -895,6 +929,7 @@ impl Nesting {
                 Block::Fence {
                     mark, len, indent, ..
                 } => {
+                    self.opened(Opened::Fence);
                     self.leaf = Leaf::Code {
                         mark,
                         len,
@@ -907,6 +942,7 @@ impl Nesting {
                     break;
                 }
                 Block::Blockquote => {
+                    self.opened(Opened::Other);
                     self.frames.push(Frame::Quote);
                     view = &view[marker_end..];
                     // The one space or tab after a `>` is the quote's own.
@@ -923,6 +959,7 @@ impl Nesting {
                         self.notes_opened.push((self.notes - 1, label));
                         self.notes - 1
                     });
+                    self.opened(note.map_or(Opened::Other, Opened::Note));
                     self.frames.push(Frame::Item {
                         indent,
                         marker_end,

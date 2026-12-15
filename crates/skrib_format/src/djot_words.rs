@@ -66,7 +66,7 @@
 //!   citing it in a block kept as written goes on finding it, and its words stay out
 //!   of the text a reader is shown. Every one is kept, a label defined twice and one
 //!   nothing cites among them. A footnote defined inside another stands after it, on
-//!   its own; the attribute lines standing above one stay above it;
+//!   its own;
 //! * **a link definition** as a definition, after the block's words, with the
 //!   attribute lines the parser gives it (those standing directly above it, until a
 //!   line holds something else), so that a link or a picture of a block kept as
@@ -76,13 +76,30 @@
 //! When no block of a text is kept as written, the whole text is stored as one refused
 //! block is, but for its link definitions: no link is left that one could serve.
 //!
+//! # Where a block attribute line goes
+//!
+//! One rule, the parser's own: the attribute lines standing are given to the first
+//! element the next line opens (a blank line, or the end of a container, gives them to
+//! nothing), and they are stored where they were given when that element is stored as
+//! itself, and nowhere otherwise. A paragraph keeps them above the first paragraph
+//! its words are stored as, a code block or a raw block above its fence, a footnote
+//! above its marker. A quotation, a list, a div, a heading or a table is flattened, and
+//! its attribute lines go with it: a footnote or a paragraph inside it never had them.
+//! An attribute line that is a block of its own above a refused block is that block's,
+//! by the same rule. A link definition has its own inheritance, the parser's first
+//! pass, and keeps it (see [`block_read`]).
+//!
+//! So an id given to a flattened element names nothing once it is stored, as the
+//! heading of a refused block is no heading: a link written with that id as its
+//! address finds what else has the id, a heading of that text, or nothing.
+//!
 //! # What is kept that a document shows no text for
 //!
 //! A table's caption: a document shows none of it, but it is the writer's, and a
 //! paragraph is the one place its words can go once the table is gone. More than a
 //! document shows, never less.
 //!
-//! # The one thing that is not kept
+//! # What a refused block takes from the blocks kept as written
 //!
 //! A link or a picture found by a heading's text (`[Title][]`, `![lamp][Title]`) of a
 //! block kept as written, when the heading stands in a refused block: the heading is
@@ -98,7 +115,7 @@ use std::ops::Range;
 use text_document::TextDocument;
 
 use crate::convert::{is_djot_whitespace, plain_text_to_djot_verbatim, trim_djot_whitespace};
-use crate::djot_nesting::{DefinitionLine, Inline, InlineKind, Nesting};
+use crate::djot_nesting::{DefinitionLine, Inline, InlineKind, Nesting, Opened};
 
 /// The most containers a line is followed into. A line nested deeper is not read at
 /// all: each later line of the block would cost a step per container, without end on a
@@ -148,7 +165,7 @@ enum Found<'a> {
 /// A footnote definition of a block, as the scan found it.
 struct NoteFound<'a> {
     label: &'a str,
-    /// The attribute lines standing above the line that opens it.
+    /// The attribute lines the parser gives it: see [`block_read`].
     attributes: Vec<&'a str>,
     /// What it holds, by index in what was found.
     holds: Vec<usize>,
@@ -165,6 +182,9 @@ enum Slot {
 /// One piece of a refused block as it is stored: see [`BlockRead::written`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Part {
+    /// The attribute lines the parser gives the part after them, written directly
+    /// above it: see [`block_read`].
+    Attributes(Vec<String>),
     /// A line of words: one entry of the block's words.
     Line(String),
     /// A code block, or a raw block when `info` starts with `=`: what followed its
@@ -176,7 +196,7 @@ pub(crate) enum Part {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Piece {
     Part(Part),
-    /// A footnote definition: the attribute lines standing above it, its label, and
+    /// A footnote definition: the attribute lines the parser gives it, its label, and
     /// what it holds. A footnote defined inside another stands after it, on its own.
     Note {
         attributes: Vec<String>,
@@ -251,9 +271,29 @@ fn is_ruler_cell(cell: &str) -> bool {
     }
 }
 
-/// The words of `block` ([`block_words`]), its pieces as they are stored and its link
+/// The words of `block` (the module's rule), its pieces as they are stored and its link
 /// definitions, from one scan. `above` is the attribute lines that stand directly
 /// above the block, each a block of its own: see [`attribute_line`].
+///
+/// # Where an attribute line goes
+///
+/// One rule, the parser's: the attribute lines standing (one or several in a row) are
+/// given to the first element the next line opens, a container or a leaf, whichever
+/// the parser enters first (`jotdown`'s `Parser::block`, `block_attributes`). A blank
+/// line after them, or the end of a container before anything opens, leaves them
+/// given to nothing. They are stored where they were given when that element is
+/// stored as itself, and nowhere otherwise:
+///
+/// * a paragraph: above the first paragraph its words are stored as;
+/// * a code block or a raw block: above its fence;
+/// * a footnote: above its marker;
+/// * a quotation, a list or one of its items, a div, a heading, a table, a thematic
+///   break: none of them is stored as itself, so the lines go with it. A footnote or
+///   a paragraph inside it is not given them: the container took them.
+///
+/// A link's definition has its own rule, the parser's first pass (`attr_prev`): it
+/// is given every attribute line standing from where it stands until a line holds
+/// something else than what leaves them standing, through the opening of a container.
 pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
     let mut nesting = Nesting::default();
     let mut found: Vec<Found<'_>> = Vec::new();
@@ -274,7 +314,10 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
     // attribute line, a definition, a heading, the opening of a container. A blank
     // line, the text of any other block and the end of a container all end them.
     // A definition does not use them up: the next one under them has them too.
+    let mut pending: Vec<&str> = above.to_vec();
     let mut above: Vec<&str> = above.to_vec();
+    // The attribute lines given to what was found, by index.
+    let mut given: std::collections::HashMap<usize, Vec<&str>> = Default::default();
     // The most whitespace taken off the front of each line of the code block being
     // read: its fence's own.
     let mut code_indent = 0;
@@ -294,13 +337,19 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
                     ..
                 }
             );
-        // A footnote opened by the line is given the attribute lines standing
-        // above it, whatever else the line holds.
-        let standing = if nesting.notes_opened().is_empty() {
-            Vec::new()
-        } else {
-            above.clone()
-        };
+        // The parser's main pass: a container that ends gives the lines standing to
+        // nothing; then the first element the line opens takes them; a line that
+        // opens nothing and is no attribute line (a blank one) ends them.
+        if read.closed {
+            pending.clear();
+        }
+        let give: Option<(Opened, Vec<&str>)> = read
+            .opens
+            .map(|opened| (opened, std::mem::take(&mut pending)))
+            .filter(|(_, lines)| !lines.is_empty());
+        if read.opens.is_none() && read.attributes.is_none() {
+            pending.clear();
+        }
         if read.closed || !leaves_attributes {
             above.clear();
         }
@@ -311,12 +360,17 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
             order.push(Slot::Note(notes.len()));
             notes.push(NoteFound {
                 label: line.get(label.clone()).unwrap_or_default(),
-                attributes: standing.clone(),
+                attributes: match &give {
+                    Some((Opened::Note(note), lines)) if note == number => lines.clone(),
+                    _ => Vec::new(),
+                },
                 holds: Vec::new(),
             });
         }
         if let Some(from) = read.attributes {
-            above.push(trimmed(line.get(from..).unwrap_or_default()));
+            let attributes = trimmed(line.get(from..).unwrap_or_default());
+            above.push(attributes);
+            pending.push(attributes);
             continue;
         }
         // What the line holds goes where the innermost footnote open around it is,
@@ -348,6 +402,9 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
         }
         if let Some(fence) = read.fence {
             code_indent = fence.indent;
+            if let Some((Opened::Fence, lines)) = &give {
+                given.insert(found.len(), lines.clone());
+            }
             place(&mut notes, &mut order, found.len());
             found.push(Found::Code {
                 info: trimmed(line.get(fence.info..).unwrap_or_default()),
@@ -387,6 +444,10 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
                     lines.push(text);
                 } else {
                     leaf = Some(found.len());
+                    if let (InlineKind::Paragraph, Some((Opened::Paragraph, lines))) = (kind, &give)
+                    {
+                        given.insert(found.len(), lines.clone());
+                    }
                     place(&mut notes, &mut order, found.len());
                     found.push(Found::Leaf(vec![text]));
                 }
@@ -416,7 +477,7 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
     let mut words = Vec::new();
     // What each piece found is stored as.
     let mut stored: Vec<Vec<Part>> = Vec::with_capacity(found.len());
-    for piece in &found {
+    for (at, piece) in found.iter().enumerate() {
         let from = words.len();
         match piece {
             Found::Leaf(lines) => match shown.next().flatten() {
@@ -454,6 +515,13 @@ pub(crate) fn block_read(block: &str, above: &[&str]) -> Option<BlockRead> {
             }],
             _ => words[from..].iter().cloned().map(Part::Line).collect(),
         });
+        // The lines given to it stand above it, if it is stored at all.
+        if let (Some(lines), Some(parts)) = (given.remove(&at), stored.last_mut())
+            && !parts.is_empty()
+        {
+            let lines = lines.iter().map(|line| (*line).to_string()).collect();
+            parts.insert(0, Part::Attributes(lines));
+        }
     }
     let mut pieces = Vec::new();
     for slot in order {
@@ -521,6 +589,14 @@ impl Piece {
     /// line after it: see [`BlockRead::written`].
     fn write(&self, out: &mut String) {
         match self {
+            // Directly above what comes next, which they are given to.
+            Piece::Part(Part::Attributes(lines)) => {
+                for line in lines {
+                    out.push_str(line);
+                    out.push('\n');
+                }
+                return;
+            }
             Piece::Part(Part::Line(line)) => out.push_str(&plain_text_to_djot_verbatim(line)),
             Piece::Part(Part::Code { info, lines }) => out.push_str(&fenced(info, lines, "")),
             Piece::Note {
@@ -540,6 +616,15 @@ impl Piece {
                 let pad = " ".repeat(marker.len());
                 for (at, part) in body.iter().enumerate() {
                     match part {
+                        Part::Attributes(lines) => {
+                            for (number, line) in lines.iter().enumerate() {
+                                out.push_str(if at == 0 && number == 0 { " " } else { &pad });
+                                out.push_str(line);
+                                out.push('\n');
+                            }
+                            // Directly above what comes next.
+                            continue;
+                        }
                         Part::Line(line) => {
                             out.push_str(if at == 0 { " " } else { &pad });
                             out.push_str(&plain_text_to_djot_verbatim(line));
@@ -550,6 +635,7 @@ impl Piece {
                             if at == 0 {
                                 out.push('\n');
                             }
+
                             out.push_str(&fenced(info, lines, &pad));
                         }
                     }
