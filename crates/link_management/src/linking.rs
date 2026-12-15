@@ -1957,11 +1957,16 @@ fn host_gone(channel: &mut Channel, guest: &Guest) -> Option<GuestEnd> {
 
 /// Watch a guest's session while its writer decides: it ends when the host leaves
 /// (said as unanswered once the host's limit `until` has passed, as the session
-/// ended otherwise), or at `until` and [`GUEST_GRACE`] if the host is still silent;
-/// its channel closed with a goodbye.
+/// ended otherwise), when the host stops saying it is still there, or at `until`
+/// and [`GUEST_GRACE`] if the host is still silent; its channel closed with a
+/// goodbye.
+///
+/// One look every `device_link::POLL`, of at most one frame, with the stop flag
+/// and the limit looked at between two: a host that says it is still there without
+/// pause holds neither the watcher nor whoever waits for it to stop.
 fn watch_guest(guest: &Guest) {
-    let never = AtomicBool::new(false);
-    let mut keeping = device_link::KeepAlive::from(guest.clock.now());
+    // The keep-alives fall due from the moment the host was reached.
+    let mut keeping = device_link::KeepAlive::from(guest.until - device_link::GUEST_CONFIRM_LIMIT);
     loop {
         if guest.stop.load(std::sync::atomic::Ordering::SeqCst) {
             return;
@@ -1979,7 +1984,11 @@ fn watch_guest(guest: &Guest) {
                 std::thread::sleep(device_link::POLL);
                 continue;
             }
-            let end = match channel.keep_alive(&mut keeping, &never) {
+            // The stop flag is the look's cancel too: it also ends a look that is
+            // saying its own keep-alive.
+            let end = match channel.keep_alive(&mut keeping, &guest.stop) {
+                // Stopped: join_link or close_link takes it from here.
+                Err(LinkError::Cancelled) => return,
                 Ok(None) if guest.clock.now() >= guest.until + GUEST_GRACE => {
                     Some(GuestEnd::Unanswered)
                 }
