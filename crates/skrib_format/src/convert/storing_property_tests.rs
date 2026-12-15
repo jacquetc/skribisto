@@ -249,6 +249,7 @@ fn a_line() -> impl Strategy<Value = String> {
             "[voir]: #Un-e\u{301}te\u{301}\n\n[voir][]\n\n# Un e\u{301}te\u{301}",
             "# e\u{301}\n\n[go](#\u{e9})\n\n{id=\"\u{e9}\"}\n# Other",
             "# e\u{301}\n\n[go](#\u{e9})",
+            "{id=\"\u{e9}\"}\n# Other\n\n# e\u{301}\n\n[go](#\u{e9})",
             "# e\u{301}\n\n[go](#e\u{301}) e\u{301}\n\n# \u{e9}",
             "[other]: #Un-e\u{301}te\u{301}\n\n# Un e\u{301}te\u{301}\n\n[Un e\u{301}te\u{301}][]\n\net e\u{301}te\u{301}.",
             "{#Un}\n# Un e\u{301}te\u{301}\n\n[voir](#Un) [l\u{e0}](#Un-e\u{301}te\u{301})",

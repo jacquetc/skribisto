@@ -2491,6 +2491,13 @@ mod tests {
         let typed = "# e\u{301}\n\n[go](#\u{e9})\n".to_string();
         assert_ne!(link_finds(&composed_where_text(&typed)), link_finds(&typed));
         assert_eq!(typed_text_in_nfc(typed.clone()), typed);
+        // The element named comes first and still would be found first, but its id
+        // would be shared: an id two elements have names neither surely.
+        let typed = "{id=\"\u{e9}\"}\n# Other\n\n# e\u{301}\n\n[go](#\u{e9})\n".to_string();
+        let candidate = composed_where_text(&typed);
+        assert_ne!(link_finds(&candidate), link_finds(&typed));
+        assert_eq!(link_finds(&candidate)[0].1, "element 2 of 2");
+        assert_eq!(typed_text_in_nfc(typed.clone()), typed);
     }
 
     /// A link is found by a heading when its label is no definition's, as the parser
