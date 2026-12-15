@@ -1005,14 +1005,15 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
         "what is stored is in the form it is stored in"
     );
 
-    // No element is given attributes it did not have, wherever they are written.
+    // No element is given attributes it did not have, wherever they are written, and
+    // no set is left given to nothing that was given to an element.
     let owners = |djot: &str| {
         let mut owners: std::collections::HashMap<(String, &'static str), usize> =
             Default::default();
+        // A set given to nothing counts too: an attribute line left standing alone
+        // where it was given to an element would be one.
         for owner in attribute_owners(djot) {
-            if owner.1 != "nothing" {
-                *owners.entry(owner).or_default() += 1;
-            }
+            *owners.entry(owner).or_default() += 1;
         }
         owners
     };
@@ -2286,7 +2287,15 @@ fn attribute_owners(djot: &str) -> Vec<(String, &'static str)> {
                     _ => "other",
                 },
             )),
-            Event::Attributes(attributes) => Some((format!("{attributes:?}"), "nothing")),
+            // A set of comments alone gives nothing: the store writes one to end a
+            // footnote or code.
+            Event::Attributes(attributes)
+                if (&attributes)
+                    .into_iter()
+                    .any(|(kind, _)| !matches!(kind, jotdown::AttributeKind::Comment)) =>
+            {
+                Some((format!("{attributes:?}"), "nothing"))
+            }
             _ => None,
         })
         .collect()
