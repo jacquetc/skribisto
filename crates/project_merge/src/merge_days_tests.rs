@@ -257,11 +257,42 @@ fn a_day_both_sides_reduced_below_its_start_shows_nothing() {
     }
 }
 
+/// `a` and `b` brought together as a merge did before rows carried what a day was
+/// joined from: a day is joined from a snapshot only ([`PARTS_IGNORED`]).
+fn merge_without_parts(a: &File, b: &File, count: i64, clock: &mut Clock) -> (File, Vec<Notice>) {
+    PARTS_IGNORED.set(true);
+    let out = merge(a, b, count, clock);
+    PARTS_IGNORED.set(false);
+    out
+}
+
+/// `f` saved by a build that does not know what a day was joined from: it reads the
+/// rows and leaves the parts out, and its save is a new state.
+fn older_save(f: &mut File, clock: &mut Clock) {
+    let at = clock.tick();
+    for row in &mut f.b.progress_snapshots {
+        row.joined.clear();
+    }
+    f.b = saved(std::mem::replace(&mut f.b, project()), &at);
+}
+
+/// The parts of `f`'s row of day `d`, by state.
+fn parts(f: &File, d: i64) -> BTreeMap<String, i64> {
+    days_of(&f.b.progress_snapshots)[&day(d)]
+        .joined
+        .iter()
+        .map(|p| (p.state.clone(), p.words))
+        .collect()
+}
+
 /// Three computers: A wrote 10 on a day, B 20 and C 30, each from the same state.
-/// A with B shows 30, A with C 40, and the two results together 60, A's 10 once. Once
-/// the state A was in when both took it has no snapshot left in either file, the day
-/// cannot be joined without guessing: it keeps this file's 30 and says the copy's
-/// words of the day are not counted. Never 70.
+/// A with B shows 30, A with C 40, and the two results together 60, A's 10 once.
+///
+/// Once the state A was in when both took it has no snapshot left in either file, the
+/// day is joined all the same from what each row says it was joined from: both name
+/// A's state, and what it showed, 10. Without that (a merge reading snapshots only),
+/// the day keeps this file's 30 and says the copy's words of the day are not counted.
+/// Never 70.
 #[test]
 fn three_computers_joined_twice_count_each_word_once_or_say_what_is_left_out() {
     for evicted in [false, true] {
@@ -276,16 +307,57 @@ fn three_computers_joined_twice_count_each_word_once_or_say_what_is_left_out() {
         let (mut x, _) = merge(&a, &b, 30, &mut clock);
         let (mut y, _) = merge(&a2, &c, 40, &mut clock);
         assert_eq!((shows(&x, 1), shows(&y, 1)), (30, 40));
+        let a_state = lineage::state_fingerprint(&a.b);
+        assert_eq!(parts(&x, 1).get(&a_state), Some(&10));
+        assert_eq!(parts(&y, 1).get(&a_state), Some(&10));
         if evicted {
             churn(&mut x, 5, 4, &mut clock);
             churn(&mut y, 6, 4, &mut clock);
+            let (z, notices) = merge_without_parts(&x, &y, x.count + y.count - 10, &mut clock);
+            assert_eq!(
+                shows(&z, 1),
+                30,
+                "the snapshot is gone: the copy's left out"
+            );
+            assert!(left_out(&notices));
         }
         let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
-        if evicted {
+        assert_eq!(shows(&z, 1), 60);
+        assert!(!left_out(&notices));
+    }
+}
+
+/// The three computers, the snapshot of A's state gone, and the parts left out of a
+/// row by a build that does not know them. One row still naming A's state is enough:
+/// both files were in it. With neither naming it, the day keeps this file's row and
+/// says so, as a merge reading snapshots only does: never a word twice.
+#[test]
+fn parts_an_older_build_left_out_are_never_guessed() {
+    for dropped in [[true, false], [false, true], [true, true]] {
+        let mut clock = Clock(0);
+        let mut a = start(0, &mut clock);
+        let mut b = fork(&mut a, &mut clock);
+        let mut c = fork(&mut a, &mut clock);
+        write(&mut a, 1, 10, &mut clock);
+        let a2 = fork(&mut a, &mut clock);
+        write(&mut b, 1, 20, &mut clock);
+        write(&mut c, 1, 30, &mut clock);
+        let (mut x, _) = merge(&a, &b, 30, &mut clock);
+        let (mut y, _) = merge(&a2, &c, 40, &mut clock);
+        churn(&mut x, 5, 4, &mut clock);
+        churn(&mut y, 6, 4, &mut clock);
+        if dropped[0] {
+            older_save(&mut x, &mut clock);
+        }
+        if dropped[1] {
+            older_save(&mut y, &mut clock);
+        }
+        let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
+        if dropped == [true, true] {
             assert_eq!(shows(&z, 1), 30, "this file's figure, the copy's left out");
             assert!(left_out(&notices));
         } else {
-            assert_eq!(shows(&z, 1), 60);
+            assert_eq!(shows(&z, 1), 60, "{dropped:?}");
             assert!(!left_out(&notices));
         }
     }
@@ -310,9 +382,33 @@ fn a_pair_merged_again_counts_the_copys_words_once() {
     }
 }
 
+/// The same pair merged again, the copy having written 5 more that day since, the
+/// result's snapshot of the copy's state gone: the part naming that state says what it
+/// showed (20), and the day shows 35. Before rows carried parts: 30, and the notice.
+#[test]
+fn a_pair_merged_again_after_the_copy_wrote_more_counts_it_once() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    let (mut x, _) = merge(&a, &b, 30, &mut clock);
+    churn(&mut x, 5, 4, &mut clock);
+    write(&mut b, 1, 5, &mut clock);
+    let (z, notices) = merge_without_parts(&x, &b, x.count + 5, &mut clock);
+    assert_eq!(shows(&z, 1), 30);
+    assert!(left_out(&notices));
+    for (p, q) in [(&x, &b), (&b, &x)] {
+        let (z, notices) = merge(p, q, x.count + 5, &mut clock);
+        assert_eq!(shows(&z, 1), 35);
+        assert!(!left_out(&notices));
+    }
+}
+
 /// A file that took the other's state in, brought together with that other again:
-/// with the state's snapshot, the day shows both once; without it, this file's row is
-/// kept, the left-out words said, never added twice.
+/// the day shows both once, with the state's snapshot or, once it is gone, from the
+/// part naming it, which the merged file's row carries and the other's plain row does
+/// not. A merge reading snapshots only keeps this file's row then, and says so.
 #[test]
 fn a_merge_back_counts_each_word_once_or_says_what_is_left_out() {
     for evicted in [false, true] {
@@ -325,15 +421,277 @@ fn a_merge_back_counts_each_word_once_or_says_what_is_left_out() {
         let (mut y, _) = merge(&b, &a, 30, &mut clock);
         if evicted {
             churn(&mut y, 5, 4, &mut clock);
-        }
-        let (z, notices) = merge(&a, &y, y.count, &mut clock);
-        if evicted {
+            let (z, notices) = merge_without_parts(&a, &y, y.count, &mut clock);
             assert_eq!(shows(&z, 1), 10);
             assert!(left_out(&notices));
-        } else {
+        }
+        assert!(parts(&a, 1).is_empty(), "a row a record wrote has no part");
+        for (p, q) in [(&a, &y), (&y, &a)] {
+            let (z, notices) = merge(p, q, y.count, &mut clock);
             assert_eq!(shows(&z, 1), 30);
+            assert!(!left_out(&notices));
         }
     }
+}
+
+/// Joined several times: B and C each joined into A's line in turn (the day's row of
+/// the result carries the parts of the first join among its own), and D into a copy
+/// of A made before. With every snapshot of A's state gone, and the parts left out of
+/// D's line by a build that does not know them, the part naming A's state that the
+/// row of A's line carried over from its first join is the one that says what A's row
+/// showed: 10 + 20 + 30 + 40.
+#[test]
+fn a_part_carried_from_an_earlier_join_joins_the_day() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    let mut d = fork(&mut a, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    let a_state = lineage::state_fingerprint(&a.b);
+    let a2 = fork(&mut a, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 30, &mut clock);
+    write(&mut d, 1, 40, &mut clock);
+    let (x, _) = merge(&a, &b, 30, &mut clock);
+    let (mut x, _) = merge(&x, &c, 60, &mut clock);
+    assert_eq!(shows(&x, 1), 60);
+    assert_eq!(parts(&x, 1).get(&a_state), Some(&10), "carried over");
+    let (mut y, _) = merge(&a2, &d, 50, &mut clock);
+    churn(&mut x, 5, 4, &mut clock);
+    churn(&mut y, 6, 4, &mut clock);
+    older_save(&mut y, &mut clock);
+    let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
+    assert_eq!(shows(&z, 1), 100);
+    assert!(!left_out(&notices));
+}
+
+/// A day joined on the day of the merge is started again on the merged text, as a
+/// merge applied starts it (`progress_management::merged`): the row it writes keeps
+/// what the day was joined from, and a later merge with the snapshot gone still joins
+/// the day from it.
+#[test]
+fn a_day_started_again_by_its_merge_keeps_what_it_was_joined_from() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    let a_state = lineage::state_fingerprint(&a.b);
+    let a2 = fork(&mut a, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 30, &mut clock);
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 8, 1).unwrap();
+    let none = BTreeMap::new();
+    let (mut x, _, _) = merge_on(&a, &b, 30, Some((today, &none)), &mut clock);
+    let (mut y, _, _) = merge_on(&a2, &c, 40, Some((today, &none)), &mut clock);
+    assert_eq!((shows(&x, 1), shows(&y, 1)), (30, 40));
+    assert_eq!(parts(&x, 1).get(&a_state), Some(&10));
+    assert_eq!(parts(&y, 1).get(&a_state), Some(&10));
+    churn(&mut x, 5, 4, &mut clock);
+    churn(&mut y, 6, 4, &mut clock);
+    let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
+    assert_eq!(shows(&z, 1), 60);
+    assert!(!left_out(&notices));
+}
+
+/// Words written on a joined day after the join are this file's own, on top of every
+/// part the row carries: A with B (30), 5 more there that day, and 15 taken out; then
+/// A's copy with C (40), every snapshot of A's state gone. The day shows
+/// 30 + 5 − 15 + 40 − 10 = 50, A's 10 once. A row may show less than a part it
+/// carries (words taken out since), which is no fault: the part says what its state's
+/// row showed, and the row holds that and what was written since.
+#[test]
+fn words_written_on_a_joined_day_after_the_join_count_once() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    let a2 = fork(&mut a, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 30, &mut clock);
+    let (mut x, _) = merge(&a, &b, 30, &mut clock);
+    write(&mut x, 1, 5, &mut clock);
+    write(&mut x, 1, -15, &mut clock);
+    assert_eq!(shows(&x, 1), 20);
+    let (mut y, _) = merge(&a2, &c, 40, &mut clock);
+    churn(&mut x, 5, 4, &mut clock);
+    churn(&mut y, 6, 4, &mut clock);
+    for (p, q) in [(&x, &y), (&y, &x)] {
+        let (z, notices) = merge(p, q, x.count + y.count - 10, &mut clock);
+        assert_eq!(shows(&z, 1), 50);
+        assert!(!left_out(&notices));
+    }
+}
+
+/// Both files hold a join of the same day, made from different states: A's line with
+/// B, and A's copy, which wrote 5 more first, with C. Only the first names the state
+/// the two were last in together (A's, at 10); the second names A's copy's later state
+/// and the one before the lines parted. That one part is enough: 30 + 45 − 10 = 65.
+#[test]
+fn different_joins_of_one_day_are_joined_from_the_part_naming_the_common_state() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    let a_state = lineage::state_fingerprint(&a.b);
+    let mut a2 = fork(&mut a, &mut clock);
+    write(&mut a2, 1, 5, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 30, &mut clock);
+    let (mut x, _) = merge(&a, &b, 30, &mut clock);
+    let (mut y, _) = merge(&a2, &c, 45, &mut clock);
+    assert!(parts(&x, 1).contains_key(&a_state));
+    assert!(!parts(&y, 1).contains_key(&a_state));
+    churn(&mut x, 5, 4, &mut clock);
+    churn(&mut y, 6, 4, &mut clock);
+    for (p, q) in [(&x, &y), (&y, &x)] {
+        let (z, notices) = merge(p, q, x.count + y.count - 10, &mut clock);
+        assert_eq!(shows(&z, 1), 65);
+        assert!(!left_out(&notices));
+    }
+}
+
+/// Parts that do not hold together are not read: the two rows' parts naming the common
+/// state say different figures (a file edited by hand), or the part's Book lists do not
+/// line up. The day keeps this file's row and says so, as with no part.
+#[test]
+fn parts_that_disagree_are_never_read() {
+    for spoil in 0..3 {
+        let mut clock = Clock(0);
+        let mut a = start(0, &mut clock);
+        let mut b = fork(&mut a, &mut clock);
+        let mut c = fork(&mut a, &mut clock);
+        write(&mut a, 1, 10, &mut clock);
+        let a_state = lineage::state_fingerprint(&a.b);
+        let a2 = fork(&mut a, &mut clock);
+        write(&mut b, 1, 20, &mut clock);
+        write(&mut c, 1, 30, &mut clock);
+        let (mut x, _) = merge(&a, &b, 30, &mut clock);
+        let (mut y, _) = merge(&a2, &c, 40, &mut clock);
+        churn(&mut x, 5, 4, &mut clock);
+        churn(&mut y, 6, 4, &mut clock);
+        let at = clock.tick();
+        let row =
+            y.b.progress_snapshots
+                .iter_mut()
+                .find(|r| r.day == day(1))
+                .unwrap();
+        let part = row.joined.iter_mut().find(|p| p.state == a_state).unwrap();
+        match spoil {
+            0 => part.words = 11,
+            1 => part.book_word_counts.push(3),
+            _ => {
+                part.book_item_ids = vec![1, 1];
+                part.book_word_counts = vec![0, 0];
+            }
+        }
+        if spoil > 0 {
+            // Only one row names the state: the spoiled one.
+            let row =
+                x.b.progress_snapshots
+                    .iter_mut()
+                    .find(|r| r.day == day(1))
+                    .unwrap();
+            row.joined.retain(|p| p.state != a_state);
+        }
+        x.b = saved(std::mem::replace(&mut x.b, project()), &at);
+        y.b = saved(std::mem::replace(&mut y.b, project()), &at);
+        let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
+        assert_eq!(shows(&z, 1), 30, "spoiled {spoil}");
+        assert!(left_out(&notices), "spoiled {spoil}");
+    }
+}
+
+/// A joined row's parts: one for each state the join read (this file's, the copy's and
+/// the common state's), each saying what that state's row of the day showed, totals and
+/// Books; and those the rows carried, a name two of them say differently left out.
+#[test]
+fn a_join_writes_the_parts_it_was_made_from() {
+    let at = "2026-08-01T10:00:00+00:00";
+    let (a, b) = three_rows(
+        row(1, at, (60, 50), [Some((40, 35)), Some((20, 15))], false),
+        row(1, at, (63, 50), [Some((43, 35)), Some((20, 15))], false),
+        row(1, at, (75, 50), [Some((40, 35)), Some((35, 15))], false),
+    );
+    let (mine_state, other_state) = (
+        lineage::state_fingerprint(&a.b),
+        lineage::state_fingerprint(&b.b),
+    );
+    let m = run(&a.b, &b.b, &[]);
+    let joined = &days_of(&m.bundle.progress_snapshots)[&day(1)].joined;
+    let base = joined
+        .iter()
+        .find(|p| p.state != mine_state && p.state != other_state)
+        .expect("the common state's part");
+    let part = |state: &str| joined.iter().find(|p| p.state == state).unwrap().clone();
+    assert_eq!(joined.len(), 3);
+    let (one, five) = (
+        part(&mine_state).book_item_ids[0],
+        part(&mine_state).book_item_ids[1],
+    );
+    let expect = |state: &str, words: i64, books: [i64; 2]| JoinedPart {
+        state: state.to_string(),
+        words,
+        book_item_ids: vec![one, five],
+        book_word_counts: books.to_vec(),
+    };
+    assert_eq!(part(&mine_state), expect(&mine_state, 13, [8, 5]));
+    assert_eq!(part(&other_state), expect(&other_state, 25, [5, 20]));
+    assert_eq!(base.clone(), expect(&base.state, 10, [5, 5]));
+
+    // Carried parts: one kept, one said two ways left out, one of this join's own
+    // states said otherwise by a carried part read off its row instead.
+    let carried = |state: &str, words: i64| JoinedPart {
+        state: state.to_string(),
+        words,
+        book_item_ids: vec![],
+        book_word_counts: vec![],
+    };
+    let mut mine_rows = a.b.progress_snapshots.clone();
+    let mut theirs_rows = b.b.progress_snapshots.clone();
+    let first = "0000000000000000000000000000000a";
+    let second = "0000000000000000000000000000000b";
+    for r in mine_rows.iter_mut().filter(|r| r.day == day(1)) {
+        r.joined = vec![
+            carried(first, 1),
+            carried(second, 2),
+            carried(&other_state, 99),
+        ];
+    }
+    for r in theirs_rows.iter_mut().filter(|r| r.day == day(1)) {
+        r.joined = vec![carried(first, 1), carried(second, 3)];
+    }
+    let parts = parts_of_join(
+        &day(1),
+        (&mine_state, &days_of(&mine_rows)),
+        (&other_state, &days_of(&theirs_rows)),
+        None,
+    );
+    let names: Vec<&str> = parts.iter().map(|p| p.state.as_str()).collect();
+    assert!(names.contains(&first));
+    assert!(!names.contains(&second), "said two ways");
+    assert_eq!(
+        parts.iter().find(|p| p.state == other_state).unwrap().words,
+        25,
+        "read off its row"
+    );
+
+    // Never more than the cap: this join's own parts first.
+    for r in mine_rows.iter_mut().filter(|r| r.day == day(1)) {
+        r.joined = (0..40).map(|n| carried(&format!("{n:032x}"), n)).collect();
+    }
+    let parts = parts_of_join(
+        &day(1),
+        (&mine_state, &days_of(&mine_rows)),
+        (&other_state, &days_of(&theirs_rows)),
+        None,
+    );
+    assert_eq!(parts.len(), JOINED_CAP);
+    assert!(parts.iter().any(|p| p.state == mine_state));
+    assert!(parts.iter().any(|p| p.state == other_state));
 }
 
 /// A row of `day(d)` written at `at`: the totals `(count, baseline)` and Books 1 and 5
@@ -576,6 +934,9 @@ enum Op {
     /// Snapshots of a file pushed out: copies of it written, a word typed in each,
     /// and each brought back.
     Churn(usize),
+    /// A file saved by a build that does not know what a day was joined from: the
+    /// parts of its rows are left out.
+    OlderSave(usize),
 }
 
 fn op() -> impl proptest::strategy::Strategy<Value = Op> {
@@ -589,6 +950,7 @@ fn op() -> impl proptest::strategy::Strategy<Value = Op> {
         3 => (0usize..4).prop_map(Op::Fork),
         4 => (0usize..4, 0usize..4).prop_map(|(a, b)| Op::Merge(a, b)),
         1 => (0usize..4).prop_map(Op::Churn),
+        1 => (0usize..4).prop_map(Op::OlderSave),
     ]
 }
 
@@ -787,6 +1149,12 @@ fn check(h: &Held, writes: &[Write]) -> Result<(), proptest::test_runner::TestCa
     Ok(())
 }
 
+thread_local! {
+    /// The days the forests' merges counted whole from parts, where a merge reading
+    /// snapshots only said it left the copy's count out.
+    static COUNTED_WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig::with_cases(
         std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(200)
@@ -794,9 +1162,11 @@ proptest::proptest! {
 
     /// Forks, writes in two Books, words taken out, Books taken out, the same write
     /// made in two files, merges (each starting the day again on the merged text) and
-    /// snapshots pushed out, over up to four files: every day shows the words written
-    /// on it, a word written once never twice, unless a merge said it could not count
-    /// the copy's; a merge says so only when the copy holds a write this file lacks.
+    /// snapshots pushed out, and saves by a build that leaves out what a day was joined
+    /// from, over up to four files: every day shows the words written on it, a word
+    /// written once never twice, unless a merge said it could not count the copy's; a
+    /// merge says so only when the copy holds a write this file lacks, and a day it
+    /// joins from parts is one it would otherwise have said so of, or kept silently.
     #[test]
     fn a_forest_of_merges_never_counts_a_word_twice(
         ops in proptest::collection::vec(op(), 1..30),
@@ -831,15 +1201,41 @@ fn join_in(
             (*b, words)
         })
         .collect();
+    let joined_before = JOINED_FROM_PARTS.get();
     let (mut file, notices, from_nothing) =
         merge_on(&forest[a].file, &other.file, 0, Some((date, &books)), clock);
-    let said: BTreeSet<i64> = notices
-        .iter()
-        .filter_map(|n| match n {
-            Notice::DayKeptMine { day } => Some(day_of(day)),
-            _ => None,
-        })
-        .collect();
+    let said_of = |notices: &[Notice]| -> BTreeSet<i64> {
+        notices
+            .iter()
+            .filter_map(|n| match n {
+                Notice::DayKeptMine { day } => Some(day_of(day)),
+                _ => None,
+            })
+            .collect()
+    };
+    let said = said_of(&notices);
+    // A day joined from a part is one a merge reading snapshots only would have kept
+    // this file's row of, with or without saying so: joining from parts says less,
+    // never more, and what it no longer says is a day now counted whole (`check`).
+    if JOINED_FROM_PARTS.get() > joined_before {
+        PARTS_IGNORED.set(true);
+        let (_, before, _) = merge_on(
+            &forest[a].file,
+            &other.file,
+            0,
+            Some((date, &books)),
+            &mut Clock(clock.0),
+        );
+        PARTS_IGNORED.set(false);
+        let said_before = said_of(&before);
+        proptest::prop_assert!(
+            said.is_subset(&said_before),
+            "joined from parts, said {:?}; from snapshots, {:?}",
+            said,
+            said_before
+        );
+        COUNTED_WHOLE.set(COUNTED_WHOLE.get() + said_before.difference(&said).count());
+    }
     // The copy holds nothing this file was not through: it is in a state this file
     // absorbed, or was merged from two such states with nothing saved since, or holds
     // the same text. What the records say (`lineage::only_merged_since`) is never more
@@ -1027,6 +1423,22 @@ fn forest(ops: Vec<Op>) -> Result<(), proptest::test_runner::TestCaseError> {
                 join_in(&mut forest, a, &other, &writes, today, &mut clock)?;
                 forest[b].own.clear();
             }
+            Op::OlderSave(f) => {
+                let f = f % n;
+                // A file holding no part is saved by such a build as it is: the same
+                // state, no save to speak of.
+                if forest[f]
+                    .file
+                    .b
+                    .progress_snapshots
+                    .iter()
+                    .all(|r| r.joined.is_empty())
+                {
+                    continue;
+                }
+                older_save(&mut forest[f].file, &mut clock);
+                forest[f].saved();
+            }
             Op::Churn(f) => {
                 let f = f % n;
                 for _ in 0..3 {
@@ -1057,6 +1469,42 @@ fn forest(ops: Vec<Op>) -> Result<(), proptest::test_runner::TestCaseError> {
         }
     }
     Ok(())
+}
+
+/// The three computers as a forest: A wrote on a day, B and C too, A's line and a copy
+/// of A each took one in, both pushed their snapshots out, then the two were merged.
+/// The day is counted whole from the parts, where a merge reading snapshots only said
+/// it left the copy's count out; and once both files were saved by a build that leaves
+/// the parts out, the day is said again, never guessed.
+#[test]
+fn a_forest_counts_whole_from_parts_what_snapshots_alone_left_out() {
+    let ops = |older: bool| {
+        let mut ops = vec![
+            Op::Fork(0),
+            Op::Fork(0),
+            Op::Write(0, 0, 10),
+            Op::Fork(0),
+            Op::Write(1, 0, 20),
+            Op::Write(2, 0, 30),
+            Op::Merge(0, 1),
+            Op::Merge(3, 2),
+            Op::Churn(0),
+            Op::Churn(0),
+            Op::Churn(3),
+            Op::Churn(3),
+        ];
+        if older {
+            ops.extend([Op::OlderSave(0), Op::OlderSave(3)]);
+        }
+        ops.push(Op::Merge(0, 3));
+        ops
+    };
+    COUNTED_WHOLE.set(0);
+    forest(ops(false)).unwrap();
+    assert!(COUNTED_WHOLE.get() > 0, "a day counted whole from parts");
+    COUNTED_WHOLE.set(0);
+    forest(ops(true)).unwrap();
+    assert_eq!(COUNTED_WHOLE.get(), 0, "no part left to count from");
 }
 
 /// Found by the forest: two files that each took the other in, brought together again.
@@ -1393,7 +1841,7 @@ proptest::proptest! {
                 let said = notices.iter().any(|n| {
                     matches!(n, Notice::DayKeptMine { day } if day == key)
                 });
-                match with_words_of(mine_row, &mine_days, &theirs_days, &base_days) {
+                match with_words_of(mine_row, &mine_days, &theirs_days, Common::Snapshot(&base_days)) {
                     None => proptest::prop_assert!(said, "{} kept in silence", key),
                     Some(_) => {
                         proptest::prop_assert!(!said, "{} joined, and said", key);

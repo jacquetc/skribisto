@@ -32,8 +32,8 @@ use serde_json::Value;
 use skrib_format::lineage::{self, state_fingerprint};
 use skrib_format::{
     BinderItemFile, BundledBinder, BundledItem, CarriedFile, CommentFile, CommentReplyFile,
-    FootnoteFile, HolidayFile, InlineContent, MilestoneFile, PaceFile, ProgressSnapshotFile,
-    ProseRef, TrashInfoFile, WorkBundle,
+    FootnoteFile, HolidayFile, InlineContent, JoinedPart, MilestoneFile, PaceFile,
+    ProgressSnapshotFile, ProseRef, TrashInfoFile, WorkBundle,
 };
 use skribisto_model::comment_anchor::{self, Resolution, StoredAnchor};
 use std::collections::{BTreeMap, BTreeSet};
@@ -432,13 +432,157 @@ fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> 
     Some(from.map_or(0, |from| i128::from(count) - i128::from(from)))
 }
 
+/// What the common state's row of a day showed: what a joined day takes off, since both
+/// rows carry it. Read off that state's snapshot, or off a part of one of the two rows
+/// ([`JoinedPart`]) when the snapshot is gone: the part says what the snapshot would.
+#[derive(Clone, Copy)]
+enum Common<'a> {
+    /// The snapshot's rows, one a day ([`days_of`]).
+    Snapshot(&'a BTreeMap<String, &'a ProgressSnapshotFile>),
+    /// A part naming the state.
+    Part(&'a JoinedPart),
+}
+
+impl Common<'_> {
+    /// What the state's row of `day` showed for `s`, as [`raw`] reads a row: `None`
+    /// when it held no row that day, or no such Book.
+    fn figure(self, day: &str, s: Series) -> Option<i128> {
+        match self {
+            Common::Snapshot(days) => raw(days, day, s),
+            Common::Part(part) => match s {
+                Series::Total => Some(i128::from(part.words)),
+                Series::Book(id) => part
+                    .book_item_ids
+                    .iter()
+                    .position(|b| *b == id)
+                    .and_then(|n| part.book_word_counts.get(n))
+                    .map(|w| i128::from(*w)),
+            },
+        }
+    }
+
+    /// Whether what it says of `day` can be read: the snapshot's row lines up
+    /// ([`lines_up`]), the part's Book lists likewise ([`part_lines_up`]).
+    fn lines_up(self, day: &str) -> bool {
+        match self {
+            Common::Snapshot(days) => days.get(day).is_none_or(|row| lines_up(row)),
+            Common::Part(part) => part_lines_up(part),
+        }
+    }
+}
+
+/// Whether a part's Book lists line up: one figure for each Book, and no Book twice.
+fn part_lines_up(part: &JoinedPart) -> bool {
+    let books = part.book_item_ids.len();
+    part.book_word_counts.len() == books
+        && part.book_item_ids.iter().collect::<BTreeSet<_>>().len() == books
+}
+
+/// The part saying what the row of `day` in the state `state` showed, read off that
+/// state's rows `days` ([`raw`]): the totals, and every Book the row holds. A state
+/// with no row that day showed nothing, which a part with no Books says. `None` when the
+/// row's Book lists do not line up, or a figure does not fit in a count: no part is
+/// better than one that says another figure.
+fn part_of(
+    state: &str,
+    days: &BTreeMap<String, &ProgressSnapshotFile>,
+    day: &str,
+) -> Option<JoinedPart> {
+    let fits = |n: i128| i64::try_from(n).ok();
+    let Some(row) = days.get(day) else {
+        return Some(JoinedPart {
+            state: state.to_string(),
+            words: 0,
+            book_item_ids: Vec::new(),
+            book_word_counts: Vec::new(),
+        });
+    };
+    if !lines_up(row) {
+        return None;
+    }
+    let mut part = JoinedPart {
+        state: state.to_string(),
+        words: fits(raw(days, day, Series::Total)?)?,
+        book_item_ids: Vec::new(),
+        book_word_counts: Vec::new(),
+    };
+    for book in &row.book_item_ids {
+        part.book_item_ids.push(*book);
+        part.book_word_counts
+            .push(fits(raw(days, day, Series::Book(*book))?)?);
+    }
+    Some(part)
+}
+
+/// How many parts a joined row keeps at most. Past it, the parts the rows brought along
+/// go first, by name; the parts of this join's own three states are always kept. A part
+/// fewer is a day a later merge may not be able to join, never a wrong figure.
+const JOINED_CAP: usize = 16;
+
+/// The parts of a row joined from `mine` (this project's row of the day, in the state
+/// `mine_state`), `theirs` (the copy's, in `other_state`) and `common`: a part for each
+/// of the three states, and every part the three rows carried.
+///
+/// Each says what the joined row holds. It holds every word of the two rows ([`with_words_of`]),
+/// so every word each of the two states' rows held, and every word of the parts those
+/// rows carried; the common state's words are in both. The three parts of this join are
+/// read off the rows themselves. Two parts carried under one name that differ (a file
+/// edited by hand) say nothing that can be trusted: the name is left out, unless it is
+/// one of the three, whose own part is read off its row.
+fn parts_of_join(
+    day: &str,
+    (mine_state, mine_days): (&str, &BTreeMap<String, &ProgressSnapshotFile>),
+    (other_state, theirs_days): (&str, &BTreeMap<String, &ProgressSnapshotFile>),
+    common: Option<(&str, &BTreeMap<String, &ProgressSnapshotFile>)>,
+) -> Vec<JoinedPart> {
+    let own: Vec<JoinedPart> = [
+        Some((mine_state, mine_days)),
+        Some((other_state, theirs_days)),
+        common,
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|(state, days)| part_of(state, days, day))
+    .collect();
+    let own_names: BTreeSet<&str> = own.iter().map(|p| p.state.as_str()).collect();
+    let mut carried: BTreeMap<&str, Option<&JoinedPart>> = BTreeMap::new();
+    let rows = [
+        Some(mine_days),
+        Some(theirs_days),
+        common.map(|(_, days)| days),
+    ];
+    for part in rows
+        .into_iter()
+        .flatten()
+        .filter_map(|days| days.get(day))
+        .flat_map(|row| &row.joined)
+        .filter(|p| !own_names.contains(p.state.as_str()))
+    {
+        let slot = carried.entry(part.state.as_str()).or_insert(Some(part));
+        if slot.is_some_and(|held| held != part) {
+            *slot = None;
+        }
+    }
+    let mut parts: Vec<JoinedPart> = Vec::new();
+    for part in own {
+        if !parts.iter().any(|p| p.state == part.state) {
+            parts.push(part);
+        }
+    }
+    let room = JOINED_CAP.saturating_sub(parts.len());
+    parts.extend(carried.into_values().flatten().take(room).cloned());
+    parts.sort();
+    parts
+}
+
 /// `kept`, this project's row of a day both files counted since their common state,
 /// made to show what was written that day on both sides, for the totals and for each
-/// Book (exact when the two changed different words, below): what this project's row shows, plus what the copy's row shows, less what the
-/// common state's row of that day showed, which both carry. A row that does not hold a
-/// Book shows nothing in it: the common state's figure for a Book one side no longer
-/// holds is taken off it all the same, and a Book the common state did not hold shows
-/// what the rows holding it show. The figure is the same whichever file is this
+/// Book (exact when the two changed different words, below): what this project's row
+/// shows, plus what the copy's row shows, less what the common state's row of that day
+/// showed, which both carry ([`Common`]: its snapshot, or a part). A row that does not
+/// hold a Book shows nothing in it: the common state's figure for a Book one side no
+/// longer holds is taken off it all the same, and a Book the common state did not hold
+/// shows what the rows holding it show. The figure is the same whichever file is this
 /// project.
 ///
 /// So the figures are linear in the three rows. When on each of the three the Books it
@@ -457,21 +601,20 @@ fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> 
 /// above its count, and shows nothing, as any day whose count fell below its start.
 /// A Book only the copy's row holds is put on `kept` with the copy's count, whatever
 /// its figure, nothing included: a later row with no baseline of it is measured from
-/// that count.
+/// that count. Its parts are the caller's ([`parts_of_join`]).
 ///
 /// `None`, and nothing joined, when one of the three rows' Book lists do not line up
-/// ([`lines_up`]), or a figure or a baseline does not fit in a count: the counts are
-/// read from files, and can be any number.
+/// ([`lines_up`], [`part_lines_up`]), or a figure or a baseline does not fit in a count:
+/// the counts are read from files, and can be any number.
 fn with_words_of(
     kept: &ProgressSnapshotFile,
     mine: &BTreeMap<String, &ProgressSnapshotFile>,
     theirs: &BTreeMap<String, &ProgressSnapshotFile>,
-    base: &BTreeMap<String, &ProgressSnapshotFile>,
+    base: Common<'_>,
 ) -> Option<ProgressSnapshotFile> {
     let day = kept.day.clone();
     let other = theirs.get(&day)?;
-    let rows = [Some(kept), Some(*other), base.get(&day).copied()];
-    if !rows.into_iter().flatten().all(lines_up) {
+    if !(lines_up(kept) && lines_up(other) && base.lines_up(&day)) {
         return None;
     }
     let figure = |s: Series| -> Option<i128> {
@@ -480,7 +623,7 @@ fn with_words_of(
             return None;
         }
         // A row that does not hold a Book shows nothing in it.
-        Some(m.unwrap_or(0) + t.unwrap_or(0) - raw(base, &day, s).unwrap_or(0))
+        Some(m.unwrap_or(0) + t.unwrap_or(0) - base.figure(&day, s).unwrap_or(0))
     };
     let fits = |n: i128| i64::try_from(n).ok();
     let mut joined = kept.clone();
@@ -508,6 +651,104 @@ fn with_words_of(
     Some(joined)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: days are joined from snapshots only, as before rows carried parts.
+    pub(crate) static PARTS_IGNORED: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+    /// Tests: how many days a merge on this thread joined from a part.
+    pub(crate) static JOINED_FROM_PARTS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
+/// The latest states `mine` and `other` (two bundles as read, `mine_fp` and `other_fp`
+/// their [`state_fingerprint`]s) have in common, none behind another: one for two copies
+/// of one line, several for two files that each took the other in, none for two
+/// projects or when nothing on record is common. As `lineage::base` finds them before it
+/// chooses its snapshots, read through the same public parts of the two records; the
+/// base itself says how many only when each of them has a snapshot, and a day joined
+/// from a part ([`Common::Part`]) needs it when none has. `merge` holds the two to
+/// agreeing wherever the base says.
+fn latest_common(
+    mine: &WorkBundle,
+    mine_fp: &str,
+    other: &WorkBundle,
+    other_fp: &str,
+) -> Vec<(String, u64)> {
+    let same_project = !mine.manifest.work.unique_id.is_empty()
+        && mine.manifest.work.unique_id == other.manifest.work.unique_id;
+    if !same_project {
+        return Vec::new();
+    }
+    // The two lines: each record as it reads for its content; a copy with no record
+    // stands at the latest moment the other line was in its state.
+    let effective = |b: &WorkBundle, fp: &str| match &b.lineage.record {
+        Some(record) => record.effective(fp),
+        None => lineage::Record::begin(fp, ""),
+    };
+    let (mut m, mut o) = (effective(mine, mine_fp), effective(other, other_fp));
+    if mine.lineage.record.is_none() {
+        if let Some(generation) = o.generation_of(&m.head.fp) {
+            m.head.generation = generation;
+        }
+    } else if other.lineage.record.is_none()
+        && let Some(generation) = m.generation_of(&o.head.fp)
+    {
+        o.head.generation = generation;
+    }
+    // Where each state stands on a line: its own (at a generation), or taken in by a
+    // merge (at the earliest generation that took it in).
+    #[derive(Clone, Copy)]
+    enum Stands {
+        Own(u64),
+        TakenIn(u64),
+    }
+    let stands = |record: &lineage::Record| -> BTreeMap<(String, u64), Stands> {
+        let mut map: BTreeMap<(String, u64), Stands> = BTreeMap::new();
+        for t in &record.merged {
+            let slot = map
+                .entry((t.fp.clone(), t.generation))
+                .or_insert(Stands::TakenIn(t.into));
+            if let Stands::TakenIn(into) = slot {
+                *into = (*into).min(t.into);
+            }
+        }
+        for (fp, generation) in record.own_occurrences() {
+            map.insert((fp.to_string(), generation), Stands::Own(generation));
+        }
+        map
+    };
+    let (m, o) = (stands(&m), stands(&o));
+    let behind =
+        |map: &BTreeMap<(String, u64), Stands>, p: &(String, u64), q: &(String, u64)| match (
+            map[p], map[q],
+        ) {
+            (Stands::Own(a), Stands::Own(b)) => a < b,
+            (Stands::TakenIn(into), Stands::Own(b)) => b >= into,
+            _ => false,
+        };
+    let mut common: Vec<&(String, u64)> = m.keys().filter(|k| o.contains_key(*k)).collect();
+    common.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let mut latest: Vec<&(String, u64)> = Vec::new();
+    for p in common {
+        if !latest
+            .iter()
+            .any(|q| *q != p && (behind(&m, p, q) || behind(&o, p, q)))
+        {
+            latest.push(p);
+        }
+    }
+    latest
+        .iter()
+        .filter(|p| {
+            !latest
+                .iter()
+                .any(|q| q != *p && (behind(&m, p, q) || behind(&o, p, q)))
+        })
+        .map(|p| (*p).clone())
+        .collect()
+}
+
 /// `rows` one per day, keyed by day: of a day held twice, the row written last, in the
 /// order every reader of the history takes (`skribisto_model::counting::written_order`,
 /// on the totals), the rest of the row deciding between two equal on it, so the order
@@ -533,6 +774,7 @@ fn days_of(rows: &[ProgressSnapshotFile]) -> BTreeMap<String, &ProgressSnapshotF
                 row.baseline_book_word_counts.clone(),
                 row.created_at.clone(),
                 row.updated_at.clone(),
+                row.joined.clone(),
             ),
         )
     };
@@ -714,6 +956,19 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     let mine_state = state_fingerprint(inputs.mine);
     let other_state = state_fingerprint(inputs.other);
     let found = lineage::base(inputs.mine, &mine_state, inputs.other, &other_state);
+    let latest = latest_common(inputs.mine, &mine_state, inputs.other, &other_state);
+    // `lineage::base` reads the same records: where it says, it says the same.
+    debug_assert!(
+        found.snapshot.is_none()
+            || if found.also.is_empty() {
+                latest.len() <= 1
+            } else {
+                latest.len() == 1 + found.also.len()
+            },
+        "{} latest common states, where the base compares against {}",
+        latest.len(),
+        1 + found.also.len()
+    );
     let mut cx = Cx::new(inputs.choices);
 
     let mut ids = Ids::default();
@@ -1168,6 +1423,29 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 .as_ref()
                 .map(|b| (&b.state.fp, b.state.generation))
                 == found.newest_common.as_ref().map(|n| (&n.fp, n.generation));
+        // With that snapshot gone, the same join is made from a part of either row
+        // naming that one latest common state (`JoinedPart`): it says what the snapshot
+        // would of the day, so the day shows what it would have shown with the snapshot
+        // kept. Only where the snapshot would be the base: where the two have no more
+        // than one latest common state (`lineage::base` then takes the newest common
+        // state's snapshot, and only that one joins). Two, and a part names one of them
+        // only.
+        let one_latest = latest.len() <= 1;
+        let common_part = |mine: &ProgressSnapshotFile, theirs: &ProgressSnapshotFile| {
+            #[cfg(test)]
+            if PARTS_IGNORED.get() {
+                return None;
+            }
+            let named = found.newest_common.as_ref()?;
+            let mut parts = mine
+                .joined
+                .iter()
+                .chain(&theirs.joined)
+                .filter(|p| p.state == named.fp);
+            let first = parts.next()?;
+            // Two parts naming the state that differ say nothing that can be trusted.
+            (parts.all(|p| p == first) && part_lines_up(first)).then(|| first.clone())
+        };
         // The copy holds nothing of a writer's this project has not been through: its
         // present state is one this project absorbed (its own line, or the head a
         // merge on it took in), or was made by bringing together two such states
@@ -1195,13 +1473,39 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             } else if was_same(&theirs) {
                 // Only this project counted that day again.
                 days.insert(s.day.clone(), s.clone());
-            } else if let Some(kept) = joinable
-                .then(|| with_words_of(s, &mine_days, &theirs_by_day, &bases_days[0]))
-                .flatten()
-            {
+            } else if let Some(mut kept) = if joinable {
+                with_words_of(
+                    s,
+                    &mine_days,
+                    &theirs_by_day,
+                    Common::Snapshot(&bases_days[0]),
+                )
+            } else if one_latest {
+                let joined = common_part(s, &theirs).and_then(|part| {
+                    with_words_of(s, &mine_days, &theirs_by_day, Common::Part(&part))
+                });
+                #[cfg(test)]
+                if joined.is_some() {
+                    JOINED_FROM_PARTS.set(JOINED_FROM_PARTS.get() + 1);
+                }
+                joined
+            } else {
+                None
+            } {
                 // Both counted the day since the common state, the same figures or
                 // not: the day keeps this project's count and shows the words written
-                // on it on both sides (`with_words_of`).
+                // on it on both sides (`with_words_of`), and keeps what it was joined
+                // from (`parts_of_join`).
+                let common = joinable.then(|| {
+                    let state = found.snapshot.as_ref().map_or("", |b| b.state.fp.as_str());
+                    (state, &bases_days[0])
+                });
+                kept.joined = parts_of_join(
+                    &s.day,
+                    (&mine_state, &mine_days),
+                    (&other_state, &theirs_by_day),
+                    common,
+                );
                 days.insert(s.day.clone(), kept);
             } else if in_common(&theirs) || copy_adds_nothing {
                 // The copy counted nothing on the day since a state both were in, or
@@ -3151,7 +3455,11 @@ fn finish(out: &mut WorkBundle, binders: &[skrib_format::BinderFile], ids: &Ids)
     }
     for s in &mut out.progress_snapshots {
         s.file_id = fresh();
-        for id in &mut s.book_item_ids {
+        let books = s
+            .book_item_ids
+            .iter_mut()
+            .chain(s.joined.iter_mut().flat_map(|p| p.book_item_ids.iter_mut()));
+        for id in books {
             if !items.contains(id) {
                 *id = 0;
             }

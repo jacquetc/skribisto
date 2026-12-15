@@ -446,6 +446,12 @@ pub(crate) fn rekey(
         for id in &mut s.book_item_ids {
             *id = items.get(id).copied().unwrap_or(0);
         }
+        // A part's Books likewise: its counts run beside them.
+        for part in &mut s.joined {
+            for id in &mut part.book_item_ids {
+                *id = items.get(id).copied().unwrap_or(0);
+            }
+        }
     }
     for bb in &mut b.binders {
         own(&mut bb.binder.file_id, &binders);
