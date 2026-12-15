@@ -2493,6 +2493,13 @@ mod tests {
         assert_eq!(typed_text_in_nfc(typed.clone()), typed);
         // The element named comes first and still would be found first, but its id
         // would be shared: an id two elements have names neither surely.
+        // A heading that takes a number once composed is still the heading its own
+        // picture finds: kept composed. The case the property found at 150,000 cases,
+        // in its clause that compared addresses folded to one form.
+        let typed = format!("# {c}\n## ![{E}][]\n", c = "\u{e9}t\u{e9}");
+        let is = typed_text_in_nfc(typed.clone());
+        assert_eq!(is, "# \u{e9}t\u{e9}\n## ![\u{e9}t\u{e9}][]\n");
+        assert_eq!(link_finds(&is), link_finds(&typed));
         let typed = "{id=\"\u{e9}\"}\n# Other\n\n# e\u{301}\n\n[go](#\u{e9})\n".to_string();
         let candidate = composed_where_text(&typed);
         assert_ne!(link_finds(&candidate), link_finds(&typed));

@@ -1028,9 +1028,11 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
             stored.djot
         );
         prop_assert_eq!(was.1.len(), is.1.len(), "stored as {:?}", stored.djot);
+        // The same elements, so what each link finds is told by element: a heading
+        // composed may take another number (`#été-1`), and be the same heading.
         prop_assert_eq!(
-            link_targets(djot),
-            link_targets(&stored.djot),
+            what_links_find(djot),
+            what_links_find(&stored.djot),
             "stored as {:?}",
             stored.djot
         );
