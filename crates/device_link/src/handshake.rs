@@ -9,11 +9,18 @@
 //! |---|---|---|---|
 //! | 0 | guest → host | `HELLO` (0x10) | `SKLK`, version ([`VERSION`], 2), mode (1 QR code, 2 typed code) |
 //! | 1 | guest → host | `NOISE` (0x11) | `-> e` |
-//! | 2 | host → guest | `NOISE` | `<- e, ee, s, es`, payload: the host's label |
+//! | 2 | host → guest | `NOISE` | `<- e, ee, s, es`, empty payload |
 //! | 3 | guest → host | `NOISE` | `-> s, se, psk`, payload: the guest's label |
 //! | 4 | host → guest | `READY` (0x13) | the first transport message: [`READY`](crate::message) |
+//! | 5 | host → guest | (transport) | `Message::Label`: the host's label |
 //!
-//! After the handshake, the first transport message is the guest's: its writer's
+//! The host's label is not in message 2: message 2 is keyed by the two ephemeral
+//! keys and the prologue only, and on the typed path the prologue is public, so
+//! anyone who reaches the port could read it there. It travels instead as the
+//! transport message right after READY, under keys the code entered: only a guest
+//! that proved the code reads it, on both paths alike.
+//!
+//! After the handshake, the guest's first transport message is its writer's
 //! answer about the host (`Message::Answer`), carrying the handshake's hash, which
 //! both sides compute alike ([`snow::HandshakeState::get_handshake_hash`]).
 //!
@@ -81,7 +88,7 @@
 
 use crate::channel::{Channel, PeerIdentity};
 use crate::code::Psk;
-use crate::message::READY;
+use crate::message::{Message, READY};
 use crate::state::DeviceKeys;
 use crate::wire::{Conn, MAX_HANDSHAKE_FRAME, Wait};
 use crate::{GUEST_LIMIT, HANDSHAKE_LIMIT, IDLE_LIMIT, LinkError};
@@ -314,8 +321,8 @@ fn respond_on(
         return Err(refuse(conn, true));
     }
 
-    // 2. <- e, ee, s, es, with the host's label.
-    let n = hs.write_message(host.label.as_bytes(), &mut buf)?;
+    // 2. <- e, ee, s, es, with nothing in it: the label waits for the code.
+    let n = hs.write_message(&[], &mut buf)?;
     conn.write_frame(&frame(NOISE, &buf[..n]), &never, IDLE_LIMIT)?;
 
     // 3. -> s, se, psk, with the guest's label: the code is proved here.
@@ -336,6 +343,11 @@ fn respond_on(
     let mut ready = vec![0u8; 1 + 16];
     let n = noise.write_message(&[READY], &mut ready)?;
     conn.write_frame(&frame(READY_FRAME, &ready[..n]), &never, IDLE_LIMIT)?;
+    // 5. The host's label, under keys the code entered.
+    let plain = Message::Label(host.label.to_string()).encode()?;
+    let mut sealed = vec![0u8; plain.len() + 16];
+    let n = noise.write_message(&plain, &mut sealed)?;
+    conn.write_frame(&sealed[..n], &never, IDLE_LIMIT)?;
     Ok((noise, PeerIdentity { key, label }, transcript))
 }
 
@@ -413,8 +425,14 @@ fn initiate_on(
             });
         }
     }
-    let host_label = match hs.read_message(body, &mut buf) {
-        Ok(n) => label_of(&buf[..n])?,
+    match hs.read_message(body, &mut buf) {
+        // The label comes after the code is proved: message 2 carries nothing.
+        Ok(0) => {}
+        Ok(_) => {
+            return Err(LinkError::HandshakeRefused {
+                why: "its answer carries what this version never sends there",
+            });
+        }
         // Written under another prologue, by something that is not this session's
         // host, or changed on the way.
         Err(_) => {
@@ -422,7 +440,7 @@ fn initiate_on(
                 why: "its answer does not read as this session's host's",
             });
         }
-    };
+    }
     let key = remote_key(&hs)?;
 
     // 3. -> s, se, psk
@@ -460,6 +478,26 @@ fn initiate_on(
         REJECT => return Err(rejected_after_key(body)),
         _ => return Err(LinkError::damaged("not a handshake message")),
     }
+    // 5. The host's label, the first thing it says under keys the code entered.
+    let sealed = conn.read_frame(
+        crate::wire::MAX_FRAME_BYTES,
+        cancel,
+        wait,
+        "the host's name",
+    )?;
+    let mut plain = vec![0u8; sealed.len()];
+    let n = noise
+        .read_message(&sealed, &mut plain)
+        .map_err(|_| LinkError::damaged("a frame that does not decrypt"))?;
+    let host_label = match Message::decode(&plain[..n])? {
+        Message::Label(label) => crate::clean_label(&label),
+        other => {
+            return Err(LinkError::UnexpectedMessage {
+                expected: "the host's name",
+                got: other.name(),
+            });
+        }
+    };
     conn.set_limit(Some((
         start + GUEST_LIMIT,
         "the exchange to end within its limit",

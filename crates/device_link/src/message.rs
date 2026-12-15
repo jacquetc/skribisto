@@ -49,6 +49,11 @@ const RECEIVED: u8 = 0x09;
 const JUDGING: u8 = 0x0a;
 const ANSWER: u8 = 0x0b;
 const TAKE: u8 = 0x0c;
+const LABEL: u8 = 0x0d;
+
+/// The longest label a [`Message::Label`] carries, in bytes: the most a label of
+/// `crate::MAX_LABEL_CHARS` characters takes in UTF-8.
+pub const MAX_LABEL_BYTES: usize = 4 * crate::MAX_LABEL_CHARS;
 /// The first message of the host after the handshake, which tells the guest its
 /// code was taken. Internal to the handshake.
 pub(crate) const READY: u8 = 0x08;
@@ -86,6 +91,10 @@ pub enum Message {
         send: bool,
         transcript: [u8; 32],
     },
+    /// What the host calls itself: its first transport message after READY, under
+    /// keys the code entered, so only a guest that proved the code reads it. The
+    /// bytes of the label, UTF-8, at most [`MAX_LABEL_BYTES`].
+    Label(String),
     /// The receiver of a copy, once its offer came and before any byte of it: it
     /// takes a copy of that size, or refuses it as over `limit`, the most it takes.
     Take(Take),
@@ -261,6 +270,7 @@ impl Message {
             Message::Judging => "word that the copy is being compared",
             Message::Answer { .. } => "the guest's answer",
             Message::Take(_) => "word about the size of a copy",
+            Message::Label(_) => "the host's name",
             Message::Bye => "a goodbye",
         }
     }
@@ -327,6 +337,13 @@ impl Message {
                 };
                 out.push(code);
                 out.extend_from_slice(&limit.to_be_bytes());
+            }
+            Message::Label(label) => {
+                if label.len() > MAX_LABEL_BYTES {
+                    return Err(LinkError::damaged("a label longer than any is"));
+                }
+                out.push(LABEL);
+                out.extend_from_slice(label.as_bytes());
             }
             Message::Bye => out.push(BYE),
         }
@@ -416,6 +433,16 @@ impl Message {
                     (1, limit) => Take::TooLarge { limit },
                     _ => return Err(LinkError::damaged("word about a size that does not read")),
                 })
+            }
+            LABEL => {
+                if rest.len() > MAX_LABEL_BYTES {
+                    return Err(LinkError::damaged("a label longer than any is"));
+                }
+                r.rest = &[];
+                Message::Label(
+                    String::from_utf8(rest.to_vec())
+                        .map_err(|_| LinkError::damaged("a label that is not UTF-8"))?,
+                )
             }
             BYE => Message::Bye,
             _ => return Err(LinkError::damaged("a message of no known type")),
@@ -519,6 +546,8 @@ mod tests {
                 transcript: [3; 32],
             },
             Message::Take(Take::Yes),
+            Message::Label("the desk".into()),
+            Message::Label(String::new()),
             Message::Take(Take::TooLarge { limit: 8 << 30 }),
             Message::Bye,
         ];
@@ -543,7 +572,7 @@ mod tests {
     fn a_message_cut_short_or_lengthened_does_not_read() {
         for message in every_message() {
             let bytes = message.encode().unwrap();
-            if !matches!(message, Message::Chunk(_)) {
+            if !matches!(message, Message::Chunk(_) | Message::Label(_)) {
                 let mut longer = bytes.clone();
                 longer.push(0);
                 assert!(Message::decode(&longer).is_err(), "{message:?}");
@@ -551,7 +580,7 @@ mod tests {
             for cut in 0..bytes.len() {
                 if let Ok(read) = Message::decode(&bytes[..cut]) {
                     assert!(
-                        matches!(read, Message::Chunk(_)),
+                        matches!(read, Message::Chunk(_) | Message::Label(_)),
                         "{message:?} cut at {cut}"
                     );
                 }
@@ -564,6 +593,10 @@ mod tests {
         assert!(Message::decode(&answer).is_err());
         assert!(Message::decode(&[TAKE, 0, 0, 0, 0, 0, 0, 0, 0, 1]).is_err());
         assert!(Message::decode(&[TAKE, 2, 0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+        assert!(Message::decode(&[LABEL, 0xff, 0xfe]).is_err());
+        let mut long = vec![LABEL];
+        long.extend(vec![b'a'; MAX_LABEL_BYTES + 1]);
+        assert!(Message::decode(&long).is_err());
         assert!(Message::decode(&[VERDICT, 9, 0]).is_err());
         assert!(Message::decode(&[OFFER, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0xff, 0xfe, 0]).is_err());
         let mut too_long = vec![CHUNK];

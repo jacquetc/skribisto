@@ -64,10 +64,12 @@
 //! # What the handshake shows before the code is proved
 //!
 //! The `XX` pattern sends each side's static public key, encrypted under keys the
-//! pre-shared key does not enter yet: the host's (with its label) to whoever
-//! connects, the guest's to whoever answers as the host. Someone on the local network
-//! can therefore learn a device's public key, and recognise that device later by it.
-//! It learns nothing else, and cannot open the session. This is the price of `XX`
+//! pre-shared key does not enter yet: the host's to whoever connects, the guest's to
+//! whoever answers as the host. Someone on the local network can therefore learn a
+//! device's public key, and recognise that device later by it. It learns nothing
+//! else, and cannot open the session. The labels are not among what it learns: the
+//! host's travels after READY, the guest's in message 3, both under keys the code
+//! entered. This is the price of `XX`
 //! with the key in its last message, which is what lets a wrong code be told apart;
 //! it is not hidden.
 //!

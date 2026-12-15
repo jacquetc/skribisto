@@ -119,10 +119,7 @@ fn a_guest_with_the_typed_code_opens_the_session() {
     )
     .unwrap();
     assert_eq!(guest.peer().label, "the desk");
-    assert_eq!(
-        waited(&host).unwrap().label,
-        "the laptop"
-    );
+    assert_eq!(waited(&host).unwrap().label, "the laptop");
 }
 
 /// A wrong secret is refused, said as such, and counted; the session listens on.
@@ -190,10 +187,7 @@ fn a_fourth_attempt_finds_the_session_closed() {
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::TooManyAttempts));
     let e = join_as(&target, &keys, "x", &clock).unwrap_err();
     assert!(matches!(e, LinkError::SessionClosed), "{e}");
-    assert!(matches!(
-        waited(&host),
-        Err(LinkError::TooManyAttempts)
-    ));
+    assert!(matches!(waited(&host), Err(LinkError::TooManyAttempts)));
 }
 
 /// A first message recorded and replayed, with the last message of an attempt that
@@ -372,10 +366,7 @@ fn a_host_of_another_version_refuses_this_guest() {
         .unwrap_err();
         assert!(matches!(e, LinkError::OtherVersion), "{version}: {e}");
         wait_for_stage(&host, |_| host.failed_attempts() == 1);
-        assert!(matches!(
-            waited(&host),
-            Err(LinkError::OtherVersion)
-        ));
+        assert!(matches!(waited(&host), Err(LinkError::OtherVersion)));
         host.close();
     }
 }
@@ -531,10 +522,7 @@ fn a_guest_that_does_not_answer_or_leaves_ends_the_session() {
     assert_eq!(host.stage(), HostStage::PeerDeciding);
     clock.advance(Duration::from_secs(1));
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerUnanswered));
-    assert!(matches!(
-        waited(&host),
-        Err(LinkError::PeerUnanswered)
-    ));
+    assert!(matches!(waited(&host), Err(LinkError::PeerUnanswered)));
     drop(guest);
 
     let host = host_on(&clock);
@@ -548,10 +536,7 @@ fn a_guest_that_does_not_answer_or_leaves_ends_the_session() {
     wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
     drop(guest);
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerLeft));
-    assert!(matches!(
-        waited(&host),
-        Err(LinkError::PeerGone)
-    ));
+    assert!(matches!(waited(&host), Err(LinkError::PeerGone)));
 }
 
 /// Closing while the guest's writer decides tells the guest goodbye, and leaves no
@@ -680,10 +665,7 @@ fn the_listener_is_gone_after_close() {
         "the codes are wiped"
     );
     assert!(!host.listening());
-    assert!(matches!(
-        waited(&host),
-        Err(LinkError::SessionClosed)
-    ));
+    assert!(matches!(waited(&host), Err(LinkError::SessionClosed)));
     let e = join_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock).unwrap_err();
     assert!(matches!(e, LinkError::SessionClosed), "{e}");
     host.close();
@@ -702,10 +684,7 @@ fn the_listener_is_gone_after_its_time() {
     clock.advance(Duration::from_secs(1));
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::Expired));
     assert!(!host.listening());
-    assert!(matches!(
-        waited(&host),
-        Err(LinkError::Expired)
-    ));
+    assert!(matches!(waited(&host), Err(LinkError::Expired)));
 }
 
 /// A cancelled wait stops waiting and nothing else: the session listens on.
@@ -1162,10 +1141,7 @@ fn a_bare_connect_is_not_an_attempt_but_a_flood_ends_the_session() {
         s == HostStage::Ended(EndReason::TooManyConnections)
     });
     assert!(!host.listening());
-    assert!(matches!(
-        waited(&host),
-        Err(LinkError::TooManyConnections)
-    ));
+    assert!(matches!(waited(&host), Err(LinkError::TooManyConnections)));
 }
 
 /// A hello trickled a byte at a time, each well inside the time a frame is given:
@@ -1246,10 +1222,7 @@ fn a_stalled_attempt_does_not_keep_the_real_guest_out() {
         &clock,
     )
     .unwrap();
-    assert_eq!(
-        waited(&host).unwrap().label,
-        "the laptop"
-    );
+    assert_eq!(waited(&host).unwrap().label, "the laptop");
     // The stalled attempt stops as listening does, and is not counted.
     let mut byte = [0u8; 1];
     soon("the stalled attempt is closed", || {
@@ -1591,7 +1564,7 @@ fn pretender_at(
                     let _ = conn.read_frame(64, &never(), Wait::Idle, "x");
                     return;
                 }
-                let n = hs.write_message(b"the desk", &mut buf).unwrap();
+                let n = hs.write_message(&[], &mut buf).unwrap();
                 conn.write_frame(
                     &handshake::frame(handshake::NOISE, &buf[..n]),
                     &never(),
@@ -1660,10 +1633,7 @@ fn a_pretender_on_the_first_address_does_not_stop_the_guest() {
     )
     .unwrap();
     assert_eq!(guest.peer().label, "the desk");
-    assert_eq!(
-        waited(&host).unwrap().label,
-        "the laptop"
-    );
+    assert_eq!(waited(&host).unwrap().label, "the laptop");
     fake.join().unwrap();
 }
 
@@ -2211,7 +2181,9 @@ fn a_late_failed_attempt_counts_for_nothing_once_a_guest_is_in() {
         host.attempt_ends(LinkError::WrongCode { said_last: false });
     }
     assert!(!host.refusal_counted(), "a late refusal is not the last");
-    soon("the late attempts are taken", || host.attempts_running() == 0);
+    soon("the late attempts are taken", || {
+        host.attempts_running() == 0
+    });
     session_looked(&host);
     assert_eq!(host.stage(), HostStage::PeerDeciding);
     assert_eq!(host.failed_attempts(), 2);
@@ -2232,6 +2204,67 @@ fn the_first_addresses_that_bind_are_kept() {
         .collect();
     candidates.push("127.0.0.1".parse().unwrap());
     let (listeners, bound, _port) = crate::host::bind_first(&candidates).unwrap();
-    assert_eq!(bound, vec!["127.0.0.1".parse::<std::net::IpAddr>().unwrap()]);
+    assert_eq!(
+        bound,
+        vec!["127.0.0.1".parse::<std::net::IpAddr>().unwrap()]
+    );
     assert_eq!(listeners.len(), 1);
+}
+
+/// A device that reaches the port with the typed path's public prologue and no
+/// code reads message 2, and finds nothing in it: the host's label comes only
+/// after the code is proved, as the transport message after READY, which the
+/// honest guest reads.
+#[test]
+fn a_device_without_the_code_learns_no_label() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut conn = raw_conn(&host, &clock);
+    let hello = handshake::hello(Mode::Typed, handshake::VERSION);
+    let prologue = handshake::prologue(&hello, &handshake::typed_binding(host.port()));
+    // A code drawn at random: not the session's.
+    let psk = TypedCode::generate().unwrap().key().unwrap();
+    let mut hs = snow::Builder::new(handshake::params().unwrap())
+        .local_private_key(DeviceKeys::generate().unwrap().private())
+        .unwrap()
+        .prologue(&prologue)
+        .unwrap()
+        .psk(3, &psk)
+        .unwrap()
+        .build_initiator()
+        .unwrap();
+    let mut buf = vec![0u8; MAX_HANDSHAKE_FRAME];
+    conn.write_frame(
+        &handshake::frame(handshake::HELLO, &hello),
+        &never(),
+        crate::IDLE_LIMIT,
+    )
+    .unwrap();
+    let n = hs.write_message(&[], &mut buf).unwrap();
+    conn.write_frame(
+        &handshake::frame(handshake::NOISE, &buf[..n]),
+        &never(),
+        crate::IDLE_LIMIT,
+    )
+    .unwrap();
+    let m2 = conn
+        .read_frame(MAX_HANDSHAKE_FRAME, &never(), Wait::Idle, "message 2")
+        .unwrap();
+    assert_eq!(m2[0], handshake::NOISE);
+    let read = hs.read_message(&m2[1..], &mut buf).unwrap();
+    assert_eq!(read, 0, "message 2 carries no label");
+    assert!(
+        !m2.windows(b"the desk".len()).any(|w| w == b"the desk"),
+        "the label is not on the wire in the clear"
+    );
+    drop(conn);
+    // The honest guest still learns it, once the code is proved.
+    let target = JoinTarget::typed(
+        &format!("{}:{}", host.addresses()[0], host.port()),
+        &host.typed_code(),
+    )
+    .unwrap();
+    let guest = join_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock).unwrap();
+    assert_eq!(guest.peer().label, "the desk");
 }

@@ -359,7 +359,7 @@ impl std::fmt::Debug for HostSession {
 impl HostSession {
     /// Listen, and start the session's thread (see the module note).
     pub fn open(config: HostConfig) -> Result<Self, LinkError> {
-        let mut candidates = match &config.allowed {
+        let candidates = match &config.allowed {
             Some(allowed) => config.policy.allowed_listen_addresses(allowed)?,
             None => config.policy.listen_addresses()?,
         };
