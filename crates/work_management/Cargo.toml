@@ -38,6 +38,8 @@ rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 [dev-dependencies]
 # Only the save/load round-trip test writes to a scratch dir directly.
 tempfile = "3"
+# Reads a saved list through the struct an older build has, to show it opens.
+ron = "0.12.2"
 
 [lints]
 workspace = true

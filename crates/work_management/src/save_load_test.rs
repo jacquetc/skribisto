@@ -1458,6 +1458,85 @@ fn progress_snapshots_survive_a_double_round_trip() {
     );
 }
 
+/// A build that does not know what a merge joined a day from opens a project whose
+/// rows say it: `snapshots.ron`, written with parts, read through the row as such a
+/// build has it (the same struct name, every field but `joined`). serde passes over a
+/// field the struct does not name, nested parts included. And a row with no part is
+/// written exactly as before the field: nothing of it is on disk.
+#[test]
+fn a_build_without_parts_reads_rows_that_carry_them() {
+    mod older {
+        /// `ProgressSnapshotFile` before `joined`.
+        #[derive(Debug, serde::Deserialize)]
+        #[allow(dead_code)]
+        pub struct ProgressSnapshotFile {
+            pub file_id: u64,
+            pub created_at: String,
+            pub updated_at: String,
+            pub day: String,
+            pub total_word_count: i64,
+            pub total_char_count: Option<i64>,
+            pub book_item_ids: Vec<u64>,
+            pub book_word_counts: Vec<i64>,
+            #[serde(default)]
+            pub counting_rule: i64,
+            #[serde(default)]
+            pub baseline_word_count: Option<i64>,
+            #[serde(default)]
+            pub baseline_book_word_counts: Vec<i64>,
+        }
+    }
+    const T: &str = "2020-01-01T00:00:00+00:00";
+    let row = |file_id: u64, joined: Vec<skrib::JoinedPart>| skrib::ProgressSnapshotFile {
+        file_id,
+        created_at: T.into(),
+        updated_at: T.into(),
+        day: format!("2020-05-0{file_id}T00:00:00+00:00"),
+        total_word_count: 1200,
+        total_char_count: None,
+        book_item_ids: vec![300],
+        book_word_counts: vec![1200],
+        counting_rule: 2,
+        baseline_word_count: Some(1100),
+        baseline_book_word_counts: vec![1100],
+        joined,
+    };
+    let mut bundle = sample_bundle();
+    bundle.progress_snapshots = vec![
+        row(
+            1,
+            vec![skrib::JoinedPart {
+                state: "0123456789abcdef0123456789abcdef".into(),
+                words: 40,
+                book_item_ids: vec![300],
+                book_word_counts: vec![40],
+            }],
+        ),
+        row(2, vec![]),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("A");
+    skrib::write_bundle(path.to_str().unwrap(), SkribShape::ExplodedFolder, &bundle).unwrap();
+    let text = std::fs::read_to_string(path.join("snapshots.ron")).unwrap();
+    assert!(text.contains("JoinedPart"), "the parts are on disk: {text}");
+    assert_eq!(
+        text.matches("joined").count(),
+        1,
+        "a row with none has no field"
+    );
+    let rows: Vec<older::ProgressSnapshotFile> =
+        ron::from_str(&text).expect("an older build reads it");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        (
+            rows[0].file_id,
+            rows[0].total_word_count,
+            rows[0].baseline_word_count
+        ),
+        (1, 1200, Some(1100))
+    );
+}
+
 /// A pre-v2 bundle whose `project.skrib` lacks `unique_id` must still load
 /// (serde default) and be *healed* — the store gets a freshly minted id.
 #[test]

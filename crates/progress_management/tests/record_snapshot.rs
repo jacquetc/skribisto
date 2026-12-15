@@ -1442,3 +1442,71 @@ fn the_row_written_last_stays_last_through_the_millisecond_form_rows_are_kept_in
         "the row written last, as kept"
     );
 }
+
+/// What a merge joined a day from stays with the day: a record of the day writes its
+/// new row with the parts of the row it replaces, whatever it adds, and a record of
+/// another day gives its row none.
+#[test]
+fn a_record_of_a_joined_day_keeps_what_it_was_joined_from() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    let work_id = new_project(dir.path(), &db, &hub);
+    record_progress_snapshot(
+        &db,
+        &hub,
+        &rec(work_id, day("2026-12-01T09:00:00+00:00"), 100),
+    )
+    .unwrap();
+    let mut update =
+        direct_access::UpdateProgressSnapshotDto::from(row_of(&db, "2026-12-01T00:00:00+00:00"));
+    update.joined_states = vec![
+        "0123456789abcdef0123456789abcdef".into(),
+        "fedcba9876543210fedcba9876543210".into(),
+    ];
+    update.joined_word_counts = vec![40, 25];
+    update.joined_book_parts = vec![1];
+    update.joined_book_item_ids = vec![7];
+    update.joined_book_word_counts = vec![25];
+    progress_snapshot_controller::update(&db, &hub, &update).unwrap();
+
+    record_progress_snapshot(
+        &db,
+        &hub,
+        &rec(work_id, day("2026-12-01T10:00:00+00:00"), 130),
+    )
+    .unwrap();
+    let joined = row_of(&db, "2026-12-01T00:00:00+00:00");
+    assert_eq!(joined.total_word_count, 130, "the record was written");
+    assert_eq!(
+        (
+            joined.joined_states.clone(),
+            joined.joined_word_counts.clone(),
+            joined.joined_book_parts.clone(),
+            joined.joined_book_item_ids.clone(),
+            joined.joined_book_word_counts.clone(),
+        ),
+        (
+            update.joined_states.clone(),
+            update.joined_word_counts.clone(),
+            update.joined_book_parts.clone(),
+            update.joined_book_item_ids.clone(),
+            update.joined_book_word_counts.clone(),
+        ),
+        "the day's parts carried over"
+    );
+
+    record_progress_snapshot(
+        &db,
+        &hub,
+        &rec(work_id, day("2026-12-02T09:00:00+00:00"), 150),
+    )
+    .unwrap();
+    let next = row_of(&db, "2026-12-02T00:00:00+00:00");
+    assert!(next.joined_states.is_empty(), "another day's row has none");
+    assert_eq!(
+        row_of(&db, "2026-12-01T00:00:00+00:00").joined_states,
+        update.joined_states,
+        "the joined day keeps them"
+    );
+}
