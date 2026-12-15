@@ -107,8 +107,12 @@
 //! nothing. No definition could say where it led. Its words are kept, and so is the
 //! heading's. A heading of the same text kept as written after it is then the first of
 //! that text and takes the id the refused one had (`#Title` for `#Title-1`): a link
-//! found by the text still finds it, and one written with the old id as its address
-//! does not.
+//! found by the text still finds it, one written with its old id as its address does
+//! not, and one written with the refused heading's id as its address (a definition's,
+//! say) now names it. The parser reserves a heading's automatic id even when an
+//! attribute gives it another, so a refused heading with a given id frees that
+//! automatic one too: an address written with it, which named nothing, names the
+//! kept heading that takes it.
 
 use std::ops::Range;
 

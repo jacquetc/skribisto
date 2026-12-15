@@ -1177,9 +1177,13 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                 let id = address.strip_prefix('#')?;
                 headings.iter().position(|(heading, _)| heading == id)
             };
-            // One exemption, and only where it applies: a link found by a heading
-            // that stands in a refused block finds what the kept blocks let it find,
-            // since that heading is stored as its words and is no heading any more.
+            // One exemption, and only where it applies: when a heading stands in a
+            // refused block, a link that names it (by its text or by its id as an
+            // address), or whose address `#id` names no kept heading, finds what the
+            // kept blocks alone let it find. That heading is stored as its words and
+            // is no heading any more, and the ids it took (its own, and the automatic
+            // one the parser reserves for it even when it is given another) are free.
+            let refused_heading = kept_headings.len() < headings.len();
             let mut found: Vec<(String, String)> = Vec::new();
             for (whole, alone) in kept.into_iter().zip(alone) {
                 let finds = match heading(&whole.address, &headings) {
@@ -1188,14 +1192,17 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                         .position(|&kept| kept == headings[at].1)
                     {
                         Some(kept) => format!("heading {kept}"),
-                        None if whole.by_heading => {
-                            match heading(&alone.address, &alone_headings) {
-                                Some(kept) => format!("heading {kept}"),
-                                None => alone.finds.clone(),
-                            }
-                        }
-                        None => whole.finds.clone(),
+                        None => match heading(&alone.address, &alone_headings) {
+                            Some(kept) => format!("heading {kept}"),
+                            None => alone.finds.clone(),
+                        },
                     },
+                    None if refused_heading && whole.address.starts_with('#') => {
+                        match heading(&alone.address, &alone_headings) {
+                            Some(kept) => format!("heading {kept}"),
+                            None => alone.finds.clone(),
+                        }
+                    }
                     None => whole.finds.clone(),
                 };
                 found.push((finds, whole.attributes));
@@ -1748,6 +1755,25 @@ fn a_link_or_a_picture_found_by_a_heading_in_a_refused_block_finds_nothing() {
         "{deep}\n`\n{{#night}}\n# Un e\u{301}te\u{301}\n\nVoir ![lampe][Un e\u{301}te\u{301}] et e\u{301}te\u{301}.\n"
     );
     stored_as_promised(&named).expect("what is promised of every text");
+    // An address with the refused heading's id, and one with the automatic id the
+    // parser reserved for a refused heading given another: each names the kept
+    // heading of that text once the refused one is words. The two cases the
+    // property found at 150,000 cases.
+    for refused in ["# Un", "{#autre}\n# Un"] {
+        let djot = format!("::: x\n{refused}\n\n{deep}\n:::\n[voir]: #Un\n\n[voir][]\n\n# Un\n");
+        let stored = storable_djot(djot.clone()).expect("stored");
+        assert!(
+            stored.djot.ends_with("[voir]: #Un\n\n[voir][]\n\n# Un\n"),
+            "{:?}",
+            stored.djot
+        );
+        let finds = &link_finds(&stored.djot)[0].1;
+        assert!(
+            finds.starts_with("element ") && finds.ends_with(" of 1"),
+            "{finds:?}"
+        );
+        stored_as_promised(&djot).expect("what is promised of every text");
+    }
     // A heading whose id is typed with combining accents: the limit is told by the
     // heading, whatever form its id is in. The case the property found at 150,000
     // cases.
