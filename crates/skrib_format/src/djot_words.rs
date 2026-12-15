@@ -260,6 +260,23 @@ pub(crate) fn attribute_line(block: &str) -> Option<&str> {
     Some(trimmed(&line[read.attributes?..]))
 }
 
+/// Whether `block`, one of [`top_blocks`]' pieces, ends inside a code block it leaves
+/// open: an unclosed fence in a list's item, a footnote or a quotation, which their
+/// end closes. A blank line after it, or a line at the margin, would be one more line
+/// of that code; [`NOTE_END`] ends it and is nothing.
+pub(crate) fn ends_in_open_code(block: &str) -> bool {
+    let mut nesting = Nesting::default();
+    let mut open = false;
+    for line in block.split_inclusive('\n') {
+        let read = nesting.read_line(line, MAX_SCAN_DEPTH);
+        if read.depth > MAX_SCAN_DEPTH {
+            return false;
+        }
+        open = read.fence.is_some() || read.raw.is_some();
+    }
+    open
+}
+
 /// Whether `cell`, a cell of a table row without the whitespace around it, is one of
 /// a ruler's: dashes, with a colon or a dash at either end. The parser's own rule
 /// (`jotdown`'s `parse_table`), by which a row is the table's ruler, and shows
@@ -656,8 +673,9 @@ impl Piece {
     }
 }
 
-/// A line that ends a footnote definition written before it and is nothing itself: a
-/// comment, as an attribute line holds one. See [`BlockRead::ends_in_a_note`].
+/// A line that ends a footnote definition written before it, or code a kept block
+/// leaves open, and is nothing itself: a comment, as an attribute line holds one,
+/// given to nothing. See [`BlockRead::ends_in_a_note`] and [`ends_in_open_code`].
 pub(crate) const NOTE_END: &str = "{% %}\n\n";
 
 impl BlockRead {

@@ -2427,6 +2427,32 @@ fn an_attribute_line_of_a_flattened_element_goes_with_it() {
     );
 }
 
+/// Code a kept block leaves open, in a list's item, a footnote or a quotation, ends
+/// where the block ends: a blank line put after it before a refused block's words was
+/// one more line of the code, since the item goes on through it, and a line at the
+/// margin would be too. A comment line, which is nothing, ends it. The case the
+/// property found at 150,000 cases.
+#[test]
+fn code_a_kept_block_leaves_open_keeps_its_lines() {
+    let deep = refused_line();
+    let words = "lamp \u{e9}t\u{e9}";
+    for kept in [
+        "- ```\n  lamp\n",
+        "[^n]: ```\n      lamp\n",
+        "> ```\n> lamp\n",
+    ] {
+        let djot = format!("{kept}::: x\n{deep}\n:::\n");
+        let stored = storable_djot(djot.clone()).expect("stored");
+        assert_eq!(
+            stored.djot,
+            format!("{kept}{{% %}}\n\n{words}\n"),
+            "{kept:?}"
+        );
+        assert_eq!(reading(&stored.djot).code, reading(&djot).code, "{kept:?}");
+        stored_as_promised(&djot).unwrap_or_else(|e| panic!("{kept:?}: {e}"));
+    }
+}
+
 /// A footnote whose first line holds only an attribute set is a footnote, not an
 /// attribute line: it was held as one, given to the refused quotation under it, and
 /// lost with it. The case the property found at 150,000 cases.

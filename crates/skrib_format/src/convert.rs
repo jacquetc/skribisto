@@ -689,6 +689,8 @@ fn stored_by_block(djot: &str) -> Option<String> {
     // (`djot_words::block_read`), which stores them where it gave them or not at all.
     let mut above: Vec<&str> = Vec::new();
     let mut held = String::new();
+    // Whether the text so far ends inside a code block a kept block leaves open.
+    let mut in_open_code = false;
     for range in crate::djot_words::top_blocks(djot) {
         let block = &djot[range];
         let as_written = if crate::djot_depth::check(block).is_ok() {
@@ -714,11 +716,20 @@ fn stored_by_block(djot: &str) -> Option<String> {
             }
             out.push_str(&block);
             ends_with_words = false;
+            in_open_code = crate::djot_words::ends_in_open_code(&block);
         } else {
             // A blank line on each side, so that the paragraphs join neither what
             // stands before them (a list item goes on through a paragraph's line) nor
             // what follows.
-            if !out.is_empty() && !out.ends_with("\n\n") {
+            // But after code a kept block leaves open, a blank line would be one more
+            // line of it, and so would a line at the margin: a comment line, which is
+            // nothing, ends it first.
+            if std::mem::take(&mut in_open_code) {
+                if !out.ends_with('\n') {
+                    out.push('\n');
+                }
+                out.push_str(crate::djot_words::NOTE_END);
+            } else if !out.is_empty() && !out.ends_with("\n\n") {
                 out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
             }
             // Its words, and what of it is no word and is kept as what it is (see
