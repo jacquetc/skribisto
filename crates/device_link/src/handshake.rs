@@ -106,10 +106,13 @@ const MAGIC: &[u8; 4] = b"SKLK";
 /// there when the other side speaks another (`REJECT_OTHER_VERSION`), before the
 /// session opens and so before any byte of a project. Version 2 is every message of
 /// `crate::message` as it stands: version 1 with the guest's answer
-/// (`Message::Answer`) first after the handshake, and the receiver's word on a
-/// copy's size (`Message::Take`) before any byte of it. Any later addition to the
-/// wire (a message, a field, a value) must raise it. Version 1 was never released:
-/// no build speaks both, and a device of version 1 is refused as any other.
+/// (`Message::Answer`) first after the handshake, the receiver's word on a
+/// copy's size (`Message::Take`) before any byte of it, the host's label as the
+/// first transport message (`Message::Label`, message 2 empty), and both sides'
+/// `Message::Judging` while a writer decides. Any later addition to the
+/// wire (a message, a field, a value) must raise it. Version 1 was never released,
+/// and version 2 was settled before any build of it was: no build speaks two
+/// wires under one number, and a device of version 1 is refused as any other.
 ///
 /// The refusal cannot be authenticated: the two sides share no key yet, and a
 /// device of another version may not even speak this handshake. It says only "other
