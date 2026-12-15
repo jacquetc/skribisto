@@ -85,9 +85,11 @@
 //!   `[link-expired]`, `[link-wrong-code]`, `[link-timed-out]`, `[link-peer-gone]`,
 //!   `[link-frame-too-large]`, `[link-transfer-damaged]`,
 //!   `[link-unexpected-message]`, `[link-no-private-address]`, `[link-not-a-code]`
-//!   (a code is never quoted), `[link-other-version]`, `[link-copy-too-large]`.
+//!   (a code is never quoted), `[link-other-version]`, `[link-copy-too-large]`,
+//!   `[link-no-allowed-address]`.
 //!   Followed by an address: `[link-unreachable]` (no answer at all: the network, or
-//!   the permission to use it; never a wrong code), `[link-not-private-address]`.
+//!   the permission to use it; never a wrong code), `[link-not-private-address]`,
+//!   `[link-not-an-address]` (the entry of `allowed_addresses` as given).
 //!   Followed by a path: `[link-copy-unreadable]`, `[link-copy-changed]`, `[link-other-project]`,
 //!   `[link-state-unreadable]`.
 //!   Followed by a session id: `[link-no-session]`, `[link-busy]` (the session

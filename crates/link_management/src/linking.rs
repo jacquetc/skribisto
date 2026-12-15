@@ -162,6 +162,13 @@ pub const UNEXPECTED_MESSAGE_TAG: &str = "[link-unexpected-message]";
 pub const NOT_PRIVATE_TAG: &str = "[link-not-private-address]";
 /// This computer has no address on a private local network to listen on. No path.
 pub const NO_PRIVATE_ADDRESS_TAG: &str = "[link-no-private-address]";
+/// An entry of prepare_link's allowed_addresses is not one address to listen on:
+/// it does not read as an IP address, or it is the unspecified, a multicast or the
+/// broadcast address. The entry follows, as given. Nothing was opened.
+pub const NOT_AN_ADDRESS_TAG: &str = "[link-not-an-address]";
+/// None of prepare_link's allowed_addresses can be listened on: none is an address
+/// of this computer, or none could be bound. No path. Nothing was opened.
+pub const NO_ALLOWED_ADDRESS_TAG: &str = "[link-no-allowed-address]";
 /// The text scanned, the address or the code typed does not read as one. No path:
 /// a code is never quoted.
 pub const NOT_A_CODE_TAG: &str = "[link-not-a-code]";
@@ -210,6 +217,8 @@ pub const TAGS: &[&str] = &[
     UNEXPECTED_MESSAGE_TAG,
     NOT_PRIVATE_TAG,
     NO_PRIVATE_ADDRESS_TAG,
+    NOT_AN_ADDRESS_TAG,
+    NO_ALLOWED_ADDRESS_TAG,
     NOT_A_CODE_TAG,
     OTHER_VERSION_TAG,
     COPY_TOO_LARGE_TAG,
@@ -288,6 +297,8 @@ fn told(e: LinkError, session: &str) -> anyhow::Error {
         }
         LinkError::NotPrivate { ref address } => refused(NOT_PRIVATE_TAG, address, why),
         LinkError::NoPrivateAddress => refused_alone(NO_PRIVATE_ADDRESS_TAG, why),
+        LinkError::NotAnAddress { ref text, .. } => refused(NOT_AN_ADDRESS_TAG, text, why),
+        LinkError::NoAllowedAddress { .. } => refused_alone(NO_ALLOWED_ADDRESS_TAG, why),
         LinkError::NotACode { .. } => refused_alone(NOT_A_CODE_TAG, why),
         LinkError::OtherVersion => refused_alone(OTHER_VERSION_TAG, why),
         LinkError::CopyTooLarge { .. } => refused_alone(COPY_TOO_LARGE_TAG, why),
@@ -427,6 +438,15 @@ fn prepare_on(
     clock: Arc<dyn Clock>,
 ) -> Result<PreparedLinkDto> {
     let state_dir = state_folder(&dto.state_dir)?;
+    // Read before anything is opened: a list that does not read opens nothing.
+    let allowed = if dto.allowed_addresses.is_empty() {
+        None
+    } else {
+        Some(
+            device_link::address::parse_allowed(policy, &dto.allowed_addresses)
+                .map_err(|e| told(e, ""))?,
+        )
+    };
     {
         let mut open = sessions();
         // A session that ended (its time, its attempts) holds nothing open any
@@ -441,8 +461,9 @@ fn prepare_on(
         }
     }
     let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
-    let session = HostSession::open(HostConfig::new(&dto.label, keys, policy, clock))
-        .map_err(|e| told(e, ""))?;
+    let mut config = HostConfig::new(&dto.label, keys, policy, clock);
+    config.allowed = allowed;
+    let session = HostSession::open(config).map_err(|e| told(e, ""))?;
     let id = format!("link-{}", uuid::Uuid::new_v4().simple());
     let qr = session.qr().clone();
     let prepared = PreparedLinkDto {
@@ -1841,6 +1862,17 @@ mod tests {
                 Some(NOT_PRIVATE_TAG),
             ),
             (LinkError::NoPrivateAddress, Some(NO_PRIVATE_ADDRESS_TAG)),
+            (
+                LinkError::NotAnAddress {
+                    text: "0.0.0.0".into(),
+                    why: "x",
+                },
+                Some(NOT_AN_ADDRESS_TAG),
+            ),
+            (
+                LinkError::NoAllowedAddress { why: "x".into() },
+                Some(NO_ALLOWED_ADDRESS_TAG),
+            ),
             (LinkError::NotACode { why: "x" }, Some(NOT_A_CODE_TAG)),
             (LinkError::OtherVersion, Some(OTHER_VERSION_TAG)),
             (

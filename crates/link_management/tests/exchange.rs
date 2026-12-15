@@ -288,6 +288,7 @@ fn prepare(host: &End, setup: &Setup) -> PreparedLinkDto {
         &PrepareLinkDto {
             label: "the desk".into(),
             state_dir: s(&host.state),
+            allowed_addresses: Vec::new(),
         },
         setup,
     )
@@ -1043,6 +1044,7 @@ fn one_session_at_a_time_and_an_unknown_one_is_said_so() {
         &PrepareLinkDto {
             label: String::new(),
             state_dir: s(&host.state),
+            allowed_addresses: Vec::new(),
         },
         &on_loopback(),
     )
@@ -1067,6 +1069,79 @@ fn one_session_at_a_time_and_an_unknown_one_is_said_so() {
         common::refusal_tags::path_after(&e, NO_SESSION_TAG).as_deref(),
         Some(first.session_id.as_str())
     );
+}
+
+/// A host given the addresses it may listen on listens on those of this computer,
+/// in the caller's order, and the exchange runs there; a list that does not read,
+/// or that names nothing of this computer, opens nothing. The program's own path
+/// takes loopback because it is named, and only then.
+#[test]
+fn the_addresses_a_caller_allows_are_the_only_ones_listened_on() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let with = |allowed: &[&str]| PrepareLinkDto {
+        label: "the desk".into(),
+        state_dir: s(&host.state),
+        allowed_addresses: allowed.iter().map(|a| a.to_string()).collect(),
+    };
+    // 127.0.0.2 is loopback, and no interface's address here: left out.
+    let prepared =
+        linking::prepare_with(&with(&["127.0.0.2", "127.0.0.1"]), &on_loopback()).expect("prepare");
+    assert_eq!(prepared.addresses, vec!["127.0.0.1".to_string()]);
+    assert!(
+        prepared.payload.contains("a=127.0.0.1&"),
+        "only that address"
+    );
+    let joining = guest_joins(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        on_loopback(),
+    );
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+    assert_eq!(
+        joining.join().unwrap().expect("join").outcome,
+        JoinLinkOutcome::Identical
+    );
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
+
+    let refused = |allowed: &[&str], tag: &str, subject: Option<&str>| {
+        let e = linking::prepare_with(&with(allowed), &on_loopback())
+            .unwrap_err()
+            .to_string();
+        match subject {
+            Some(subject) => assert_eq!(
+                common::refusal_tags::path_after(&e, tag).as_deref(),
+                Some(subject),
+                "{e}"
+            ),
+            None => assert!(common::refusal_tags::opens(&e, tag), "{e}"),
+        }
+        assert!(linking::open_session_ids().is_empty(), "{e}");
+    };
+    refused(
+        &["127.0.0.1", "0.0.0.0"],
+        NOT_AN_ADDRESS_TAG,
+        Some("0.0.0.0"),
+    );
+    refused(&["224.0.0.251"], NOT_AN_ADDRESS_TAG, Some("224.0.0.251"));
+    refused(&["localhost"], NOT_AN_ADDRESS_TAG, Some("localhost"));
+    refused(&["192.168.1.20"], NOT_PRIVATE_TAG, Some("192.168.1.20"));
+    refused(&["192.0.2.1"], NOT_PRIVATE_TAG, Some("192.0.2.1"));
+
+    // The program's path: a private address that is not this computer's opens
+    // nothing; loopback, named, is listened on.
+    let e = linking::prepare(&with(&["10.254.253.252"]))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        common::refusal_tags::opens(&e, NO_ALLOWED_ADDRESS_TAG),
+        "{e}"
+    );
+    assert!(linking::open_session_ids().is_empty());
+    let prepared = linking::prepare(&with(&["127.0.0.1"])).expect("prepare");
+    assert_eq!(prepared.addresses, vec!["127.0.0.1".to_string()]);
+    assert_eq!(close(&prepared), CloseLinkOutcome::Closed);
 }
 
 #[test]

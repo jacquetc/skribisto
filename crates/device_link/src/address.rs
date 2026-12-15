@@ -14,6 +14,11 @@
 //! Of the private addresses, the host listens on those of its real network
 //! interfaces when it has one, not on a container's virtual switch or a virtual
 //! machine's host-only network ([`InterfaceKind`]), and names its likeliest address first.
+//!
+//! A caller may instead name the addresses to listen on ([`parse_allowed`],
+//! [`AddressPolicy::allowed_listen_addresses`]): then only those of them that are
+//! addresses of this computer are listened on and named in the code, in the
+//! caller's order. They are still private addresses, or loopback when named.
 
 use crate::LinkError;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -65,6 +70,92 @@ impl AddressPolicy {
         }
         Ok(chosen)
     }
+
+    /// The addresses of `allowed` a session listens on, when the caller named them
+    /// ([`parse_allowed`] read them): those that are an address of an interface of
+    /// this computer that is up, in the caller's order, each once.
+    ///
+    /// The caller's list replaces the choice [`AddressPolicy::listen_addresses`]
+    /// makes; it does not narrow it. An interface the program would pass over on its
+    /// own (a virtual one beside a real one, a point-to-point link, loopback) is
+    /// listened on when the caller names its address: the caller knows which network
+    /// the other device is on. The caller's order is the order in the code: the
+    /// first named is the first tried. [`LinkError::NoAllowedAddress`] when none of
+    /// them is an address of this computer.
+    pub fn allowed_listen_addresses(self, allowed: &[IpAddr]) -> Result<Vec<IpAddr>, LinkError> {
+        let local: Vec<IpAddr> = if_addrs::get_if_addrs()
+            .map_err(|e| LinkError::io("listing this computer's network interfaces", e))?
+            .into_iter()
+            .filter(|i| i.is_oper_up() || i.is_loopback())
+            .map(|i| i.ip().to_canonical())
+            .collect();
+        let mut out: Vec<IpAddr> = Vec::new();
+        for ip in allowed {
+            let ip = ip.to_canonical();
+            if local.contains(&ip) && !out.contains(&ip) {
+                out.push(ip);
+            }
+        }
+        if out.is_empty() {
+            return Err(LinkError::NoAllowedAddress {
+                why: "none of them is an address of this computer".to_string(),
+            });
+        }
+        Ok(out)
+    }
+
+    /// Whether `ip` may be named in a caller's list of addresses to listen on: an
+    /// address this policy allows, or a loopback address (named, never chosen).
+    fn may_be_named(self, ip: IpAddr) -> bool {
+        ip.is_loopback() || self.allows(ip)
+    }
+}
+
+/// The addresses a caller allows a session to listen on, read strictly, in its
+/// order, each once (an IPv4 address written as IPv6 is read as that IPv4
+/// address).
+///
+/// Each must be written as an IP address and nothing else (no port, no zone, no
+/// space). Refused, naming the text: one that does not read, the unspecified
+/// address (it would listen on every interface), a multicast or a broadcast address
+/// ([`LinkError::NotAnAddress`]); and an address `policy` does not allow, a public
+/// one for instance ([`LinkError::NotPrivate`]). A loopback address is taken only
+/// because it is named: it reaches a caller on this same computer, and the program
+/// never chooses one on its own.
+pub fn parse_allowed(policy: AddressPolicy, texts: &[String]) -> Result<Vec<IpAddr>, LinkError> {
+    let mut out: Vec<IpAddr> = Vec::new();
+    for text in texts {
+        let refused = |why| LinkError::NotAnAddress {
+            text: text.clone(),
+            why,
+        };
+        let ip = text
+            .parse::<IpAddr>()
+            .map_err(|_| refused("it is not an IP address"))?
+            .to_canonical();
+        if ip.is_unspecified() {
+            return Err(refused(
+                "it is the unspecified address, which would listen on every interface",
+            ));
+        }
+        if ip.is_multicast() {
+            return Err(refused("it is a multicast address"));
+        }
+        if let IpAddr::V4(v4) = ip
+            && v4.is_broadcast()
+        {
+            return Err(refused("it is the broadcast address"));
+        }
+        if !policy.may_be_named(ip) {
+            return Err(LinkError::NotPrivate {
+                address: ip.to_string(),
+            });
+        }
+        if !out.contains(&ip) {
+            out.push(ip);
+        }
+    }
+    Ok(out)
 }
 
 /// What an interface is, as far as this computer says.
@@ -316,6 +407,94 @@ mod tests {
         assert!(rank(ip("192.168.0.1")) < rank(ip("10.0.0.1")));
         assert!(rank(ip("10.0.0.1")) < rank(ip("172.16.0.1")));
         assert!(rank(ip("169.254.1.1")) < rank(ip("fd00::1")));
+    }
+
+    /// A caller's list is read strictly: anything that is not one IP address is
+    /// refused, naming what was given; an address outside the policy is refused as
+    /// one; loopback passes only because it is named; the order is kept, each
+    /// address once, an IPv4 address written as IPv6 read as itself.
+    #[test]
+    fn a_callers_addresses_are_read_strictly() {
+        let texts = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let read = |list: &[&str]| parse_allowed(AddressPolicy::PrivateLan, &texts(list));
+        assert_eq!(
+            read(&[
+                "192.168.1.20",
+                "127.0.0.1",
+                "fd12::5",
+                "::ffff:192.168.1.20",
+                "::1"
+            ])
+            .unwrap(),
+            vec![
+                ip("192.168.1.20"),
+                ip("127.0.0.1"),
+                ip("fd12::5"),
+                ip("::1")
+            ]
+        );
+        assert!(read(&[]).unwrap().is_empty());
+        for (text, why) in [
+            ("", "not an IP address"),
+            (" 192.168.1.20", "not an IP address"),
+            ("192.168.1.20:4000", "not an IP address"),
+            ("fe80::1%eth0", "not an IP address"),
+            ("desk.local", "not an IP address"),
+            ("0.0.0.0", "unspecified"),
+            ("::", "unspecified"),
+            ("224.0.0.251", "multicast"),
+            ("ff02::fb", "multicast"),
+            ("255.255.255.255", "broadcast"),
+        ] {
+            match read(&["192.168.1.20", text]) {
+                Err(LinkError::NotAnAddress { text: said, why: w }) => {
+                    assert_eq!(said, text);
+                    assert!(w.contains(why), "{text:?}: {w}");
+                }
+                other => panic!("{text:?}: {other:?}"),
+            }
+        }
+        for public in ["8.8.8.8", "100.64.0.1", "fe80::1", "2001:db8::1"] {
+            match read(&[public]) {
+                Err(LinkError::NotPrivate { address }) => assert_eq!(address, public),
+                other => panic!("{public}: {other:?}"),
+            }
+        }
+        // Under the tests' policy, loopback only.
+        assert!(parse_allowed(AddressPolicy::Loopback, &texts(&["127.0.0.1"])).is_ok());
+        assert!(matches!(
+            parse_allowed(AddressPolicy::Loopback, &texts(&["192.168.1.20"])),
+            Err(LinkError::NotPrivate { .. })
+        ));
+    }
+
+    /// Of the addresses a caller names, those of this computer are listened on, in
+    /// its order; none of them is refused as such.
+    #[test]
+    fn only_this_computers_named_addresses_are_listened_on() {
+        let policy = AddressPolicy::PrivateLan;
+        assert_eq!(
+            policy
+                .allowed_listen_addresses(&[ip("192.0.2.77"), ip("127.0.0.1")])
+                .unwrap(),
+            vec![ip("127.0.0.1")]
+        );
+        assert!(matches!(
+            policy.allowed_listen_addresses(&[ip("10.254.253.252")]),
+            Err(LinkError::NoAllowedAddress { .. })
+        ));
+        assert!(matches!(
+            policy.allowed_listen_addresses(&[]),
+            Err(LinkError::NoAllowedAddress { .. })
+        ));
+        // Whatever private addresses this computer has, named in the reverse of
+        // the program's own order, they come in the caller's order.
+        if let Ok(mut own) = policy.listen_addresses() {
+            own.reverse();
+            let mut named = own.clone();
+            named.push(ip("127.0.0.1"));
+            assert_eq!(policy.allowed_listen_addresses(&named).unwrap(), named);
+        }
     }
 
     #[test]

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub struct PrepareLinkDto {
     pub label: String,
     pub state_dir: String,
+    pub allowed_addresses: Vec<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PreparedLinkDto {

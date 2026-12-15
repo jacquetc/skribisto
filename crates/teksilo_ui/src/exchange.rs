@@ -583,6 +583,8 @@ impl ExchangeViewModel {
                 let dto = PrepareLinkDto {
                     label: (self.inner.label)(),
                     state_dir: state_dir.to_string_lossy().into_owned(),
+                    // The program's own choice of this computer's addresses.
+                    allowed_addresses: Vec::new(),
                 };
                 let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
                 let prepare = self.inner.ports.prepare.clone();

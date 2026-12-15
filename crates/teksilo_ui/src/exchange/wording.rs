@@ -18,11 +18,12 @@
 use frontend::link_management::{
     BUSY_TAG, CANCELLED_AFTER_SENT_TAG, CANCELLED_TAG, COPY_CHANGED_TAG, COPY_TOO_LARGE_TAG,
     COPY_UNREADABLE_TAG, ENDED_WITHOUT_RESULT_TAG, EXPIRED_TAG, FRAME_TOO_LARGE_TAG,
-    HANDSHAKE_REFUSED_TAG, LOCAL_ERROR_TAG, NO_PLACE_TAG, NO_PRIVATE_ADDRESS_TAG, NO_SESSION_TAG,
-    NOT_A_CODE_TAG, NOT_CONFIRMED_TAG, NOT_PRIVATE_TAG, OTHER_PROJECT_TAG, OTHER_VERSION_TAG,
-    PEER_GONE_TAG, RECEIPT_UNCONFIRMED_TAG, SESSION_CLOSED_TAG, STATE_UNREADABLE_TAG,
-    TIMED_OUT_TAG, TOO_MANY_ATTEMPTS_TAG, TOO_MANY_CONNECTIONS_TAG, TRANSFER_DAMAGED_TAG,
-    UNEXPECTED_MESSAGE_TAG, UNREACHABLE_TAG, WRONG_CODE_TAG, WRONG_STEP_TAG,
+    HANDSHAKE_REFUSED_TAG, LOCAL_ERROR_TAG, NO_ALLOWED_ADDRESS_TAG, NO_PLACE_TAG,
+    NO_PRIVATE_ADDRESS_TAG, NO_SESSION_TAG, NOT_A_CODE_TAG, NOT_AN_ADDRESS_TAG, NOT_CONFIRMED_TAG,
+    NOT_PRIVATE_TAG, OTHER_PROJECT_TAG, OTHER_VERSION_TAG, PEER_GONE_TAG, RECEIPT_UNCONFIRMED_TAG,
+    SESSION_CLOSED_TAG, STATE_UNREADABLE_TAG, TIMED_OUT_TAG, TOO_MANY_ATTEMPTS_TAG,
+    TOO_MANY_CONNECTIONS_TAG, TRANSFER_DAMAGED_TAG, UNEXPECTED_MESSAGE_TAG, UNREACHABLE_TAG,
+    WRONG_CODE_TAG, WRONG_STEP_TAG,
 };
 use frontend::link_management::{
     JoinLinkOutcome, JoinRelation, LinkRelation, ReplyLinkOutcome, ServeLinkOutcome,
@@ -88,6 +89,8 @@ pub(crate) enum Refusal {
     UnexpectedMessage,
     NotPrivate,
     NoPrivateAddress,
+    NotAnAddress,
+    NoAllowedAddress,
     NotACode,
     OtherVersion,
     CopyTooLarge,
@@ -102,7 +105,7 @@ pub(crate) enum Refusal {
 impl Refusal {
     /// Every sentence, for the tests that read each in every locale.
     #[cfg(test)]
-    pub(crate) const ALL: [Refusal; 50] = [
+    pub(crate) const ALL: [Refusal; 52] = [
         Refusal::CancelledNothing,
         Refusal::CancelledAwait,
         Refusal::CancelledWriteOffer,
@@ -144,6 +147,8 @@ impl Refusal {
         Refusal::UnexpectedMessage,
         Refusal::NotPrivate,
         Refusal::NoPrivateAddress,
+        Refusal::NotAnAddress,
+        Refusal::NoAllowedAddress,
         Refusal::NotACode,
         Refusal::OtherVersion,
         Refusal::CopyTooLarge,
@@ -209,6 +214,8 @@ impl Refusal {
             Refusal::UnexpectedMessage => tr!(exchange_refused_unexpected_message()),
             Refusal::NotPrivate => tr!(exchange_refused_not_private(address = subject)),
             Refusal::NoPrivateAddress => tr!(exchange_refused_no_private_address()),
+            Refusal::NotAnAddress => tr!(exchange_refused_not_an_address(address = subject)),
+            Refusal::NoAllowedAddress => tr!(exchange_refused_no_allowed_address()),
             Refusal::NotACode => tr!(exchange_refused_not_a_code()),
             Refusal::OtherVersion => tr!(exchange_refused_other_version()),
             Refusal::CopyTooLarge => tr!(exchange_refused_copy_too_large()),
@@ -237,7 +244,7 @@ pub(crate) fn cancelled(step: Step) -> Refusal {
 }
 
 /// Every tag `link_management` answers with.
-pub(crate) const LINK_TAGS: [&str; 31] = [
+pub(crate) const LINK_TAGS: [&str; 33] = [
     CANCELLED_TAG,
     CANCELLED_AFTER_SENT_TAG,
     RECEIPT_UNCONFIRMED_TAG,
@@ -261,6 +268,8 @@ pub(crate) const LINK_TAGS: [&str; 31] = [
     UNEXPECTED_MESSAGE_TAG,
     NOT_PRIVATE_TAG,
     NO_PRIVATE_ADDRESS_TAG,
+    NOT_AN_ADDRESS_TAG,
+    NO_ALLOWED_ADDRESS_TAG,
     NOT_A_CODE_TAG,
     OTHER_VERSION_TAG,
     COPY_TOO_LARGE_TAG,
@@ -341,6 +350,8 @@ pub(crate) fn refusal(step: Step, tag: &str) -> Option<Refusal> {
         t if t == UNEXPECTED_MESSAGE_TAG => Refusal::UnexpectedMessage,
         t if t == NOT_PRIVATE_TAG => Refusal::NotPrivate,
         t if t == NO_PRIVATE_ADDRESS_TAG => Refusal::NoPrivateAddress,
+        t if t == NOT_AN_ADDRESS_TAG => Refusal::NotAnAddress,
+        t if t == NO_ALLOWED_ADDRESS_TAG => Refusal::NoAllowedAddress,
         t if t == NOT_A_CODE_TAG => Refusal::NotACode,
         t if t == OTHER_VERSION_TAG => Refusal::OtherVersion,
         t if t == COPY_TOO_LARGE_TAG => Refusal::CopyTooLarge,

@@ -25,7 +25,7 @@ const STEPS: [Step; 7] = [
 /// Each tag, and its sentence when answered by Prepare, Await, Serve, Reply,
 /// Join, List and Forget. Where a cell differs from its row's others, the
 /// meaning differs by step or by role: a guest is never told to show a new code.
-const TABLE: [(&str, [Refusal; 7]); 31] = [
+const TABLE: [(&str, [Refusal; 7]); 33] = [
     (
         CANCELLED_TAG,
         [
@@ -148,6 +148,8 @@ const TABLE: [(&str, [Refusal; 7]); 31] = [
     (UNEXPECTED_MESSAGE_TAG, [R::UnexpectedMessage; 7]),
     (NOT_PRIVATE_TAG, [R::NotPrivate; 7]),
     (NO_PRIVATE_ADDRESS_TAG, [R::NoPrivateAddress; 7]),
+    (NOT_AN_ADDRESS_TAG, [R::NotAnAddress; 7]),
+    (NO_ALLOWED_ADDRESS_TAG, [R::NoAllowedAddress; 7]),
     (NOT_A_CODE_TAG, [R::NotACode; 7]),
     (OTHER_VERSION_TAG, [R::OtherVersion; 7]),
     (COPY_TOO_LARGE_TAG, [R::CopyTooLarge; 7]),
@@ -223,7 +225,7 @@ fn a_guest_is_never_told_to_show_a_new_code() {
 }
 
 /// Every sentence, in English, as it is read.
-const REFUSALS: [(Refusal, &str); 50] = [
+const REFUSALS: [(Refusal, &str); 52] = [
     (Refusal::CancelledNothing, "Cancelled. Nothing was changed."),
     (
         Refusal::CancelledAwait,
@@ -381,6 +383,14 @@ const REFUSALS: [(Refusal, &str); 50] = [
     (
         Refusal::NoPrivateAddress,
         "This computer has no address on a private local network to listen on. Connect it to the same network as the other device, then show a new code.",
+    ),
+    (
+        Refusal::NotAnAddress,
+        "0.0.0.0 is not one address this computer can listen on, so no code was shown.",
+    ),
+    (
+        Refusal::NoAllowedAddress,
+        "None of the addresses this computer was allowed to listen on is its own, or none of them could be used, so no code was shown.",
     ),
     (
         Refusal::NotACode,
@@ -541,6 +551,7 @@ fn every_refusal_reads_as_pinned() {
         for (refusal, english) in REFUSALS {
             let subject = match refusal {
                 R::Unreachable | R::NotPrivate => "192.168.1.20:41234",
+                R::NotAnAddress => "0.0.0.0",
                 R::StateUnreadable => "/s/device-key",
                 _ => "",
             };

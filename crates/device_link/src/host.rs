@@ -5,7 +5,9 @@
 //! that keeps the session's limits.
 //!
 //! [`HostSession::open`] binds a listener on each address the policy gives (at most
-//! [`MAX_ADDRESSES`], the likeliest first), all on one port the system picks, and
+//! [`MAX_ADDRESSES`], the likeliest first), or on those of the addresses the caller
+//! allows that are this computer's ([`HostConfig::allowed`], in the caller's order),
+//! all on one port the system picks, and
 //! starts the session's thread. That thread takes connections and answers each on an
 //! attempt thread of its own, up to [`MAX_ATTEMPTS_AT_ONCE`] side by side: a device
 //! that connects and stalls holds one attempt, for [`HANDSHAKE_LIMIT`](crate::HANDSHAKE_LIMIT) at most, and
@@ -75,6 +77,12 @@ pub struct HostConfig {
     pub confirm_limit: Duration,
     /// How long the session lives after the yes; [`REVIEW_LIMIT`].
     pub review_limit: Duration,
+    /// The addresses the caller allows it to listen on
+    /// ([`crate::address::parse_allowed`]); `None` for the program's own choice
+    /// ([`AddressPolicy::listen_addresses`]). When given, only those of them that
+    /// are addresses of this computer are listened on and named in the code, in
+    /// their order ([`AddressPolicy::allowed_listen_addresses`]).
+    pub allowed: Option<Vec<IpAddr>>,
     /// For tests: addresses written first in the QR code, where this session does not
     /// listen (a device pretending to be the host stands there).
     #[cfg(any(test, feature = "test-support"))]
@@ -97,6 +105,7 @@ impl HostConfig {
             listen_for: LISTEN_FOR,
             confirm_limit: CONFIRM_LIMIT,
             review_limit: REVIEW_LIMIT,
+            allowed: None,
             #[cfg(any(test, feature = "test-support"))]
             advertise_first: Vec::new(),
         }
@@ -293,9 +302,19 @@ impl std::fmt::Debug for HostSession {
 impl HostSession {
     /// Listen, and start the session's thread (see the module note).
     pub fn open(config: HostConfig) -> Result<Self, LinkError> {
-        let mut candidates = config.policy.listen_addresses()?;
+        let mut candidates = match &config.allowed {
+            Some(allowed) => config.policy.allowed_listen_addresses(allowed)?,
+            None => config.policy.listen_addresses()?,
+        };
         candidates.truncate(MAX_ADDRESSES);
-        let (listeners, addresses, port) = bind_all(&candidates)?;
+        let (listeners, addresses, port) = match (bind_all(&candidates), &config.allowed) {
+            (Ok(bound), _) => bound,
+            // Not one of the addresses the caller named could be bound.
+            (Err(e), Some(_)) => {
+                return Err(LinkError::NoAllowedAddress { why: e.to_string() });
+            }
+            (Err(e), None) => return Err(e),
+        };
         let secret = Secret::generate()?;
         let typed = TypedCode::generate()?;
         #[cfg(any(test, feature = "test-support"))]

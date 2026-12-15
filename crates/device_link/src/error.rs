@@ -92,6 +92,14 @@ pub enum LinkError {
     /// This computer has no address on a private local network to listen on.
     #[error("this computer has no address on a private local network")]
     NoPrivateAddress,
+    /// An address a caller named to listen on is not one address of a computer
+    /// (`address::parse_allowed`): `text` is what was given.
+    #[error("'{text}' is not an address to listen on: {why}")]
+    NotAnAddress { text: String, why: &'static str },
+    /// None of the addresses the caller allowed could be listened on: none is an
+    /// address of this computer, or none could be bound.
+    #[error("none of the addresses allowed can be listened on: {why}")]
+    NoAllowedAddress { why: String },
     /// A payload, a typed code or an address that does not read.
     #[error("not a code to open a session with: {why}")]
     NotACode { why: &'static str },

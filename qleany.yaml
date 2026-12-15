@@ -5202,6 +5202,19 @@ features:
       # Where this program keeps its key and the devices it knows. Required.
       - name: state_dir
         type: string
+      # The local addresses the session may listen on and name in its code; empty for
+      # the program's own choice (the private addresses of this computer's real
+      # network interfaces, the likeliest first). Each is an IP address written alone:
+      # one that does not read, the unspecified address, a multicast or a broadcast one
+      # is refused ([link-not-an-address]), and so is one that is neither private nor
+      # loopback ([link-not-private-address]). Loopback is taken only when named here:
+      # it reaches a caller on this same computer. Of those given, the ones that are
+      # addresses of this computer are listened on and named in the code, in this
+      # order, at most eight, whatever kind of interface they are on; when none is, or
+      # none can be bound, nothing is opened ([link-no-allowed-address]).
+      - name: allowed_addresses
+        type: string
+        is_list: true
     dto_out:
       name: PreparedLinkDto
       fields:
@@ -5222,7 +5235,8 @@ features:
       # groups of four.
       - name: typed_code
         type: string
-      # The addresses listened on, and the port: what is typed with the code.
+      # The addresses listened on, and the port: what is typed with the code. When
+      # allowed_addresses was given, those of them listened on, in its order.
       - name: addresses
         type: string
         is_list: true

@@ -99,6 +99,7 @@ fn nothing_listens_before_prepare_and_nothing_is_left_after_a_session() {
             &PrepareLinkDto {
                 label: "the desk".into(),
                 state_dir: state.clone(),
+                allowed_addresses: Vec::new(),
             },
             &setup,
         )

@@ -319,6 +319,45 @@ fn a_guest_of_another_version_is_told_so() {
     wait_for_stage(&host, |_| host.failed_attempts() == 1);
 }
 
+/// A host given the addresses it may listen on listens on those of them that are
+/// this computer's, names only them in its code, and the guest gets in there; one
+/// given none of this computer's opens nothing.
+#[test]
+fn a_host_listens_only_where_its_caller_allows() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let open = |allowed: Vec<std::net::IpAddr>| {
+        let mut config = crate::HostConfig::new(
+            "the desk",
+            DeviceKeys::generate().unwrap(),
+            AddressPolicy::Loopback,
+            clock.clone(),
+        );
+        config.allowed = Some(allowed);
+        crate::HostSession::open(config)
+    };
+    let loopback: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+    // A documentation address is no address of this computer.
+    let elsewhere: std::net::IpAddr = "192.0.2.1".parse().unwrap();
+    let host = open(vec![elsewhere, loopback]).unwrap();
+    assert_eq!(host.addresses(), &[loopback]);
+    let target = scanned(&host);
+    let JoinTarget::Payload(payload) = &target else {
+        panic!("a QR code");
+    };
+    assert_eq!(payload.addresses, vec![loopback]);
+    let guest = join_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock).unwrap();
+    assert_eq!(guest.peer().label, "the desk");
+    drop(guest);
+    host.close();
+    match open(vec![elsewhere]) {
+        Err(LinkError::NoAllowedAddress { why }) => {
+            assert!(why.contains("none of them"), "{why}")
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// Under the program's policy, an address that is not on a private local network
 /// is refused before anything is sent to it.
 #[test]
