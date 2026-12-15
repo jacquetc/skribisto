@@ -385,7 +385,7 @@ fn showing(vm: &ExchangeViewModel, shown: &super::state::Shown) -> Screen {
             )
             .child(status(tr!(exchange_waiting_for_device())))
             .child(note(tr!(exchange_showing_limits(
-                minutes = minutes(device_link::LISTEN_FOR)
+                minutes = minutes(frontend::link_management::LISTEN_FOR)
             ))))
             .child(note(tr!(exchange_showing_firewall()))),
         buttons: vec![act(vm, tr!(exchange_stop()), Input::Stop, false)],
@@ -435,7 +435,7 @@ fn asking(vm: &ExchangeViewModel, peer: &super::state::Peer, unsent: Option<&str
             .child(note(tr!(exchange_asking_nothing_sent())))
             .child(note(tr!(exchange_asking_limit(
                 peer = label.clone(),
-                minutes = minutes(device_link::CONFIRM_LIMIT)
+                minutes = minutes(frontend::link_management::CONFIRM_LIMIT)
             ))))
             .child(note(tr!(exchange_asking_unknown(peer = label)))),
         // Refuse first: an Enter pressed too early sends nothing.
@@ -480,7 +480,7 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
         body = body.child(note(joining_limits()));
     } else if step == Step::Serve {
         body = body.child(note(tr!(exchange_hosting_limit(
-            minutes = minutes(device_link::REVIEW_LIMIT)
+            minutes = minutes(frontend::link_management::REVIEW_LIMIT)
         ))));
     }
     body = body.child(note(tr!(exchange_cancel_is_a_request())));
@@ -500,12 +500,12 @@ fn running(vm: &ExchangeViewModel, side: Side, peer: Option<&str>, step: Step) -
 
 /// How long the guest's exchange may wait, from the host's limits: its first
 /// answer comes within the time the host's writer has to say yes
-/// (`device_link::CONFIRM_LIMIT`), and the exchange stays open on the host for
-/// `device_link::REVIEW_LIMIT` after that yes.
+/// (`frontend::link_management::CONFIRM_LIMIT`), and the exchange stays open on the host for
+/// `frontend::link_management::REVIEW_LIMIT` after that yes.
 pub(crate) fn joining_limits() -> LocalizedString {
     tr!(exchange_joining_limits(
-        first = minutes(device_link::CONFIRM_LIMIT),
-        minutes = minutes(device_link::REVIEW_LIMIT)
+        first = minutes(frontend::link_management::CONFIRM_LIMIT),
+        minutes = minutes(frontend::link_management::REVIEW_LIMIT)
     ))
 }
 
@@ -599,7 +599,7 @@ fn deciding(
     }
     body = body
         .child(note(tr!(exchange_decide_limit(
-            minutes = minutes(device_link::REVIEW_LIMIT)
+            minutes = minutes(frontend::link_management::REVIEW_LIMIT)
         ))))
         .child(note(tr!(exchange_decide_unknown(peer = label.clone()))));
     let not_shown = matches!(decide_note, Some(DecideNote::MergedNotShown));

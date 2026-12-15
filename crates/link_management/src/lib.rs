@@ -10,6 +10,15 @@ pub mod link_management_controller;
 pub mod linking;
 mod units_of_work;
 pub(crate) mod use_cases;
+/// The time limits of a session and its attempt limit, as `device_link` keeps them:
+/// what a caller tells the writer without depending on that crate.
+///
+/// - `LISTEN_FOR`: how long a session listens with no guest in;
+/// - `CONFIRM_LIMIT`: how long a guest that is in waits for the host's writer's yes;
+/// - `REVIEW_LIMIT`: how long the session lives after that yes (the exchange and
+///   the review of a merge);
+/// - `MAX_FAILED_ATTEMPTS`: how many failed attempts close a session.
+pub use device_link::{CONFIRM_LIMIT, LISTEN_FOR, MAX_FAILED_ATTEMPTS, REVIEW_LIMIT};
 pub use dtos::*;
 /// How a refused step's error starts, for the interface to word.
 pub use linking::{

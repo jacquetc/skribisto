@@ -905,8 +905,8 @@ fn every_string_of_the_dialog_is_french_in_french() {
 #[test]
 fn the_guest_is_told_the_host_limits_as_the_backend_has_them() {
     let (first, then) = (
-        minutes(device_link::CONFIRM_LIMIT),
-        minutes(device_link::REVIEW_LIMIT),
+        minutes(frontend::link_management::CONFIRM_LIMIT),
+        minutes(frontend::link_management::REVIEW_LIMIT),
     );
     assert_ne!(first, then);
     with_real_messages(|| {

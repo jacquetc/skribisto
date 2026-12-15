@@ -165,9 +165,10 @@ toml = "1.1.3"
 # the PDF backend's Typst.
 dirs = "6"
 frontend = { workspace = true }
-# The time limits of an exchange with another device (`LISTEN_FOR`, `CONFIRM_LIMIT`,
-# `REVIEW_LIMIT`), said in the exchange dialog as the session keeps them: the window
-# runs no timer of its own. Already in the tree through `frontend`.
+# An exchange with another device: the guest's fields read as the backend reads them
+# (`JoinTarget`, `AddressPolicy`) before a copy is written, and the code's module
+# matrix in the drawing's tests (`qr::QrMatrix`). The time limits are read from
+# `link_management`, which re-exports them. Already in the tree through `frontend`.
 device_link = { workspace = true }
 # The Resources dock replaces a stored file through a temporary file renamed into place,
 # and keeps the bytes an Undo can put back in a scratch folder that goes with the open

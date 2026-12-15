@@ -1125,7 +1125,7 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
         // The guest waits for the host's writer as long as the host's session
         // gives the writer, not the backend's shorter default.
         let join = last_join();
-        assert_eq!(join.wait_secs, device_link::REVIEW_LIMIT.as_secs());
+        assert_eq!(join.wait_secs, frontend::link_management::REVIEW_LIMIT.as_secs());
         assert_eq!(join.label, "Laptop");
         assert!(join.payload.is_empty() && !join.address.is_empty() && !join.mine_path.is_empty());
         assert!(host.vm.session().is_some(), "the other device waits");

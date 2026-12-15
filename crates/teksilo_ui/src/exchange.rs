@@ -693,7 +693,7 @@ impl ExchangeViewModel {
                             scratch_dir: scratch.path().to_string_lossy().into_owned(),
                             // The guest waits as long as the host's writer may take to
                             // answer and to bring the two together.
-                            wait_secs: device_link::REVIEW_LIMIT.as_secs(),
+                            wait_secs: frontend::link_management::REVIEW_LIMIT.as_secs(),
                             state_dir: state_dir.to_string_lossy().into_owned(),
                         },
                     )

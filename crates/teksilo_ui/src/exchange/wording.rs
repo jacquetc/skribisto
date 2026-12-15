@@ -185,7 +185,7 @@ impl Refusal {
             Refusal::SessionClosedGuest => tr!(exchange_refused_session_closed_guest()),
             Refusal::SessionClosed => tr!(exchange_refused_session_closed()),
             Refusal::TooManyAttemptsHost => tr!(exchange_refused_too_many_attempts_host(
-                attempts = i64::from(device_link::MAX_FAILED_ATTEMPTS)
+                attempts = i64::from(frontend::link_management::MAX_FAILED_ATTEMPTS)
             )),
             Refusal::TooManyAttemptsGuest => tr!(exchange_refused_too_many_attempts_guest()),
             Refusal::TooManyConnectionsHost => tr!(exchange_refused_too_many_connections_host()),
@@ -200,7 +200,7 @@ impl Refusal {
             Refusal::LocalError => tr!(exchange_refused_local_error()),
             Refusal::OtherProject => tr!(exchange_refused_other_project()),
             Refusal::ExpiredHost => tr!(exchange_refused_expired_host(
-                minutes = minutes(device_link::LISTEN_FOR)
+                minutes = minutes(frontend::link_management::LISTEN_FOR)
             )),
             Refusal::ExpiredGuest => tr!(exchange_refused_expired_guest()),
             Refusal::WrongCode => tr!(exchange_refused_wrong_code()),
