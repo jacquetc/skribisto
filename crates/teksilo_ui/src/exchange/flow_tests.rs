@@ -869,7 +869,8 @@ fn a_serve_that_sent_nothing_is_tried_again(spoil: Spoil, tag: &str, said: &str)
             "{spoil:?}: {error}"
         );
         assert!(host.vm.session().is_some(), "{spoil:?}: the session stays");
-        assert_eq!(linking::open_session_ids().len(), 1);
+        // The host's session, and the guest's, whose join still runs.
+        assert_eq!(linking::open_session_ids().len(), 2);
         assert!(host.shows(said), "{spoil:?}");
         assert!(host.shows(
             "Nothing was sent, and Laptop still waits for your answer. Exchange writes this project's copy again and sends it; Refuse ends the session."
@@ -2483,14 +2484,17 @@ fn closing_the_dialog_ends_the_session_and_the_device_is_told_no() {
         let vm = host.vm.clone();
         press(&mut host.tree, move |c| vm.escape(c));
         assert!(matches!(host.vm.stage(), Stage::Asking { .. }));
-        assert_eq!(linking::open_session_ids().len(), 1);
+        // The host's session, and the guest's, whose join waits for the answer.
+        assert_eq!(linking::open_session_ids().len(), 2);
+        let host_session = host.vm.session().unwrap();
         // The window closing takes the dialog down through its own `on_dismiss`.
         host.dialog_taken_down();
         assert_eq!(host.vm.stage(), Stage::Closed);
-        assert!(linking::open_session_ids().is_empty());
+        assert!(!linking::open_session_ids().contains(&host_session));
         until(&mut host, &mut guest, "the no", |_, g| {
             matches!(g.vm.stage(), Stage::Ended(_))
         });
+        assert!(linking::open_session_ids().is_empty());
         assert!(matches!(
             guest.ending(),
             Ending::Joined {
@@ -2925,8 +2929,8 @@ fn the_addresses_allowed_are_the_only_ones_shown() {
         up_to_the_question(&mut host, &mut guest);
         assert_eq!(
             linking::open_session_ids().len(),
-            1,
-            "the host's session; the guest's was taken by its yes"
+            2,
+            "the host's session, and the guest's, whose join runs"
         );
         exchange(&mut host, &mut guest);
         assert!(matches!(

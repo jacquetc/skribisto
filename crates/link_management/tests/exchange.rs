@@ -3479,6 +3479,25 @@ fn another_version_is_refused_on_both_sides_and_said() {
     }
 }
 
+/// A test that moved a [`CountedClock`] knows the side reading it has looked since,
+/// and decided on what it saw, once it was read twice more (one look may have
+/// begun before the move).
+impl CountedClock {
+    fn advance(&self, by: Duration) {
+        self.clock.advance(by);
+    }
+
+    /// Wait, for at most ten seconds, until the clock was read twice since now.
+    fn looked_twice(&self) {
+        let from = self.looks.load(std::sync::atomic::Ordering::SeqCst);
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        while self.looks.load(std::sync::atomic::Ordering::SeqCst) < from + 2 {
+            assert!(std::time::Instant::now() < until, "the clock is not read");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
 /// At wait_secs 0 the guest waits eleven minutes for the host's writer's yes, and,
 /// once its copy was taken, the host's whole review for the result of a merge: on
 /// its own clock, the guest still waits at 59 minutes, and gives up past 60.
@@ -3487,13 +3506,19 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
     let _one = one_at_a_time();
     // Before the yes.
     let (_dir, host, here, guest, there) = two_computers();
-    let clock = Arc::new(ManualClock::new());
+    let clock = Arc::new(CountedClock::default());
     let guest_setup = Setup {
         policy: AddressPolicy::Loopback,
         clock: clock.clone(),
     };
+    // The host on a clock that does not move: neither its own limits nor its
+    // keep-alives decide this test, only the guest's waits.
+    let host_setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: Arc::new(ManualClock::new()),
+    };
     let mut dto = join_dto(
-        &prepare(&host, &on_loopback()),
+        &prepare(&host, &host_setup),
         &guest,
         Some(&guest.offer(&there)),
     );
@@ -3517,11 +3542,13 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
         )
     };
     raised(&waiting, "the guest waits for the yes");
+    // Its deadline taken: it reads its clock in its wait.
+    clock.looked_twice();
     // The documented defaults, not the constants that hold them: eleven minutes for
     // the yes, the host's review limit afterwards.
     assert_eq!(linking::DEFAULT_WAIT, Duration::from_secs(11 * 60));
     clock.advance(Duration::from_secs(11 * 60) - Duration::from_secs(1));
-    std::thread::sleep(Duration::from_millis(300));
+    clock.looked_twice();
     assert!(
         !joining.is_finished(),
         "still waiting just before eleven minutes"
@@ -3538,7 +3565,7 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
     here.save();
     there.write_scene(1, "Written on the laptop.");
     there.save();
-    let prepared = prepare(&host, &on_loopback());
+    let prepared = prepare(&host, &host_setup);
     let mut dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
     dto.wait_secs = 0;
     let (waiting, joining) =
@@ -3548,7 +3575,7 @@ fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
     assert_eq!(served.relation, LinkRelation::BothChanged);
     raised(&waiting, "the guest waits for the result");
     clock.advance(link_management::REVIEW_LIMIT - Duration::from_secs(60));
-    std::thread::sleep(Duration::from_millis(300));
+    clock.looked_twice();
     assert!(!joining.is_finished(), "still waiting at 59 minutes");
     clock.advance(Duration::from_secs(61));
     let e = joining.join().unwrap().unwrap_err().to_string();
@@ -3661,5 +3688,147 @@ fn a_keep_alive_ahead_of_the_guests_offer_is_passed_over() {
     let served = serving.join().unwrap().expect("serve");
     assert_eq!(served.outcome, ServeLinkOutcome::DifferentProject);
     drop(guest);
+    close(&prepared);
+}
+
+/// One guest's session at a time, taken in the same step as the look: a reach
+/// while another reaches, and a reach while a join runs, are both busy.
+#[test]
+fn one_guest_session_at_a_time_from_the_first_connection() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    // A device that takes the connection and says nothing: the first reach waits
+    // in its handshake.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut slow = join_dto(&prepare(&host, &on_loopback()), &guest, None);
+    let prepared_id = linking::open_session_ids()[0].clone();
+    slow.payload = String::new();
+    slow.address = silent.local_addr().unwrap().to_string();
+    slow.code = "0000-0000-0000-0000-0000".into();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let reaching = {
+        let (slow, cancel) = (slow.clone(), cancel.clone());
+        std::thread::spawn(move || {
+            linking::reach_with(&slow.reach(), &on_loopback(), &quiet(), &cancel)
+        })
+    };
+    let (_held, _) = silent.accept().unwrap();
+    let other = join_dto(&prepare_again(&host, &prepared_id), &guest, None);
+    let e = linking::reach_with(&other.reach(), &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, BUSY_TAG), "{e}");
+    cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert!(reaching.join().unwrap().is_err());
+    let _ = linking::close(&CloseLinkDto {
+        session_id: prepared_id,
+    });
+
+    // A join under way holds the slot too.
+    let prepared = prepare(&host, &on_loopback());
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).unwrap();
+    let joining = {
+        let join = dto.join(&reached);
+        std::thread::spawn(move || linking::join(&join, &quiet(), &never()))
+    };
+    let peer = await_peer(&prepared);
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, BUSY_TAG), "{e}");
+    serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    joining.join().unwrap().expect("join");
+    close(&prepared);
+    assert!(linking::open_session_ids().is_empty());
+}
+
+/// The prepared session of `id`, for a second guest's look: the same one.
+fn prepare_again(_host: &End, id: &str) -> PreparedLinkDto {
+    PreparedLinkDto {
+        session_id: id.to_string(),
+        payload: "skribisto-link:1?a=127.0.0.1&p=9&k=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&n=x"
+            .into(),
+        ..Default::default()
+    }
+}
+
+/// A reach cancelled as it registers the session (its caller gone) closes it at
+/// once: the host is told no, and nothing is held for nobody.
+#[test]
+fn a_reach_cancelled_as_it_registers_holds_nothing() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let (_phases, waiting) = await_watched(&prepared);
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let cancel = Arc::new(AtomicBool::new(false));
+    let raise = cancel.clone();
+    // Cancelled once the host is reached and before the session is handed back.
+    let progress = move |p: OperationProgress| {
+        if p.percentage >= 3.0 {
+            raise.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    };
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &progress, &cancel)
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, CANCELLED_TAG), "{e}");
+    assert_eq!(
+        linking::open_session_ids(),
+        vec![prepared.session_id.clone()]
+    );
+    let e = waiting.join().unwrap().unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, PEER_DECLINED_TAG), "{e}");
+    close(&prepared);
+}
+
+/// The two sides record each other on the same step: the host as the guest's
+/// offer comes, the guest as the host's verdict that follows. A break between
+/// the two (the guest gone before the verdict) leaves the guest's list as it was:
+/// the next time, the guest says "first time" again, the safe way round.
+#[test]
+fn the_guest_records_the_host_only_once_the_host_has() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (waiting, joining) = guest_joins_watched(
+        join_dto(&prepared, &guest, Some(&guest.offer(&there))),
+        cancel.clone(),
+    );
+    let flag = waiting.clone();
+    linking::set_before_verdict(Some(Box::new(move |peer_left| {
+        raised(&flag, "the guest waits for the verdict");
+        cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        while !peer_left() {
+            assert!(std::time::Instant::now() < until, "the guest leaves");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    })));
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    assert_eq!(served.outcome, ServeLinkOutcome::PeerLeft);
+    assert!(joining.join().unwrap().is_err());
+    let listed = |end: &End| {
+        linking::list_paired(&ListPairedDevicesDto {
+            state_dir: s(&end.state),
+        })
+        .unwrap()
+        .keys
+        .len()
+    };
+    assert_eq!(
+        listed(&host),
+        1,
+        "the host recorded the guest as its offer came"
+    );
+    assert_eq!(
+        listed(&guest),
+        0,
+        "the guest had no verdict: it recorded nothing"
+    );
     close(&prepared);
 }

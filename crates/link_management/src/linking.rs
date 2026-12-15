@@ -1356,8 +1356,8 @@ fn exchange_as_host(
             }));
         }
     };
-    // The guest's offer answers the yes: the guest has it. Recorded now, as the
-    // guest records the host when it sees the yes.
+    // The guest's offer answers the yes: the guest has it. Recorded now; the guest
+    // records this host when the verdict that follows comes.
     remember_unless_forgotten(&open.state_dir, &peer.key_hex(), &peer.label)?;
 
     let mut received_whole = false;
@@ -1561,8 +1561,17 @@ pub fn close(dto: &CloseLinkDto) -> Result<LinkClosedDto> {
 /// Close the guest's session `id`, if reach_link opened it and join_link did not
 /// take it: the host is told this side declined.
 fn close_guest(id: &str) -> CloseLinkOutcome {
-    let Some(guest) = guests().remove(id) else {
-        return CloseLinkOutcome::NotOpen;
+    let guest = {
+        let mut slots = guests();
+        match slots.get(id) {
+            Some(GuestSlot::Held(guest)) => {
+                let guest = guest.clone();
+                slots.remove(id);
+                guest
+            }
+            // Being reached, or taken by join_link: that step owns it.
+            Some(_) | None => return CloseLinkOutcome::NotOpen,
+        }
     };
     guest.stop_watching();
     let taken = lock(&guest.channel).take();
@@ -1644,10 +1653,48 @@ impl Guest {
     }
 }
 
+/// Where a guest's session of this process stands.
+#[derive(Clone)]
+enum GuestSlot {
+    /// reach_link is reaching the host: the slot is taken from before the first
+    /// connection, so a second reach finds it busy.
+    Reaching,
+    /// Reached; the writer decides (or the session ended on its own, its channel
+    /// gone).
+    Held(Arc<Guest>),
+    /// join_link runs the exchange.
+    Joining,
+}
+
+impl GuestSlot {
+    /// Whether it holds the one guest's session a process has at a time.
+    fn busy(&self) -> bool {
+        match self {
+            GuestSlot::Reaching | GuestSlot::Joining => true,
+            GuestSlot::Held(guest) => lock(&guest.channel).is_some(),
+        }
+    }
+}
+
 /// The guests' sessions of this process.
-fn guests() -> MutexGuard<'static, HashMap<String, Arc<Guest>>> {
-    static GUESTS: OnceLock<Mutex<HashMap<String, Arc<Guest>>>> = OnceLock::new();
+fn guests() -> MutexGuard<'static, HashMap<String, GuestSlot>> {
+    static GUESTS: OnceLock<Mutex<HashMap<String, GuestSlot>>> = OnceLock::new();
     lock(GUESTS.get_or_init(|| Mutex::new(HashMap::new())))
+}
+
+/// A guest's slot that goes when dropped, unless kept: reach_link's until it
+/// registers the session, join_link's until its exchange ends.
+struct SlotTaken {
+    id: String,
+    keep: bool,
+}
+
+impl Drop for SlotTaken {
+    fn drop(&mut self) {
+        if !self.keep {
+            guests().remove(&self.id);
+        }
+    }
 }
 
 /// The name of the thread that watches a guest's session while its writer decides.
@@ -1697,18 +1744,26 @@ fn reach_on(
         }),
     }
     .map_err(|e| told(e, ""))?;
-    {
-        // One guest's session at a time; one that ended on its own holds nothing.
+    // One guest's session at a time, the slot taken in the same step as the look:
+    // a second reach, or one beside a join, finds it busy. One that ended on its
+    // own holds nothing, and is let go here.
+    let id = format!("link-{}", uuid::Uuid::new_v4().simple());
+    let mut slot = {
         let mut held = guests();
-        held.retain(|_, g| lock(&g.channel).is_some());
-        if let Some(id) = held.keys().next() {
+        held.retain(|_, g| g.busy());
+        if let Some(other) = held.keys().next() {
             return Err(refused(
                 BUSY_TAG,
-                id,
+                other,
                 "another session is open: close it first",
             ));
         }
-    }
+        held.insert(id.clone(), GuestSlot::Reaching);
+        SlotTaken {
+            id: id.clone(),
+            keep: false,
+        }
+    };
     let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
     report(progress, 2.0, PHASE_WAITING);
     let config = JoinConfig {
@@ -1740,7 +1795,8 @@ fn reach_on(
             return Err(told(e, ""));
         }
     };
-    let id = format!("link-{}", uuid::Uuid::new_v4().simple());
+    // Reached: the session is being registered.
+    report(progress, 3.0, PHASE_WAITING);
     let until = clock.now() + device_link::GUEST_CONFIRM_LIMIT;
     let guest = Arc::new(Guest {
         channel: Mutex::new(Some(channel)),
@@ -1772,7 +1828,14 @@ fn reach_on(
             ));
         }
     }
-    guests().insert(id.clone(), guest);
+    guests().insert(id.clone(), GuestSlot::Held(guest.clone()));
+    slot.keep = true;
+    // Cancelled while the session was being registered: it is closed at once, the
+    // host told no, so nothing is held for a caller that has gone.
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        close_guest(&id);
+        return Err(told(LinkError::Cancelled, ""));
+    }
     Ok(LinkReachedDto {
         session_id: id,
         peer_label: host.label,
@@ -1842,13 +1905,16 @@ pub fn join(
     cancel: &AtomicBool,
 ) -> Result<LinkJoinedDto> {
     let scratch = folder(&dto.scratch_dir, "scratch_dir")?;
-    let guest = guests().get(&dto.session_id).cloned().ok_or_else(|| {
-        refused(
-            NO_SESSION_TAG,
-            &dto.session_id,
-            "no session of that id is open in this program",
-        )
-    })?;
+    let guest = match guests().get(&dto.session_id) {
+        Some(GuestSlot::Held(guest)) => guest.clone(),
+        _ => {
+            return Err(refused(
+                NO_SESSION_TAG,
+                &dto.session_id,
+                "no session of that id is open in this program",
+            ));
+        }
+    };
     // The yes counts only for the host the writer was told of, in this session.
     if !guest
         .host
@@ -1871,7 +1937,12 @@ pub fn join(
     };
     guest.stop_watching();
     let taken = lock(&guest.channel).take();
-    guests().remove(&dto.session_id);
+    // The slot stays taken until the exchange ends: a reach beside it is busy.
+    guests().insert(dto.session_id.clone(), GuestSlot::Joining);
+    let _slot = SlotTaken {
+        id: dto.session_id.clone(),
+        keep: false,
+    };
     let Some(mut channel) = taken else {
         let end = (*lock(&guest.ended)).unwrap_or(GuestEnd::HostLeft);
         return Err(end.error());
@@ -1974,7 +2045,6 @@ fn exchange_as_guest(
             }));
         }
     }
-    remember_unless_forgotten(state_dir, &host.key_hex(), &host.label)?;
     let host_offer = recv_offer(channel, cancel, "the host's offer").map_err(link)?;
     joined.peer_copy_size = host_offer.copy.as_ref().map_or(0, |c| c.size);
     let my_offer = Offer {
@@ -2020,6 +2090,11 @@ fn exchange_as_guest(
             }));
         }
     };
+    // The host recorded this device as its offer came; its verdict is the first
+    // thing it says after that. Recorded now, on the host's step: a break before it
+    // leaves this side's list as it was, and the host's too when the host had not
+    // got that far.
+    remember_unless_forgotten(state_dir, &host.key_hex(), &host.label)?;
     // How the two stand seen from here, until a copy that comes says otherwise.
     let seen = mirrored(verdict.relation);
     joined.relation = join_relation(seen);
