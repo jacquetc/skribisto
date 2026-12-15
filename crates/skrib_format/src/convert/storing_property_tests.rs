@@ -321,6 +321,8 @@ fn a_line() -> impl Strategy<Value = String> {
                 "{#Title}\n\nlamp",
                 "{#Title}\nlamp",
                 "[^n]: {.c}",
+                "- ```\n  lamp",
+                "[^n]: ```\n      e\u{301}te\u{301}",
             ]),
             proptest::sample::select(vec![
                 "::: x\nDEEP\nHELD\n:::",
@@ -328,8 +330,10 @@ fn a_line() -> impl Strategy<Value = String> {
                 "DEEP\n\nHELD",
                 // Inside the refused block, a block of its own.
                 "::: x\nDEEP\n\nHELD\n:::",
-                // What is held directly above the refused block, a line of it.
+                // What is held directly above the refused block, a line of it, or a
+                // block of its own that the div's fence ends.
                 "HELD\nDEEP",
+                "HELD\n::: x\nDEEP\n:::",
                 // An attribute line directly above the refused block.
                 "{#Title}\nDEEP\n\nHELD\n\n# Title",
             ]),
