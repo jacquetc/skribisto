@@ -805,7 +805,9 @@ fn a_reason_to_give_up(text: &str, candidate: &str) -> bool {
     let comes_to_find = what_links_find(text)
         .into_iter()
         .zip(what_links_find(candidate))
-        .any(|(was, is)| !was.contains(" element ") && is.contains(" element "));
+        // An address `#id` that named nothing (written as itself) comes to name an
+        // element. Any other address finding something else is no reason.
+        .any(|(was, is)| was.contains(" \"#") && is.contains(" element "));
     comes_to_find
         || resolved(text)
             .into_iter()
