@@ -2388,6 +2388,32 @@ fn an_attribute_line_of_a_flattened_element_goes_with_it() {
     );
 }
 
+/// A footnote whose first line holds only an attribute set is a footnote, not an
+/// attribute line: it was held as one, given to the refused quotation under it, and
+/// lost with it. The case the property found at 150,000 cases.
+#[test]
+fn a_footnote_opening_with_attributes_is_no_attribute_line() {
+    let deep = refused_line();
+    for opening in ["[^n]: {.c}", "> {.c}", "- {.c}"] {
+        assert_eq!(
+            crate::djot_words::attribute_line(&format!("{opening}\n")),
+            None
+        );
+    }
+    assert_eq!(crate::djot_words::attribute_line("{.c}\n"), Some("{.c}"));
+    let djot = format!("\u{e9}t\u{e9}\n\n[^n]: {{.c}}\n{deep}\n");
+    let stored = storable_djot(djot.clone()).expect("stored");
+    assert_eq!(
+        stored.djot,
+        "\u{e9}t\u{e9}\n\n[^n]: {.c}\n\nlamp \u{e9}t\u{e9}\n"
+    );
+    assert_eq!(
+        reading(&stored.djot).notes,
+        [(String::from("n"), String::new())]
+    );
+    stored_as_promised(&djot).expect("what is promised of every text");
+}
+
 /// An attribute line above a code block or a raw block is the block's, and is
 /// stored directly above its fence. The parser takes no attributes in a fence's
 /// language, so the line above is where they stand. It was dropped.

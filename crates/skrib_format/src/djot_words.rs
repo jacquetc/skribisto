@@ -247,10 +247,13 @@ pub(crate) fn attribute_line(block: &str) -> Option<&str> {
     if line.contains('\n') {
         return None;
     }
-    let from = Nesting::default()
-        .read_line(block, MAX_SCAN_DEPTH)
-        .attributes?;
-    Some(trimmed(&line[from..]))
+    let read = Nesting::default().read_line(block, MAX_SCAN_DEPTH);
+    // Nothing but the attributes: a line that opens a footnote, a quotation or a list's
+    // item before them is that element's first line.
+    if read.opens.is_some() {
+        return None;
+    }
+    Some(trimmed(&line[read.attributes?..]))
 }
 
 /// Whether `cell`, a cell of a table row without the whitespace around it, is one of
