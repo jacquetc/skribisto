@@ -4189,6 +4189,7 @@ exchange-other-version-tried = 다른 버전의 교환을 사용하는 기기가
 exchange-withheld-gone = 이 프로젝트를 { $peer }에 보내지 않았습니다. { $peer }은(는) 이미 자기 세션을 닫은 상태였습니다. 아무것도 보내지 않았습니다.
 exchange-withheld-saying = 이 프로젝트를 { $peer }에 보내지 않았습니다. 아무것도 보내지 않았습니다.
 exchange-refused-host-left-before-answer = 답하기 전에 상대 기기가 자기 세션을 닫았습니다. 아무것도 보내지 않았습니다.
+exchange-refused-lost-before-answer = 답하기 전에 상대 기기와의 연결이 끊어졌습니다. 아무것도 보내지 않았습니다.
 
 ## 멈춘 교환의 단계를 알리는 말. "상대 기기"는 반대편에 있는 기기입니다.
 exchange-cancelled-nothing = 취소했습니다. 아무것도 변경되지 않았습니다.

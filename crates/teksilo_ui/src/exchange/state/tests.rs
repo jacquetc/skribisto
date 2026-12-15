@@ -2341,7 +2341,7 @@ fn a_guest_session_that_ends_on_its_own_ends_the_question() {
     assert_eq!(
         ending(&x),
         &Ending::Refused {
-            step: Step::Reach,
+            step: Step::Confirm,
             error: said.clone(),
             detail: said,
             incoming: String::new(),

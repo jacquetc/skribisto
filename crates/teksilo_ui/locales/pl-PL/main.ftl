@@ -6096,6 +6096,7 @@ exchange-other-version-tried = Urządzenie, które używa innej wersji wymiany, 
 exchange-withheld-gone = Nie wysłano tego projektu do urządzenia { $peer }. Urządzenie { $peer } zamknęło już wcześniej swoją sesję; nic nie zostało wysłane.
 exchange-withheld-saying = Nie wysłano tego projektu do urządzenia { $peer }. Nic nie zostało wysłane.
 exchange-refused-host-left-before-answer = Drugie urządzenie zamknęło swoją sesję, zanim udzielono odpowiedzi. Nic nie zostało wysłane.
+exchange-refused-lost-before-answer = Połączenie z drugim urządzeniem zostało utracone, zanim udzielono odpowiedzi. Nic nie zostało wysłane.
 
 ## Jak opisany jest krok wymiany, która się zatrzymała. „Drugie urządzenie” to urządzenie po
 ## drugiej stronie.

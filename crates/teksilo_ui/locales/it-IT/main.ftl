@@ -5171,6 +5171,7 @@ exchange-other-version-tried = Un dispositivo che usa un’altra versione dello 
 exchange-withheld-gone = Non hai inviato questo progetto a { $peer }. { $peer } aveva già chiuso la sua sessione; non è stato inviato nulla.
 exchange-withheld-saying = Non hai inviato questo progetto a { $peer }. Non è stato inviato nulla.
 exchange-refused-host-left-before-answer = L’altro dispositivo ha chiuso la sua sessione prima che tu rispondessi. Non è stato inviato nulla.
+exchange-refused-lost-before-answer = La connessione con l’altro dispositivo si è interrotta prima che tu rispondessi. Non è stato inviato nulla.
 
 ## Come viene detto un passaggio di uno scambio che si è fermato. «L’altro dispositivo» è il
 ## dispositivo dall’altra parte.

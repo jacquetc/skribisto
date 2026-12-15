@@ -5632,6 +5632,7 @@ exchange-other-version-tried = מכשיר שמשתמש בגרסה אחרת של 
 exchange-withheld-gone = לא שלחת את הפרויקט הזה אל { $peer }. { $peer } כבר סגר את הסשן שלו; שום דבר לא נשלח.
 exchange-withheld-saying = לא שלחת את הפרויקט הזה אל { $peer }. שום דבר לא נשלח.
 exchange-refused-host-left-before-answer = המכשיר האחר סגר את הסשן שלו לפני שענית. שום דבר לא נשלח.
+exchange-refused-lost-before-answer = החיבור למכשיר האחר אבד לפני שענית. שום דבר לא נשלח.
 
 ## איך מתואר שלב של חילופים שנעצרו. „המכשיר האחר” הוא המכשיר שבצד
 ## השני.

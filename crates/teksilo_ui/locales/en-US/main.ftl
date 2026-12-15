@@ -5794,6 +5794,7 @@ exchange-other-version-tried = A device running another version of the exchange 
 exchange-withheld-gone = You did not send this project to { $peer }. { $peer } had already closed its session; nothing was sent.
 exchange-withheld-saying = You did not send this project to { $peer }. Nothing was sent.
 exchange-refused-host-left-before-answer = The other device closed its session before you answered. Nothing was sent.
+exchange-refused-lost-before-answer = The connection to the other device was lost before you answered. Nothing was sent.
 
 ## How a step of an exchange that stopped is said. "The other device" is the device on the
 ## other side.

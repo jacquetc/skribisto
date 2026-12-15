@@ -5181,6 +5181,7 @@ exchange-other-version-tried = Egy, a csere egy másik változatát használó e
 exchange-withheld-gone = Ön nem küldte el ezt a projektet a(z) { $peer } eszköznek. A(z) { $peer } eszköz már korábban lezárta a munkamenetét; semmi sem lett elküldve.
 exchange-withheld-saying = Ön nem küldte el ezt a projektet a(z) { $peer } eszköznek. Semmi sem lett elküldve.
 exchange-refused-host-left-before-answer = A másik eszköz lezárta a munkamenetét, mielőtt Ön válaszolt volna. Semmi sem lett elküldve.
+exchange-refused-lost-before-answer = A másik eszközzel a kapcsolat megszakadt, mielőtt Ön válaszolt volna. Semmi sem lett elküldve.
 
 ## Hogyan hangzik egy leállt csere egy lépése. „A másik eszköz” a túloldali eszköz.
 exchange-cancelled-nothing = Megszakítva. Semmi sem változott.

@@ -6763,6 +6763,7 @@ exchange-other-version-tried = حاول جهاز يستخدم إصدارًا آ�
 exchange-withheld-gone = لم ترسل هذا المشروع إلى { $peer }. كان { $peer } قد أغلق جلسته من قبل؛ لم يُرسَل شيء.
 exchange-withheld-saying = لم ترسل هذا المشروع إلى { $peer }. لم يُرسَل شيء.
 exchange-refused-host-left-before-answer = أغلق الجهاز الآخر جلسته قبل أن تُجيب. لم يُرسَل شيء.
+exchange-refused-lost-before-answer = انقطع الاتصال بالجهاز الآخر قبل أن تُجيب. لم يُرسَل شيء.
 
 ## كيف تُذكر خطوة من تبادل توقف. «الجهاز الآخر» هو الجهاز في الطرف
 ## الآخر.

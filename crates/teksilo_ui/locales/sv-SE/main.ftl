@@ -5079,6 +5079,7 @@ exchange-other-version-tried = En enhet som använder en annan version av utbyte
 exchange-withheld-gone = Du skickade inte det här projektet till { $peer }. { $peer } hade redan stängt sin session; ingenting skickades.
 exchange-withheld-saying = Du skickade inte det här projektet till { $peer }. Ingenting skickades.
 exchange-refused-host-left-before-answer = Den andra enheten stängde sin session innan du svarade. Ingenting skickades.
+exchange-refused-lost-before-answer = Anslutningen till den andra enheten bröts innan du svarade. Ingenting skickades.
 
 ## Hur ett steg i ett utbyte som har stoppat beskrivs. ”Den andra enheten” är enheten på andra
 ## sidan.

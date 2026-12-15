@@ -4267,6 +4267,7 @@ exchange-other-version-tried = 別のバージョンの交換を使うデバイ�
 exchange-withheld-gone = このプロジェクトを { $peer } に送りませんでした。{ $peer } はすでに自分のセッションを閉じていました。何も送られていません。
 exchange-withheld-saying = このプロジェクトを { $peer } に送りませんでした。何も送られていません。
 exchange-refused-host-left-before-answer = あなたが答える前に、相手のデバイスが自分のセッションを閉じました。何も送られていません。
+exchange-refused-lost-before-answer = あなたが答える前に、相手のデバイスとの接続が失われました。何も送られていません。
 
 ## 停止した交換の、各段階の伝え方。「相手のデバイス」は向こう側のデバイスです。
 exchange-cancelled-nothing = キャンセルしました。何も変更されていません。

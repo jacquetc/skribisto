@@ -3017,7 +3017,7 @@ fn the_guests_question_follows_the_host_away() {
         });
         assert!(matches!(
             guest.ending(),
-            Ending::Refused { step: Step::Reach, ref error, .. }
+            Ending::Refused { step: Step::Confirm, ref error, .. }
                 if error.starts_with(frontend::link_management::SESSION_CLOSED_TAG)
         ));
         assert!(
@@ -3120,3 +3120,35 @@ fn the_addresses_allowed_are_the_only_ones_shown() {
         assert!(linking::open_session_ids().is_empty());
     });
 }
+/// A reach to a code whose session is gone (closed, or stale) says so, not that
+/// the other device left while the writer decided: the writer was asked nothing.
+#[test]
+fn a_reach_to_a_closed_code_says_nothing_listens() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+            panic!("{:?}", host.vm.stage());
+        };
+        host.click("Stop");
+        guest.open_dialog();
+        guest.click("Enter a code");
+        guest.type_into(0, &shown.addresses[0]);
+        guest.type_into(1, &shown.typed_code);
+        guest.click("Connect");
+        until_one(&mut guest, "the refusal", |g| {
+            matches!(g.vm.stage(), Stage::Ended(_))
+        });
+        assert!(matches!(
+            guest.ending(),
+            Ending::Refused { step: Step::Reach, ref error, .. }
+                if error.starts_with(frontend::link_management::SESSION_CLOSED_TAG)
+        ));
+        assert!(guest.shows("The other device ended the exchange, or nothing listens there with this code any more. Nothing came from it, and this project was not changed."));
+        assert!(!guest.shows("before you answered"));
+    });
+}
+

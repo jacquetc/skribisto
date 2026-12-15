@@ -5687,6 +5687,7 @@ exchange-other-version-tried = Un appareil qui utilise une autre version de l’
 exchange-withheld-gone = Vous n’avez pas envoyé ce projet à { $peer }. { $peer } avait déjà fermé sa session ; rien n’a été envoyé.
 exchange-withheld-saying = Vous n’avez pas envoyé ce projet à { $peer }. Rien n’a été envoyé.
 exchange-refused-host-left-before-answer = L’autre appareil a fermé sa session avant votre réponse. Rien n’a été envoyé.
+exchange-refused-lost-before-answer = La connexion avec l’autre appareil a été perdue avant votre réponse. Rien n’a été envoyé.
 
 ## Comment est dite une étape d’un échange qui s’est arrêtée. « L’autre appareil » est l’appareil
 ## de l’autre côté.

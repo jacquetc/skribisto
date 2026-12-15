@@ -5213,6 +5213,7 @@ exchange-other-version-tried = Um dispositivo que usa outra versão da troca ten
 exchange-withheld-gone = Não enviou este projeto para { $peer }. { $peer } já tinha fechado a sua sessão; nada foi enviado.
 exchange-withheld-saying = Não enviou este projeto para { $peer }. Nada foi enviado.
 exchange-refused-host-left-before-answer = O outro dispositivo fechou a sua sessão antes de receber a sua resposta. Nada foi enviado.
+exchange-refused-lost-before-answer = A ligação ao outro dispositivo perdeu-se antes de dar a sua resposta. Nada foi enviado.
 
 ## Como é dito um passo de uma troca que parou. «O outro dispositivo» é o dispositivo do
 ## outro lado.

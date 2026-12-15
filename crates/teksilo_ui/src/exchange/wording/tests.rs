@@ -12,20 +12,22 @@ use frontend::link_management::linking::TAGS;
 use Refusal as R;
 
 /// The steps of the columns below, in order.
-const STEPS: [Step; 7] = [
+const STEPS: [Step; 9] = [
     Step::Prepare,
     Step::Await,
     Step::Serve,
     Step::Reply,
     Step::Join,
+    Step::Reach,
+    Step::Confirm,
     Step::List,
     Step::Forget,
 ];
 
 /// Each tag, and its sentence when answered by Prepare, Await, Serve, Reply,
-/// Join, List and Forget. Where a cell differs from its row's others, the
+/// Join, Reach, Confirm (the guest's question ending on its own), List and Forget. Where a cell differs from its row's others, the
 /// meaning differs by step or by role: a guest is never told to show a new code.
-const TABLE: [(&str, [Refusal; 7]); 35] = [
+const TABLE: [(&str, [Refusal; 9]); 35] = [
     (
         CANCELLED_TAG,
         [
@@ -34,11 +36,13 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::CancelledServe,
             R::CancelledReply,
             R::CancelledJoin,
+            R::CancelledJoin,
+            R::CancelledJoin,
             R::CancelledNothing,
             R::CancelledNothing,
         ],
     ),
-    (CANCELLED_AFTER_SENT_TAG, [R::CancelledAfterSent; 7]),
+    (CANCELLED_AFTER_SENT_TAG, [R::CancelledAfterSent; 9]),
     (
         RECEIPT_UNCONFIRMED_TAG,
         [
@@ -46,6 +50,8 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::ReceiptUnconfirmed,
             R::ReceiptUnconfirmed,
             R::ResultReceiptUnconfirmed,
+            R::ReceiptUnconfirmed,
+            R::ReceiptUnconfirmed,
             R::ReceiptUnconfirmed,
             R::ReceiptUnconfirmed,
             R::ReceiptUnconfirmed,
@@ -61,9 +67,11 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::NoSession,
             R::NoSession,
             R::NoSession,
+            R::NoSession,
+            R::NoSession,
         ],
     ),
-    (BUSY_TAG, [R::Busy; 7]),
+    (BUSY_TAG, [R::Busy; 9]),
     (
         SESSION_CLOSED_TAG,
         [
@@ -72,6 +80,8 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::SessionClosedHost,
             R::SessionClosedHost,
             R::SessionClosedGuest,
+            R::SessionClosedGuest,
+            R::HostLeftBeforeAnswer,
             R::SessionClosed,
             R::SessionClosed,
         ],
@@ -83,6 +93,8 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::TooManyAttemptsHost,
             R::TooManyAttemptsHost,
             R::TooManyAttemptsHost,
+            R::TooManyAttemptsGuest,
+            R::TooManyAttemptsGuest,
             R::TooManyAttemptsGuest,
             R::TooManyAttemptsHost,
             R::TooManyAttemptsHost,
@@ -96,11 +108,13 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::TooManyConnectionsHost,
             R::TooManyConnectionsHost,
             R::TooManyConnectionsGuest,
+            R::TooManyConnectionsGuest,
+            R::TooManyConnectionsGuest,
             R::TooManyConnectionsHost,
             R::TooManyConnectionsHost,
         ],
     ),
-    (HANDSHAKE_REFUSED_TAG, [R::HandshakeRefused; 7]),
+    (HANDSHAKE_REFUSED_TAG, [R::HandshakeRefused; 9]),
     (
         COPY_CHANGED_TAG,
         [
@@ -109,13 +123,15 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::CopyChangedHost,
             R::ResultChanged,
             R::CopyChangedGuest,
+            R::CopyChangedGuest,
+            R::CopyChangedGuest,
             R::CopyChangedHost,
             R::CopyChangedHost,
         ],
     ),
-    (ENDED_WITHOUT_RESULT_TAG, [R::EndedWithoutResult; 7]),
-    (LOCAL_ERROR_TAG, [R::LocalError; 7]),
-    (OTHER_PROJECT_TAG, [R::OtherProject; 7]),
+    (ENDED_WITHOUT_RESULT_TAG, [R::EndedWithoutResult; 9]),
+    (LOCAL_ERROR_TAG, [R::LocalError; 9]),
+    (OTHER_PROJECT_TAG, [R::OtherProject; 9]),
     (
         EXPIRED_TAG,
         [
@@ -124,13 +140,15 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::ExpiredHost,
             R::ExpiredHost,
             R::ExpiredGuest,
+            R::ExpiredGuest,
+            R::ExpiredGuest,
             R::ExpiredHost,
             R::ExpiredHost,
         ],
     ),
-    (WRONG_CODE_TAG, [R::WrongCode; 7]),
-    (UNREACHABLE_TAG, [R::Unreachable; 7]),
-    (TIMED_OUT_TAG, [R::TimedOut; 7]),
+    (WRONG_CODE_TAG, [R::WrongCode; 9]),
+    (UNREACHABLE_TAG, [R::Unreachable; 9]),
+    (TIMED_OUT_TAG, [R::TimedOut; 9]),
     (
         PEER_GONE_TAG,
         [
@@ -139,20 +157,22 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::PeerGoneServe,
             R::PeerGoneReply,
             R::PeerGoneJoin,
+            R::PeerGoneJoin,
+            R::LostBeforeAnswer,
             R::PeerGoneServe,
             R::PeerGoneServe,
         ],
     ),
-    (FRAME_TOO_LARGE_TAG, [R::FrameTooLarge; 7]),
-    (TRANSFER_DAMAGED_TAG, [R::TransferDamaged; 7]),
-    (UNEXPECTED_MESSAGE_TAG, [R::UnexpectedMessage; 7]),
-    (NOT_PRIVATE_TAG, [R::NotPrivate; 7]),
-    (NO_PRIVATE_ADDRESS_TAG, [R::NoPrivateAddress; 7]),
-    (NOT_AN_ADDRESS_TAG, [R::NotAnAddress; 7]),
-    (NO_ALLOWED_ADDRESS_TAG, [R::NoAllowedAddress; 7]),
-    (NOT_A_CODE_TAG, [R::NotACode; 7]),
-    (OTHER_VERSION_TAG, [R::OtherVersion; 7]),
-    (COPY_TOO_LARGE_TAG, [R::CopyTooLarge; 7]),
+    (FRAME_TOO_LARGE_TAG, [R::FrameTooLarge; 9]),
+    (TRANSFER_DAMAGED_TAG, [R::TransferDamaged; 9]),
+    (UNEXPECTED_MESSAGE_TAG, [R::UnexpectedMessage; 9]),
+    (NOT_PRIVATE_TAG, [R::NotPrivate; 9]),
+    (NO_PRIVATE_ADDRESS_TAG, [R::NoPrivateAddress; 9]),
+    (NOT_AN_ADDRESS_TAG, [R::NotAnAddress; 9]),
+    (NO_ALLOWED_ADDRESS_TAG, [R::NoAllowedAddress; 9]),
+    (NOT_A_CODE_TAG, [R::NotACode; 9]),
+    (OTHER_VERSION_TAG, [R::OtherVersion; 9]),
+    (COPY_TOO_LARGE_TAG, [R::CopyTooLarge; 9]),
     (
         COPY_UNREADABLE_TAG,
         [
@@ -163,13 +183,15 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::CopyUnreadable,
             R::CopyUnreadable,
             R::CopyUnreadable,
+            R::CopyUnreadable,
+            R::CopyUnreadable,
         ],
     ),
-    (STATE_UNREADABLE_TAG, [R::StateUnreadable; 7]),
-    (NO_PLACE_TAG, [R::NoPlace; 7]),
-    (NOT_CONFIRMED_TAG, [R::NotConfirmed; 7]),
-    (WRONG_STEP_TAG, [R::WrongStep; 7]),
-    (PEER_DECLINED_TAG, [R::PeerDeclined; 7]),
+    (STATE_UNREADABLE_TAG, [R::StateUnreadable; 9]),
+    (NO_PLACE_TAG, [R::NoPlace; 9]),
+    (NOT_CONFIRMED_TAG, [R::NotConfirmed; 9]),
+    (WRONG_STEP_TAG, [R::WrongStep; 9]),
+    (PEER_DECLINED_TAG, [R::PeerDeclined; 9]),
     (
         UNANSWERED_TAG,
         [
@@ -177,6 +199,8 @@ const TABLE: [(&str, [Refusal; 7]); 35] = [
             R::UnansweredHost,
             R::UnansweredHost,
             R::UnansweredHost,
+            R::UnansweredGuest,
+            R::UnansweredGuest,
             R::UnansweredGuest,
             R::UnansweredHost,
             R::UnansweredHost,
@@ -238,7 +262,7 @@ fn a_guest_is_never_told_to_show_a_new_code() {
 }
 
 /// Every sentence, in English, as it is read.
-const REFUSALS: [(Refusal, &str); 56] = [
+const REFUSALS: [(Refusal, &str); 57] = [
     (Refusal::CancelledNothing, "Cancelled. Nothing was changed."),
     (
         Refusal::CancelledAwait,
@@ -456,6 +480,10 @@ const REFUSALS: [(Refusal, &str); 56] = [
     (
         Refusal::HostLeftBeforeAnswer,
         "The other device closed its session before you answered. Nothing was sent.",
+    ),
+    (
+        Refusal::LostBeforeAnswer,
+        "The connection to the other device was lost before you answered. Nothing was sent.",
     ),
 ];
 

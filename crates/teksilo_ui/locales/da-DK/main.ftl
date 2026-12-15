@@ -5681,6 +5681,7 @@ exchange-other-version-tried = En enhed, der bruger en anden version af udveksli
 exchange-withheld-gone = Du sendte ikke dette projekt til { $peer }. { $peer } havde allerede lukket sin session; intet blev sendt.
 exchange-withheld-saying = Du sendte ikke dette projekt til { $peer }. Intet blev sendt.
 exchange-refused-host-left-before-answer = Den anden enhed lukkede sin session, før du svarede. Intet blev sendt.
+exchange-refused-lost-before-answer = Forbindelsen til den anden enhed blev afbrudt, før du svarede. Intet blev sendt.
 
 ## Hvordan et trin i en udveksling, der stoppede, beskrives. »Den anden enhed« er enheden i den
 ## anden ende.

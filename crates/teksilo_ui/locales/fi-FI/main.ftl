@@ -5259,6 +5259,7 @@ exchange-other-version-tried = Laite, joka käyttää vaihdosta eri versiota, yr
 exchange-withheld-gone = Et lähettänyt tätä projektia laitteelle { $peer }. Laite { $peer } oli jo sulkenut istuntonsa; mitään ei lähetetty.
 exchange-withheld-saying = Et lähettänyt tätä projektia laitteelle { $peer }. Mitään ei lähetetty.
 exchange-refused-host-left-before-answer = Toinen laite sulki istuntonsa ennen kuin vastasit. Mitään ei lähetetty.
+exchange-refused-lost-before-answer = Yhteys toiseen laitteeseen katkesi ennen kuin vastasit. Mitään ei lähetetty.
 
 ## Miten pysähtyneen vaihdon vaihe kerrotaan. ”Toinen laite” on laite toisella
 ## puolella.

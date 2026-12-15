@@ -1114,7 +1114,7 @@ impl ExchangeViewModel {
                 Ok(None) => missing(op),
                 Err(e) => failed(e, op),
             },
-            Step::Prepare | Step::List | Step::Forget => missing(op),
+            Step::Prepare | Step::Confirm | Step::List | Step::Forget => missing(op),
         }
     }
 

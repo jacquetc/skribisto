@@ -109,12 +109,14 @@ pub(crate) enum Refusal {
     UnansweredGuest,
     /// The guest's: the host closed its session while this writer decided.
     HostLeftBeforeAnswer,
+    /// The guest's: the connection was lost while this writer decided.
+    LostBeforeAnswer,
 }
 
 impl Refusal {
     /// Every sentence, for the tests that read each in every locale.
     #[cfg(test)]
-    pub(crate) const ALL: [Refusal; 56] = [
+    pub(crate) const ALL: [Refusal; 57] = [
         Refusal::CancelledNothing,
         Refusal::CancelledAwait,
         Refusal::CancelledWriteOffer,
@@ -171,6 +173,7 @@ impl Refusal {
         Refusal::UnansweredHost,
         Refusal::UnansweredGuest,
         Refusal::HostLeftBeforeAnswer,
+        Refusal::LostBeforeAnswer,
     ];
 
     /// The sentence. `subject` is what follows the tag (an address, a path), when
@@ -246,6 +249,7 @@ impl Refusal {
                 minutes = minutes(frontend::link_management::GUEST_CONFIRM_LIMIT)
             )),
             Refusal::HostLeftBeforeAnswer => tr!(exchange_refused_host_left_before_answer()),
+            Refusal::LostBeforeAnswer => tr!(exchange_refused_lost_before_answer()),
         }
     }
 }
@@ -260,7 +264,7 @@ pub(crate) fn cancelled(step: Step) -> Refusal {
         Step::WriteResult => Refusal::CancelledWriteResult,
         Step::Reply => Refusal::CancelledReply,
         Step::WriteMine => Refusal::CancelledWriteMine,
-        Step::Reach | Step::Join => Refusal::CancelledJoin,
+        Step::Reach | Step::Confirm | Step::Join => Refusal::CancelledJoin,
     }
 }
 
@@ -325,7 +329,10 @@ pub(crate) fn refusal(step: Step, tag: &str) -> Option<Refusal> {
             }
         }
         t if t == BUSY_TAG => Refusal::Busy,
-        t if t == SESSION_CLOSED_TAG && step == Step::Reach => Refusal::HostLeftBeforeAnswer,
+        // What ends the guest's question on its own is said as such; a reach that
+        // finds nothing listening keeps the sentence of a closed or stale code.
+        t if t == SESSION_CLOSED_TAG && step == Step::Confirm => Refusal::HostLeftBeforeAnswer,
+        t if t == PEER_GONE_TAG && step == Step::Confirm => Refusal::LostBeforeAnswer,
         t if t == SESSION_CLOSED_TAG => match step.role() {
             Some(Role::Host) => Refusal::SessionClosedHost,
             Some(Role::Guest) => Refusal::SessionClosedGuest,

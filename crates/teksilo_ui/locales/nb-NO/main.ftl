@@ -5230,6 +5230,7 @@ exchange-other-version-tried = En enhet som bruker en annen versjon av utvekslin
 exchange-withheld-gone = Du sendte ikke dette prosjektet til { $peer }. { $peer } hadde allerede lukket økten sin; ingenting ble sendt.
 exchange-withheld-saying = Du sendte ikke dette prosjektet til { $peer }. Ingenting ble sendt.
 exchange-refused-host-left-before-answer = Den andre enheten lukket økten sin før du svarte. Ingenting ble sendt.
+exchange-refused-lost-before-answer = Forbindelsen til den andre enheten ble brutt før du svarte. Ingenting ble sendt.
 
 ## Hvordan et trinn i en utveksling som har stoppet, beskrives. «Den andre enheten» er enheten på
 ## den andre siden.

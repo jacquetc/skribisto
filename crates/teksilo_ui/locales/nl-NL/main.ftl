@@ -5220,6 +5220,7 @@ exchange-other-version-tried = Een apparaat dat een andere versie van de uitwiss
 exchange-withheld-gone = U hebt dit project niet naar { $peer } verstuurd. { $peer } had zijn sessie al gesloten; er is niets verstuurd.
 exchange-withheld-saying = U hebt dit project niet naar { $peer } verstuurd. Er is niets verstuurd.
 exchange-refused-host-left-before-answer = Het andere apparaat heeft zijn sessie gesloten voordat u antwoordde. Er is niets verstuurd.
+exchange-refused-lost-before-answer = De verbinding met het andere apparaat is verbroken voordat u antwoordde. Er is niets verstuurd.
 
 ## Hoe een stap van een uitwisseling die is gestopt, wordt verwoord. “Het andere apparaat” is het
 ## apparaat aan de andere kant.

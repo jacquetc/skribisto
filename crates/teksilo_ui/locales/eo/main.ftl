@@ -5058,6 +5058,7 @@ exchange-other-version-tried = Aparato, kiu uzas alian version de la interŝanĝ
 exchange-withheld-gone = Vi ne sendis ĉi tiun verkon al { $peer }. { $peer } jam antaŭe fermis sian seancon; nenio estis sendita.
 exchange-withheld-saying = Vi ne sendis ĉi tiun verkon al { $peer }. Nenio estis sendita.
 exchange-refused-host-left-before-answer = La alia aparato fermis sian seancon antaŭ ol vi respondis. Nenio estis sendita.
+exchange-refused-lost-before-answer = La konekto al la alia aparato perdiĝis antaŭ ol vi respondis. Nenio estis sendita.
 
 ## Kiel estas dirata paŝo de interŝanĝo, kiu haltis. «La alia aparato» estas la aparato ĉe la
 ## alia flanko.

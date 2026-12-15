@@ -5306,6 +5306,7 @@ exchange-other-version-tried = Ein Gerät, das eine andere Version des Austausch
 exchange-withheld-gone = Sie haben dieses Projekt nicht an { $peer } gesendet. { $peer } hatte seine Sitzung bereits geschlossen; es wurde nichts gesendet.
 exchange-withheld-saying = Sie haben dieses Projekt nicht an { $peer } gesendet. Es wurde nichts gesendet.
 exchange-refused-host-left-before-answer = Das andere Gerät hat seine Sitzung geschlossen, bevor Sie geantwortet haben. Es wurde nichts gesendet.
+exchange-refused-lost-before-answer = Die Verbindung zum anderen Gerät ging verloren, bevor Sie geantwortet haben. Es wurde nichts gesendet.
 
 ## Wie ein Schritt eines beendeten Austauschs beschrieben wird. „Das andere Gerät“ ist das Gerät
 ## auf der anderen Seite.

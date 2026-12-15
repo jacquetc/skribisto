@@ -108,6 +108,9 @@ pub(crate) enum Step {
     WriteMine,
     /// `reach_link`: the guest reaches the host, and learns who it is.
     Reach,
+    /// The guest's writer decides whether to send its copy to the host reached
+    /// (no step of the backend runs): what ends the question then is said as such.
+    Confirm,
     /// `join_link`: the guest's side of the exchange, once its writer said yes to
     /// the host.
     Join,
@@ -128,7 +131,7 @@ impl Step {
             | Step::Serve
             | Step::WriteResult
             | Step::Reply => Some(Role::Host),
-            Step::WriteMine | Step::Reach | Step::Join => Some(Role::Guest),
+            Step::WriteMine | Step::Reach | Step::Confirm | Step::Join => Some(Role::Guest),
             Step::List | Step::Forget => None,
         }
     }
@@ -888,6 +891,26 @@ impl Exchange {
         self.stage = Stage::Ended(ending);
     }
 
+    /// The guest's question ends on its own (the backend's refusal `error`): the
+    /// ending says why, at the step of the question.
+    fn question_ended(&mut self, error: String, effects: &mut Vec<Effect>) {
+        if let Stage::Confirming { peer, .. } = &self.stage {
+            let peer = peer.clone();
+            self.end(
+                Ending::Refused {
+                    step: Step::Confirm,
+                    detail: error.clone(),
+                    error,
+                    incoming: String::new(),
+                    peer: Some(peer),
+                    merged: false,
+                    taken: false,
+                },
+                effects,
+            );
+        }
+    }
+
     /// Whether a new code may be asked for from here.
     fn may_start_host(&self) -> bool {
         matches!(self.stage, Stage::Start)
@@ -1289,25 +1312,12 @@ impl Exchange {
                     *said = Some(told);
                 }
             }
-            Input::GuestEnded { session, error } => {
-                if let Stage::Confirming { peer, .. } = &self.stage
-                    && self.session.as_deref() == Some(session.as_str())
-                {
-                    let peer = peer.clone();
-                    self.end(
-                        Ending::Refused {
-                            step: Step::Reach,
-                            detail: error.clone(),
-                            error,
-                            incoming: String::new(),
-                            peer: Some(peer),
-                            merged: false,
-                            taken: false,
-                        },
-                        &mut effects,
-                    );
+            Input::GuestEnded { session, error } => match &self.stage {
+                Stage::Confirming { .. } if self.session.as_deref() == Some(session.as_str()) => {
+                    self.question_ended(error, &mut effects);
                 }
-            }
+                _ => {}
+            },
             Input::Failed { op, error, detail } => self.failed(&op, error, detail, &mut effects),
             Input::Cancelled { op } => self.cancelled(&op, &mut effects),
             Input::Cancel => {
