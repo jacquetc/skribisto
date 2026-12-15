@@ -1676,6 +1676,7 @@ impl Drop for Hooks {
         linking::set_copy_limit(None);
         linking::set_host_version(None);
         linking::set_guest_version(None);
+        linking::WATCHERS_PAUSED.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -3919,3 +3920,51 @@ fn the_copy_offered_is_the_one_taken_at_reach() {
         JoinLinkOutcome::Identical
     );
 }
+
+/// The writer's yes said while a keep-alive of the host's waits unread (the
+/// watcher had not looked since it came): the keep-alive is passed over, and the
+/// exchange runs. It used to be taken for the host's goodbye.
+#[test]
+fn a_yes_said_over_an_unread_keep_alive_goes_through() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    let clock = Arc::new(ManualClock::new());
+    let setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: clock.clone(),
+    };
+    let prepared = prepare(&host, &setup);
+    let (phases, waiting) = await_watched(&prepared);
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached = linking::reach_with(&dto.reach(), &setup, &quiet(), &never()).expect("reach");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !phases_seen(&phases, linking::PHASE_PEER_DECIDING) {
+        assert!(std::time::Instant::now() < until, "the guest decides");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // The watcher makes no look; the host says it is still there.
+    linking::WATCHERS_PAUSED.store(true, std::sync::atomic::Ordering::SeqCst);
+    let before = device_link::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst);
+    clock.advance(device_link::KEEPALIVE_EVERY);
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while device_link::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst) == before {
+        assert!(std::time::Instant::now() < until, "the host's keep-alive");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    let joining = {
+        let join = dto.join(&reached);
+        std::thread::spawn(move || linking::join(&join, &quiet(), &never()))
+    };
+    let peer = waiting.join().unwrap().expect("the guest said yes");
+    linking::WATCHERS_PAUSED.store(false, std::sync::atomic::Ordering::SeqCst);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+    assert_eq!(
+        joining.join().unwrap().expect("join").outcome,
+        JoinLinkOutcome::Identical
+    );
+    close(&prepared);
+}
+

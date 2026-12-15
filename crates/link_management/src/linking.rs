@@ -1717,6 +1717,11 @@ impl Drop for SlotTaken {
     }
 }
 
+/// For tests: guests' watchers make no look while this is set (what the host
+/// sends then waits unread on the guest's side).
+#[cfg(any(test, feature = "test-support"))]
+pub static WATCHERS_PAUSED: AtomicBool = AtomicBool::new(false);
+
 /// The name of the thread that watches a guest's session while its writer decides.
 pub const GUEST_WATCH_THREAD: &str = "skrib-link-wait";
 
@@ -1914,6 +1919,26 @@ fn say_no(mut channel: Channel) {
 /// sees it go.
 const GUEST_GRACE: Duration = Duration::from_secs(5);
 
+/// Whether the host is gone, by what waits on `channel` (a guest's, whose watcher
+/// has stopped): its keep-alives are passed over, as the watcher passes them; its
+/// goodbye, anything else, or the end of the connection means it left. Never
+/// waits: only frames that have come whole are read, and at most a few of them
+/// (what is left is a keep-alive the wait for the host's answer passes over).
+fn host_gone(channel: &mut Channel, guest: &Guest) -> Option<GuestEnd> {
+    let never = AtomicBool::new(false);
+    let mut keeping = device_link::KeepAlive::from(guest.clock.now());
+    for _ in 0..64 {
+        match channel.keep_alive(&mut keeping, &never) {
+            // Something more waits: looked at too.
+            Ok(None) if channel.peer_left() => continue,
+            Ok(None) => return None,
+            Err(LinkError::ConnectionLost) => return Some(GuestEnd::Lost),
+            Ok(Some(_)) | Err(_) => return Some(guest.host_left()),
+        }
+    }
+    None
+}
+
 /// Watch a guest's session while its writer decides: it ends when the host leaves
 /// (said as unanswered once the host's limit `until` has passed, as the session
 /// ended otherwise), or at `until` and [`GUEST_GRACE`] if the host is still silent;
@@ -1932,6 +1957,12 @@ fn watch_guest(guest: &Guest) {
             };
             // Both sides say every KEEPALIVE_EVERY that they are still there: the
             // host says nothing else before this side's answer but its goodbye.
+            #[cfg(any(test, feature = "test-support"))]
+            if WATCHERS_PAUSED.load(std::sync::atomic::Ordering::SeqCst) {
+                drop(held);
+                std::thread::sleep(device_link::POLL);
+                continue;
+            }
             let end = match channel.keep_alive(&mut keeping, &never) {
                 Ok(None) if guest.clock.now() >= guest.until + GUEST_GRACE => {
                     Some(GuestEnd::Unanswered)
@@ -2000,9 +2031,10 @@ pub fn join(
         let end = (*lock(&guest.ended)).unwrap_or(GuestEnd::HostLeft);
         return Err(end.error());
     };
-    // The host left before the watcher saw it: no yes is said to nobody.
-    if channel.peer_left() {
-        let end = guest.host_left();
+    // The host left before the watcher saw it: no yes is said to nobody. What
+    // waits to be read is looked at as the watcher would, its keep-alives passed
+    // over: only its goodbye, or its end, is the host gone.
+    if let Some(end) = host_gone(&mut channel, &guest) {
         channel.finish();
         return Err(end.error());
     }
