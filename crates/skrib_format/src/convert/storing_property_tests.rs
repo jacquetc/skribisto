@@ -617,6 +617,8 @@ fn reading(djot: &str) -> Reading {
 /// resolves it (see [`resolved_with_labels_blanked`]).
 struct Reference {
     at: usize,
+    /// Its address as the parser gives it, in the form it was typed in.
+    address: String,
     finds: String,
     attributes: String,
     by_heading: bool,
@@ -648,6 +650,7 @@ fn found_by_reference(djot: &str) -> Vec<Reference> {
         found.push((
             Reference {
                 at: range.start,
+                address: address.to_string(),
                 finds: format!("{kind} {}", composed(&address)),
                 attributes: format!("{attributes:?}"),
                 by_heading: false,
@@ -892,16 +895,15 @@ fn uncomposed_text(djot: &str) -> Option<String> {
         .map(|(_, text)| text)
 }
 
-/// Each heading of `djot`, in order: its id, composed as the addresses compared are,
-/// and where it starts.
+/// Each heading of `djot`, in order: its id as the parser makes it, in the form it
+/// was typed in, and where it starts. Ids are told apart as the parser tells them: two
+/// forms of one letter are two ids.
 fn headings_at(djot: &str) -> Vec<(String, usize)> {
     use jotdown::{Container, Event};
     jotdown::Parser::new(djot)
         .into_offset_iter()
         .filter_map(|(event, range)| match event {
-            Event::Start(Container::Heading { id, .. }, _) => {
-                Some((composed(&id).into_owned(), range.start))
-            }
+            Event::Start(Container::Heading { id, .. }, _) => Some((id.to_string(), range.start)),
             _ => None,
         })
         .collect()
@@ -1165,15 +1167,16 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                 .collect();
             let alone_headings = headings_at(&alone_text);
             prop_assert_eq!(kept_headings.len(), alone_headings.len());
-            let heading = |finds: &str, headings: &[(String, usize)]| {
-                let id = finds.split_once(" #")?.1;
+            // The heading an address names, by its id exactly, the first that has it.
+            let heading = |address: &str, headings: &[(String, usize)]| {
+                let id = address.strip_prefix('#')?;
                 headings.iter().position(|(heading, _)| heading == id)
             };
             let mut found: Vec<(String, String)> = Vec::new();
             for (whole, alone) in kept.into_iter().zip(alone) {
                 if whole.by_heading && whole.finds != alone.finds {
-                    let was = heading(&whole.finds, &headings).map(|at| headings[at].1);
-                    let is = heading(&alone.finds, &alone_headings).map(|at| kept_headings[at]);
+                    let was = heading(&whole.address, &headings).map(|at| headings[at].1);
+                    let is = heading(&alone.address, &alone_headings).map(|at| kept_headings[at]);
                     prop_assert!(
                         was.is_some_and(|at| !in_kept(at) || is == Some(at)),
                         "{} found {:?}, and the kept blocks alone find {:?}: {:?}",
