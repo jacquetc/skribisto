@@ -1691,7 +1691,13 @@ impl GuestSlot {
     fn busy(&self) -> bool {
         match self {
             GuestSlot::Reaching | GuestSlot::Joining => true,
-            GuestSlot::Held(guest) => lock(&guest.channel).is_some(),
+            // Without waiting on the watcher, which may hold the channel for a look:
+            // a channel in use is a session held.
+            GuestSlot::Held(guest) => match guest.channel.try_lock() {
+                Ok(channel) => channel.is_some(),
+                Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner().is_some(),
+                Err(std::sync::TryLockError::WouldBlock) => true,
+            },
         }
     }
 }
@@ -1998,10 +2004,12 @@ fn watch_guest(guest: &Guest) {
             };
             if let Some(end) = end {
                 *lock(&guest.ended) = Some(end);
-                if let Some(channel) = held.take() {
+                // Ended outside the lock: the goodbye and the close take a moment.
+                let channel = held.take();
+                drop(held);
+                if let Some(channel) = channel {
                     channel.finish();
                 }
-                drop(held);
                 // The caller holds a session that is no more: it is told why.
                 (guest.told)(&end.said(&guest.id));
                 return;
@@ -2580,5 +2588,42 @@ mod tests {
                 "with mine {with_mine}: {failed:#}"
             );
         }
+    }
+    /// Whether a guest's session is held is answered without waiting on whoever
+    /// holds its channel for a look: a channel in use is a session held.
+    #[test]
+    fn a_session_whose_channel_is_in_use_is_held_and_asking_does_not_wait() {
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+        let guest = Arc::new(Guest {
+            channel: Mutex::new(None),
+            state_dir: PathBuf::new(),
+            host: device_link::PeerIdentity {
+                key: [7; 32],
+                label: "the desk".into(),
+            },
+            known: false,
+            ended: Mutex::new(None),
+            until: clock.now(),
+            clock,
+            stop: Arc::new(AtomicBool::new(false)),
+            watcher: Mutex::new(None),
+            mine: Mutex::new(None),
+            id: "link-g".into(),
+            told: Arc::new(|_: &str| {}),
+        });
+        let slot = GuestSlot::Held(guest.clone());
+        // Nobody looks, and it holds no channel: free.
+        assert!(!slot.busy());
+        let in_use = lock(&guest.channel);
+        let asked = std::thread::spawn(move || slot.busy());
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        while !asked.is_finished() && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let answered = asked.is_finished();
+        drop(in_use);
+        let busy = asked.join().unwrap();
+        assert!(answered, "asking waited for the channel");
+        assert!(busy);
     }
 }
