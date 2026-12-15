@@ -301,6 +301,33 @@ impl Conn {
         ready
     }
 
+    /// End the connection in order: this side's writing first, then whatever the
+    /// other side still sends is read and let go until it closes its end too, or
+    /// `within` passes; then both ways. A socket closed with bytes it never read is
+    /// reset rather than closed, and a reset can make the other side lose what this
+    /// side sent last before it read it.
+    pub(crate) fn close_after_reading(&mut self, within: Duration) {
+        if let Err(e) = self.stream.shutdown(std::net::Shutdown::Write)
+            && !matches!(
+                e.kind(),
+                ErrorKind::NotConnected | ErrorKind::ConnectionReset
+            )
+        {
+            eprintln!("skrib: ending a connection to another device: {e}");
+        }
+        let until = Instant::now() + within;
+        let mut sink = [0u8; 4096];
+        while Instant::now() < until {
+            match self.stream.read(&mut sink) {
+                Ok(0) => break,
+                Ok(_) => {}
+                Err(e) if is_retry(&e) => {}
+                Err(_) => break,
+            }
+        }
+        self.shut();
+    }
+
     /// For tests: a second handle on the connection.
     #[cfg(test)]
     pub(crate) fn stream_clone(&self) -> TcpStream {

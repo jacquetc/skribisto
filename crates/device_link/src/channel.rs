@@ -43,7 +43,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-/// How long a goodbye is given to leave.
+/// How long a goodbye is given to leave, and then the other side to close its end
+/// ([`Channel::finish`]).
 const BYE_LIMIT: Duration = Duration::from_secs(1);
 
 /// How long a keep-alive is given to leave ([`Channel::keep_alive`]). A few bytes:
@@ -611,9 +612,17 @@ impl Channel {
         self.conn.follow(closed);
     }
 
-    /// End the channel: a goodbye, given [`BYE_LIMIT`] to leave, then the
-    /// connection closed. The other device may already be gone; nothing is left
-    /// open either way.
+    /// End the channel in order: a goodbye, given [`BYE_LIMIT`] to leave, this
+    /// side's end of writing closed, then what the other side still sends read and
+    /// let go until it closes its end too, or [`BYE_LIMIT`] of real time (a clock a
+    /// test holds still does not hold this); then the connection closed. The other
+    /// device may already be gone; nothing is left open either way.
+    ///
+    /// Why it reads before it closes: a connection closed with bytes it never read
+    /// (a keep-alive of the other side's that had just come) is reset, not closed,
+    /// and on some systems a reset makes the other side drop what it had not read
+    /// yet, which is what this side said last: its no, its goodbye. Every ending
+    /// that says a last word goes through here, on both sides.
     pub fn finish(mut self) {
         // The goodbye is said even when the session has just ended: that is when
         // it is said most often.
@@ -625,7 +634,7 @@ impl Channel {
         {
             eprintln!("skrib: saying goodbye to another device: {e}");
         }
-        self.conn.shut();
+        self.conn.close_after_reading(BYE_LIMIT);
     }
 
     /// For tests: a handle on this side's connection, to break it from elsewhere.

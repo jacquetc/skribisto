@@ -227,6 +227,10 @@ pub(crate) struct Failed {
     pub already_counted: bool,
 }
 
+/// How long a guest that was refused is given to close its end, once the refusal
+/// has left, before the host closes the connection anyway (real time).
+const REFUSAL_CLOSE_LIMIT: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// Answer one guest on `conn`, as the host, within [`HANDSHAKE_LIMIT`] of
 /// `taken_at`, the moment the host took the connection, all messages together. The
 /// limit runs from that moment, not from whenever the attempt's thread gets to run.
@@ -243,6 +247,14 @@ pub(crate) fn respond(
             Ok(Channel::new(conn, noise, peer, transcript))
         }
         Err(error) => {
+            // A refusal was this side's last word, so the connection ends in
+            // order: the guest may have sent more than was read (its first
+            // message follows its hello at once, and a hello of another version
+            // is answered alone), and closing over unread bytes is a reset, which
+            // on some systems costs the guest the refusal it had not read yet.
+            if refused.get() || matches!(error, LinkError::OtherVersion) {
+                conn.close_after_reading(REFUSAL_CLOSE_LIMIT);
+            }
             let counted = conn.spoke() || matches!(error, LinkError::TimedOut { .. });
             Err(Failed {
                 error,

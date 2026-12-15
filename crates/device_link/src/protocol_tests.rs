@@ -2530,3 +2530,131 @@ fn a_frame_that_trickles_in_holds_no_look() {
     ));
 }
 
+/// A channel that ends while something the other side said waits unread (a
+/// keep-alive that had just come) still ends in order: the other side reads the
+/// goodbye, then the end of the connection, and no reset. A reset is what closing
+/// over unread bytes gives, and on some systems it costs the other side what it
+/// had not read yet.
+#[test]
+fn a_channel_ends_in_order_over_what_it_had_not_read() {
+    use std::io::Read;
+    let _serial = serial();
+    let (_clock, _host, mut served, guest) = connected();
+    served.send(&Message::Judging, &never()).unwrap();
+    soon("a keep-alive waits unread", || guest.peer_left());
+    let mut wire = served.connection();
+    std::thread::scope(|scope| {
+        scope.spawn(|| guest.finish());
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        let mut got = 0;
+        let mut buf = [0u8; 256];
+        let end = loop {
+            match wire.read(&mut buf) {
+                Ok(0) => break Ok(()),
+                Ok(n) => got += n,
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    assert!(std::time::Instant::now() < until, "no end came");
+                }
+                Err(e) => break Err(e),
+            }
+        };
+        assert!(end.is_ok(), "the connection was reset: {end:?}");
+        assert!(got > 0, "the goodbye came first");
+        // A reset that follows the end of the connection is seen here.
+        std::thread::sleep(Duration::from_millis(300));
+        let error = wire.take_error().unwrap();
+        assert!(error.is_none(), "the connection was reset: {error:?}");
+    });
+}
+
+/// A refusal ends the connection in order too. A guest sends its first message
+/// right after its hello; a hello of another version is refused unread past
+/// itself, so that message waits unread when the host closes. The guest reads
+/// the refusal, then the end of the connection, and no reset.
+#[test]
+fn a_refusal_ends_the_connection_in_order() {
+    use std::io::Read;
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut conn = raw_conn(&host, &clock);
+    let mut wire = conn.stream_clone();
+    let other = handshake::VERSION + 1;
+    conn.write_frame(
+        &handshake::frame(handshake::HELLO, &handshake::hello(Mode::Qr, other)),
+        &never(),
+        crate::IDLE_LIMIT,
+    )
+    .unwrap();
+    conn.write_frame(
+        &handshake::frame(handshake::NOISE, &[7u8; 48]),
+        &never(),
+        crate::IDLE_LIMIT,
+    )
+    .unwrap();
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let mut got = Vec::new();
+    let mut buf = [0u8; 64];
+    let end = loop {
+        match wire.read(&mut buf) {
+            Ok(0) => break Ok(()),
+            Ok(n) => got.extend_from_slice(&buf[..n]),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                assert!(std::time::Instant::now() < until, "no end came");
+            }
+            Err(e) => break Err(e),
+        }
+    };
+    assert!(end.is_ok(), "the connection was reset: {end:?}");
+    assert_eq!(
+        got,
+        [
+            &[0, 0, 0, 2][..],
+            &handshake::frame(handshake::REJECT, &[3])
+        ]
+        .concat(),
+        "the refusal: another version"
+    );
+    // The host closes once this side has, or a second later: a reset that
+    // follows the end of the connection is seen here.
+    soon("the attempt ends", || host.failed_attempts() == 1);
+    std::thread::sleep(Duration::from_millis(300));
+    let error = wire.take_error().unwrap();
+    assert!(error.is_none(), "the connection was reset: {error:?}");
+}
+
+/// The guest's no reaches the host though a keep-alive of the host's waits unread
+/// on the guest's side (the whole path of the test above, through a session).
+#[test]
+fn a_no_said_over_an_unread_keep_alive_is_heard() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    clock.advance(crate::KEEPALIVE_EVERY);
+    soon("the host's keep-alive waits on the guest's side", || {
+        guest.peer_left()
+    });
+    guest.answer(false, &never()).unwrap();
+    guest.finish();
+    assert!(matches!(waited(&host), Err(LinkError::PeerDeclined)));
+    host.close();
+}
+
