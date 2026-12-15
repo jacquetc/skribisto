@@ -57,12 +57,11 @@ pub(crate) const SERVE_STILL_WAITS: [&str; 3] =
 pub(crate) const REPLY_STILL_WAITS: [&str; 3] =
     [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, OTHER_PROJECT_TAG];
 
-/// The tags `join_link` answers with before it takes the session reach_link
-/// opened (`linking::join`, before the yes leaves): what it offers does not read
-/// or changed while it was copied, or the host named is not the one reached. The
-/// session is as it was, and the host still waits for this side's answer.
-pub(crate) const JOIN_STILL_WAITS: [&str; 3] =
-    [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG];
+/// The tag `join_link` answers with before it takes the session reach_link
+/// opened (`linking::join`, before the yes leaves): the host named is not the one
+/// reached. The session is as it was, and the host still waits for this side's
+/// answer. (The copy offered is taken by reach_link, before the host is reached.)
+pub(crate) const JOIN_STILL_WAITS: [&str; 1] = [NOT_CONFIRMED_TAG];
 
 /// Whether `error`, the failure of `step`, left the other device waiting with
 /// nothing sent. Every other failure of a serve, a reply or a join came after the
@@ -332,7 +331,13 @@ pub(crate) enum Stage {
     /// The host writes the copy it will offer, before its code is shown.
     Readying { run: Running },
     /// The host shows its codes and waits for a device.
-    ShowingCode { shown: Shown, wait: Running },
+    ShowingCode {
+        shown: Shown,
+        wait: Running,
+        /// A device of another version of the exchange tried to connect, and was
+        /// refused: said under the code, which still works.
+        tried: bool,
+    },
     /// A device came: the writer is asked whether to exchange with it. `unsent`:
     /// a yes already given sent nothing, with this error, and the device still
     /// waits.
@@ -453,7 +458,9 @@ pub(crate) enum Ending {
     /// The writer said no to the device that came.
     Declined { peer: Peer },
     /// The guest's writer did not send this project's copy to the host it reached.
-    Withheld { peer: Peer },
+    /// `told`: whether the host was told so (`close_link` said it closed a session
+    /// that was open), or `None` until that is known.
+    Withheld { peer: Peer, told: Option<bool> },
 }
 
 impl Ending {
@@ -487,7 +494,7 @@ impl Ending {
             | Ending::Replied { peer, .. }
             | Ending::Joined { peer, .. }
             | Ending::Declined { peer }
-            | Ending::Withheld { peer } => Some(peer),
+            | Ending::Withheld { peer, .. } => Some(peer),
             Ending::Refused { peer, .. } | Ending::Cancelled { peer, .. } => peer.as_ref(),
         }
     }
@@ -619,6 +626,17 @@ pub(crate) enum Input {
     Send,
     /// The guest's no: the copy is not sent, and the host is told.
     DontSend,
+    /// The guest's session ended on its own while its writer decided (the host
+    /// left, its time to wait ran out, the connection was lost): the backend's
+    /// refusal, its session after the tag.
+    GuestEnded {
+        session: String,
+        error: String,
+    },
+    /// The guest's no was said: `told` when `close_link` closed an open session.
+    Withheld {
+        told: bool,
+    },
     /// `reach_link` answered: the host reached, and the guest's session.
     Reached {
         op: String,
@@ -698,15 +716,16 @@ pub(crate) enum Effect {
     Reply { session: String, result: String },
     /// Read the guest's address and code, and answer with [`Input::Checked`].
     Check { target: JoinTarget },
-    /// Start `reach_link` with the guest's fields.
-    Reach { target: JoinTarget },
-    /// Start `join_link` with the writer's yes to `peer_key`, offering the copy at
-    /// `mine`.
-    Join {
-        session: String,
-        peer_key: String,
-        mine: String,
-    },
+    /// Start `reach_link` with the guest's fields, offering the copy at `mine`.
+    Reach { target: JoinTarget, mine: String },
+    /// Start `join_link` with the writer's yes to `peer_key`.
+    Join { session: String, peer_key: String },
+    /// The guest's no: call `close_link` on its session, and answer with
+    /// [`Input::Withheld`] whether the host was told.
+    Withhold { session: String },
+    /// Ask the long operation of a reach the dialog no longer waits for to stop,
+    /// and close the session it hands back if it completes all the same.
+    Abandon { op: String },
     /// Ask the long operation to stop.
     Cancel { op: String },
     /// Call `close_link`.
@@ -736,8 +755,6 @@ pub(crate) struct Exchange {
     session: Option<String>,
     /// The copy the host offers, written before its code was shown.
     offered: Option<String>,
-    /// The copy the guest offers, written before it reaches the host.
-    mine: Option<String>,
     /// The guest's last fields, given back by *Try again* after a refusal.
     last_entry: (String, String),
     /// What is said over an ending, when the comparison did not start.
@@ -756,7 +773,6 @@ impl Exchange {
             stage: Stage::Start,
             session: None,
             offered: None,
-            mine: None,
             last_entry: (String::new(), String::new()),
             ended_note: None,
         }
@@ -856,7 +872,6 @@ impl Exchange {
     fn end(&mut self, ending: Ending, effects: &mut Vec<Effect>) {
         self.close(effects);
         self.offered = None;
-        self.mine = None;
         let keep_fields = matches!(
             ending,
             Ending::Refused { .. } | Ending::Cancelled { .. } | Ending::Withheld { .. }
@@ -883,12 +898,19 @@ impl Exchange {
         let mut effects = Vec::new();
         match input {
             Input::Dismissed => {
-                if let Some(op) = self.running_op() {
-                    effects.push(Effect::Cancel { op: op.to_string() });
+                if let Some(run) = self.running()
+                    && let Some(op) = run.op.clone()
+                {
+                    // A reach completes with a session held: one nobody waits for is
+                    // closed when it comes.
+                    effects.push(if run.step == Step::Reach {
+                        Effect::Abandon { op }
+                    } else {
+                        Effect::Cancel { op }
+                    });
                 }
                 self.close(&mut effects);
                 self.offered = None;
-                self.mine = None;
                 self.last_entry = (String::new(), String::new());
                 self.stage = match &self.stage {
                     // Handed over, or being handed over: the comparison goes on,
@@ -994,6 +1016,7 @@ impl Exchange {
                         self.stage = Stage::ShowingCode {
                             shown,
                             wait: Running::new(Step::Await),
+                            tried: false,
                         };
                         effects.push(Effect::Await { session });
                     }
@@ -1234,40 +1257,55 @@ impl Exchange {
                 }
             }
             Input::Send => {
-                if let Stage::Confirming { peer, .. } = &self.stage {
+                if let Stage::Confirming { peer, .. } = &self.stage
+                    && let Some(session) = self.session.clone()
+                {
                     let peer = peer.clone();
-                    match (self.session.clone(), self.mine.clone()) {
-                        (Some(session), Some(mine)) => {
-                            effects.push(Effect::Join {
-                                session,
-                                peer_key: peer.key.clone(),
-                                mine,
-                            });
-                            self.stage = Stage::Joining {
-                                run: Running::new(Step::Join),
-                                peer: Some(peer),
-                            };
-                        }
-                        // The copy offered was refused: it is written again first,
-                        // then offered.
-                        (Some(_), None) => {
-                            effects.push(Effect::WriteCopy {
-                                label: peer.label.clone(),
-                            });
-                            self.stage = Stage::Joining {
-                                run: Running::new(Step::WriteMine),
-                                peer: Some(peer),
-                            };
-                        }
-                        (None, _) => {}
-                    }
+                    effects.push(Effect::Join {
+                        session,
+                        peer_key: peer.key.clone(),
+                    });
+                    self.stage = Stage::Joining {
+                        run: Running::new(Step::Join),
+                        peer: Some(peer),
+                    };
                 }
             }
             Input::DontSend => {
-                if let Stage::Confirming { peer, .. } = &self.stage {
+                if let Stage::Confirming { peer, .. } = &self.stage
+                    && let Some(session) = self.session.take()
+                {
                     let peer = peer.clone();
-                    // Closing tells the host no.
-                    self.end(Ending::Withheld { peer }, &mut effects);
+                    // Closing tells the host no, if its session is still there: the
+                    // ending says which, once close_link has said.
+                    effects.push(Effect::Withhold { session });
+                    self.end(Ending::Withheld { peer, told: None }, &mut effects);
+                }
+            }
+            Input::Withheld { told } => {
+                if let Stage::Ended(Ending::Withheld { told: said, .. }) = &mut self.stage
+                    && said.is_none()
+                {
+                    *said = Some(told);
+                }
+            }
+            Input::GuestEnded { session, error } => {
+                if let Stage::Confirming { peer, .. } = &self.stage
+                    && self.session.as_deref() == Some(session.as_str())
+                {
+                    let peer = peer.clone();
+                    self.end(
+                        Ending::Refused {
+                            step: Step::Reach,
+                            detail: error.clone(),
+                            error,
+                            incoming: String::new(),
+                            peer: Some(peer),
+                            merged: false,
+                            taken: false,
+                        },
+                        &mut effects,
+                    );
                 }
             }
             Input::Failed { op, error, detail } => self.failed(&op, error, detail, &mut effects),
@@ -1654,53 +1692,30 @@ impl Exchange {
                     with_result: true,
                 };
             }
-            Stage::Joining { run, peer } if run.step == Step::WriteMine => {
-                let peer = peer.clone();
+            Stage::Joining { run, .. } if run.step == Step::WriteMine => {
                 if cancel_requested {
                     self.end(
                         Ending::Cancelled {
-                            // Writing the copy again after a refused yes is part of
-                            // the exchange.
-                            step: if peer.is_some() {
-                                Step::Join
-                            } else {
-                                Step::WriteMine
-                            },
+                            step: Step::WriteMine,
                             incoming: String::new(),
-                            peer,
+                            peer: None,
                             merged: false,
                         },
                         effects,
                     );
                     return;
                 }
-                self.mine = Some(path.clone());
-                match (peer, self.session.clone()) {
-                    // Written again after a yes that sent nothing: offered now.
-                    (Some(peer), Some(session)) => {
-                        effects.push(Effect::Join {
-                            session,
-                            peer_key: peer.key.clone(),
-                            mine: path,
-                        });
-                        self.stage = Stage::Joining {
-                            run: Running::new(Step::Join),
-                            peer: Some(peer),
-                        };
-                    }
-                    // The first time: the host is reached, and its writer's question
-                    // asked of this one.
-                    _ => {
-                        let (address, code) = self.last_entry.clone();
-                        effects.push(Effect::Reach {
-                            target: join_target(&address, &code),
-                        });
-                        self.stage = Stage::Joining {
-                            run: Running::new(Step::Reach),
-                            peer: None,
-                        };
-                    }
-                }
+                // The host is reached, and its writer's question asked of this one;
+                // the copy is taken there, before the host is reached.
+                let (address, code) = self.last_entry.clone();
+                effects.push(Effect::Reach {
+                    target: join_target(&address, &code),
+                    mine: path,
+                });
+                self.stage = Stage::Joining {
+                    run: Running::new(Step::Reach),
+                    peer: None,
+                };
             }
             _ => {}
         }
@@ -1716,6 +1731,25 @@ impl Exchange {
     }
 
     fn fail_step(&mut self, step: Step, error: String, detail: String, effects: &mut Vec<Effect>) {
+        // A device of another version tried to connect: an unauthenticated hello,
+        // that says nothing about this session, which listens on. It is said under
+        // the code, and the wait goes on; only the session's own limits end it.
+        if step == Step::Await
+            && frontend::common::refusal_tags::opens(
+                &error,
+                frontend::link_management::OTHER_VERSION_TAG,
+            )
+            && let (Stage::ShowingCode { shown, .. }, Some(session)) =
+                (&self.stage, self.session.clone())
+        {
+            self.stage = Stage::ShowingCode {
+                shown: shown.clone(),
+                wait: Running::new(Step::Await),
+                tried: true,
+            };
+            effects.push(Effect::Await { session });
+            return;
+        }
         match (&self.stage, step) {
             // Nothing was sent and the other device still waits: the writer is
             // asked again. The copy offered is written again on the next yes.
@@ -1734,26 +1768,13 @@ impl Exchange {
                 };
             }
             // The guest's yes sent nothing, and the host still waits: the writer is
-            // asked again; the copy is written again on the next yes.
-            (
-                Stage::Joining {
-                    peer: Some(peer), ..
-                },
-                Step::WriteMine,
-            ) => {
-                self.mine = None;
-                self.stage = Stage::Confirming {
-                    peer: peer.clone(),
-                    unsent: Some(error),
-                };
-            }
+            // asked again.
             (
                 Stage::Joining {
                     peer: Some(peer), ..
                 },
                 Step::Join,
             ) if still_waits(step, &error) => {
-                self.mine = None;
                 self.stage = Stage::Confirming {
                     peer: peer.clone(),
                     unsent: Some(error),
@@ -1845,10 +1866,6 @@ impl Exchange {
         // Writing the copy again after a refused yes is part of the exchange.
         let step = if step == Step::WriteOffer && matches!(self.stage, Stage::Hosting { .. }) {
             Step::Serve
-        } else if step == Step::WriteMine
-            && matches!(self.stage, Stage::Joining { peer: Some(_), .. })
-        {
-            Step::Join
         } else {
             step
         };

@@ -209,6 +209,7 @@ fn reaching() -> Exchange {
                 address: "192.168.1.20:41234".into(),
                 code: "abcd efgh jkmn pqrs tvwx".into(),
             },
+            mine: "/scratch/mine.skrib".into(),
         }]
     );
     assert!(x.handle(Input::Started(Ok("op-reach".into()))).is_empty());
@@ -245,7 +246,6 @@ fn joining() -> Exchange {
         vec![Effect::Join {
             session: "link-g".into(),
             peer_key: "cd34".into(),
-            mine: "/scratch/mine.skrib".into(),
         }]
     );
     assert!(x.handle(Input::Started(Ok("op-join".into()))).is_empty());
@@ -333,7 +333,12 @@ fn the_host_copy_is_written_before_the_code_is_shown() {
     let x = showing();
     assert_eq!(x.session(), Some("s1"));
     match x.stage() {
-        Stage::ShowingCode { shown: s, wait } => {
+        Stage::ShowingCode {
+            shown: s,
+            wait,
+            tried,
+        } => {
+            assert!(!tried);
             assert_eq!(*s, shown());
             assert_eq!(wait.step, Step::Await);
             assert_eq!(wait.op.as_deref(), Some("op-await"));
@@ -1235,6 +1240,7 @@ fn a_pasted_code_is_given_whole() {
         }),
         vec![Effect::Reach {
             target: JoinTarget::Payload("Skribisto-Link:1?a=192.168.1.20&p=4&k=X&n=D".into()),
+            mine: "/m".into(),
         }]
     );
 }
@@ -1927,7 +1933,9 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
             let closes: Vec<_> = effects
                 .iter()
                 .filter_map(|e| match e {
-                    Effect::Close { session } => Some(session.clone()),
+                    Effect::Close { session } | Effect::Withhold { session } => {
+                        Some(session.clone())
+                    }
                     _ => None,
                 })
                 .collect();
@@ -2060,11 +2068,17 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                 } else {
                     assert_eq!(*x.stage(), Stage::Closed, "{context}");
                 }
-                if let Some(op) = machine.running_op() {
-                    assert!(
-                        effects.contains(&Effect::Cancel { op: op.to_string() }),
-                        "{context}"
-                    );
+                // A running step is asked to stop; a reach, whose session may come
+                // all the same, is abandoned (stopped, and its session closed).
+                if let Some(run) = machine.running()
+                    && let Some(op) = run.op.clone()
+                {
+                    let stopped = if run.step == Step::Reach {
+                        Effect::Abandon { op }
+                    } else {
+                        Effect::Cancel { op }
+                    };
+                    assert!(effects.contains(&stopped), "{context}");
                 }
             }
             checked += 1;
@@ -2086,10 +2100,15 @@ fn closing_the_dialog_at_any_stage_ends_everything_once() {
             }
             _ => None,
         };
+        let reaching = x.running().is_some_and(|r| r.step == Step::Reach);
         let effects = x.handle(Input::Dismissed);
         let mut expected = Vec::new();
         if let Some(op) = running {
-            expected.push(Effect::Cancel { op });
+            expected.push(if reaching {
+                Effect::Abandon { op }
+            } else {
+                Effect::Cancel { op }
+            });
         }
         if let Some(session) = session {
             expected.push(Effect::Close { session });
@@ -2107,17 +2126,45 @@ fn closing_the_dialog_at_any_stage_ends_everything_once() {
 // ── the guest's yes ──────────────────────────────────────────────────────────
 
 /// The guest's no closes the session it holds (which tells the host no), ends
-/// with the no, and keeps the fields for a try again.
+/// with the no, says whether the host was told once close_link has said, and
+/// keeps the fields for a try again.
 #[test]
 fn the_guests_no_closes_its_session_and_keeps_the_fields() {
+    for told in [true, false] {
+        let mut x = confirming();
+        assert_eq!(
+            x.handle(Input::DontSend),
+            vec![Effect::Withhold {
+                session: "link-g".into()
+            }]
+        );
+        assert_eq!(
+            ending(&x),
+            &Ending::Withheld {
+                peer: desk(),
+                told: None
+            }
+        );
+        assert!(x.handle(Input::Withheld { told }).is_empty());
+        assert_eq!(
+            ending(&x),
+            &Ending::Withheld {
+                peer: desk(),
+                told: Some(told)
+            }
+        );
+        // Said once.
+        x.handle(Input::Withheld { told: !told });
+        assert_eq!(
+            ending(&x),
+            &Ending::Withheld {
+                peer: desk(),
+                told: Some(told)
+            }
+        );
+    }
     let mut x = confirming();
-    assert_eq!(
-        x.handle(Input::DontSend),
-        vec![Effect::Close {
-            session: "link-g".into()
-        }]
-    );
-    assert_eq!(ending(&x), &Ending::Withheld { peer: desk() });
+    x.handle(Input::DontSend);
     assert_eq!(ending(&x).role(), Role::Guest);
     assert_eq!(x.session(), None);
     assert!(super::super::view::offers_again(ending(&x)));
@@ -2192,50 +2239,36 @@ fn a_reach_answered_after_its_cancel_is_closed_at_once() {
     assert_eq!(x.session(), None);
 }
 
-/// A yes that sent nothing (the copy did not read, or changed while copied, or
-/// the key was not the host's): the writer is asked again, the session kept, and
-/// the next yes writes the copy again before offering it.
+/// A yes that sent nothing (the key was not the host's reached): the writer is
+/// asked again, the session kept, and the next yes is said again.
 #[test]
-fn a_join_that_sent_nothing_asks_again_and_writes_the_copy_again() {
-    use frontend::link_management::{COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG};
-    for tag in [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG] {
-        let mut x = joining();
-        let error = format!("{tag} \"/scratch/mine.skrib\"");
-        assert!(
-            x.handle(Input::Failed {
-                op: "op-join".into(),
-                error: error.clone(),
-                detail: error.clone(),
-            })
-            .is_empty(),
-            "{tag}: nothing closed"
-        );
-        assert_eq!(
-            *x.stage(),
-            Stage::Confirming {
-                peer: desk(),
-                unsent: Some(error)
-            }
-        );
-        assert_eq!(
-            x.handle(Input::Send),
-            vec![Effect::WriteCopy {
-                label: "Desk".into()
-            }]
-        );
-        x.handle(Input::Started(Ok("op-mine-2".into())));
-        assert_eq!(
-            x.handle(Input::CopyWritten {
-                op: "op-mine-2".into(),
-                path: "/scratch/mine 2.skrib".into(),
-            }),
-            vec![Effect::Join {
-                session: "link-g".into(),
-                peer_key: "cd34".into(),
-                mine: "/scratch/mine 2.skrib".into(),
-            }]
-        );
-    }
+fn a_join_that_sent_nothing_asks_again() {
+    use frontend::link_management::NOT_CONFIRMED_TAG;
+    let mut x = joining();
+    let error = format!("{NOT_CONFIRMED_TAG} \"link-g\"");
+    assert!(
+        x.handle(Input::Failed {
+            op: "op-join".into(),
+            error: error.clone(),
+            detail: error.clone(),
+        })
+        .is_empty(),
+        "nothing closed"
+    );
+    assert_eq!(
+        *x.stage(),
+        Stage::Confirming {
+            peer: desk(),
+            unsent: Some(error)
+        }
+    );
+    assert_eq!(
+        x.handle(Input::Send),
+        vec![Effect::Join {
+            session: "link-g".into(),
+            peer_key: "cd34".into(),
+        }]
+    );
     // Any other failure of the join ends the exchange, the session closed.
     let mut x = joining();
     assert_eq!(
@@ -2278,4 +2311,86 @@ fn the_size_of_what_came_is_kept_with_its_ending() {
     let x = guest_received();
     assert_eq!(ending(&x).incoming_size(), Some(2_400_000));
     assert_eq!(ending(&x).without_incoming().incoming_size(), None);
+}
+
+/// The guest's session ended on its own while its writer decided: the card is
+/// taken down for an ending that says why, the session let go; an end of another
+/// session is not this one's.
+#[test]
+fn a_guest_session_that_ends_on_its_own_ends_the_question() {
+    let mut x = confirming();
+    let other = "[link-session-closed] \"link-other\"".to_string();
+    assert!(
+        x.handle(Input::GuestEnded {
+            session: "link-other".into(),
+            error: other,
+        })
+        .is_empty()
+    );
+    assert!(matches!(x.stage(), Stage::Confirming { .. }));
+    let said = "[link-session-closed] \"link-g\"".to_string();
+    assert_eq!(
+        x.handle(Input::GuestEnded {
+            session: "link-g".into(),
+            error: said.clone(),
+        }),
+        vec![Effect::Close {
+            session: "link-g".into()
+        }]
+    );
+    assert_eq!(
+        ending(&x),
+        &Ending::Refused {
+            step: Step::Reach,
+            error: said.clone(),
+            detail: said,
+            incoming: String::new(),
+            peer: Some(desk()),
+            merged: false,
+            taken: false,
+        }
+    );
+}
+
+/// The dialog dismissed while it reaches the host: the reach is abandoned, so the
+/// session it hands back all the same is closed.
+#[test]
+fn a_reach_the_dialog_leaves_is_abandoned() {
+    let mut x = reaching();
+    assert_eq!(
+        x.handle(Input::Dismissed),
+        vec![Effect::Abandon {
+            op: "op-reach".into()
+        }]
+    );
+    assert_eq!(*x.stage(), Stage::Closed);
+}
+
+/// A device of another version tried to connect: the code stays up, says so, and
+/// the wait goes on in the same session; nothing is closed.
+#[test]
+fn another_versions_attempt_leaves_the_code_up() {
+    let mut x = showing();
+    let error = "[link-other-version]".to_string();
+    assert_eq!(
+        x.handle(Input::Failed {
+            op: "op-await".into(),
+            error: error.clone(),
+            detail: error,
+        }),
+        vec![Effect::Await {
+            session: "s1".into()
+        }]
+    );
+    assert!(matches!(
+        x.stage(),
+        Stage::ShowingCode { tried: true, wait, .. } if wait.step == Step::Await && wait.op.is_none()
+    ));
+    assert_eq!(x.session(), Some("s1"));
+    x.handle(Input::Started(Ok("op-await-2".into())));
+    x.handle(Input::PeerCame {
+        op: "op-await-2".into(),
+        peer: peer(),
+    });
+    assert!(matches!(x.stage(), Stage::Asking { .. }));
 }

@@ -6092,6 +6092,10 @@ exchange-refused-unanswered-guest = { $minutes ->
     [many] Nie udzielono odpowiedzi w ciągu { $minutes } minut, więc drugie urządzenie przestało czekać i zamknęło swoją sesję. Nic nie zostało wysłane.
    *[other] Nie udzielono odpowiedzi w ciągu { $minutes } minuty, więc drugie urządzenie przestało czekać i zamknęło swoją sesję. Nic nie zostało wysłane.
 }
+exchange-other-version-tried = Urządzenie, które używa innej wersji wymiany, próbowało się połączyć i zostało odrzucone. Kod nadal działa dla urządzenia, które używa tej wersji.
+exchange-withheld-gone = Nie wysłano tego projektu do urządzenia { $peer }. Urządzenie { $peer } zamknęło już wcześniej swoją sesję; nic nie zostało wysłane.
+exchange-withheld-saying = Nie wysłano tego projektu do urządzenia { $peer }. Nic nie zostało wysłane.
+exchange-refused-host-left-before-answer = Drugie urządzenie zamknęło swoją sesję, zanim udzielono odpowiedzi. Nic nie zostało wysłane.
 
 ## Jak opisany jest krok wymiany, która się zatrzymała. „Drugie urządzenie” to urządzenie po
 ## drugiej stronie.

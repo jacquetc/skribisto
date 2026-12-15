@@ -229,7 +229,7 @@ pub(crate) fn screen(vm: &ExchangeViewModel, stage: &Stage, ctx: &mut BuildConte
         Stage::Closed => closed(),
         Stage::HandedOver { ending } => comparing(ending),
         Stage::Readying { run } => running(vm, Side::Host, None, run.step),
-        Stage::ShowingCode { shown, .. } => showing(vm, shown),
+        Stage::ShowingCode { shown, tried, .. } => showing(vm, shown, *tried),
         Stage::Asking { peer, unsent } => asking(vm, peer, unsent.as_deref()),
         Stage::Hosting { peer, run } => running(vm, Side::Host, Some(&peer.label), run.step),
         Stage::Deciding {
@@ -347,7 +347,7 @@ fn start(vm: &ExchangeViewModel, ctx: &mut BuildContext) -> Screen {
 
 /// The host's codes: the code another device can read, and beside it the
 /// addresses and the code to type, which are also its text alternative.
-fn showing(vm: &ExchangeViewModel, shown: &super::state::Shown) -> Screen {
+fn showing(vm: &ExchangeViewModel, shown: &super::state::Shown, tried: bool) -> Screen {
     let first_address = shown.addresses.first().cloned().unwrap_or_default();
     let alternative = tr!(exchange_code_alternative(
         code = shown.typed_code.clone(),
@@ -375,22 +375,26 @@ fn showing(vm: &ExchangeViewModel, shown: &super::state::Shown) -> Screen {
                 ))),
         )
         .child(note(tr!(exchange_typed_code_hint())));
+    let mut body = VStack::new()
+        .spacing(14.0)
+        .child(text(tr!(exchange_showing_intro())))
+        .child(
+            HStack::new()
+                .spacing(20.0)
+                .child(super::qr::QrCode::new(
+                    shown.width,
+                    shown.modules.clone(),
+                    alternative,
+                ))
+                .child(Expand::horizontal().child(typed)),
+        )
+        .child(status(waiting_for_device(vm)));
+    if tried {
+        body = body.child(status(tr!(exchange_other_version_tried())));
+    }
     Screen {
         title: tr!(exchange_showing_title()),
-        body: VStack::new()
-            .spacing(14.0)
-            .child(text(tr!(exchange_showing_intro())))
-            .child(
-                HStack::new()
-                    .spacing(20.0)
-                    .child(super::qr::QrCode::new(
-                        shown.width,
-                        shown.modules.clone(),
-                        alternative,
-                    ))
-                    .child(Expand::horizontal().child(typed)),
-            )
-            .child(status(waiting_for_device(vm)))
+        body: body
             .child(note(tr!(exchange_showing_limits(
                 minutes = minutes(frontend::link_management::LISTEN_FOR)
             ))))
@@ -936,9 +940,13 @@ pub(crate) fn ending_said(ending: &Ending) -> (LocalizedString, LocalizedString,
             tr!(exchange_declined(peer = display_label(&p.label))),
             None,
         ),
-        Ending::Withheld { peer: p } => (
+        Ending::Withheld { peer: p, told } => (
             tr!(exchange_withheld_title()),
-            tr!(exchange_withheld(peer = display_label(&p.label))),
+            match told {
+                Some(true) => tr!(exchange_withheld(peer = display_label(&p.label))),
+                Some(false) => tr!(exchange_withheld_gone(peer = display_label(&p.label))),
+                None => tr!(exchange_withheld_saying(peer = display_label(&p.label))),
+            },
             None,
         ),
     }

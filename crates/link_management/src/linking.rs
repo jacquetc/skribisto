@@ -1603,7 +1603,16 @@ struct Guest {
     /// Set to stop the watcher.
     stop: Arc<AtomicBool>,
     watcher: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// The copy offered, taken before the host was reached.
+    mine: Mutex<Option<Snapshot>>,
+    /// The session's id, and what tells the caller the session ended on its own.
+    id: String,
+    told: EndTold,
 }
+
+/// What tells a caller that a guest's session it holds ended on its own: handed
+/// the refusal's text, the tag followed by the session's id.
+pub type EndTold = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GuestEnd {
@@ -1617,6 +1626,17 @@ enum GuestEnd {
 }
 
 impl GuestEnd {
+    /// How the end is told to a caller that holds the session: the tag, then the
+    /// session's id.
+    fn said(self, id: &str) -> String {
+        let tag = match self {
+            GuestEnd::Unanswered => UNANSWERED_TAG,
+            GuestEnd::HostLeft => SESSION_CLOSED_TAG,
+            GuestEnd::Lost => PEER_GONE_TAG,
+        };
+        with_path(tag, id)
+    }
+
     fn error(self) -> anyhow::Error {
         match self {
             GuestEnd::Unanswered => refused_alone(
@@ -1701,10 +1721,12 @@ impl Drop for SlotTaken {
 pub const GUEST_WATCH_THREAD: &str = "skrib-link-wait";
 
 /// Open the host's session as the guest, and say who answered (reach_link).
+/// `told` is called if the session ends on its own while the writer decides.
 pub fn reach(
     dto: &ReachLinkDto,
     progress: Progress<'_>,
     cancel: &AtomicBool,
+    told: EndTold,
 ) -> Result<LinkReachedDto> {
     reach_on(
         dto,
@@ -1712,6 +1734,7 @@ pub fn reach(
         Arc::new(SystemClock),
         progress,
         cancel,
+        told,
     )
 }
 
@@ -1723,7 +1746,26 @@ pub fn reach_with(
     progress: Progress<'_>,
     cancel: &AtomicBool,
 ) -> Result<LinkReachedDto> {
-    reach_on(dto, setup.policy, setup.clock.clone(), progress, cancel)
+    reach_told_with(dto, setup, progress, cancel, Arc::new(|_: &str| {}))
+}
+
+/// [`reach_with`], `told` called if the session ends on its own. Test builds only.
+#[cfg(any(test, feature = "test-support"))]
+pub fn reach_told_with(
+    dto: &ReachLinkDto,
+    setup: &Setup,
+    progress: Progress<'_>,
+    cancel: &AtomicBool,
+    told: EndTold,
+) -> Result<LinkReachedDto> {
+    reach_on(
+        dto,
+        setup.policy,
+        setup.clock.clone(),
+        progress,
+        cancel,
+        told,
+    )
 }
 
 fn reach_on(
@@ -1732,8 +1774,10 @@ fn reach_on(
     clock: Arc<dyn Clock>,
     progress: Progress<'_>,
     cancel: &AtomicBool,
+    told_end: EndTold,
 ) -> Result<LinkReachedDto> {
     let state_dir = state_folder(&dto.state_dir)?;
+    let scratch = folder(&dto.scratch_dir, "scratch_dir")?;
     let scanned = !dto.payload.trim().is_empty();
     let typed = !dto.address.trim().is_empty() || !dto.code.trim().is_empty();
     let target = match (scanned, typed) {
@@ -1763,6 +1807,14 @@ fn reach_on(
             id: id.clone(),
             keep: false,
         }
+    };
+    // What is offered is taken once, now, before the host is reached: a copy that
+    // does not read reaches nobody, and join_link has nothing left to do before its
+    // yes but say it.
+    let mine = if dto.mine_path.trim().is_empty() {
+        None
+    } else {
+        Some(snapshot(&dto.mine_path, &scratch)?)
     };
     let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
     report(progress, 2.0, PHASE_WAITING);
@@ -1808,6 +1860,9 @@ fn reach_on(
         until,
         stop: Arc::new(AtomicBool::new(false)),
         watcher: Mutex::new(None),
+        mine: Mutex::new(mine),
+        id: id.clone(),
+        told: told_end,
     });
     let watched = guest.clone();
     let watcher = std::thread::Builder::new()
@@ -1890,6 +1945,9 @@ fn watch_guest(guest: &Guest) {
                 if let Some(channel) = held.take() {
                     channel.finish();
                 }
+                drop(held);
+                // The caller holds a session that is no more: it is told why.
+                (guest.told)(&end.said(&guest.id));
                 return;
             }
         }
@@ -1928,13 +1986,8 @@ pub fn join(
         guests().remove(&dto.session_id);
         return Err(end.error());
     }
-    // What is offered is taken once, before the yes leaves: a copy that does not
-    // read leaves the session as it was, the host still waiting.
-    let mine = if dto.mine_path.trim().is_empty() {
-        None
-    } else {
-        Some(snapshot(&dto.mine_path, &scratch)?)
-    };
+    // The copy offered was taken by reach_link; the yes is the first thing said.
+    let mine = lock(&guest.mine).take();
     guest.stop_watching();
     let taken = lock(&guest.channel).take();
     // The slot stays taken until the exchange ends: a reach beside it is busy.

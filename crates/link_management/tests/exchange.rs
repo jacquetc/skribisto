@@ -316,6 +316,8 @@ impl GuestDto {
             code: self.code.clone(),
             label: self.label.clone(),
             state_dir: self.state_dir.clone(),
+            mine_path: self.mine_path.clone(),
+            scratch_dir: self.scratch_dir.clone(),
         }
     }
 
@@ -323,7 +325,6 @@ impl GuestDto {
         JoinLinkDto {
             session_id: reached.session_id.clone(),
             peer_key: reached.peer_key.clone(),
-            mine_path: self.mine_path.clone(),
             scratch_dir: self.scratch_dir.clone(),
             wait_secs: self.wait_secs,
         }
@@ -1228,6 +1229,27 @@ fn what_a_caller_must_give_is_asked_for() {
         common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
         Some("state_dir")
     );
+    // The copy offered is taken before the host is reached: one that does not
+    // read reaches nobody, and no slot stays taken.
+    let mut dto = join_dto(&prepared, &guest, Some(&here.path));
+    dto.mine_path = s(&guest.root.join("nothing.skrib"));
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, COPY_UNREADABLE_TAG), "{e}");
+    let mut dto = join_dto(&prepared, &guest, Some(&here.path));
+    dto.scratch_dir = s(&guest.root.join("no such folder"));
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
+        Some("scratch_dir")
+    );
+    assert_eq!(
+        linking::open_session_ids(),
+        vec![prepared.session_id.clone()]
+    );
     // A join refused before its yes leaves the session as it was, the host still
     // waiting for this side's answer.
     let dto = join_dto(&prepared, &guest, Some(&here.path));
@@ -1245,10 +1267,6 @@ fn what_a_caller_must_give_is_asked_for() {
         common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
         Some("scratch_dir")
     );
-    let mut join = dto.join(&reached);
-    join.mine_path = s(&guest.root.join("nothing.skrib"));
-    let e = refused_join(join);
-    assert!(common::refusal_tags::opens(&e, COPY_UNREADABLE_TAG), "{e}");
     let mut join = dto.join(&reached);
     join.peer_key = "00".repeat(32);
     let e = refused_join(join);
@@ -3831,4 +3849,73 @@ fn the_guest_records_the_host_only_once_the_host_has() {
         "the guest had no verdict: it recorded nothing"
     );
     close(&prepared);
+}
+
+/// A guest's session that ends on its own while its writer decides is told to the
+/// caller that holds it, with why: the host closed its session.
+#[test]
+fn a_session_that_ends_while_the_guest_decides_is_told() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let said = Arc::new(Mutex::new(Vec::<String>::new()));
+    let heard = said.clone();
+    let reached = linking::reach_told_with(
+        &dto.reach(),
+        &on_loopback(),
+        &quiet(),
+        &never(),
+        Arc::new(move |text: &str| heard.lock().unwrap().push(text.to_string())),
+    )
+    .expect("reach");
+    assert!(said.lock().unwrap().is_empty());
+    close(&prepared);
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while said.lock().unwrap().is_empty() {
+        assert!(std::time::Instant::now() < until, "the end is told");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let said = said.lock().unwrap().clone();
+    assert_eq!(said.len(), 1);
+    assert_eq!(
+        common::refusal_tags::path_after(&said[0], SESSION_CLOSED_TAG).as_deref(),
+        Some(reached.session_id.as_str())
+    );
+    // Closing it now finds nothing to tell the host.
+    assert_eq!(
+        linking::close(&CloseLinkDto {
+            session_id: reached.session_id,
+        })
+        .unwrap()
+        .outcome,
+        CloseLinkOutcome::NotOpen
+    );
+}
+
+/// The copy offered is taken by reach_link, before the host is reached: what the
+/// writer saves after that changes nothing of this exchange, and join_link has
+/// nothing to read before its yes.
+#[test]
+fn the_copy_offered_is_the_one_taken_at_reach() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let mine = guest.offer(&there);
+    let prepared = prepare(&host, &on_loopback());
+    let dto = join_dto(&prepared, &guest, Some(&mine));
+    let reached =
+        linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).expect("reach");
+    // The file at the path no longer reads as a project.
+    std::fs::write(&mine, b"no longer a project").unwrap();
+    let joining = {
+        let join = dto.join(&reached);
+        std::thread::spawn(move || linking::join(&join, &quiet(), &never()))
+    };
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+    assert_eq!(
+        joining.join().unwrap().expect("join").outcome,
+        JoinLinkOutcome::Identical
+    );
 }

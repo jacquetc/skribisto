@@ -5216,6 +5216,10 @@ exchange-refused-unanswered-guest = { $minutes ->
     [one] U hebt niet binnen { $minutes } minuut geantwoord, dus het andere apparaat is gestopt met wachten en heeft zijn sessie gesloten. Er is niets verstuurd.
    *[other] U hebt niet binnen { $minutes } minuten geantwoord, dus het andere apparaat is gestopt met wachten en heeft zijn sessie gesloten. Er is niets verstuurd.
 }
+exchange-other-version-tried = Een apparaat dat een andere versie van de uitwisseling gebruikt, heeft geprobeerd verbinding te maken en is geweigerd. De code werkt nog steeds voor een apparaat dat deze versie gebruikt.
+exchange-withheld-gone = U hebt dit project niet naar { $peer } verstuurd. { $peer } had zijn sessie al gesloten; er is niets verstuurd.
+exchange-withheld-saying = U hebt dit project niet naar { $peer } verstuurd. Er is niets verstuurd.
+exchange-refused-host-left-before-answer = Het andere apparaat heeft zijn sessie gesloten voordat u antwoordde. Er is niets verstuurd.
 
 ## Hoe een stap van een uitwisseling die is gestopt, wordt verwoord. “Het andere apparaat” is het
 ## apparaat aan de andere kant.

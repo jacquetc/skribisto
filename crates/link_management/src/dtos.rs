@@ -121,6 +121,8 @@ pub struct ReachLinkDto {
     pub code: String,
     pub label: String,
     pub state_dir: String,
+    pub mine_path: String,
+    pub scratch_dir: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LinkReachedDto {
@@ -134,7 +136,6 @@ pub struct LinkReachedDto {
 pub struct JoinLinkDto {
     pub session_id: String,
     pub peer_key: String,
-    pub mine_path: String,
     pub scratch_dir: String,
     pub wait_secs: u64,
 }

@@ -238,7 +238,7 @@ fn a_guest_is_never_told_to_show_a_new_code() {
 }
 
 /// Every sentence, in English, as it is read.
-const REFUSALS: [(Refusal, &str); 55] = [
+const REFUSALS: [(Refusal, &str); 56] = [
     (Refusal::CancelledNothing, "Cancelled. Nothing was changed."),
     (
         Refusal::CancelledAwait,
@@ -452,6 +452,10 @@ const REFUSALS: [(Refusal, &str); 55] = [
     (
         Refusal::UnansweredGuest,
         "You did not answer within 10 minutes, so the other device stopped waiting and closed its session. Nothing was sent.",
+    ),
+    (
+        Refusal::HostLeftBeforeAnswer,
+        "The other device closed its session before you answered. Nothing was sent.",
     ),
 ];
 

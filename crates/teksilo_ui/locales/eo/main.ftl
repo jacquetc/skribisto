@@ -5054,6 +5054,10 @@ exchange-refused-unanswered-guest = { $minutes ->
     [one] Vi ne respondis ene de { $minutes } minuto, do la alia aparato ĉesis atendi kaj fermis sian seancon. Nenio estis sendita.
    *[other] Vi ne respondis ene de { $minutes } minutoj, do la alia aparato ĉesis atendi kaj fermis sian seancon. Nenio estis sendita.
 }
+exchange-other-version-tried = Aparato, kiu uzas alian version de la interŝanĝo, provis konektiĝi, kaj estis rifuzita. La kodo ankoraŭ funkcias por aparato, kiu uzas ĉi tiun version.
+exchange-withheld-gone = Vi ne sendis ĉi tiun verkon al { $peer }. { $peer } jam antaŭe fermis sian seancon; nenio estis sendita.
+exchange-withheld-saying = Vi ne sendis ĉi tiun verkon al { $peer }. Nenio estis sendita.
+exchange-refused-host-left-before-answer = La alia aparato fermis sian seancon antaŭ ol vi respondis. Nenio estis sendita.
 
 ## Kiel estas dirata paŝo de interŝanĝo, kiu haltis. «La alia aparato» estas la aparato ĉe la
 ## alia flanko.

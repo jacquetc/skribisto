@@ -5177,6 +5177,10 @@ exchange-incoming-size = Amit a(z) { $peer } eszköz küldött, { $size } méret
 exchange-refused-peer-declined = A másik eszköz nemet mondott: aki azon ír, úgy döntött, hogy nem küldi el a másolatát. Egyik irányba sem ment el semmi, és a munkamenet lezárult.
 exchange-refused-unanswered-host = Aki a másik eszközön ír, { $minutes } percen belül nem jelezte, hogy elküldi-e a másolatát, ezért a munkamenet lezárult. Semmi sem lett elküldve.
 exchange-refused-unanswered-guest = Ön nem válaszolt { $minutes } percen belül, ezért a másik eszköz abbahagyta a várakozást, és lezárta a munkamenetét. Semmi sem lett elküldve.
+exchange-other-version-tried = Egy, a csere egy másik változatát használó eszköz megpróbált csatlakozni, és elutasítást kapott. A kód továbbra is használható egy olyan eszközzel, amely ezt a változatot használja.
+exchange-withheld-gone = Ön nem küldte el ezt a projektet a(z) { $peer } eszköznek. A(z) { $peer } eszköz már korábban lezárta a munkamenetét; semmi sem lett elküldve.
+exchange-withheld-saying = Ön nem küldte el ezt a projektet a(z) { $peer } eszköznek. Semmi sem lett elküldve.
+exchange-refused-host-left-before-answer = A másik eszköz lezárta a munkamenetét, mielőtt Ön válaszolt volna. Semmi sem lett elküldve.
 
 ## Hogyan hangzik egy leállt csere egy lépése. „A másik eszköz” a túloldali eszköz.
 exchange-cancelled-nothing = Megszakítva. Semmi sem változott.

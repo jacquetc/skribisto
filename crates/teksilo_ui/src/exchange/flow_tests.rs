@@ -61,8 +61,10 @@ fn setup() -> Setup {
     }
 }
 
-/// `reach_link` over loopback, as a long operation of the side's own backend.
-struct LoopbackReach(ReachLinkDto);
+/// `reach_link` over loopback, as a long operation of the side's own backend: a
+/// session that ends on its own is told on the side's hub, as the use case tells
+/// it.
+struct LoopbackReach(ReachLinkDto, Arc<frontend::common::event::EventHub>);
 
 impl LongOperation for LoopbackReach {
     type Output = LinkReachedDto;
@@ -72,9 +74,42 @@ impl LongOperation for LoopbackReach {
         progress: Box<dyn Fn(OperationProgress) + Send>,
         cancel: Arc<AtomicBool>,
     ) -> anyhow::Result<LinkReachedDto> {
-        linking::reach_with(&self.0, &setup(), &*progress, &cancel)
+        // For a test: held until opened, as a reach that takes its time.
+        let until = Instant::now() + Duration::from_secs(10);
+        while REACH_HELD.load(std::sync::atomic::Ordering::SeqCst) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let hub = self.1.clone();
+        // For a test: a reach whose cancel comes too late to stop it.
+        let deaf = AtomicBool::new(false);
+        let cancel: &AtomicBool = if REACH_DEAF.load(std::sync::atomic::Ordering::SeqCst) {
+            &deaf
+        } else {
+            &cancel
+        };
+        linking::reach_told_with(
+            &self.0,
+            &setup(),
+            &*progress,
+            cancel,
+            Arc::new(move |said: &str| {
+                hub.send_event(frontend::common::event::Event {
+                    origin: Origin::LinkManagement(
+                        frontend::common::event::LinkManagementEvent::ReachLink,
+                    ),
+                    ids: Vec::new(),
+                    data: Some(said.to_string()),
+                })
+            }),
+        )
     }
 }
+
+/// For a test: reaches wait while this is set.
+static REACH_HELD: AtomicBool = AtomicBool::new(false);
+
+/// For a test: reaches do not hear their cancel (it comes too late).
+static REACH_DEAF: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     /// What the last reach was handed, as the window wrote it.
@@ -117,7 +152,7 @@ fn loopback() -> Ports {
             LAST_REACH.with(|j| *j.borrow_mut() = Some(dto.clone()));
             Ok(
                 frontend::common::long_operation::lock_or_recover(&ctx.long_operation_manager)
-                    .start_operation(LoopbackReach(dto.clone())),
+                    .start_operation(LoopbackReach(dto.clone(), ctx.event_hub.clone())),
             )
         }),
         join: Rc::new(|ctx, dto| {
@@ -1187,10 +1222,11 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
         // the host's whole review.
         let join = last_join();
         assert_eq!(join.wait_secs, 0);
-        assert!(!join.mine_path.is_empty() && !join.session_id.is_empty());
+        assert!(!join.session_id.is_empty());
         let reach = last_reach();
         assert_eq!(reach.label, "Laptop");
         assert!(reach.payload.is_empty() && !reach.address.is_empty());
+        assert!(!reach.mine_path.is_empty() && !reach.scratch_dir.is_empty());
         assert!(host.vm.session().is_some(), "the other device waits");
         // The guest heard, through its own wiring, that its version was taken
         // and that it now waits for the merge.
@@ -2874,12 +2910,67 @@ fn a_copy_over_the_limit_is_refused_before_it_moves() {
     });
 }
 
-/// A host of another version (an older build, 1, and a later one, 3): the guest
-/// is told at once, and so is the host; nothing is sent.
+/// A hello of another version is unauthenticated and says nothing about the
+/// session: the host's dialog says a device of another version tried, keeps its
+/// code up and its session open, and a guest of this version then exchanges with
+/// that same code. A host of another version (1, never released; 3, a later one)
+/// refuses this guest's hello, and the guest is told so.
 #[test]
-fn another_version_is_said_on_both_sides() {
+fn another_version_is_said_and_the_code_stays() {
     let _one = one_at_a_time();
     with_real_messages(|| {
+        // A device of version 1 sends its hello to this host, and nothing else.
+        let (mut host, mut guest) = two_computers();
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+            panic!("{:?}", host.vm.stage());
+        };
+        let session = host.vm.session().unwrap();
+        {
+            use std::io::{Read, Write};
+            let mut stranger = std::net::TcpStream::connect(&shown.addresses[0]).unwrap();
+            stranger
+                .write_all(&[0, 0, 0, 7, 0x10, b'S', b'K', b'L', b'K', 1, 1])
+                .unwrap();
+            let mut refused = [0u8; 6];
+            stranger.read_exact(&mut refused).unwrap();
+            assert_eq!(refused, [0, 0, 0, 2, 0x12, 3]);
+        }
+        until_one(&mut host, "the note", |h| {
+            matches!(h.vm.stage(), Stage::ShowingCode { tried: true, .. })
+                && h.vm.running_op().is_some()
+        });
+        assert!(host.shows(
+            "A device running another version of the exchange tried to connect, and was refused. The code still works for a device running this version."
+        ));
+        assert_eq!(host.vm.session().as_deref(), Some(session.as_str()));
+        guest.open_dialog();
+        guest.click("Enter a code");
+        guest.type_into(0, &shown.addresses[0]);
+        guest.type_into(1, &shown.typed_code);
+        guest.click("Connect");
+        until(
+            &mut host,
+            &mut guest,
+            "the guest reaches the host",
+            |_, g| matches!(g.vm.stage(), Stage::Confirming { .. }),
+        );
+        guest.click("Send");
+        until(&mut host, &mut guest, "the device comes", |h, _| {
+            matches!(h.vm.stage(), Stage::Asking { .. })
+        });
+        exchange(&mut host, &mut guest);
+        assert!(matches!(
+            host.ending(),
+            Ending::Served {
+                outcome: ServeLinkOutcome::Identical,
+                ..
+            }
+        ));
+
+        // A host of another version refuses this guest.
         for version in [1u8, 3] {
             let (mut host, mut guest) = two_computers();
             linking::set_host_version(Some(version));
@@ -2896,23 +2987,90 @@ fn another_version_is_said_on_both_sides() {
             guest.type_into(1, &shown.typed_code);
             guest.click("Connect");
             until(&mut host, &mut guest, "both are told", |h, g| {
-                matches!(h.vm.stage(), Stage::Ended(_)) && matches!(g.vm.stage(), Stage::Ended(_))
+                matches!(g.vm.stage(), Stage::Ended(_))
+                    && matches!(h.vm.stage(), Stage::ShowingCode { tried: true, .. })
             });
-            let said = "The other device uses another version of the exchange. Update Skribisto on both devices, then try again.";
-            for (side, step) in [(&mut host, Step::Await), (&mut guest, Step::Reach)] {
-                assert!(
-                    matches!(
-                        side.ending(),
-                        Ending::Refused { step: s, ref error, .. }
-                            if s == step && error.starts_with(frontend::link_management::OTHER_VERSION_TAG)
-                    ),
-                    "{version}: {:?}",
-                    side.ending()
-                );
-                assert!(side.shows(said), "{version}");
-            }
+            assert!(matches!(
+                guest.ending(),
+                Ending::Refused { step: Step::Reach, ref error, .. }
+                    if error.starts_with(frontend::link_management::OTHER_VERSION_TAG)
+            ));
+            assert!(guest.shows("The other device uses another version of the exchange. Update Skribisto on both devices, then try again."));
+            assert!(host.vm.session().is_some(), "{version}: the code stays");
+            host.click("Stop");
             assert!(linking::open_session_ids().is_empty());
         }
+    });
+}
+
+/// The host leaves while the guest's writer decides: the guest's question is
+/// taken down for an ending that says so, and nothing was sent.
+#[test]
+fn the_guests_question_follows_the_host_away() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        up_to_the_guests_question(&mut host, &mut guest);
+        host.click("Stop");
+        until(&mut host, &mut guest, "the guest is told", |_, g| {
+            matches!(g.vm.stage(), Stage::Ended(_))
+        });
+        assert!(matches!(
+            guest.ending(),
+            Ending::Refused { step: Step::Reach, ref error, .. }
+                if error.starts_with(frontend::link_management::SESSION_CLOSED_TAG)
+        ));
+        assert!(
+            guest.shows(
+                "The other device closed its session before you answered. Nothing was sent."
+            )
+        );
+        assert!(!guest.shows("Send"));
+        assert!(guest.shows("Try again"));
+        assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+/// The dialog taken down while it reaches the host: the session the reach hands
+/// back all the same is closed at once, and the host is told no.
+#[test]
+fn a_reach_the_dialog_left_holds_nothing() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+            panic!("{:?}", host.vm.stage());
+        };
+        guest.open_dialog();
+        guest.click("Enter a code");
+        guest.type_into(0, &shown.addresses[0]);
+        guest.type_into(1, &shown.typed_code);
+        REACH_HELD.store(true, std::sync::atomic::Ordering::SeqCst);
+        REACH_DEAF.store(true, std::sync::atomic::Ordering::SeqCst);
+        guest.click("Connect");
+        until_one(
+            &mut guest,
+            "the reach starts",
+            |g| matches!(g.vm.stage(), Stage::Joining { ref run, .. } if run.step == Step::Reach && run.op.is_some()),
+        );
+        guest.dialog_taken_down();
+        assert_eq!(guest.vm.stage(), Stage::Closed);
+        // The reach goes on (its cancel comes too late to stop it) and hands back a
+        // session nobody waits for.
+        REACH_HELD.store(false, std::sync::atomic::Ordering::SeqCst);
+        until(&mut host, &mut guest, "the host is told no", |h, _| {
+            matches!(h.vm.stage(), Stage::Ended(_))
+        });
+        REACH_DEAF.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert!(matches!(
+            host.ending(),
+            Ending::Refused { step: Step::Await, ref error, .. }
+                if error.starts_with(frontend::link_management::PEER_DECLINED_TAG)
+        ));
+        assert!(linking::open_session_ids().is_empty(), "nothing is held");
     });
 }
 

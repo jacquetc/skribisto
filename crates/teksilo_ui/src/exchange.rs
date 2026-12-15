@@ -284,6 +284,9 @@ struct Inner {
     written: std::cell::Cell<u32>,
     /// The step of this window's exchange recorded in [`RUNNING`].
     mine_ops: RefCell<Vec<String>>,
+    /// Reaches the dialog stopped waiting for: the session one hands back all the
+    /// same is closed at once (`Effect::Abandon`).
+    abandoned: RefCell<HashSet<String>>,
     /// The Work the window showed when the merge began: the merged project is
     /// shown once the window shows another Work at the same path.
     merged_from: std::cell::Cell<Option<u64>>,
@@ -349,6 +352,7 @@ impl ExchangeViewModel {
                 shown_note: RefCell::new(None),
                 written: std::cell::Cell::new(0),
                 mine_ops: RefCell::new(Vec::new()),
+                abandoned: RefCell::new(HashSet::new()),
                 merged_from: std::cell::Cell::new(None),
             }),
         }
@@ -370,6 +374,13 @@ impl ExchangeViewModel {
                 move |e: &Event, c| vm.on_long_op(Some(c), &kind, e),
             );
         }
+        // A guest's session that ends on its own while its writer decides is said by
+        // reach_link's event, with the tag and the session.
+        let vm = self.clone();
+        ctx.subscribe_event_with_ctx(
+            Origin::LinkManagement(frontend::common::event::LinkManagementEvent::ReachLink),
+            move |e: &Event, c| vm.on_guest_end(Some(c), e),
+        );
         // The window shows another project once both its ids name it: `seed` sets
         // the Work before its information, so the second to change is the one
         // that can be read; either is looked at, so no order is relied on.
@@ -675,9 +686,13 @@ impl ExchangeViewModel {
                 )
                 .map_err(|e| format!("{e:#}"))
             })),
-            Effect::Reach { target } => {
+            Effect::Reach { target, mine } => {
                 let Some(state_dir) = self.inner.state_dir.clone() else {
                     return Some(Input::Started(Err(no_state_dir())));
+                };
+                let scratch = match self.scratch() {
+                    Ok(scratch) => scratch,
+                    Err(e) => return Some(Input::Started(Err(e))),
                 };
                 let (payload, address, code) = match target {
                     JoinTarget::Payload(payload) => (payload, String::new(), String::new()),
@@ -692,16 +707,14 @@ impl ExchangeViewModel {
                             code,
                             label: (self.inner.label)(),
                             state_dir: state_dir.to_string_lossy().into_owned(),
+                            mine_path: mine,
+                            scratch_dir: scratch.path().to_string_lossy().into_owned(),
                         },
                     )
                     .map_err(|e| format!("{e:#}")),
                 ))
             }
-            Effect::Join {
-                session,
-                peer_key,
-                mine,
-            } => {
+            Effect::Join { session, peer_key } => {
                 let scratch = match self.scratch() {
                     Ok(scratch) => scratch,
                     Err(e) => return Some(Input::Started(Err(e))),
@@ -712,7 +725,6 @@ impl ExchangeViewModel {
                         &JoinLinkDto {
                             session_id: session,
                             peer_key,
-                            mine_path: mine,
                             scratch_dir: scratch.path().to_string_lossy().into_owned(),
                             // The backend's own waits: for the yes, longer than the
                             // host's writer has to give it; once this copy was taken,
@@ -727,6 +739,48 @@ impl ExchangeViewModel {
                 frontend::common::long_operation::lock_or_recover(&app.long_operation_manager)
                     .cancel_operation(&op);
                 None
+            }
+            Effect::Abandon { op } => {
+                self.inner.abandoned.borrow_mut().insert(op.clone());
+                frontend::common::long_operation::lock_or_recover(&app.long_operation_manager)
+                    .cancel_operation(&op);
+                None
+            }
+            Effect::Withhold { session } => {
+                // Closing a guest's session joins its watcher (at most one poll) and
+                // says no (a goodbye given a second): off the window's thread where
+                // there is one. What close_link answers says whether the host was told.
+                let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
+                let withhold = move || {
+                    let dto = CloseLinkDto {
+                        session_id: session,
+                    };
+                    match frontend::link_management::link_management_controller::close_link(
+                        &db, &hub, &dto,
+                    ) {
+                        Ok(closed) => {
+                            closed.outcome == frontend::link_management::CloseLinkOutcome::Closed
+                        }
+                        Err(e) => {
+                            eprintln!(
+                                "skribisto: an exchange's session could not be closed: {e:#}"
+                            );
+                            false
+                        }
+                    }
+                };
+                match ctx {
+                    Some(ctx) if ctx.app_state::<AsyncRuntimeHandle>().is_some() => {
+                        let vm = self.clone();
+                        ctx.spawn_local_with(
+                            async move { spawn_blocking(withhold).await.unwrap_or(false) },
+                            move |told, c| vm.act(c, Input::Withheld { told }),
+                        )
+                        .detach();
+                        None
+                    }
+                    _ => Some(Input::Withheld { told: withhold() }),
+                }
             }
             Effect::Close { session } => {
                 self.inner.copies.unwatch_merge();
@@ -916,6 +970,10 @@ impl ExchangeViewModel {
         let Some(op) = event_id(event) else {
             return;
         };
+        if self.inner.abandoned.borrow().contains(&op) {
+            self.on_abandoned(kind, op);
+            return;
+        }
         let Some(running) = self.inner.machine.borrow().running().cloned() else {
             return;
         };
@@ -954,6 +1012,49 @@ impl ExchangeViewModel {
             K::Cancelled => Input::Cancelled { op },
         };
         self.handle(ctx, input);
+    }
+
+    /// A reach the dialog stopped waiting for ended: if it completed all the same,
+    /// the session it holds is closed (the host told no), so nothing is held for a
+    /// dialog that has gone.
+    fn on_abandoned(&self, kind: &frontend::common::event::LongOperationEvent, op: String) {
+        use frontend::common::event::LongOperationEvent as K;
+        if matches!(kind, K::Started | K::Progress) {
+            return;
+        }
+        self.inner.abandoned.borrow_mut().remove(&op);
+        if matches!(kind, K::Completed)
+            && let Ok(Some(reached)) = links::get_reach_link_result(&self.inner.app_ctx, &op)
+            && let Err(e) = links::close_link(
+                &self.inner.app_ctx,
+                &CloseLinkDto {
+                    session_id: reached.session_id,
+                },
+            )
+        {
+            eprintln!("skribisto: an exchange's session could not be closed: {e:#}");
+        }
+    }
+
+    /// reach_link said a guest's session ended on its own: the dialog that holds
+    /// it, while its writer decides, says why.
+    fn on_guest_end(&self, ctx: Option<&mut EventContext>, event: &Event) {
+        let Some(said) = event.data.as_deref() else {
+            return;
+        };
+        let Some((_, session)) = wording::link_tag_of(said) else {
+            return;
+        };
+        if session.is_empty() {
+            return;
+        }
+        self.handle(
+            ctx,
+            Input::GuestEnded {
+                session,
+                error: said.to_string(),
+            },
+        );
     }
 
     /// The input a completed step answers with: its result, read.

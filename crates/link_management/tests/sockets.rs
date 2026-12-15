@@ -156,6 +156,7 @@ fn nothing_listens_before_prepare_and_nothing_is_left_after_a_session() {
             payload: prepared.payload.clone(),
             label: "the laptop".into(),
             state_dir: guest_state.clone(),
+            scratch_dir: dir.path().to_string_lossy().into_owned(),
             ..Default::default()
         },
         &setup,
@@ -185,6 +186,7 @@ fn nothing_listens_before_prepare_and_nothing_is_left_after_a_session() {
             payload: prepared.payload.clone(),
             label: "the laptop".into(),
             state_dir: guest_state,
+            scratch_dir: dir.path().to_string_lossy().into_owned(),
             ..Default::default()
         },
         &setup,

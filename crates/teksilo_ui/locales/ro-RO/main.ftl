@@ -6081,6 +6081,10 @@ exchange-refused-unanswered-guest = Nu ați răspuns în { $minutes ->
        [few] { $minutes } minute
       *[other] { $minutes } de minute
    }, așa că celălalt dispozitiv a încetat să aștepte și și-a închis sesiunea. Nu s-a trimis nimic.
+exchange-other-version-tried = Un dispozitiv care folosește altă versiune a schimbului a încercat să se conecteze și a fost refuzat. Codul funcționează în continuare pentru un dispozitiv care folosește această versiune.
+exchange-withheld-gone = Nu ați trimis acest proiect către { $peer }. { $peer } își închisese deja sesiunea; nu s-a trimis nimic.
+exchange-withheld-saying = Nu ați trimis acest proiect către { $peer }. Nu s-a trimis nimic.
+exchange-refused-host-left-before-answer = Celălalt dispozitiv și-a închis sesiunea înainte să răspundeți. Nu s-a trimis nimic.
 
 ## Cum se spune un pas al unui schimb care s-a oprit. „Celălalt dispozitiv” este dispozitivul
 ## de la celălalt capăt.

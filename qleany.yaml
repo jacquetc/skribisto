@@ -5443,8 +5443,13 @@ features:
   # The guest's first step: open the host's session with the text of its QR code, or with
   # an address and a typed code, and say who answered, as the handshake proved it: the
   # host's label, and whether this program has exchanged with that host before (by its
-  # key). Nothing of the project is read or sent; the host waits for this side's
-  # answer. The answer is join_link with this session_id and peer_key (yes), or
+  # key). The copy at mine_path (written by write_shared_copy; empty for a device that
+  # has none yet) is taken first, into scratch_dir, before the host is reached: a copy
+  # that does not read reaches nobody ([link-copy-unreadable], [link-copy-changed]).
+  # Nothing of it is sent here; the host waits for this side's answer. A session that
+  # ends on its own while the writer decides (the host left, its time to wait ran out,
+  # the connection was lost) is told by the event ReachLink, its data the tag and the
+  # session id ([link-session-closed], [link-unanswered], [link-peer-gone]). The answer is join_link with this session_id and peer_key (yes), or
   # close_link with this session_id (no: the host is told this side declined). With no
   # answer within device_link::GUEST_CONFIRM_LIMIT of the handshake the host ends the
   # session, and this side lets it go too ([link-timed-out] at join_link).
@@ -5471,6 +5476,12 @@ features:
       # Where this program keeps its key and the devices it knows. Required.
       - name: state_dir
         type: string
+      # The copy this device offers, taken now; empty for none.
+      - name: mine_path
+        type: string
+      # The folder the copy offered is taken into. Required.
+      - name: scratch_dir
+        type: string
     dto_out:
       name: LinkReachedDto
       fields:
@@ -5491,11 +5502,9 @@ features:
       - name: peer_key
         type: string
   # The guest's side of the exchange, once its writer has said yes to the host
-  # reach_link named: the yes is told to the host (bound to the session's handshake),
-  # then this side waits for the host's writer, offers the copy at mine_path (written by
-  # write_shared_copy; empty for a device that has none yet), and takes what the host
-  # sends into scratch_dir. The copy at mine_path is taken once, before the yes leaves:
-  # one that does not read leaves the session as it was. Every copy is announced with
+  # reach_link named: the yes is told to the host first thing (bound to the session's
+  # handshake), then this side waits for the host's writer, offers the copy reach_link
+  # took, and takes what the host sends into scratch_dir. Every copy is announced with
   # its size and sent only once its receiver said it takes that size.
   - name: join_link
     entities: []
@@ -5512,8 +5521,7 @@ features:
       # is refused ([link-not-confirmed]), nothing said to the host.
       - name: peer_key
         type: string
-      - name: mine_path
-        type: string
+      # The folder what the host sends is written to. Required.
       - name: scratch_dir
         type: string
       # Seconds this device waits for each answer of the host's writer. 0 for the

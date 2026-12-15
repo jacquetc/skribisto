@@ -5075,6 +5075,10 @@ exchange-refused-unanswered-guest = Du svarade inte inom { $minutes ->
        [one] { $minutes } minut
       *[other] { $minutes } minuter
    }, så den andra enheten slutade vänta och stängde sin session. Ingenting skickades.
+exchange-other-version-tried = En enhet som använder en annan version av utbytet försökte ansluta och avvisades. Koden gäller fortfarande för en enhet som använder den här versionen.
+exchange-withheld-gone = Du skickade inte det här projektet till { $peer }. { $peer } hade redan stängt sin session; ingenting skickades.
+exchange-withheld-saying = Du skickade inte det här projektet till { $peer }. Ingenting skickades.
+exchange-refused-host-left-before-answer = Den andra enheten stängde sin session innan du svarade. Ingenting skickades.
 
 ## Hur ett steg i ett utbyte som har stoppat beskrivs. ”Den andra enheten” är enheten på andra
 ## sidan.

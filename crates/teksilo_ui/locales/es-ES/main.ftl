@@ -5304,6 +5304,10 @@ exchange-refused-unanswered-guest = Usted no respondió en { $minutes ->
     [one] { $minutes } minuto
    *[other] { $minutes } minutos
 }, así que el otro dispositivo dejó de esperar y cerró su sesión. No se envió nada.
+exchange-other-version-tried = Un dispositivo que usa otra versión del intercambio intentó conectarse y fue rechazado. El código sigue sirviendo para un dispositivo que use esta versión.
+exchange-withheld-gone = No ha enviado este proyecto a { $peer }. { $peer } ya había cerrado su sesión; no se envió nada.
+exchange-withheld-saying = No ha enviado este proyecto a { $peer }. No se envió nada.
+exchange-refused-host-left-before-answer = El otro dispositivo cerró su sesión antes de que usted respondiera. No se envió nada.
 
 ## Cómo se dice un paso de un intercambio que se detuvo. «El otro dispositivo» es el dispositivo
 ## del otro lado.

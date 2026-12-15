@@ -107,12 +107,14 @@ pub(crate) enum Refusal {
     /// The guest's: this writer did not answer in time, and the host stopped
     /// waiting.
     UnansweredGuest,
+    /// The guest's: the host closed its session while this writer decided.
+    HostLeftBeforeAnswer,
 }
 
 impl Refusal {
     /// Every sentence, for the tests that read each in every locale.
     #[cfg(test)]
-    pub(crate) const ALL: [Refusal; 55] = [
+    pub(crate) const ALL: [Refusal; 56] = [
         Refusal::CancelledNothing,
         Refusal::CancelledAwait,
         Refusal::CancelledWriteOffer,
@@ -168,6 +170,7 @@ impl Refusal {
         Refusal::PeerDeclined,
         Refusal::UnansweredHost,
         Refusal::UnansweredGuest,
+        Refusal::HostLeftBeforeAnswer,
     ];
 
     /// The sentence. `subject` is what follows the tag (an address, a path), when
@@ -242,6 +245,7 @@ impl Refusal {
             Refusal::UnansweredGuest => tr!(exchange_refused_unanswered_guest(
                 minutes = minutes(frontend::link_management::GUEST_CONFIRM_LIMIT)
             )),
+            Refusal::HostLeftBeforeAnswer => tr!(exchange_refused_host_left_before_answer()),
         }
     }
 }
@@ -321,6 +325,7 @@ pub(crate) fn refusal(step: Step, tag: &str) -> Option<Refusal> {
             }
         }
         t if t == BUSY_TAG => Refusal::Busy,
+        t if t == SESSION_CLOSED_TAG && step == Step::Reach => Refusal::HostLeftBeforeAnswer,
         t if t == SESSION_CLOSED_TAG => match step.role() {
             Some(Role::Host) => Refusal::SessionClosedHost,
             Some(Role::Guest) => Refusal::SessionClosedGuest,
