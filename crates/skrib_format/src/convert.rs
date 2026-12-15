@@ -2231,6 +2231,20 @@ mod tests {
         }
     }
 
+    /// Composition is given up for one reason: composing would change what a link or
+    /// a picture finds. Here a link whose label is one spelling with a heading's text
+    /// typed in the other form finds nothing; composed, the heading would be found.
+    /// The text is stored as typed. The case the property found once it held every
+    /// text to being composed.
+    #[test]
+    fn composition_is_given_up_only_where_a_link_would_find_another_thing() {
+        let typed = format!("# [\u{e9}t\u{e9}][]\n## {E}\n");
+        let candidate = composed_where_text(&typed);
+        assert_eq!(candidate, "# [\u{e9}t\u{e9}][]\n## \u{e9}t\u{e9}\n");
+        assert_ne!(link_targets(&candidate), link_targets(&typed));
+        assert_eq!(typed_text_in_nfc(typed.clone()), typed);
+    }
+
     /// What is composed is written out in the order it stands in the text: the parser
     /// gives a table's caption before its rows, and a caption composed first had the
     /// cells before it left as typed, composed only by the next store. The case the

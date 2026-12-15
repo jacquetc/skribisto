@@ -227,6 +227,17 @@ fn a_line() -> impl Strategy<Value = String> {
                     "> ".repeat(depth)
                 )
             }),
+        // A heading and a picture or a link found by its text, and a link whose label
+        // is written apart from its text, all typed with combining accents: each is
+        // composed with what it is one spelling with, and the text around it too.
+        1 => proptest::sample::select(vec![
+            "# Un e\u{301}te\u{301}\n\nVoir ![lampe][Un e\u{301}te\u{301}] et e\u{301}te\u{301}.",
+            "# Un e\u{301}te\u{301}\n\nVoir ![Un e\u{301}te\u{301}][] et e\u{301}te\u{301}.",
+            "# Un e\u{301}te\u{301}\n\nVoir [le lien e\u{301}te\u{301}][Un e\u{301}te\u{301}].",
+            "Voir [le lien e\u{301}te\u{301}][label]{.c} et e\u{301}te\u{301}.\n\n[label]: u",
+            "Voir ![lampe e\u{301}te\u{301}][e\u{301}] et [e\u{301}][].\n\n[e\u{301}]: u",
+        ])
+        .prop_map(str::to_string),
         // A table whose caption comes after cells, all of it typed with combining
         // accents: the parser gives the caption first, and composing must not leave
         // the cells as typed.
@@ -419,6 +430,8 @@ struct Reading {
     /// Each code block and raw block that holds something: its language, or `=` and
     /// its format, and its lines to the character.
     code: Vec<(String, String)>,
+    /// The attributes the parser gives each of those, in the same order.
+    code_attributes: Vec<String>,
 }
 
 /// Where each line of `djot` holds its containers' markers before a leaf's text, as
@@ -474,6 +487,7 @@ fn reading(djot: &str) -> Reading {
     let mut captions: Vec<String> = Vec::new();
     let mut in_caption = false;
     let mut code: Option<(String, String)> = None;
+    let mut code_attributes = String::new();
     let markers = markers(djot);
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
         let text = match event {
@@ -507,17 +521,22 @@ fn reading(djot: &str) -> Reading {
                 in_caption = false;
                 continue;
             }
-            Event::Start(Container::CodeBlock { language }, _) => {
+            Event::Start(Container::CodeBlock { language }, attributes) => {
                 code = Some((language.to_string(), String::new()));
+                code_attributes = format!("{attributes:?}");
                 continue;
             }
-            Event::Start(Container::RawBlock { format }, _) => {
+            Event::Start(Container::RawBlock { format }, attributes) => {
                 code = Some((format!("={format}"), String::new()));
+                code_attributes = format!("{attributes:?}");
                 continue;
             }
             Event::End(Container::CodeBlock { .. } | Container::RawBlock { .. }) => {
                 if let Some(code) = code.take().filter(|(_, lines)| !lines.trim().is_empty()) {
                     reading.code.push(code);
+                    reading
+                        .code_attributes
+                        .push(std::mem::take(&mut code_attributes));
                 }
                 continue;
             }
@@ -643,6 +662,81 @@ fn found_by_reference(djot: &str) -> Vec<Reference> {
         .collect()
 }
 
+/// The first text the parser reads in `djot` that is not composed, outside what is
+/// kept as it was typed: code, raw content, math, a definition, an autolink, and a
+/// link or a picture whose text is its label (`[text][]`) and that no heading finds.
+/// Read here on its own, apart from the store's own reading.
+fn uncomposed_text(djot: &str) -> Option<String> {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    use skribisto_model::text_form::is_composed;
+    let by_heading: std::collections::HashSet<usize> = found_by_reference(djot)
+        .into_iter()
+        .filter(|reference| reference.by_heading)
+        .map(|reference| reference.at)
+        .collect();
+    // What is kept as typed, by where it starts and ends, and the text read.
+    let mut kept: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut open: Vec<usize> = Vec::new();
+    let mut texts: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
+        match event {
+            Event::Start(
+                Container::Verbatim
+                | Container::Math { .. }
+                | Container::RawInline { .. }
+                | Container::CodeBlock { .. }
+                | Container::RawBlock { .. }
+                | Container::LinkDefinition { .. }
+                | Container::Link(_, LinkType::AutoLink | LinkType::Email)
+                | Container::Link(
+                    _,
+                    LinkType::Span(SpanLinkType::Reference | SpanLinkType::Unresolved),
+                )
+                | Container::Image(_, SpanLinkType::Reference | SpanLinkType::Unresolved),
+                _,
+            ) => open.push(range.start),
+            Event::End(
+                Container::Link(
+                    _,
+                    LinkType::Span(SpanLinkType::Reference | SpanLinkType::Unresolved),
+                )
+                | Container::Image(_, SpanLinkType::Reference | SpanLinkType::Unresolved),
+            ) => {
+                if let Some(start) = open.pop()
+                    && djot[range.clone()].starts_with("][]")
+                    && !by_heading.contains(&start)
+                {
+                    kept.push(start..range.end);
+                }
+            }
+            Event::End(
+                Container::Verbatim
+                | Container::Math { .. }
+                | Container::RawInline { .. }
+                | Container::CodeBlock { .. }
+                | Container::RawBlock { .. }
+                | Container::LinkDefinition { .. }
+                | Container::Link(_, LinkType::AutoLink | LinkType::Email),
+            ) => {
+                if let Some(start) = open.pop() {
+                    kept.push(start..range.end);
+                }
+            }
+            Event::Str(text) => texts.push((range, text.to_string())),
+            _ => {}
+        }
+    }
+    texts
+        .into_iter()
+        .find(|(range, text)| {
+            !is_composed(text)
+                && !kept
+                    .iter()
+                    .any(|kept| kept.start <= range.start && range.end <= kept.end)
+        })
+        .map(|(_, text)| text)
+}
+
 /// Each heading of `djot`, in order: its id, composed as the addresses compared are,
 /// and where it starts.
 fn headings_at(djot: &str) -> Vec<(String, usize)> {
@@ -704,17 +798,43 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
         "said to be stored otherwise than written when a load refuses it, and only then"
     );
 
-    // Composition is never given up where it composes something: the text a load
-    // accepts is stored composed wherever the parser reads text.
-    if crate::djot_depth::check(djot).is_ok() {
-        let candidate = composed_where_text(djot);
-        if candidate != djot {
-            prop_assert_eq!(
-                typed_text_in_nfc(djot.to_string()),
-                candidate,
-                "composition given up"
-            );
+    // Composition is given up for one reason only: composing would change what a
+    // link or a picture finds (one whose label is one spelling with a heading's text
+    // typed in the other form, say). Never because the text would read otherwise.
+    let given_up = |text: &str| -> std::result::Result<bool, TestCaseError> {
+        let candidate = composed_where_text(text);
+        if candidate == text || typed_text_in_nfc(text.to_string()) == candidate {
+            return Ok(false);
         }
+        prop_assert_ne!(
+            link_targets(text),
+            link_targets(&candidate),
+            "composition given up: {:?}",
+            text
+        );
+        let read = |text: &str| {
+            djot_plain_text(text)
+                .map(|(text, _)| composed(&text).into_owned())
+                .ok()
+        };
+        prop_assert_eq!(
+            read(text),
+            read(&candidate),
+            "composition given up: {:?}",
+            text
+        );
+        Ok(true)
+    };
+    if crate::djot_depth::check(djot).is_ok() {
+        given_up(djot)?;
+    }
+
+    // And what is stored is composed wherever the parser reads text and nothing asks
+    // for the form it was typed in, unless composition was given up for that reason.
+    if !given_up(&stored.djot)?
+        && let Some(typed) = uncomposed_text(&stored.djot)
+    {
+        prop_assert!(false, "{:?} stored as typed in {:?}", typed, stored.djot);
     }
 
     // No element is given attributes it did not have, wherever they are written.
@@ -827,6 +947,12 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
             stored.djot
         );
         prop_assert_eq!(&was.code, &is.code, "stored as {:?}", stored.djot);
+        prop_assert_eq!(
+            &was.code_attributes,
+            &is.code_attributes,
+            "stored as {:?}",
+            stored.djot
+        );
         if by_block {
             // A link or a picture of a block kept as written finds the address it
             // found and has the attributes it had, the definition that gives them
