@@ -5303,9 +5303,9 @@ exchange-refused-unanswered-guest = { $minutes ->
    *[other] Sie haben nicht innerhalb von { $minutes } Minuten geantwortet, daher hat das andere Gerät aufgehört zu warten und seine Sitzung geschlossen. Es wurde nichts gesendet.
 }
 exchange-other-version-tried = Ein Gerät, das eine andere Version des Austauschs verwendet, hat versucht, sich zu verbinden, und wurde abgewiesen. Der Code funktioniert weiterhin für ein Gerät, das diese Version verwendet.
-exchange-withheld-gone = Sie haben dieses Projekt nicht an { $peer } gesendet. { $peer } hatte seine Sitzung bereits geschlossen; es wurde nichts gesendet.
 exchange-withheld-saying = Sie haben dieses Projekt nicht an { $peer } gesendet. Es wurde nichts gesendet.
 exchange-refused-host-left-before-answer = Das andere Gerät hat seine Sitzung geschlossen, bevor Sie geantwortet haben. Es wurde nichts gesendet.
+exchange-withheld-untold = Sie haben dieses Projekt nicht an { $peer } gesendet. { $peer } konnte das nicht mitgeteilt werden: Die Sitzung war bereits beendet. Es wurde nichts gesendet.
 exchange-refused-lost-before-answer = Die Verbindung zum anderen Gerät ging verloren, bevor Sie geantwortet haben. Es wurde nichts gesendet.
 
 ## Wie ein Schritt eines beendeten Austauschs beschrieben wird. „Das andere Gerät“ ist das Gerät

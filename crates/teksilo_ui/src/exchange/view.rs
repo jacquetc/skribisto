@@ -944,7 +944,7 @@ pub(crate) fn ending_said(ending: &Ending) -> (LocalizedString, LocalizedString,
             tr!(exchange_withheld_title()),
             match told {
                 Some(true) => tr!(exchange_withheld(peer = display_label(&p.label))),
-                Some(false) => tr!(exchange_withheld_gone(peer = display_label(&p.label))),
+                Some(false) => tr!(exchange_withheld_untold(peer = display_label(&p.label))),
                 None => tr!(exchange_withheld_saying(peer = display_label(&p.label))),
             },
             None,

@@ -5256,9 +5256,9 @@ exchange-refused-peer-declined = Toinen laite kieltäytyi: sen käyttäjä pää
 exchange-refused-unanswered-host = Toisen laitteen käyttäjä ei kertonut { $minutes } minuutin kuluessa, lähettääkö hän laitteen kopion, joten istunto sulkeutui. Mitään ei lähetetty.
 exchange-refused-unanswered-guest = Et vastannut { $minutes } minuutin kuluessa, joten toinen laite lakkasi odottamasta ja sulki istuntonsa. Mitään ei lähetetty.
 exchange-other-version-tried = Laite, joka käyttää vaihdosta eri versiota, yritti muodostaa yhteyden, ja se hylättiin. Koodi kelpaa yhä laitteelle, joka käyttää tätä versiota.
-exchange-withheld-gone = Et lähettänyt tätä projektia laitteelle { $peer }. Laite { $peer } oli jo sulkenut istuntonsa; mitään ei lähetetty.
 exchange-withheld-saying = Et lähettänyt tätä projektia laitteelle { $peer }. Mitään ei lähetetty.
 exchange-refused-host-left-before-answer = Toinen laite sulki istuntonsa ennen kuin vastasit. Mitään ei lähetetty.
+exchange-withheld-untold = Et lähettänyt tätä projektia laitteelle { $peer }. Laitteelle { $peer } ei voitu kertoa sitä: istunto oli jo päättynyt. Mitään ei lähetetty.
 exchange-refused-lost-before-answer = Yhteys toiseen laitteeseen katkesi ennen kuin vastasit. Mitään ei lähetetty.
 
 ## Miten pysähtyneen vaihdon vaihe kerrotaan. ”Toinen laite” on laite toisella

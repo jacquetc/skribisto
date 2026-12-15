@@ -3224,3 +3224,40 @@ fn a_reach_to_a_closed_code_says_nothing_listens() {
     });
 }
 
+/// *Don't send* answered on a question whose session had already ended (the host
+/// had just left, and the window had not been told yet): nothing was sent, and
+/// the ending claims neither that the host was told nor what the host did.
+#[test]
+fn a_no_given_once_the_session_had_ended_says_the_host_was_not_told() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        up_to_the_guests_question(&mut host, &mut guest);
+        let session = guest.vm.session().expect("the guest holds its session");
+        host.click("Stop");
+        // The backend sees the host go; nothing of it is delivered to the guest's
+        // window, whose question still stands.
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while !linking::guest_ended_on_its_own(&session) {
+            assert!(Instant::now() < deadline, "the guest's session ends");
+            host.deliver();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(matches!(guest.vm.stage(), Stage::Confirming { .. }));
+        guest.click("Don't send");
+        until_one(&mut guest, "the no is answered", |g| {
+            matches!(g.ending(), Ending::Withheld { told: Some(_), .. })
+        });
+        assert!(matches!(
+            guest.ending(),
+            Ending::Withheld {
+                told: Some(false),
+                ..
+            }
+        ));
+        assert!(guest.shows(
+            "You did not send this project to Desk. Desk could not be told: the session had already ended. Nothing was sent."
+        ));
+        assert!(linking::open_session_ids().is_empty());
+    });
+}

@@ -5629,9 +5629,9 @@ exchange-refused-unanswered-guest = לא ענית תוך { $minutes ->
    *[other] { $minutes } דקות
 }, ולכן המכשיר האחר הפסיק להמתין וסגר את הסשן שלו. שום דבר לא נשלח.
 exchange-other-version-tried = מכשיר שמשתמש בגרסה אחרת של החילופים ניסה להתחבר, ונדחה. הקוד עדיין עובד עבור מכשיר שמשתמש בגרסה הזו.
-exchange-withheld-gone = לא שלחת את הפרויקט הזה אל { $peer }. { $peer } כבר סגר את הסשן שלו; שום דבר לא נשלח.
 exchange-withheld-saying = לא שלחת את הפרויקט הזה אל { $peer }. שום דבר לא נשלח.
 exchange-refused-host-left-before-answer = המכשיר האחר סגר את הסשן שלו לפני שענית. שום דבר לא נשלח.
+exchange-withheld-untold = לא שלחת את הפרויקט הזה אל { $peer }. לא ניתן היה להודיע על כך אל { $peer }: הסשן כבר הסתיים. שום דבר לא נשלח.
 exchange-refused-lost-before-answer = החיבור למכשיר האחר אבד לפני שענית. שום דבר לא נשלח.
 
 ## איך מתואר שלב של חילופים שנעצרו. „המכשיר האחר” הוא המכשיר שבצד

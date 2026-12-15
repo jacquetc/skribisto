@@ -5678,9 +5678,9 @@ exchange-refused-unanswered-guest = { $minutes ->
    *[other] Du svarede ikke inden for { $minutes } minutter, så den anden enhed holdt op med at vente og lukkede sin session. Intet blev sendt.
 }
 exchange-other-version-tried = En enhed, der bruger en anden version af udvekslingen, forsøgte at oprette forbindelse og blev afvist. Koden virker stadig for en enhed, der bruger denne version.
-exchange-withheld-gone = Du sendte ikke dette projekt til { $peer }. { $peer } havde allerede lukket sin session; intet blev sendt.
 exchange-withheld-saying = Du sendte ikke dette projekt til { $peer }. Intet blev sendt.
 exchange-refused-host-left-before-answer = Den anden enhed lukkede sin session, før du svarede. Intet blev sendt.
+exchange-withheld-untold = Du sendte ikke dette projekt til { $peer }. { $peer } kunne ikke få det at vide: sessionen var allerede afsluttet. Intet blev sendt.
 exchange-refused-lost-before-answer = Forbindelsen til den anden enhed blev afbrudt, før du svarede. Intet blev sendt.
 
 ## Hvordan et trin i en udveksling, der stoppede, beskrives. »Den anden enhed« er enheden i den

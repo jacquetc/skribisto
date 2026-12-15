@@ -5791,9 +5791,9 @@ exchange-refused-peer-declined = The other device declined: its writer chose not
 exchange-refused-unanswered-host = The other device's writer did not say within { $minutes } minutes whether it sends its copy, so the session closed. Nothing was sent.
 exchange-refused-unanswered-guest = You did not answer within { $minutes } minutes, so the other device stopped waiting and closed its session. Nothing was sent.
 exchange-other-version-tried = A device running another version of the exchange tried to connect, and was refused. The code still works for a device running this version.
-exchange-withheld-gone = You did not send this project to { $peer }. { $peer } had already closed its session; nothing was sent.
 exchange-withheld-saying = You did not send this project to { $peer }. Nothing was sent.
 exchange-refused-host-left-before-answer = The other device closed its session before you answered. Nothing was sent.
+exchange-withheld-untold = You did not send this project to { $peer }. { $peer } could not be told: the session had already ended. Nothing was sent.
 exchange-refused-lost-before-answer = The connection to the other device was lost before you answered. Nothing was sent.
 
 ## How a step of an exchange that stopped is said. "The other device" is the device on the

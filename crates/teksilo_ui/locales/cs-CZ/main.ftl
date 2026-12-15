@@ -5680,9 +5680,9 @@ exchange-refused-unanswered-guest = { $minutes ->
    *[other] Neodpověděli jste během { $minutes } minut, a tak druhé zařízení přestalo čekat a zavřelo svou relaci. Nic nebylo odesláno.
 }
 exchange-other-version-tried = Zařízení, které používá jinou verzi výměny, se pokusilo připojit a bylo odmítnuto. Kód stále platí pro zařízení, které používá tuto verzi.
-exchange-withheld-gone = Tento projekt jste do zařízení { $peer } neodeslali. Zařízení { $peer } už předtím zavřelo svou relaci; nic nebylo odesláno.
 exchange-withheld-saying = Tento projekt jste do zařízení { $peer } neodeslali. Nic nebylo odesláno.
 exchange-refused-host-left-before-answer = Druhé zařízení zavřelo svou relaci dřív, než jste odpověděli. Nic nebylo odesláno.
+exchange-withheld-untold = Tento projekt jste do zařízení { $peer } neodeslali. Zařízení { $peer } se to nepodařilo sdělit: relace už předtím skončila. Nic nebylo odesláno.
 exchange-refused-lost-before-answer = Spojení s druhým zařízením se ztratilo dřív, než jste odpověděli. Nic nebylo odesláno.
 
 ## Jak se popisuje krok výměny, která se zastavila. „Druhé zařízení“ je zařízení na druhé

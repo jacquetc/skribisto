@@ -5684,9 +5684,9 @@ exchange-refused-peer-declined = L’autre appareil a refusé : la personne qui 
 exchange-refused-unanswered-host = La personne qui utilise l’autre appareil n’a pas dit en { $minutes } minutes si elle envoie sa copie : la session s’est donc fermée. Rien n’a été envoyé.
 exchange-refused-unanswered-guest = Vous n’avez pas répondu en { $minutes } minutes : l’autre appareil a donc cessé d’attendre et fermé sa session. Rien n’a été envoyé.
 exchange-other-version-tried = Un appareil qui utilise une autre version de l’échange a tenté de se connecter, et a été refusé. Le code fonctionne toujours pour un appareil qui utilise cette version.
-exchange-withheld-gone = Vous n’avez pas envoyé ce projet à { $peer }. { $peer } avait déjà fermé sa session ; rien n’a été envoyé.
 exchange-withheld-saying = Vous n’avez pas envoyé ce projet à { $peer }. Rien n’a été envoyé.
 exchange-refused-host-left-before-answer = L’autre appareil a fermé sa session avant votre réponse. Rien n’a été envoyé.
+exchange-withheld-untold = Vous n’avez pas envoyé ce projet à { $peer }. Il n’a pas été possible de le dire à { $peer } : la session avait déjà pris fin. Rien n’a été envoyé.
 exchange-refused-lost-before-answer = La connexion avec l’autre appareil a été perdue avant votre réponse. Rien n’a été envoyé.
 
 ## Comment est dite une étape d’un échange qui s’est arrêtée. « L’autre appareil » est l’appareil

@@ -1761,6 +1761,13 @@ impl Drop for SlotTaken {
 #[cfg(any(test, feature = "test-support"))]
 pub static WATCHERS_PAUSED: AtomicBool = AtomicBool::new(false);
 
+/// For tests: whether the guest's session `id` ended on its own (the host left,
+/// its time ran out, the connection was lost) and is still held by its caller.
+#[cfg(any(test, feature = "test-support"))]
+pub fn guest_ended_on_its_own(id: &str) -> bool {
+    matches!(guests().get(id), Some(GuestSlot::Held(guest)) if lock(&guest.ended).is_some())
+}
+
 /// For tests: what runs in join_link once it has taken the session's channel (its
 /// watcher stopped), before anything is said on it.
 #[cfg(any(test, feature = "test-support"))]

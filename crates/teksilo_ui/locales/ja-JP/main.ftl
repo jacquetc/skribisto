@@ -4264,9 +4264,9 @@ exchange-refused-peer-declined = 相手のデバイスが断りました。そ�
 exchange-refused-unanswered-host = 相手のデバイスの書き手が、自分のコピーを送るかどうかを { $minutes } 分以内に伝えなかったため、セッションが閉じられました。何も送られていません。
 exchange-refused-unanswered-guest = あなたが { $minutes } 分以内に答えなかったため、相手のデバイスは待つのをやめ、自分のセッションを閉じました。何も送られていません。
 exchange-other-version-tried = 別のバージョンの交換を使うデバイスが接続しようとしましたが、拒否されました。このコードは、このバージョンを使うデバイスなら引き続き使えます。
-exchange-withheld-gone = このプロジェクトを { $peer } に送りませんでした。{ $peer } はすでに自分のセッションを閉じていました。何も送られていません。
 exchange-withheld-saying = このプロジェクトを { $peer } に送りませんでした。何も送られていません。
 exchange-refused-host-left-before-answer = あなたが答える前に、相手のデバイスが自分のセッションを閉じました。何も送られていません。
+exchange-withheld-untold = このプロジェクトを { $peer } に送りませんでした。{ $peer } にはそのことを伝えられませんでした。セッションはすでに終了していました。何も送られていません。
 exchange-refused-lost-before-answer = あなたが答える前に、相手のデバイスとの接続が失われました。何も送られていません。
 
 ## 停止した交換の、各段階の伝え方。「相手のデバイス」は向こう側のデバイスです。

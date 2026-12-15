@@ -5143,9 +5143,9 @@ exchange-refused-peer-declined = Diğer cihaz reddetti: onu kullanan kişi kopya
 exchange-refused-unanswered-host = Diğer cihazı kullanan kişi, kopyasını gönderip göndermeyeceğini { $minutes } dakika içinde söylemedi, bu yüzden oturum kapandı. Hiçbir şey gönderilmedi.
 exchange-refused-unanswered-guest = { $minutes } dakika içinde yanıt vermediniz, bu yüzden diğer cihaz beklemeyi bıraktı ve kendi oturumunu kapattı. Hiçbir şey gönderilmedi.
 exchange-other-version-tried = Değiş tokuşun başka bir sürümünü kullanan bir cihaz bağlanmayı denedi ve reddedildi. Kod, bu sürümü kullanan bir cihaz için hâlâ geçerlidir.
-exchange-withheld-gone = Bu projeyi { $peer } tarafına göndermediniz. { $peer } oturumunu zaten kapatmıştı; hiçbir şey gönderilmedi.
 exchange-withheld-saying = Bu projeyi { $peer } tarafına göndermediniz. Hiçbir şey gönderilmedi.
 exchange-refused-host-left-before-answer = Siz yanıt vermeden önce diğer cihaz kendi oturumunu kapattı. Hiçbir şey gönderilmedi.
+exchange-withheld-untold = Bu projeyi { $peer } tarafına göndermediniz. Bu, { $peer } tarafına bildirilemedi: oturum zaten sona ermişti. Hiçbir şey gönderilmedi.
 exchange-refused-lost-before-answer = Siz yanıt vermeden önce diğer cihazla bağlantı kesildi. Hiçbir şey gönderilmedi.
 
 ## Durmuş bir değiş tokuşun bir adımının nasıl söylendiği. "Diğer cihaz", karşı taraftaki

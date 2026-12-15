@@ -5210,9 +5210,9 @@ exchange-refused-unanswered-guest = { $minutes ->
    *[other] Não respondeu em { $minutes } minutos, por isso o outro dispositivo deixou de esperar e fechou a sua sessão. Nada foi enviado.
 }
 exchange-other-version-tried = Um dispositivo que usa outra versão da troca tentou ligar-se e foi recusado. O código continua a funcionar para um dispositivo que use esta versão.
-exchange-withheld-gone = Não enviou este projeto para { $peer }. { $peer } já tinha fechado a sua sessão; nada foi enviado.
 exchange-withheld-saying = Não enviou este projeto para { $peer }. Nada foi enviado.
 exchange-refused-host-left-before-answer = O outro dispositivo fechou a sua sessão antes de receber a sua resposta. Nada foi enviado.
+exchange-withheld-untold = Não enviou este projeto para { $peer }. Não foi possível avisar { $peer }: a sessão já tinha terminado. Nada foi enviado.
 exchange-refused-lost-before-answer = A ligação ao outro dispositivo perdeu-se antes de dar a sua resposta. Nada foi enviado.
 
 ## Como é dito um passo de uma troca que parou. «O outro dispositivo» é o dispositivo do
