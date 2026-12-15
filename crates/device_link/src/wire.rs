@@ -153,6 +153,13 @@ impl Conn {
     }
 
     /// Write all of `buf` within `within` of now, absolutely.
+    ///
+    /// The flags and the limits are looked at only once the other side did not take
+    /// it all at the first try: whoever calls looked at them just before it made
+    /// what it sends, and what the connection takes at once leaves whole. A sealed
+    /// message dropped between that look and its first byte would cost the channel
+    /// every message after it (each is numbered), so a session that ends as a
+    /// keep-alive leaves could not tell its guest no.
     fn write_all(
         &mut self,
         mut buf: &[u8],
@@ -160,8 +167,13 @@ impl Conn {
         within: Duration,
     ) -> Result<(), LinkError> {
         let deadline = self.now() + within;
+        #[cfg(test)]
+        before_write();
+        let mut first = true;
         while !buf.is_empty() {
-            self.look(cancel, deadline, "the other device to take what is sent")?;
+            if !std::mem::take(&mut first) {
+                self.look(cancel, deadline, "the other device to take what is sent")?;
+            }
             match self.stream.write(buf) {
                 Ok(0) => return Err(LinkError::PeerGone),
                 Ok(n) => buf = &buf[n..],
@@ -378,6 +390,21 @@ struct Frame {
 impl Drop for Conn {
     fn drop(&mut self) {
         self.shut();
+    }
+}
+
+/// For tests: what runs just before bytes are handed to the connection.
+#[cfg(test)]
+pub(crate) static BEFORE_WRITE: std::sync::Mutex<Option<Box<dyn Fn() + Send>>> =
+    std::sync::Mutex::new(None);
+
+#[cfg(test)]
+fn before_write() {
+    let hook = BEFORE_WRITE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(hook) = hook.as_ref() {
+        hook();
     }
 }
 

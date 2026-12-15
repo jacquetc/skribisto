@@ -1345,6 +1345,46 @@ fn an_unanswered_guest_is_told_no_at_the_confirmation_limit() {
     );
 }
 
+/// A stop that falls between the look a send begins with and its first byte does
+/// not drop the message: it leaves whole, and the channel still says what comes
+/// after it (the no a session's end tells its guest, after a keep-alive that was
+/// leaving as the session ended).
+#[test]
+fn a_stop_as_a_message_leaves_does_not_silence_the_channel() {
+    struct NoHook;
+    impl Drop for NoHook {
+        fn drop(&mut self) {
+            *crate::wire::BEFORE_WRITE.lock().unwrap() = None;
+        }
+    }
+    let _serial = serial();
+    let (_clock, _host, mut served, mut guest) = connected();
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let _no_hook = NoHook;
+        let stops = Arc::clone(&stop);
+        *crate::wire::BEFORE_WRITE.lock().unwrap() = Some(Box::new(move || {
+            stops.store(true, std::sync::atomic::Ordering::SeqCst)
+        }));
+        served.send(&Message::Judging, &stop).unwrap();
+    }
+    assert!(
+        stop.load(std::sync::atomic::Ordering::SeqCst),
+        "the stop fell as it left"
+    );
+    served
+        .send(&Message::Decision(Decision::Decline), &never())
+        .unwrap();
+    assert_eq!(
+        guest.recv(&never(), Wait::Idle, "a message").unwrap(),
+        Message::Judging
+    );
+    assert_eq!(
+        guest.recv(&never(), Wait::Idle, "a message").unwrap(),
+        Message::Decision(Decision::Decline)
+    );
+}
+
 /// The next message on `channel` other than a keep-alive: what a guest that waits
 /// with [`Channel::recv_keeping_alive`] would take. One move of the clock past
 /// `KEEPALIVE_EVERY` lets the host say it is still there before what follows.
