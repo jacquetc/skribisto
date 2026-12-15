@@ -966,7 +966,19 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                 .iter()
                 .map(|(_, kept)| kept.as_str())
                 .collect();
-            let alone_text = alone.join("\n\n* * *\n\n");
+            // An attribute line that is a block of its own stays on the kept block
+            // right after it, which it is given to, as the store keeps it.
+            let mut alone_text = String::new();
+            for (at, ((block, _), kept)) in kept_as_written.iter().zip(&alone).enumerate() {
+                alone_text.push_str(kept);
+                let given_on = crate::djot_words::attribute_line(&typed[block.clone()]).is_some()
+                    && kept_as_written
+                        .get(at + 1)
+                        .is_some_and(|(next, _)| next.start == block.end);
+                if at + 1 < alone.len() && !given_on {
+                    alone_text.push_str("\n\n* * *\n\n");
+                }
+            }
             let alone = found_by_reference(&alone_text);
             let kept: Vec<Reference> = found_by_reference(&typed)
                 .into_iter()
@@ -1549,6 +1561,13 @@ fn a_link_or_a_picture_found_by_a_heading_in_a_refused_block_finds_nothing() {
 
     stored_as_promised(&format!("[Title][]\n\n::: x\n{deep}\n# Title\n:::\n"))
         .expect("what is promised of every text");
+    // An attribute line given to a heading kept as written stays on it, and the
+    // picture finds the heading by the id that line gives it, before and after. The
+    // case the property found at 150,000 cases, in its own reading of the kept blocks.
+    let named = format!(
+        "{deep}\n`\n{{#night}}\n# Un e\u{301}te\u{301}\n\nVoir ![lampe][Un e\u{301}te\u{301}] et e\u{301}te\u{301}.\n"
+    );
+    stored_as_promised(&named).expect("what is promised of every text");
     // A heading whose id is typed with combining accents: the limit is told by the
     // heading, whatever form its id is in. The case the property found at 150,000
     // cases.
