@@ -18,13 +18,18 @@ cache and state all under the scratch folder, never the operator's own.
      too, where the code stays dark on light;
   6. two instances of this checkout, each in its own sandbox with its own copy
      of the example: one shows a code, the other types the address and the code
-     it shows; the first is asked about the second by name, says yes, and both
-     say the two hold the same version;
+     it shows; the second is told whom it reached (met for the first time) while
+     the first says a device is deciding, and says yes (*Send*); the first is then
+     asked about the second by name, says yes, and both say the two hold the same
+     version;
   7. two more, each having written in a different scene: the host is told both
      changed, brings the two together through the copies' review, the window
      reopens the merged project with the dialog still up, the merged project
      goes back, and the guest replaces its project with it: both files then hold
-     both scenes' words.
+     both scenes' words;
+  8. a host's yes that sent nothing asks again, and the next one exchanges;
+  9. the guest says no (*Don't send*): nothing is sent, the guest says so, and
+     the host is told the other device declined.
 
 No other device is addressed: the guest's refusals are the backend's own, made
 before any connection; the host listens only while its code is on screen, on
@@ -389,8 +394,9 @@ def holds(path, words):
         return any(words.encode() in z.read(n) for n in z.namelist())
 
 
-def connect(host, guest, prefix):
-    """Host shows a code, guest types it in; returns once the host is asked."""
+def reach(host, guest, prefix):
+    """Host shows a code, guest types it in; returns once the guest is asked
+    whether to send its copy to the host it reached, and the host says so."""
     open_exchange(host)
     code = show_code(host, f"{prefix}-host-code.png", stop=False)
     if code is None:
@@ -403,8 +409,27 @@ def connect(host, guest, prefix):
     guest.type_into(0, m.group(1))
     guest.type_into(1, m.group(2))
     guest.click("Connect", role="Button")
+    if guest.find("Send this project's copy to", exact=False, timeout=60) is None:
+        fail("the guest was not asked about the host it reached", guest)
+    if guest.find("You reached", exact=False, timeout=5) is None:
+        fail("the guest was not told whom it reached", guest)
+    if host.find("A device reached this computer. Its writer is deciding", exact=False,
+                 timeout=30) is None:
+        fail("the host did not say the guest decides", host)
+    if host.find("wants to exchange this project", exact=False, timeout=1) is not None:
+        fail("the host was asked before the guest said yes", host)
+    return True
+
+
+def connect(host, guest, prefix):
+    """`reach`, then the guest's yes; returns once the host is asked."""
+    if not reach(host, guest, prefix):
+        return False
+    guest.click("Send", role="Button")
     if host.find("wants to exchange this project", exact=False, timeout=60) is None:
         fail("the host was not asked about the device that came", host)
+    if guest.find("Exchanging with", exact=False, timeout=10) is None:
+        fail("the guest does not name the host while it waits", guest)
     return True
 
 
@@ -518,9 +543,17 @@ def run(scratch, project):
     for x in (host, guest):
         if x.find("Starforgers", exact=False, timeout=30) is None:
             fail("the example did not load", x)
-    if not connect(host, guest, "exchange-8"):
-        print("SKIP part 6 and 7: no private network address (allowed)")
+    if not reach(host, guest, "exchange-8"):
+        print("SKIP part 6 to 9: no private network address (allowed)")
         return
+    if guest.find("reaches", exact=False, timeout=3) is None or \
+            guest.find("for the first time", exact=False, timeout=3) is None:
+        fail("a host met for the first time is not said so to the guest", guest)
+    guest.shot("exchange-8b-guest-confirming.png")
+    host.shot("exchange-8c-host-guest-deciding.png")
+    guest.click("Send", role="Button")
+    if host.find("wants to exchange this project", exact=False, timeout=60) is None:
+        fail("the host was not asked after the guest said yes", host)
     if host.find("This is the first time", exact=False, timeout=3) is None:
         fail("a device met for the first time is not said so", host)
     host.shot("exchange-9-host-asking.png")
@@ -641,7 +674,7 @@ def run(scratch, project):
     if host.find("could not be read back", exact=False, timeout=5) is None:
         fail("a yes that sent nothing did not say why", host)
     host.shot("exchange-23-host-asked-again.png")
-    if guest.find("Waiting for the other device", exact=False, timeout=5) is None:
+    if guest.find("Waiting for", exact=False, timeout=5) is None:
         fail("the guest stopped waiting", guest)
     guest.shot("exchange-24-guest-still-waiting.png")
     host.click("Exchange", role="Button")
@@ -653,6 +686,39 @@ def run(scratch, project):
     host.shot("exchange-25-host-after-retry.png")
     guest.shot("exchange-26-guest-after-retry.png")
     print("  a yes that sent nothing was asked again, and the next one exchanged")
+    host.close()
+    guest.close()
+
+    # 9. The guest says no: nothing is sent, and both sides say so.
+    no = os.path.join(scratch, "no")
+    os.makedirs(os.path.join(no, "guest"))
+    mine = os.path.join(no, "Starforgers.skrib")
+    theirs = os.path.join(no, "guest", "Starforgers.skrib")
+    shutil.copy2(EXAMPLE, mine)
+    shutil.copy2(EXAMPLE, theirs)
+    host = Session(mine, dark=False, label="exchange-no-host")
+    guest = Session(theirs, dark=False, label="exchange-no-guest")
+    for x in (host, guest):
+        if x.find("Starforgers", exact=False, timeout=30) is None:
+            fail("the example did not load", x)
+    reach(host, guest, "exchange-27")
+    guest.click("Don't send", role="Button")
+    if guest.find("You did not send this project to", exact=False, timeout=30) is None:
+        fail("the guest's no was not said on the guest", guest)
+    if host.find("The other device declined", exact=False, timeout=60) is None:
+        fail("the host was not told the other device declined", host)
+    if host.find("Show a new code", role="Button", timeout=5) is None:
+        fail("the host is not offered a new code after the guest's no", host)
+    host.shot("exchange-28-host-declined.png")
+    guest.shot("exchange-29-guest-did-not-send.png")
+    # Each side holds only the copy it wrote itself: nothing came from the other.
+    for x, side in ((host, "host"), (guest, "guest")):
+        copies = offered_copies(x)
+        if len(copies) != 1 or "received-" in os.path.basename(copies[0]):
+            fail(f"the {side} holds {len(copies)} copies after the guest's no", x)
+    host.click_in("Close", "Exchange with another device")
+    guest.click_in("Close", "Exchange with another device")
+    print("  the guest's no: nothing was sent, both sides said so")
 
 
 def offered_copies(s):
