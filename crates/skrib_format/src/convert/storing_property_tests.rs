@@ -238,6 +238,22 @@ fn a_line() -> impl Strategy<Value = String> {
             "Voir ![lampe e\u{301}te\u{301}][e\u{301}] et [e\u{301}][].\n\n[e\u{301}]: u",
         ])
         .prop_map(str::to_string),
+        // A heading typed with combining accents and named by its automatic id: by an
+        // inline link, a picture, a definition; an id given to another element that
+        // the heading's comes to equal once composed; two headings meeting in one form;
+        // a definition whose address is a heading's id beside a link found by that
+        // heading.
+        2 => proptest::sample::select(vec![
+            "# Un e\u{301}te\u{301}\n\n[voir](#Un-e\u{301}te\u{301}) et e\u{301}te\u{301}",
+            "# Un e\u{301}te\u{301}\n\n![voir](#Un-e\u{301}te\u{301})",
+            "[voir]: #Un-e\u{301}te\u{301}\n\n[voir][]\n\n# Un e\u{301}te\u{301}",
+            "# e\u{301}\n\n[go](#\u{e9})\n\n{id=\"\u{e9}\"}\n# Other",
+            "# e\u{301}\n\n[go](#\u{e9})",
+            "# e\u{301}\n\n[go](#e\u{301}) e\u{301}\n\n# \u{e9}",
+            "[other]: #Un-e\u{301}te\u{301}\n\n# Un e\u{301}te\u{301}\n\n[Un e\u{301}te\u{301}][]\n\net e\u{301}te\u{301}.",
+            "{#Un}\n# Un e\u{301}te\u{301}\n\n[voir](#Un) [l\u{e0}](#Un-e\u{301}te\u{301})",
+        ])
+        .prop_map(str::to_string),
         // A table whose caption comes after cells, all of it typed with combining
         // accents: the parser gives the caption first, and composing must not leave
         // the cells as typed.
@@ -595,8 +611,8 @@ fn reading(djot: &str) -> Reading {
 
 /// A link or a picture written by reference: where it starts, what it finds (its
 /// kind and its address), the attributes it has, its definition's among them, and
-/// whether it is found by a heading's text: resolved to an address no definition
-/// gives, since one found by a definition has that definition's address exactly.
+/// whether it is found by a heading's text: its label no definition's, as the parser
+/// resolves it (see [`resolved_with_labels_blanked`]).
 struct Reference {
     at: usize,
     finds: String,
@@ -607,26 +623,10 @@ struct Reference {
 /// Each link and picture of `djot` written by reference, in order.
 fn found_by_reference(djot: &str) -> Vec<Reference> {
     use jotdown::{Container, Event, LinkType, SpanLinkType};
-    let mut defined: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let mut definition: Option<String> = None;
     // Each one found: the address it resolves to, when the parser resolves it.
     let mut found: Vec<(Reference, Option<String>)> = Vec::new();
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
         let (kind, address, how, attributes) = match event {
-            Event::Start(Container::LinkDefinition { .. }, _) => {
-                definition = Some(String::new());
-                continue;
-            }
-            Event::Str(text) => {
-                if let Some(address) = definition.as_mut() {
-                    address.push_str(&text);
-                }
-                continue;
-            }
-            Event::End(Container::LinkDefinition { .. }) => {
-                defined.extend(definition.take());
-                continue;
-            }
             Event::Start(
                 Container::Link(
                     address,
@@ -653,19 +653,169 @@ fn found_by_reference(djot: &str) -> Vec<Reference> {
             (how == SpanLinkType::Reference).then(|| address.to_string()),
         ));
     }
+    // Read again with every definition's label made one that names nothing, byte for
+    // byte in place: what still resolves to the same address there was found by a
+    // heading's text, as the parser resolves a label (a definition first).
+    let blanked = resolved_with_labels_blanked(djot);
     found
         .into_iter()
         .map(|(reference, resolved)| Reference {
-            by_heading: resolved.is_some_and(|address| !defined.contains(&address)),
+            by_heading: resolved
+                .is_some_and(|address| blanked.get(&reference.at) == Some(&Some(address))),
             ..reference
         })
         .collect()
 }
 
+/// What each link and picture of `djot` written by reference resolves to, by where
+/// it starts, once every definition's label is made one that names nothing (each of
+/// its bytes a U+0001, so that every offset stays).
+fn resolved_with_labels_blanked(djot: &str) -> std::collections::HashMap<usize, Option<String>> {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    let mut bytes = djot.as_bytes().to_vec();
+    for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
+        // What opens one ends in `[label]:`, after its attribute lines if any.
+        if let Event::Start(Container::LinkDefinition { .. }, _) = event
+            && djot[range.clone()].ends_with("]:")
+            && let Some(at) = djot[range.clone()].rfind('[')
+        {
+            bytes[range.start + at + 1..range.end - 2].fill(1);
+        }
+    }
+    let blanked = String::from_utf8(bytes).expect("whole characters replaced by ASCII");
+    jotdown::Parser::new(&blanked)
+        .into_offset_iter()
+        .filter_map(|(event, range)| match event {
+            Event::Start(Container::Link(address, LinkType::Span(how)), _)
+            | Event::Start(Container::Image(address, how), _) => match how {
+                SpanLinkType::Reference => Some((range.start, Some(address.to_string()))),
+                SpanLinkType::Unresolved => Some((range.start, None)),
+                SpanLinkType::Inline => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+/// Each element of `djot` that has an id, in order: its place among the elements the
+/// parser opens, and its id (a heading's, automatic or given, or one an attribute
+/// gives any other element). A section's is its heading's, and is not counted twice.
+fn id_elements(djot: &str) -> Vec<(usize, String)> {
+    use jotdown::{Container, Event};
+    let mut ids = Vec::new();
+    let mut opened = 0usize;
+    for event in jotdown::Parser::new(djot) {
+        if let Event::Start(container, attributes) = event {
+            match container {
+                Container::Section { .. } => {}
+                Container::Heading { id, .. } => ids.push((opened, id.to_string())),
+                _ => {
+                    if let Some(id) = attributes.get_value("id") {
+                        ids.push((opened, id.to_string()));
+                    }
+                }
+            }
+            opened += 1;
+        }
+    }
+    ids
+}
+
+/// What every link, picture and definition of `djot` finds, in order, read here on
+/// its own: an address `#id` finds the first element with exactly that id, told by
+/// its place among the elements opened, and how many have it; any other address is
+/// itself, byte for byte. No form is folded into another.
+fn what_links_find(djot: &str) -> Vec<String> {
+    use jotdown::{Container, Event};
+    let ids = id_elements(djot);
+    let finds = |address: &str| match address.strip_prefix('#') {
+        Some(fragment) if ids.iter().any(|(_, id)| id == fragment) => {
+            let named: Vec<usize> = ids
+                .iter()
+                .filter(|(_, id)| id == fragment)
+                .map(|(at, _)| *at)
+                .collect();
+            format!("element {} of {}", named[0], named.len())
+        }
+        _ => format!("{address:?}"),
+    };
+    let mut found = Vec::new();
+    let mut definition: Option<String> = None;
+    for event in jotdown::Parser::new(djot) {
+        match event {
+            Event::Start(Container::Link(address, kind), _) => {
+                found.push(format!("link {kind:?} {}", finds(&address)));
+            }
+            Event::Start(Container::Image(address, kind), _) => {
+                found.push(format!("picture {kind:?} {}", finds(&address)));
+            }
+            Event::Start(Container::LinkDefinition { .. }, _) => definition = Some(String::new()),
+            Event::Str(text) => {
+                if let Some(address) = definition.as_mut() {
+                    address.push_str(&text);
+                }
+            }
+            Event::End(Container::LinkDefinition { .. }) => {
+                if let Some(address) = definition.take() {
+                    found.push(format!("definition {}", finds(&address)));
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Whether composing `text` into `candidate` changes something no composing of
+/// addresses could keep, read here on its own: two elements come to share an id or
+/// stop sharing one, a heading's automatic id becomes other than its own composed
+/// (two headings meeting in one form, one of them numbered), or a link, a picture or
+/// a definition that found nothing comes to find something. Only that is a reason to
+/// give up.
+fn a_reason_to_give_up(text: &str, candidate: &str) -> bool {
+    use jotdown::{Container, Event, LinkType, SpanLinkType};
+    let was = id_elements(text);
+    let is = id_elements(candidate);
+    if was.len() != is.len() {
+        return true;
+    }
+    for i in 0..was.len() {
+        if composed(&was[i].1) != is[i].1 {
+            return true;
+        }
+        for j in i + 1..was.len() {
+            if (was[i].1 == was[j].1) != (is[i].1 == is[j].1) {
+                return true;
+            }
+        }
+    }
+    let resolved = |djot: &str| -> Vec<bool> {
+        jotdown::Parser::new(djot)
+            .filter_map(|event| match event {
+                Event::Start(Container::Link(_, LinkType::Span(how)), _)
+                | Event::Start(Container::Image(_, how), _) => {
+                    (how != SpanLinkType::Inline).then_some(how == SpanLinkType::Reference)
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let comes_to_find = what_links_find(text)
+        .into_iter()
+        .zip(what_links_find(candidate))
+        .any(|(was, is)| !was.contains(" element ") && is.contains(" element "));
+    comes_to_find
+        || resolved(text)
+            .into_iter()
+            .zip(resolved(candidate))
+            .any(|(was, is)| !was && is)
+}
+
 /// The first text the parser reads in `djot` that is not composed, outside what is
 /// kept as it was typed: code, raw content, math, a definition, an autolink, and a
 /// link or a picture whose text is its label (`[text][]`) and that no heading finds.
-/// Read here on its own, apart from the store's own reading.
+/// What closes a link or a picture found by a heading, its label among it, is read
+/// too. Read here on its own, apart from the store's own reading.
 fn uncomposed_text(djot: &str) -> Option<String> {
     use jotdown::{Container, Event, LinkType, SpanLinkType};
     use skribisto_model::text_form::is_composed;
@@ -702,11 +852,12 @@ fn uncomposed_text(djot: &str) -> Option<String> {
                 )
                 | Container::Image(_, SpanLinkType::Reference | SpanLinkType::Unresolved),
             ) => {
-                if let Some(start) = open.pop()
-                    && djot[range.clone()].starts_with("][]")
-                    && !by_heading.contains(&start)
-                {
-                    kept.push(start..range.end);
+                if let Some(start) = open.pop() {
+                    if by_heading.contains(&start) {
+                        texts.push((range.clone(), djot[range.clone()].to_string()));
+                    } else if djot[range.clone()].starts_with("][]") {
+                        kept.push(start..range.end);
+                    }
                 }
             }
             Event::End(
@@ -798,44 +949,48 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
         "said to be stored otherwise than written when a load refuses it, and only then"
     );
 
-    // Composition is given up for one reason only: composing would change what a
-    // link or a picture finds (one whose label is one spelling with a heading's text
-    // typed in the other form, say). Never because the text would read otherwise.
-    let given_up = |text: &str| -> std::result::Result<bool, TestCaseError> {
-        let candidate = composed_where_text(text);
-        if candidate == text || typed_text_in_nfc(text.to_string()) == candidate {
-            return Ok(false);
-        }
-        prop_assert_ne!(
-            link_targets(text),
-            link_targets(&candidate),
-            "composition given up: {:?}",
-            text
-        );
-        let read = |text: &str| {
-            djot_plain_text(text)
-                .map(|(text, _)| composed(&text).into_owned())
-                .ok()
-        };
+    // The composition step, on the text given when a load accepts it and on what is
+    // stored: what every link, picture and definition finds is the same after it,
+    // read by element and never by addresses folded to one form; composition is given
+    // up only for a reason no composing of addresses could keep (`a_reason_to_give_up`),
+    // and never because the text would read otherwise; and where it is not given up,
+    // every text the parser reads is composed but what is kept as typed.
+    let composition = |text: &str| -> std::result::Result<(), TestCaseError> {
+        let out = typed_text_in_nfc(text.to_string());
         prop_assert_eq!(
-            read(text),
-            read(&candidate),
-            "composition given up: {:?}",
-            text
+            what_links_find(text),
+            what_links_find(&out),
+            "composed as {:?}",
+            out
         );
-        Ok(true)
+        let candidate = composed_where_text(text);
+        if out == text && candidate != text {
+            prop_assert!(
+                a_reason_to_give_up(text, &candidate),
+                "composition given up for no reason: {:?}, would be {:?}",
+                text,
+                candidate
+            );
+            let read = |text: &str| {
+                djot_plain_text(text)
+                    .map(|(text, _)| composed(&text).into_owned())
+                    .ok()
+            };
+            prop_assert_eq!(read(text), read(&candidate), "given up: {:?}", text);
+        } else if let Some(typed) = uncomposed_text(&out) {
+            prop_assert!(false, "{:?} left as typed in {:?}", typed, out);
+        }
+        Ok(())
     };
     if crate::djot_depth::check(djot).is_ok() {
-        given_up(djot)?;
+        composition(djot)?;
     }
-
-    // And what is stored is composed wherever the parser reads text and nothing asks
-    // for the form it was typed in, unless composition was given up for that reason.
-    if !given_up(&stored.djot)?
-        && let Some(typed) = uncomposed_text(&stored.djot)
-    {
-        prop_assert!(false, "{:?} stored as typed in {:?}", typed, stored.djot);
-    }
+    composition(&stored.djot)?;
+    prop_assert_eq!(
+        typed_text_in_nfc(stored.djot.clone()),
+        stored.djot.clone(),
+        "what is stored is in the form it is stored in"
+    );
 
     // No element is given attributes it did not have, wherever they are written.
     let owners = |djot: &str| {
@@ -2066,7 +2221,14 @@ fn attribute_owners(djot: &str) -> Vec<(String, &'static str)> {
                     Container::CodeBlock { .. } => "code",
                     Container::RawBlock { .. } => "raw",
                     Container::Footnote { .. } => "footnote",
-                    _ => "container",
+                    Container::Blockquote => "quotation",
+                    Container::Div { .. } => "div",
+                    Container::List { .. } => "list",
+                    Container::ListItem | Container::TaskListItem { .. } => "item",
+                    Container::Section { .. } => "section",
+                    Container::Heading { .. } => "heading",
+                    Container::Table => "table",
+                    _ => "other",
                 },
             )),
             Event::Attributes(attributes) => Some((format!("{attributes:?}"), "nothing")),
@@ -2197,7 +2359,7 @@ fn an_attribute_line_of_a_flattened_element_goes_with_it() {
     let shallow = djot.replacen("> ", "", 2);
     assert_eq!(
         attribute_owners(&shallow),
-        [("{#Title}".to_string(), "container")]
+        [("{#Title}".to_string(), "quotation")]
     );
 
     let quoted = format!("> {}", "> ".repeat(96));
