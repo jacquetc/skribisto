@@ -1750,14 +1750,26 @@ fn every_stage() -> Vec<(&'static str, Exchange)> {
     handed.handle(Input::CompareStarted);
     let shown_again = Exchange::showing(ending(&guest_received()).clone());
     let mut confirming_again = joining();
+    // The one failure of a join that still asks the writer again.
     confirming_again.handle(Input::Failed {
         op: "op-join".into(),
-        error: "[link-copy-changed] /scratch/mine.skrib".into(),
+        error: "[link-not-confirmed] \"link-g\"".into(),
         detail: String::new(),
     });
+    assert!(
+        matches!(
+            confirming_again.stage(),
+            Stage::Confirming {
+                unsent: Some(_),
+                ..
+            }
+        ),
+        "{:?}",
+        confirming_again.stage()
+    );
     let mut rewriting_mine = confirming_again.clone();
     rewriting_mine.handle(Input::Send);
-    rewriting_mine.handle(Input::Started(Ok("op-mine".into())));
+    rewriting_mine.handle(Input::Started(Ok("op-join".into())));
     let mut withheld = confirming();
     withheld.handle(Input::DontSend);
     vec![
@@ -1781,7 +1793,7 @@ fn every_stage() -> Vec<(&'static str, Exchange)> {
         ("reaching", reaching()),
         ("confirming", confirming()),
         ("confirming again", confirming_again.clone()),
-        ("rewriting mine", rewriting_mine),
+        ("asked again, then yes", rewriting_mine),
         ("withheld", withheld),
         ("joining", joining()),
         ("ended host", ended_host),
