@@ -758,15 +758,16 @@ fn ended(reason: EndReason) -> LinkError {
 pub(crate) fn bind_first(
     candidates: &[IpAddr],
 ) -> Result<(Vec<TcpListener>, Vec<IpAddr>, u16), LinkError> {
-    let (mut listeners, mut bound, port) = bind_all(candidates)?;
-    listeners.truncate(MAX_ADDRESSES);
-    bound.truncate(MAX_ADDRESSES);
-    Ok((listeners, bound, port))
+    bind_all(candidates, MAX_ADDRESSES)
 }
 
-/// Bind every one of `candidates` that can be, on one port the system picks (see
-/// [`bind_first`], which keeps the first [`MAX_ADDRESSES`]).
-fn bind_all(candidates: &[IpAddr]) -> Result<(Vec<TcpListener>, Vec<IpAddr>, u16), LinkError> {
+/// Bind the candidates in order, on one port the system picks, until `max` are
+/// held: an address that cannot be bound is left out, and one past the `max`th
+/// bound is not tried (its conflicts cannot cost the others their port).
+fn bind_all(
+    candidates: &[IpAddr],
+    max: usize,
+) -> Result<(Vec<TcpListener>, Vec<IpAddr>, u16), LinkError> {
     let mut last_error = None;
     for _ in 0..BIND_TRIES {
         let mut listeners = Vec::new();
@@ -774,6 +775,9 @@ fn bind_all(candidates: &[IpAddr]) -> Result<(Vec<TcpListener>, Vec<IpAddr>, u16
         let mut port = 0u16;
         let mut retry = false;
         for &ip in candidates {
+            if listeners.len() >= max {
+                break;
+            }
             match TcpListener::bind(SocketAddr::new(ip, port)) {
                 Ok(listener) => {
                     if port == 0 {

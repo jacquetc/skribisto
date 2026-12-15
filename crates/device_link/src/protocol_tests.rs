@@ -2423,3 +2423,20 @@ fn a_host_lost_while_its_writer_decides_is_seen_in_seconds() {
         ));
     });
 }
+
+// ── review 2 and Grok round 2 ────────────────────────────────────────────────
+
+/// The first eight addresses that bind are kept, and one past them is not tried:
+/// its conflict (here the same address again) cannot cost the others their port.
+#[test]
+fn an_address_past_the_eighth_is_not_tried() {
+    let _serial = serial();
+    let mut candidates: Vec<std::net::IpAddr> = (1..=crate::payload::MAX_ADDRESSES as u8)
+        .map(|n| std::net::IpAddr::from([127, 0, 0, n]))
+        .collect();
+    candidates.push("127.0.0.1".parse().unwrap());
+    let (listeners, bound, _port) = crate::host::bind_first(&candidates).unwrap();
+    assert_eq!(bound, candidates[..crate::payload::MAX_ADDRESSES].to_vec());
+    assert_eq!(listeners.len(), crate::payload::MAX_ADDRESSES);
+}
+
