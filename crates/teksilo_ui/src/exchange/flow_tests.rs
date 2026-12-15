@@ -1181,13 +1181,11 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
                 ..
             }
         ));
-        // The guest waits for the host's writer as long as the host's session
-        // gives the writer, not the backend's shorter default.
+        // The guest waits for the host's writer by the backend's own defaults: for
+        // the yes, longer than the host gives its writer; once its copy was taken,
+        // the host's whole review.
         let join = last_join();
-        assert_eq!(
-            join.wait_secs,
-            frontend::link_management::REVIEW_LIMIT.as_secs()
-        );
+        assert_eq!(join.wait_secs, 0);
         assert!(!join.mine_path.is_empty() && !join.session_id.is_empty());
         let reach = last_reach();
         assert_eq!(reach.label, "Laptop");

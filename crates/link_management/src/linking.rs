@@ -280,6 +280,12 @@ pub const PHASE_PEER_DECIDING: &str = "link.peer_deciding";
 /// the host may still say yes.
 pub const DEFAULT_WAIT: Duration = Duration::from_secs(11 * 60);
 
+/// How long the guest waits, when the caller gives no time, for each answer that
+/// comes once its copy was taken (the host's verdict, the result of a merge): the
+/// host's whole review (`device_link::REVIEW_LIMIT`), so a guest at the default
+/// never gives up while the host's writer may still be merging.
+pub const DEFAULT_REVIEW_WAIT: Duration = device_link::REVIEW_LIMIT;
+
 /// The largest copy this side takes from another device: the size a project may
 /// unpack to. A copy announced over it is refused before a byte of it moves.
 const _: () = assert!(device_link::MAX_COPY_BYTES == skrib_format::MAX_PROJECT_BYTES);
@@ -1858,7 +1864,7 @@ pub fn join(
         return Err(end.error());
     }
     let (yes_wait, review_wait) = match dto.wait_secs {
-        0 => (DEFAULT_WAIT, DEFAULT_WAIT),
+        0 => (DEFAULT_WAIT, DEFAULT_REVIEW_WAIT),
         secs => {
             let wait = Duration::from_secs(secs).min(device_link::REVIEW_LIMIT);
             (wait, wait)

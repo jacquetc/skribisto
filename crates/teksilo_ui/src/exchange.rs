@@ -714,9 +714,10 @@ impl ExchangeViewModel {
                             peer_key,
                             mine_path: mine,
                             scratch_dir: scratch.path().to_string_lossy().into_owned(),
-                            // The guest waits as long as the host's writer may take to
-                            // answer and to bring the two together.
-                            wait_secs: frontend::link_management::REVIEW_LIMIT.as_secs(),
+                            // The backend's own waits: for the yes, longer than the
+                            // host's writer has to give it; once this copy was taken,
+                            // the host's whole review.
+                            wait_secs: 0,
                         },
                     )
                     .map_err(|e| format!("{e:#}")),

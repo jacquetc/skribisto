@@ -5516,11 +5516,12 @@ features:
         type: string
       - name: scratch_dir
         type: string
-      # Seconds this device waits for the host's writer, for the yes and for the
-      # result of a merge, each. 0 for the default, eleven minutes: longer than the
-      # host gives its writer to answer (ten), so a guest at the default never gives up
-      # while the host may still say yes. At most sixty minutes (the host's review
-      # limit); more is taken as that.
+      # Seconds this device waits for each answer of the host's writer. 0 for the
+      # defaults: for the yes, eleven minutes, longer than the host gives its writer to
+      # answer (device_link::CONFIRM_LIMIT, ten), so a guest at the default never gives
+      # up while the host may still say yes; once this device's copy was taken (the
+      # host's verdict, the result of a merge), sixty minutes, the host's whole review
+      # (device_link::REVIEW_LIMIT). At most sixty minutes; more is taken as that.
       - name: wait_secs
         type: uinteger
     dto_out:

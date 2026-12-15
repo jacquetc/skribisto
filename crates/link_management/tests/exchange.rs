@@ -3478,3 +3478,77 @@ fn another_version_is_refused_on_both_sides_and_said() {
         close(&prepared);
     }
 }
+
+/// At wait_secs 0 the guest waits eleven minutes for the host's writer's yes, and,
+/// once its copy was taken, the host's whole review for the result of a merge: on
+/// its own clock, the guest still waits at 59 minutes, and gives up past 60.
+#[test]
+fn the_guests_default_waits_cover_the_hosts_answer_and_its_review() {
+    let _one = one_at_a_time();
+    // Before the yes.
+    let (_dir, host, here, guest, there) = two_computers();
+    let clock = Arc::new(ManualClock::new());
+    let guest_setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: clock.clone(),
+    };
+    let mut dto = join_dto(
+        &prepare(&host, &on_loopback()),
+        &guest,
+        Some(&guest.offer(&there)),
+    );
+    dto.wait_secs = 0;
+    let prepared_id = linking::open_session_ids()[0].clone();
+    let (waiting, joining) = {
+        let waiting = Arc::new(AtomicBool::new(false));
+        let seen = waiting.clone();
+        let dto = dto.clone();
+        let setup = guest_setup.clone();
+        (
+            waiting,
+            std::thread::spawn(move || {
+                let progress = move |p: OperationProgress| {
+                    if p.percentage >= 5.0 && p.message.as_deref() == Some(linking::PHASE_WAITING) {
+                        seen.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                };
+                guest_join_with(&dto, &setup, &progress, &never())
+            }),
+        )
+    };
+    raised(&waiting, "the guest waits for the yes");
+    clock.advance(linking::DEFAULT_WAIT - Duration::from_secs(1));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !joining.is_finished(),
+        "still waiting just before eleven minutes"
+    );
+    clock.advance(Duration::from_secs(2));
+    let e = joining.join().unwrap().unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, TIMED_OUT_TAG), "{e}");
+    let _ = linking::close(&CloseLinkDto {
+        session_id: prepared_id,
+    });
+
+    // After the copy was taken: both changed, the host reviews.
+    here.write_scene(0, "Written at the desk.");
+    here.save();
+    there.write_scene(1, "Written on the laptop.");
+    there.save();
+    let prepared = prepare(&host, &on_loopback());
+    let mut dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    dto.wait_secs = 0;
+    let (waiting, joining) =
+        guest_joins_watched_on(dto, Arc::new(AtomicBool::new(false)), guest_setup, 65.0);
+    let peer = await_peer(&prepared);
+    let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    assert_eq!(served.relation, LinkRelation::BothChanged);
+    raised(&waiting, "the guest waits for the result");
+    clock.advance(linking::DEFAULT_REVIEW_WAIT - Duration::from_secs(60));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!joining.is_finished(), "still waiting at 59 minutes");
+    clock.advance(Duration::from_secs(61));
+    let e = joining.join().unwrap().unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, TIMED_OUT_TAG), "{e}");
+    close(&prepared);
+}
