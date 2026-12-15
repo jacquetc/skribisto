@@ -977,7 +977,7 @@ impl ExchangeViewModel {
             return;
         };
         if self.inner.abandoned.borrow().contains(&op) {
-            self.on_abandoned(kind, op);
+            self.on_abandoned(ctx, kind, op);
             return;
         }
         let Some(running) = self.inner.machine.borrow().running().cloned() else {
@@ -1023,22 +1023,43 @@ impl ExchangeViewModel {
     /// A reach the dialog stopped waiting for ended: if it completed all the same,
     /// the session it holds is closed (the host told no), so nothing is held for a
     /// dialog that has gone.
-    fn on_abandoned(&self, kind: &frontend::common::event::LongOperationEvent, op: String) {
+    fn on_abandoned(
+        &self,
+        ctx: Option<&mut EventContext>,
+        kind: &frontend::common::event::LongOperationEvent,
+        op: String,
+    ) {
         use frontend::common::event::LongOperationEvent as K;
         if matches!(kind, K::Started | K::Progress) {
             return;
         }
         self.inner.abandoned.borrow_mut().remove(&op);
-        if matches!(kind, K::Completed)
-            && let Ok(Some(reached)) = links::get_reach_link_result(&self.inner.app_ctx, &op)
-            && let Err(e) = links::close_link(
-                &self.inner.app_ctx,
-                &CloseLinkDto {
-                    session_id: reached.session_id,
-                },
-            )
-        {
-            eprintln!("skribisto: an exchange's session could not be closed: {e:#}");
+        if !matches!(kind, K::Completed) {
+            return;
+        }
+        let Ok(Some(reached)) = links::get_reach_link_result(&self.inner.app_ctx, &op) else {
+            return;
+        };
+        // Closing joins the session's watcher and says no (a goodbye given a
+        // second): off the window's thread where there is one, as every close.
+        let app = &self.inner.app_ctx;
+        let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
+        let close = move || {
+            let dto = CloseLinkDto {
+                session_id: reached.session_id,
+            };
+            if let Err(e) =
+                frontend::link_management::link_management_controller::close_link(&db, &hub, &dto)
+            {
+                eprintln!("skribisto: an exchange's session could not be closed: {e:#}");
+            }
+        };
+        match ctx {
+            Some(ctx) if ctx.app_state::<AsyncRuntimeHandle>().is_some() => {
+                ctx.spawn_local_with(async move { spawn_blocking(close).await.ok() }, |_, _| {})
+                    .detach();
+            }
+            _ => close(),
         }
     }
 
