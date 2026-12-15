@@ -1722,6 +1722,22 @@ impl Drop for SlotTaken {
 #[cfg(any(test, feature = "test-support"))]
 pub static WATCHERS_PAUSED: AtomicBool = AtomicBool::new(false);
 
+/// For tests: what runs in join_link once it has taken the session's channel (its
+/// watcher stopped), before anything is said on it.
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_after_channel_taken(hook: Option<Box<dyn Fn() + Send + Sync>>) {
+    *lock(after_channel_taken()) = hook;
+}
+
+#[cfg(any(test, feature = "test-support"))]
+type Step = Box<dyn Fn() + Send + Sync>;
+
+#[cfg(any(test, feature = "test-support"))]
+fn after_channel_taken() -> &'static Mutex<Option<Step>> {
+    static HOOK: OnceLock<Mutex<Option<Step>>> = OnceLock::new();
+    HOOK.get_or_init(|| Mutex::new(None))
+}
+
 /// The name of the thread that watches a guest's session while its writer decides.
 pub const GUEST_WATCH_THREAD: &str = "skrib-link-wait";
 
@@ -1994,39 +2010,49 @@ pub fn join(
     cancel: &AtomicBool,
 ) -> Result<LinkJoinedDto> {
     let scratch = folder(&dto.scratch_dir, "scratch_dir")?;
-    let guest = match guests().get(&dto.session_id) {
-        Some(GuestSlot::Held(guest)) => guest.clone(),
-        _ => {
-            return Err(refused(
-                NO_SESSION_TAG,
-                &dto.session_id,
-                "no session of that id is open in this program",
-            ));
+    // One step under the slots' lock: the session found held, the key the one
+    // reached, and the slot marked as joining, so no reach finds it free meanwhile.
+    let guest = {
+        let mut slots = guests();
+        let guest = match slots.get(&dto.session_id) {
+            Some(GuestSlot::Held(guest)) => guest.clone(),
+            _ => {
+                return Err(refused(
+                    NO_SESSION_TAG,
+                    &dto.session_id,
+                    "no session of that id is open in this program",
+                ));
+            }
+        };
+        // The yes counts only for the host the writer was told of, in this session.
+        if !guest
+            .host
+            .key_hex()
+            .eq_ignore_ascii_case(dto.peer_key.trim())
+        {
+            return Err(told(LinkError::NotConfirmed, &dto.session_id));
         }
+        let ended = *lock(&guest.ended);
+        if let Some(end) = ended {
+            slots.remove(&dto.session_id);
+            return Err(end.error());
+        }
+        // The slot stays taken until the exchange ends: a reach beside it is busy.
+        slots.insert(dto.session_id.clone(), GuestSlot::Joining);
+        guest
     };
-    // The yes counts only for the host the writer was told of, in this session.
-    if !guest
-        .host
-        .key_hex()
-        .eq_ignore_ascii_case(dto.peer_key.trim())
-    {
-        return Err(told(LinkError::NotConfirmed, &dto.session_id));
-    }
-    let ended = *lock(&guest.ended);
-    if let Some(end) = ended {
-        guests().remove(&dto.session_id);
-        return Err(end.error());
-    }
-    // The copy offered was taken by reach_link; the yes is the first thing said.
-    let mine = lock(&guest.mine).take();
-    guest.stop_watching();
-    let taken = lock(&guest.channel).take();
-    // The slot stays taken until the exchange ends: a reach beside it is busy.
-    guests().insert(dto.session_id.clone(), GuestSlot::Joining);
     let _slot = SlotTaken {
         id: dto.session_id.clone(),
         keep: false,
     };
+    // The copy offered was taken by reach_link; the yes is the first thing said.
+    let mine = lock(&guest.mine).take();
+    guest.stop_watching();
+    let taken = lock(&guest.channel).take();
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(hook) = lock(after_channel_taken()).as_ref() {
+        hook();
+    }
     let Some(mut channel) = taken else {
         let end = (*lock(&guest.ended)).unwrap_or(GuestEnd::HostLeft);
         return Err(end.error());

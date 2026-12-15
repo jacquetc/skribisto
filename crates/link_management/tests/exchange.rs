@@ -1676,6 +1676,7 @@ impl Drop for Hooks {
         linking::set_copy_limit(None);
         linking::set_host_version(None);
         linking::set_guest_version(None);
+        linking::set_after_channel_taken(None);
         linking::WATCHERS_PAUSED.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 }
@@ -3968,3 +3969,35 @@ fn a_yes_said_over_an_unread_keep_alive_goes_through() {
     close(&prepared);
 }
 
+/// A reach beside a join finds the slot taken at every moment of the join, also
+/// the one where the join has taken the channel out of the session: the slot is
+/// marked as joining in the same step as the session is found held.
+#[test]
+fn a_reach_while_a_join_takes_the_channel_is_busy() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).unwrap();
+    let said = Arc::new(Mutex::new(None));
+    {
+        let (said, beside) = (said.clone(), dto.reach());
+        linking::set_after_channel_taken(Some(Box::new(move || {
+            let reached = linking::reach_with(&beside, &on_loopback(), &quiet(), &never());
+            *said.lock().unwrap() = Some(reached.map(|_| ()).map_err(|e| e.to_string()));
+        })));
+    }
+    let joining = {
+        let join = dto.join(&reached);
+        std::thread::spawn(move || linking::join(&join, &quiet(), &never()))
+    };
+    let peer = await_peer(&prepared);
+    serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+    joining.join().unwrap().expect("join");
+    let said = said.lock().unwrap().take().expect("the reach beside ran");
+    let e = said.expect_err("a second guest's session beside the join");
+    assert!(common::refusal_tags::opens(&e, BUSY_TAG), "{e}");
+    close(&prepared);
+    assert!(linking::open_session_ids().is_empty());
+}
