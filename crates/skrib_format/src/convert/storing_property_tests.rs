@@ -253,6 +253,7 @@ fn a_line() -> impl Strategy<Value = String> {
             "# e\u{301}\n\n[go](#e\u{301}) e\u{301}\n\n# \u{e9}",
             "[other]: #Un-e\u{301}te\u{301}\n\n# Un e\u{301}te\u{301}\n\n[Un e\u{301}te\u{301}][]\n\net e\u{301}te\u{301}.",
             "{#Un}\n# Un e\u{301}te\u{301}\n\n[voir](#Un) [l\u{e0}](#Un-e\u{301}te\u{301})",
+            "{.c}\n[Un e\u{301}te\u{301}]: u\n\n# Un e\u{301}te\u{301}\n\n[Un e\u{301}te\u{301}][] e\u{301}te\u{301}",
         ])
         .prop_map(str::to_string),
         // A table whose caption comes after cells, all of it typed with combining
