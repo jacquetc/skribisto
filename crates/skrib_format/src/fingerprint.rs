@@ -587,12 +587,25 @@ fn canonicalise_ids(b: &mut WorkBundle) {
             counting_rule: _,
             baseline_word_count: _,
             baseline_book_word_counts: _,
+            joined,
         } = snapshot;
         *file_id = 0;
         // Not `restate_all`: `book_word_counts` runs parallel to this list, so a Book
         // that is gone keeps its place, as zero, rather than shifting the counts.
         for id in book_item_ids {
             *id = items.get(id).copied().unwrap_or(0);
+        }
+        // A part's Books likewise; its state is a name, not an id.
+        for part in joined {
+            let JoinedPart {
+                state: _,
+                words: _,
+                book_item_ids,
+                book_word_counts: _,
+            } = part;
+            for id in book_item_ids {
+                *id = items.get(id).copied().unwrap_or(0);
+            }
         }
     }
     orphan_comments.iter_mut().for_each(comment_ids);
@@ -886,6 +899,9 @@ mod tests {
         for s in &mut b.progress_snapshots {
             one(&mut s.file_id, SNAPSHOT);
             all(&mut s.book_item_ids, ITEM);
+            for part in &mut s.joined {
+                all(&mut part.book_item_ids, ITEM);
+            }
         }
         b.orphan_comments.iter_mut().for_each(comment);
         b.orphan_footnotes
@@ -1071,6 +1087,12 @@ mod tests {
             counting_rule: 2,
             baseline_word_count: Some(9),
             baseline_book_word_counts: vec![3, 6],
+            joined: vec![JoinedPart {
+                state: "0123456789abcdef0123456789abcdef".into(),
+                words: 7,
+                book_item_ids: vec![second, first],
+                book_word_counts: vec![5, 2],
+            }],
         }];
         b.orphan_comments = vec![comment(4501)];
         b.orphan_footnotes = vec![footnote(4601)];
@@ -1187,6 +1209,8 @@ mod tests {
         "progress_snapshots.baseline_word_count",
         "progress_snapshots.book_word_counts",
         "progress_snapshots.counting_rule",
+        "progress_snapshots.joined.book_word_counts",
+        "progress_snapshots.joined.words",
         "progress_snapshots.total_char_count",
         "progress_snapshots.total_word_count",
         "resources.byte_size",

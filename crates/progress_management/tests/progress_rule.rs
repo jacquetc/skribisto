@@ -832,6 +832,7 @@ fn case(
                     .book_baselines
                     .map(|o| on.iter().map(|&b| d.counts[b].unwrap() + o[b]).collect())
                     .unwrap_or_default(),
+                ..Default::default()
             },
             work_info,
             -1,

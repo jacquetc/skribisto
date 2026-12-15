@@ -821,6 +821,111 @@ pub struct ProgressSnapshotFile {
     pub baseline_word_count: Option<i64>,
     #[serde(default)]
     pub baseline_book_word_counts: Vec<i64>,
+    /// For a day a merge joined, what it was joined from: one part a state (see
+    /// [`JoinedPart`]), empty on a row a record wrote and no merge joined. A record of the
+    /// day carries the parts of the row it replaces over to the row it writes.
+    ///
+    /// Additive, so no `FORMAT_VERSION` bump and no floor: absent on an older row (no
+    /// part), and left out when empty, so a row with none is written as before and
+    /// fingerprints as before. A build that does not know the field reads a row holding
+    /// it and ignores it (serde passes over a field a struct does not name); its save
+    /// drops it, and a merge then joins that day only from a snapshot, as it did before
+    /// the field: it says what it leaves out, and counts nothing twice.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joined: Vec<JoinedPart>,
+}
+
+/// One part of a joined day ([`ProgressSnapshotFile::joined`]): the row holding it holds
+/// every word the row of that day in the state `state` held, and that row showed
+/// `words` for the totals and, for each Book it held, `book_word_counts` (index-paired
+/// with `book_item_ids`, which are weak references remapped on load like the row's).
+///
+/// A part is what the snapshot of `state` would say of the day: the merge that wrote it
+/// had that state's row in hand. So a later merge whose common state is `state`, and
+/// whose snapshot of it is gone, reads the day's common figures from the part instead
+/// (`project_merge`, its progress rows, says when).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct JoinedPart {
+    /// The state's name ([`crate::lineage::state_fingerprint`]).
+    pub state: String,
+    /// What the state's row of the day showed for the totals: its count less the count it
+    /// was measured from, not clamped.
+    pub words: i64,
+    /// The Books that row held, and what it showed for each, likewise.
+    #[serde(default)]
+    pub book_item_ids: Vec<u64>,
+    #[serde(default)]
+    pub book_word_counts: Vec<i64>,
+}
+
+impl JoinedPart {
+    /// The parts `row` holds, read off the store's flat lists (the
+    /// `ProgressSnapshot.joined_*` fields): one entry of `joined_states` and
+    /// `joined_word_counts` a part, one entry of the three `joined_book_*` lists a Book
+    /// of a part, named by the part's place. Lists that do not line up (a length that
+    /// differs, a place past the parts) hold no part at all: a row with none is joined
+    /// only from a snapshot, which is the safe side.
+    pub fn of_row(row: &common::entities::ProgressSnapshot) -> Vec<JoinedPart> {
+        let parts = row.joined_states.len();
+        let books = row.joined_book_parts.len();
+        if row.joined_word_counts.len() != parts
+            || row.joined_book_item_ids.len() != books
+            || row.joined_book_word_counts.len() != books
+            || row
+                .joined_book_parts
+                .iter()
+                .any(|&n| usize::try_from(n).map_or(true, |n| n >= parts))
+        {
+            return Vec::new();
+        }
+        let mut out: Vec<JoinedPart> = row
+            .joined_states
+            .iter()
+            .zip(&row.joined_word_counts)
+            .map(|(state, words)| JoinedPart {
+                state: state.clone(),
+                words: *words,
+                book_item_ids: Vec::new(),
+                book_word_counts: Vec::new(),
+            })
+            .collect();
+        for ((n, id), words) in row
+            .joined_book_parts
+            .iter()
+            .zip(&row.joined_book_item_ids)
+            .zip(&row.joined_book_word_counts)
+        {
+            // In range: checked above.
+            if let Some(part) = usize::try_from(*n).ok().and_then(|n| out.get_mut(n)) {
+                part.book_item_ids.push(*id);
+                part.book_word_counts.push(*words);
+            }
+        }
+        out
+    }
+
+    /// `parts` put on `row` as the store holds them ([`Self::of_row`] reads them back).
+    /// A part whose Book lists differ in length (a file edited by hand) says nothing
+    /// that can be read, and is left out: cut to the shorter list, it would say another
+    /// state's figures than its own.
+    pub fn onto_row(parts: &[JoinedPart], row: &mut common::entities::ProgressSnapshot) {
+        let parts: Vec<&JoinedPart> = parts
+            .iter()
+            .filter(|p| p.book_item_ids.len() == p.book_word_counts.len())
+            .collect();
+        row.joined_states = parts.iter().map(|p| p.state.clone()).collect();
+        row.joined_word_counts = parts.iter().map(|p| p.words).collect();
+        row.joined_book_parts.clear();
+        row.joined_book_item_ids.clear();
+        row.joined_book_word_counts.clear();
+        for (n, part) in (0u64..).zip(parts) {
+            for (id, words) in part.book_item_ids.iter().zip(&part.book_word_counts) {
+                row.joined_book_parts.push(n);
+                row.joined_book_item_ids.push(*id);
+                row.joined_book_word_counts.push(*words);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

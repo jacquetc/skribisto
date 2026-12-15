@@ -25,6 +25,8 @@
 //! here earlier today stay counted; the words brought in are not counted as today's.
 //! The row is stamped after every row of the history that stays, as every record is,
 //! so it is the count taken last. Nothing new is kept in the file: it is one more row.
+//! When today is a day the merge joined, the row keeps what it was joined from (its
+//! `joined` parts), as every record of a day keeps them.
 //!
 //! Hand-written, not generated.
 
@@ -38,7 +40,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use common::entities::{Footnote, ProgressSnapshot, WorkInfo};
 use common::types::EntityId;
 use skrib_format::{
-    BinderWithItems, FootnoteWithContent, Gathered, ItemWithContents, LoadedWork,
+    BinderWithItems, FootnoteWithContent, Gathered, ItemWithContents, JoinedPart, LoadedWork,
     ProgressSnapshotFile, WorkBundle,
 };
 use std::cell::RefCell;
@@ -166,7 +168,7 @@ impl Rows {
             .iter()
             .zip(1..)
             .map(|(f, id)| {
-                Ok(ProgressSnapshot {
+                let mut row = ProgressSnapshot {
                     id,
                     created_at: at(&f.created_at)?,
                     updated_at: at(&f.updated_at)?,
@@ -178,7 +180,10 @@ impl Rows {
                     counting_rule: f.counting_rule,
                     baseline_word_count: f.baseline_word_count,
                     baseline_book_word_counts: f.baseline_book_word_counts.clone(),
-                })
+                    ..Default::default()
+                };
+                JoinedPart::onto_row(&f.joined, &mut row);
+                Ok(row)
             })
             .collect::<Result<Vec<_>>>()?;
         let ids = rows.iter().map(|r| r.id).collect();
@@ -218,6 +223,7 @@ impl Rows {
                     counting_rule: r.counting_rule,
                     baseline_word_count: r.baseline_word_count,
                     baseline_book_word_counts: r.baseline_book_word_counts.clone(),
+                    joined: JoinedPart::of_row(r),
                 }
             })
             .collect()

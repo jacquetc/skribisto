@@ -81,6 +81,7 @@ fn write(f: &mut File, d: i64, words: i64, clock: &mut Clock) {
                 counting_rule: 2,
                 baseline_word_count: Some(f.count),
                 baseline_book_word_counts: Vec::new(),
+                joined: Vec::new(),
             });
         }
     }
@@ -365,6 +366,7 @@ fn row(
         } else {
             on.iter().map(|(_, (_, b))| *b).collect()
         },
+        joined: Vec::new(),
     }
 }
 
@@ -496,6 +498,7 @@ fn write_in(f: &mut File, d: i64, book: u64, words: i64, clock: &mut Clock) {
                 counting_rule: 2,
                 baseline_word_count: Some(f.count),
                 baseline_book_word_counts: books.values().copied().collect(),
+                joined: Vec::new(),
             });
         }
     }
@@ -543,6 +546,7 @@ fn remove_book(f: &mut File, d: i64, book: u64, clock: &mut Clock) -> i64 {
                 counting_rule: 2,
                 baseline_word_count: Some(f.count),
                 baseline_book_word_counts: f.books.values().copied().collect(),
+                joined: Vec::new(),
             });
         }
     }

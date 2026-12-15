@@ -83,6 +83,11 @@ pub struct ProgressSnapshot {
     pub counting_rule: i64,
     pub baseline_word_count: Option<i64>,
     pub baseline_book_word_counts: Vec<i64>,
+    pub joined_states: Vec<String>,
+    pub joined_word_counts: Vec<i64>,
+    pub joined_book_parts: Vec<u64>,
+    pub joined_book_item_ids: Vec<u64>,
+    pub joined_book_word_counts: Vec<i64>,
 }
 
 impl HasId for ProgressSnapshot {

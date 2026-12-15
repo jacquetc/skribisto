@@ -1097,7 +1097,26 @@ pub(crate) fn materialize(
         } else {
             Vec::new()
         };
-        let created = uow.create_orphan_progress_snapshot(&ProgressSnapshot {
+        // A part's Books are remapped as the row's are. A part naming a Book that does
+        // not resolve can no longer say what its state's row showed, and is dropped
+        // whole: a merge then has one part fewer to read a day from, never a wrong one.
+        let joined: Vec<skrib_format::JoinedPart> = s
+            .joined
+            .iter()
+            .filter(|p| p.book_item_ids.len() == p.book_word_counts.len())
+            .filter_map(|p| {
+                let book_item_ids = p
+                    .book_item_ids
+                    .iter()
+                    .map(|fid| item_map.get(fid).copied())
+                    .collect::<Option<Vec<u64>>>()?;
+                Some(skrib_format::JoinedPart {
+                    book_item_ids,
+                    ..p.clone()
+                })
+            })
+            .collect();
+        let mut row = ProgressSnapshot {
             created_at: s.created_at,
             updated_at: s.updated_at,
             day: s.day,
@@ -1109,7 +1128,10 @@ pub(crate) fn materialize(
             counting_rule: s.counting_rule,
             baseline_word_count: s.baseline_word_count,
             baseline_book_word_counts: baselines,
-        })?;
+            ..Default::default()
+        };
+        skrib_format::JoinedPart::onto_row(&joined, &mut row);
+        let created = uow.create_orphan_progress_snapshot(&row)?;
         progress_snapshot_ids.push(created.id);
     }
 

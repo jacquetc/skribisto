@@ -539,6 +539,7 @@ pub fn from_entities(
         progress_snapshots: progress_snapshots
             .iter()
             .map(|s| ProgressSnapshotFile {
+                joined: JoinedPart::of_row(s),
                 file_id: s.id,
                 created_at: fmt_dt(&s.created_at),
                 updated_at: fmt_dt(&s.updated_at),
@@ -1030,6 +1031,7 @@ pub fn bundle_to_loaded(bundle: WorkBundle, absolute_path: &str) -> Result<Loade
                 counting_rule: s.counting_rule,
                 baseline_word_count: s.baseline_word_count,
                 baseline_book_word_counts: s.baseline_book_word_counts.clone(),
+                joined: s.joined.clone(),
             })
         })
         .collect::<Result<Vec<_>>>()?;

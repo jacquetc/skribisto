@@ -1312,6 +1312,21 @@ fn progress_snapshots_survive_a_double_round_trip() {
             counting_rule: 2,
             baseline_word_count: Some(1100),
             baseline_book_word_counts: vec![1100],
+            // A day a merge joined: what it was joined from, a Book in each part.
+            joined: vec![
+                skrib::JoinedPart {
+                    state: "0123456789abcdef0123456789abcdef".into(),
+                    words: 40,
+                    book_item_ids: vec![300],
+                    book_word_counts: vec![40],
+                },
+                skrib::JoinedPart {
+                    state: "fedcba9876543210fedcba9876543210".into(),
+                    words: -3,
+                    book_item_ids: vec![],
+                    book_word_counts: vec![],
+                },
+            ],
         },
         skrib::ProgressSnapshotFile {
             file_id: 501,
@@ -1327,6 +1342,22 @@ fn progress_snapshots_survive_a_double_round_trip() {
             counting_rule: 0,
             baseline_word_count: None,
             baseline_book_word_counts: vec![5, 1800],
+            // A part naming a Book the project no longer holds can no longer say its
+            // state's figures: it is dropped whole; the other part stays.
+            joined: vec![
+                skrib::JoinedPart {
+                    state: "00000000000000000000000000000001".into(),
+                    words: 9,
+                    book_item_ids: vec![999, 300],
+                    book_word_counts: vec![2, 7],
+                },
+                skrib::JoinedPart {
+                    state: "00000000000000000000000000000002".into(),
+                    words: 12,
+                    book_item_ids: vec![300],
+                    book_word_counts: vec![12],
+                },
+            ],
         },
     ];
 
@@ -1396,6 +1427,35 @@ fn progress_snapshots_survive_a_double_round_trip() {
     assert_eq!(days[1].baseline_word_count, None);
     assert_eq!(days[1].book_word_counts, vec![1850]);
     assert_eq!(days[1].baseline_book_word_counts, vec![1800]);
+    // What a merge joined a day from survives both cycles, its Books remapped with the
+    // row's; a part naming a Book that is gone is dropped, the rest kept.
+    let book = days[0].book_item_ids[0];
+    assert_eq!(
+        days[0].joined,
+        vec![
+            skrib::JoinedPart {
+                state: "0123456789abcdef0123456789abcdef".into(),
+                words: 40,
+                book_item_ids: vec![book],
+                book_word_counts: vec![40],
+            },
+            skrib::JoinedPart {
+                state: "fedcba9876543210fedcba9876543210".into(),
+                words: -3,
+                book_item_ids: vec![],
+                book_word_counts: vec![],
+            },
+        ]
+    );
+    assert_eq!(
+        days[1].joined,
+        vec![skrib::JoinedPart {
+            state: "00000000000000000000000000000002".into(),
+            words: 12,
+            book_item_ids: vec![days[1].book_item_ids[0]],
+            book_word_counts: vec![12],
+        }]
+    );
 }
 
 /// A pre-v2 bundle whose `project.skrib` lacks `unique_id` must still load

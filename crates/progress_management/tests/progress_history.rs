@@ -133,6 +133,7 @@ fn plant_on(p: &Project, on: DateTime<Utc>, row: Row) {
             counting_rule: row.rule,
             baseline_word_count: row.baseline,
             baseline_book_word_counts: row.book_baselines,
+            ..Default::default()
         },
         work_info,
         -1,

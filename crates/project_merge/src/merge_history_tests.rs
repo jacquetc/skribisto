@@ -1363,6 +1363,7 @@ fn a_day_counted_again_by_a_new_rule_on_one_side_is_that_side_s() {
         counting_rule: rule,
         baseline_word_count: baseline,
         baseline_book_word_counts: Vec::new(),
+        joined: Vec::new(),
     };
     let mut base = project();
     base.progress_snapshots.push(day(0, None));
@@ -1404,6 +1405,7 @@ fn a_day_held_twice_is_said_by_its_row_written_last() {
         counting_rule: 2,
         baseline_word_count: Some(1000),
         baseline_book_word_counts: Vec::new(),
+        joined: Vec::new(),
     };
     for twice in [
         vec![day(1300, TA), day(1250, TB)],
@@ -1447,6 +1449,7 @@ fn a_day_held_twice_at_one_instant_is_said_by_the_row_every_reader_takes() {
         counting_rule: 2,
         baseline_word_count: Some(baseline),
         baseline_book_word_counts: Vec::new(),
+        joined: Vec::new(),
     };
     for twice in [vec![day(0), day(900)], vec![day(900), day(0)]] {
         let mut base = project();
@@ -1496,6 +1499,7 @@ fn counted(
         counting_rule: 2,
         baseline_word_count: Some(total.1),
         baseline_book_word_counts: on.iter().map(|(_, (_, b))| *b).collect(),
+        joined: Vec::new(),
     }
 }
 

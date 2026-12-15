@@ -119,6 +119,28 @@ entities:
   - name: baseline_book_word_counts
     type: integer
     is_list: true
+  # What a merge joined the day from (`project_merge`, its progress rows): one part a
+  # state, saying that this row holds every word that state's row of the day held, and
+  # what that row showed. `joined_states` (the states' names) and `joined_word_counts`
+  # (the totals each showed) run beside each other, one entry a part. Each Book a part
+  # showed is one entry of the three `joined_book_*` lists: the part it belongs to (its
+  # place in `joined_states`), the Book, and what it showed. All empty on a row no merge
+  # joined. A record of the day carries them over from the row it replaces.
+  - name: joined_states
+    type: string
+    is_list: true
+  - name: joined_word_counts
+    type: integer
+    is_list: true
+  - name: joined_book_parts
+    type: uinteger
+    is_list: true
+  - name: joined_book_item_ids
+    type: uinteger
+    is_list: true
+  - name: joined_book_word_counts
+    type: integer
+    is_list: true
   undoable: false
 # The live search surface. It hangs off WorkInfo (not Work) and is `undoable: false`
 # deliberately: WorkInfo has no per-instance undo stack the way Work does, and a

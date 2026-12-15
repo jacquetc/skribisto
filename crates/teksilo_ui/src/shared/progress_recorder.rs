@@ -330,6 +330,7 @@ mod tests {
                     counting_rule: 0,
                     baseline_word_count: None,
                     baseline_book_word_counts: vec![],
+                    ..Default::default()
                 },
             )
             .expect("an older rule");

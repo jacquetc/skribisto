@@ -256,6 +256,14 @@ pub(crate) fn record_from<R: SnapshotRows + ?Sized>(
         .filter(|s| horizon.is_none_or(|h| s.updated_at <= h))
         .filter_map(|s| s.updated_at.checked_add_signed(STAMP_STEP))
         .fold(now, DateTime::max);
+    // What a merge joined the day from stays with the day: the row the day is read
+    // from (its row written last) hands its parts on. Every word that row held, the new
+    // one holds too, so each part still says only what the row holds; the words this
+    // record adds are this file's own, in no part.
+    let joined_from = days_of(existing.iter().map(|r| (r, Some(r.id))), Series::Total)
+        .into_iter()
+        .find(|(e, _)| e.date == day_key.date_naive())
+        .and_then(|(_, id)| existing.iter().find(|r| Some(r.id) == id));
     let row = ProgressSnapshot {
         created_at: now,
         updated_at: written_at,
@@ -267,6 +275,12 @@ pub(crate) fn record_from<R: SnapshotRows + ?Sized>(
         counting_rule: counting::RULE,
         baseline_word_count: Some(baseline_word_count),
         baseline_book_word_counts,
+        joined_states: joined_from.map_or_else(Vec::new, |r| r.joined_states.clone()),
+        joined_word_counts: joined_from.map_or_else(Vec::new, |r| r.joined_word_counts.clone()),
+        joined_book_parts: joined_from.map_or_else(Vec::new, |r| r.joined_book_parts.clone()),
+        joined_book_item_ids: joined_from.map_or_else(Vec::new, |r| r.joined_book_item_ids.clone()),
+        joined_book_word_counts: joined_from
+            .map_or_else(Vec::new, |r| r.joined_book_word_counts.clone()),
         ..Default::default()
     };
     let pinned = kept_as_shown(&existing, &kept, &row);
@@ -602,8 +616,8 @@ fn kept_as_shown(
     pinned
 }
 
-/// Whether `row` already records what `new` would: the same day, totals, rule and
-/// baseline. Its bookkeeping stamps are not what it records.
+/// Whether `row` already records what `new` would: the same day, totals, rule,
+/// baseline and parts. Its bookkeeping stamps are not what it records.
 fn same_record(row: &ProgressSnapshot, new: &ProgressSnapshot) -> bool {
     truncate_to_day(row.day) == new.day
         && row.total_word_count == new.total_word_count
@@ -613,6 +627,11 @@ fn same_record(row: &ProgressSnapshot, new: &ProgressSnapshot) -> bool {
         && row.counting_rule == new.counting_rule
         && row.baseline_word_count == new.baseline_word_count
         && row.baseline_book_word_counts == new.baseline_book_word_counts
+        && row.joined_states == new.joined_states
+        && row.joined_word_counts == new.joined_word_counts
+        && row.joined_book_parts == new.joined_book_parts
+        && row.joined_book_item_ids == new.joined_book_item_ids
+        && row.joined_book_word_counts == new.joined_book_word_counts
 }
 
 #[cfg(test)]

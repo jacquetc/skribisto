@@ -216,4 +216,7 @@ pub struct LoadedProgressSnapshot {
     pub baseline_word_count: Option<i64>,
     /// Index-paired with `book_item_ids`, or empty.
     pub baseline_book_word_counts: Vec<i64>,
+    /// What a merge joined the day from, each part's Books as item **file ids**
+    /// (remapped at materialise time, a part naming one that does not resolve dropped).
+    pub joined: Vec<crate::bundle::JoinedPart>,
 }

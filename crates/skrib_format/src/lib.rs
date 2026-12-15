@@ -170,9 +170,10 @@ pub use bundle::{
     AssetFile, BinderFile, BinderItemFile, BinderStatusFile, BinderTagFile, BinderWithItems,
     BundleKind, BundledBinder, BundledItem, CarriedFile, CommentFile, CommentReplyFile,
     CommentWithReplies, DictWordFile, FORMAT_VERSION, FootnoteFile, FootnoteWithContent,
-    HolidayFile, InlineContent, ItemWithContents, ItemsFile, MilestoneFile, NoteTemplateFile,
-    PaceFile, PaceWithChildren, ProgressSnapshotFile, ProjectManifest, ProseRef, ResourceFile,
-    ShapeTag, SmartPunctuationFile, TextReplacementRuleFile, TrashInfoFile, WorkBundle, WorkFile,
+    HolidayFile, InlineContent, ItemWithContents, ItemsFile, JoinedPart, MilestoneFile,
+    NoteTemplateFile, PaceFile, PaceWithChildren, ProgressSnapshotFile, ProjectManifest, ProseRef,
+    ResourceFile, ShapeTag, SmartPunctuationFile, TextReplacementRuleFile, TrashInfoFile,
+    WorkBundle, WorkFile,
 };
 pub use convert::HTML_FOOTNOTE_ATTR;
 pub use convert::{

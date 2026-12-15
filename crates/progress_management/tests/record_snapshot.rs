@@ -339,6 +339,7 @@ fn as_recorded_before_rules_were_numbered(db: &DbContext, hub: &Arc<EventHub>) {
                 counting_rule: 0,
                 baseline_word_count: None,
                 baseline_book_word_counts: vec![],
+                ..Default::default()
             },
         )
         .unwrap();
@@ -586,6 +587,7 @@ fn as_counted_by_another_rule(db: &DbContext, hub: &Arc<EventHub>, d: &str) {
             counting_rule: skribisto_model::counting::RULE + 1,
             baseline_word_count: row.baseline_word_count,
             baseline_book_word_counts: row.baseline_book_word_counts,
+            ..Default::default()
         },
     )
     .unwrap();
@@ -1336,6 +1338,7 @@ fn the_count_a_record_goes_on_from_never_rests_on_the_order_rows_are_stored_in()
                     counting_rule: rule,
                     baseline_word_count: Some(900),
                     baseline_book_word_counts: vec![],
+                    ..Default::default()
                 },
                 work_info,
                 -1,

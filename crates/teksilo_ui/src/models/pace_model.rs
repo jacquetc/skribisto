@@ -853,6 +853,7 @@ mod tests {
                     counting_rule: 1,
                     baseline_word_count: Some(100),
                     baseline_book_word_counts: if book { vec![100] } else { vec![] },
+                    ..Default::default()
                 },
                 info_of(work),
                 -1,

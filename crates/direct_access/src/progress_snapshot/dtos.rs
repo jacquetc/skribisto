@@ -21,6 +21,11 @@ pub struct ProgressSnapshotDto {
     pub counting_rule: i64,
     pub baseline_word_count: Option<i64>,
     pub baseline_book_word_counts: Vec<i64>,
+    pub joined_states: Vec<String>,
+    pub joined_word_counts: Vec<i64>,
+    pub joined_book_parts: Vec<u64>,
+    pub joined_book_item_ids: Vec<u64>,
+    pub joined_book_word_counts: Vec<i64>,
 }
 
 impl From<ProgressSnapshotDto> for ProgressSnapshot {
@@ -37,6 +42,11 @@ impl From<ProgressSnapshotDto> for ProgressSnapshot {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts,
+            joined_states: dto.joined_states,
+            joined_word_counts: dto.joined_word_counts,
+            joined_book_parts: dto.joined_book_parts,
+            joined_book_item_ids: dto.joined_book_item_ids,
+            joined_book_word_counts: dto.joined_book_word_counts,
         }
     }
 }
@@ -55,6 +65,11 @@ impl From<&ProgressSnapshotDto> for ProgressSnapshot {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts.clone(),
+            joined_states: dto.joined_states.clone(),
+            joined_word_counts: dto.joined_word_counts.clone(),
+            joined_book_parts: dto.joined_book_parts.clone(),
+            joined_book_item_ids: dto.joined_book_item_ids.clone(),
+            joined_book_word_counts: dto.joined_book_word_counts.clone(),
         }
     }
 }
@@ -73,6 +88,11 @@ impl From<ProgressSnapshot> for ProgressSnapshotDto {
             counting_rule: entity.counting_rule,
             baseline_word_count: entity.baseline_word_count,
             baseline_book_word_counts: entity.baseline_book_word_counts,
+            joined_states: entity.joined_states,
+            joined_word_counts: entity.joined_word_counts,
+            joined_book_parts: entity.joined_book_parts,
+            joined_book_item_ids: entity.joined_book_item_ids,
+            joined_book_word_counts: entity.joined_book_word_counts,
         }
     }
 }
@@ -89,6 +109,11 @@ pub struct CreateProgressSnapshotDto {
     pub counting_rule: i64,
     pub baseline_word_count: Option<i64>,
     pub baseline_book_word_counts: Vec<i64>,
+    pub joined_states: Vec<String>,
+    pub joined_word_counts: Vec<i64>,
+    pub joined_book_parts: Vec<u64>,
+    pub joined_book_item_ids: Vec<u64>,
+    pub joined_book_word_counts: Vec<i64>,
 }
 
 impl From<CreateProgressSnapshotDto> for ProgressSnapshot {
@@ -105,6 +130,11 @@ impl From<CreateProgressSnapshotDto> for ProgressSnapshot {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts,
+            joined_states: dto.joined_states,
+            joined_word_counts: dto.joined_word_counts,
+            joined_book_parts: dto.joined_book_parts,
+            joined_book_item_ids: dto.joined_book_item_ids,
+            joined_book_word_counts: dto.joined_book_word_counts,
         }
     }
 }
@@ -123,6 +153,11 @@ impl From<&CreateProgressSnapshotDto> for ProgressSnapshot {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts.clone(),
+            joined_states: dto.joined_states.clone(),
+            joined_word_counts: dto.joined_word_counts.clone(),
+            joined_book_parts: dto.joined_book_parts.clone(),
+            joined_book_item_ids: dto.joined_book_item_ids.clone(),
+            joined_book_word_counts: dto.joined_book_word_counts.clone(),
         }
     }
 }
@@ -140,6 +175,11 @@ impl From<ProgressSnapshot> for CreateProgressSnapshotDto {
             counting_rule: entity.counting_rule,
             baseline_word_count: entity.baseline_word_count,
             baseline_book_word_counts: entity.baseline_book_word_counts,
+            joined_states: entity.joined_states,
+            joined_word_counts: entity.joined_word_counts,
+            joined_book_parts: entity.joined_book_parts,
+            joined_book_item_ids: entity.joined_book_item_ids,
+            joined_book_word_counts: entity.joined_book_word_counts,
         }
     }
 }
@@ -156,6 +196,11 @@ pub struct UpdateProgressSnapshotDto {
     pub counting_rule: i64,
     pub baseline_word_count: Option<i64>,
     pub baseline_book_word_counts: Vec<i64>,
+    pub joined_states: Vec<String>,
+    pub joined_word_counts: Vec<i64>,
+    pub joined_book_parts: Vec<u64>,
+    pub joined_book_item_ids: Vec<u64>,
+    pub joined_book_word_counts: Vec<i64>,
 }
 
 impl From<UpdateProgressSnapshotDto> for ProgressSnapshot {
@@ -172,6 +217,11 @@ impl From<UpdateProgressSnapshotDto> for ProgressSnapshot {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts,
+            joined_states: dto.joined_states,
+            joined_word_counts: dto.joined_word_counts,
+            joined_book_parts: dto.joined_book_parts,
+            joined_book_item_ids: dto.joined_book_item_ids,
+            joined_book_word_counts: dto.joined_book_word_counts,
         }
     }
 }
@@ -190,6 +240,11 @@ impl From<&UpdateProgressSnapshotDto> for ProgressSnapshot {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts.clone(),
+            joined_states: dto.joined_states.clone(),
+            joined_word_counts: dto.joined_word_counts.clone(),
+            joined_book_parts: dto.joined_book_parts.clone(),
+            joined_book_item_ids: dto.joined_book_item_ids.clone(),
+            joined_book_word_counts: dto.joined_book_word_counts.clone(),
         }
     }
 }
@@ -208,6 +263,11 @@ impl From<ProgressSnapshot> for UpdateProgressSnapshotDto {
             counting_rule: entity.counting_rule,
             baseline_word_count: entity.baseline_word_count,
             baseline_book_word_counts: entity.baseline_book_word_counts,
+            joined_states: entity.joined_states,
+            joined_word_counts: entity.joined_word_counts,
+            joined_book_parts: entity.joined_book_parts,
+            joined_book_item_ids: entity.joined_book_item_ids,
+            joined_book_word_counts: entity.joined_book_word_counts,
         }
     }
 }
@@ -226,6 +286,11 @@ impl From<ProgressSnapshotDto> for UpdateProgressSnapshotDto {
             counting_rule: dto.counting_rule,
             baseline_word_count: dto.baseline_word_count,
             baseline_book_word_counts: dto.baseline_book_word_counts,
+            joined_states: dto.joined_states,
+            joined_word_counts: dto.joined_word_counts,
+            joined_book_parts: dto.joined_book_parts,
+            joined_book_item_ids: dto.joined_book_item_ids,
+            joined_book_word_counts: dto.joined_book_word_counts,
         }
     }
 }
