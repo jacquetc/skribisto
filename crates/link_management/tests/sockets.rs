@@ -167,7 +167,12 @@ fn nothing_listens_before_prepare_and_nothing_is_left_after_a_session() {
     soon("the host reads the guest's answer", || {
         session_threads() == 3
     });
-    assert_eq!(listening_sockets(), 0);
+    // Three threads are also the host's, the attempt that let the guest in and the
+    // guest's watcher, a moment before the host takes the guest and stops
+    // listening: waited for, not looked at once.
+    soon("the host stops listening once a guest is in", || {
+        listening_sockets() == 0
+    });
     linking::close(&CloseLinkDto {
         session_id: reached.session_id.clone(),
     })
