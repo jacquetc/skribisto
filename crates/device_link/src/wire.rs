@@ -271,6 +271,36 @@ impl Conn {
         moved
     }
 
+    /// Whether a whole frame waits to be read, or the other end has gone (a read
+    /// then says so at once). Looks without waiting and without taking anything: a
+    /// frame that is still coming is left for a later look.
+    pub(crate) fn frame_ready(&self) -> bool {
+        if self.stream.set_nonblocking(true).is_err() {
+            return true;
+        }
+        let mut header = [0u8; 4];
+        let ready = match self.stream.peek(&mut header) {
+            Ok(0) => true,
+            Ok(4) => {
+                let len = u32::from_be_bytes(header) as usize;
+                // Larger than any frame: the read refuses it unread, at once.
+                if len > MAX_FRAME_BYTES {
+                    true
+                } else {
+                    let mut whole = vec![0u8; 4 + len];
+                    matches!(self.stream.peek(&mut whole), Ok(n) if n == whole.len())
+                }
+            }
+            Ok(_) => false,
+            Err(e) if e.kind() == ErrorKind::WouldBlock => false,
+            Err(_) => true,
+        };
+        if self.stream.set_nonblocking(false).is_err() {
+            return true;
+        }
+        ready
+    }
+
     /// For tests: a second handle on the connection.
     #[cfg(test)]
     pub(crate) fn stream_clone(&self) -> TcpStream {

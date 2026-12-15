@@ -46,6 +46,10 @@ use std::time::{Duration, Instant};
 /// How long a goodbye is given to leave.
 const BYE_LIMIT: Duration = Duration::from_secs(1);
 
+/// How long a keep-alive is given to leave ([`Channel::keep_alive`]). A few bytes:
+/// they leave at once unless the other side has read nothing for a long while.
+const SAY_LIMIT: Duration = Duration::from_secs(1);
+
 /// The other device, as the handshake proved it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeerIdentity {
@@ -155,15 +159,31 @@ impl Channel {
     /// [`crate::KEEPALIVE_EVERY`] on the session's clock; after
     /// [`KEEPALIVES_UNHEARD`] of them with nothing heard, the connection is lost
     /// ([`LinkError::ConnectionLost`]): a path that drops a quiet connection without
-    /// a word is seen in seconds, not at the writer's limit. Does not wait: called
-    /// once every [`crate::POLL`] or so.
+    /// a word is seen in seconds, not at the writer's limit. Called once every
+    /// [`crate::POLL`] or so.
+    ///
+    /// A look does not wait on the other side. It reads at most one frame, and only
+    /// one that has come whole (a frame still on its way is left for a later look,
+    /// and one that never comes whole is silence, lost as any silence is); its own
+    /// keep-alive is given [`SAY_LIMIT`] to leave. So whoever holds the channel for
+    /// a look holds it for a moment, and the caller looks at its own deadline and
+    /// stop flag between two frames, however fast they come.
+    ///
+    /// Keep-alives that come faster than [`crate::KEEPALIVE_EVERY`] are not refused.
+    /// Nothing is gained by sending them: each costs this side one short read every
+    /// [`crate::POLL`], every limit and stop flag is looked at between two, and what
+    /// is not read yet fills the sender's own window, which slows nobody but the
+    /// sender (and delays its own answer behind them). A rate to refuse them at
+    /// would have to allow for what honest sides do: two keep-alives close together
+    /// where a wait passes from one thread to the next, and several at once after a
+    /// computer was suspended.
     pub fn keep_alive(
         &mut self,
         state: &mut KeepAlive,
         cancel: &AtomicBool,
     ) -> Result<Option<Message>, LinkError> {
         self.conn.check(cancel)?;
-        while self.peer_left() {
+        if self.conn.frame_ready() {
             match self.recv(cancel, Wait::Idle, "word from the other device")? {
                 Message::Judging => state.unheard = 0,
                 other => return Ok(Some(other)),
@@ -174,7 +194,7 @@ impl Channel {
             if state.unheard >= KEEPALIVES_UNHEARD {
                 return Err(LinkError::ConnectionLost);
             }
-            self.send(&Message::Judging, cancel)?;
+            self.send_within(&Message::Judging, cancel, SAY_LIMIT)?;
             #[cfg(any(test, feature = "test-support"))]
             crate::KEEPALIVES_SENT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             state.unheard += 1;
@@ -573,6 +593,10 @@ impl Channel {
     /// Whether the other device has left a channel that waits with nothing to say:
     /// it closed the connection, or sent something, which on a channel waiting for
     /// this side can only be its goodbye. Looks without waiting.
+    ///
+    /// Only where the other side has nothing to say: not in a wait on a writer,
+    /// where it says it is still there ([`Channel::keep_alive`] reads those), nor
+    /// right after one, while such a word may still wait unread.
     pub fn peer_left(&self) -> bool {
         self.conn.other_end_moved()
     }

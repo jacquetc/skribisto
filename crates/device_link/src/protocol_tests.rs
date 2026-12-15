@@ -2440,3 +2440,93 @@ fn an_address_past_the_eighth_is_not_tried() {
     assert_eq!(listeners.len(), crate::payload::MAX_ADDRESSES);
 }
 
+/// Keep-alives that come faster than they are read hold no wait: a look reads one
+/// frame, and the wait looks at its cancel and its deadline between two. Forty
+/// wait unread here; a cancelled wait reads none of them, and a wait past its
+/// deadline reads one.
+#[test]
+fn keep_alives_that_pile_up_hold_no_wait_past_its_cancel_or_its_deadline() {
+    let _serial = serial();
+    let (clock, _host, mut served, mut guest) = connected();
+    const QUEUED: usize = 40;
+    for _ in 0..QUEUED {
+        served.send(&Message::Judging, &never()).unwrap();
+    }
+    // A marker after them, to know when every one of them has come.
+    served
+        .send(&Message::Decision(Decision::Accept), &never())
+        .unwrap();
+    // A frame: its length, the message, the authentication tag.
+    let whole = QUEUED * (4 + 1 + 16) + (4 + 2 + 16);
+    let wire = guest.connection();
+    wire.set_nonblocking(true).unwrap();
+    let mut seen = vec![0u8; MAX_FRAME_BYTES];
+    soon(
+        "all of them wait unread",
+        || matches!(wire.peek(&mut seen), Ok(n) if n >= whole),
+    );
+    wire.set_nonblocking(false).unwrap();
+
+    let cancelled = AtomicBool::new(true);
+    let far = clock.now() + CONFIRM_LIMIT;
+    let said = guest.recv_keeping_alive(&cancelled, far, "the host's answer");
+    assert!(matches!(said, Err(LinkError::Cancelled)), "{said:?}");
+    let said = guest.recv_keeping_alive(&never(), clock.now(), "the host's answer");
+    assert!(matches!(said, Err(LinkError::TimedOut { .. })), "{said:?}");
+
+    let mut left = 0;
+    while next_but_marker(&mut guest) {
+        left += 1;
+    }
+    assert_eq!(
+        left,
+        QUEUED - 1,
+        "one keep-alive read, by the one look made"
+    );
+}
+
+/// Whether the next message on `channel` is a keep-alive (`false` at the marker
+/// that follows them).
+fn next_but_marker(channel: &mut Channel) -> bool {
+    match channel.recv(&never(), Wait::Idle, "a message").unwrap() {
+        Message::Judging => true,
+        Message::Decision(Decision::Accept) => false,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The start of a frame holds no look: a look reads only a frame that has come
+/// whole, and returns at once otherwise. A frame that never comes whole is
+/// silence, and silence is a lost connection after the intervals it is given.
+#[test]
+fn a_frame_that_trickles_in_holds_no_look() {
+    let _serial = serial();
+    let (clock, _host, mut served, mut guest) = connected();
+    // A frame of 64 bytes announced, eight of them sent.
+    served.send_raw(64, &[0u8; 8], &never()).unwrap();
+    soon("the start of a frame waits", || guest.peer_left());
+    let mut state = crate::KeepAlive::from(clock.now());
+    let wire = served.connection();
+    std::thread::scope(|scope| {
+        let looking = scope.spawn(|| guest.keep_alive(&mut state, &never()));
+        let came = within_two_seconds(|| looking.is_finished());
+        if !came {
+            // A look that waits for the rest ends when the connection does: the
+            // test fails, and ends.
+            let _ = wire.shutdown(std::net::Shutdown::Both);
+        }
+        let looked = looking.join().unwrap();
+        assert!(came, "the look waited for the rest of the frame");
+        assert_eq!(looked.unwrap(), None);
+    });
+    for _ in 0..crate::KEEPALIVES_UNHEARD {
+        clock.advance(crate::KEEPALIVE_EVERY);
+        assert_eq!(guest.keep_alive(&mut state, &never()).unwrap(), None);
+    }
+    clock.advance(crate::KEEPALIVE_EVERY);
+    assert!(matches!(
+        guest.keep_alive(&mut state, &never()),
+        Err(LinkError::ConnectionLost)
+    ));
+}
+
