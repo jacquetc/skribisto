@@ -6046,6 +6046,41 @@ exchange-comparing-title = Se compară ce a trimis { $peer }
 exchange-comparing-text = Acest proiect este salvat mai întâi, apoi comparat cu ce a trimis { $peer }. Această fereastră se închide când începe compararea.
 exchange-ended-not-compared = Compararea nu a început. Ce a trimis { $peer } se află în continuare pe acest calculator.
 exchange-compare-copy-gone = Nu s-a comparat nimic: ce a trimis { $peer } nu mai este pe acest calculator.
+# Dispozitivul invitat s-a conectat la gazdă și este întrebat dacă își trimite copia. { $peer } este numele gazdei.
+exchange-reaching-title = Conectare la celălalt dispozitiv
+exchange-phase-reaching = Se face conectarea la celălalt dispozitiv și se verifică codul…
+exchange-confirming-title = V-ați conectat la { $peer }
+exchange-confirming-question = Trimiteți copia acestui proiect către { $peer }?
+exchange-host-first-time = Este prima dată când acest calculator se conectează la { $peer }. Asigurați-vă că este dispozitivul care afișează codul.
+exchange-host-known = Acest calculator a mai făcut schimb cu { $peer }.
+exchange-host-known-as = Acest calculator a mai făcut schimb cu acest dispozitiv, când se numea { $known_as }.
+exchange-confirming-nothing-sent = Nu s-a trimis nimic din acest proiect. Nu se trimite nimic înainte să răspundeți, iar { $peer } trebuie să spună și el da după dvs.
+exchange-confirming-limit = { $peer } așteaptă răspunsul dvs. cel mult { $minutes ->
+       [one] { $minutes } minut
+       [few] { $minutes } minute
+      *[other] { $minutes } de minute
+   }.
+exchange-confirming-unsent = Nu s-a trimis nimic, iar { $peer } încă așteaptă răspunsul dvs. Trimite scrie din nou copia acestui proiect și o trimite; Nu trimite încheie sesiunea.
+exchange-send = Trimite
+exchange-dont-send = Nu trimite
+exchange-withheld-title = Nu ați trimis
+exchange-withheld = Nu ați trimis acest proiect către { $peer }. { $peer } a fost anunțat, nu s-a trimis nimic, iar sesiunea este închisă.
+exchange-joining-title-named = Schimb cu { $peer }
+exchange-phase-waiting-guest-named = Se așteaptă { $peer }: persoana care îl folosește poate că tocmai răspunde sau îmbină cele două versiuni.
+exchange-peer-deciding = Un dispozitiv s-a conectat la acest calculator. Persoana care îl folosește decide dacă își trimite copia; nu s-a trimis nimic.
+# { $size } este o dimensiune, de exemplu 2,4 MB.
+exchange-incoming-size = Ce a trimis { $peer } are { $size }.
+exchange-refused-peer-declined = Celălalt dispozitiv a refuzat: persoana care îl folosește a ales să nu-și trimită copia. Nu s-a trimis nimic, în niciun sens, iar sesiunea este închisă.
+exchange-refused-unanswered-host = Persoana care folosește celălalt dispozitiv nu a spus în { $minutes ->
+       [one] { $minutes } minut
+       [few] { $minutes } minute
+      *[other] { $minutes } de minute
+   } dacă își trimite copia, așa că sesiunea s-a închis. Nu s-a trimis nimic.
+exchange-refused-unanswered-guest = Nu ați răspuns în { $minutes ->
+       [one] { $minutes } minut
+       [few] { $minutes } minute
+      *[other] { $minutes } de minute
+   }, așa că celălalt dispozitiv a încetat să aștepte și și-a închis sesiunea. Nu s-a trimis nimic.
 
 ## Cum se spune un pas al unui schimb care s-a oprit. „Celălalt dispozitiv” este dispozitivul
 ## de la celălalt capăt.

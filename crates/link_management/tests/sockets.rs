@@ -54,7 +54,10 @@ fn session_threads() -> usize {
         .filter_map(|e| std::fs::read_to_string(e.ok()?.path().join("comm")).ok())
         .filter(|name| {
             let name = name.trim();
-            name == device_link::host::SESSION_THREAD || name == device_link::host::ATTEMPT_THREAD
+            name == device_link::host::SESSION_THREAD
+                || name == device_link::host::ATTEMPT_THREAD
+                || name == device_link::host::ANSWER_THREAD
+                || name == linking::GUEST_WATCH_THREAD
         })
         .count()
 }
@@ -142,5 +145,60 @@ fn nothing_listens_before_prepare_and_nothing_is_left_after_a_session() {
         session_id: prepared.session_id,
     })
     .unwrap();
+    assert!(linking::open_session_ids().is_empty());
+
+    // A guest in, its writer deciding: the host's thread and the one reading the
+    // guest's answer, the guest's watcher. The guest's no: none of them is left.
+    let prepared = prepare();
+    let guest_state = dir.path().join("guest").to_string_lossy().into_owned();
+    let reached = linking::reach_with(
+        &ReachLinkDto {
+            payload: prepared.payload.clone(),
+            label: "the laptop".into(),
+            state_dir: guest_state.clone(),
+            ..Default::default()
+        },
+        &setup,
+        &quiet,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    soon("the host reads the guest's answer", || {
+        session_threads() == 3
+    });
+    assert_eq!(listening_sockets(), 0);
+    linking::close(&CloseLinkDto {
+        session_id: reached.session_id.clone(),
+    })
+    .unwrap();
+    soon("the guest's no ends the session", || session_threads() == 0);
+    linking::close(&CloseLinkDto {
+        session_id: prepared.session_id.clone(),
+    })
+    .unwrap();
+
+    // The same, the guest's writer not answering: its time on the session's clock
+    // ends both sides on their own.
+    let prepared = prepare();
+    let reached = linking::reach_with(
+        &ReachLinkDto {
+            payload: prepared.payload.clone(),
+            label: "the laptop".into(),
+            state_dir: guest_state,
+            ..Default::default()
+        },
+        &setup,
+        &quiet,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    soon("the host reads the guest's answer", || {
+        session_threads() == 3
+    });
+    clock.advance(device_link::GUEST_CONFIRM_LIMIT + Duration::from_secs(10));
+    soon("both sides end on their own", || session_threads() == 0);
+    for id in [reached.session_id, prepared.session_id] {
+        linking::close(&CloseLinkDto { session_id: id }).unwrap();
+    }
     assert!(linking::open_session_ids().is_empty());
 }

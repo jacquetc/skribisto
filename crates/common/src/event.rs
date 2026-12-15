@@ -208,6 +208,7 @@ pub enum LinkManagementEvent {
     ServeLink,
     ReplyLink,
     CloseLink,
+    ReachLink,
     JoinLink,
     ListPairedDevices,
     ForgetPairedDevice,

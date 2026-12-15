@@ -5232,6 +5232,29 @@ exchange-comparing-title = Verrataan sitä, mitä { $peer } lähetti
 exchange-comparing-text = Tämä projekti tallennetaan ensin ja verrataan sitten siihen, mitä { $peer } lähetti. Tämä ikkuna sulkeutuu, kun vertailu alkaa.
 exchange-ended-not-compared = Vertailu ei alkanut. Se, mitä { $peer } lähetti, on yhä tällä tietokoneella.
 exchange-compare-copy-gone = Mitään ei verrattu: se, mitä { $peer } lähetti, ei ole enää tällä tietokoneella.
+# Koodin syöttänyt laite on tavoittanut koodia näyttävän laitteen, ja siltä kysytään, lähettääkö se kopionsa. { $peer } on koodia näyttävän laitteen nimi.
+exchange-reaching-title = Yhdistetään toiseen laitteeseen
+exchange-phase-reaching = Yhdistetään toiseen laitteeseen ja tarkistetaan koodia…
+exchange-confirming-title = Tavoitit laitteen { $peer }
+exchange-confirming-question = Lähetetäänkö tämän projektin kopio laitteelle { $peer }?
+exchange-host-first-time = Tämä tietokone muodostaa nyt ensimmäistä kertaa yhteyden laitteeseen { $peer }. Varmista, että se on laite, joka näyttää koodin.
+exchange-host-known = Tämä tietokone on vaihtanut laitteen { $peer } kanssa aiemminkin.
+exchange-host-known-as = Tämä tietokone on vaihtanut tämän laitteen kanssa aiemminkin, kun sen nimi oli { $known_as }.
+exchange-confirming-nothing-sent = Tästä projektista ei ole lähetetty mitään. Mitään ei lähetetä ennen kuin vastaat, ja sinun jälkeesi myös laitteen { $peer } on vielä vastattava kyllä.
+exchange-confirming-limit = { $peer } odottaa vastaustasi enintään { $minutes } minuutin ajan.
+exchange-confirming-unsent = Mitään ei lähetetty, ja { $peer } odottaa yhä vastaustasi. ”Lähetä” kirjoittaa tämän projektin kopion uudelleen ja lähettää sen; ”Älä lähetä” päättää istunnon.
+exchange-send = Lähetä
+exchange-dont-send = Älä lähetä
+exchange-withheld-title = Et lähettänyt
+exchange-withheld = Et lähettänyt tätä projektia laitteelle { $peer }. Laitteelle { $peer } kerrottiin siitä, mitään ei lähetetty, ja istunto on suljettu.
+exchange-joining-title-named = Vaihto laitteen { $peer } kanssa
+exchange-phase-waiting-guest-named = Odotetaan laitetta { $peer }: sen käyttäjä saattaa olla vastaamassa tai yhdistämässä kahta versiota.
+exchange-peer-deciding = Laite on tavoittanut tämän tietokoneen. Sen käyttäjä päättää parhaillaan, lähettääkö hän laitteen kopion; mitään ei ole lähetetty.
+# { $size } on koko, esimerkiksi 2,4 MB.
+exchange-incoming-size = Se, mitä { $peer } lähetti, on kooltaan { $size }.
+exchange-refused-peer-declined = Toinen laite kieltäytyi: sen käyttäjä päätti olla lähettämättä laitteen kopiota. Mitään ei lähetetty kumpaankaan suuntaan, ja istunto on suljettu.
+exchange-refused-unanswered-host = Toisen laitteen käyttäjä ei kertonut { $minutes } minuutin kuluessa, lähettääkö hän laitteen kopion, joten istunto sulkeutui. Mitään ei lähetetty.
+exchange-refused-unanswered-guest = Et vastannut { $minutes } minuutin kuluessa, joten toinen laite lakkasi odottamasta ja sulki istuntonsa. Mitään ei lähetetty.
 
 ## Miten pysähtyneen vaihdon vaihe kerrotaan. ”Toinen laite” on laite toisella
 ## puolella.

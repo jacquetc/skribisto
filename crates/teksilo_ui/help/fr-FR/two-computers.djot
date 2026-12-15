@@ -141,11 +141,15 @@ internet.
 2. Un autre appareil peut lire le code affiché. Sur un autre ordinateur, ouvrez votre copie du
    projet, choisissez *Œuvre ▸ Échanger avec un autre appareil…*, puis *Saisir un code*, et tapez
    l’une des adresses et le code. Les majuscules ne comptent pas, et les tirets peuvent être omis.
-3. Cet ordinateur nomme l’appareil qui s’est présenté, et dit si vous avez déjà échangé avec lui.
+3. L’autre ordinateur nomme celui-ci, et dit s’il a déjà échangé avec lui. Rien de son projet
+   n’est envoyé avant que vous choisissiez *Envoyer* sur cet autre ordinateur ; choisissez *Ne pas
+   envoyer* si ce n’est pas l’ordinateur que vous attendez, et cet ordinateur-ci en est averti.
+   Pendant ce temps, cet ordinateur-ci dit qu’un appareil l’a atteint et décide.
+4. Cet ordinateur nomme l’appareil qui s’est présenté, et dit si vous avez déjà échangé avec lui.
    Rien n’est envoyé avant que vous choisissiez *Échanger*. Choisissez *Refuser* si ce n’est pas
    l’appareil que vous attendez. Si votre copie change ou ne se relit pas au moment d’être
    envoyée, rien n’est envoyé, la fenêtre le dit, et l’autre appareil attend toujours : *Échanger*
-   écrit de nouveau la copie et l’envoie.
+   écrit de nouveau la copie et l’envoie. Il en va de même pour *Envoyer* sur l’autre ordinateur.
 
 Les deux comparent alors leurs versions, comme le fait *Rapporter une copie…*, à partir de la
 trace des états que garde chaque fichier :
@@ -173,6 +177,9 @@ trace des états que garde chaque fichier :
   d’abord : l’autre appareil garde sa propre version.
 - Là où l’autre appareil a reçu votre version, il a dit la prendre : rien n’y est remplacé tant
   que personne n’a décidé sur l’autre appareil.
+- Chaque copie est annoncée avec sa taille avant que rien n’en soit envoyé, et la fenêtre dit la
+  taille de ce qui est arrivé. Une copie plus grande qu’un projet ne peut l’être est refusée avant
+  que rien n’en soit envoyé.
 
 *Annuler* demande à l’échange de s’arrêter. La fenêtre dit quand il s’est arrêté, et ce qui
 s’était déjà passé : une copie déjà arrivée sur l’autre appareil y reste.
@@ -191,6 +198,8 @@ n’est plus à l’écran, ni après que vous avez quitté Skribisto.
   adresse mal tapée, le réseau ou un pare-feu, pas un code faux.
 - Quand un code est refusé, vérifiez ce que vous avez tapé sur l’autre appareil. Après quelques
   tentatives échouées, le code ne fonctionne plus, et il en faut un nouveau.
+- Quand les deux appareils utilisent des versions différentes de l’échange, chacun le dit avant
+  que rien ne soit envoyé : mettez Skribisto à jour sur les deux appareils.
 
 ### Appareils avec lesquels vous avez échangé
 

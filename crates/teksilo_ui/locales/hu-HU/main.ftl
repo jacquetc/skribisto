@@ -5154,6 +5154,29 @@ exchange-comparing-title = Annak összehasonlítása, amit a(z) { $peer } eszkö
 exchange-comparing-text = A program előbb menti ezt a projektet, majd összehasonlítja azzal, amit a(z) { $peer } eszköz küldött. Ez az ablak bezárul, amikor az összehasonlítás elindul.
 exchange-ended-not-compared = Az összehasonlítás nem indult el. Amit a(z) { $peer } eszköz küldött, továbbra is ezen a számítógépen van.
 exchange-compare-copy-gone = Nem történt összehasonlítás: amit a(z) { $peer } eszköz küldött, már nincs ezen a számítógépen.
+# A vendég eszköz csatlakozott a gazdához, és meg kell mondania, elküldi-e a másolatát. A { $peer } a gazda neve.
+exchange-reaching-title = Csatlakozás a másik eszközhöz
+exchange-phase-reaching = Csatlakozás a másik eszközhöz és a kód ellenőrzése…
+exchange-confirming-title = Csatlakozott a(z) { $peer } eszközhöz
+exchange-confirming-question = Elküldi ennek a projektnek a másolatát a(z) { $peer } eszköznek?
+exchange-host-first-time = Ez a számítógép most csatlakozik először a(z) { $peer } eszközhöz. Győződjön meg róla, hogy ez az az eszköz, amelyik a kódot megjeleníti.
+exchange-host-known = Ez a számítógép már cserélt korábban a(z) { $peer } eszközzel.
+exchange-host-known-as = Ez a számítógép már cserélt korábban ezzel az eszközzel, amikor még { $known_as } volt a neve.
+exchange-confirming-nothing-sent = Ebből a projektből semmi sem lett elküldve. Semmi sem megy el, mielőtt Ön válaszolna, és a(z) { $peer } eszköznek Ön után még igent kell mondania.
+exchange-confirming-limit = A(z) { $peer } eszköz legfeljebb { $minutes } percig vár a válaszára.
+exchange-confirming-unsent = Semmi sem lett elküldve, és a(z) { $peer } eszköz továbbra is a válaszára vár. A Küldés újra megírja a projekt másolatát, és elküldi; a Nincs küldés lezárja a munkamenetet.
+exchange-send = Küldés
+exchange-dont-send = Nincs küldés
+exchange-withheld-title = Ön nem küldte el
+exchange-withheld = Ön nem küldte el ezt a projektet a(z) { $peer } eszköznek. A(z) { $peer } eszköz értesült erről, semmi sem lett elküldve, és a munkamenet lezárult.
+exchange-joining-title-named = Csere a(z) { $peer } eszközzel
+exchange-phase-waiting-guest-named = Várakozás a(z) { $peer } eszközre: aki azon ír, talán éppen válaszol, vagy összeolvasztja a két változatot.
+exchange-peer-deciding = Egy eszköz csatlakozott ehhez a számítógéphez. Aki azon ír, éppen eldönti, elküldi-e a másolatát; semmi sem lett elküldve.
+# A { $size } egy méret, például 2,4 MB.
+exchange-incoming-size = Amit a(z) { $peer } eszköz küldött, { $size } méretű.
+exchange-refused-peer-declined = A másik eszköz nemet mondott: aki azon ír, úgy döntött, hogy nem küldi el a másolatát. Egyik irányba sem ment el semmi, és a munkamenet lezárult.
+exchange-refused-unanswered-host = Aki a másik eszközön ír, { $minutes } percen belül nem jelezte, hogy elküldi-e a másolatát, ezért a munkamenet lezárult. Semmi sem lett elküldve.
+exchange-refused-unanswered-guest = Ön nem válaszolt { $minutes } percen belül, ezért a másik eszköz abbahagyta a várakozást, és lezárta a munkamenetét. Semmi sem lett elküldve.
 
 ## Hogyan hangzik egy leállt csere egy lépése. „A másik eszköz” a túloldali eszköz.
 exchange-cancelled-nothing = Megszakítva. Semmi sem változott.

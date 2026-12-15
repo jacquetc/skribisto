@@ -20,12 +20,21 @@
 //! its exchange are doing, and each one, once reached, stops them all:
 //!
 //! - listening, no guest in: [`HostConfig::listen_for`] from the opening;
-//! - a guest in, not yet answered: [`HostConfig::confirm_limit`] from its coming;
+//! - a guest in, its writer deciding whether it goes on with this host:
+//!   [`HostConfig::guest_confirm_limit`] from the handshake's end;
+//! - a guest that said yes, not yet answered: [`HostConfig::confirm_limit`] from
+//!   its yes;
 //! - once the writer said yes: [`HostConfig::review_limit`] from the yes, for the
 //!   exchange and the review of a merge.
 //!
 //! Every listener is dropped as soon as one guest is in: a connection that comes
-//! after finds nothing listening. The guest is held until the caller takes it,
+//! after finds nothing listening. The guest speaks first: its writer's answer about
+//! this host ([`Message::Answer`]), read on a thread of its own and taken only with
+//! this session's handshake hash, so an answer of another session, replayed or out
+//! of its place, counts for nothing. A no, a guest gone, an answer that is not one,
+//! or no answer within its limit ends the session; nothing was sent either way. Only
+//! after a yes is the guest offered to the caller ([`HostSession::wait_for_peer`]).
+//! The guest is then held until the caller takes it,
 //! naming it by its key ([`HostSession::take_confirmed`]): that is the writer's yes,
 //! and nothing is sent to the guest before it. A session is used for one exchange;
 //! once it ends its thread and its attempts have returned, no socket of it is
@@ -40,10 +49,11 @@ use crate::message::{Decision, Message};
 use crate::payload::{MAX_ADDRESSES, Payload};
 use crate::qr::QrMatrix;
 use crate::state::DeviceKeys;
+use crate::wire::Wait;
 use crate::wire::{Conn, POLL};
 use crate::{
-    CONFIRM_LIMIT, LISTEN_FOR, LinkError, MAX_ATTEMPTS_AT_ONCE, MAX_CONNECTIONS,
-    MAX_FAILED_ATTEMPTS, REVIEW_LIMIT,
+    CONFIRM_LIMIT, GUEST_CONFIRM_LIMIT, LISTEN_FOR, LinkError, MAX_ATTEMPTS_AT_ONCE,
+    MAX_CONNECTIONS, MAX_FAILED_ATTEMPTS, REVIEW_LIMIT,
 };
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -63,6 +73,10 @@ pub const SESSION_THREAD: &str = "skrib-link-host";
 /// The name of an attempt's thread.
 pub const ATTEMPT_THREAD: &str = "skrib-link-try";
 
+/// The name of the thread that reads the guest's answer (at most 15 bytes, as
+/// Linux keeps a thread's name).
+pub const ANSWER_THREAD: &str = "skrib-link-ans";
+
 /// What a session is opened with.
 pub struct HostConfig {
     /// What this computer is called on the other device (cleaned with
@@ -75,6 +89,9 @@ pub struct HostConfig {
     pub listen_for: Duration,
     /// How long a guest that is in waits for the writer's yes; [`CONFIRM_LIMIT`].
     pub confirm_limit: Duration,
+    /// How long the guest's writer is given to say whether it goes on with this
+    /// host, from the handshake's end; [`GUEST_CONFIRM_LIMIT`].
+    pub guest_confirm_limit: Duration,
     /// How long the session lives after the yes; [`REVIEW_LIMIT`].
     pub review_limit: Duration,
     /// The addresses the caller allows it to listen on
@@ -87,6 +104,10 @@ pub struct HostConfig {
     /// listen (a device pretending to be the host stands there).
     #[cfg(any(test, feature = "test-support"))]
     pub advertise_first: Vec<IpAddr>,
+    /// For tests: the version of the exchange this host speaks, to stand for a
+    /// build of another version.
+    #[cfg(any(test, feature = "test-support"))]
+    pub version: u8,
 }
 
 impl HostConfig {
@@ -104,10 +125,13 @@ impl HostConfig {
             clock,
             listen_for: LISTEN_FOR,
             confirm_limit: CONFIRM_LIMIT,
+            guest_confirm_limit: GUEST_CONFIRM_LIMIT,
             review_limit: REVIEW_LIMIT,
             allowed: None,
             #[cfg(any(test, feature = "test-support"))]
             advertise_first: Vec::new(),
+            #[cfg(any(test, feature = "test-support"))]
+            version: handshake::VERSION,
         }
     }
 }
@@ -117,7 +141,9 @@ impl HostConfig {
 pub enum HostStage {
     /// Listening; no guest in yet.
     Listening,
-    /// A guest is in and waits for the writer's answer.
+    /// A guest is in, and its writer decides whether it goes on with this host.
+    PeerDeciding,
+    /// A guest is in, said yes, and waits for the writer's answer.
     PeerArrived,
     /// The caller holds the guest's channel: an exchange is under way.
     InUse,
@@ -140,6 +166,15 @@ pub enum EndReason {
     TooManyConnections,
     /// A guest came, and the writer did not answer in time.
     Unanswered,
+    /// The guest's writer said no: it does not go on with this host.
+    PeerDeclined,
+    /// The guest's writer did not answer within [`HostConfig::guest_confirm_limit`].
+    PeerUnanswered,
+    /// The guest went away before its writer answered.
+    PeerLeft,
+    /// The guest's first message was not its answer for this session: another
+    /// message, an answer that does not read, or one bound to another handshake.
+    PeerAnsweredWrong,
     /// Its exchange is over ([`HostSession::finish`]).
     Finished,
     /// The exchange, or the review, went past its limit.
@@ -148,6 +183,8 @@ pub enum EndReason {
 
 enum State {
     Listening,
+    /// The guest's channel is with the thread that reads its answer.
+    Deciding,
     Arrived(Channel),
     InUse,
     Parked(Channel),
@@ -158,6 +195,7 @@ impl State {
     fn stage(&self) -> HostStage {
         match self {
             State::Listening => HostStage::Listening,
+            State::Deciding => HostStage::PeerDeciding,
             State::Arrived(_) => HostStage::PeerArrived,
             State::InUse => HostStage::InUse,
             State::Parked(_) => HostStage::Parked,
@@ -194,9 +232,17 @@ struct Shared {
     /// Attempts started whose end the session's thread has not yet taken.
     attempts_open: std::sync::atomic::AtomicUsize,
     clock: Arc<dyn Clock>,
+    /// When the guest's handshake ended: the time its writer has to answer runs
+    /// from here.
+    deciding_since: Mutex<Option<Instant>>,
+    /// When the guest said yes: the time this side's writer has to answer runs
+    /// from here.
     arrived_at: Mutex<Option<Instant>>,
     confirmed_at: Mutex<Option<Instant>>,
     codes: Mutex<Option<Codes>>,
+    /// A device of another version of the exchange tried to join, and no wait for
+    /// a guest has said so yet.
+    other_version: AtomicBool,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -245,7 +291,7 @@ impl Shared {
                 *state = State::Ended(was);
                 None
             }
-            State::Listening | State::InUse => None,
+            State::Listening | State::Deciding | State::InUse => None,
         };
         self.closed.store(true, Ordering::Relaxed);
         self.stop_listening();
@@ -334,6 +380,10 @@ impl HostSession {
             port,
             label: label.clone(),
             keys: config.keys,
+            #[cfg(any(test, feature = "test-support"))]
+            version: config.version,
+            #[cfg(not(any(test, feature = "test-support")))]
+            version: handshake::VERSION,
         });
 
         let shared = Arc::new(Shared {
@@ -348,23 +398,30 @@ impl HostSession {
             looks: std::sync::atomic::AtomicU64::new(0),
             attempts_open: std::sync::atomic::AtomicUsize::new(0),
             clock: config.clock.clone(),
+            deciding_since: Mutex::new(None),
             arrived_at: Mutex::new(None),
             confirmed_at: Mutex::new(None),
             codes: Mutex::new(Some(Codes {
                 payload,
                 typed: typed.shown(),
             })),
+            other_version: AtomicBool::new(false),
         });
         let (results_to, results) = channel();
+        let (answers_to, answers) = channel();
         let worker = Worker {
             shared: shared.clone(),
             secrets,
             listen_until: config.clock.now() + config.listen_for,
             confirm_limit: config.confirm_limit,
+            guest_confirm_limit: config.guest_confirm_limit,
             review_limit: config.review_limit,
             attempts: Vec::new(),
             results_to,
             results,
+            answer: None,
+            answers_to,
+            answers,
         };
         let thread = std::thread::Builder::new()
             .name(SESSION_THREAD.into())
@@ -446,13 +503,38 @@ impl HostSession {
         self.shared.attempts_open.load(Ordering::SeqCst)
     }
 
-    /// Wait until a guest is in, and say who it is. Looks at `cancel` every
+    /// Wait until a guest is in and its writer said yes to this host, and say who
+    /// it is. `deciding` is called once a guest is in and its writer decides (each
+    /// time the wait sees that stage after another). Looks at `cancel` every
     /// [`POLL`]: a cancel stops the wait and nothing else.
-    pub fn wait_for_peer(&self, cancel: &AtomicBool) -> Result<PeerIdentity, LinkError> {
+    ///
+    /// A device of another version that tried to join since the last wait ends this
+    /// one with [`LinkError::OtherVersion`]; the session listens on (the attempt was
+    /// counted as any failed one), so the caller may tell its writer and wait again.
+    /// The ends of the guest's decision are the session's ends: its no is
+    /// [`LinkError::PeerDeclined`].
+    pub fn wait_for_peer(
+        &self,
+        cancel: &AtomicBool,
+        deciding: &dyn Fn(),
+    ) -> Result<PeerIdentity, LinkError> {
         let mut state = self.shared.lock();
+        let mut said_deciding = false;
         loop {
+            if self.shared.other_version.swap(false, Ordering::SeqCst) {
+                return Err(LinkError::OtherVersion);
+            }
             match &*state {
                 State::Arrived(ch) => return Ok(ch.peer().clone()),
+                State::Deciding => {
+                    if !said_deciding {
+                        said_deciding = true;
+                        drop(state);
+                        deciding();
+                        state = self.shared.lock();
+                        continue;
+                    }
+                }
                 State::InUse | State::Parked(_) => {
                     return Err(LinkError::WrongStep {
                         why: "the guest is already taken",
@@ -492,6 +574,9 @@ impl HostSession {
                 let error = match &other {
                     State::Listening => LinkError::WrongStep {
                         why: "no guest has come yet",
+                    },
+                    State::Deciding => LinkError::WrongStep {
+                        why: "the guest has not said yet whether it goes on",
                     },
                     State::InUse | State::Parked(_) => LinkError::WrongStep {
                         why: "the guest is already taken",
@@ -604,6 +689,12 @@ fn ended(reason: EndReason) -> LinkError {
         EndReason::Closed | EndReason::Finished | EndReason::TimeLimit | EndReason::Unanswered => {
             LinkError::SessionClosed
         }
+        EndReason::PeerDeclined => LinkError::PeerDeclined,
+        EndReason::PeerUnanswered => LinkError::PeerUnanswered,
+        EndReason::PeerLeft => LinkError::PeerGone,
+        EndReason::PeerAnsweredWrong => {
+            LinkError::damaged("the guest's first message was not its answer for this session")
+        }
     }
 }
 
@@ -670,6 +761,15 @@ struct HostSecrets {
     qr_binding: Vec<u8>,
     port: u16,
     label: String,
+    version: u8,
+}
+
+/// What the thread that reads the guest's answer found.
+enum Answered {
+    /// Yes, for this session: the guest's channel, to be offered to the caller.
+    Yes(Box<Channel>),
+    /// The session ends, for this reason (its channel already ended).
+    Ends(EndReason),
 }
 
 /// The session's thread.
@@ -678,10 +778,15 @@ struct Worker {
     secrets: Arc<HostSecrets>,
     listen_until: Instant,
     confirm_limit: Duration,
+    guest_confirm_limit: Duration,
     review_limit: Duration,
     attempts: Vec<JoinHandle<()>>,
     results_to: Sender<Result<Channel, Failed>>,
     results: Receiver<Result<Channel, Failed>>,
+    /// The thread that reads the guest's answer, once a guest is in.
+    answer: Option<JoinHandle<()>>,
+    answers_to: Sender<Answered>,
+    answers: Receiver<Answered>,
 }
 
 impl Worker {
@@ -689,6 +794,7 @@ impl Worker {
         loop {
             self.reap();
             self.take_results();
+            self.take_answer();
             if self.shared.closed.load(Ordering::Relaxed) {
                 break;
             }
@@ -712,9 +818,97 @@ impl Worker {
                 eprintln!("skrib: an attempt's thread ended in a panic");
             }
         }
+        if let Some(answer) = self.answer.take()
+            && answer.join().is_err()
+        {
+            eprintln!("skrib: the thread reading a guest's answer ended in a panic");
+        }
         while let Ok(result) = self.results.try_recv() {
             if let Ok(channel) = result {
                 channel.finish();
+            }
+        }
+        while let Ok(answered) = self.answers.try_recv() {
+            if let Answered::Yes(channel) = answered {
+                channel.finish();
+            }
+        }
+    }
+
+    /// What the guest answered, once it has.
+    fn take_answer(&mut self) {
+        while let Ok(answered) = self.answers.try_recv() {
+            match answered {
+                Answered::Yes(channel) => {
+                    let mut state = self.shared.lock();
+                    if matches!(*state, State::Deciding) {
+                        // This side's writer's time to answer runs from the yes, and
+                        // is set before anyone can see the guest.
+                        *held(&self.shared.arrived_at) = Some(self.shared.clock.now());
+                        *state = State::Arrived(*channel);
+                        drop(state);
+                        self.shared.changed.notify_all();
+                    } else {
+                        drop(state);
+                        channel.finish();
+                    }
+                }
+                Answered::Ends(reason) => self.end(reason),
+            }
+        }
+    }
+
+    /// Read the guest's answer on a thread of its own: the session's thread keeps
+    /// looking at the limits meanwhile, and its end stops the read at once.
+    fn start_answer(&mut self, mut channel: Channel, until: Instant) {
+        let answers_to = self.answers_to.clone();
+        let started = std::thread::Builder::new()
+            .name(ANSWER_THREAD.into())
+            .spawn(move || {
+                let never = AtomicBool::new(false);
+                let read = channel.recv(&never, Wait::Until(until), "the guest's answer");
+                let answered = match read {
+                    // Taken only with this session's handshake hash: an answer
+                    // given in another session, or replayed, is not this one.
+                    Ok(Message::Answer { send, transcript })
+                        if transcript == channel.transcript() =>
+                    {
+                        if send {
+                            Answered::Yes(Box::new(channel))
+                        } else {
+                            channel.finish();
+                            Answered::Ends(EndReason::PeerDeclined)
+                        }
+                    }
+                    Ok(Message::Bye) | Err(LinkError::PeerGone) => {
+                        channel.finish();
+                        Answered::Ends(EndReason::PeerLeft)
+                    }
+                    Err(LinkError::TimedOut { .. }) => {
+                        channel.finish();
+                        Answered::Ends(EndReason::PeerUnanswered)
+                    }
+                    // The session ended meanwhile: the guest is told goodbye.
+                    Err(LinkError::SessionClosed) => {
+                        channel.finish();
+                        Answered::Ends(EndReason::Closed)
+                    }
+                    Ok(_) | Err(_) => {
+                        channel.finish();
+                        Answered::Ends(EndReason::PeerAnsweredWrong)
+                    }
+                };
+                if let Err(unread) = answers_to.send(answered)
+                    && let Answered::Yes(channel) = unread.0
+                {
+                    channel.finish();
+                }
+            });
+        match started {
+            Ok(handle) => self.answer = Some(handle),
+            Err(e) => {
+                eprintln!("skrib: starting the thread that reads a guest's answer: {e}");
+                self.end(EndReason::PeerLeft);
             }
         }
     }
@@ -723,6 +917,9 @@ impl Worker {
     fn past_a_limit(&self, now: Instant) -> Option<EndReason> {
         match self.shared.lock().stage() {
             HostStage::Listening => (now >= self.listen_until).then_some(EndReason::Expired),
+            HostStage::PeerDeciding => held(&self.shared.deciding_since)
+                .is_some_and(|at| now >= at + self.guest_confirm_limit)
+                .then_some(EndReason::PeerUnanswered),
             HostStage::PeerArrived => held(&self.shared.arrived_at)
                 .is_some_and(|at| now >= at + self.confirm_limit)
                 .then_some(EndReason::Unanswered),
@@ -766,14 +963,16 @@ impl Worker {
                     if matches!(*state, State::Listening) {
                         channel.follow(self.shared.closed.clone());
                         // When the guest came is known before anyone can see it came:
-                        // the limit to answer it runs from here.
-                        *held(&self.shared.arrived_at) = Some(self.shared.clock.now());
-                        *state = State::Arrived(channel);
+                        // the limit for its writer to answer runs from here.
+                        let now = self.shared.clock.now();
+                        *held(&self.shared.deciding_since) = Some(now);
+                        *state = State::Deciding;
                         drop(state);
                         // One guest: nothing listens any more, and the other attempts
                         // stop.
                         self.shared.stop_listening();
                         self.shared.changed.notify_all();
+                        self.start_answer(channel, now + self.guest_confirm_limit);
                     } else {
                         drop(state);
                         channel.finish();
@@ -784,6 +983,12 @@ impl Worker {
                     counted,
                     already_counted,
                 }) => {
+                    // Said to the caller waiting for a guest: a device of another
+                    // version tried, and both need updating.
+                    if matches!(error, LinkError::OtherVersion) {
+                        self.shared.other_version.store(true, Ordering::SeqCst);
+                        self.shared.changed.notify_all();
+                    }
                     // An attempt stopped because the session moved on is not the
                     // other device's failure; one refused was counted as it was.
                     if counted && !already_counted && !matches!(error, LinkError::SessionClosed) {
@@ -858,6 +1063,7 @@ impl Worker {
                                 port: secrets.port,
                                 label: &secrets.label,
                                 on_refusal: &|| shared.count_refusal(),
+                                version: secrets.version,
                             },
                             taken_at,
                         )

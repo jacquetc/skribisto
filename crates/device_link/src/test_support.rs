@@ -48,8 +48,22 @@ pub(crate) fn scanned(host: &HostSession) -> JoinTarget {
     JoinTarget::scanned(&host.payload()).unwrap()
 }
 
-/// Join `target` as a guest called `label`, on loopback.
+/// Join `target` as a guest called `label`, on loopback, and say yes to the host
+/// reached (`Message::Answer`), as a guest whose writer goes on does.
 pub(crate) fn join_as(
+    target: &JoinTarget,
+    keys: &DeviceKeys,
+    label: &str,
+    clock: &Arc<ManualClock>,
+) -> Result<Channel, crate::LinkError> {
+    let mut channel = reach_as(target, keys, label, clock)?;
+    channel.answer(true, &never())?;
+    Ok(channel)
+}
+
+/// Join `target` as a guest called `label`, on loopback: the handshake only, the
+/// guest's writer not having answered yet.
+pub(crate) fn reach_as(
     target: &JoinTarget,
     keys: &DeviceKeys,
     label: &str,

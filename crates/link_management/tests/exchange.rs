@@ -295,8 +295,63 @@ fn prepare(host: &End, setup: &Setup) -> PreparedLinkDto {
     .expect("prepare")
 }
 
-fn join_dto(prepared: &PreparedLinkDto, guest: &End, mine: Option<&Path>) -> JoinLinkDto {
-    JoinLinkDto {
+/// What a guest is handed for its two steps, reach_link then join_link.
+#[derive(Clone, Debug, Default)]
+struct GuestDto {
+    payload: String,
+    address: String,
+    code: String,
+    mine_path: String,
+    label: String,
+    scratch_dir: String,
+    wait_secs: u64,
+    state_dir: String,
+}
+
+impl GuestDto {
+    fn reach(&self) -> ReachLinkDto {
+        ReachLinkDto {
+            payload: self.payload.clone(),
+            address: self.address.clone(),
+            code: self.code.clone(),
+            label: self.label.clone(),
+            state_dir: self.state_dir.clone(),
+        }
+    }
+
+    fn join(&self, reached: &LinkReachedDto) -> JoinLinkDto {
+        JoinLinkDto {
+            session_id: reached.session_id.clone(),
+            peer_key: reached.peer_key.clone(),
+            mine_path: self.mine_path.clone(),
+            scratch_dir: self.scratch_dir.clone(),
+            wait_secs: self.wait_secs,
+        }
+    }
+}
+
+/// The guest's two steps, its writer saying yes to the host reached: reach_link
+/// on `setup`, then join_link. `progress` and `cancel` reach both.
+fn guest_join_with(
+    dto: &GuestDto,
+    setup: &Setup,
+    progress: &(dyn Fn(OperationProgress) + Send),
+    cancel: &AtomicBool,
+) -> anyhow::Result<LinkJoinedDto> {
+    let reached = linking::reach_with(&dto.reach(), setup, progress, cancel)?;
+    let joined = linking::join(&dto.join(&reached), progress, cancel);
+    if joined.is_err() {
+        // A join refused before it took the session leaves it open: the caller
+        // closes it, which tells the host no.
+        let _ = linking::close(&CloseLinkDto {
+            session_id: reached.session_id.clone(),
+        });
+    }
+    joined
+}
+
+fn join_dto(prepared: &PreparedLinkDto, guest: &End, mine: Option<&Path>) -> GuestDto {
+    GuestDto {
         payload: prepared.payload.clone(),
         address: String::new(),
         code: String::new(),
@@ -308,8 +363,8 @@ fn join_dto(prepared: &PreparedLinkDto, guest: &End, mine: Option<&Path>) -> Joi
     }
 }
 
-fn guest_joins(dto: JoinLinkDto, setup: Setup) -> JoinHandle<anyhow::Result<LinkJoinedDto>> {
-    std::thread::spawn(move || linking::join_with(&dto, &setup, &quiet(), &never()))
+fn guest_joins(dto: GuestDto, setup: Setup) -> JoinHandle<anyhow::Result<LinkJoinedDto>> {
+    std::thread::spawn(move || guest_join_with(&dto, &setup, &quiet(), &never()))
 }
 
 fn await_peer(prepared: &PreparedLinkDto) -> LinkPeerDto {
@@ -825,6 +880,8 @@ fn a_hostile_archive_from_the_peer_is_never_handed_over() {
             &never(),
         )
         .unwrap();
+        // Its writer says yes to the host it reached.
+        ch.answer(true, &never()).unwrap();
         let wait = device_link::Wait::Idle;
         assert!(matches!(
             ch.recv(&never(), wait, "yes").unwrap(),
@@ -976,12 +1033,12 @@ fn wrong_codes_are_told_and_the_fourth_finds_the_session_closed() {
     dto.address = format!("{}:{}", prepared.addresses[0], prepared.port);
     dto.code = "0000-0000-0000-0000-0000".into();
     for _ in 0..3 {
-        let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+        let e = guest_join_with(&dto, &on_loopback(), &quiet(), &never())
             .unwrap_err()
             .to_string();
         assert!(common::refusal_tags::opens(&e, WRONG_CODE_TAG), "{e}");
     }
-    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+    let e = guest_join_with(&dto, &on_loopback(), &quiet(), &never())
         .unwrap_err()
         .to_string();
     assert!(common::refusal_tags::opens(&e, SESSION_CLOSED_TAG), "{e}");
@@ -1157,28 +1214,76 @@ fn what_a_caller_must_give_is_asked_for() {
     );
     let prepared = prepare(&host, &on_loopback());
     let mut dto = join_dto(&prepared, &guest, None);
-    dto.scratch_dir = s(&guest.root.join("no such folder"));
-    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
+    dto.code = "1234".into();
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, NOT_A_CODE_TAG), "{e}");
+    let mut dto = join_dto(&prepared, &guest, None);
+    dto.state_dir = String::new();
+    let e = linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never())
         .unwrap_err()
         .to_string();
     assert_eq!(
         common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
+        Some("state_dir")
+    );
+    // A join refused before its yes leaves the session as it was, the host still
+    // waiting for this side's answer.
+    let dto = join_dto(&prepared, &guest, Some(&here.path));
+    let reached =
+        linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).expect("reach");
+    let refused_join = |join: JoinLinkDto| {
+        linking::join(&join, &quiet(), &never())
+            .unwrap_err()
+            .to_string()
+    };
+    let mut join = dto.join(&reached);
+    join.scratch_dir = s(&guest.root.join("no such folder"));
+    let e = refused_join(join);
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NO_PLACE_TAG).as_deref(),
         Some("scratch_dir")
     );
-    let mut dto = join_dto(&prepared, &guest, None);
-    dto.code = "1234".into();
-    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
-        .unwrap_err()
-        .to_string();
-    assert!(common::refusal_tags::opens(&e, NOT_A_CODE_TAG), "{e}");
-    let mut dto = join_dto(&prepared, &guest, Some(&here.path));
-    dto.mine_path = s(&guest.root.join("nothing.skrib"));
-    let e = linking::join_with(&dto, &on_loopback(), &quiet(), &never())
-        .unwrap_err()
-        .to_string();
+    let mut join = dto.join(&reached);
+    join.mine_path = s(&guest.root.join("nothing.skrib"));
+    let e = refused_join(join);
     assert!(common::refusal_tags::opens(&e, COPY_UNREADABLE_TAG), "{e}");
-    // Nothing of these reached the host.
-    assert_eq!(close(&prepared), CloseLinkOutcome::Closed);
+    let mut join = dto.join(&reached);
+    join.peer_key = "00".repeat(32);
+    let e = refused_join(join);
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NOT_CONFIRMED_TAG).as_deref(),
+        Some(reached.session_id.as_str())
+    );
+    let mut join = dto.join(&reached);
+    join.session_id = "link-none".into();
+    let e = refused_join(join);
+    assert_eq!(
+        common::refusal_tags::path_after(&e, NO_SESSION_TAG).as_deref(),
+        Some("link-none")
+    );
+    // Nothing of the project reached the host; the guest's no ends its wait.
+    assert_eq!(
+        linking::close(&CloseLinkDto {
+            session_id: reached.session_id.clone(),
+        })
+        .unwrap()
+        .outcome,
+        CloseLinkOutcome::Closed
+    );
+    let e = linking::await_peer(
+        &AwaitLinkPeerDto {
+            session_id: prepared.session_id.clone(),
+        },
+        &quiet(),
+        &never(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(common::refusal_tags::opens(&e, PEER_DECLINED_TAG), "{e}");
+    assert!(host.received().is_empty());
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
 }
 
 // ── through the controllers ──────────────────────────────────────────────────
@@ -1194,11 +1299,11 @@ fn through_the_controllers() {
     let prepared = prepare(&host, &on_loopback());
 
     let mut mgr = LongOperationManager::new();
-    let id = links::join_link(
+    let id = links::reach_link(
         &desk.db,
         &desk.hub,
         &mut mgr,
-        &join_dto(&prepared, &guest, None),
+        &join_dto(&prepared, &guest, None).reach(),
     )
     .unwrap();
     let e = finished(&mgr, &id).unwrap_err();
@@ -1252,11 +1357,12 @@ fn through_the_controllers() {
 
 // ── the question cannot be skipped; cancels say what was done ────────────────
 
-/// A device that pretends to be a guest, driven by the test: it joins and waits.
+/// A device that pretends to be a guest, driven by the test: it joins, says yes to
+/// the host it reached, and waits.
 fn pretender(payload: &str) -> device_link::Channel {
     let keys = device_link::state::DeviceKeys::generate().unwrap();
     let target = device_link::JoinTarget::scanned(payload).unwrap();
-    device_link::join(
+    let mut channel = device_link::join(
         &device_link::JoinConfig {
             target: &target,
             keys: &keys,
@@ -1266,7 +1372,10 @@ fn pretender(payload: &str) -> device_link::Channel {
         },
         &never(),
     )
-    .unwrap()
+    .unwrap();
+    // Its writer says yes to the host it reached.
+    channel.answer(true, &never()).unwrap();
+    channel
 }
 
 /// Refused serves send nothing at all: the guest's end of the wire stays silent,
@@ -1455,7 +1564,7 @@ fn a_cancelled_join_says_whether_its_copy_had_gone() {
     let _one = one_at_a_time();
     let (_dir, host, here, guest, there) = two_computers();
     let prepared = prepare(&host, &on_loopback());
-    let early = linking::join_with(
+    let early = guest_join_with(
         &join_dto(&prepared, &guest, Some(&guest.offer(&there))),
         &on_loopback(),
         &quiet(),
@@ -1501,7 +1610,7 @@ fn a_cancelled_join_says_whether_its_copy_had_gone() {
 /// the host's verdict (its copy, if any, sent and its receipt read): the event a
 /// test cancels on, so the cancel lands in that wait and nowhere earlier.
 fn guest_joins_watched(
-    dto: JoinLinkDto,
+    dto: GuestDto,
     cancel: Arc<AtomicBool>,
 ) -> (Arc<AtomicBool>, JoinHandle<anyhow::Result<LinkJoinedDto>>) {
     guest_joins_watched_on(dto, cancel, on_loopback(), 60.0)
@@ -1510,7 +1619,7 @@ fn guest_joins_watched(
 /// [`guest_joins_watched`] on `setup`, the flag raised once the guest waits at
 /// `from` percent or later (60: for the verdict; 65: for the result of a merge).
 fn guest_joins_watched_on(
-    dto: JoinLinkDto,
+    dto: GuestDto,
     cancel: Arc<AtomicBool>,
     setup: Setup,
     from: f32,
@@ -1523,7 +1632,7 @@ fn guest_joins_watched_on(
                 seen.store(true, std::sync::atomic::Ordering::SeqCst);
             }
         };
-        linking::join_with(&dto, &setup, &progress, &cancel)
+        guest_join_with(&dto, &setup, &progress, &cancel)
     });
     (waiting, joining)
 }
@@ -1546,6 +1655,9 @@ impl Drop for Hooks {
         linking::set_judge_override(None);
         linking::set_while_remembering(None);
         linking::set_while_judging(None);
+        linking::set_copy_limit(None);
+        linking::set_host_version(None);
+        linking::set_guest_version(None);
     }
 }
 
@@ -3043,6 +3155,326 @@ fn a_full_disk_while_comparing_sends_no_receipt() {
             "{judge:?}: {other:#}"
         );
         assert!(!is_past_no_return(&other), "{judge:?}");
+        close(&prepared);
+    }
+}
+
+// ── version 2: the guest's answer, sizes, versions, waits ────────────────────
+
+/// await_link_peer, its progress kept: the phases it reported, in order.
+fn await_watched(
+    prepared: &PreparedLinkDto,
+) -> (
+    Arc<Mutex<Vec<String>>>,
+    JoinHandle<anyhow::Result<LinkPeerDto>>,
+) {
+    let phases = Arc::new(Mutex::new(Vec::new()));
+    let seen = phases.clone();
+    let id = prepared.session_id.clone();
+    let waiting = std::thread::spawn(move || {
+        linking::await_peer(
+            &AwaitLinkPeerDto { session_id: id },
+            &move |p: OperationProgress| {
+                if let Some(m) = p.message {
+                    seen.lock().unwrap().push(m);
+                }
+            },
+            &never(),
+        )
+    });
+    (phases, waiting)
+}
+
+fn phases_seen(phases: &Mutex<Vec<String>>, phase: &str) -> bool {
+    phases.lock().unwrap().iter().any(|p| p == phase)
+}
+
+/// The guest learns who it reached before anything of its project leaves: the
+/// host's label, and that it is met for the first time; the host meanwhile says the
+/// guest decides, and offers no guest. A yes then runs the exchange; the next time,
+/// the same host is known, under the label it had.
+#[test]
+fn the_guest_is_told_who_it_reached_and_goes_on_only_on_its_yes() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    let mine = guest.offer(&there);
+    let offered = host.offer(&here);
+    for round in 0..2 {
+        let prepared = prepare(&host, &on_loopback());
+        let (phases, waiting) = await_watched(&prepared);
+        let dto = join_dto(&prepared, &guest, Some(&mine));
+        let reached =
+            linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).expect("reach");
+        assert_eq!(reached.peer_label, "the desk");
+        assert_eq!(reached.peer_known, round == 1, "round {round}");
+        assert_eq!(
+            reached.peer_known_as,
+            if round == 1 { "the desk" } else { "" }
+        );
+        let host_key = linking::list_paired(&ListPairedDevicesDto {
+            state_dir: s(&guest.state),
+        })
+        .unwrap()
+        .keys;
+        assert_eq!(host_key.contains(&reached.peer_key), round == 1);
+        // The host says the guest decides, and names no guest.
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        while !phases_seen(&phases, linking::PHASE_PEER_DECIDING) {
+            assert!(std::time::Instant::now() < until, "the guest decides");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!waiting.is_finished());
+        assert!(host.received().is_empty() && guest.received().is_empty());
+        // The yes.
+        let joining = {
+            let join = dto.join(&reached);
+            std::thread::spawn(move || linking::join(&join, &quiet(), &never()))
+        };
+        let peer = waiting.join().unwrap().expect("the guest said yes");
+        assert_eq!(peer.peer_label, "the laptop");
+        let served = serve(&prepared, &peer, &host, &offered).expect("serve");
+        assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+        let joined = joining.join().unwrap().expect("join");
+        assert_eq!(joined.outcome, JoinLinkOutcome::Identical);
+        assert_eq!(joined.peer_known, round == 1);
+        close(&prepared);
+    }
+}
+
+/// The guest's no reaches the host as such, during its wait: nothing was sent
+/// either way, neither side records the other, and the guest's session is gone.
+#[test]
+fn the_guests_no_reaches_the_host_and_nothing_is_sent() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let prepared = prepare(&host, &on_loopback());
+    let (phases, waiting) = await_watched(&prepared);
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached =
+        linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).expect("reach");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !phases_seen(&phases, linking::PHASE_PEER_DECIDING) {
+        assert!(std::time::Instant::now() < until, "the guest decides");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        linking::close(&CloseLinkDto {
+            session_id: reached.session_id.clone(),
+        })
+        .unwrap()
+        .outcome,
+        CloseLinkOutcome::Closed
+    );
+    let e = waiting.join().unwrap().unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, PEER_DECLINED_TAG), "{e}");
+    assert!(e.contains("declined"), "{e}");
+    // The guest's session is no more: a join on it finds nothing.
+    let e = linking::join(&dto.join(&reached), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, NO_SESSION_TAG), "{e}");
+    // Nothing sent, nobody recorded, the host's session ended.
+    assert!(host.received().is_empty() && guest.received().is_empty());
+    for end in [&host, &guest] {
+        let listed = linking::list_paired(&ListPairedDevicesDto {
+            state_dir: s(&end.state),
+        })
+        .unwrap();
+        assert!(listed.keys.is_empty());
+    }
+    let e = serve(
+        &prepared,
+        &LinkPeerDto {
+            peer_key: "00".repeat(32),
+            ..Default::default()
+        },
+        &host,
+        &host.project(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(common::refusal_tags::opens(&e, PEER_DECLINED_TAG), "{e}");
+    assert_eq!(close(&prepared), CloseLinkOutcome::NotOpen);
+    assert!(linking::open_session_ids().is_empty());
+}
+
+/// A guest whose writer does not answer within the time the host waits: both sides
+/// end, each said so, nothing sent. On one clock both sides keep: the host ends at
+/// its limit, and the guest, seeing it go past that limit, says why.
+#[test]
+fn a_guest_that_does_not_answer_in_time_ends_both_sides() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let clock = Arc::new(ManualClock::new());
+    let setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: clock.clone(),
+    };
+    let prepared = prepare(&host, &setup);
+    let (phases, waiting) = await_watched(&prepared);
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached = linking::reach_with(&dto.reach(), &setup, &quiet(), &never()).expect("reach");
+    // The host's limit runs from when it took the guest in: the clock moves once
+    // the host says the guest decides.
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !phases_seen(&phases, linking::PHASE_PEER_DECIDING) {
+        assert!(std::time::Instant::now() < until, "the guest decides");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    clock.advance(link_management::GUEST_CONFIRM_LIMIT);
+    let e = waiting.join().unwrap().unwrap_err().to_string();
+    assert!(common::refusal_tags::opens(&e, UNANSWERED_TAG), "{e}");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let e = loop {
+        let e = linking::join(&dto.join(&reached), &quiet(), &never())
+            .unwrap_err()
+            .to_string();
+        // The guest's own watcher sees the host go, past its limit.
+        if common::refusal_tags::opens(&e, UNANSWERED_TAG) {
+            break e;
+        }
+        assert!(std::time::Instant::now() < until, "{e}");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(!e.is_empty());
+    assert!(host.received().is_empty() && guest.received().is_empty());
+    assert!(
+        linking::open_session_ids()
+            .iter()
+            .all(|id| *id != reached.session_id)
+    );
+    close(&prepared);
+}
+
+/// A copy announced over what its receiver takes is refused before a byte of it
+/// moves, said on both sides, the size announced handed back; nothing is kept, and
+/// the side whose copy it was is not past its point of no return. Both ways: the
+/// guest's newer copy to the host, and the host's newer copy to the guest.
+#[test]
+fn a_copy_over_the_limit_is_refused_before_it_moves_both_ways() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    for host_newer in [false, true] {
+        let (_dir, host, here, guest, there) = two_computers();
+        if host_newer {
+            here.write_scene(0, "Written at the desk.");
+            here.save();
+        } else {
+            there.write_scene(0, "Written on the laptop.");
+            there.save();
+        }
+        let offered = host.offer(&here);
+        let mine = guest.offer(&there);
+        let size = std::fs::metadata(if host_newer { &offered } else { &mine })
+            .unwrap()
+            .len();
+        linking::set_copy_limit(Some(size - 1));
+        let prepared = prepare(&host, &on_loopback());
+        let joining = guest_joins(join_dto(&prepared, &guest, Some(&mine)), on_loopback());
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &offered).unwrap_err();
+        let joined = joining.join().unwrap().unwrap_err();
+        linking::set_copy_limit(None);
+        for (side, e) in [("host", &served), ("guest", &joined)] {
+            let text = e.to_string();
+            assert!(
+                common::refusal_tags::opens(&text, COPY_TOO_LARGE_TAG),
+                "{side}: {e:#}"
+            );
+            assert!(
+                format!("{e:#}").contains(&size.to_string()),
+                "{side}: {e:#}"
+            );
+            assert!(!is_past_no_return(e), "{side}: {e:#}");
+        }
+        assert!(host.received().is_empty() && guest.received().is_empty());
+        close(&prepared);
+    }
+}
+
+/// The size each side announced is handed back with the outcome.
+#[test]
+fn the_size_of_what_the_other_side_announced_is_handed_back() {
+    let _one = one_at_a_time();
+    let (_dir, host, here, guest, there) = two_computers();
+    there.write_scene(0, "Written on the laptop.");
+    there.save();
+    let offered = host.offer(&here);
+    let mine = guest.offer(&there);
+    let (served, joined) = exchange(&host, &offered, &guest, Some(&mine));
+    assert_eq!(served.outcome, ServeLinkOutcome::Received);
+    assert_eq!(
+        served.peer_copy_size,
+        std::fs::metadata(&mine).unwrap().len()
+    );
+    assert_eq!(
+        joined.peer_copy_size,
+        std::fs::metadata(&offered).unwrap().len()
+    );
+    let (_, joined) = exchange(&host, &offered, &guest, None);
+    assert_eq!(joined.outcome, JoinLinkOutcome::Received);
+    assert_eq!(
+        joined.peer_copy_size,
+        std::fs::metadata(&offered).unwrap().len()
+    );
+}
+
+/// A guest of another version (1, never released, or 3, a later one) is refused at
+/// its hello and told so; the host's wait says so, and the session listens on for a
+/// guest of this version. A host of another version refuses this guest likewise.
+#[test]
+fn another_version_is_refused_on_both_sides_and_said() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, here, guest, there) = two_computers();
+    let mine = guest.offer(&there);
+    for version in [1u8, 3] {
+        let prepared = prepare(&host, &on_loopback());
+        linking::set_guest_version(Some(version));
+        let e = guest_join_with(
+            &join_dto(&prepared, &guest, Some(&mine)),
+            &on_loopback(),
+            &quiet(),
+            &never(),
+        )
+        .unwrap_err();
+        linking::set_guest_version(None);
+        assert!(
+            common::refusal_tags::opens(&e.to_string(), OTHER_VERSION_TAG),
+            "{version}: {e:#}"
+        );
+        assert!(format!("{e:#}").contains("update both"), "{e:#}");
+        let e = linking::await_peer(
+            &AwaitLinkPeerDto {
+                session_id: prepared.session_id.clone(),
+            },
+            &quiet(),
+            &never(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(common::refusal_tags::opens(&e, OTHER_VERSION_TAG), "{e}");
+        // The session listens on: a guest of this version gets in.
+        let joining = guest_joins(join_dto(&prepared, &guest, Some(&mine)), on_loopback());
+        let peer = await_peer(&prepared);
+        let served = serve(&prepared, &peer, &host, &host.offer(&here)).expect("serve");
+        assert_eq!(served.outcome, ServeLinkOutcome::Identical);
+        joining.join().unwrap().expect("join");
+        close(&prepared);
+
+        linking::set_host_version(Some(version));
+        let prepared = prepare(&host, &on_loopback());
+        linking::set_host_version(None);
+        let e = guest_join_with(
+            &join_dto(&prepared, &guest, Some(&mine)),
+            &on_loopback(),
+            &quiet(),
+            &never(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(common::refusal_tags::opens(&e, OTHER_VERSION_TAG), "{e}");
+        assert!(host.received().is_empty() && guest.received().is_empty());
         close(&prepared);
     }
 }

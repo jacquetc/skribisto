@@ -17,8 +17,12 @@ pub(crate) mod use_cases;
 /// - `CONFIRM_LIMIT`: how long a guest that is in waits for the host's writer's yes;
 /// - `REVIEW_LIMIT`: how long the session lives after that yes (the exchange and
 ///   the review of a merge);
+/// - `GUEST_CONFIRM_LIMIT`: how long the host waits for the guest's writer to say
+///   whether it goes on, from the handshake (reach_link to join_link or close_link);
 /// - `MAX_FAILED_ATTEMPTS`: how many failed attempts close a session.
-pub use device_link::{CONFIRM_LIMIT, LISTEN_FOR, MAX_FAILED_ATTEMPTS, REVIEW_LIMIT};
+pub use device_link::{
+    CONFIRM_LIMIT, GUEST_CONFIRM_LIMIT, LISTEN_FOR, MAX_FAILED_ATTEMPTS, REVIEW_LIMIT,
+};
 pub use dtos::*;
 /// How a refused step's error starts, for the interface to word.
 pub use linking::{
@@ -26,8 +30,8 @@ pub use linking::{
     COPY_UNREADABLE_TAG, ENDED_WITHOUT_RESULT_TAG, EXPIRED_TAG, FRAME_TOO_LARGE_TAG,
     HANDSHAKE_REFUSED_TAG, LOCAL_ERROR_TAG, NO_ALLOWED_ADDRESS_TAG, NO_PLACE_TAG,
     NO_PRIVATE_ADDRESS_TAG, NO_SESSION_TAG, NOT_A_CODE_TAG, NOT_AN_ADDRESS_TAG, NOT_CONFIRMED_TAG,
-    NOT_PRIVATE_TAG, OTHER_PROJECT_TAG, OTHER_VERSION_TAG, PEER_GONE_TAG, RECEIPT_UNCONFIRMED_TAG,
-    SESSION_CLOSED_TAG, STATE_UNREADABLE_TAG, TIMED_OUT_TAG, TOO_MANY_ATTEMPTS_TAG,
-    TOO_MANY_CONNECTIONS_TAG, TRANSFER_DAMAGED_TAG, UNEXPECTED_MESSAGE_TAG, UNREACHABLE_TAG,
-    WRONG_CODE_TAG, WRONG_STEP_TAG,
+    NOT_PRIVATE_TAG, OTHER_PROJECT_TAG, OTHER_VERSION_TAG, PEER_DECLINED_TAG, PEER_GONE_TAG,
+    RECEIPT_UNCONFIRMED_TAG, SESSION_CLOSED_TAG, STATE_UNREADABLE_TAG, TIMED_OUT_TAG,
+    TOO_MANY_ATTEMPTS_TAG, TOO_MANY_CONNECTIONS_TAG, TRANSFER_DAMAGED_TAG, UNANSWERED_TAG,
+    UNEXPECTED_MESSAGE_TAG, UNREACHABLE_TAG, WRONG_CODE_TAG, WRONG_STEP_TAG,
 };

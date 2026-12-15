@@ -137,11 +137,16 @@ possono scambiarsi il progetto direttamente, senza alcun file da portare. Nulla 
    copia del progetto, scegli *Progetto ▸ Scambia con un altro dispositivo…*, poi *Inserisci un
    codice*, e digita uno degli indirizzi e il codice. Le maiuscole non contano, e i trattini si
    possono omettere.
-3. Questo computer indica il nome del dispositivo che si è presentato, e dice se hai già fatto
+3. L'altro computer indica il nome di questo, e dice se ha già fatto scambi con esso. Non viene
+   inviato nulla del suo progetto prima che tu scelga *Invia* su quel computer; scegli *Non
+   inviare* se non è il computer che ti aspetti, e questo computer ne viene avvisato. Nel
+   frattempo questo computer dice che un dispositivo lo ha raggiunto e sta decidendo.
+4. Questo computer indica il nome del dispositivo che si è presentato, e dice se hai già fatto
    scambi con esso. Non viene inviato nulla prima che tu scelga *Scambia*. Scegli *Rifiuta* se
    non è il dispositivo che ti aspetti. Se la tua copia cambia o non si può rileggere proprio
    mentre sta per essere inviata, non viene inviato nulla, la finestra lo dice, e l'altro
-   dispositivo attende ancora: *Scambia* scrive di nuovo la copia e la invia.
+   dispositivo attende ancora: *Scambia* scrive di nuovo la copia e la invia. Lo stesso vale per
+   *Invia* sull'altro computer.
 
 I due confrontano poi le loro versioni, come fa *Riporta una copia…*, a partire dalla traccia
 degli stati che ogni file conserva:
@@ -169,6 +174,9 @@ degli stati che ogni file conserva:
   conferma: l'altro dispositivo ha ancora la sua versione.
 - Dove l'altro dispositivo ha ricevuto la tua versione, ha detto di prenderla: lì non viene
   sostituito nulla finché qualcuno non decide sull'altro dispositivo.
+- Ogni copia viene annunciata con la sua dimensione prima che ne sia inviato qualcosa, e la
+  finestra dice quanto occupa ciò che è arrivato. Una copia più grande di quanto possa essere un
+  progetto viene rifiutata prima che ne sia inviato qualcosa.
 
 *Annulla* chiede allo scambio di fermarsi. La finestra dice quando si è fermato, e che cosa era già
 successo a quel punto: una copia già arrivata sull'altro dispositivo resta lì.
@@ -186,6 +194,8 @@ che il codice non è più sullo schermo, né dopo che hai chiuso Skribisto.
   male, la rete o un firewall, non un codice sbagliato.
 - Quando un codice viene rifiutato, confronta ciò che hai digitato con l'altro dispositivo. Dopo
   alcuni tentativi falliti il codice smette di funzionare, e ne serve uno nuovo.
+- Quando i due dispositivi usano versioni diverse dello scambio, ciascuno lo dice prima che venga
+  inviato qualcosa: aggiorna Skribisto su entrambi i dispositivi.
 
 ### Dispositivi con cui hai fatto scambi
 

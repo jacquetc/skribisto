@@ -108,6 +108,7 @@ fn served(outcome: ServeLinkOutcome, relation: LinkRelation, incoming: &str) -> 
         relation,
         mine_fp: String::new(),
         other_fp: String::new(),
+        peer_copy_size: 2_400_000,
     }
 }
 
@@ -185,19 +186,65 @@ fn writing_mine() -> Exchange {
     x
 }
 
-/// A guest exchanging, as `op-join`.
-fn joining() -> Exchange {
+/// The host a guest reaches.
+fn desk() -> Peer {
+    Peer {
+        label: "Desk".into(),
+        known: false,
+        known_as: String::new(),
+        key: "cd34".into(),
+    }
+}
+
+/// A guest reaching the host, as `op-reach`, its copy written.
+fn reaching() -> Exchange {
     let mut x = writing_mine();
     assert_eq!(
         x.handle(Input::CopyWritten {
             op: "op-mine".into(),
             path: "/scratch/mine.skrib".into(),
         }),
-        vec![Effect::Join {
+        vec![Effect::Reach {
             target: JoinTarget::Typed {
                 address: "192.168.1.20:41234".into(),
                 code: "abcd efgh jkmn pqrs tvwx".into(),
             },
+        }]
+    );
+    assert!(x.handle(Input::Started(Ok("op-reach".into()))).is_empty());
+    x
+}
+
+/// A guest that reached the host: its writer is asked, the session held.
+fn confirming() -> Exchange {
+    let mut x = reaching();
+    assert!(
+        x.handle(Input::Reached {
+            op: "op-reach".into(),
+            session: "link-g".into(),
+            peer: desk(),
+        })
+        .is_empty()
+    );
+    assert_eq!(
+        *x.stage(),
+        Stage::Confirming {
+            peer: desk(),
+            unsent: None
+        }
+    );
+    assert_eq!(x.session(), Some("link-g"));
+    x
+}
+
+/// A guest exchanging, as `op-join`, its writer having said yes.
+fn joining() -> Exchange {
+    let mut x = confirming();
+    assert_eq!(
+        x.handle(Input::Send),
+        vec![Effect::Join {
+            session: "link-g".into(),
+            peer_key: "cd34".into(),
             mine: "/scratch/mine.skrib".into(),
         }]
     );
@@ -215,6 +262,7 @@ fn joined(outcome: JoinLinkOutcome, relation: JoinRelation, incoming: &str) -> L
         relation,
         mine_fp: String::new(),
         other_fp: String::new(),
+        peer_copy_size: 2_400_000,
     }
 }
 
@@ -1185,9 +1233,8 @@ fn a_pasted_code_is_given_whole() {
             op: "op-mine".into(),
             path: "/m".into(),
         }),
-        vec![Effect::Join {
+        vec![Effect::Reach {
             target: JoinTarget::Payload("Skribisto-Link:1?a=192.168.1.20&p=4&k=X&n=D".into()),
-            mine: "/m".into(),
         }]
     );
 }
@@ -1488,7 +1535,12 @@ fn only_these_failures_leave_the_other_device_waiting() {
             REPLY_STILL_WAITS.contains(&tag),
             "reply {tag}"
         );
-        for step in [Step::Join, Step::Await, Step::WriteOffer, Step::Prepare] {
+        assert_eq!(
+            still_waits(Step::Join, &error),
+            JOIN_STILL_WAITS.contains(&tag),
+            "join {tag}"
+        );
+        for step in [Step::Reach, Step::Await, Step::WriteOffer, Step::Prepare] {
             assert!(!still_waits(step, &error), "{step:?} {tag}");
         }
     }
@@ -1691,6 +1743,17 @@ fn every_stage() -> Vec<(&'static str, Exchange)> {
     let mut handed = comparing.clone();
     handed.handle(Input::CompareStarted);
     let shown_again = Exchange::showing(ending(&guest_received()).clone());
+    let mut confirming_again = joining();
+    confirming_again.handle(Input::Failed {
+        op: "op-join".into(),
+        error: "[link-copy-changed] /scratch/mine.skrib".into(),
+        detail: String::new(),
+    });
+    let mut rewriting_mine = confirming_again.clone();
+    rewriting_mine.handle(Input::Send);
+    rewriting_mine.handle(Input::Started(Ok("op-mine".into())));
+    let mut withheld = confirming();
+    withheld.handle(Input::DontSend);
     vec![
         ("start", Exchange::new()),
         ("readying", readying()),
@@ -1709,6 +1772,11 @@ fn every_stage() -> Vec<(&'static str, Exchange)> {
         ("entering", entering()),
         ("checking", checking),
         ("writing mine", writing_mine()),
+        ("reaching", reaching()),
+        ("confirming", confirming()),
+        ("confirming again", confirming_again.clone()),
+        ("rewriting mine", rewriting_mine),
+        ("withheld", withheld),
         ("joining", joining()),
         ("ended host", ended_host),
         ("ended guest", ended_guest),
@@ -1771,6 +1839,8 @@ fn every_input() -> Vec<Input> {
             path: "/scratch/Novel (Desk).skrib".into(),
         },
         Input::ReceivedUsed { path: "/z".into() },
+        Input::Send,
+        Input::DontSend,
     ];
     for op in [
         "op-offer",
@@ -1779,6 +1849,7 @@ fn every_input() -> Vec<Input> {
         "op-result",
         "op-reply",
         "op-mine",
+        "op-reach",
         "op-join",
         "op-other",
     ] {
@@ -1831,6 +1902,11 @@ fn every_input() -> Vec<Input> {
                 detail: String::new(),
             },
             Input::Cancelled { op: op.clone() },
+            Input::Reached {
+                op: op.clone(),
+                session: "link-g9".into(),
+                peer: desk(),
+            },
         ]);
     }
     inputs
@@ -1866,7 +1942,10 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                 }
                 (None, None) => assert!(closes.is_empty() || unseen, "{context}"),
                 (None, Some(_)) => {
-                    assert!(matches!(input, Input::Prepared(Ok(_))), "{context}")
+                    assert!(
+                        matches!(input, Input::Prepared(Ok(_)) | Input::Reached { .. }),
+                        "{context}"
+                    )
                 }
             }
             if x.session().is_some() {
@@ -1880,6 +1959,8 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                             | Stage::Merging { .. }
                             | Stage::Reloading { .. }
                             | Stage::Replying { .. }
+                            | Stage::Confirming { .. }
+                            | Stage::Joining { peer: Some(_), .. }
                     ),
                     "{context}: {:?}",
                     x.stage()
@@ -1913,6 +1994,17 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                         "{context}"
                     );
                 }
+                if let Effect::Join { peer_key, .. } = effect {
+                    // After the guest's yes to that host: at once, or once its copy
+                    // is written again after a yes that sent nothing.
+                    assert!(
+                        (matches!(&before_stage, Stage::Confirming { peer: p, .. } if p.key == *peer_key)
+                            && input == Input::Send)
+                            || (matches!(&before_stage, Stage::Joining { peer: Some(p), run } if p.key == *peer_key && run.step == Step::WriteMine)
+                                && matches!(input, Input::CopyWritten { .. })),
+                        "{context}"
+                    );
+                }
                 if let Effect::Release { .. } = effect {
                     assert!(
                         matches!(
@@ -1938,6 +2030,13 @@ fn every_way_out_closes_the_session_and_nothing_leaves_without_the_yes() {
                                         ..
                                     },
                                     Input::Yes
+                                )
+                                | (
+                                    Stage::Confirming {
+                                        unsent: Some(_),
+                                        ..
+                                    },
+                                    Input::Send
                                 )
                         ),
                         "{context}"
@@ -2003,4 +2102,180 @@ fn closing_the_dialog_at_any_stage_ends_everything_once() {
         assert!(x.handle(Input::Dismissed).is_empty(), "{name}");
         assert!(!x.is_live(), "{name}");
     }
+}
+
+// ── the guest's yes ──────────────────────────────────────────────────────────
+
+/// The guest's no closes the session it holds (which tells the host no), ends
+/// with the no, and keeps the fields for a try again.
+#[test]
+fn the_guests_no_closes_its_session_and_keeps_the_fields() {
+    let mut x = confirming();
+    assert_eq!(
+        x.handle(Input::DontSend),
+        vec![Effect::Close {
+            session: "link-g".into()
+        }]
+    );
+    assert_eq!(ending(&x), &Ending::Withheld { peer: desk() });
+    assert_eq!(ending(&x).role(), Role::Guest);
+    assert_eq!(x.session(), None);
+    assert!(super::super::view::offers_again(ending(&x)));
+    x.handle(Input::Again);
+    assert_eq!(
+        *x.stage(),
+        Stage::Entering {
+            address: "192.168.1.20:41234".into(),
+            code: "abcd efgh jkmn pqrs tvwx".into()
+        }
+    );
+}
+
+/// Nothing is offered before the yes: the reach answers with the host, and only
+/// Send starts the exchange, for that host's key.
+#[test]
+fn nothing_is_offered_before_the_guests_yes() {
+    let mut x = reaching();
+    // Neither answer means anything before the host is reached.
+    assert!(x.handle(Input::Send).is_empty());
+    assert!(x.handle(Input::DontSend).is_empty());
+    assert!(matches!(x.stage(), Stage::Joining { run, peer: None } if run.step == Step::Reach));
+    let x = joining();
+    assert!(
+        matches!(x.stage(), Stage::Joining { run, peer: Some(p) } if run.step == Step::Join && *p == desk())
+    );
+}
+
+/// The dialog closed while the guest's writer decides: the session is closed,
+/// which tells the host no.
+#[test]
+fn closing_the_dialog_while_the_guest_decides_closes_its_session() {
+    let mut x = confirming();
+    assert_eq!(
+        x.handle(Input::Dismissed),
+        vec![Effect::Close {
+            session: "link-g".into()
+        }]
+    );
+    assert_eq!(*x.stage(), Stage::Closed);
+}
+
+/// A reach cancelled while it ran: when it answers anyway, its session is closed
+/// at once and the ending is a cancel.
+#[test]
+fn a_reach_answered_after_its_cancel_is_closed_at_once() {
+    let mut x = reaching();
+    assert_eq!(
+        x.handle(Input::Cancel),
+        vec![Effect::Cancel {
+            op: "op-reach".into()
+        }]
+    );
+    let effects = x.handle(Input::Reached {
+        op: "op-reach".into(),
+        session: "link-g".into(),
+        peer: desk(),
+    });
+    assert_eq!(
+        effects,
+        vec![Effect::Close {
+            session: "link-g".into()
+        }]
+    );
+    assert!(matches!(
+        ending(&x),
+        Ending::Cancelled {
+            step: Step::Reach,
+            ..
+        }
+    ));
+    assert_eq!(x.session(), None);
+}
+
+/// A yes that sent nothing (the copy did not read, or changed while copied, or
+/// the key was not the host's): the writer is asked again, the session kept, and
+/// the next yes writes the copy again before offering it.
+#[test]
+fn a_join_that_sent_nothing_asks_again_and_writes_the_copy_again() {
+    use frontend::link_management::{COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG};
+    for tag in [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG] {
+        let mut x = joining();
+        let error = format!("{tag} \"/scratch/mine.skrib\"");
+        assert!(
+            x.handle(Input::Failed {
+                op: "op-join".into(),
+                error: error.clone(),
+                detail: error.clone(),
+            })
+            .is_empty(),
+            "{tag}: nothing closed"
+        );
+        assert_eq!(
+            *x.stage(),
+            Stage::Confirming {
+                peer: desk(),
+                unsent: Some(error)
+            }
+        );
+        assert_eq!(
+            x.handle(Input::Send),
+            vec![Effect::WriteCopy {
+                label: "Desk".into()
+            }]
+        );
+        x.handle(Input::Started(Ok("op-mine-2".into())));
+        assert_eq!(
+            x.handle(Input::CopyWritten {
+                op: "op-mine-2".into(),
+                path: "/scratch/mine 2.skrib".into(),
+            }),
+            vec![Effect::Join {
+                session: "link-g".into(),
+                peer_key: "cd34".into(),
+                mine: "/scratch/mine 2.skrib".into(),
+            }]
+        );
+    }
+    // Any other failure of the join ends the exchange, the session closed.
+    let mut x = joining();
+    assert_eq!(
+        x.handle(Input::Failed {
+            op: "op-join".into(),
+            error: "[link-peer-gone]".into(),
+            detail: String::new(),
+        }),
+        vec![Effect::Close {
+            session: "link-g".into()
+        }]
+    );
+    assert!(matches!(
+        ending(&x),
+        Ending::Refused {
+            step: Step::Join,
+            peer: Some(_),
+            ..
+        }
+    ));
+}
+
+/// The host's wait says when a device is in and its writer decides.
+#[test]
+fn the_hosts_wait_says_when_the_guest_decides() {
+    let mut x = showing();
+    let op = x.running_op().unwrap().to_string();
+    x.handle(Input::Progress {
+        op,
+        phase: Phase::of(frontend::link_management::linking::PHASE_PEER_DECIDING),
+        percent: 20.0,
+    });
+    assert_eq!(x.running().unwrap().phase, Phase::PeerDeciding);
+}
+
+/// The size the other device announced is kept with an ending that holds what
+/// came, and not with one that holds nothing.
+#[test]
+fn the_size_of_what_came_is_kept_with_its_ending() {
+    let x = guest_received();
+    assert_eq!(ending(&x).incoming_size(), Some(2_400_000));
+    assert_eq!(ending(&x).without_incoming().incoming_size(), None);
 }

@@ -100,14 +100,30 @@ pub enum LinkError {
     /// address of this computer, or none could be bound.
     #[error("none of the addresses allowed can be listened on: {why}")]
     NoAllowedAddress { why: String },
+    /// The other device's writer chose not to go on: nothing was sent either way.
+    #[error("the other device declined: its writer chose not to send its copy")]
+    PeerDeclined,
+    /// The other device's writer did not say, within the time this side waits
+    /// ([`crate::GUEST_CONFIRM_LIMIT`]), whether it goes on: the session ended,
+    /// nothing sent either way.
+    #[error("the other device's writer did not say in time whether it goes on")]
+    PeerUnanswered,
+    /// The other device refused, before a byte of it was sent, a copy over the size
+    /// it takes.
+    #[error(
+        "the other device refused this copy of {size} bytes before any of it was sent: it takes at most {limit}"
+    )]
+    CopyRefusedTooLarge { size: u64, limit: u64 },
     /// A payload, a typed code or an address that does not read.
     #[error("not a code to open a session with: {why}")]
     NotACode { why: &'static str },
-    /// The other device speaks another version of the exchange.
-    #[error("the other device speaks another version of the exchange")]
+    /// The other device speaks another version of the exchange: both need the same
+    /// version.
+    #[error("the other device runs another version of the exchange; update both")]
     OtherVersion,
-    /// A copy over [`crate::MAX_COPY_BYTES`].
-    #[error("a copy of {size} bytes, over the limit of {limit}")]
+    /// A copy announced over the size this side takes (at most
+    /// [`crate::MAX_COPY_BYTES`]): refused before a byte of it was sent.
+    #[error("a copy of {size} bytes, over the limit of {limit}: refused before any of it was sent")]
     CopyTooLarge { size: u64, limit: u64 },
     /// This program's private state does not read: its key file is damaged.
     #[error("the private state at '{}' does not read: {why}", path.display())]

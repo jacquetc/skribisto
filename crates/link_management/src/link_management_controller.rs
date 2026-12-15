@@ -10,6 +10,7 @@ use crate::JoinLinkDto;
 use crate::LinkClosedDto;
 use crate::LinkJoinedDto;
 use crate::LinkPeerDto;
+use crate::LinkReachedDto;
 use crate::LinkRepliedDto;
 use crate::LinkServedDto;
 use crate::ListPairedDevicesDto;
@@ -17,6 +18,7 @@ use crate::PairedDeviceForgottenDto;
 use crate::PairedDevicesDto;
 use crate::PrepareLinkDto;
 use crate::PreparedLinkDto;
+use crate::ReachLinkDto;
 use crate::ReplyLinkDto;
 use crate::ServeLinkDto;
 use crate::units_of_work::await_link_peer_uow::AwaitLinkPeerUnitOfWorkFactory;
@@ -25,6 +27,7 @@ use crate::units_of_work::forget_paired_device_uow::ForgetPairedDeviceUnitOfWork
 use crate::units_of_work::join_link_uow::JoinLinkUnitOfWorkFactory;
 use crate::units_of_work::list_paired_devices_uow::ListPairedDevicesUnitOfWorkFactory;
 use crate::units_of_work::prepare_link_uow::PrepareLinkUnitOfWorkFactory;
+use crate::units_of_work::reach_link_uow::ReachLinkUnitOfWorkFactory;
 use crate::units_of_work::reply_link_uow::ReplyLinkUnitOfWorkFactory;
 use crate::units_of_work::serve_link_uow::ServeLinkUnitOfWorkFactory;
 use crate::use_cases::await_link_peer_uc::AwaitLinkPeerUseCase;
@@ -33,6 +36,7 @@ use crate::use_cases::forget_paired_device_uc::ForgetPairedDeviceUseCase;
 use crate::use_cases::join_link_uc::JoinLinkUseCase;
 use crate::use_cases::list_paired_devices_uc::ListPairedDevicesUseCase;
 use crate::use_cases::prepare_link_uc::PrepareLinkUseCase;
+use crate::use_cases::reach_link_uc::ReachLinkUseCase;
 use crate::use_cases::reply_link_uc::ReplyLinkUseCase;
 use crate::use_cases::serve_link_uc::ServeLinkUseCase;
 use anyhow::Result;
@@ -184,6 +188,47 @@ pub fn close_link(
     let mut uc = CloseLinkUseCase::new(Box::new(uow_context));
     let return_dto = uc.execute(dto)?;
     Ok(return_dto)
+}
+
+pub fn reach_link(
+    db_context: &DbContext,
+    event_hub: &Arc<EventHub>,
+    long_operation_manager: &mut LongOperationManager,
+    dto: &ReachLinkDto,
+) -> Result<String> {
+    let uow_context = ReachLinkUnitOfWorkFactory::new(db_context, event_hub);
+    let uc = ReachLinkUseCase::new(Box::new(uow_context), dto);
+    let operation_id = long_operation_manager.start_operation(uc);
+    Ok(operation_id)
+}
+
+pub fn get_reach_link_progress(
+    long_operation_manager: &LongOperationManager,
+    operation_id: &str,
+) -> Option<OperationProgress> {
+    long_operation_manager.get_operation_progress(operation_id)
+}
+
+/// The result of a reach_link operation, for a caller that polls.
+///
+/// `Ok(None)` means the operation is still running, and nothing else does.
+/// `Ok(Some(_))` is returned only for an operation that completed. An
+/// operation that failed, was cancelled, or is not known returns an error that
+/// downcasts to `common::long_operation::OperationError`. An answer other than
+/// "running" stays the same, `cleanup_finished_operations` included, until the
+/// manager forgets the operation, more than its `finished_retention()` of
+/// other operations having ended since: then it is `OperationError::Forgotten`.
+pub fn get_reach_link_result(
+    long_operation_manager: &LongOperationManager,
+    operation_id: &str,
+) -> Result<Option<LinkReachedDto>> {
+    let Some(result_json) = long_operation_manager.get_operation_outcome(operation_id)? else {
+        return Ok(None);
+    };
+    // Parse the JSON string into a LinkReachedDto
+    let result_dto: LinkReachedDto = serde_json::from_str(&result_json)?;
+
+    Ok(Some(result_dto))
 }
 
 pub fn join_link(

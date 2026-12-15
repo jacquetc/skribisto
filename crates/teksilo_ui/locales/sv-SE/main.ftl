@@ -5043,6 +5043,38 @@ exchange-comparing-title = Jämför det som { $peer } skickade
 exchange-comparing-text = Det här projektet sparas först och jämförs sedan med det som { $peer } skickade. Den här dialogen stängs när jämförelsen startar.
 exchange-ended-not-compared = Jämförelsen startade inte. Det som { $peer } skickade finns fortfarande på den här datorn.
 exchange-compare-copy-gone = Ingenting jämfördes: det som { $peer } skickade finns inte längre på den här datorn.
+# Enheten som angav koden har nått enheten som visar den, och får frågan om den ska skicka sin kopia. { $peer } är namnet på enheten som visar koden.
+exchange-reaching-title = Ansluter till den andra enheten
+exchange-phase-reaching = Ansluter till den andra enheten och kontrollerar koden…
+exchange-confirming-title = Du har nått { $peer }
+exchange-confirming-question = Skicka det här projektets kopia till { $peer }?
+exchange-host-first-time = Det är första gången den här datorn ansluter till { $peer }. Kontrollera att det är enheten som visar koden.
+exchange-host-known = Den här datorn har utväxlat med { $peer } förut.
+exchange-host-known-as = Den här datorn har utväxlat med den här enheten förut, när den hette { $known_as }.
+exchange-confirming-nothing-sent = Ingenting av det här projektet har skickats. Ingenting skickas innan du svarar, och { $peer } måste fortfarande säga ja efter dig.
+exchange-confirming-limit = { $peer } väntar på ditt svar i högst { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   }.
+exchange-confirming-unsent = Ingenting skickades, och { $peer } väntar fortfarande på ditt svar. Skicka skriver det här projektets kopia igen och skickar den; Skicka inte avslutar sessionen.
+exchange-send = Skicka
+exchange-dont-send = Skicka inte
+exchange-withheld-title = Du skickade inte
+exchange-withheld = Du skickade inte det här projektet till { $peer }. { $peer } fick veta det, ingenting skickades, och sessionen är stängd.
+exchange-joining-title-named = Utväxlar med { $peer }
+exchange-phase-waiting-guest-named = Väntar på { $peer }: den som skriver där kanske håller på att svara, eller att slå ihop de två versionerna.
+exchange-peer-deciding = En enhet har nått den här datorn. Den som skriver där bestämmer om enhetens kopia ska skickas; ingenting har skickats.
+# { $size } är en storlek som 2,4 MB.
+exchange-incoming-size = Det som { $peer } skickade är { $size } stort.
+exchange-refused-peer-declined = Den andra enheten avböjde: den som skriver där valde att inte skicka enhetens kopia. Ingenting skickades åt något håll, och sessionen är stängd.
+exchange-refused-unanswered-host = Den som skriver på den andra enheten sa inte inom { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   } om enhetens kopia ska skickas, så sessionen stängdes. Ingenting skickades.
+exchange-refused-unanswered-guest = Du svarade inte inom { $minutes ->
+       [one] { $minutes } minut
+      *[other] { $minutes } minuter
+   }, så den andra enheten slutade vänta och stängde sin session. Ingenting skickades.
 
 ## Hur ett steg i ett utbyte som har stoppat beskrivs. ”Den andra enheten” är enheten på andra
 ## sidan.

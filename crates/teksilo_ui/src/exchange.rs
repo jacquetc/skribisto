@@ -60,8 +60,8 @@ use frontend::common::event::Event;
 use frontend::common::event::EventHub;
 use frontend::copy_management::WriteSharedCopyDto;
 use frontend::link_management::{
-    AwaitLinkPeerDto, CloseLinkDto, JoinLinkDto, PrepareLinkDto, PreparedLinkDto, ReplyLinkDto,
-    ServeLinkDto,
+    AwaitLinkPeerDto, CloseLinkDto, JoinLinkDto, PrepareLinkDto, PreparedLinkDto, ReachLinkDto,
+    ReplyLinkDto, ServeLinkDto,
 };
 
 use crate::app_ids::AppIds;
@@ -127,16 +127,20 @@ pub(crate) type PreparePort = Arc<
         + Send
         + Sync,
 >;
+/// `reach_link`, as [`Ports`] calls it: the id of the long operation started.
+pub(crate) type ReachPort = Rc<dyn Fn(&AppContext, &ReachLinkDto) -> anyhow::Result<String>>;
 /// `join_link`, as [`Ports`] calls it: the id of the long operation started.
 pub(crate) type JoinPort = Rc<dyn Fn(&AppContext, &JoinLinkDto) -> anyhow::Result<String>>;
 
-/// The two calls that open a session, and the addresses a guest may be sent to,
-/// which the tests run over loopback (`link_management::linking::prepare_with`,
-/// `join_with`, `AddressPolicy::Loopback`). Every other step goes through
-/// `frontend`'s commands as they are.
+/// The two calls that open a session (`prepare_link`, `reach_link`), and the
+/// addresses a guest may be sent to, which the tests run over loopback
+/// (`link_management::linking::prepare_with`, `reach_with`,
+/// `AddressPolicy::Loopback`); and `join_link`, which the tests watch. Every other
+/// step goes through `frontend`'s commands as they are.
 #[derive(Clone)]
 pub(crate) struct Ports {
     pub(crate) prepare: PreparePort,
+    pub(crate) reach: ReachPort,
     pub(crate) join: JoinPort,
     pub(crate) policy: device_link::AddressPolicy,
 }
@@ -148,6 +152,7 @@ impl Ports {
             prepare: Arc::new(|db, hub, dto| {
                 frontend::link_management::link_management_controller::prepare_link(db, hub, dto)
             }),
+            reach: Rc::new(links::reach_link),
             join: Rc::new(links::join_link),
             policy: device_link::AddressPolicy::PrivateLan,
         }
@@ -474,6 +479,7 @@ impl ExchangeViewModel {
             | Stage::Replying { .. } => Input::Cancel,
             Stage::ShowingCode { .. } => Input::Stop,
             Stage::Asking { .. }
+            | Stage::Confirming { .. }
             | Stage::Deciding { .. }
             | Stage::Merging { .. }
             | Stage::Reloading { .. }
@@ -669,32 +675,48 @@ impl ExchangeViewModel {
                 )
                 .map_err(|e| format!("{e:#}"))
             })),
-            Effect::Join { target, mine } => {
+            Effect::Reach { target } => {
                 let Some(state_dir) = self.inner.state_dir.clone() else {
                     return Some(Input::Started(Err(no_state_dir())));
-                };
-                let scratch = match self.scratch() {
-                    Ok(scratch) => scratch,
-                    Err(e) => return Some(Input::Started(Err(e))),
                 };
                 let (payload, address, code) = match target {
                     JoinTarget::Payload(payload) => (payload, String::new(), String::new()),
                     JoinTarget::Typed { address, code } => (String::new(), address, code),
                 };
                 Some(Input::Started(
-                    (self.inner.ports.join)(
+                    (self.inner.ports.reach)(
                         app,
-                        &JoinLinkDto {
+                        &ReachLinkDto {
                             payload,
                             address,
                             code,
-                            mine_path: mine,
                             label: (self.inner.label)(),
+                            state_dir: state_dir.to_string_lossy().into_owned(),
+                        },
+                    )
+                    .map_err(|e| format!("{e:#}")),
+                ))
+            }
+            Effect::Join {
+                session,
+                peer_key,
+                mine,
+            } => {
+                let scratch = match self.scratch() {
+                    Ok(scratch) => scratch,
+                    Err(e) => return Some(Input::Started(Err(e))),
+                };
+                Some(Input::Started(
+                    (self.inner.ports.join)(
+                        app,
+                        &JoinLinkDto {
+                            session_id: session,
+                            peer_key,
+                            mine_path: mine,
                             scratch_dir: scratch.path().to_string_lossy().into_owned(),
                             // The guest waits as long as the host's writer may take to
                             // answer and to bring the two together.
                             wait_secs: frontend::link_management::REVIEW_LIMIT.as_secs(),
-                            state_dir: state_dir.to_string_lossy().into_owned(),
                         },
                     )
                     .map_err(|e| format!("{e:#}")),
@@ -973,6 +995,15 @@ impl ExchangeViewModel {
                 Ok(None) => missing(op),
                 Err(e) => failed(e, op),
             },
+            Step::Reach => match links::get_reach_link_result(app, &op) {
+                Ok(Some(dto)) => Input::Reached {
+                    op,
+                    session: dto.session_id.clone(),
+                    peer: state::Peer::reached(&dto),
+                },
+                Ok(None) => missing(op),
+                Err(e) => failed(e, op),
+            },
             Step::Join => match links::get_join_link_result(app, &op) {
                 Ok(Some(mut dto)) => {
                     dto.incoming_path = self.name_received(&dto.incoming_path, &dto.peer_label);
@@ -1011,7 +1042,7 @@ fn screen_of(stage: &Stage) -> Stage {
         Stage::ShowingCode { wait: run, .. }
         | Stage::Hosting { run, .. }
         | Stage::Replying { run, .. }
-        | Stage::Joining { run } => quiet(run),
+        | Stage::Joining { run, .. } => quiet(run),
         _ => {}
     }
     stage

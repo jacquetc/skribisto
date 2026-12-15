@@ -9,5 +9,6 @@ pub(crate) mod forget_paired_device_uow;
 pub(crate) mod join_link_uow;
 pub(crate) mod list_paired_devices_uow;
 pub(crate) mod prepare_link_uow;
+pub(crate) mod reach_link_uow;
 pub(crate) mod reply_link_uow;
 pub(crate) mod serve_link_uow;

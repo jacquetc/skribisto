@@ -20,10 +20,10 @@ use frontend::link_management::{
     COPY_UNREADABLE_TAG, ENDED_WITHOUT_RESULT_TAG, EXPIRED_TAG, FRAME_TOO_LARGE_TAG,
     HANDSHAKE_REFUSED_TAG, LOCAL_ERROR_TAG, NO_ALLOWED_ADDRESS_TAG, NO_PLACE_TAG,
     NO_PRIVATE_ADDRESS_TAG, NO_SESSION_TAG, NOT_A_CODE_TAG, NOT_AN_ADDRESS_TAG, NOT_CONFIRMED_TAG,
-    NOT_PRIVATE_TAG, OTHER_PROJECT_TAG, OTHER_VERSION_TAG, PEER_GONE_TAG, RECEIPT_UNCONFIRMED_TAG,
-    SESSION_CLOSED_TAG, STATE_UNREADABLE_TAG, TIMED_OUT_TAG, TOO_MANY_ATTEMPTS_TAG,
-    TOO_MANY_CONNECTIONS_TAG, TRANSFER_DAMAGED_TAG, UNEXPECTED_MESSAGE_TAG, UNREACHABLE_TAG,
-    WRONG_CODE_TAG, WRONG_STEP_TAG,
+    NOT_PRIVATE_TAG, OTHER_PROJECT_TAG, OTHER_VERSION_TAG, PEER_DECLINED_TAG, PEER_GONE_TAG,
+    RECEIPT_UNCONFIRMED_TAG, SESSION_CLOSED_TAG, STATE_UNREADABLE_TAG, TIMED_OUT_TAG,
+    TOO_MANY_ATTEMPTS_TAG, TOO_MANY_CONNECTIONS_TAG, TRANSFER_DAMAGED_TAG, UNANSWERED_TAG,
+    UNEXPECTED_MESSAGE_TAG, UNREACHABLE_TAG, WRONG_CODE_TAG, WRONG_STEP_TAG,
 };
 use frontend::link_management::{
     JoinLinkOutcome, JoinRelation, LinkRelation, ReplyLinkOutcome, ServeLinkOutcome,
@@ -100,12 +100,19 @@ pub(crate) enum Refusal {
     NoPlace,
     NotConfirmed,
     WrongStep,
+    /// The other device's writer chose not to go on.
+    PeerDeclined,
+    /// The host's: the guest's writer did not answer in time.
+    UnansweredHost,
+    /// The guest's: this writer did not answer in time, and the host stopped
+    /// waiting.
+    UnansweredGuest,
 }
 
 impl Refusal {
     /// Every sentence, for the tests that read each in every locale.
     #[cfg(test)]
-    pub(crate) const ALL: [Refusal; 52] = [
+    pub(crate) const ALL: [Refusal; 55] = [
         Refusal::CancelledNothing,
         Refusal::CancelledAwait,
         Refusal::CancelledWriteOffer,
@@ -158,6 +165,9 @@ impl Refusal {
         Refusal::NoPlace,
         Refusal::NotConfirmed,
         Refusal::WrongStep,
+        Refusal::PeerDeclined,
+        Refusal::UnansweredHost,
+        Refusal::UnansweredGuest,
     ];
 
     /// The sentence. `subject` is what follows the tag (an address, a path), when
@@ -225,6 +235,13 @@ impl Refusal {
             Refusal::NoPlace => tr!(exchange_refused_no_place()),
             Refusal::NotConfirmed => tr!(exchange_refused_not_confirmed()),
             Refusal::WrongStep => tr!(exchange_refused_wrong_step()),
+            Refusal::PeerDeclined => tr!(exchange_refused_peer_declined()),
+            Refusal::UnansweredHost => tr!(exchange_refused_unanswered_host(
+                minutes = minutes(frontend::link_management::GUEST_CONFIRM_LIMIT)
+            )),
+            Refusal::UnansweredGuest => tr!(exchange_refused_unanswered_guest(
+                minutes = minutes(frontend::link_management::GUEST_CONFIRM_LIMIT)
+            )),
         }
     }
 }
@@ -239,12 +256,12 @@ pub(crate) fn cancelled(step: Step) -> Refusal {
         Step::WriteResult => Refusal::CancelledWriteResult,
         Step::Reply => Refusal::CancelledReply,
         Step::WriteMine => Refusal::CancelledWriteMine,
-        Step::Join => Refusal::CancelledJoin,
+        Step::Reach | Step::Join => Refusal::CancelledJoin,
     }
 }
 
 /// Every tag `link_management` answers with.
-pub(crate) const LINK_TAGS: [&str; 33] = [
+pub(crate) const LINK_TAGS: [&str; 35] = [
     CANCELLED_TAG,
     CANCELLED_AFTER_SENT_TAG,
     RECEIPT_UNCONFIRMED_TAG,
@@ -278,6 +295,8 @@ pub(crate) const LINK_TAGS: [&str; 33] = [
     NO_PLACE_TAG,
     NOT_CONFIRMED_TAG,
     WRONG_STEP_TAG,
+    PEER_DECLINED_TAG,
+    UNANSWERED_TAG,
 ];
 
 /// How the tag `tag`, answered by `step`, is said. `None` for a text that is not
@@ -366,6 +385,14 @@ pub(crate) fn refusal(step: Step, tag: &str) -> Option<Refusal> {
         t if t == NO_PLACE_TAG => Refusal::NoPlace,
         t if t == NOT_CONFIRMED_TAG => Refusal::NotConfirmed,
         t if t == WRONG_STEP_TAG => Refusal::WrongStep,
+        t if t == PEER_DECLINED_TAG => Refusal::PeerDeclined,
+        t if t == UNANSWERED_TAG => {
+            if guest {
+                Refusal::UnansweredGuest
+            } else {
+                Refusal::UnansweredHost
+            }
+        }
         _ => return None,
     })
 }

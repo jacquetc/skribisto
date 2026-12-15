@@ -5242,10 +5242,16 @@ features:
         is_list: true
       - name: port
         type: uinteger
-  # Wait until a guest opens the session with one of its codes. Ends with who it is, as
+  # Wait until a guest opens the session with one of its codes and its writer says yes to
+  # this host (reach_link, then join_link on the guest's side). Ends with who it is, as
   # the handshake proved it: nothing of the project has been sent, and nothing is until
-  # the caller hands peer_key to serve_link. A failed attempt does not end the wait; the
-  # third does, and the session with it.
+  # the caller hands peer_key to serve_link. While the guest's writer decides, the phase
+  # reported is link.peer_deciding; its no ends the session ([link-peer-declined]), and
+  # so does no answer within device_link::GUEST_CONFIRM_LIMIT ([link-timed-out]) or a
+  # guest gone meanwhile ([link-peer-gone]). A failed attempt does not end the wait; the
+  # third does, and the session with it. An attempt of a device of another version ends
+  # this wait with [link-other-version] and the session listens on: a caller may wait
+  # again.
   - name: await_link_peer
     entities: []
     undoable: false
@@ -5371,6 +5377,12 @@ features:
         type: string
       - name: other_fp
         type: string
+      # The size, in bytes, the guest announced for its copy before any of it moved;
+      # 0 when it offered none. A copy over what this side takes
+      # (skrib_format::MAX_PROJECT_BYTES) is refused before a byte of it moves
+      # ([link-copy-too-large]).
+      - name: peer_copy_size
+        type: uinteger
   # After serve_link said BothChanged or NoCommonState: send the guest the result, the
   # copy at result_path (the merged project, written by write_shared_copy), or nothing
   # when result_path is empty (the two are kept apart). The session then ends.
@@ -5406,7 +5418,9 @@ features:
         # is sent, [link-other-project].)
         - SentNotTaken
   # End the session: its listener, its connection, its thread. A guest not yet answered
-  # is told no. Nothing is left open; a session that had already ended says NotOpen.
+  # is told no. On the guest's side (a session reach_link opened and join_link did not
+  # take), the host is told this side declined, and nothing was sent. Nothing is left
+  # open; a session that had already ended says NotOpen.
   - name: close_link
     entities: []
     undoable: false
@@ -5426,18 +5440,21 @@ features:
         enum_values:
         - NotOpen
         - Closed
-  # The guest's side: open the host's session with the scanned payload, or with an
-  # address and a typed code; offer the copy at mine_path (written by write_shared_copy;
-  # empty for a device that has none yet); and take what the host sends into
-  # scratch_dir. wait_secs bounds each wait for the host's writer: the yes, and the
-  # result of a merge.
-  - name: join_link
+  # The guest's first step: open the host's session with the text of its QR code, or with
+  # an address and a typed code, and say who answered, as the handshake proved it: the
+  # host's label, and whether this program has exchanged with that host before (by its
+  # key). Nothing of the project is read or sent; the host waits for this side's
+  # answer. The answer is join_link with this session_id and peer_key (yes), or
+  # close_link with this session_id (no: the host is told this side declined). With no
+  # answer within device_link::GUEST_CONFIRM_LIMIT of the handshake the host ends the
+  # session, and this side lets it go too ([link-timed-out] at join_link).
+  - name: reach_link
     entities: []
     undoable: false
     read_only: true
     long_operation: true
     dto_in:
-      name: JoinLinkDto
+      name: ReachLinkDto
       fields:
       # The text of the QR code; empty when address and code are typed.
       - name: payload
@@ -5448,10 +5465,54 @@ features:
       # The twenty characters, groups and case as typed.
       - name: code
         type: string
-      - name: mine_path
-        type: string
       # What this device is called on the host.
       - name: label
+        type: string
+      # Where this program keeps its key and the devices it knows. Required.
+      - name: state_dir
+        type: string
+    dto_out:
+      name: LinkReachedDto
+      fields:
+      # Names the guest's session in join_link and close_link.
+      - name: session_id
+        type: string
+      # What the host calls itself.
+      - name: peer_label
+        type: string
+      # Whether this program has exchanged with that host before (by its key).
+      - name: peer_known
+        type: boolean
+      # The label it was known under, when known; empty otherwise.
+      - name: peer_known_as
+        type: string
+      # The host's public key, hex: what join_link is handed back once the writer has
+      # said yes to this host.
+      - name: peer_key
+        type: string
+  # The guest's side of the exchange, once its writer has said yes to the host
+  # reach_link named: the yes is told to the host (bound to the session's handshake),
+  # then this side waits for the host's writer, offers the copy at mine_path (written by
+  # write_shared_copy; empty for a device that has none yet), and takes what the host
+  # sends into scratch_dir. The copy at mine_path is taken once, before the yes leaves:
+  # one that does not read leaves the session as it was. Every copy is announced with
+  # its size and sent only once its receiver said it takes that size.
+  - name: join_link
+    entities: []
+    undoable: false
+    read_only: true
+    long_operation: true
+    dto_in:
+      name: JoinLinkDto
+      fields:
+      # The session_id reach_link returned.
+      - name: session_id
+        type: string
+      # The peer_key reach_link returned: the writer's yes to that host. Any other key
+      # is refused ([link-not-confirmed]), nothing said to the host.
+      - name: peer_key
+        type: string
+      - name: mine_path
         type: string
       - name: scratch_dir
         type: string
@@ -5462,9 +5523,6 @@ features:
       # limit); more is taken as that.
       - name: wait_secs
         type: uinteger
-      # Where this program keeps its key and the devices it knows. Required.
-      - name: state_dir
-        type: string
     dto_out:
       name: LinkJoinedDto
       fields:
@@ -5524,6 +5582,12 @@ features:
         type: string
       - name: other_fp
         type: string
+      # The size, in bytes, the host announced for its copy (or for the result of the
+      # merge, when one came) before any of it moved; 0 when none was announced. A copy
+      # over what this side takes (skrib_format::MAX_PROJECT_BYTES) is refused before a
+      # byte of it moves ([link-copy-too-large]).
+      - name: peer_copy_size
+        type: uinteger
   # The devices this program has exchanged with, most recently seen first, one list per
   # field in the same order.
   - name: list_paired_devices

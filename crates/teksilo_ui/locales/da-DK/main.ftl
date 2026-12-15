@@ -5645,6 +5645,38 @@ exchange-comparing-title = Sammenligner det, { $peer } sendte
 exchange-comparing-text = Dette projekt gemmes først og sammenlignes derefter med det, { $peer } sendte. Denne dialog lukkes, når sammenligningen starter.
 exchange-ended-not-compared = Sammenligningen startede ikke. Det, { $peer } sendte, er stadig på denne computer.
 exchange-compare-copy-gone = Intet blev sammenlignet: det, { $peer } sendte, er ikke længere på denne computer.
+# Enheden, der indtastede koden, har fået forbindelse til enheden, der viser den, og bliver spurgt, om den sender sin kopi. { $peer } er navnet på enheden, der viser koden.
+exchange-reaching-title = Opretter forbindelse til den anden enhed
+exchange-phase-reaching = Opretter forbindelse til den anden enhed og tjekker koden…
+exchange-confirming-title = Du har fået forbindelse til { $peer }
+exchange-confirming-question = Sende dette projekts kopi til { $peer }?
+exchange-host-first-time = Det er første gang, denne computer opretter forbindelse til { $peer }. Sørg for, at det er den enhed, der viser koden.
+exchange-host-known = Denne computer har udvekslet med { $peer } før.
+exchange-host-known-as = Denne computer har udvekslet med denne enhed før, da den hed { $known_as }.
+exchange-confirming-nothing-sent = Intet fra dette projekt er blevet sendt. Intet sendes, før du svarer, og { $peer } skal stadig sige ja efter dig.
+exchange-confirming-limit = { $minutes ->
+    [one] { $peer } venter i op til { $minutes } minut på dit svar.
+   *[other] { $peer } venter i op til { $minutes } minutter på dit svar.
+}
+exchange-confirming-unsent = Intet blev sendt, og { $peer } venter stadig på dit svar. Send skriver dette projekts kopi igen og sender den; Send ikke afslutter sessionen.
+exchange-send = Send
+exchange-dont-send = Send ikke
+exchange-withheld-title = Du sendte ikke
+exchange-withheld = Du sendte ikke dette projekt til { $peer }. { $peer } fik besked, intet blev sendt, og sessionen er lukket.
+exchange-joining-title-named = Udveksler med { $peer }
+exchange-phase-waiting-guest-named = Venter på { $peer }: den, der skriver dér, er måske ved at svare eller ved at flette de to versioner sammen.
+exchange-peer-deciding = En enhed har fået forbindelse til denne computer. Den, der skriver dér, beslutter, om enhedens kopi skal sendes; intet er blevet sendt.
+# { $size } er en størrelse som 2,4 MB.
+exchange-incoming-size = Det, { $peer } sendte, fylder { $size }.
+exchange-refused-peer-declined = Den anden enhed afviste: den, der skriver dér, valgte ikke at sende enhedens kopi. Intet blev sendt i nogen retning, og sessionen er lukket.
+exchange-refused-unanswered-host = { $minutes ->
+    [one] Den, der skriver på den anden enhed, sagde ikke inden for { $minutes } minut, om enhedens kopi skal sendes, så sessionen blev lukket. Intet blev sendt.
+   *[other] Den, der skriver på den anden enhed, sagde ikke inden for { $minutes } minutter, om enhedens kopi skal sendes, så sessionen blev lukket. Intet blev sendt.
+}
+exchange-refused-unanswered-guest = { $minutes ->
+    [one] Du svarede ikke inden for { $minutes } minut, så den anden enhed holdt op med at vente og lukkede sin session. Intet blev sendt.
+   *[other] Du svarede ikke inden for { $minutes } minutter, så den anden enhed holdt op med at vente og lukkede sin session. Intet blev sendt.
+}
 
 ## Hvordan et trin i en udveksling, der stoppede, beskrives. »Den anden enhed« er enheden i den
 ## anden ende.

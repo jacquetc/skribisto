@@ -5022,6 +5022,38 @@ exchange-comparing-title = Komparado de tio, kion { $peer } sendis
 exchange-comparing-text = Ĉi tiu verko estas unue konservata, poste komparata kun tio, kion { $peer } sendis. Ĉi tiu dialogo fermiĝas, kiam la komparado komenciĝas.
 exchange-ended-not-compared = La komparado ne komenciĝis. Tio, kion { $peer } sendis, estas ankoraŭ en ĉi tiu komputilo.
 exchange-compare-copy-gone = Nenio estis komparita: tio, kion { $peer } sendis, ne plu estas en ĉi tiu komputilo.
+# La aparato, kiu entajpis la kodon, atingis la aparaton, kiu montras ĝin, kaj estas demandata, ĉu sendi sian kopion. { $peer } estas la nomo de la aparato, kiu montras la kodon.
+exchange-reaching-title = Konektiĝo al la alia aparato
+exchange-phase-reaching = Konektiĝo al la alia aparato kaj kontrolo de la kodo…
+exchange-confirming-title = Vi atingis { $peer }
+exchange-confirming-question = Ĉu sendi la kopion de ĉi tiu verko al { $peer }?
+exchange-host-first-time = Estas la unua fojo, ke ĉi tiu komputilo konektiĝas al { $peer }. Certiĝu, ke ĝi estas la aparato, kiu montras la kodon.
+exchange-host-known = Ĉi tiu komputilo jam interŝanĝis kun { $peer } antaŭe.
+exchange-host-known-as = Ĉi tiu komputilo jam interŝanĝis kun ĉi tiu aparato antaŭe, kiam ĝi nomiĝis { $known_as }.
+exchange-confirming-nothing-sent = Nenio el ĉi tiu verko estis sendita. Nenio estas sendata, antaŭ ol vi respondas, kaj { $peer } ankoraŭ devas diri jes post vi.
+exchange-confirming-limit = { $minutes ->
+    [one] { $peer } atendas vian respondon dum maksimume { $minutes } minuto.
+   *[other] { $peer } atendas vian respondon dum maksimume { $minutes } minutoj.
+}
+exchange-confirming-unsent = Nenio estis sendita, kaj { $peer } ankoraŭ atendas vian respondon. Sendi skribas la kopion de ĉi tiu verko denove kaj sendas ĝin; Ne sendi finas la seancon.
+exchange-send = Sendi
+exchange-dont-send = Ne sendi
+exchange-withheld-title = Vi ne sendis
+exchange-withheld = Vi ne sendis ĉi tiun verkon al { $peer }. Oni sciigis tion al { $peer }, nenio estis sendita, kaj la seanco estas fermita.
+exchange-joining-title-named = Interŝanĝo kun { $peer }
+exchange-phase-waiting-guest-named = Atendado de { $peer }: ĝia verkisto eble respondas, aŭ kunfandas la du versiojn.
+exchange-peer-deciding = Aparato atingis ĉi tiun komputilon. Ĝia verkisto decidas, ĉu sendi ĝian kopion; nenio estis sendita.
+# { $size } estas grando kiel 2,4 MB.
+exchange-incoming-size = Tio, kion { $peer } sendis, havas grandon de { $size }.
+exchange-refused-peer-declined = La alia aparato rifuzis: ĝia verkisto elektis ne sendi ĝian kopion. Nenio estis sendita, nek tien nek reen, kaj la seanco estas fermita.
+exchange-refused-unanswered-host = { $minutes ->
+    [one] La verkisto de la alia aparato ne diris ene de { $minutes } minuto, ĉu ĝia kopio estos sendita, do la seanco fermiĝis. Nenio estis sendita.
+   *[other] La verkisto de la alia aparato ne diris ene de { $minutes } minutoj, ĉu ĝia kopio estos sendita, do la seanco fermiĝis. Nenio estis sendita.
+}
+exchange-refused-unanswered-guest = { $minutes ->
+    [one] Vi ne respondis ene de { $minutes } minuto, do la alia aparato ĉesis atendi kaj fermis sian seancon. Nenio estis sendita.
+   *[other] Vi ne respondis ene de { $minutes } minutoj, do la alia aparato ĉesis atendi kaj fermis sian seancon. Nenio estis sendita.
+}
 
 ## Kiel estas dirata paŝo de interŝanĝo, kiu haltis. «La alia aparato» estas la aparato ĉe la
 ## alia flanko.

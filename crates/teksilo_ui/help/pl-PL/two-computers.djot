@@ -133,11 +133,16 @@ internet.
 2. Inne urządzenie może odczytać kod z ekranu. Na innym komputerze otwórz swoją kopię projektu,
    wybierz *Projekt ▸ Wymiana z innym urządzeniem…*, a potem *Wpisz kod*, i wpisz jeden z adresów
    oraz kod. Wielkość liter nie ma znaczenia, a myślniki można pominąć.
-3. Ten komputer podaje nazwę urządzenia, które się zgłosiło, i mówi, czy była już z nim wymiana.
+3. Drugi komputer podaje nazwę tego i mówi, czy była już z nim wymiana. Nic z jego projektu nie
+   zostanie wysłane, zanim wybierzesz tam *Wyślij*; wybierz *Nie wysyłaj*, jeśli to nie jest
+   komputer, którego się spodziewasz, a ten komputer zostanie o tym poinformowany. W tym czasie
+   ten komputer mówi, że połączyło się z nim urządzenie i że trwa tam decyzja.
+4. Ten komputer podaje nazwę urządzenia, które się zgłosiło, i mówi, czy była już z nim wymiana.
    Nic nie zostanie wysłane, zanim wybierzesz *Wymień się*. Wybierz *Odmów*, jeśli to nie jest
    urządzenie, którego się spodziewasz. Jeśli Twoja kopia zmieni się albo nie da się jej ponownie
    odczytać w chwili wysyłania, nic nie zostanie wysłane, okno o tym powie, a drugie urządzenie
-   nadal czeka: *Wymień się* zapisuje kopię ponownie i ją wysyła.
+   nadal czeka: *Wymień się* zapisuje kopię ponownie i ją wysyła. To samo dotyczy *Wyślij* na
+   drugim komputerze.
 
 Oba porównują wtedy swoje wersje, tak jak robi to *Wczytaj kopię…*, na podstawie zapisu stanów,
 który przechowuje każdy plik:
@@ -164,6 +169,9 @@ który przechowuje każdy plik:
   drugie urządzenie nadal ma własną wersję.
 - Tam, gdzie drugie urządzenie otrzymało Twoją wersję, oznajmiło, że ją przyjmuje: nic tam nie
   zostanie zastąpione, dopóki ktoś nie zdecyduje na drugim urządzeniu.
+- Każda kopia jest zapowiadana wraz ze swoim rozmiarem, zanim cokolwiek z niej zostanie wysłane, a
+  okno podaje, jaki rozmiar ma to, co przyszło. Kopia większa, niż może być projekt, zostaje
+  odrzucona, zanim cokolwiek z niej zostanie wysłane.
 
 *Anuluj* prosi wymianę o zatrzymanie. Okno mówi, kiedy się zatrzymała i co do tego czasu już się
 stało: kopia, która dotarła już do drugiego urządzenia, tam zostaje.
@@ -181,6 +189,8 @@ ekranie, ani po zamknięciu Skribisto.
   adresu, sieci lub zapory, a nie błędnego kodu.
 - Gdy kod zostaje odrzucony, porównaj to, co wpisałeś, z drugim urządzeniem. Po kilku nieudanych
   próbach kod przestaje działać i potrzebny jest nowy.
+- Gdy oba urządzenia używają różnych wersji wymiany, każde z nich mówi o tym, zanim cokolwiek
+  zostanie wysłane: zaktualizuj Skribisto na obu urządzeniach.
 
 ### Urządzenia, z którymi odbyła się wymiana
 

@@ -13,9 +13,9 @@ use crate::app_context::AppContext;
 use anyhow::{Context, Result};
 use link_management::{
     AwaitLinkPeerDto, CloseLinkDto, ForgetPairedDeviceDto, JoinLinkDto, LinkClosedDto,
-    LinkJoinedDto, LinkPeerDto, LinkRepliedDto, LinkServedDto, ListPairedDevicesDto,
-    PairedDeviceForgottenDto, PairedDevicesDto, PrepareLinkDto, PreparedLinkDto, ReplyLinkDto,
-    ServeLinkDto, link_management_controller,
+    LinkJoinedDto, LinkPeerDto, LinkReachedDto, LinkRepliedDto, LinkServedDto,
+    ListPairedDevicesDto, PairedDeviceForgottenDto, PairedDevicesDto, PrepareLinkDto,
+    PreparedLinkDto, ReachLinkDto, ReplyLinkDto, ServeLinkDto, link_management_controller,
 };
 
 use common::long_operation::OperationProgress;
@@ -140,6 +140,41 @@ pub fn get_reply_link_result(
 pub fn close_link(ctx: &AppContext, dto: &CloseLinkDto) -> Result<LinkClosedDto> {
     // HAND CHANGE, not in `frontend_feature_commands.tera`: no `.context(...)`.
     link_management_controller::close_link(&ctx.db_context, &ctx.event_hub, dto)
+}
+
+/// reach_link (long operation)
+pub fn reach_link(ctx: &AppContext, dto: &ReachLinkDto) -> Result<String> {
+    link_management_controller::reach_link(
+        &ctx.db_context,
+        &ctx.event_hub,
+        &mut common::long_operation::lock_or_recover(&ctx.long_operation_manager),
+        dto,
+    )
+    .context("reach_link")
+}
+
+/// Get the progress of a reach_link operation
+pub fn get_reach_link_progress(ctx: &AppContext, operation_id: &str) -> Option<OperationProgress> {
+    link_management_controller::get_reach_link_progress(
+        &common::long_operation::lock_or_recover(&ctx.long_operation_manager),
+        operation_id,
+    )
+}
+
+/// Get the result of a reach_link operation.
+///
+/// `Ok(None)` while it is running; an error once it has failed or been
+/// cancelled, or when the id is unknown. The error downcasts to
+/// `common::long_operation::OperationError`.
+pub fn get_reach_link_result(
+    ctx: &AppContext,
+    operation_id: &str,
+) -> Result<Option<LinkReachedDto>> {
+    link_management_controller::get_reach_link_result(
+        &common::long_operation::lock_or_recover(&ctx.long_operation_manager),
+        operation_id,
+    )
+    .context("getting reach_link result")
 }
 
 /// join_link (long operation)

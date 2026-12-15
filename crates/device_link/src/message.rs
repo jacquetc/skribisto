@@ -5,12 +5,18 @@
 //!
 //! Each message is the plaintext of one encrypted frame: a type byte, then its
 //! fields. Read strictly: a field out of range, bytes left over, or text that is
-//! not UTF-8 is [`LinkError::TransferDamaged`]. The exchange, in order:
+//! not UTF-8 is [`LinkError::TransferDamaged`]. The exchange, in order (version 2):
 //!
+//! 0. guest → host: [`Message::Answer`], the guest's writer's answer about the host
+//!    the handshake proved, bound to this session's handshake; nothing else comes
+//!    before it, and for a no nothing else comes at all;
 //! 1. host → guest: [`Message::Decision`] (the host's writer said yes or no);
-//! 2. host → guest: [`Message::Offer`], what the host's copy is; guest → host: its
-//!    own [`Message::Offer`] (none for a device that has no copy yet);
-//! 3. guest → host, when [`guest_sends_copy`]: its copy, as [`Message::Chunk`]s
+//! 2. host → guest: [`Message::Offer`], what the host's copy is (its size among it);
+//!    guest → host: its own [`Message::Offer`] (none for a device that has no copy
+//!    yet);
+//! 3. guest → host, when [`guest_sends_copy`]: host → guest [`Message::Take`], whether
+//!    the host takes a copy of the size the offer announced, before a byte of it
+//!    moves; for a yes, the copy, as [`Message::Chunk`]s
 //!    and a [`Message::Trailer`]; host → guest: [`Message::Received`] once the copy
 //!    is whole, checked and compared (every copy, either way, is acknowledged so),
 //!    with a [`Message::Judging`] every [`crate::KEEPALIVE_EVERY`] while the
@@ -18,9 +24,14 @@
 //!    nothing;
 //! 4. host → guest: [`Message::Verdict`], how the two stand as the host sees them
 //!    and what comes next ([`Next`]); for [`Next::FileFollows`], an
-//!    [`Message::Offer`] and the host's copy;
+//!    [`Message::Offer`], the guest's [`Message::Take`], and the host's copy;
 //! 5. for [`Next::ReplyLater`], once the host's writer has decided:
-//!    [`Message::Reply`], then for a result an [`Message::Offer`] and the result.
+//!    [`Message::Reply`], then for a result an [`Message::Offer`], the guest's
+//!    [`Message::Take`], and the result.
+//!
+//! Every copy, either way, is announced with its size and taken only once its
+//! receiver said it takes that size ([`Message::Take`]): a receiver refuses a copy
+//! over its limit before a byte of it is sent.
 //!
 //! [`Message::Bye`] ends the exchange from either side at any step.
 
@@ -36,6 +47,8 @@ const REPLY: u8 = 0x06;
 const BYE: u8 = 0x07;
 const RECEIVED: u8 = 0x09;
 const JUDGING: u8 = 0x0a;
+const ANSWER: u8 = 0x0b;
+const TAKE: u8 = 0x0c;
 /// The first message of the host after the handshake, which tells the guest its
 /// code was taken. Internal to the handshake.
 pub(crate) const READY: u8 = 0x08;
@@ -65,7 +78,27 @@ pub enum Message {
     /// `KEEPALIVE_EVERY` until its receipt, so the sender can tell a receiver at work
     /// from one that stopped answering.
     Judging,
+    /// The guest's writer's answer about the host the handshake proved: `send`
+    /// when the guest goes on (its copy may follow), else no; `transcript` is the
+    /// hash of this session's handshake as the guest has it, which the host checks
+    /// against its own, so a yes counts only for the session it was given in.
+    Answer {
+        send: bool,
+        transcript: [u8; 32],
+    },
+    /// The receiver of a copy, once its offer came and before any byte of it: it
+    /// takes a copy of that size, or refuses it as over `limit`, the most it takes.
+    Take(Take),
     Bye,
+}
+
+/// What the receiver of a copy says of its size before any byte of it moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Take {
+    /// Send it.
+    Yes,
+    /// It is over the most this side takes, `limit` bytes: do not send it.
+    TooLarge { limit: u64 },
 }
 
 /// What the receiver of a copy made of it, said in its receipt, once it had the copy
@@ -226,6 +259,8 @@ impl Message {
             Message::Reply { .. } => "a reply",
             Message::Received { .. } => "a receipt",
             Message::Judging => "word that the copy is being compared",
+            Message::Answer { .. } => "the guest's answer",
+            Message::Take(_) => "word about the size of a copy",
             Message::Bye => "a goodbye",
         }
     }
@@ -279,6 +314,20 @@ impl Message {
                 out.push(says.code());
             }
             Message::Judging => out.push(JUDGING),
+            Message::Answer { send, transcript } => {
+                out.push(ANSWER);
+                out.push(u8::from(*send));
+                out.extend_from_slice(transcript);
+            }
+            Message::Take(take) => {
+                out.push(TAKE);
+                let (code, limit) = match take {
+                    Take::Yes => (0, 0),
+                    Take::TooLarge { limit } => (1, *limit),
+                };
+                out.push(code);
+                out.extend_from_slice(&limit.to_be_bytes());
+            }
             Message::Bye => out.push(BYE),
         }
         Ok(out)
@@ -347,6 +396,27 @@ impl Message {
                 Message::Received { digest, says }
             }
             JUDGING => Message::Judging,
+            ANSWER => {
+                let send = match r.byte()? {
+                    0 => false,
+                    1 => true,
+                    _ => return Err(LinkError::damaged("an answer that is neither yes nor no")),
+                };
+                let transcript: [u8; 32] = r
+                    .take(32)?
+                    .try_into()
+                    .map_err(|_| LinkError::damaged("a transcript that is not 32 bytes"))?;
+                Message::Answer { send, transcript }
+            }
+            TAKE => {
+                let code = r.byte()?;
+                let limit = r.u64()?;
+                Message::Take(match (code, limit) {
+                    (0, 0) => Take::Yes,
+                    (1, limit) => Take::TooLarge { limit },
+                    _ => return Err(LinkError::damaged("word about a size that does not read")),
+                })
+            }
             BYE => Message::Bye,
             _ => return Err(LinkError::damaged("a message of no known type")),
         };
@@ -440,6 +510,16 @@ mod tests {
             Message::Reply { has_result: true },
             Message::Reply { has_result: false },
             Message::Judging,
+            Message::Answer {
+                send: true,
+                transcript: [4; 32],
+            },
+            Message::Answer {
+                send: false,
+                transcript: [3; 32],
+            },
+            Message::Take(Take::Yes),
+            Message::Take(Take::TooLarge { limit: 8 << 30 }),
             Message::Bye,
         ];
         for relation in (0..=8).filter_map(WireRelation::from_code) {
@@ -479,6 +559,11 @@ mod tests {
         }
         assert!(Message::decode(&[0x7f]).is_err());
         assert!(Message::decode(&[DECISION, 2]).is_err());
+        let mut answer = vec![ANSWER, 2];
+        answer.extend([0; 32]);
+        assert!(Message::decode(&answer).is_err());
+        assert!(Message::decode(&[TAKE, 0, 0, 0, 0, 0, 0, 0, 0, 1]).is_err());
+        assert!(Message::decode(&[TAKE, 2, 0, 0, 0, 0, 0, 0, 0, 0]).is_err());
         assert!(Message::decode(&[VERDICT, 9, 0]).is_err());
         assert!(Message::decode(&[OFFER, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0xff, 0xfe, 0]).is_err());
         let mut too_long = vec![CHUNK];

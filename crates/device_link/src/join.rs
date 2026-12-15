@@ -111,6 +111,17 @@ pub fn join(config: &JoinConfig<'_>, cancel: &AtomicBool) -> Result<Channel, Lin
     join_as(config, cancel, handshake::VERSION)
 }
 
+/// For tests: [`join`], the hello saying `version`, as a build of another version
+/// of the exchange would.
+#[cfg(any(test, feature = "test-support"))]
+pub fn join_speaking(
+    config: &JoinConfig<'_>,
+    cancel: &AtomicBool,
+    version: u8,
+) -> Result<Channel, LinkError> {
+    join_as(config, cancel, version)
+}
+
 pub(crate) fn join_as(
     config: &JoinConfig<'_>,
     cancel: &AtomicBool,

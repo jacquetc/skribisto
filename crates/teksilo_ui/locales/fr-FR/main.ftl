@@ -5660,6 +5660,29 @@ exchange-comparing-title = Comparaison de ce que { $peer } a envoyé
 exchange-comparing-text = Ce projet est d’abord enregistré, puis comparé avec ce que { $peer } a envoyé. Cette fenêtre se ferme quand la comparaison commence.
 exchange-ended-not-compared = La comparaison n’a pas commencé. Ce que { $peer } a envoyé est toujours sur cet ordinateur.
 exchange-compare-copy-gone = Rien n’a été comparé : ce que { $peer } a envoyé n’est plus sur cet ordinateur.
+# L’invité a atteint l’hôte et on lui demande s’il envoie sa copie. { $peer } est le nom de l’hôte.
+exchange-reaching-title = Connexion à l’autre appareil
+exchange-phase-reaching = Connexion à l’autre appareil et vérification du code…
+exchange-confirming-title = Vous avez atteint { $peer }
+exchange-confirming-question = Envoyer la copie de ce projet à { $peer } ?
+exchange-host-first-time = Cet ordinateur atteint { $peer } pour la première fois. Vérifiez que c’est bien l’appareil qui affiche le code.
+exchange-host-known = Cet ordinateur a déjà fait un échange avec { $peer }.
+exchange-host-known-as = Cet ordinateur a déjà fait un échange avec cet appareil, quand il s’appelait { $known_as }.
+exchange-confirming-nothing-sent = Rien de ce projet n’a été envoyé. Rien n’est envoyé avant votre réponse, et { $peer } doit encore dire oui après vous.
+exchange-confirming-limit = { $peer } attend votre réponse pendant { $minutes } minutes au plus.
+exchange-confirming-unsent = Rien n’a été envoyé, et { $peer } attend toujours votre réponse. Envoyer écrit à nouveau la copie de ce projet et l’envoie ; Ne pas envoyer met fin à la session.
+exchange-send = Envoyer
+exchange-dont-send = Ne pas envoyer
+exchange-withheld-title = Vous n’avez pas envoyé
+exchange-withheld = Vous n’avez pas envoyé ce projet à { $peer }. { $peer } en a été averti, rien n’a été envoyé, et la session est fermée.
+exchange-joining-title-named = Échange avec { $peer }
+exchange-phase-waiting-guest-named = En attente de { $peer } : la personne qui l’utilise est peut-être en train de répondre, ou de fusionner les deux versions.
+exchange-peer-deciding = Un appareil a atteint cet ordinateur. La personne qui l’utilise décide si elle envoie sa copie ; rien n’a été envoyé.
+# { $size } est une taille, comme 2,4 Mo.
+exchange-incoming-size = Ce que { $peer } a envoyé fait { $size }.
+exchange-refused-peer-declined = L’autre appareil a refusé : la personne qui l’utilise a choisi de ne pas envoyer sa copie. Rien n’a été envoyé, d’un côté comme de l’autre, et la session est fermée.
+exchange-refused-unanswered-host = La personne qui utilise l’autre appareil n’a pas dit en { $minutes } minutes si elle envoie sa copie : la session s’est donc fermée. Rien n’a été envoyé.
+exchange-refused-unanswered-guest = Vous n’avez pas répondu en { $minutes } minutes : l’autre appareil a donc cessé d’attendre et fermé sa session. Rien n’a été envoyé.
 
 ## Comment est dite une étape d’un échange qui s’est arrêtée. « L’autre appareil » est l’appareil
 ## de l’autre côté.

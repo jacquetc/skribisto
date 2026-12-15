@@ -5270,6 +5270,38 @@ exchange-comparing-title = Vergleich mit dem, was { $peer } gesendet hat
 exchange-comparing-text = Dieses Projekt wird zuerst gespeichert und dann mit dem verglichen, was { $peer } gesendet hat. Dieses Fenster schließt sich, sobald der Vergleich beginnt.
 exchange-ended-not-compared = Der Vergleich hat nicht begonnen. Was { $peer } gesendet hat, ist weiterhin auf diesem Computer.
 exchange-compare-copy-gone = Es wurde nichts verglichen: Was { $peer } gesendet hat, ist nicht mehr auf diesem Computer.
+# Das Gerät, das den Code eingegeben hat, hat das Gerät erreicht, das ihn anzeigt, und wird gefragt, ob es seine Kopie sendet. { $peer } ist der Name des Geräts, das den Code anzeigt.
+exchange-reaching-title = Verbindung mit dem anderen Gerät
+exchange-phase-reaching = Verbindung mit dem anderen Gerät wird hergestellt und der Code geprüft…
+exchange-confirming-title = Sie haben { $peer } erreicht
+exchange-confirming-question = Die Kopie dieses Projekts an { $peer } senden?
+exchange-host-first-time = Dieser Computer verbindet sich zum ersten Mal mit { $peer }. Vergewissern Sie sich, dass es das Gerät ist, das den Code anzeigt.
+exchange-host-known = Dieser Computer hat bereits mit { $peer } ausgetauscht.
+exchange-host-known-as = Dieser Computer hat bereits mit diesem Gerät ausgetauscht, als es { $known_as } hieß.
+exchange-confirming-nothing-sent = Von diesem Projekt wurde nichts gesendet. Vor Ihrer Antwort wird nichts gesendet, und { $peer } muss nach Ihnen noch Ja sagen.
+exchange-confirming-limit = { $minutes ->
+    [one] { $peer } wartet höchstens { $minutes } Minute auf Ihre Antwort.
+   *[other] { $peer } wartet höchstens { $minutes } Minuten auf Ihre Antwort.
+}
+exchange-confirming-unsent = Es wurde nichts gesendet, und { $peer } wartet weiterhin auf Ihre Antwort. Senden schreibt die Kopie dieses Projekts erneut und sendet sie; Nicht senden beendet die Sitzung.
+exchange-send = Senden
+exchange-dont-send = Nicht senden
+exchange-withheld-title = Sie haben nicht gesendet
+exchange-withheld = Sie haben dieses Projekt nicht an { $peer } gesendet. { $peer } wurde darüber informiert, es wurde nichts gesendet, und die Sitzung ist geschlossen.
+exchange-joining-title-named = Austausch mit { $peer }
+exchange-phase-waiting-guest-named = Warten auf { $peer }: Die Person daran antwortet vielleicht gerade oder führt die beiden Versionen zusammen.
+exchange-peer-deciding = Ein Gerät hat diesen Computer erreicht. Die Person, die es benutzt, entscheidet gerade, ob sie ihre Kopie sendet; es wurde nichts gesendet.
+# { $size } ist eine Größe wie 2,4 MB.
+exchange-incoming-size = Was { $peer } gesendet hat, ist { $size } groß.
+exchange-refused-peer-declined = Das andere Gerät hat abgelehnt: Die Person, die es benutzt, hat sich entschieden, ihre Kopie nicht zu senden. In keiner Richtung wurde etwas gesendet, und die Sitzung ist geschlossen.
+exchange-refused-unanswered-host = { $minutes ->
+    [one] Die Person, die das andere Gerät benutzt, hat nicht innerhalb von { $minutes } Minute gesagt, ob sie ihre Kopie sendet, daher wurde die Sitzung geschlossen. Es wurde nichts gesendet.
+   *[other] Die Person, die das andere Gerät benutzt, hat nicht innerhalb von { $minutes } Minuten gesagt, ob sie ihre Kopie sendet, daher wurde die Sitzung geschlossen. Es wurde nichts gesendet.
+}
+exchange-refused-unanswered-guest = { $minutes ->
+    [one] Sie haben nicht innerhalb von { $minutes } Minute geantwortet, daher hat das andere Gerät aufgehört zu warten und seine Sitzung geschlossen. Es wurde nichts gesendet.
+   *[other] Sie haben nicht innerhalb von { $minutes } Minuten geantwortet, daher hat das andere Gerät aufgehört zu warten und seine Sitzung geschlossen. Es wurde nichts gesendet.
+}
 
 ## Wie ein Schritt eines beendeten Austauschs beschrieben wird. „Das andere Gerät“ ist das Gerät
 ## auf der anderen Seite.

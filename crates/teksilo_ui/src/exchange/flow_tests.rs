@@ -8,7 +8,7 @@
 //! writer drives it.
 //!
 //! Only the two calls that open a session go over loopback
-//! (`linking::prepare_with`, `linking::join_with`): the program listens on private
+//! (`linking::prepare_with`, `linking::reach_with`): the program listens on private
 //! local-network addresses only. Every other step goes through `frontend`'s
 //! commands, and what comes back goes through the copies feature, as in the
 //! program.
@@ -26,8 +26,8 @@ use frontend::common::event::{Event, Origin};
 use frontend::common::long_operation::{LongOperation, OperationProgress};
 use frontend::link_management::linking::{self, Setup};
 use frontend::link_management::{
-    JoinLinkDto, JoinLinkOutcome, JoinRelation, LinkJoinedDto, LinkRelation, ReplyLinkOutcome,
-    ServeLinkOutcome,
+    JoinLinkDto, JoinLinkOutcome, JoinRelation, LinkReachedDto, LinkRelation, ReachLinkDto,
+    ReplyLinkOutcome, ServeLinkOutcome,
 };
 use teksilo::core::ModalContent;
 use teksilo::core::widget_tree::WidgetTree;
@@ -61,25 +61,34 @@ fn setup() -> Setup {
     }
 }
 
-/// `join_link` over loopback, as a long operation of the side's own backend.
-struct LoopbackJoin(JoinLinkDto);
+/// `reach_link` over loopback, as a long operation of the side's own backend.
+struct LoopbackReach(ReachLinkDto);
 
-impl LongOperation for LoopbackJoin {
-    type Output = LinkJoinedDto;
+impl LongOperation for LoopbackReach {
+    type Output = LinkReachedDto;
 
     fn execute(
         &self,
         progress: Box<dyn Fn(OperationProgress) + Send>,
         cancel: Arc<AtomicBool>,
-    ) -> anyhow::Result<LinkJoinedDto> {
-        linking::join_with(&self.0, &setup(), &*progress, &cancel)
+    ) -> anyhow::Result<LinkReachedDto> {
+        linking::reach_with(&self.0, &setup(), &*progress, &cancel)
     }
 }
 
 thread_local! {
+    /// What the last reach was handed, as the window wrote it.
+    static LAST_REACH: std::cell::RefCell<Option<ReachLinkDto>> =
+        const { std::cell::RefCell::new(None) };
     /// What the last join was handed, as the window wrote it.
     static LAST_JOIN: std::cell::RefCell<Option<JoinLinkDto>> =
         const { std::cell::RefCell::new(None) };
+}
+
+fn last_reach() -> ReachLinkDto {
+    LAST_REACH
+        .with(|j| j.borrow().clone())
+        .expect("a reach was started")
 }
 
 fn last_join() -> JoinLinkDto {
@@ -88,15 +97,32 @@ fn last_join() -> JoinLinkDto {
         .expect("a join was started")
 }
 
+thread_local! {
+    /// For a test: the addresses the host's session may listen on, handed to
+    /// `prepare_link` in place of the window's none.
+    static ALLOWED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn loopback() -> Ports {
+    let allowed = ALLOWED.with(|a| a.borrow().clone());
     Ports {
-        prepare: Arc::new(|_, _, dto| linking::prepare_with(dto, &setup())),
-        join: Rc::new(|ctx, dto| {
-            LAST_JOIN.with(|j| *j.borrow_mut() = Some(dto.clone()));
+        prepare: Arc::new(move |_, _, dto| {
+            let mut dto = dto.clone();
+            if !allowed.is_empty() {
+                dto.allowed_addresses = allowed.clone();
+            }
+            linking::prepare_with(&dto, &setup())
+        }),
+        reach: Rc::new(|ctx, dto| {
+            LAST_REACH.with(|j| *j.borrow_mut() = Some(dto.clone()));
             Ok(
                 frontend::common::long_operation::lock_or_recover(&ctx.long_operation_manager)
-                    .start_operation(LoopbackJoin(dto.clone())),
+                    .start_operation(LoopbackReach(dto.clone())),
             )
+        }),
+        join: Rc::new(|ctx, dto| {
+            LAST_JOIN.with(|j| *j.borrow_mut() = Some(dto.clone()));
+            frontend::commands::link_management_commands::join_link(ctx, dto)
         }),
         policy: device_link::AddressPolicy::Loopback,
     }
@@ -615,9 +641,28 @@ fn up_to_the_question(host: &mut Side, guest: &mut Side) -> (String, String) {
     // Typed in lower case, without its dashes.
     guest.type_into(1, &shown.typed_code.replace('-', " ").to_lowercase());
     guest.click("Connect");
+    until(host, guest, "the guest reaches the host", |h, g| {
+        matches!(g.vm.stage(), Stage::Confirming { .. })
+            && h.vm.progress().get().0 == super::state::Phase::PeerDeciding
+    });
+    // The guest is told who it reached, and that it is the first time; the host,
+    // that a device is in and its writer decides. Nothing was sent.
+    assert!(guest.shows("You reached Desk"));
+    assert!(guest.shows("Send this project's copy to Desk?"));
+    assert!(guest.shows(
+        "This computer reaches Desk for the first time. Make sure it is the device showing the code."
+    ));
+    assert!(guest.shows("Desk waits up to 10 minutes for your answer."));
+    assert!(host.shows(
+        "A device reached this computer. Its writer is deciding whether to send its copy; nothing has been sent."
+    ));
+    assert!(matches!(host.vm.stage(), Stage::ShowingCode { .. }));
+    guest.click("Send");
     until(host, guest, "the device comes", |h, _| {
         matches!(h.vm.stage(), Stage::Asking { .. })
     });
+    // The guest names the host while it waits for its answer.
+    assert!(guest.shows("Exchanging with Desk"));
     assert!(host.shows("Laptop wants to exchange this project"));
     assert!(host.shows("This is the first time Laptop connects to this computer. Make sure it is the device you are exchanging with."));
     (address, shown.typed_code)
@@ -1031,6 +1076,20 @@ fn a_newer_version_on_the_other_device_replaces_this_project_once_the_writer_agr
             }
         ));
         assert!(host.shows("Laptop has a newer version of this project, and it is on this computer now. Nothing is replaced until you choose."));
+        // The size Laptop announced for its copy is said with it.
+        let Ending::Served { size, .. } = host.ending() else {
+            unreachable!()
+        };
+        assert_eq!(
+            size,
+            std::fs::metadata(host.ending().incoming().unwrap())
+                .unwrap()
+                .len()
+        );
+        assert!(host.shows(&format!(
+            "What Laptop sent is {}.",
+            crate::shared::units::byte_size(size)
+        )));
         assert!(
             guest.shows(
                 "This computer's version was the newer. Desk received it whole and said it takes it: nothing is replaced there until its writer decides."
@@ -1125,14 +1184,19 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
         // The guest waits for the host's writer as long as the host's session
         // gives the writer, not the backend's shorter default.
         let join = last_join();
-        assert_eq!(join.wait_secs, frontend::link_management::REVIEW_LIMIT.as_secs());
-        assert_eq!(join.label, "Laptop");
-        assert!(join.payload.is_empty() && !join.address.is_empty() && !join.mine_path.is_empty());
+        assert_eq!(
+            join.wait_secs,
+            frontend::link_management::REVIEW_LIMIT.as_secs()
+        );
+        assert!(!join.mine_path.is_empty() && !join.session_id.is_empty());
+        let reach = last_reach();
+        assert_eq!(reach.label, "Laptop");
+        assert!(reach.payload.is_empty() && !reach.address.is_empty());
         assert!(host.vm.session().is_some(), "the other device waits");
         // The guest heard, through its own wiring, that its version was taken
         // and that it now waits for the merge.
         assert!(
-            matches!(guest.vm.stage(), Stage::Joining { run } if run.taken),
+            matches!(guest.vm.stage(), Stage::Joining { run, .. } if run.taken),
             "{:?}",
             guest.vm.stage()
         );
@@ -1514,7 +1578,7 @@ fn a_refused_code_is_said_for_what_it_is_and_the_host_session_goes_on() {
         });
         assert!(matches!(
             guest.ending(),
-            Ending::Refused { step: Step::Join, error, .. } if error.starts_with("[link-wrong-code]")
+            Ending::Refused { step: Step::Reach, error, .. } if error.starts_with("[link-wrong-code]")
         ));
         assert!(guest.shows("Whatever answered at that address refused the code. That does not prove the code is wrong: check the code and the address against the other device, then try again."));
         assert!(guest.shows("Try again"));
@@ -2503,6 +2567,12 @@ fn up_to_the_question_known(host: &mut Side, guest: &mut Side) {
     guest.type_into(0, &shown.addresses[0]);
     guest.type_into(1, &shown.typed_code);
     guest.click("Connect");
+    until(host, guest, "the guest reaches the host", |_, g| {
+        matches!(g.vm.stage(), Stage::Confirming { .. })
+    });
+    // Known: the guest is told so.
+    assert!(guest.shows("This computer has exchanged with Desk before."));
+    guest.click("Send");
     until(host, guest, "the device comes", |h, _| {
         matches!(h.vm.stage(), Stage::Asking { .. })
     });
@@ -2692,5 +2762,201 @@ fn enter_connects_and_a_typo_is_refused_before_anything_is_written() {
             .unwrap_or(0);
         assert_eq!(record_after, record_before, "no copy was written");
         assert!(guest.copies.running_ops().is_empty() && guest.vm.running_op().is_none());
+    });
+}
+
+// ── version 2: the guest's yes, sizes, versions, addresses ───────────────────
+
+/// The host shows a code, and the guest enters it and reaches the host: the
+/// guest's writer is asked, the host says the guest decides.
+fn up_to_the_guests_question(host: &mut Side, guest: &mut Side) {
+    host.open_dialog();
+    host.click("Show a code");
+    show_code(host);
+    let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+        panic!("{:?}", host.vm.stage());
+    };
+    guest.open_dialog();
+    guest.click("Enter a code");
+    guest.type_into(0, &shown.addresses[0]);
+    guest.type_into(1, &shown.typed_code);
+    guest.click("Connect");
+    until(host, guest, "the guest reaches the host", |h, g| {
+        matches!(g.vm.stage(), Stage::Confirming { .. })
+            && h.vm.progress().get().0 == super::state::Phase::PeerDeciding
+    });
+}
+
+/// The guest's no: nothing is sent, and both sides are told, the host that the
+/// other device declined; neither side records the other; Escape on the question
+/// answers nothing.
+#[test]
+fn the_guest_says_no_and_both_sides_are_told() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        let (host_state, guest_state) = (state(&host.mine()), state(&guest.mine()));
+        up_to_the_guests_question(&mut host, &mut guest);
+        // The answer is a button: Escape does nothing here.
+        let vm = guest.vm.clone();
+        press(&mut guest.tree, move |c| vm.escape(c));
+        assert!(matches!(guest.vm.stage(), Stage::Confirming { .. }));
+        // Don't send comes first: an Enter pressed too early sends nothing.
+        assert_eq!(
+            Some(guest.first_control()),
+            guest.tree.find_by_label("Don't send")
+        );
+        guest.click("Don't send");
+        assert!(matches!(guest.ending(), Ending::Withheld { .. }));
+        assert!(guest.shows(
+            "You did not send this project to Desk. Desk was told, nothing was sent, and the session is closed."
+        ));
+        assert!(guest.shows("Try again"));
+        until(&mut host, &mut guest, "the host is told", |h, _| {
+            matches!(h.vm.stage(), Stage::Ended(_))
+        });
+        assert!(matches!(
+            host.ending(),
+            Ending::Refused { step: Step::Await, ref error, .. }
+                if error.starts_with(frontend::link_management::PEER_DECLINED_TAG)
+        ));
+        assert!(host.shows(
+            "The other device declined: its writer chose not to send its copy. Nothing was sent either way, and the session is closed."
+        ));
+        assert!(host.shows("Show a new code"));
+        assert!(linking::open_session_ids().is_empty());
+        assert_eq!(state(&host.mine()), host_state);
+        assert_eq!(state(&guest.mine()), guest_state);
+        for side in [&host, &guest] {
+            assert!(matches!(
+                super::devices::read(&side.vm),
+                super::devices::Listing::Devices(d) if d.is_empty()
+            ));
+        }
+    });
+}
+
+/// A copy over what the receiver takes is refused before any of it moves: the
+/// guest's newer copy, refused by the host; both sides say so, nothing is kept,
+/// and the guest's version is not said to be taken.
+#[test]
+fn a_copy_over_the_limit_is_refused_before_it_moves() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        let host_state = state(&host.mine());
+        up_to_the_question(&mut host, &mut guest);
+        linking::set_copy_limit(Some(1024));
+        exchange(&mut host, &mut guest);
+        linking::set_copy_limit(None);
+        let said = "A copy in this exchange is larger than a project may be, so the exchange stopped. Nothing of it was kept.";
+        for side in [&mut host, &mut guest] {
+            assert!(
+                matches!(
+                    side.ending(),
+                    Ending::Refused { ref error, taken: false, ref incoming, .. }
+                        if error.starts_with(frontend::link_management::COPY_TOO_LARGE_TAG)
+                            && incoming.is_empty()
+                ),
+                "{:?}",
+                side.ending()
+            );
+            assert!(side.shows(said));
+        }
+        assert!(!guest.shows(
+            "The other device had received this computer's version whole and said it takes it; no answer came back."
+        ));
+        assert_eq!(state(&host.mine()), host_state);
+        assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+/// A host of another version (an older build, 1, and a later one, 3): the guest
+/// is told at once, and so is the host; nothing is sent.
+#[test]
+fn another_version_is_said_on_both_sides() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        for version in [1u8, 3] {
+            let (mut host, mut guest) = two_computers();
+            linking::set_host_version(Some(version));
+            host.open_dialog();
+            host.click("Show a code");
+            show_code(&mut host);
+            linking::set_host_version(None);
+            let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+                panic!("{:?}", host.vm.stage());
+            };
+            guest.open_dialog();
+            guest.click("Enter a code");
+            guest.type_into(0, &shown.addresses[0]);
+            guest.type_into(1, &shown.typed_code);
+            guest.click("Connect");
+            until(&mut host, &mut guest, "both are told", |h, g| {
+                matches!(h.vm.stage(), Stage::Ended(_)) && matches!(g.vm.stage(), Stage::Ended(_))
+            });
+            let said = "The other device uses another version of the exchange. Update Skribisto on both devices, then try again.";
+            for (side, step) in [(&mut host, Step::Await), (&mut guest, Step::Reach)] {
+                assert!(
+                    matches!(
+                        side.ending(),
+                        Ending::Refused { step: s, ref error, .. }
+                            if s == step && error.starts_with(frontend::link_management::OTHER_VERSION_TAG)
+                    ),
+                    "{version}: {:?}",
+                    side.ending()
+                );
+                assert!(side.shows(said), "{version}");
+            }
+            assert!(linking::open_session_ids().is_empty());
+        }
+    });
+}
+
+/// The host's session given the addresses it may listen on: the dialog shows
+/// only those of this computer, and the exchange runs there; given none of this
+/// computer's, no code is shown and the dialog says why.
+#[test]
+fn the_addresses_allowed_are_the_only_ones_shown() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        ALLOWED.with(|a| *a.borrow_mut() = vec!["127.0.0.2".into(), "127.0.0.1".into()]);
+        let (mut host, mut guest) = two_computers();
+        ALLOWED.with(|a| a.borrow_mut().clear());
+        up_to_the_question(&mut host, &mut guest);
+        assert_eq!(
+            linking::open_session_ids().len(),
+            1,
+            "the host's session; the guest's was taken by its yes"
+        );
+        exchange(&mut host, &mut guest);
+        assert!(matches!(
+            host.ending(),
+            Ending::Served {
+                outcome: ServeLinkOutcome::Identical,
+                ..
+            }
+        ));
+
+        ALLOWED.with(|a| *a.borrow_mut() = vec!["127.0.0.2".into()]);
+        let (mut host, _guest) = two_computers();
+        ALLOWED.with(|a| a.borrow_mut().clear());
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        assert!(
+            matches!(
+                host.ending(),
+                Ending::Refused { step: Step::Prepare, ref error, .. }
+                    if error.starts_with(frontend::link_management::NO_ALLOWED_ADDRESS_TAG)
+            ),
+            "{:?}",
+            host.ending()
+        );
+        assert!(host.shows(
+            "None of the addresses this computer was allowed to listen on is its own, or none of them could be used, so no code was shown."
+        ));
+        assert!(linking::open_session_ids().is_empty());
     });
 }

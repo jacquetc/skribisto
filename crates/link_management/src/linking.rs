@@ -8,16 +8,32 @@
 //! keeps it in this process's list of sessions, under an id; [`await_peer`] waits for
 //! a guest and says who it is; [`serve`] runs the exchange once the writer has said
 //! yes to that guest; [`reply`] sends the result of a merge; [`close`] ends the
-//! session at any step. The guest's step is [`join`]. [`list_paired`] and
+//! session at any step. The guest's steps: [`reach`] opens the host's session and
+//! says who answered; [`join`] runs the exchange once the guest's writer has said
+//! yes to that host; [`close`] on the guest's session is its no. [`list_paired`] and
 //! [`forget_paired`] read and change the devices remembered.
 //!
-//! # The writer's yes
+//! # The writers' yes
 //!
-//! No byte of the project leaves the host before the writer has said yes to the
-//! guest by name. [`serve`] takes the guest's key, which only [`await_peer`] gives,
+//! No byte of the project leaves either side before both writers have said yes to
+//! the other device by name. The guest's comes first: [`join`] takes the host's key,
+//! which only [`reach`] gives, and goes ahead only if it is the key of the host
+//! reached (`[link-not-confirmed]` otherwise, with nothing said to the host); it then
+//! tells the host, bound to the session's handshake (`device_link::Message::Answer`).
+//! Meanwhile the host's [`await_peer`] reports that the guest decides
+//! ([`PHASE_PEER_DECIDING`]) and offers no guest: a no ends the session there
+//! (`[link-peer-declined]`), and so does no answer in time (`[link-unanswered]`).
+//! Then the host's: [`serve`] takes the guest's key, which only [`await_peer`] gives,
 //! and goes ahead only if it is the key of the guest that came (`[link-not-confirmed]`
-//! otherwise, with nothing sent). A caller that forgets the question has no key to
-//! give.
+//! otherwise, with nothing sent). A caller that forgets either question has no key
+//! to give.
+//!
+//! # Sizes
+//!
+//! Every copy is announced with its size, and its receiver says whether it takes
+//! that size before a byte of it moves: at most `skrib_format::MAX_PROJECT_BYTES`.
+//! A copy over it is refused there, said on both sides (`[link-copy-too-large]`);
+//! the size announced is handed back (`peer_copy_size`).
 //!
 //! # What is exchanged
 //!
@@ -60,9 +76,9 @@
 use crate::{
     AwaitLinkPeerDto, CloseLinkDto, CloseLinkOutcome, ForgetPairedDeviceDto,
     ForgetPairedDeviceOutcome, JoinLinkDto, JoinLinkOutcome, JoinRelation, LinkClosedDto,
-    LinkJoinedDto, LinkPeerDto, LinkRelation, LinkRepliedDto, LinkServedDto, ListPairedDevicesDto,
-    PairedDeviceForgottenDto, PairedDevicesDto, PrepareLinkDto, PreparedLinkDto, ReplyLinkDto,
-    ReplyLinkOutcome, ServeLinkDto, ServeLinkOutcome,
+    LinkJoinedDto, LinkPeerDto, LinkReachedDto, LinkRelation, LinkRepliedDto, LinkServedDto,
+    ListPairedDevicesDto, PairedDeviceForgottenDto, PairedDevicesDto, PrepareLinkDto,
+    PreparedLinkDto, ReachLinkDto, ReplyLinkDto, ReplyLinkOutcome, ServeLinkDto, ServeLinkOutcome,
 };
 use anyhow::Result;
 use common::long_operation::{OperationProgress, past_no_return};
@@ -95,6 +111,16 @@ pub const CANCELLED_AFTER_SENT_TAG: &str = "[link-cancelled-after-sent]";
 /// come (it went away, it stopped answering, or the step was cancelled while waiting):
 /// the copy may or may not be there. No path. The operation fails.
 pub const RECEIPT_UNCONFIRMED_TAG: &str = "[link-receipt-unconfirmed]";
+/// The other device declined: its writer chose not to go on (on the host, the
+/// guest's writer said no to this host before anything was sent). Nothing was sent
+/// either way. No path. The session ended.
+pub const PEER_DECLINED_TAG: &str = "[link-peer-declined]";
+/// A writer did not answer within the time the other side waits: on the host, the
+/// guest's writer did not say whether it goes on within
+/// `device_link::GUEST_CONFIRM_LIMIT`; on the guest, this device's writer did not,
+/// and the host stopped waiting. Nothing was sent either way. No path. The session
+/// ended.
+pub const UNANSWERED_TAG: &str = "[link-unanswered]";
 /// No session of that id is open in this process (never prepared, or closed):
 /// the id follows.
 pub const NO_SESSION_TAG: &str = "[link-no-session]";
@@ -174,7 +200,10 @@ pub const NO_ALLOWED_ADDRESS_TAG: &str = "[link-no-allowed-address]";
 pub const NOT_A_CODE_TAG: &str = "[link-not-a-code]";
 /// The other device speaks another version of the exchange. No path.
 pub const OTHER_VERSION_TAG: &str = "[link-other-version]";
-/// A copy over the size any project may unpack to. No path.
+/// A copy announced over the size any project may unpack to
+/// (`skrib_format::MAX_PROJECT_BYTES`), refused by its receiver before a byte of
+/// it moved: said on both sides, the size and the limit in the cause. Also a copy
+/// that came whole over that size. No path.
 pub const COPY_TOO_LARGE_TAG: &str = "[link-copy-too-large]";
 /// The copy this side was to offer (offered_path, mine_path, result_path) does not
 /// read as a single-file project: its path follows. Nothing was sent.
@@ -197,6 +226,8 @@ pub const TAGS: &[&str] = &[
     CANCELLED_TAG,
     CANCELLED_AFTER_SENT_TAG,
     RECEIPT_UNCONFIRMED_TAG,
+    PEER_DECLINED_TAG,
+    UNANSWERED_TAG,
     NO_SESSION_TAG,
     BUSY_TAG,
     SESSION_CLOSED_TAG,
@@ -239,12 +270,65 @@ pub const PHASE_SENDING: &str = "link.sending";
 pub const PHASE_RECEIVING: &str = "link.receiving";
 /// Reported while the two copies are compared.
 pub const PHASE_COMPARING: &str = "link.comparing";
+/// Reported by await_link_peer while a guest is in and its writer decides whether
+/// it goes on with this host.
+pub const PHASE_PEER_DECIDING: &str = "link.peer_deciding";
 
-/// How long the guest waits for the host's writer when the caller gives no time:
-/// longer than the host gives its writer to answer
+/// How long the guest waits for the host's writer's yes when the caller gives no
+/// time: longer than the host gives its writer to answer
 /// (`device_link::CONFIRM_LIMIT`), so a guest at the default never gives up while
 /// the host may still say yes.
 pub const DEFAULT_WAIT: Duration = Duration::from_secs(11 * 60);
+
+/// The largest copy this side takes from another device: the size a project may
+/// unpack to. A copy announced over it is refused before a byte of it moves.
+const _: () = assert!(device_link::MAX_COPY_BYTES == skrib_format::MAX_PROJECT_BYTES);
+
+fn copy_limit() -> u64 {
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(limit) = *lock(copy_limit_override()) {
+        return limit;
+    }
+    skrib_format::MAX_PROJECT_BYTES
+}
+
+/// For tests: the largest copy every receiver in this process takes, instead of
+/// `skrib_format::MAX_PROJECT_BYTES` (a test cannot write 8 GiB).
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_copy_limit(limit: Option<u64>) {
+    *lock(copy_limit_override()) = limit;
+}
+
+/// For tests: the version of the exchange every host this process opens speaks,
+/// instead of `device_link::VERSION` (a build of another version).
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_host_version(version: Option<u8>) {
+    *lock(host_version()) = version;
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn host_version() -> &'static Mutex<Option<u8>> {
+    static VERSION: OnceLock<Mutex<Option<u8>>> = OnceLock::new();
+    VERSION.get_or_init(|| Mutex::new(None))
+}
+
+/// For tests: the version of the exchange every guest this process sends speaks.
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_guest_version(version: Option<u8>) {
+    *lock(guest_version()) = version;
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn guest_version() -> &'static Mutex<Option<u8>> {
+    static VERSION: OnceLock<Mutex<Option<u8>>> = OnceLock::new();
+    VERSION.get_or_init(|| Mutex::new(None))
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn copy_limit_override() -> &'static Mutex<Option<u64>> {
+    static LIMIT: OnceLock<Mutex<Option<u64>>> = OnceLock::new();
+    LIMIT.get_or_init(|| Mutex::new(None))
+}
 
 type Progress<'a> = &'a (dyn Fn(OperationProgress) + Send);
 
@@ -301,7 +385,11 @@ fn told(e: LinkError, session: &str) -> anyhow::Error {
         LinkError::NoAllowedAddress { .. } => refused_alone(NO_ALLOWED_ADDRESS_TAG, why),
         LinkError::NotACode { .. } => refused_alone(NOT_A_CODE_TAG, why),
         LinkError::OtherVersion => refused_alone(OTHER_VERSION_TAG, why),
-        LinkError::CopyTooLarge { .. } => refused_alone(COPY_TOO_LARGE_TAG, why),
+        LinkError::CopyTooLarge { .. } | LinkError::CopyRefusedTooLarge { .. } => {
+            refused_alone(COPY_TOO_LARGE_TAG, why)
+        }
+        LinkError::PeerDeclined => refused_alone(PEER_DECLINED_TAG, why),
+        LinkError::PeerUnanswered => refused_alone(UNANSWERED_TAG, why),
         LinkError::StateUnreadable { ref path, .. } => {
             refused(STATE_UNREADABLE_TAG, &path.to_string_lossy(), why)
         }
@@ -416,7 +504,9 @@ fn open_session(id: &str) -> Result<Arc<Open>> {
 /// The ids of the sessions this process holds, ended a moment ago or not: what a
 /// caller that must leave nothing open looks at.
 pub fn open_session_ids() -> Vec<String> {
-    sessions().keys().cloned().collect()
+    let mut ids: Vec<String> = sessions().keys().cloned().collect();
+    ids.extend(guests().keys().cloned());
+    ids
 }
 
 // ── the host ─────────────────────────────────────────────────────────────────
@@ -463,6 +553,10 @@ fn prepare_on(
     let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
     let mut config = HostConfig::new(&dto.label, keys, policy, clock);
     config.allowed = allowed;
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(version) = *lock(host_version()) {
+        config.version = version;
+    }
     let session = HostSession::open(config).map_err(|e| told(e, ""))?;
     let id = format!("link-{}", uuid::Uuid::new_v4().simple());
     let qr = session.qr().clone();
@@ -512,7 +606,7 @@ pub fn await_peer(
     report(progress, 10.0, PHASE_WAITING);
     let peer = open
         .session
-        .wait_for_peer(cancel)
+        .wait_for_peer(cancel, &|| report(progress, 20.0, PHASE_PEER_DECIDING))
         .map_err(|e| told(e, &dto.session_id))?;
     let key = peer.key_hex();
     let known = device_link::state::known(&open.state_dir, &key).map_err(|e| told(e, ""))?;
@@ -987,6 +1081,7 @@ fn recv_copy(
     let received = channel.recv_file(
         facts,
         dir,
+        copy_limit(),
         cancel,
         &|done, total| {
             let part = if total == 0 {
@@ -1287,6 +1382,7 @@ fn exchange_as_host(
     if let Some(theirs) = &their_offer.copy {
         *lock(&open.guest_project) = Some(theirs.unique_id.clone());
     }
+    served.peer_copy_size = their_offer.copy.as_ref().map_or(0, |c| c.size);
     served.relation = link_relation(relation);
     if !handed_over(relation) && !served.incoming_path.is_empty() {
         discard(Path::new(&served.incoming_path));
@@ -1442,20 +1538,108 @@ pub fn close(dto: &CloseLinkDto) -> Result<LinkClosedDto> {
                 CloseLinkOutcome::NotOpen
             }
         }
-        None => CloseLinkOutcome::NotOpen,
+        None => close_guest(&dto.session_id),
     };
     Ok(LinkClosedDto { outcome })
 }
 
+/// Close the guest's session `id`, if reach_link opened it and join_link did not
+/// take it: the host is told this side declined.
+fn close_guest(id: &str) -> CloseLinkOutcome {
+    let Some(guest) = guests().remove(id) else {
+        return CloseLinkOutcome::NotOpen;
+    };
+    guest.stop_watching();
+    let taken = lock(&guest.channel).take();
+    match taken {
+        Some(channel) => {
+            say_no(channel);
+            CloseLinkOutcome::Closed
+        }
+        None => CloseLinkOutcome::NotOpen,
+    }
+}
+
 // ── the guest ────────────────────────────────────────────────────────────────
 
-/// The exchange, the guest's side (join_link).
-pub fn join(
-    dto: &JoinLinkDto,
+/// A guest's session that reach_link opened and join_link has not taken: the
+/// channel to the host, which waits for this side's answer, and what reach found.
+struct Guest {
+    /// The channel, until join_link or close_link takes it, or the watcher ends it.
+    channel: Mutex<Option<Channel>>,
+    state_dir: PathBuf,
+    host: device_link::PeerIdentity,
+    known: bool,
+    /// Why the watcher ended it on its own: the time to answer ran out, or the host
+    /// left. `None` while it waits.
+    ended: Mutex<Option<GuestEnd>>,
+    /// The session's clock, and when the host stops waiting for this side's answer.
+    clock: Arc<dyn Clock>,
+    until: std::time::Instant,
+    /// Set to stop the watcher.
+    stop: Arc<AtomicBool>,
+    watcher: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GuestEnd {
+    /// No answer was given within `device_link::GUEST_CONFIRM_LIMIT`.
+    Unanswered,
+    /// The host ended its session meanwhile.
+    HostLeft,
+}
+
+impl GuestEnd {
+    fn error(self) -> anyhow::Error {
+        match self {
+            GuestEnd::Unanswered => refused_alone(
+                UNANSWERED_TAG,
+                "this device's writer did not answer within the time the host waits: the host ended its session, and nothing was sent",
+            ),
+            GuestEnd::HostLeft => told(LinkError::SessionClosed, ""),
+        }
+    }
+}
+
+impl Guest {
+    /// How the host's leaving is said: the host says nothing before this side's
+    /// answer, so anything from it is its goodbye, or its end; past its limit for
+    /// that answer, that is why.
+    fn host_left(&self) -> GuestEnd {
+        if self.clock.now() >= self.until {
+            GuestEnd::Unanswered
+        } else {
+            GuestEnd::HostLeft
+        }
+    }
+
+    /// Stop the watcher and wait for it: it holds no lock once it has.
+    fn stop_watching(&self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(watcher) = lock(&self.watcher).take()
+            && watcher.join().is_err()
+        {
+            eprintln!("skrib: the thread that watched a guest's session ended in a panic");
+        }
+    }
+}
+
+/// The guests' sessions of this process.
+fn guests() -> MutexGuard<'static, HashMap<String, Arc<Guest>>> {
+    static GUESTS: OnceLock<Mutex<HashMap<String, Arc<Guest>>>> = OnceLock::new();
+    lock(GUESTS.get_or_init(|| Mutex::new(HashMap::new())))
+}
+
+/// The name of the thread that watches a guest's session while its writer decides.
+pub const GUEST_WATCH_THREAD: &str = "skrib-link-wait";
+
+/// Open the host's session as the guest, and say who answered (reach_link).
+pub fn reach(
+    dto: &ReachLinkDto,
     progress: Progress<'_>,
     cancel: &AtomicBool,
-) -> Result<LinkJoinedDto> {
-    join_on(
+) -> Result<LinkReachedDto> {
+    reach_on(
         dto,
         AddressPolicy::PrivateLan,
         Arc::new(SystemClock),
@@ -1464,25 +1648,24 @@ pub fn join(
     )
 }
 
-/// [`join`] on `setup` (see [`Setup`]). Test builds only.
+/// [`reach`] on `setup` (see [`Setup`]). Test builds only.
 #[cfg(any(test, feature = "test-support"))]
-pub fn join_with(
-    dto: &JoinLinkDto,
+pub fn reach_with(
+    dto: &ReachLinkDto,
     setup: &Setup,
     progress: Progress<'_>,
     cancel: &AtomicBool,
-) -> Result<LinkJoinedDto> {
-    join_on(dto, setup.policy, setup.clock.clone(), progress, cancel)
+) -> Result<LinkReachedDto> {
+    reach_on(dto, setup.policy, setup.clock.clone(), progress, cancel)
 }
 
-fn join_on(
-    dto: &JoinLinkDto,
+fn reach_on(
+    dto: &ReachLinkDto,
     policy: AddressPolicy,
     clock: Arc<dyn Clock>,
     progress: Progress<'_>,
     cancel: &AtomicBool,
-) -> Result<LinkJoinedDto> {
-    let scratch = folder(&dto.scratch_dir, "scratch_dir")?;
+) -> Result<LinkReachedDto> {
     let state_dir = state_folder(&dto.state_dir)?;
     let scanned = !dto.payload.trim().is_empty();
     let typed = !dto.address.trim().is_empty() || !dto.code.trim().is_empty();
@@ -1494,37 +1677,210 @@ fn join_on(
         }),
     }
     .map_err(|e| told(e, ""))?;
+    {
+        // One guest's session at a time; one that ended on its own holds nothing.
+        let mut held = guests();
+        held.retain(|_, g| lock(&g.channel).is_some());
+        if let Some(id) = held.keys().next() {
+            return Err(refused(
+                BUSY_TAG,
+                id,
+                "another session is open: close it first",
+            ));
+        }
+    }
+    let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
+    report(progress, 2.0, PHASE_WAITING);
+    let config = JoinConfig {
+        target: &target,
+        keys: &keys,
+        label: &dto.label,
+        policy,
+        clock: clock.clone(),
+    };
+    #[cfg(any(test, feature = "test-support"))]
+    let reached = match *lock(guest_version()) {
+        Some(version) => device_link::join::join_speaking(&config, cancel, version),
+        None => device_link::join(&config, cancel),
+    };
+    #[cfg(not(any(test, feature = "test-support")))]
+    let reached = device_link::join(&config, cancel);
+    let channel = reached.map_err(|e| told(e, ""))?;
+    // Reached the host after all, cancelled meanwhile: the host is told no.
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        say_no(channel);
+        return Err(told(LinkError::Cancelled, ""));
+    }
+    let host = channel.peer().clone();
+    let key = host.key_hex();
+    let known = match device_link::state::known(&state_dir, &key) {
+        Ok(known) => known,
+        Err(e) => {
+            say_no(channel);
+            return Err(told(e, ""));
+        }
+    };
+    let id = format!("link-{}", uuid::Uuid::new_v4().simple());
+    let until = clock.now() + device_link::GUEST_CONFIRM_LIMIT;
+    let guest = Arc::new(Guest {
+        channel: Mutex::new(Some(channel)),
+        state_dir,
+        host: host.clone(),
+        known: known.is_some(),
+        ended: Mutex::new(None),
+        clock,
+        until,
+        stop: Arc::new(AtomicBool::new(false)),
+        watcher: Mutex::new(None),
+    });
+    let watched = guest.clone();
+    let watcher = std::thread::Builder::new()
+        .name(GUEST_WATCH_THREAD.into())
+        .spawn(move || watch_guest(&watched));
+    match watcher {
+        Ok(handle) => *lock(&guest.watcher) = Some(handle),
+        Err(e) => {
+            if let Some(channel) = lock(&guest.channel).take() {
+                say_no(channel);
+            }
+            return Err(told(
+                LinkError::Io {
+                    what: "starting the thread that watches the session".into(),
+                    source: e,
+                },
+                "",
+            ));
+        }
+    }
+    guests().insert(id.clone(), guest);
+    Ok(LinkReachedDto {
+        session_id: id,
+        peer_label: host.label,
+        peer_known: known.is_some(),
+        peer_known_as: known.map(|k| k.label).unwrap_or_default(),
+        peer_key: key,
+    })
+}
+
+/// Tell the host this side's writer does not go on, and end the channel.
+fn say_no(mut channel: Channel) {
+    let never = AtomicBool::new(false);
+    if let Err(e) = channel.answer(false, &never) {
+        eprintln!("skrib: telling the host no: {e}");
+    }
+    channel.finish();
+}
+
+/// How long after the host's limit for this side's answer the guest's own watcher
+/// ends the session: the host, whose limit it is, ends first, and this side then
+/// sees it go.
+const GUEST_GRACE: Duration = Duration::from_secs(5);
+
+/// Watch a guest's session while its writer decides: it ends when the host leaves
+/// (said as unanswered once the host's limit `until` has passed, as the session
+/// ended otherwise), or at `until` and [`GUEST_GRACE`] if the host is still silent;
+/// its channel closed with a goodbye.
+fn watch_guest(guest: &Guest) {
+    loop {
+        if guest.stop.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        {
+            let mut held = lock(&guest.channel);
+            let Some(channel) = held.as_ref() else {
+                return;
+            };
+            let end = if channel.peer_left() {
+                Some(guest.host_left())
+            } else if guest.clock.now() >= guest.until + GUEST_GRACE {
+                Some(GuestEnd::Unanswered)
+            } else {
+                None
+            };
+            if let Some(end) = end {
+                *lock(&guest.ended) = Some(end);
+                if let Some(channel) = held.take() {
+                    channel.finish();
+                }
+                return;
+            }
+        }
+        std::thread::sleep(device_link::POLL);
+    }
+}
+
+/// The exchange, the guest's side (join_link): the writer said yes to the host
+/// reach_link named.
+pub fn join(
+    dto: &JoinLinkDto,
+    progress: Progress<'_>,
+    cancel: &AtomicBool,
+) -> Result<LinkJoinedDto> {
+    let scratch = folder(&dto.scratch_dir, "scratch_dir")?;
+    let guest = guests().get(&dto.session_id).cloned().ok_or_else(|| {
+        refused(
+            NO_SESSION_TAG,
+            &dto.session_id,
+            "no session of that id is open in this program",
+        )
+    })?;
+    // The yes counts only for the host the writer was told of, in this session.
+    if !guest
+        .host
+        .key_hex()
+        .eq_ignore_ascii_case(dto.peer_key.trim())
+    {
+        return Err(told(LinkError::NotConfirmed, &dto.session_id));
+    }
+    let ended = *lock(&guest.ended);
+    if let Some(end) = ended {
+        guests().remove(&dto.session_id);
+        return Err(end.error());
+    }
+    // What is offered is taken once, before the yes leaves: a copy that does not
+    // read leaves the session as it was, the host still waiting.
     let mine = if dto.mine_path.trim().is_empty() {
         None
     } else {
         Some(snapshot(&dto.mine_path, &scratch)?)
     };
-    let wait = match dto.wait_secs {
-        0 => DEFAULT_WAIT,
-        secs => Duration::from_secs(secs).min(device_link::REVIEW_LIMIT),
+    guest.stop_watching();
+    let taken = lock(&guest.channel).take();
+    guests().remove(&dto.session_id);
+    let Some(mut channel) = taken else {
+        let end = (*lock(&guest.ended)).unwrap_or(GuestEnd::HostLeft);
+        return Err(end.error());
     };
-    let keys = DeviceKeys::load_or_create(&state_dir).map_err(|e| told(e, ""))?;
-
-    report(progress, 2.0, PHASE_WAITING);
-    let mut channel = device_link::join(
-        &JoinConfig {
-            target: &target,
-            keys: &keys,
-            label: &dto.label,
-            policy,
-            clock,
-        },
-        cancel,
-    )
-    .map_err(|e| told(e, ""))?;
-    let host = channel.peer().clone();
-    let known = device_link::state::known(&state_dir, &host.key_hex()).map_err(|e| told(e, ""))?;
+    // The host left before the watcher saw it: no yes is said to nobody.
+    if channel.peer_left() {
+        let end = guest.host_left();
+        channel.finish();
+        return Err(end.error());
+    }
+    let (yes_wait, review_wait) = match dto.wait_secs {
+        0 => (DEFAULT_WAIT, DEFAULT_WAIT),
+        secs => {
+            let wait = Duration::from_secs(secs).min(device_link::REVIEW_LIMIT);
+            (wait, wait)
+        }
+    };
+    let host = guest.host.clone();
+    let state_dir = guest.state_dir.clone();
     let mut joined = LinkJoinedDto {
         peer_label: host.label.clone(),
-        peer_known: known.is_some(),
+        peer_known: guest.known,
         peer_key: host.key_hex(),
         ..Default::default()
     };
+    // A cancel before the yes left is a no: the host is told this side declined.
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        say_no(channel);
+        return Err(told(LinkError::Cancelled, ""));
+    }
+    if let Err(e) = channel.answer(true, cancel) {
+        channel.finish();
+        return Err(told(e, ""));
+    }
     live_begin(&state_dir, &host.key_hex());
     let mut sent_whole = false;
     let result = exchange_as_guest(
@@ -1532,7 +1888,7 @@ fn join_on(
         mine.as_ref(),
         &scratch,
         &state_dir,
-        wait,
+        (yes_wait, review_wait),
         &mut joined,
         &mut sent_whole,
         progress,
@@ -1567,7 +1923,7 @@ fn exchange_as_guest(
     mine: Option<&Snapshot>,
     scratch: &Path,
     state_dir: &Path,
-    wait: Duration,
+    (yes_wait, review_wait): (Duration, Duration),
     joined: &mut LinkJoinedDto,
     sent_whole: &mut bool,
     progress: Progress<'_>,
@@ -1579,7 +1935,7 @@ fn exchange_as_guest(
     let decision = channel
         .recv(
             cancel,
-            Wait::Until(channel.deadline_in(wait)),
+            Wait::Until(channel.deadline_in(yes_wait)),
             "the host's answer",
         )
         .map_err(link)?;
@@ -1598,6 +1954,7 @@ fn exchange_as_guest(
     }
     remember_unless_forgotten(state_dir, &host.key_hex(), &host.label)?;
     let host_offer = recv_offer(channel, cancel, "the host's offer").map_err(link)?;
+    joined.peer_copy_size = host_offer.copy.as_ref().map_or(0, |c| c.size);
     let my_offer = Offer {
         copy: mine.map(|m| m.facts.clone()),
     };
@@ -1626,7 +1983,7 @@ fn exchange_as_guest(
     let verdict = match channel
         .recv(
             cancel,
-            Wait::Until(channel.deadline_in(wait)),
+            Wait::Until(channel.deadline_in(review_wait)),
             "the host's verdict",
         )
         .map_err(link)?
@@ -1668,7 +2025,7 @@ fn exchange_as_guest(
             match channel
                 .recv(
                     cancel,
-                    Wait::Until(channel.deadline_in(wait)),
+                    Wait::Until(channel.deadline_in(review_wait)),
                     "the result of the merge",
                 )
                 .map_err(link)?
@@ -1713,6 +2070,7 @@ fn take_copy(
             got: "an offer of none",
         }));
     };
+    joined.peer_copy_size = facts.size;
     let (received, judged) = recv_copy(
         channel, &facts, scratch, mine, progress, cancel, 65.0, 95.0, &link,
     )?;
@@ -1901,6 +2259,12 @@ mod tests {
             (
                 LinkError::HandshakeRefused { why: "x" },
                 Some(HANDSHAKE_REFUSED_TAG),
+            ),
+            (LinkError::PeerDeclined, Some(PEER_DECLINED_TAG)),
+            (LinkError::PeerUnanswered, Some(UNANSWERED_TAG)),
+            (
+                LinkError::CopyRefusedTooLarge { size: 2, limit: 1 },
+                Some(COPY_TOO_LARGE_TAG),
             ),
             (LinkError::Noise("x".into()), Some(LOCAL_ERROR_TAG)),
             (LinkError::Random("x".into()), Some(LOCAL_ERROR_TAG)),

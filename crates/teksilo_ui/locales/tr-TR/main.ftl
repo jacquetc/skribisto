@@ -5119,6 +5119,29 @@ exchange-comparing-title = { $peer } tarafından gönderilen şey karşılaştı
 exchange-comparing-text = Bu proje önce kaydedilir, sonra { $peer } tarafından gönderilen şeyle karşılaştırılır. Karşılaştırma başladığında bu pencere kapanır.
 exchange-ended-not-compared = Karşılaştırma başlamadı. { $peer } tarafından gönderilen şey hâlâ bu bilgisayarda.
 exchange-compare-copy-gone = Hiçbir şey karşılaştırılmadı: { $peer } tarafından gönderilen şey artık bu bilgisayarda değil.
+# Konuk cihaz ev sahibine bağlandı ve kendi kopyasını gönderip göndermeyeceği soruluyor. { $peer } ev sahibinin adıdır.
+exchange-reaching-title = Diğer cihaza bağlanılıyor
+exchange-phase-reaching = Diğer cihaza bağlanılıyor ve kod denetleniyor…
+exchange-confirming-title = { $peer } ile bağlantı kurdunuz
+exchange-confirming-question = Bu projenin kopyası { $peer } tarafına gönderilsin mi?
+exchange-host-first-time = Bu bilgisayar { $peer } ile ilk kez bağlantı kuruyor. Kodu gösteren cihazın bu olduğundan emin olun.
+exchange-host-known = Bu bilgisayar { $peer } ile daha önce değiş tokuş yaptı.
+exchange-host-known-as = Bu bilgisayar bu cihazla daha önce, adı { $known_as } iken değiş tokuş yaptı.
+exchange-confirming-nothing-sent = Bu projeden hiçbir şey gönderilmedi. Siz yanıt vermeden hiçbir şey gönderilmez ve sizden sonra { $peer } tarafının da evet demesi gerekir.
+exchange-confirming-limit = { $peer } yanıtınızı en fazla { $minutes } dakika bekler.
+exchange-confirming-unsent = Hiçbir şey gönderilmedi ve { $peer } hâlâ yanıtınızı bekliyor. “Gönder” bu projenin kopyasını yeniden yazar ve gönderir; “Gönderme” oturumu sonlandırır.
+exchange-send = Gönder
+exchange-dont-send = Gönderme
+exchange-withheld-title = Göndermediniz
+exchange-withheld = Bu projeyi { $peer } tarafına göndermediniz. { $peer } tarafına bu bildirildi, hiçbir şey gönderilmedi ve oturum kapandı.
+exchange-joining-title-named = { $peer } ile değiş tokuş
+exchange-phase-waiting-guest-named = { $peer } bekleniyor: onu kullanan kişi yanıt veriyor ya da iki sürümü birleştiriyor olabilir.
+exchange-peer-deciding = Bir cihaz bu bilgisayara bağlandı. Onu kullanan kişi kopyasını gönderip göndermeyeceğine karar veriyor; hiçbir şey gönderilmedi.
+# { $size }, 2,4 MB gibi bir boyuttur.
+exchange-incoming-size = { $peer } tarafından gönderilenin boyutu { $size }.
+exchange-refused-peer-declined = Diğer cihaz reddetti: onu kullanan kişi kopyasını göndermemeyi seçti. İki yönde de hiçbir şey gönderilmedi ve oturum kapandı.
+exchange-refused-unanswered-host = Diğer cihazı kullanan kişi, kopyasını gönderip göndermeyeceğini { $minutes } dakika içinde söylemedi, bu yüzden oturum kapandı. Hiçbir şey gönderilmedi.
+exchange-refused-unanswered-guest = { $minutes } dakika içinde yanıt vermediniz, bu yüzden diğer cihaz beklemeyi bıraktı ve kendi oturumunu kapattı. Hiçbir şey gönderilmedi.
 
 ## Durmuş bir değiş tokuşun bir adımının nasıl söylendiği. "Diğer cihaz", karşı taraftaki
 ## cihazdır.

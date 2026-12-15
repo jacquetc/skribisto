@@ -7,11 +7,15 @@
 //!
 //! | # | direction | kind | body |
 //! |---|---|---|---|
-//! | 0 | guest → host | `HELLO` (0x10) | `SKLK`, version 1, mode (1 QR code, 2 typed code) |
+//! | 0 | guest → host | `HELLO` (0x10) | `SKLK`, version ([`VERSION`], 2), mode (1 QR code, 2 typed code) |
 //! | 1 | guest → host | `NOISE` (0x11) | `-> e` |
 //! | 2 | host → guest | `NOISE` | `<- e, ee, s, es`, payload: the host's label |
 //! | 3 | guest → host | `NOISE` | `-> s, se, psk`, payload: the guest's label |
 //! | 4 | host → guest | `READY` (0x13) | the first transport message: [`READY`](crate::message) |
+//!
+//! After the handshake, the first transport message is the guest's: its writer's
+//! answer about the host (`Message::Answer`), carrying the handshake's hash, which
+//! both sides compute alike ([`snow::HandshakeState::get_handshake_hash`]).
 //!
 //! or, instead of 2 or 4, `REJECT` (0x12) with one byte: 1 the code was refused, 2
 //! the code was refused and that was the last attempt taken, 3 another version, 4 the
@@ -93,10 +97,20 @@ const READY_FRAME: u8 = 0x13;
 const MAGIC: &[u8; 4] = b"SKLK";
 /// The version of the exchange this build speaks, said in the hello and refused
 /// there when the other side speaks another (`REJECT_OTHER_VERSION`), before the
-/// session opens and so before any byte of a project. Version 1 is every message of
-/// `crate::message` as it stands, `Message::Judging` included: any later addition
-/// to the wire (a message, a field, a value) must raise it.
-pub(crate) const VERSION: u8 = 1;
+/// session opens and so before any byte of a project. Version 2 is every message of
+/// `crate::message` as it stands: version 1 with the guest's answer
+/// (`Message::Answer`) first after the handshake, and the receiver's word on a
+/// copy's size (`Message::Take`) before any byte of it. Any later addition to the
+/// wire (a message, a field, a value) must raise it. Version 1 was never released:
+/// no build speaks both, and a device of version 1 is refused as any other.
+///
+/// The refusal cannot be authenticated: the two sides share no key yet, and a
+/// device of another version may not even speak this handshake. It says only "other
+/// version", it is answered to the hello alone (the six bytes every version starts
+/// with), and the host counts it as a failed attempt. The version is in the
+/// prologue too (the hello is), so a hello whose version was changed on the way
+/// opens nothing.
+pub const VERSION: u8 = 2;
 
 const REJECT_WRONG_CODE: u8 = 1;
 const REJECT_WRONG_CODE_LAST: u8 = 2;
@@ -160,6 +174,9 @@ pub(crate) struct HostSide<'a> {
     /// Count a refused attempt, before its refusal leaves; `true` when it was the
     /// last the session takes (the session has then stopped listening).
     pub on_refusal: &'a (dyn Fn() -> bool + Sync),
+    /// The version this host speaks: [`VERSION`] in the program; a test's host
+    /// stands for a build of another one.
+    pub version: u8,
 }
 
 pub(crate) fn frame(kind: u8, body: &[u8]) -> Vec<u8> {
@@ -214,9 +231,9 @@ pub(crate) fn respond(
     conn.set_limit(Some((taken_at + HANDSHAKE_LIMIT, "the handshake to end")));
     let refused = std::cell::Cell::new(false);
     match respond_on(&mut conn, host, &refused) {
-        Ok((noise, peer)) => {
+        Ok((noise, peer, transcript)) => {
             conn.set_limit(None);
-            Ok(Channel::new(conn, noise, peer))
+            Ok(Channel::new(conn, noise, peer, transcript))
         }
         Err(error) => {
             let counted = conn.spoke() || matches!(error, LinkError::TimedOut { .. });
@@ -233,7 +250,7 @@ fn respond_on(
     conn: &mut Conn,
     host: &HostSide<'_>,
     refused: &std::cell::Cell<bool>,
-) -> Result<(snow::TransportState, PeerIdentity), LinkError> {
+) -> Result<(snow::TransportState, PeerIdentity, [u8; 32]), LinkError> {
     let never = AtomicBool::new(false);
     let wait = Wait::Idle;
     let read = |conn: &mut Conn, what| conn.read_frame(MAX_HANDSHAKE_FRAME, &never, wait, what);
@@ -266,7 +283,7 @@ fn respond_on(
     if kind != HELLO || body.len() != 6 || &body[..4] != MAGIC {
         return Err(LinkError::damaged("not the hello of a guest"));
     }
-    if body[4] != VERSION {
+    if body[4] != host.version {
         conn.write_frame(&frame(REJECT, &[REJECT_OTHER_VERSION]), &never, IDLE_LIMIT)?;
         return Err(LinkError::OtherVersion);
     }
@@ -275,7 +292,7 @@ fn respond_on(
         2 => (Mode::Typed, host.typed_psk, typed_binding(host.port)),
         _ => return Err(LinkError::damaged("a hello of no known mode")),
     };
-    let prologue = prologue(&hello(mode, VERSION), &binding);
+    let prologue = prologue(&hello(mode, host.version), &binding);
     let mut hs = snow::Builder::new(params()?)
         .local_private_key(host.keys.private())?
         .prologue(&prologue)?
@@ -312,13 +329,14 @@ fn respond_on(
         Err(_) => return Err(refuse(conn, false)),
     };
     let key = remote_key(&hs)?;
+    let transcript = transcript_of(&hs)?;
     let mut noise = hs.into_transport_mode()?;
 
     // 4. Ready: the guest knows its code was taken.
     let mut ready = vec![0u8; 1 + 16];
     let n = noise.write_message(&[READY], &mut ready)?;
     conn.write_frame(&frame(READY_FRAME, &ready[..n]), &never, IDLE_LIMIT)?;
-    Ok((noise, PeerIdentity { key, label }))
+    Ok((noise, PeerIdentity { key, label }, transcript))
 }
 
 /// What the guest opens the session with.
@@ -348,7 +366,7 @@ pub(crate) fn initiate_as(
 ) -> Result<Channel, GuestFailed> {
     let sent_key = std::cell::Cell::new(false);
     match initiate_on(&mut conn, guest, cancel, version, &sent_key) {
-        Ok((noise, peer)) => Ok(Channel::new(conn, noise, peer)),
+        Ok((noise, peer, transcript)) => Ok(Channel::new(conn, noise, peer, transcript)),
         Err(error) => Err(GuestFailed {
             before_key: !sent_key.get() && !matches!(error, LinkError::Cancelled),
             error,
@@ -362,7 +380,7 @@ fn initiate_on(
     cancel: &AtomicBool,
     version: u8,
     sent_key: &std::cell::Cell<bool>,
-) -> Result<(snow::TransportState, PeerIdentity), LinkError> {
+) -> Result<(snow::TransportState, PeerIdentity, [u8; 32]), LinkError> {
     let start = conn.now();
     // The handshake within its limit, all messages together; then the whole
     // exchange within the guest's.
@@ -416,6 +434,7 @@ fn initiate_on(
     // From the first byte of this message on, the code is being proved.
     sent_key.set(true);
     conn.write_frame(&frame(NOISE, &buf[..n]), cancel, IDLE_LIMIT)?;
+    let transcript = transcript_of(&hs)?;
     let mut noise = hs.into_transport_mode()?;
 
     // 4. Ready, or the code refused.
@@ -451,7 +470,15 @@ fn initiate_on(
             key,
             label: host_label,
         },
+        transcript,
     ))
+}
+
+/// The hash of the handshake once its last message is written or read: the same
+/// on both sides of one session, and on no other.
+fn transcript_of(hs: &snow::HandshakeState) -> Result<[u8; 32], LinkError> {
+    <[u8; 32]>::try_from(hs.get_handshake_hash())
+        .map_err(|_| LinkError::Noise("a handshake hash of another length".into()))
 }
 
 /// A refusal that came before this side had sent anything the code enters: it

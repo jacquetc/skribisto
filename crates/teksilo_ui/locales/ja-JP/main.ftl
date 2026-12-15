@@ -4240,6 +4240,29 @@ exchange-comparing-title = { $peer } が送ったものを比較中
 exchange-comparing-text = このプロジェクトを先に保存してから、{ $peer } が送ったものと比較します。比較が始まると、このダイアログは閉じます。
 exchange-ended-not-compared = 比較は始まりませんでした。{ $peer } が送ったものは、まだこのコンピューター上にあります。
 exchange-compare-copy-gone = 何も比較していません。{ $peer } が送ったものは、もうこのコンピューター上にありません。
+# ゲスト側のデバイスがホストに接続し、自分のコピーを送るかどうかを尋ねられます。{ $peer } はホストの名前です。
+exchange-reaching-title = 相手のデバイスに接続中
+exchange-phase-reaching = 相手のデバイスに接続し、コードを確認しています…
+exchange-confirming-title = { $peer } に接続しました
+exchange-confirming-question = このプロジェクトのコピーを { $peer } に送りますか？
+exchange-host-first-time = このコンピューターが { $peer } に接続するのは、今回が初めてです。コードを表示しているデバイスであることを確かめてください。
+exchange-host-known = このコンピューターは、以前に { $peer } と交換したことがあります。
+exchange-host-known-as = このコンピューターは、以前にこのデバイスと交換したことがあります。そのときの名前は { $known_as } でした。
+exchange-confirming-nothing-sent = このプロジェクトのものは、まだ何も送られていません。あなたが答えるまで、何も送られません。また、あなたが答えた後も、{ $peer } が承諾する必要があります。
+exchange-confirming-limit = { $peer } は、あなたの答えを最長 { $minutes } 分間待ちます。
+exchange-confirming-unsent = 何も送られておらず、{ $peer } はまだあなたの答えを待っています。「送る」は、このプロジェクトのコピーをもう一度書き込んで送ります。「送らない」は、セッションを終了します。
+exchange-send = 送る
+exchange-dont-send = 送らない
+exchange-withheld-title = 送りませんでした
+exchange-withheld = このプロジェクトを { $peer } に送りませんでした。{ $peer } にはそのことが伝えられ、何も送られておらず、セッションは閉じられています。
+exchange-joining-title-named = { $peer } と交換中
+exchange-phase-waiting-guest-named = { $peer } を待っています。そのデバイスの書き手が答えているところか、2つの版を統合しているところかもしれません。
+exchange-peer-deciding = あるデバイスがこのコンピューターに接続しました。そのデバイスの書き手が、自分のコピーを送るかどうかを決めているところです。まだ何も送られていません。
+# { $size } は、2.4 MB のようなサイズです。
+exchange-incoming-size = { $peer } が送ったものの大きさは { $size } です。
+exchange-refused-peer-declined = 相手のデバイスが断りました。そのデバイスの書き手は、自分のコピーを送らないことを選びました。どちらの方向にも何も送られておらず、セッションは閉じられています。
+exchange-refused-unanswered-host = 相手のデバイスの書き手が、自分のコピーを送るかどうかを { $minutes } 分以内に伝えなかったため、セッションが閉じられました。何も送られていません。
+exchange-refused-unanswered-guest = あなたが { $minutes } 分以内に答えなかったため、相手のデバイスは待つのをやめ、自分のセッションを閉じました。何も送られていません。
 
 ## 停止した交換の、各段階の伝え方。「相手のデバイス」は向こう側のデバイスです。
 exchange-cancelled-nothing = キャンセルしました。何も変更されていません。

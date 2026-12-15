@@ -5184,6 +5184,38 @@ exchange-comparing-title = Vergelijken wat { $peer } stuurde
 exchange-comparing-text = Dit project wordt eerst opgeslagen en daarna vergeleken met wat { $peer } stuurde. Dit venster sluit zodra het vergelijken begint.
 exchange-ended-not-compared = Het vergelijken is niet begonnen. Wat { $peer } stuurde, staat nog op deze computer.
 exchange-compare-copy-gone = Er is niets vergeleken: wat { $peer } stuurde, staat niet meer op deze computer.
+# Het apparaat dat de code heeft ingevoerd, heeft het apparaat bereikt dat de code toont, en krijgt de vraag of het zijn kopie verstuurt. { $peer } is de naam van het apparaat dat de code toont.
+exchange-reaching-title = Verbinding maken met het andere apparaat
+exchange-phase-reaching = Verbinding maken met het andere apparaat en de code controleren…
+exchange-confirming-title = U hebt { $peer } bereikt
+exchange-confirming-question = De kopie van dit project naar { $peer } versturen?
+exchange-host-first-time = Dit is de eerste keer dat deze computer verbinding maakt met { $peer }. Controleer of het het apparaat is dat de code toont.
+exchange-host-known = Deze computer heeft al eerder uitgewisseld met { $peer }.
+exchange-host-known-as = Deze computer heeft al eerder uitgewisseld met dit apparaat, toen het { $known_as } heette.
+exchange-confirming-nothing-sent = Er is nog niets van dit project verstuurd. Er wordt niets verstuurd voordat u antwoordt, en { $peer } moet na u nog ja zeggen.
+exchange-confirming-limit = { $minutes ->
+    [one] { $peer } wacht hoogstens { $minutes } minuut op uw antwoord.
+   *[other] { $peer } wacht hoogstens { $minutes } minuten op uw antwoord.
+}
+exchange-confirming-unsent = Er is niets verstuurd, en { $peer } wacht nog op uw antwoord. Versturen schrijft de kopie van dit project opnieuw en verstuurt die; Niet versturen sluit de sessie.
+exchange-send = Versturen
+exchange-dont-send = Niet versturen
+exchange-withheld-title = Niet verstuurd
+exchange-withheld = U hebt dit project niet naar { $peer } verstuurd. { $peer } heeft dat te horen gekregen, er is niets verstuurd, en de sessie is gesloten.
+exchange-joining-title-named = Uitwisselen met { $peer }
+exchange-phase-waiting-guest-named = Wachten op { $peer }: wie het gebruikt, is misschien aan het antwoorden, of voegt de twee versies samen.
+exchange-peer-deciding = Een apparaat heeft deze computer bereikt. Wie het gebruikt, beslist of het zijn kopie verstuurt; er is niets verstuurd.
+# { $size } is een grootte zoals 2,4 MB.
+exchange-incoming-size = Wat { $peer } stuurde, is { $size } groot.
+exchange-refused-peer-declined = Het andere apparaat heeft geweigerd: wie het gebruikt, heeft ervoor gekozen zijn kopie niet te versturen. Er is in geen enkele richting iets verstuurd, en de sessie is gesloten.
+exchange-refused-unanswered-host = { $minutes ->
+    [one] Wie het andere apparaat gebruikt, heeft niet binnen { $minutes } minuut gezegd of het zijn kopie verstuurt, dus de sessie is gesloten. Er is niets verstuurd.
+   *[other] Wie het andere apparaat gebruikt, heeft niet binnen { $minutes } minuten gezegd of het zijn kopie verstuurt, dus de sessie is gesloten. Er is niets verstuurd.
+}
+exchange-refused-unanswered-guest = { $minutes ->
+    [one] U hebt niet binnen { $minutes } minuut geantwoord, dus het andere apparaat is gestopt met wachten en heeft zijn sessie gesloten. Er is niets verstuurd.
+   *[other] U hebt niet binnen { $minutes } minuten geantwoord, dus het andere apparaat is gestopt met wachten en heeft zijn sessie gesloten. Er is niets verstuurd.
+}
 
 ## Hoe een stap van een uitwisseling die is gestopt, wordt verwoord. “Het andere apparaat” is het
 ## apparaat aan de andere kant.

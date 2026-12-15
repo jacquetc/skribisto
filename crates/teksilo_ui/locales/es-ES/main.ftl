@@ -5272,6 +5272,38 @@ exchange-comparing-title = Comparando lo que envió { $peer }
 exchange-comparing-text = Este proyecto se guarda primero, y luego se compara con lo que envió { $peer }. Esta ventana se cierra cuando empieza la comparación.
 exchange-ended-not-compared = La comparación no empezó. Lo que envió { $peer } sigue en este ordenador.
 exchange-compare-copy-gone = No se ha comparado nada: lo que envió { $peer } ya no está en este ordenador.
+# El dispositivo que introdujo el código se ha conectado al que lo muestra, y se le pregunta si envía su copia. { $peer } es el nombre del dispositivo que muestra el código.
+exchange-reaching-title = Conectando con el otro dispositivo
+exchange-phase-reaching = Conectando con el otro dispositivo y comprobando el código…
+exchange-confirming-title = Se ha conectado con { $peer }
+exchange-confirming-question = ¿Enviar la copia de este proyecto a { $peer }?
+exchange-host-first-time = Es la primera vez que este ordenador se conecta a { $peer }. Asegúrese de que es el dispositivo que muestra el código.
+exchange-host-known = Este ordenador ya ha intercambiado con { $peer } antes.
+exchange-host-known-as = Este ordenador ya ha intercambiado con este dispositivo antes, cuando se llamaba { $known_as }.
+exchange-confirming-nothing-sent = No se ha enviado nada de este proyecto. No se envía nada antes de que usted responda, y { $peer } todavía tiene que decir que sí después de usted.
+exchange-confirming-limit = { $peer } espera su respuesta durante { $minutes ->
+    [one] { $minutes } minuto
+   *[other] { $minutes } minutos
+} como máximo.
+exchange-confirming-unsent = No se ha enviado nada, y { $peer } sigue esperando su respuesta. Enviar vuelve a escribir la copia de este proyecto y la envía; No enviar cierra la sesión.
+exchange-send = Enviar
+exchange-dont-send = No enviar
+exchange-withheld-title = No ha enviado
+exchange-withheld = No ha enviado este proyecto a { $peer }. Se avisó a { $peer }, no se envió nada, y la sesión está cerrada.
+exchange-joining-title-named = Intercambio con { $peer }
+exchange-phase-waiting-guest-named = Esperando a { $peer }: quien lo usa puede estar respondiendo, o combinando las dos versiones.
+exchange-peer-deciding = Un dispositivo se ha conectado a este ordenador. Quien lo usa está decidiendo si envía su copia; no se ha enviado nada.
+# { $size } es un tamaño como 2,4 MB.
+exchange-incoming-size = Lo que envió { $peer } ocupa { $size }.
+exchange-refused-peer-declined = El otro dispositivo dijo que no: quien lo usa decidió no enviar su copia. No se envió nada en ningún sentido, y la sesión está cerrada.
+exchange-refused-unanswered-host = Quien usa el otro dispositivo no dijo en { $minutes ->
+    [one] { $minutes } minuto
+   *[other] { $minutes } minutos
+} si envía su copia, así que la sesión se cerró. No se envió nada.
+exchange-refused-unanswered-guest = Usted no respondió en { $minutes ->
+    [one] { $minutes } minuto
+   *[other] { $minutes } minutos
+}, así que el otro dispositivo dejó de esperar y cerró su sesión. No se envió nada.
 
 ## Cómo se dice un paso de un intercambio que se detuvo. «El otro dispositivo» es el dispositivo
 ## del otro lado.

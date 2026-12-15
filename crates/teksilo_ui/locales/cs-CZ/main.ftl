@@ -5641,6 +5641,44 @@ exchange-comparing-title = Porovnává se to, co poslalo zařízení { $peer }
 exchange-comparing-text = Tento projekt se nejprve uloží a pak se porovná s tím, co poslalo zařízení { $peer }. Toto okno se zavře, jakmile porovnání začne.
 exchange-ended-not-compared = Porovnání nezačalo. To, co poslalo zařízení { $peer }, je stále na tomto počítači.
 exchange-compare-copy-gone = Nic se neporovnalo: to, co poslalo zařízení { $peer }, už na tomto počítači není.
+# Připojující se zařízení se spojilo s hostitelským a je dotázáno, zda pošle svou kopii. { $peer } je název hostitele.
+exchange-reaching-title = Připojování k druhému zařízení
+exchange-phase-reaching = Připojuje se k druhému zařízení a ověřuje se kód…
+exchange-confirming-title = Připojili jste se k zařízení { $peer }
+exchange-confirming-question = Odeslat kopii tohoto projektu do zařízení { $peer }?
+exchange-host-first-time = Tento počítač se k zařízení { $peer } připojuje poprvé. Ověřte si, že je to zařízení, které zobrazuje kód.
+exchange-host-known = Tento počítač si už se zařízením { $peer } projekt vyměňoval.
+exchange-host-known-as = Tento počítač si už s tímto zařízením projekt vyměňoval, když se jmenovalo { $known_as }.
+exchange-confirming-nothing-sent = Nic z tohoto projektu nebylo odesláno. Než odpovíte, nic se neodešle, a zařízení { $peer } musí po vás ještě souhlasit.
+exchange-confirming-limit = { $minutes ->
+    [one] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minutu.
+    [few] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minuty.
+    [many] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minuty.
+   *[other] Zařízení { $peer } čeká na vaši odpověď nejvýše { $minutes } minut.
+}
+exchange-confirming-unsent = Nic nebylo odesláno a zařízení { $peer } stále čeká na vaši odpověď. Odeslat znovu zapíše kopii tohoto projektu a odešle ji; Neodesílat ukončí relaci.
+exchange-send = Odeslat
+exchange-dont-send = Neodesílat
+exchange-withheld-title = Neodeslali jste
+exchange-withheld = Tento projekt jste do zařízení { $peer } neodeslali. Zařízení { $peer } o tom bylo informováno, nic nebylo odesláno a relace je uzavřena.
+exchange-joining-title-named = Výměna se zařízením { $peer }
+exchange-phase-waiting-guest-named = Čeká se na zařízení { $peer }: ten, kdo na něm píše, možná právě odpovídá nebo slučuje obě verze.
+exchange-peer-deciding = K tomuto počítači se připojilo zařízení. Ten, kdo na něm píše, se rozhoduje, zda pošle svou kopii; nic nebylo odesláno.
+# { $size } je velikost, například 2,4 MB.
+exchange-incoming-size = To, co poslalo zařízení { $peer }, má velikost { $size }.
+exchange-refused-peer-declined = Druhé zařízení odmítlo: ten, kdo na něm píše, se rozhodl svou kopii neposlat. Nic nebylo odesláno ani jedním směrem a relace je uzavřena.
+exchange-refused-unanswered-host = { $minutes ->
+    [one] Ten, kdo píše na druhém zařízení, během { $minutes } minuty neoznámil, zda svou kopii pošle, a tak se relace zavřela. Nic nebylo odesláno.
+    [few] Ten, kdo píše na druhém zařízení, během { $minutes } minut neoznámil, zda svou kopii pošle, a tak se relace zavřela. Nic nebylo odesláno.
+    [many] Ten, kdo píše na druhém zařízení, během { $minutes } minuty neoznámil, zda svou kopii pošle, a tak se relace zavřela. Nic nebylo odesláno.
+   *[other] Ten, kdo píše na druhém zařízení, během { $minutes } minut neoznámil, zda svou kopii pošle, a tak se relace zavřela. Nic nebylo odesláno.
+}
+exchange-refused-unanswered-guest = { $minutes ->
+    [one] Neodpověděli jste během { $minutes } minuty, a tak druhé zařízení přestalo čekat a zavřelo svou relaci. Nic nebylo odesláno.
+    [few] Neodpověděli jste během { $minutes } minut, a tak druhé zařízení přestalo čekat a zavřelo svou relaci. Nic nebylo odesláno.
+    [many] Neodpověděli jste během { $minutes } minuty, a tak druhé zařízení přestalo čekat a zavřelo svou relaci. Nic nebylo odesláno.
+   *[other] Neodpověděli jste během { $minutes } minut, a tak druhé zařízení přestalo čekat a zavřelo svou relaci. Nic nebylo odesláno.
+}
 
 ## Jak se popisuje krok výměny, která se zastavila. „Druhé zařízení“ je zařízení na druhé
 ## straně.

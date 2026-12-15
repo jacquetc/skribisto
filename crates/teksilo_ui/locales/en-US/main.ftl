@@ -5767,6 +5767,29 @@ exchange-comparing-title = Comparing what { $peer } sent
 exchange-comparing-text = This project is saved first, then compared with what { $peer } sent. This dialog closes when the comparison starts.
 exchange-ended-not-compared = The comparison did not start. What { $peer } sent is still on this computer.
 exchange-compare-copy-gone = Nothing was compared: what { $peer } sent is no longer on this computer.
+# The guest reached the host and is asked whether to send its copy. { $peer } is the host's name.
+exchange-reaching-title = Reaching the other device
+exchange-phase-reaching = Reaching the other device and checking the code…
+exchange-confirming-title = You reached { $peer }
+exchange-confirming-question = Send this project's copy to { $peer }?
+exchange-host-first-time = This computer reaches { $peer } for the first time. Make sure it is the device showing the code.
+exchange-host-known = This computer has exchanged with { $peer } before.
+exchange-host-known-as = This computer has exchanged with this device before, when it was called { $known_as }.
+exchange-confirming-nothing-sent = Nothing of this project has been sent. Nothing is sent before you answer, and { $peer } still has to say yes after you.
+exchange-confirming-limit = { $peer } waits up to { $minutes } minutes for your answer.
+exchange-confirming-unsent = Nothing was sent, and { $peer } still waits for your answer. Send writes this project's copy again and sends it; Don't send ends the session.
+exchange-send = Send
+exchange-dont-send = Don't send
+exchange-withheld-title = You did not send
+exchange-withheld = You did not send this project to { $peer }. { $peer } was told, nothing was sent, and the session is closed.
+exchange-joining-title-named = Exchanging with { $peer }
+exchange-phase-waiting-guest-named = Waiting for { $peer }: its writer may be answering, or bringing the two versions together.
+exchange-peer-deciding = A device reached this computer. Its writer is deciding whether to send its copy; nothing has been sent.
+# { $size } is a size such as 2.4 MB.
+exchange-incoming-size = What { $peer } sent is { $size }.
+exchange-refused-peer-declined = The other device declined: its writer chose not to send its copy. Nothing was sent either way, and the session is closed.
+exchange-refused-unanswered-host = The other device's writer did not say within { $minutes } minutes whether it sends its copy, so the session closed. Nothing was sent.
+exchange-refused-unanswered-guest = You did not answer within { $minutes } minutes, so the other device stopped waiting and closed its session. Nothing was sent.
 
 ## How a step of an exchange that stopped is said. "The other device" is the device on the
 ## other side.

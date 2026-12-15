@@ -5593,6 +5593,41 @@ exchange-comparing-title = השוואה של מה ש־{ $peer } שלח
 exchange-comparing-text = הפרויקט הזה נשמר קודם, ואז מושווה עם מה ש־{ $peer } שלח. החלון הזה נסגר כשההשוואה מתחילה.
 exchange-ended-not-compared = ההשוואה לא התחילה. מה ש־{ $peer } שלח עדיין נמצא במחשב הזה.
 exchange-compare-copy-gone = שום דבר לא הושווה: מה ש־{ $peer } שלח כבר לא נמצא במחשב הזה.
+# המכשיר האורח התחבר למכשיר המארח ונשאל אם לשלוח את העותק שלו. { $peer } הוא שם המארח.
+exchange-reaching-title = התחברות למכשיר האחר
+exchange-phase-reaching = מתחבר למכשיר האחר ובודק את הקוד…
+exchange-confirming-title = התחברת ל־{ $peer }
+exchange-confirming-question = לשלוח את העותק של הפרויקט הזה אל { $peer }?
+exchange-host-first-time = זו הפעם הראשונה שהמחשב הזה מתחבר ל־{ $peer }. יש לוודא שזה המכשיר שמציג את הקוד.
+exchange-host-known = המחשב הזה כבר ביצע חילופים עם { $peer } בעבר.
+exchange-host-known-as = המחשב הזה כבר ביצע חילופים עם המכשיר הזה בעבר, כשקראו לו { $known_as }.
+exchange-confirming-nothing-sent = שום דבר מהפרויקט הזה לא נשלח. שום דבר לא נשלח לפני התשובה שלך, ו־{ $peer } עדיין צריך להסכים אחריך.
+exchange-confirming-limit = { $peer } ממתין לתשובה שלך עד { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+}.
+exchange-confirming-unsent = שום דבר לא נשלח, ו־{ $peer } עדיין ממתין לתשובה שלך. „לשלוח” כותב שוב את העותק של הפרויקט הזה ושולח אותו; „לא לשלוח” מסיים את הסשן.
+exchange-send = לשלוח
+exchange-dont-send = לא לשלוח
+exchange-withheld-title = לא שלחת
+exchange-withheld = לא שלחת את הפרויקט הזה אל { $peer }. נמסרה על כך הודעה ל־{ $peer }, שום דבר לא נשלח, והסשן סגור.
+exchange-joining-title-named = חילופים עם { $peer }
+exchange-phase-waiting-guest-named = ממתין ל־{ $peer }: ייתכן שמי שכותב בו עונה, או ממזג את שתי הגרסאות.
+exchange-peer-deciding = מכשיר התחבר למחשב הזה. מי שכותב בו מחליט אם לשלוח את העותק שלו; שום דבר לא נשלח.
+# { $size } הוא גודל, כמו 2.4 MB.
+exchange-incoming-size = מה ש־{ $peer } שלח הוא בגודל { $size }.
+exchange-refused-peer-declined = המכשיר האחר סירב: מי שכותב בו בחר לא לשלוח את העותק שלו. שום דבר לא נשלח לאף כיוון, והסשן סגור.
+exchange-refused-unanswered-host = מי שכותב במכשיר האחר לא אמר תוך { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+} אם הוא שולח את העותק שלו, ולכן הסשן נסגר. שום דבר לא נשלח.
+exchange-refused-unanswered-guest = לא ענית תוך { $minutes ->
+    [one] דקה אחת
+    [two] שתי דקות
+   *[other] { $minutes } דקות
+}, ולכן המכשיר האחר הפסיק להמתין וסגר את הסשן שלו. שום דבר לא נשלח.
 
 ## איך מתואר שלב של חילופים שנעצרו. „המכשיר האחר” הוא המכשיר שבצד
 ## השני.

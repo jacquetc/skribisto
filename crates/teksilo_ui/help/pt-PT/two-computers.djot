@@ -134,11 +134,15 @@ podem trocar o projeto diretamente, sem nenhum ficheiro para levar. Nada passa p
 2. Outro dispositivo pode ler o código no ecrã. Noutro computador, abra a sua cópia do projeto,
    escolha *Projeto ▸ Trocar com outro dispositivo…*, depois *Introduzir um código*, e escreva um
    dos endereços e o código. As maiúsculas não importam, e os hífenes podem ser omitidos.
-3. Este computador indica o nome do dispositivo que se ligou, e diz se já trocou com ele antes.
+3. O outro computador indica o nome deste, e diz se já trocou com ele antes. Nada do seu projeto
+   é enviado antes de escolher *Enviar* nesse computador; escolha *Não enviar* se não for o
+   computador que espera, e este computador é avisado disso. Entretanto, este computador diz que
+   um dispositivo se ligou a ele e está a decidir.
+4. Este computador indica o nome do dispositivo que se ligou, e diz se já trocou com ele antes.
    Nada é enviado antes de escolher *Trocar*. Escolha *Recusar* se não for o dispositivo que
    espera. Se a sua cópia mudar ou não puder ser relida no momento em que vai ser enviada, nada é
    enviado, a janela di-lo, e o outro dispositivo continua à espera: *Trocar* escreve de novo a
-   cópia e envia-a.
+   cópia e envia-a. O mesmo vale para *Enviar* no outro computador.
 
 Os dois comparam então as suas versões, como faz *Trazer uma cópia…*, a partir do registo de
 estados que cada ficheiro mantém:
@@ -165,6 +169,9 @@ estados que cada ficheiro mantém:
   ter a sua própria versão.
 - Onde o outro dispositivo recebeu a sua versão, disse que a aceita: nada é substituído lá enquanto
   alguém não decidir no outro dispositivo.
+- Cada cópia é anunciada com o seu tamanho antes de ser enviada qualquer parte dela, e a janela diz
+  o tamanho do que chegou. Uma cópia maior do que um projeto pode ser é recusada antes de ser
+  enviada qualquer parte dela.
 
 *Cancelar* pede à troca que pare. A janela diz quando parou, e o que já tinha acontecido até lá:
 uma cópia que já tinha chegado ao outro dispositivo fica lá.
@@ -182,6 +189,8 @@ no ecrã, nem depois de sair do Skribisto.
   rede ou uma firewall, não um código errado.
 - Quando um código é recusado, verifique o que escreveu no outro dispositivo. Depois de algumas
   tentativas falhadas o código deixa de funcionar, e é preciso um novo.
+- Quando os dois dispositivos usam versões diferentes da troca, cada um di-lo antes de ser enviado
+  o que quer que seja: atualize o Skribisto nos dois dispositivos.
 
 ### Dispositivos com que trocou
 

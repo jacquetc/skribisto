@@ -48,6 +48,7 @@ pub struct LinkServedDto {
     pub relation: LinkRelation,
     pub mine_fp: String,
     pub other_fp: String,
+    pub peer_copy_size: u64,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
@@ -114,15 +115,28 @@ pub enum CloseLinkOutcome {
     Closed,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct JoinLinkDto {
+pub struct ReachLinkDto {
     pub payload: String,
     pub address: String,
     pub code: String,
-    pub mine_path: String,
     pub label: String,
+    pub state_dir: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct LinkReachedDto {
+    pub session_id: String,
+    pub peer_label: String,
+    pub peer_known: bool,
+    pub peer_known_as: String,
+    pub peer_key: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct JoinLinkDto {
+    pub session_id: String,
+    pub peer_key: String,
+    pub mine_path: String,
     pub scratch_dir: String,
     pub wait_secs: u64,
-    pub state_dir: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LinkJoinedDto {
@@ -134,6 +148,7 @@ pub struct LinkJoinedDto {
     pub relation: JoinRelation,
     pub mine_fp: String,
     pub other_fp: String,
+    pub peer_copy_size: u64,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]

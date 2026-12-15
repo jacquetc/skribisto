@@ -187,6 +187,7 @@ pub enum FlatEventKind {
     LinkManagementServeLink,
     LinkManagementReplyLink,
     LinkManagementCloseLink,
+    LinkManagementReachLink,
     LinkManagementJoinLink,
     LinkManagementListPairedDevices,
     LinkManagementForgetPairedDevice,
@@ -571,6 +572,7 @@ impl From<Event> for FlatEvent {
                 LinkManagementEvent::ServeLink => FlatEventKind::LinkManagementServeLink,
                 LinkManagementEvent::ReplyLink => FlatEventKind::LinkManagementReplyLink,
                 LinkManagementEvent::CloseLink => FlatEventKind::LinkManagementCloseLink,
+                LinkManagementEvent::ReachLink => FlatEventKind::LinkManagementReachLink,
                 LinkManagementEvent::JoinLink => FlatEventKind::LinkManagementJoinLink,
                 LinkManagementEvent::ListPairedDevices => {
                     FlatEventKind::LinkManagementListPairedDevices

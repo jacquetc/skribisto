@@ -128,11 +128,15 @@ exchange the project directly, with no file to carry. Nothing goes through the i
 2. Another device can read the code on screen. On another computer, open your copy of the
    project, choose *Work ▸ Exchange with another device…*, then *Enter a code*, and type one of
    the addresses and the code. Capitals do not matter, and the dashes may be left out.
-3. This computer names the device that came, and says whether you have exchanged with it before.
+3. The other computer names this one, and says whether it has exchanged with it before. Nothing
+   of its project is sent before you choose *Send* there; choose *Don't send* if it is not the
+   computer you expect, and this computer is told so. Meanwhile this computer says that a device
+   reached it and is deciding.
+4. This computer names the device that came, and says whether you have exchanged with it before.
    Nothing is sent before you choose *Exchange*. Choose *Refuse* if it is not the device you
    expect. If your copy changes or cannot be read back as it is about to be sent, nothing is
    sent, the dialog says so, and the other device still waits: *Exchange* writes the copy again
-   and sends it.
+   and sends it. The same holds for *Send* on the other computer.
 
 The two then compare their versions, as *Bring in a copy…* does, from the record of states each
 file keeps:
@@ -159,6 +163,8 @@ file keeps:
   own version.
 - Where the other device received your version, it said it takes it: nothing is replaced there
   until someone decides on that device.
+- Each copy is announced with its size before any of it is sent, and the dialog says how large
+  what came is. A copy larger than a project may be is refused before any of it is sent.
 
 *Cancel* asks the exchange to stop. The dialog says when it has stopped, and what had already
 happened by then: a copy that had already reached the other device stays there.
@@ -176,6 +182,8 @@ on screen, and nothing does after you quit Skribisto.
   or a firewall, not a wrong code.
 - When a code is refused, check what you typed against the other device. After a few failed
   attempts the code stops working, and a new one is needed.
+- When the two devices run different versions of the exchange, each says so before anything is
+  sent: update Skribisto on both devices.
 
 ### Devices exchanged with
 

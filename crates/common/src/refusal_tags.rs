@@ -86,7 +86,9 @@
 //!   `[link-frame-too-large]`, `[link-transfer-damaged]`,
 //!   `[link-unexpected-message]`, `[link-no-private-address]`, `[link-not-a-code]`
 //!   (a code is never quoted), `[link-other-version]`, `[link-copy-too-large]`,
-//!   `[link-no-allowed-address]`.
+//!   `[link-no-allowed-address]`, `[link-peer-declined]` (the other device's writer
+//!   chose not to go on), `[link-unanswered]` (a writer did not answer in the time
+//!   the other side waits).
 //!   Followed by an address: `[link-unreachable]` (no answer at all: the network, or
 //!   the permission to use it; never a wrong code), `[link-not-private-address]`,
 //!   `[link-not-an-address]` (the entry of `allowed_addresses` as given).

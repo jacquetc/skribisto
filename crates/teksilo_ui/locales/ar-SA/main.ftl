@@ -6715,6 +6715,50 @@ exchange-comparing-title = مقارنة ما أرسله { $peer }
 exchange-comparing-text = يُحفظ هذا المشروع أولًا، ثم يُقارَن بما أرسله { $peer }. تُغلق هذه النافذة حين تبدأ المقارنة.
 exchange-ended-not-compared = لم تبدأ المقارنة. ما أرسله { $peer } لا يزال على هذا الحاسوب.
 exchange-compare-copy-gone = لم تُجرَ أي مقارنة: ما أرسله { $peer } لم يعد على هذا الحاسوب.
+# وصل الجهاز الضيف إلى الجهاز المضيف، ويُسأل هل يرسل نسخته. { $peer } هو اسم المضيف.
+exchange-reaching-title = الوصول إلى الجهاز الآخر
+exchange-phase-reaching = جارٍ الوصول إلى الجهاز الآخر والتحقق من الرمز…
+exchange-confirming-title = وصلت إلى { $peer }
+exchange-confirming-question = هل تريد إرسال نسخة هذا المشروع إلى { $peer }؟
+exchange-host-first-time = هذه أول مرة يصل فيها هذا الحاسوب إلى { $peer }. تأكّد أنه الجهاز الذي يعرض الرمز.
+exchange-host-known = سبق أن تبادل هذا الحاسوب مع { $peer }.
+exchange-host-known-as = سبق أن تبادل هذا الحاسوب مع هذا الجهاز، حين كان اسمه { $known_as }.
+exchange-confirming-nothing-sent = لم يُرسَل شيء من هذا المشروع. لا يُرسَل شيء قبل أن تجيب، ولا يزال على { $peer } أن يوافق بعدك.
+exchange-confirming-limit = ينتظر { $peer } إجابتك مدةً أقصاها { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتان
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+}.
+exchange-confirming-unsent = لم يُرسَل شيء، ولا يزال { $peer } ينتظر إجابتك. «إرسال» يكتب نسخة هذا المشروع من جديد ويرسلها؛ «عدم الإرسال» يُنهي الجلسة.
+exchange-send = إرسال
+exchange-dont-send = عدم الإرسال
+exchange-withheld-title = لم ترسل
+exchange-withheld = لم ترسل هذا المشروع إلى { $peer }. أُبلغ { $peer } بذلك، ولم يُرسَل شيء، والجلسة مغلقة.
+exchange-joining-title-named = التبادل مع { $peer }
+exchange-phase-waiting-guest-named = في انتظار { $peer }: قد يكون كاتبه يجيب، أو يدمج الإصدارين.
+exchange-peer-deciding = وصل جهاز إلى هذا الحاسوب. يقرّر كاتبه ما إذا كان سيرسل نسخته؛ لم يُرسَل شيء.
+# { $size } حجمٌ مثل 2.4 MB.
+exchange-incoming-size = حجم ما أرسله { $peer } هو { $size }.
+exchange-refused-peer-declined = رفض الجهاز الآخر: اختار كاتبه ألّا يرسل نسخته. لم يُرسَل شيء في أي من الاتجاهين، والجلسة مغلقة.
+exchange-refused-unanswered-host = لم يقل كاتب الجهاز الآخر خلال { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتين
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+} ما إذا كان سيرسل نسخته، فأُغلقت الجلسة. لم يُرسَل شيء.
+exchange-refused-unanswered-guest = لم تُجب خلال { $minutes ->
+    [zero] { $minutes } دقيقة
+    [one] دقيقة واحدة
+    [two] دقيقتين
+    [few] { $minutes } دقائق
+    [many] { $minutes } دقيقة
+   *[other] { $minutes } دقيقة
+}، فتوقف الجهاز الآخر عن الانتظار وأغلق جلسته. لم يُرسَل شيء.
 
 ## كيف تُذكر خطوة من تبادل توقف. «الجهاز الآخر» هو الجهاز في الطرف
 ## الآخر.

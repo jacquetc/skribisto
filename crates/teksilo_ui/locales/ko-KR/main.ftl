@@ -4162,6 +4162,29 @@ exchange-comparing-title = { $peer }이(가) 보낸 것을 비교하는 중
 exchange-comparing-text = 먼저 이 프로젝트를 저장한 다음, { $peer }이(가) 보낸 것과 비교합니다. 비교가 시작되면 이 대화 상자는 닫힙니다.
 exchange-ended-not-compared = 비교가 시작되지 않았습니다. { $peer }이(가) 보낸 것은 아직 이 컴퓨터에 있습니다.
 exchange-compare-copy-gone = 아무것도 비교하지 않았습니다. { $peer }이(가) 보낸 것은 더 이상 이 컴퓨터에 없습니다.
+# 게스트 기기가 호스트에 연결했고, 자기 사본을 보낼지 질문을 받습니다. { $peer }는 호스트의 이름입니다.
+exchange-reaching-title = 상대 기기에 연결하는 중
+exchange-phase-reaching = 상대 기기에 연결하고 코드를 확인하는 중…
+exchange-confirming-title = { $peer }에 연결했습니다
+exchange-confirming-question = 이 프로젝트의 사본을 { $peer }에 보낼까요?
+exchange-host-first-time = 이 컴퓨터가 { $peer }에 연결하는 것은 이번이 처음입니다. 코드를 표시하고 있는 기기가 맞는지 확인하세요.
+exchange-host-known = 이 컴퓨터는 전에 { $peer }과(와) 교환한 적이 있습니다.
+exchange-host-known-as = 이 컴퓨터는 전에 이 기기와 교환한 적이 있습니다. 그때 이 기기의 이름은 { $known_as }(이)었습니다.
+exchange-confirming-nothing-sent = 이 프로젝트의 어떤 것도 아직 보내지 않았습니다. 답하기 전에는 아무것도 보내지 않으며, 답한 뒤에도 { $peer } 쪽에서 수락해야 합니다.
+exchange-confirming-limit = { $peer }은(는) 답을 최대 { $minutes }분 동안 기다립니다.
+exchange-confirming-unsent = 아무것도 보내지 않았으며, { $peer }은(는) 여전히 답을 기다리고 있습니다. ‘보내기’는 이 프로젝트의 사본을 다시 써서 보내고, ‘보내지 않기’는 세션을 끝냅니다.
+exchange-send = 보내기
+exchange-dont-send = 보내지 않기
+exchange-withheld-title = 보내지 않았습니다
+exchange-withheld = 이 프로젝트를 { $peer }에 보내지 않았습니다. { $peer }에 이를 알렸고, 아무것도 보내지 않았으며, 세션은 닫혔습니다.
+exchange-joining-title-named = { $peer }과(와) 교환 중
+exchange-phase-waiting-guest-named = { $peer }을(를) 기다리는 중입니다. 그 기기의 작가가 답하고 있거나, 두 버전을 병합하고 있을 수 있습니다.
+exchange-peer-deciding = 어떤 기기가 이 컴퓨터에 연결했습니다. 그 기기의 작가가 자기 사본을 보낼지 결정하고 있습니다. 아직 아무것도 보내지 않았습니다.
+# { $size }는 2.4 MB 같은 크기입니다.
+exchange-incoming-size = { $peer }이(가) 보낸 것의 크기는 { $size }입니다.
+exchange-refused-peer-declined = 상대 기기가 거절했습니다. 그 기기의 작가가 자기 사본을 보내지 않기로 했습니다. 어느 쪽으로도 아무것도 보내지 않았으며, 세션은 닫혔습니다.
+exchange-refused-unanswered-host = 상대 기기의 작가가 { $minutes }분 안에 자기 사본을 보낼지 알려 오지 않아 세션이 닫혔습니다. 아무것도 보내지 않았습니다.
+exchange-refused-unanswered-guest = { $minutes }분 안에 답하지 않아 상대 기기가 기다리기를 멈추고 자기 세션을 닫았습니다. 아무것도 보내지 않았습니다.
 
 ## 멈춘 교환의 단계를 알리는 말. "상대 기기"는 반대편에 있는 기기입니다.
 exchange-cancelled-nothing = 취소했습니다. 아무것도 변경되지 않았습니다.

@@ -25,7 +25,7 @@ const STEPS: [Step; 7] = [
 /// Each tag, and its sentence when answered by Prepare, Await, Serve, Reply,
 /// Join, List and Forget. Where a cell differs from its row's others, the
 /// meaning differs by step or by role: a guest is never told to show a new code.
-const TABLE: [(&str, [Refusal; 7]); 33] = [
+const TABLE: [(&str, [Refusal; 7]); 35] = [
     (
         CANCELLED_TAG,
         [
@@ -169,6 +169,19 @@ const TABLE: [(&str, [Refusal; 7]); 33] = [
     (NO_PLACE_TAG, [R::NoPlace; 7]),
     (NOT_CONFIRMED_TAG, [R::NotConfirmed; 7]),
     (WRONG_STEP_TAG, [R::WrongStep; 7]),
+    (PEER_DECLINED_TAG, [R::PeerDeclined; 7]),
+    (
+        UNANSWERED_TAG,
+        [
+            R::UnansweredHost,
+            R::UnansweredHost,
+            R::UnansweredHost,
+            R::UnansweredHost,
+            R::UnansweredGuest,
+            R::UnansweredHost,
+            R::UnansweredHost,
+        ],
+    ),
 ];
 
 /// Every tag of the backend's exchange has a row, and a sentence at every step:
@@ -225,7 +238,7 @@ fn a_guest_is_never_told_to_show_a_new_code() {
 }
 
 /// Every sentence, in English, as it is read.
-const REFUSALS: [(Refusal, &str); 52] = [
+const REFUSALS: [(Refusal, &str); 55] = [
     (Refusal::CancelledNothing, "Cancelled. Nothing was changed."),
     (
         Refusal::CancelledAwait,
@@ -427,6 +440,18 @@ const REFUSALS: [(Refusal, &str); 52] = [
     (
         Refusal::WrongStep,
         "Nothing was done: the session is no longer at that step.",
+    ),
+    (
+        Refusal::PeerDeclined,
+        "The other device declined: its writer chose not to send its copy. Nothing was sent either way, and the session is closed.",
+    ),
+    (
+        Refusal::UnansweredHost,
+        "The other device's writer did not say within 10 minutes whether it sends its copy, so the session closed. Nothing was sent.",
+    ),
+    (
+        Refusal::UnansweredGuest,
+        "You did not answer within 10 minutes, so the other device stopped waiting and closed its session. Nothing was sent.",
     ),
 ];
 

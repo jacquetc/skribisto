@@ -138,11 +138,16 @@ internet.
    proyecto, elija *Proyecto ▸ Intercambiar con otro dispositivo…*, luego *Introducir un código*,
    y escriba una de las direcciones y el código. Las mayúsculas no importan, y los guiones pueden
    omitirse.
-3. Este ordenador nombra el dispositivo que se ha presentado, y dice si ya ha intercambiado con él
+3. El otro ordenador nombra a este, y dice si ya ha intercambiado con él antes. No se envía nada
+   de su proyecto antes de que elija *Enviar* allí; elija *No enviar* si no es el ordenador que
+   espera, y se avisa a este ordenador. Mientras tanto, este ordenador dice que un dispositivo se
+   ha conectado a él y está decidiendo.
+4. Este ordenador nombra el dispositivo que se ha presentado, y dice si ya ha intercambiado con él
    antes. No se envía nada antes de que elija *Intercambiar*. Elija *Rechazar* si no es el
    dispositivo que espera. Si su copia cambia o no puede volver a leerse justo cuando va a
    enviarse, no se envía nada, la ventana lo dice, y el otro dispositivo sigue esperando:
-   *Intercambiar* vuelve a escribir la copia y la envía.
+   *Intercambiar* vuelve a escribir la copia y la envía. Lo mismo vale para *Enviar* en el otro
+   ordenador.
 
 Los dos comparan entonces sus versiones, como hace *Traer una copia…*, a partir del registro de
 estados que lleva cada archivo:
@@ -170,6 +175,9 @@ estados que lleva cada archivo:
   sigue teniendo su propia versión.
 - Allí donde el otro dispositivo recibió su versión, dijo que la acepta: allí no se reemplaza nada
   hasta que alguien decida en el otro dispositivo.
+- Cada copia se anuncia con su tamaño antes de que se envíe nada de ella, y la ventana dice cuánto
+  ocupa lo que ha llegado. Una copia más grande de lo que puede ser un proyecto se rechaza antes de
+  que se envíe nada de ella.
 
 *Cancelar* pide al intercambio que se detenga. La ventana dice cuándo se ha detenido, y lo que ya
 había ocurrido para entonces: una copia que ya había llegado al otro dispositivo se queda allí.
@@ -187,6 +195,8 @@ de estar en pantalla, ni después de salir de Skribisto.
   la red o un cortafuegos, no un código incorrecto.
 - Cuando se rechaza un código, compruebe lo que ha escrito con el otro dispositivo. Después de
   algunos intentos fallidos el código deja de funcionar, y hace falta uno nuevo.
+- Cuando los dos dispositivos usan versiones distintas del intercambio, cada uno lo dice antes de
+  que se envíe nada: actualice Skribisto en los dos dispositivos.
 
 ### Dispositivos con los que ha intercambiado
 

@@ -35,7 +35,7 @@ fn connected() -> (Arc<ManualClock>, crate::HostSession, Channel, Channel) {
         &clock,
     )
     .unwrap();
-    let peer = host.wait_for_peer(&never()).unwrap();
+    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
     let served = host.take_confirmed(&peer.key_hex()).unwrap();
     (clock, host, served, guest)
 }
@@ -78,7 +78,7 @@ fn a_guest_with_the_qr_code_opens_the_session() {
     assert_eq!(guest.peer().key, host_public);
     assert_eq!(guest.peer().label, "the desk");
 
-    let peer = host.wait_for_peer(&never()).unwrap();
+    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
     assert_eq!(peer.key, *guest_keys.public());
     assert_eq!(peer.label, "the laptop");
     assert_eq!(host.stage(), HostStage::PeerArrived);
@@ -119,7 +119,10 @@ fn a_guest_with_the_typed_code_opens_the_session() {
     )
     .unwrap();
     assert_eq!(guest.peer().label, "the desk");
-    assert_eq!(host.wait_for_peer(&never()).unwrap().label, "the laptop");
+    assert_eq!(
+        host.wait_for_peer(&never(), &|| {}).unwrap().label,
+        "the laptop"
+    );
 }
 
 /// A wrong secret is refused, said as such, and counted; the session listens on.
@@ -161,7 +164,7 @@ fn a_wrong_secret_is_refused_and_counted() {
         &clock,
     )
     .unwrap();
-    assert!(host.wait_for_peer(&never()).is_ok());
+    assert!(host.wait_for_peer(&never(), &|| {}).is_ok());
 }
 
 /// The third failed attempt closes the session and says so; a fourth finds nothing
@@ -188,7 +191,7 @@ fn a_fourth_attempt_finds_the_session_closed() {
     let e = join_as(&target, &keys, "x", &clock).unwrap_err();
     assert!(matches!(e, LinkError::SessionClosed), "{e}");
     assert!(matches!(
-        host.wait_for_peer(&never()),
+        host.wait_for_peer(&never(), &|| {}),
         Err(LinkError::TooManyAttempts)
     ));
 }
@@ -283,7 +286,7 @@ fn a_second_connection_during_a_session_is_refused() {
         &clock,
     )
     .unwrap();
-    host.wait_for_peer(&never()).unwrap();
+    host.wait_for_peer(&never(), &|| {}).unwrap();
     let e = join_as(
         &scanned(&host),
         &DeviceKeys::generate().unwrap(),
@@ -292,31 +295,286 @@ fn a_second_connection_during_a_session_is_refused() {
     )
     .unwrap_err();
     assert!(matches!(e, LinkError::SessionClosed), "{e}");
-    assert_eq!(host.wait_for_peer(&never()).unwrap().label, "a");
+    assert_eq!(host.wait_for_peer(&never(), &|| {}).unwrap().label, "a");
 }
 
-/// A guest of another version of the exchange is told so, and counted.
+/// A guest of another version of the exchange (an older build, 1, or a later one,
+/// 3) is told so at its hello, before anything else is said; the host counts the
+/// attempt, its wait for a guest says so once, and it listens on: the next guest of
+/// this version gets in.
 #[test]
-fn a_guest_of_another_version_is_told_so() {
+fn a_guest_of_another_version_is_told_so_and_the_host_too() {
+    let _serial = serial();
+    for version in [1u8, 3] {
+        let clock = Arc::new(ManualClock::new());
+        let host = host_on(&clock);
+        let keys = DeviceKeys::generate().unwrap();
+        let target = scanned(&host);
+        let e = crate::join::join_as(
+            &JoinConfig {
+                target: &target,
+                keys: &keys,
+                label: "x",
+                policy: AddressPolicy::Loopback,
+                clock: clock.clone(),
+            },
+            &never(),
+            version,
+        )
+        .unwrap_err();
+        assert!(matches!(e, LinkError::OtherVersion), "{version}: {e}");
+        assert!(e.to_string().contains("update both"), "{e}");
+        wait_for_stage(&host, |_| host.failed_attempts() == 1);
+        let said = host.wait_for_peer(&never(), &|| {}).unwrap_err();
+        assert!(matches!(said, LinkError::OtherVersion), "{version}: {said}");
+        assert!(host.listening(), "{version}");
+        // Said once: the next wait waits for the next guest.
+        let joining = {
+            let target = target.clone();
+            let clock = clock.clone();
+            std::thread::spawn(move || {
+                join_as(
+                    &target,
+                    &DeviceKeys::generate().unwrap(),
+                    "the laptop",
+                    &clock,
+                )
+            })
+        };
+        let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
+        assert_eq!(peer.label, "the laptop");
+        drop(joining.join().unwrap().unwrap());
+        host.close();
+    }
+}
+
+/// A host of another version (1 or 3) refuses this guest's hello: the guest is told
+/// so, and nothing of the session opens; the host counts the attempt and says so.
+#[test]
+fn a_host_of_another_version_refuses_this_guest() {
+    let _serial = serial();
+    for version in [1u8, 3] {
+        let clock = Arc::new(ManualClock::new());
+        let mut config = crate::HostConfig::new(
+            "the desk",
+            DeviceKeys::generate().unwrap(),
+            AddressPolicy::Loopback,
+            clock.clone(),
+        );
+        config.version = version;
+        let host = crate::HostSession::open(config).unwrap();
+        let e = join_as(
+            &scanned(&host),
+            &DeviceKeys::generate().unwrap(),
+            "x",
+            &clock,
+        )
+        .unwrap_err();
+        assert!(matches!(e, LinkError::OtherVersion), "{version}: {e}");
+        wait_for_stage(&host, |_| host.failed_attempts() == 1);
+        assert!(matches!(
+            host.wait_for_peer(&never(), &|| {}),
+            Err(LinkError::OtherVersion)
+        ));
+        host.close();
+    }
+}
+
+// ── the guest's answer ───────────────────────────────────────────────────────
+
+/// While the guest's writer decides, the host's wait says so and offers no guest;
+/// the guest's yes then offers it, under the key and label the handshake proved.
+#[test]
+fn the_guest_is_offered_only_once_its_writer_said_yes() {
     let _serial = serial();
     let clock = Arc::new(ManualClock::new());
     let host = host_on(&clock);
-    let keys = DeviceKeys::generate().unwrap();
-    let target = scanned(&host);
-    let e = crate::join::join_as(
-        &JoinConfig {
-            target: &target,
-            keys: &keys,
-            label: "x",
-            policy: AddressPolicy::Loopback,
-            clock: clock.clone(),
-        },
-        &never(),
-        2,
+    let mut guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "the laptop",
+        &clock,
     )
-    .unwrap_err();
-    assert!(matches!(e, LinkError::OtherVersion), "{e}");
-    wait_for_stage(&host, |_| host.failed_attempts() == 1);
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    assert!(!host.listening());
+    // Not offered: the caller cannot take it, nor name it.
+    assert!(matches!(
+        host.take_confirmed(&"00".repeat(32)),
+        Err(LinkError::WrongStep { .. })
+    ));
+    let deciding = std::sync::atomic::AtomicU32::new(0);
+    let cancel = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| {
+            host.wait_for_peer(&cancel, &|| {
+                deciding.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            })
+        });
+        soon("the wait says the guest decides", || {
+            deciding.load(std::sync::atomic::Ordering::SeqCst) == 1
+        });
+        assert!(!waiting.is_finished());
+        guest.answer(true, &never()).unwrap();
+        let peer = waiting.join().unwrap().unwrap();
+        assert_eq!(peer.label, "the laptop");
+    });
+    assert_eq!(deciding.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(host.stage(), HostStage::PeerArrived);
+}
+
+/// The guest's no ends the session: the host's wait is told the other device
+/// declined, and nothing was sent either way.
+#[test]
+fn the_guests_no_ends_the_session_and_is_said() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    guest.answer(false, &never()).unwrap();
+    let e = host.wait_for_peer(&never(), &|| {}).unwrap_err();
+    assert!(matches!(e, LinkError::PeerDeclined), "{e}");
+    assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerDeclined));
+    // The host's only word after a no is its goodbye.
+    assert_eq!(
+        guest.recv(&never(), Wait::Idle, "a goodbye").unwrap(),
+        Message::Bye
+    );
+}
+
+/// A yes counts only as the first message of its own session: one bound to another
+/// handshake, one sent out of its place (a frame sealed after another, sent first),
+/// or one recorded in another session and replayed here ends the session, and no
+/// guest is offered.
+#[test]
+fn a_yes_of_another_session_or_out_of_its_place_counts_for_nothing() {
+    let _serial = serial();
+    let keys = DeviceKeys::generate().unwrap();
+    // Bound to another handshake.
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut guest = reach_as(&scanned(&host), &keys, "x", &clock).unwrap();
+    guest
+        .send(
+            &Message::Answer {
+                send: true,
+                transcript: [0; 32],
+            },
+            &never(),
+        )
+        .unwrap();
+    assert!(matches!(
+        host.wait_for_peer(&never(), &|| {}),
+        Err(LinkError::TransferDamaged { .. })
+    ));
+    assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerAnsweredWrong));
+    drop(guest);
+    host.close();
+
+    // Out of its place: the second frame sealed, sent first.
+    let host = host_on(&clock);
+    let mut guest = reach_as(&scanned(&host), &keys, "x", &clock).unwrap();
+    let transcript = guest.transcript();
+    let _first = guest.seal(&Message::Answer {
+        send: false,
+        transcript,
+    });
+    let second = guest.seal(&Message::Answer {
+        send: true,
+        transcript,
+    });
+    let recorded = second.clone();
+    guest
+        .send_raw(second.len() as u32, &second, &never())
+        .unwrap();
+    assert!(host.wait_for_peer(&never(), &|| {}).is_err());
+    assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerAnsweredWrong));
+    drop(guest);
+    host.close();
+
+    // Recorded, then replayed in another session.
+    let host = host_on(&clock);
+    let mut guest = reach_as(&scanned(&host), &keys, "x", &clock).unwrap();
+    guest
+        .send_raw(recorded.len() as u32, &recorded, &never())
+        .unwrap();
+    assert!(host.wait_for_peer(&never(), &|| {}).is_err());
+    assert_eq!(host.stage(), HostStage::Ended(EndReason::PeerAnsweredWrong));
+    drop(guest);
+    host.close();
+}
+
+/// A guest whose writer does not answer within its limit, or that goes away before
+/// answering, ends the session, said as what it was.
+#[test]
+fn a_guest_that_does_not_answer_or_leaves_ends_the_session() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    clock.advance(crate::GUEST_CONFIRM_LIMIT - Duration::from_secs(1));
+    session_looked(&host);
+    assert_eq!(host.stage(), HostStage::PeerDeciding);
+    clock.advance(Duration::from_secs(1));
+    wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerUnanswered));
+    assert!(matches!(
+        host.wait_for_peer(&never(), &|| {}),
+        Err(LinkError::PeerUnanswered)
+    ));
+    drop(guest);
+
+    let host = host_on(&clock);
+    let guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    drop(guest);
+    wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::PeerLeft));
+    assert!(matches!(
+        host.wait_for_peer(&never(), &|| {}),
+        Err(LinkError::PeerGone)
+    ));
+}
+
+/// Closing while the guest's writer decides tells the guest goodbye, and leaves no
+/// thread behind.
+#[test]
+fn closing_while_the_guest_decides_says_goodbye() {
+    let _serial = serial();
+    let clock = Arc::new(ManualClock::new());
+    let host = host_on(&clock);
+    let mut guest = reach_as(
+        &scanned(&host),
+        &DeviceKeys::generate().unwrap(),
+        "x",
+        &clock,
+    )
+    .unwrap();
+    wait_for_stage(&host, |s| s == HostStage::PeerDeciding);
+    host.close();
+    assert_eq!(host.stage(), HostStage::Ended(EndReason::Closed));
+    assert_eq!(
+        guest.recv(&never(), Wait::Idle, "a goodbye").unwrap(),
+        Message::Bye
+    );
 }
 
 /// A host given the addresses it may listen on listens on those of them that are
@@ -423,7 +681,7 @@ fn the_listener_is_gone_after_close() {
     );
     assert!(!host.listening());
     assert!(matches!(
-        host.wait_for_peer(&never()),
+        host.wait_for_peer(&never(), &|| {}),
         Err(LinkError::SessionClosed)
     ));
     let e = join_as(&target, &DeviceKeys::generate().unwrap(), "x", &clock).unwrap_err();
@@ -445,7 +703,7 @@ fn the_listener_is_gone_after_its_time() {
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::Expired));
     assert!(!host.listening());
     assert!(matches!(
-        host.wait_for_peer(&never()),
+        host.wait_for_peer(&never(), &|| {}),
         Err(LinkError::Expired)
     ));
 }
@@ -457,7 +715,7 @@ fn a_cancelled_wait_leaves_the_session_listening() {
     let clock = Arc::new(ManualClock::new());
     let host = host_on(&clock);
     assert!(matches!(
-        host.wait_for_peer(&AtomicBool::new(true)),
+        host.wait_for_peer(&AtomicBool::new(true), &|| {}),
         Err(LinkError::Cancelled)
     ));
     assert_eq!(host.stage(), HostStage::Listening);
@@ -468,7 +726,7 @@ fn a_cancelled_wait_leaves_the_session_listening() {
         &clock,
     )
     .unwrap();
-    assert!(host.wait_for_peer(&never()).is_ok());
+    assert!(host.wait_for_peer(&never(), &|| {}).is_ok());
 }
 
 /// The guest is handed over only under its own key: that is the writer's yes.
@@ -488,7 +746,7 @@ fn the_guest_is_taken_only_under_its_own_key() {
         &clock,
     )
     .unwrap();
-    let peer = host.wait_for_peer(&never()).unwrap();
+    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
     assert!(matches!(
         host.take_confirmed(&"00".repeat(32)),
         Err(LinkError::NotConfirmed)
@@ -520,7 +778,7 @@ fn closing_tells_a_waiting_guest_no() {
         &clock,
     )
     .unwrap();
-    host.wait_for_peer(&never()).unwrap();
+    host.wait_for_peer(&never(), &|| {}).unwrap();
     host.close();
     assert_eq!(
         guest.recv(&never(), Wait::Idle, "a decision").unwrap(),
@@ -655,6 +913,7 @@ fn a_file_arrives_whole() {
         .recv_file(
             &facts(size),
             into.path(),
+            crate::MAX_COPY_BYTES,
             &never(),
             &|done, total| seen.lock().unwrap().push((done, total)),
             &|_, _| Some(ReceiptSays::Taken),
@@ -682,6 +941,7 @@ fn refused_transfer(announced: u64, send: impl FnOnce(&mut Channel) + Send + 'st
         .recv_file(
             &facts(announced),
             into.path(),
+            crate::MAX_COPY_BYTES,
             &never(),
             &|_, _| {},
             &|_, _| Some(ReceiptSays::Taken),
@@ -769,6 +1029,63 @@ fn a_copy_over_the_size_limit_is_refused_before_a_byte() {
 
 /// A session left to itself ends on its own, its thread with it: dropping the last
 /// handle closes it.
+/// A copy announced over what its receiver takes is refused before any byte of it
+/// moves: the sender is told the receiver's limit and sends nothing of it, the
+/// receiver keeps nothing, and the next thing the receiver reads is the sender's
+/// goodbye, not a piece of the copy.
+#[test]
+fn a_copy_over_the_receivers_limit_is_refused_before_it_moves() {
+    let _serial = serial();
+    let (_clock, _host, mut served, mut guest) = connected();
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("mine.skrib");
+    std::fs::write(&source, vec![5u8; 100]).unwrap();
+    let into = tempfile::tempdir().unwrap();
+    let sender = std::thread::spawn(move || {
+        let sent = guest.send_file(&source, 100, &never(), &|_, _| {
+            panic!("no byte of a refused copy is sent")
+        });
+        guest.finish();
+        sent
+    });
+    let e = served
+        .recv_file(
+            &facts(100),
+            into.path(),
+            50,
+            &never(),
+            &|_, _| {},
+            &|_, _| Some(ReceiptSays::Taken),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(
+            e,
+            LinkError::CopyTooLarge {
+                size: 100,
+                limit: 50
+            }
+        ),
+        "{e}"
+    );
+    let sent = sender.join().unwrap().unwrap_err();
+    assert!(
+        matches!(
+            sent,
+            LinkError::CopyRefusedTooLarge {
+                size: 100,
+                limit: 50
+            }
+        ),
+        "{sent}"
+    );
+    assert_eq!(
+        served.recv(&never(), Wait::Idle, "what follows").unwrap(),
+        Message::Bye
+    );
+    assert!(files_in(into.path()).is_empty());
+}
+
 #[test]
 fn a_dropped_session_closes() {
     let _serial = serial();
@@ -846,7 +1163,7 @@ fn a_bare_connect_is_not_an_attempt_but_a_flood_ends_the_session() {
     });
     assert!(!host.listening());
     assert!(matches!(
-        host.wait_for_peer(&never()),
+        host.wait_for_peer(&never(), &|| {}),
         Err(LinkError::TooManyConnections)
     ));
 }
@@ -929,7 +1246,10 @@ fn a_stalled_attempt_does_not_keep_the_real_guest_out() {
         &clock,
     )
     .unwrap();
-    assert_eq!(host.wait_for_peer(&never()).unwrap().label, "the laptop");
+    assert_eq!(
+        host.wait_for_peer(&never(), &|| {}).unwrap().label,
+        "the laptop"
+    );
     // The stalled attempt stops as listening does, and is not counted.
     let mut byte = [0u8; 1];
     soon("the stalled attempt is closed", || {
@@ -1011,9 +1331,14 @@ fn a_transfer_trickled_is_cut_at_its_least_pace() {
         })
     };
     let e = served
-        .recv_file(&facts(size), into.path(), &never(), &|_, _| {}, &|_, _| {
-            Some(ReceiptSays::Taken)
-        })
+        .recv_file(
+            &facts(size),
+            into.path(),
+            crate::MAX_COPY_BYTES,
+            &never(),
+            &|_, _| {},
+            &|_, _| Some(ReceiptSays::Taken),
+        )
         .unwrap_err();
     receiving.store(false, std::sync::atomic::Ordering::Relaxed);
     sender.join().unwrap();
@@ -1036,7 +1361,7 @@ fn an_unanswered_guest_is_told_no_at_the_confirmation_limit() {
         &clock,
     )
     .unwrap();
-    host.wait_for_peer(&never()).unwrap();
+    host.wait_for_peer(&never(), &|| {}).unwrap();
     clock.advance(CONFIRM_LIMIT);
     wait_for_stage(&host, |s| s == HostStage::Ended(EndReason::Unanswered));
     assert_eq!(
@@ -1055,7 +1380,11 @@ fn a_copy_without_its_receipt_is_not_sent() {
     let source = dir.path().join("mine.skrib");
     std::fs::write(&source, vec![5u8; 100]).unwrap();
     let reader = std::thread::spawn(move || {
-        // Every frame read, the trailer included; no receipt; then gone.
+        // The copy taken, every frame read, the trailer included; no receipt; then
+        // gone.
+        served
+            .send(&Message::Take(crate::Take::Yes), &never())
+            .unwrap();
         for _ in 0..2 {
             served.recv(&never(), Wait::Idle, "x").unwrap();
         }
@@ -1076,6 +1405,9 @@ fn a_receipt_for_another_copy_is_refused() {
     let source = dir.path().join("mine.skrib");
     std::fs::write(&source, vec![5u8; 100]).unwrap();
     let reader = std::thread::spawn(move || {
+        served
+            .send(&Message::Take(crate::Take::Yes), &never())
+            .unwrap();
         for _ in 0..2 {
             served.recv(&never(), Wait::Idle, "x").unwrap();
         }
@@ -1328,7 +1660,10 @@ fn a_pretender_on_the_first_address_does_not_stop_the_guest() {
     )
     .unwrap();
     assert_eq!(guest.peer().label, "the desk");
-    assert_eq!(host.wait_for_peer(&never()).unwrap().label, "the laptop");
+    assert_eq!(
+        host.wait_for_peer(&never(), &|| {}).unwrap().label,
+        "the laptop"
+    );
     fake.join().unwrap();
 }
 
@@ -1501,9 +1836,14 @@ fn a_copy_received_is_private() {
     let into = tempfile::tempdir().unwrap();
     std::fs::set_permissions(into.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     let received = served
-        .recv_file(&facts(1000), into.path(), &never(), &|_, _| {}, &|_, _| {
-            Some(ReceiptSays::NeedsNewerVersion)
-        })
+        .recv_file(
+            &facts(1000),
+            into.path(),
+            crate::MAX_COPY_BYTES,
+            &never(),
+            &|_, _| {},
+            &|_, _| Some(ReceiptSays::NeedsNewerVersion),
+        )
         .unwrap();
     // The sender learns what the receiver made of it.
     assert_eq!(sender.join().unwrap(), ReceiptSays::NeedsNewerVersion);
@@ -1562,6 +1902,7 @@ fn a_long_comparison_keeps_the_sender_waiting_and_the_receipt_comes() {
         .recv_file(
             &facts(1000),
             into.path(),
+            crate::MAX_COPY_BYTES,
             &never(),
             &|_, _| {},
             &|_, stop| {
@@ -1634,6 +1975,7 @@ fn a_comparison_stopped_sends_no_receipt_and_keeps_nothing() {
             .recv_file(
                 &facts(1000),
                 into.path(),
+                crate::MAX_COPY_BYTES,
                 &cancel,
                 &|_, _| {},
                 &|_, stop| {
@@ -1701,6 +2043,7 @@ fn a_sender_gone_during_the_comparison_leaves_nothing_kept() {
         .recv_file(
             &facts(1000),
             into.path(),
+            crate::MAX_COPY_BYTES,
             &never(),
             &|_, _| {},
             &|_, stop| {
@@ -1744,11 +2087,18 @@ fn a_receipt_that_cannot_leave_keeps_nothing() {
     let into = tempfile::tempdir().unwrap();
     let connection = served.connection();
     let e = served
-        .recv_file(&facts(1000), into.path(), &never(), &|_, _| {}, &|_, _| {
-            // This side can no longer write.
-            connection.shutdown(std::net::Shutdown::Write).unwrap();
-            Some(ReceiptSays::Taken)
-        })
+        .recv_file(
+            &facts(1000),
+            into.path(),
+            crate::MAX_COPY_BYTES,
+            &never(),
+            &|_, _| {},
+            &|_, _| {
+                // This side can no longer write.
+                connection.shutdown(std::net::Shutdown::Write).unwrap();
+                Some(ReceiptSays::Taken)
+            },
+        )
         .unwrap_err();
     // The sender is silent and connected: the error can only be the receipt's
     // (a connection that no longer writes is said as the other device gone).
@@ -1794,7 +2144,8 @@ fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
         &never(),
     )
     .unwrap();
-    let peer = host.wait_for_peer(&never()).unwrap();
+    guest.answer(true, &never()).unwrap();
+    let peer = host.wait_for_peer(&never(), &|| {}).unwrap();
     let mut served = host.take_confirmed(&peer.key_hex()).unwrap();
     // The absolute wait is far past one move: only the frame's wait can end it.
     assert!(crate::judge_limit(100) > crate::IDLE_LIMIT);
@@ -1802,7 +2153,10 @@ fn a_receiver_that_stops_answering_after_the_bytes_is_seen_within_a_frame() {
     let source = dir.path().join("mine.skrib");
     std::fs::write(&source, vec![4u8; 100]).unwrap();
     let sender = std::thread::spawn(move || guest.send_file(&source, 100, &never(), &|_, _| {}));
-    // The bytes and the trailer read, then nothing.
+    // The copy taken, the bytes and the trailer read, then nothing.
+    served
+        .send(&Message::Take(crate::Take::Yes), &never())
+        .unwrap();
     for _ in 0..2 {
         served.recv(&never(), Wait::Idle, "x").unwrap();
     }

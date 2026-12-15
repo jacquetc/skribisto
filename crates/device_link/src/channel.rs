@@ -8,6 +8,11 @@
 //! frame replayed, dropped, reordered or changed does not decrypt
 //! ([`LinkError::TransferDamaged`]).
 //!
+//! A file is announced first (its offer, with its size), and sent only once its
+//! receiver said it takes that size ([`Message::Take`]): a copy over the
+//! receiver's limit is refused before a byte of it moves, and the receiver still
+//! refuses, as it reads, a single byte more than announced.
+//!
 //! A file is sent as [`Message::Chunk`]s of at most [`CHUNK_BYTES`], then a
 //! [`Message::Trailer`] holding the blake3 of every byte sent. The receiver writes
 //! what comes to a file of its own beside where it will be, and hands it over
@@ -30,7 +35,7 @@
 //! [`MIN_TRANSFER_RATE`] seconds, absolutely: a device that sends a byte at a time
 //! is cut there, whatever it sends meanwhile.
 
-use crate::message::{CopyFacts, Message, ReceiptSays};
+use crate::message::{CopyFacts, Message, ReceiptSays, Take};
 use crate::wire::{CHUNK_BYTES, Conn, MAX_FRAME_BYTES, Wait};
 use crate::{IDLE_LIMIT, LinkError, MAX_COPY_BYTES, MIN_TRANSFER_RATE, hex};
 use std::io::{Read, Write};
@@ -70,6 +75,9 @@ pub struct Channel {
     conn: Conn,
     noise: snow::TransportState,
     peer: PeerIdentity,
+    /// The hash of the handshake that opened this channel, the same on both ends:
+    /// what binds the guest's answer to this session ([`Message::Answer`]).
+    transcript: [u8; 32],
     /// A message was sealed and not sent whole: the frames that follow would not
     /// decrypt on the other side, so nothing more is said on this channel.
     broken: bool,
@@ -84,17 +92,37 @@ impl std::fmt::Debug for Channel {
 }
 
 impl Channel {
-    pub(crate) fn new(conn: Conn, noise: snow::TransportState, peer: PeerIdentity) -> Self {
+    pub(crate) fn new(
+        conn: Conn,
+        noise: snow::TransportState,
+        peer: PeerIdentity,
+        transcript: [u8; 32],
+    ) -> Self {
         Channel {
             conn,
             noise,
             peer,
+            transcript,
             broken: false,
         }
     }
 
     pub fn peer(&self) -> &PeerIdentity {
         &self.peer
+    }
+
+    /// The hash of the handshake that opened this channel: the guest's answer
+    /// carries it, and the host takes an answer only with its own.
+    pub fn transcript(&self) -> [u8; 32] {
+        self.transcript
+    }
+
+    /// The guest's writer's answer about the host this channel reached, bound to
+    /// this session's handshake ([`Message::Answer`]): the first thing a guest says,
+    /// and, for a no, the last.
+    pub fn answer(&mut self, send: bool, cancel: &AtomicBool) -> Result<(), LinkError> {
+        let transcript = self.transcript;
+        self.send(&Message::Answer { send, transcript }, cancel)
     }
 
     /// The moment `after` from now, on the session's clock: a deadline for
@@ -158,6 +186,10 @@ impl Channel {
     /// trailer, and wait for the other device to say it has it whole and checked
     /// ([`Message::Received`]). `progress` is told the bytes sent and the size.
     ///
+    /// Nothing of it moves before the other device said it takes that size
+    /// ([`Message::Take`]): a refusal is [`LinkError::CopyRefusedTooLarge`], with
+    /// nothing sent; a goodbye there is [`LinkError::PeerGone`].
+    ///
     /// Once the trailer is sent, whatever keeps the receipt from coming (the other
     /// device gone, a time-out, a cancel) is [`LinkError::ReceiptUnconfirmed`]: the
     /// copy may or may not have arrived. One ending is known: a goodbye where the
@@ -172,6 +204,19 @@ impl Channel {
         cancel: &AtomicBool,
         progress: &dyn Fn(u64, u64),
     ) -> Result<ReceiptSays, LinkError> {
+        match self.recv(cancel, Wait::Idle, "word that the copy is taken")? {
+            Message::Take(Take::Yes) => {}
+            Message::Take(Take::TooLarge { limit }) => {
+                return Err(LinkError::CopyRefusedTooLarge { size, limit });
+            }
+            Message::Bye => return Err(LinkError::PeerGone),
+            other => {
+                return Err(LinkError::UnexpectedMessage {
+                    expected: "word that the copy is taken",
+                    got: other.name(),
+                });
+            }
+        }
         let deadline = self.transfer_deadline(size);
         self.conn.set_transfer(Some(deadline));
         let sent = self.send_bytes(path, size, cancel, progress);
@@ -255,7 +300,10 @@ impl Channel {
     }
 
     /// Receive the file `facts` announced into `dir`, under a new name, within the
-    /// time its size is given ([`MIN_TRANSFER_RATE`]). Handed over only whole and
+    /// time its size is given ([`MIN_TRANSFER_RATE`]). First, before a byte of it is
+    /// sent, the sender is told whether this side takes that size: at most `limit`
+    /// bytes (and never more than [`MAX_COPY_BYTES`]); a copy over it is refused
+    /// there ([`Message::Take`], [`LinkError::CopyTooLarge`]). Handed over only whole and
     /// checked (see the module note); then `judge` says what this side makes of it
     /// (whether it reads, whether it is taken), and the receipt ([`Message::Received`])
     /// tells the sender exactly that.
@@ -276,16 +324,21 @@ impl Channel {
         &mut self,
         facts: &CopyFacts,
         dir: &Path,
+        limit: u64,
         cancel: &AtomicBool,
         progress: &dyn Fn(u64, u64),
         judge: &(dyn Fn(&Path, &AtomicBool) -> Option<ReceiptSays> + Sync),
     ) -> Result<ReceivedFile, LinkError> {
-        if facts.size > MAX_COPY_BYTES {
+        let limit = limit.min(MAX_COPY_BYTES);
+        if facts.size > limit {
+            // Said before a byte of it moves: the sender sends nothing of it.
+            self.send(&Message::Take(Take::TooLarge { limit }), cancel)?;
             return Err(LinkError::CopyTooLarge {
                 size: facts.size,
-                limit: MAX_COPY_BYTES,
+                limit,
             });
         }
+        self.send(&Message::Take(Take::Yes), cancel)?;
         let deadline = self.transfer_deadline(facts.size);
         self.conn.set_transfer(Some(deadline));
         let received = self.recv_bytes(facts, dir, cancel, progress);

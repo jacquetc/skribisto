@@ -17,6 +17,19 @@
 //!
 //! What a session does after the handshake is the caller's: it sends and receives
 //! [`Message`]s and whole files ([`Channel::send_file`], [`Channel::recv_file`]).
+//! The guest speaks first, with its writer's answer about the host it reached
+//! ([`Message::Answer`], bound to the handshake); the host's session hands the guest
+//! to its caller only after a yes, so nothing of either project moves before both
+//! writers have said yes. Every copy is announced with its size, and its receiver
+//! says whether it takes that size before a byte of it moves ([`Message::Take`]).
+//!
+//! # Versions
+//!
+//! The hello says the version of the exchange each side speaks (`handshake`,
+//! version 2). A host refuses a hello of another version, and a guest told so
+//! reports it ([`LinkError::OtherVersion`]); the host counts the attempt and tells its
+//! caller ([`HostSession::wait_for_peer`]), and listens on. Nothing of either
+//! project is sent to a device of another version.
 //! A file is handed over only once every byte announced has come and the blake3 of
 //! them all matches the trailer the sender sent.
 //!
@@ -32,8 +45,10 @@
 //! - each attempt gets [`HANDSHAKE_LIMIT`] from the moment it is taken, all its
 //!   messages together; up to [`MAX_ATTEMPTS_AT_ONCE`] run side by side, so a device
 //!   that stalls does not keep the real guest waiting;
-//! - a guest in, not yet answered, waits at most [`CONFIRM_LIMIT`]; once the writer
-//!   said yes, the exchange and the writer's review of a merge get [`REVIEW_LIMIT`];
+//! - a guest in is given [`GUEST_CONFIRM_LIMIT`] for its writer to say whether it
+//!   goes on ([`Message::Answer`]); once it said yes, it waits at most
+//!   [`CONFIRM_LIMIT`] for the host's writer; once that writer said yes, the
+//!   exchange and the writer's review of a merge get [`REVIEW_LIMIT`];
 //! - a frame must come whole within [`IDLE_LIMIT`] of its first byte, and a copy at
 //!   [`MIN_TRANSFER_RATE`] at least, after [`IDLE_LIMIT`] to begin.
 //!
@@ -89,9 +104,12 @@ pub use address::AddressPolicy;
 pub use channel::{Channel, PeerIdentity, ReceivedFile};
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use error::LinkError;
+pub use handshake::VERSION;
 pub use host::{EndReason, HostConfig, HostSession, HostStage};
 pub use join::{JoinConfig, JoinTarget, join};
-pub use message::{CopyFacts, Decision, Message, Next, Offer, ReceiptSays, Verdict, WireRelation};
+pub use message::{
+    CopyFacts, Decision, Message, Next, Offer, ReceiptSays, Take, Verdict, WireRelation,
+};
 pub use payload::Payload;
 pub use qr::QrMatrix;
 pub use wire::{CHUNK_BYTES, MAX_FRAME_BYTES, POLL, Wait};
@@ -101,8 +119,14 @@ use std::time::Duration;
 /// How long a session listens with no guest in, from its opening.
 pub const LISTEN_FOR: Duration = Duration::from_secs(10 * 60);
 
-/// How long a guest that is in waits for the writer's answer before the session
-/// ends.
+/// How long the host waits for the guest's writer to say whether the guest goes on
+/// with the host the handshake proved ([`Message::Answer`]), from the handshake's end,
+/// before the session ends. The same as [`CONFIRM_LIMIT`], the host writer's own
+/// time to answer: each writer is given as long to decide about the other.
+pub const GUEST_CONFIRM_LIMIT: Duration = Duration::from_secs(10 * 60);
+
+/// How long a guest that said yes waits for the host's writer's answer before the
+/// session ends.
 pub const CONFIRM_LIMIT: Duration = Duration::from_secs(10 * 60);
 
 /// How long a session lives once the writer has said yes to its guest: the exchange
@@ -110,8 +134,10 @@ pub const CONFIRM_LIMIT: Duration = Duration::from_secs(10 * 60);
 pub const REVIEW_LIMIT: Duration = Duration::from_secs(60 * 60);
 
 /// The longest a guest's side of an exchange lives, from the moment it reaches the
-/// host: the host's own limits, and the handshake's, with room to spare.
-pub const GUEST_LIMIT: Duration = Duration::from_secs(75 * 60);
+/// host: the host's own limits one after the other ([`GUEST_CONFIRM_LIMIT`],
+/// [`CONFIRM_LIMIT`], [`REVIEW_LIMIT`], 80 minutes in all), and the handshake's,
+/// with room to spare.
+pub const GUEST_LIMIT: Duration = Duration::from_secs(90 * 60);
 
 /// How many attempts that do not complete the handshake close the session. An
 /// attempt counts once the other device has sent a whole first frame, or has kept

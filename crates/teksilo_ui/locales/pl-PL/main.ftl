@@ -6054,6 +6054,44 @@ exchange-comparing-title = Porównywanie tego, co wysłało urządzenie { $peer 
 exchange-comparing-text = Ten projekt jest najpierw zapisywany, a potem porównywany z tym, co wysłało urządzenie { $peer }. To okno zamyka się, gdy porównanie się rozpocznie.
 exchange-ended-not-compared = Porównanie się nie rozpoczęło. To, co wysłało urządzenie { $peer }, nadal jest na tym komputerze.
 exchange-compare-copy-gone = Nic nie zostało porównane: tego, co wysłało urządzenie { $peer }, nie ma już na tym komputerze.
+# Urządzenie, na którym wpisano kod, połączyło się z urządzeniem, które go pokazuje, i jest pytane, czy wysłać swoją kopię. { $peer } to nazwa urządzenia, które pokazuje kod.
+exchange-reaching-title = Łączenie z drugim urządzeniem
+exchange-phase-reaching = Łączenie z drugim urządzeniem i sprawdzanie kodu…
+exchange-confirming-title = Połączono z urządzeniem { $peer }
+exchange-confirming-question = Wysłać kopię tego projektu do urządzenia { $peer }?
+exchange-host-first-time = Ten komputer łączy się z urządzeniem { $peer } po raz pierwszy. Upewnij się, że to urządzenie, które pokazuje kod.
+exchange-host-known = Ten komputer już kiedyś wymieniał się z urządzeniem { $peer }.
+exchange-host-known-as = Ten komputer już kiedyś wymieniał się z tym urządzeniem, gdy nazywało się { $known_as }.
+exchange-confirming-nothing-sent = Nic z tego projektu nie zostało wysłane. Nic nie zostanie wysłane, zanim odpowiesz, a po Twojej odpowiedzi urządzenie { $peer } musi jeszcze się zgodzić.
+exchange-confirming-limit = { $minutes ->
+    [one] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minutę.
+    [few] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minuty.
+    [many] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minut.
+   *[other] Urządzenie { $peer } czeka na Twoją odpowiedź najwyżej { $minutes } minuty.
+}
+exchange-confirming-unsent = Nic nie zostało wysłane, a urządzenie { $peer } nadal czeka na Twoją odpowiedź. Wyślij zapisuje ponownie kopię tego projektu i ją wysyła; Nie wysyłaj kończy sesję.
+exchange-send = Wyślij
+exchange-dont-send = Nie wysyłaj
+exchange-withheld-title = Nie wysłano
+exchange-withheld = Nie wysłano tego projektu do urządzenia { $peer }. Urządzenie { $peer } zostało o tym poinformowane, nic nie zostało wysłane, a sesja jest zamknięta.
+exchange-joining-title-named = Wymiana z urządzeniem { $peer }
+exchange-phase-waiting-guest-named = Czekanie na urządzenie { $peer }: osoba, która na nim pisze, może właśnie odpowiadać albo łączyć obie wersje.
+exchange-peer-deciding = Urządzenie połączyło się z tym komputerem. Osoba, która na nim pisze, decyduje, czy wysłać jego kopię; nic nie zostało wysłane.
+# { $size } to rozmiar, na przykład 2,4 MB.
+exchange-incoming-size = To, co wysłało urządzenie { $peer }, ma rozmiar { $size }.
+exchange-refused-peer-declined = Drugie urządzenie odmówiło: osoba, która na nim pisze, postanowiła nie wysyłać jego kopii. Nic nie zostało wysłane w żadną stronę, a sesja jest zamknięta.
+exchange-refused-unanswered-host = { $minutes ->
+    [one] Osoba, która pisze na drugim urządzeniu, nie powiedziała w ciągu { $minutes } minuty, czy wysyła jego kopię, więc sesja została zamknięta. Nic nie zostało wysłane.
+    [few] Osoba, która pisze na drugim urządzeniu, nie powiedziała w ciągu { $minutes } minut, czy wysyła jego kopię, więc sesja została zamknięta. Nic nie zostało wysłane.
+    [many] Osoba, która pisze na drugim urządzeniu, nie powiedziała w ciągu { $minutes } minut, czy wysyła jego kopię, więc sesja została zamknięta. Nic nie zostało wysłane.
+   *[other] Osoba, która pisze na drugim urządzeniu, nie powiedziała w ciągu { $minutes } minuty, czy wysyła jego kopię, więc sesja została zamknięta. Nic nie zostało wysłane.
+}
+exchange-refused-unanswered-guest = { $minutes ->
+    [one] Nie udzielono odpowiedzi w ciągu { $minutes } minuty, więc drugie urządzenie przestało czekać i zamknęło swoją sesję. Nic nie zostało wysłane.
+    [few] Nie udzielono odpowiedzi w ciągu { $minutes } minut, więc drugie urządzenie przestało czekać i zamknęło swoją sesję. Nic nie zostało wysłane.
+    [many] Nie udzielono odpowiedzi w ciągu { $minutes } minut, więc drugie urządzenie przestało czekać i zamknęło swoją sesję. Nic nie zostało wysłane.
+   *[other] Nie udzielono odpowiedzi w ciągu { $minutes } minuty, więc drugie urządzenie przestało czekać i zamknęło swoją sesję. Nic nie zostało wysłane.
+}
 
 ## Jak opisany jest krok wymiany, która się zatrzymała. „Drugie urządzenie” to urządzenie po
 ## drugiej stronie.
