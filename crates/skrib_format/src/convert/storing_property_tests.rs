@@ -1129,16 +1129,19 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                 .iter()
                 .map(|(_, kept)| kept.as_str())
                 .collect();
-            // An attribute line that is a block of its own stays on the kept block
-            // right after it, which it is given to, as the store keeps it.
+            // Kept blocks that stand next to each other in the text stand so in what
+            // is stored, byte for byte, and are read so here: only where a refused
+            // block stood between two does a line close what the first leaves open.
+            // (The parser's first pass carries an attribute set past the block it
+            // stands above, so a line between two that stood together changes what
+            // they read as.)
             let mut alone_text = String::new();
             for (at, ((block, _), kept)) in kept_as_written.iter().zip(&alone).enumerate() {
                 alone_text.push_str(kept);
-                let given_on = crate::djot_words::attribute_line(&typed[block.clone()]).is_some()
-                    && kept_as_written
-                        .get(at + 1)
-                        .is_some_and(|(next, _)| next.start == block.end);
-                if at + 1 < alone.len() && !given_on {
+                let together = kept_as_written
+                    .get(at + 1)
+                    .is_some_and(|(next, _)| next.start == block.end);
+                if at + 1 < alone.len() && !together {
                     alone_text.push_str("\n\n* * *\n\n");
                 }
             }
