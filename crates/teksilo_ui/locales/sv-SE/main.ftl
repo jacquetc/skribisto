@@ -4675,6 +4675,7 @@ copies-merge-notice-out-of-trash = ”{ $subject }” togs ut ur papperskorgen.
 copies-merge-notice-comment-detached = En kommentar till ”{ $subject }” hittar inte längre sina ord i texten. Den behålls, utan plats.
 copies-merge-notice-kept-both = I ”{ $subject }” kommer kopians stycken efter det här projektets.
 copies-merge-notice-day-kept-mine = Båda räknade ord den { $subject }. Det här projektets räkning behålls. Vilka ord från den dagen de två delar går inte att avgöra, så det som bara kopian skrev eller tog bort den dagen kanske inte räknas för den.
+copies-merge-notice-day-short-in-copy = Bara kopian räknade ord den { $subject }. Dess räkning används, men en tidigare sammanslagning har utelämnat ord från den dagen.
 copies-merge-notice-reference-dropped = ”{ $subject }” pekade på något som en av de två tog bort. Det pekar inte dit längre.
 copies-merge-notice-trashed-with = ”{ $subject }” hamnade i papperskorgen tillsammans med mappen det ligger i.
 copies-merge-notice-footnote-detached = En fotnot till ”{ $subject }” har inte längre sitt märke i texten. Den behålls, utan plats.

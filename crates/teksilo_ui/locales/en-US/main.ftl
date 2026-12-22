@@ -5417,6 +5417,7 @@ copies-merge-notice-out-of-trash = “{ $subject }” was taken out of the trash
 copies-merge-notice-comment-detached = A comment on “{ $subject }” no longer finds its words in the text. It is kept, without a place.
 copies-merge-notice-kept-both = In “{ $subject }”, the copy's paragraphs come after this project's.
 copies-merge-notice-day-kept-mine = Both counted words on { $subject }. This project's count is kept. Which words of that day the two share cannot be told, so what only the copy wrote or took out that day may not be counted for it.
+copies-merge-notice-day-short-in-copy = Only the copy counted words on { $subject }. Its count is taken, but an earlier merge left words of that day out of it.
 copies-merge-notice-reference-dropped = “{ $subject }” pointed at something that one of the two removed. It no longer points there.
 copies-merge-notice-trashed-with = “{ $subject }” went into the trash with the folder it is in.
 copies-merge-notice-footnote-detached = A footnote of “{ $subject }” no longer has its mark in the text. It is kept, without a place.

@@ -101,6 +101,7 @@ fn notice(n: &Notice) -> (&'static str, String) {
         Notice::CommentDetached { item } => ("comment_detached", item.clone()),
         Notice::KeptBoth { item } => ("kept_both", item.clone()),
         Notice::DayKeptMine { day } => ("day_kept_mine", day.clone()),
+        Notice::DayShortInCopy { day } => ("day_short_in_copy", day.clone()),
         Notice::ReferenceDropped { item } => ("reference_dropped", item.clone()),
         Notice::TrashedWith { item } => ("trashed_with", item.clone()),
         Notice::FootnoteDetached { item } => ("footnote_detached", item.clone()),

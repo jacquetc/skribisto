@@ -4766,6 +4766,7 @@ copies-merge-notice-out-of-trash = «{ $subject }» è stato tolto dal cestino.
 copies-merge-notice-comment-detached = Un commento su «{ $subject }» non ritrova più le sue parole nel testo. Viene conservato, senza posizione.
 copies-merge-notice-kept-both = In «{ $subject }», i paragrafi della copia vengono dopo quelli di questo progetto.
 copies-merge-notice-day-kept-mine = Entrambi hanno contato parole il { $subject }. Viene mantenuto il conteggio di questo progetto. Non si può dire quali parole di quel giorno abbiano in comune, quindi ciò che solo la copia ha scritto o tolto quel giorno potrebbe non essere contato per esso.
+copies-merge-notice-day-short-in-copy = Solo la copia ha contato parole il { $subject }. Viene preso il suo conteggio, ma un'unione precedente ne ha lasciato fuori parole di quel giorno.
 copies-merge-notice-reference-dropped = «{ $subject }» puntava a qualcosa che uno dei due ha eliminato. Non punta più lì.
 copies-merge-notice-trashed-with = «{ $subject }» è finito nel cestino con la cartella in cui si trova.
 copies-merge-notice-footnote-detached = Una nota a piè di pagina di «{ $subject }» non ha più il suo richiamo nel testo. Viene conservata, senza posizione.

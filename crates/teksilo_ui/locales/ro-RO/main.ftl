@@ -5667,6 +5667,7 @@ copies-merge-notice-out-of-trash = „{ $subject }” a fost scos din coșul de 
 copies-merge-notice-comment-detached = Un comentariu la „{ $subject }” nu își mai găsește cuvintele în text. Este păstrat, fără loc.
 copies-merge-notice-kept-both = În „{ $subject }”, paragrafele copiei vin după cele ale acestui proiect.
 copies-merge-notice-day-kept-mine = Amândouă au numărat cuvinte la { $subject }. Numărătoarea acestui proiect este păstrată. Nu se poate spune ce cuvinte din acea zi au în comun, așa că ce a scris sau a șters doar copia în acea zi s-ar putea să nu fie numărat pentru ea.
+copies-merge-notice-day-short-in-copy = Doar copia a numărat cuvinte la { $subject }. Numărătoarea ei este preluată, dar o îmbinare anterioară a lăsat în afara ei cuvinte din acea zi.
 copies-merge-notice-reference-dropped = „{ $subject }” trimitea la ceva ce unul dintre cele două a eliminat. Nu mai trimite acolo.
 copies-merge-notice-trashed-with = „{ $subject }” a ajuns în coșul de gunoi odată cu dosarul în care se află.
 copies-merge-notice-footnote-detached = O notă de subsol a lui „{ $subject }” nu mai are semnul în text. Este păstrată, fără loc.

@@ -663,6 +663,7 @@ pub(crate) enum NoticeKind {
     CommentDetached,
     KeptBoth,
     DayKeptMine,
+    DayShortInCopy,
     ReferenceDropped,
     TrashedWith,
     FootnoteDetached,
@@ -682,6 +683,7 @@ impl NoticeKind {
             "comment_detached" => NoticeKind::CommentDetached,
             "kept_both" => NoticeKind::KeptBoth,
             "day_kept_mine" => NoticeKind::DayKeptMine,
+            "day_short_in_copy" => NoticeKind::DayShortInCopy,
             "reference_dropped" => NoticeKind::ReferenceDropped,
             "trashed_with" => NoticeKind::TrashedWith,
             "footnote_detached" => NoticeKind::FootnoteDetached,
@@ -719,6 +721,9 @@ impl Notice {
             }
             NoticeKind::KeptBoth => tr!(copies_merge_notice_kept_both(subject = subject)),
             NoticeKind::DayKeptMine => tr!(copies_merge_notice_day_kept_mine(subject = subject)),
+            NoticeKind::DayShortInCopy => {
+                tr!(copies_merge_notice_day_short_in_copy(subject = subject))
+            }
             NoticeKind::ReferenceDropped => {
                 tr!(copies_merge_notice_reference_dropped(subject = subject))
             }

@@ -4654,6 +4654,7 @@ copies-merge-notice-out-of-trash = «{ $subject }» estis elprenita el la rubujo
 copies-merge-notice-comment-detached = Komento pri «{ $subject }» ne plu trovas siajn vortojn en la teksto. Ĝi estas konservita, sen loko.
 copies-merge-notice-kept-both = En «{ $subject }», la alineoj de la kopio venas post tiuj de ĉi tiu verko.
 copies-merge-notice-day-kept-mine = Ambaŭ kalkulis vortojn je { $subject }. La kalkulo de ĉi tiu verko estas konservita. Oni ne povas diri, kiujn vortojn de tiu tago ambaŭ dividas, do tio, kion nur la kopio skribis aŭ forigis tiun tagon, eble ne estas kalkulita por ĝi.
+copies-merge-notice-day-short-in-copy = Nur la kopio kalkulis vortojn je { $subject }. Ĝia kalkulo estas prenita, sed pli frua kunfando ellasis el ĝi vortojn de tiu tago.
 copies-merge-notice-reference-dropped = «{ $subject }» montris al io, kion unu el la du forigis. Ĝi ne plu montras tien.
 copies-merge-notice-trashed-with = «{ $subject }» iris en la rubujon kun la dosierujo, en kiu ĝi estas.
 copies-merge-notice-footnote-detached = Piednoto de «{ $subject }» ne plu havas sian markon en la teksto. Ĝi estas konservita, sen loko.

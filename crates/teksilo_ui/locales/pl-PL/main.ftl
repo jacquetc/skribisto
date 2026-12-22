@@ -5666,6 +5666,7 @@ copies-merge-notice-out-of-trash = „{ $subject }” wyjęto z kosza.
 copies-merge-notice-comment-detached = Komentarz do „{ $subject }” nie znajduje już swoich słów w tekście. Jest zachowany, bez miejsca.
 copies-merge-notice-kept-both = W „{ $subject }” akapity kopii następują po akapitach tego projektu.
 copies-merge-notice-day-kept-mine = Oba policzyły słowa w dniu { $subject }. Zostaje liczba z tego projektu. Nie da się ustalić, które słowa z tego dnia są wspólne, więc to, co tego dnia napisała lub usunęła tylko kopia, może nie zostać dla niego policzone.
+copies-merge-notice-day-short-in-copy = Tylko kopia policzyła słowa w dniu { $subject }. Przejmowana jest jej liczba, ale wcześniejsze scalenie pominęło w niej słowa z tego dnia.
 copies-merge-notice-reference-dropped = Odwołanie w „{ $subject }” prowadziło do czegoś, co jedno z dwóch usunęło. Już tam nie prowadzi.
 copies-merge-notice-trashed-with = Element „{ $subject }” trafił do kosza razem z folderem, w którym się znajduje.
 copies-merge-notice-footnote-detached = Przypis w „{ $subject }” nie ma już swojego odnośnika w tekście. Jest zachowany, bez miejsca.

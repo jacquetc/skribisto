@@ -421,12 +421,23 @@ fn a_merge_back_counts_each_word_once_or_says_what_is_left_out() {
         let (mut y, _) = merge(&b, &a, 30, &mut clock);
         if evicted {
             churn(&mut y, 5, 4, &mut clock);
+            // Still in the state the other took in, its own rows say what it showed.
             let (z, notices) = merge_without_parts(&a, &y, y.count, &mut clock);
+            assert_eq!(shows(&z, 1), 30);
+            assert!(!left_out(&notices));
+        }
+        let mut later = a.clone();
+        write(&mut later, 7, 1, &mut clock);
+        if evicted {
+            let (z, notices) = merge_without_parts(&later, &y, y.count + 1, &mut clock);
             assert_eq!(shows(&z, 1), 10);
             assert!(left_out(&notices));
         }
-        assert!(parts(&a, 1).is_empty(), "a row a record wrote has no part");
-        for (p, q) in [(&a, &y), (&y, &a)] {
+        assert!(
+            parts(&later, 1).is_empty(),
+            "a row a record wrote has no part"
+        );
+        for (p, q) in [(&a, &y), (&y, &a), (&later, &y), (&y, &later)] {
             let (z, notices) = merge(p, q, y.count, &mut clock);
             assert_eq!(shows(&z, 1), 30);
             assert!(!left_out(&notices));
@@ -763,6 +774,7 @@ fn a_join_writes_the_parts_it_was_made_from() {
         (&mine_state, &days_of(&mine_rows)),
         (&other_state, &days_of(&theirs_rows)),
         None,
+        &BTreeMap::new(),
     );
     let names: Vec<&str> = parts.iter().map(|p| p.state.as_str()).collect();
     assert!(names.contains(&first));
@@ -773,19 +785,56 @@ fn a_join_writes_the_parts_it_was_made_from() {
         "read off its row"
     );
 
-    // Never more than the cap: this join's own parts first.
+    // Never more than the cap: this join's own parts first, then those of the states a
+    // file still to come is likeliest to have parted from.
     for r in mine_rows.iter_mut().filter(|r| r.day == day(1)) {
-        r.joined = (0..40).map(|n| carried(&format!("{n:032x}"), n)).collect();
+        r.joined = (0..16).map(|n| carried(&format!("{n:032x}"), n)).collect();
     }
+    let last = format!("{:032x}", 15);
     let parts = parts_of_join(
         &day(1),
         (&mine_state, &days_of(&mine_rows)),
         (&other_state, &days_of(&theirs_rows)),
         None,
+        &BTreeMap::from([(last.as_str(), (2, 1)), (first, (1, 1))]),
     );
-    assert_eq!(parts.len(), JOINED_CAP);
-    assert!(parts.iter().any(|p| p.state == mine_state));
-    assert!(parts.iter().any(|p| p.state == other_state));
+    assert_eq!(parts.len(), JoinedPart::CAP);
+    for state in [&mine_state, &other_state, &last] {
+        assert!(parts.iter().any(|p| p.state == *state), "{state}");
+    }
+
+    // A row holding more parts than a join writes, or parts that cannot be read, hands
+    // none of them on.
+    let handed_on = |joined: Vec<JoinedPart>| {
+        let mut rows = a.b.progress_snapshots.clone();
+        for r in rows.iter_mut().filter(|r| r.day == day(1)) {
+            r.joined = joined.clone();
+        }
+        let none = b.b.progress_snapshots.clone();
+        parts_of_join(
+            &day(1),
+            (&mine_state, &days_of(&rows)),
+            (&other_state, &days_of(&none)),
+            None,
+            &BTreeMap::new(),
+        )
+        .len()
+    };
+    let many = (0..17).map(|n| carried(&format!("{n:032x}"), n)).collect();
+    assert_eq!(handed_on(many), 2);
+    let books = |ids: Vec<u64>, counts: Vec<i64>| JoinedPart {
+        book_item_ids: ids,
+        book_word_counts: counts,
+        ..carried(first, 5)
+    };
+    assert_eq!(handed_on(vec![books(vec![one], vec![5])]), 3);
+    for bad in [
+        books(vec![0], vec![5]),
+        books(vec![one, one], vec![2, 3]),
+        books(vec![one], vec![2, 3]),
+    ] {
+        assert_eq!(handed_on(vec![bad]), 2);
+    }
 }
 
 /// A row of `day(d)` written at `at`: the totals `(count, baseline)` and Books 1 and 5
@@ -2099,4 +2148,224 @@ fn a_book_only_the_copy_holds_is_kept_on_a_joined_day_even_at_nothing() {
         assert_eq!(raw(&days, &day(2), Series::Book(5)), Some(0));
         assert_eq!(raw(&days, &day(3), Series::Book(5)), Some(10));
     }
+}
+
+// ── A state in common the records have forgotten ─────────────────────────────
+
+/// `f` saved `times` times, a word changed each time and none counted.
+fn keep_saving(f: &mut File, times: usize, clock: &mut Clock) {
+    for _ in 0..times {
+        let at = clock.tick();
+        let at_state = format!("{:032x}", 0xf000_0000_0000u64 + clock.0 as u64);
+        f.b.lineage.stamp(&at_state, &at);
+    }
+    let at = clock.tick();
+    set_text(&mut f.b, f.scene, &format!("Written at {at}.\n"));
+    f.b = saved(std::mem::replace(&mut f.b, project()), &at);
+}
+
+/// A wrote 10 and B 20 from one state; X is A with B brought in, Y is B with A.
+fn criss_cross(clock: &mut Clock) -> (File, File, File) {
+    let mut o = start(0, clock);
+    let mut a = fork(&mut o, clock);
+    let mut b = fork(&mut o, clock);
+    write(&mut a, 1, 10, clock);
+    write(&mut b, 1, 20, clock);
+    let (x, _) = merge(&a, &b, 30, clock);
+    let (y, _) = merge(&b, &a, 30, clock);
+    assert_eq!((shows(&x, 1), shows(&y, 1)), (30, 30));
+    (o, x, y)
+}
+
+/// The day of `mine` kept at `figure` and said, whichever of the two paths the common
+/// state would be read by.
+fn kept_and_said(mine: &File, theirs: &File, figure: i64, clock: &mut Clock) -> File {
+    let (z, notices) = merge(mine, theirs, 0, clock);
+    assert_eq!(shows(&z, 1), figure);
+    assert!(left_out(&notices), "said");
+    let record = z.b.lineage.record.as_ref().unwrap();
+    assert!(!record.short_of(&day(1)).is_empty(), "and named short");
+    z
+}
+
+/// Two files that each took the other in have two latest states in common. One has
+/// been saved past what its record holds, or took in a third file that had: the state it
+/// went through is forgotten, one is left in common, and the day's 30 words would show
+/// 50 counted from it. With the snapshots at hand and without.
+#[test]
+fn a_common_state_a_record_forgot_is_never_counted_twice() {
+    for snapshots in [true, false] {
+        for third_file in [false, true] {
+            let mut clock = Clock(0);
+            let (mut o, mut x, mut y) = criss_cross(&mut clock);
+            if !snapshots {
+                churn(&mut x, 5, 4, &mut clock);
+                churn(&mut y, 6, 4, &mut clock);
+            }
+            if third_file {
+                let mut c = fork(&mut o, &mut clock);
+                keep_saving(&mut c, 1100, &mut clock);
+                x = merge(&x, &c, 30, &mut clock).0;
+            } else {
+                keep_saving(&mut y, 1100, &mut clock);
+            }
+            kept_and_said(&x, &y, 30, &mut clock);
+            kept_and_said(&y, &x, 30, &mut clock);
+        }
+    }
+}
+
+// ── A day kept, then joined again ────────────────────────────────────────────
+
+/// `f` with no snapshot left in it.
+fn without_snapshots(f: &File) -> File {
+    let mut f = f.clone();
+    if let Some(record) = &mut f.b.lineage.record {
+        record.snapshots.clear();
+    }
+    f.b.lineage.snapshots.clear();
+    f.b.lineage.settle();
+    f
+}
+
+/// A wrote 10, B 20 and D 5 from one state. A takes B in with nothing left to count
+/// their day from, keeps 10 and says so; B takes D in and shows 25. B's state is then
+/// what the two have in common, but A's row does not hold B's words: counted from it,
+/// the day would show 15. It keeps its row and says so, either way round, B's snapshot
+/// at hand or only a part naming it, and at every merge after.
+#[test]
+fn a_day_kept_is_not_counted_from_the_state_it_left_out() {
+    for snapshots in [true, false] {
+        let mut clock = Clock(0);
+        let mut o = start(0, &mut clock);
+        let mut a = fork(&mut o, &mut clock);
+        let mut b = fork(&mut o, &mut clock);
+        let mut d = fork(&mut o, &mut clock);
+        write(&mut a, 1, 10, &mut clock);
+        write(&mut b, 1, 20, &mut clock);
+        write(&mut d, 1, 5, &mut clock);
+        let (bare_a, bare_b) = (without_snapshots(&a), without_snapshots(&b));
+        let mut a1 = kept_and_said(&bare_a, &bare_b, 10, &mut clock);
+        let (mut b1, notices) = merge(&b, &d, 25, &mut clock);
+        assert_eq!(shows(&b1, 1), 25);
+        assert!(!left_out(&notices));
+        if !snapshots {
+            churn(&mut a1, 6, 4, &mut clock);
+            churn(&mut b1, 7, 4, &mut clock);
+        }
+        kept_and_said(&a1, &b1, 10, &mut clock);
+        let z = kept_and_said(&b1, &a1, 25, &mut clock);
+        let mut more = fork(&mut b1, &mut clock);
+        write(&mut more, 1, 7, &mut clock);
+        kept_and_said(&z, &more, 25, &mut clock);
+        kept_and_said(&more, &z, 32, &mut clock);
+    }
+}
+
+/// The same with no snapshot missing at first: X and Y each took the other in, then X
+/// wrote 3 and Y 4. X takes Y in: two latest states in common, 33 kept and said. Y
+/// takes D's 5 in: 39. Then Y takes X in: 39 kept and said, never 38.
+#[test]
+fn a_day_kept_for_two_common_states_is_not_counted_from_the_next() {
+    for snapshots in [true, false] {
+        let mut clock = Clock(0);
+        let (mut o, mut x, mut y) = criss_cross(&mut clock);
+        let mut d = fork(&mut o, &mut clock);
+        write(&mut d, 1, 5, &mut clock);
+        write(&mut x, 1, 3, &mut clock);
+        write(&mut y, 1, 4, &mut clock);
+        let mut x = kept_and_said(&x, &y, 33, &mut clock);
+        let (mut y, notices) = merge(&y, &d, 39, &mut clock);
+        assert_eq!(shows(&y, 1), 39);
+        assert!(!left_out(&notices));
+        if !snapshots {
+            churn(&mut x, 5, 4, &mut clock);
+            churn(&mut y, 6, 4, &mut clock);
+        }
+        kept_and_said(&y, &x, 39, &mut clock);
+        kept_and_said(&x, &y, 33, &mut clock);
+    }
+}
+
+/// A copy whose day lacks words is brought into a file that never saw the merge that
+/// left them out, both still going on from the one state they have in common: this file
+/// is told, though the common state's figure is known. A file that did not count the day
+/// takes the copy's count and is told what it lacks.
+#[test]
+fn a_copy_whose_day_lacks_words_is_said_where_it_goes() {
+    let mut clock = Clock(0);
+    let mut o = start(0, &mut clock);
+    let mut a = fork(&mut o, &mut clock);
+    let mut b = fork(&mut o, &mut clock);
+    let mut c = fork(&mut o, &mut clock);
+    let mut idle = fork(&mut o, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 5, &mut clock);
+    write(&mut idle, 2, 1, &mut clock);
+    let (bare_a, bare_b) = (without_snapshots(&a), without_snapshots(&b));
+    let a1 = kept_and_said(&bare_a, &bare_b, 10, &mut clock);
+    kept_and_said(&c, &a1, 5, &mut clock);
+
+    let (z, notices) = merge(&idle, &a1, 0, &mut clock);
+    assert_eq!(shows(&z, 1), 10);
+    assert!(notices.contains(&Notice::DayShortInCopy { day: day(1) }));
+    assert!(!left_out(&notices));
+    // Told once: the same copy, gone on another day, says nothing more of this one.
+    let mut a2 = a1.clone();
+    write(&mut a2, 3, 2, &mut clock);
+    let (_, notices) = merge(&z, &a2, 0, &mut clock);
+    assert!(!left_out(&notices), "{notices:?}");
+    assert!(
+        !notices
+            .iter()
+            .any(|n| matches!(n, Notice::DayShortInCopy { .. }))
+    );
+    // And a file holding every word of the day keeps its count, told nothing: the copy
+    // was only made of states it went through.
+    let (whole, _) = merge(&a, &b, 30, &mut clock);
+    let (z, notices) = merge(&whole, &a1, 30, &mut clock);
+    assert_eq!(shows(&z, 1), 30);
+    assert!(!left_out(&notices));
+    assert!(z.b.lineage.record.unwrap().short_days.is_empty());
+}
+
+/// Two computers, one evening. The desktop wrote nothing that day and takes in the
+/// laptop's 20; both then write, and the laptop is brought in again. The desktop's row
+/// of the day was the laptop's own, taken whole: it names no state, and the day is
+/// still counted whole, with the laptop's snapshot or without one of the first state.
+#[test]
+fn a_day_taken_whole_from_the_copy_is_joined_again() {
+    let mut clock = Clock(0);
+    let mut desktop = start(0, &mut clock);
+    let mut laptop = fork(&mut desktop, &mut clock);
+    write(&mut laptop, 1, 20, &mut clock);
+    let (mut desktop, _) = merge(&desktop, &laptop, 20, &mut clock);
+    assert_eq!(shows(&desktop, 1), 20);
+    assert!(parts(&desktop, 1).is_empty());
+    for (words, sum) in [(3, 30), (4, 41)] {
+        write(&mut desktop, 1, words, &mut clock);
+        write(&mut laptop, 1, 7, &mut clock);
+        let (z, notices) = merge(&desktop, &laptop, sum, &mut clock);
+        assert_eq!(shows(&z, 1), sum);
+        assert!(!left_out(&notices));
+        desktop = z;
+    }
+}
+
+/// Old days, the same record in both files, are nothing to say when no snapshot is
+/// left; the same figures recorded by each on its own are.
+#[test]
+fn a_day_neither_counted_again_is_never_said() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    write(&mut a, 2, 5, &mut clock);
+    write(&mut b, 2, 5, &mut clock);
+    let (a, b) = (without_snapshots(&a), without_snapshots(&b));
+    let (z, notices) = merge(&a, &b, 20, &mut clock);
+    assert_eq!((shows(&z, 1), shows(&z, 2)), (10, 5));
+    assert!(!notices.contains(&Notice::DayKeptMine { day: day(1) }));
+    assert!(notices.contains(&Notice::DayKeptMine { day: day(2) }));
 }

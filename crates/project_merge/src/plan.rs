@@ -218,19 +218,19 @@ pub enum Notice {
     CommentDetached { item: String },
     /// The copy's paragraphs were put after the project's in this text.
     KeptBoth { item: String },
-    /// Both files counted this day since they parted, and no common state known
-    /// whole tells which words of it the two share (or the rows could not be
-    /// joined: Book lists that do not line up, counts no figure fits): the project's
-    /// count was kept, and what only the copy wrote or took out that day may not be
-    /// counted for it. Said only when that may be so: not of a day the merge joined
-    /// (this project's figure plus the copy's less the common state's), nor when the
-    /// copy's row of the day is that of a state both were in, or the copy holds
-    /// nothing this project has not been through (it holds the same text, or its
-    /// state is one this project absorbed, or was made by a merge of two such: a state
-    /// on this project's own line, or the head a merge on it took in, never one of that
-    /// head's earlier states: `lineage::only_merged_since`), nor of equal
-    /// rows of two files with no state in common at all.
+    /// Both files counted this day, and what they wrote on it cannot be counted
+    /// together: no state the records prove to be the only latest one they have in
+    /// common, or nothing left of what it showed that day; a row that lacks words an
+    /// earlier merge left out; rows that cannot be joined (Book lists that do not line
+    /// up, counts no figure fits). The project's count was kept, and what only the
+    /// copy wrote or took out that day may not be counted for it. Said only when that
+    /// may be so: not of a day the merge counted exactly, nor of a copy holding
+    /// nothing this project has not been through (`lineage::only_merged_since`), nor
+    /// of equal rows of two files with no state in common at all.
     DayKeptMine { day: String },
+    /// Only the copy counted this day, and an earlier merge of the copy's left words
+    /// written on it out of its count: the count taken from it lacks them.
+    DayShortInCopy { day: String },
     /// Something this item, tag or plan pointed at was removed for good, and
     /// it no longer points there.
     ReferenceDropped { item: String },
@@ -262,7 +262,7 @@ impl Notice {
             | Notice::TrashedWith { item }
             | Notice::FootnoteDetached { item }
             | Notice::FootnoteRelabelled { item } => *item = name(item),
-            Notice::DayKeptMine { day } => *day = name(day),
+            Notice::DayKeptMine { day } | Notice::DayShortInCopy { day } => *day = name(day),
             Notice::PairedByTitle { items } => {
                 for item in items {
                     *item = name(item);

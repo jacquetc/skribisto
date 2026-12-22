@@ -4769,6 +4769,7 @@ copies-merge-notice-out-of-trash = “{ $subject }” çöp kutusundan çıkarı
 copies-merge-notice-comment-detached = “{ $subject }” üzerindeki bir yorum, sözcüklerini artık metinde bulamıyor. Yer belirtilmeden saklanıyor.
 copies-merge-notice-kept-both = “{ $subject }” içinde kopyanın paragrafları bu projenin paragraflarından sonra gelir.
 copies-merge-notice-day-kept-mine = İkisi de { $subject } günü sözcük saydı. Bu projenin sayımı korunur. O günün hangi sözcüklerinin ortak olduğu söylenemez, bu yüzden o gün yalnızca kopyada yazılanlar ya da silinenler o güne sayılmayabilir.
+copies-merge-notice-day-short-in-copy = { $subject } tarihinde yalnızca kopya sözcük saydı. Onun sayımı alınır, ancak önceki bir birleştirme o günün bazı sözcüklerini dışarıda bıraktı.
 copies-merge-notice-reference-dropped = “{ $subject }”, iki taraftan birinin kaldırdığı bir şeye işaret ediyordu. Artık oraya işaret etmiyor.
 copies-merge-notice-trashed-with = “{ $subject }”, içinde bulunduğu klasörle birlikte çöp kutusuna gitti.
 copies-merge-notice-footnote-detached = “{ $subject }” içindeki bir dipnotun metinde artık işareti yok. Yeri olmadan saklanır.

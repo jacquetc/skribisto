@@ -389,6 +389,7 @@ fn each_notice_is_one_sentence_and_the_base_is_said_once() {
             NoticeKind::CommentDetached,
             NoticeKind::KeptBoth,
             NoticeKind::DayKeptMine,
+            NoticeKind::DayShortInCopy,
             NoticeKind::ReferenceDropped,
             NoticeKind::TrashedWith,
             NoticeKind::FootnoteDetached,
@@ -418,7 +419,7 @@ fn each_notice_is_one_sentence_and_the_base_is_said_once() {
         }
         sentences.sort();
         sentences.dedup();
-        assert_eq!(sentences.len(), 12, "each kind has its own sentence");
+        assert_eq!(sentences.len(), 13, "each kind has its own sentence");
     });
 }
 

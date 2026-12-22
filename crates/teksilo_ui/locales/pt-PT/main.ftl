@@ -4809,6 +4809,7 @@ copies-merge-notice-out-of-trash = «{ $subject }» foi retirado do lixo.
 copies-merge-notice-comment-detached = Um comentário em «{ $subject }» já não encontra as suas palavras no texto. É guardado, sem lugar.
 copies-merge-notice-kept-both = Em «{ $subject }», os parágrafos da cópia vêm depois dos deste projeto.
 copies-merge-notice-day-kept-mine = Os dois contaram palavras em { $subject }. A contagem deste projeto é mantida. Não é possível saber que palavras desse dia os dois partilham, por isso o que só a cópia escreveu ou retirou nesse dia pode não ser contado para ele.
+copies-merge-notice-day-short-in-copy = Só a cópia contou palavras em { $subject }. A contagem dela é usada, mas uma junção anterior deixou de fora palavras desse dia.
 copies-merge-notice-reference-dropped = «{ $subject }» apontava para algo que um dos dois removeu. Já não aponta para lá.
 copies-merge-notice-trashed-with = «{ $subject }» foi para o lixo com a pasta em que está.
 copies-merge-notice-footnote-detached = Uma nota de rodapé de «{ $subject }» já não tem a sua marca no texto. É guardada, sem lugar.

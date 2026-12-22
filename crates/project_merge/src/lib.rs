@@ -82,7 +82,7 @@ pub fn seal(
     skrib_format::history::record(&mut merged.bundle, now);
     let state = skrib_format::lineage::state_fingerprint(&merged.bundle);
     let mut lineage = mine.lineage.clone();
-    lineage.merge_in(
+    let recorded = lineage.merge_in(
         mine,
         &merged.mine_state,
         other,
@@ -90,5 +90,8 @@ pub fn seal(
         &state,
         &at,
     );
+    if recorded && let Some(record) = &mut lineage.record {
+        record.short_days = merged.short_days.clone();
+    }
     merged.bundle.lineage = lineage;
 }

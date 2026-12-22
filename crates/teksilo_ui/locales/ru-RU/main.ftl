@@ -5798,6 +5798,7 @@ copies-merge-notice-out-of-trash = «{ $subject }» извлечено из ко
 copies-merge-notice-comment-detached = Комментарий к «{ $subject }» больше не находит своих слов в тексте. Он сохранён без места.
 copies-merge-notice-kept-both = В «{ $subject }» абзацы копии идут после абзацев этого проекта.
 copies-merge-notice-day-kept-mine = Оба посчитали слова за { $subject }. Сохраняется подсчёт этого проекта. Нельзя сказать, какие слова этого дня у них общие, поэтому то, что в тот день написала или удалила только копия, может не учитываться для него.
+copies-merge-notice-day-short-in-copy = Слова за { $subject } считала только копия. Берётся её подсчёт, но предыдущее объединение не учло в нём часть слов этого дня.
 copies-merge-notice-reference-dropped = «{ $subject }» ссылалось на то, что один из двух удалил. Теперь оно туда не ссылается.
 copies-merge-notice-trashed-with = «{ $subject }» попало в корзину вместе с папкой, в которой находится.
 copies-merge-notice-footnote-detached = У одной из сносок «{ $subject }» в тексте больше нет знака. Она сохранена без места.

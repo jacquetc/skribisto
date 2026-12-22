@@ -6311,6 +6311,7 @@ copies-merge-notice-out-of-trash = أُخرج «{ $subject }» من سلة ال�
 copies-merge-notice-comment-detached = لم يعد تعليق على «{ $subject }» يجد كلماته في النص. يُبقى دون مكان.
 copies-merge-notice-kept-both = في «{ $subject }»، تأتي فقرات النسخة بعد فقرات هذا المشروع.
 copies-merge-notice-day-kept-mine = احتسب الاثنان كلمات في { $subject }. يُبقى احتساب هذا المشروع. لا يمكن معرفة الكلمات المشتركة بينهما في ذلك اليوم، لذا قد لا يُحتسب لذلك اليوم ما كتبته النسخة وحدها فيه أو حذفته.
+copies-merge-notice-day-short-in-copy = النسخة وحدها احتسبت كلمات في { $subject }. يُؤخذ احتسابها، لكن عملية دمج سابقة تركت خارجه كلمات من ذلك اليوم.
 copies-merge-notice-reference-dropped = أشار «{ $subject }» إلى شيء حذفه أحد الطرفين. لم يعد يشير إليه.
 copies-merge-notice-trashed-with = انتقل «{ $subject }» إلى سلة المهملات مع المجلد الذي هو فيه.
 copies-merge-notice-footnote-detached = لم تعد لإحدى الحواشي السفلية في «{ $subject }» علامتها في النص. تبقى دون مكان.

@@ -4881,6 +4881,7 @@ copies-merge-notice-out-of-trash = Kohde ”{ $subject }” otettiin pois roskak
 copies-merge-notice-comment-detached = Kohteen ”{ $subject }” kommentti ei enää löydä sanojaan tekstistä. Se säilytetään ilman paikkaa.
 copies-merge-notice-kept-both = Kohteessa ”{ $subject }” kopion kappaleet tulevat tämän projektin kappaleiden jälkeen.
 copies-merge-notice-day-kept-mine = Molemmat laskivat sanoja päivänä { $subject }. Tämän projektin laskenta säilytetään. Ei voida sanoa, mitkä sen päivän sanat ovat yhteisiä, joten sitä, mitä vain kopio kirjoitti tai poisti sinä päivänä, ei ehkä lasketa sille päivälle.
+copies-merge-notice-day-short-in-copy = Vain kopio laski sanoja päivänä { $subject }. Sen laskenta otetaan käyttöön, mutta aiempi yhdistäminen jätti siitä pois sen päivän sanoja.
 copies-merge-notice-reference-dropped = Kohde ”{ $subject }” osoitti johonkin, minkä jompikumpi poisti. Se ei enää osoita sinne.
 copies-merge-notice-trashed-with = Kohde ”{ $subject }” meni roskakoriin sen kansion mukana, jossa se on.
 copies-merge-notice-footnote-detached = Kohteen ”{ $subject }” alaviitteellä ei ole enää viitemerkkiään tekstissä. Se säilytetään ilman paikkaa.

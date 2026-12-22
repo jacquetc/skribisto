@@ -446,7 +446,8 @@ pub(crate) fn rekey(
         for id in &mut s.book_item_ids {
             *id = items.get(id).copied().unwrap_or(0);
         }
-        // A part's Books likewise: its counts run beside them.
+        // A part's Books likewise: a part of a Book that is gone is then read by
+        // nobody (`merge::part_lines_up`).
         for part in &mut s.joined {
             for id in &mut part.book_item_ids {
                 *id = items.get(id).copied().unwrap_or(0);
