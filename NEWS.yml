@@ -1,5 +1,5 @@
 Version: 3.7.0
-Date: 2026-12-07
+Date: 2026-12-22
 Type: stable
 Description:
 - "New: working on two computers. A project kept in a folder that a sync service copies between computers, such as Nextcloud, Dropbox or Syncthing, is now protected from being replaced. Before every save, and every few seconds between saves, Skribisto checks that the project on disk is still the one it opened or last saved. If another computer's version has arrived, nothing is written: saving pauses and a notice at the top of the window asks what to do. You can keep your version, in which case the one on disk is first copied to your backups, use the version on disk, open the other version beside yours, or save yours as a copy. A new setting, Reload a work that changed on disk, reopens the project by itself when nothing is unsaved"
