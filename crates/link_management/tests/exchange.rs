@@ -3922,6 +3922,101 @@ fn the_copy_offered_is_the_one_taken_at_reach() {
     );
 }
 
+/// Pause the guests' watchers, and let the host say it is still there: on return
+/// that word waits unread on the session of `reached`.
+fn a_keep_alive_waits_unread(clock: &ManualClock, reached: &LinkReachedDto) {
+    linking::WATCHERS_PAUSED.store(true, std::sync::atomic::Ordering::SeqCst);
+    // A look under way as the pause began has ended, and nothing waited: the host
+    // has nothing to say before its interval has passed.
+    std::thread::sleep(device_link::POLL * 4);
+    assert!(!linking::guest_has_unread(&reached.session_id));
+    clock.advance(device_link::KEEPALIVE_EVERY);
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !linking::guest_has_unread(&reached.session_id) {
+        assert!(std::time::Instant::now() < until, "the host's keep-alive");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The host leaves while a keep-alive of its own waits unread on the guest's side:
+/// the yes said then is told the host left, and is not said to nobody. The
+/// companion of [`a_yes_said_over_an_unread_keep_alive_goes_through`].
+#[test]
+fn a_yes_said_over_an_unread_keep_alive_and_a_goodbye_finds_the_host_gone() {
+    let _one = one_at_a_time();
+    let _hooks = Hooks;
+    let (_dir, host, _here, guest, there) = two_computers();
+    let clock = Arc::new(ManualClock::new());
+    let setup = Setup {
+        policy: AddressPolicy::Loopback,
+        clock: clock.clone(),
+    };
+    let prepared = prepare(&host, &setup);
+    let dto = join_dto(&prepared, &guest, Some(&guest.offer(&there)));
+    let reached = linking::reach_with(&dto.reach(), &setup, &quiet(), &never()).expect("reach");
+    a_keep_alive_waits_unread(&clock, &reached);
+    assert_eq!(close(&prepared), CloseLinkOutcome::Closed);
+    let e = linking::join(&dto.join(&reached), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, SESSION_CLOSED_TAG), "{e}");
+    assert!(linking::open_session_ids().is_empty());
+}
+
+/// A session that ended on its own keeps its reason while another reach runs: the
+/// yes given to it is told why it ended, not that no such session is open. The
+/// copy it offered is gone from the scratch folder at once.
+#[test]
+fn a_session_that_ended_keeps_its_reason_past_another_reach() {
+    let _one = one_at_a_time();
+    let (_dir, host, _here, guest, there) = two_computers();
+    let first = prepare(&host, &on_loopback());
+    let dto = join_dto(&first, &guest, Some(&guest.offer(&there)));
+    let ended =
+        linking::reach_with(&dto.reach(), &on_loopback(), &quiet(), &never()).expect("reach");
+    close(&first);
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !linking::guest_ended_on_its_own(&ended.session_id) || !offered_copies(&guest).is_empty()
+    {
+        assert!(
+            std::time::Instant::now() < until,
+            "the session ends, and lets go of its copy"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // It holds nothing: another reach is not busy because of it.
+    let second = prepare(&host, &on_loopback());
+    let other = join_dto(&second, &guest, None);
+    let reached =
+        linking::reach_with(&other.reach(), &on_loopback(), &quiet(), &never()).expect("reach");
+    let e = linking::join(&dto.join(&ended), &quiet(), &never())
+        .unwrap_err()
+        .to_string();
+    assert!(common::refusal_tags::opens(&e, SESSION_CLOSED_TAG), "{e}");
+    // The one reached since is held all the same.
+    assert_eq!(
+        linking::close(&CloseLinkDto {
+            session_id: reached.session_id,
+        })
+        .unwrap()
+        .outcome,
+        CloseLinkOutcome::Closed
+    );
+    close(&second);
+}
+
+/// The private copies of files offered in `end`'s scratch folder.
+fn offered_copies(end: &End) -> Vec<PathBuf> {
+    std::fs::read_dir(&end.scratch)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(".offered-"))
+        })
+        .collect()
+}
+
 /// The writer's yes said while a keep-alive of the host's waits unread (the
 /// watcher had not looked since it came): the keep-alive is passed over, and the
 /// exchange runs. It used to be taken for the host's goodbye.
@@ -3944,16 +4039,7 @@ fn a_yes_said_over_an_unread_keep_alive_goes_through() {
         assert!(std::time::Instant::now() < until, "the guest decides");
         std::thread::sleep(Duration::from_millis(5));
     }
-    // The watcher makes no look; the host says it is still there.
-    linking::WATCHERS_PAUSED.store(true, std::sync::atomic::Ordering::SeqCst);
-    let before = device_link::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst);
-    clock.advance(device_link::KEEPALIVE_EVERY);
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while device_link::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst) == before {
-        assert!(std::time::Instant::now() < until, "the host's keep-alive");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    std::thread::sleep(Duration::from_millis(100));
+    a_keep_alive_waits_unread(&clock, &reached);
     let joining = {
         let join = dto.join(&reached);
         std::thread::spawn(move || linking::join(&join, &quiet(), &never()))
@@ -3969,10 +4055,11 @@ fn a_yes_said_over_an_unread_keep_alive_goes_through() {
     close(&prepared);
 }
 
-/// A reach cancelled while it takes the copy offered stops there: nothing is
-/// reached, and nothing is left in the scratch folder.
+/// A reach already cancelled as it starts reaches nobody, and leaves nothing in the
+/// scratch folder. (A cancel in the middle of the copy, and after it, are
+/// `linking`'s own tests.)
 #[test]
-fn a_reach_cancelled_while_it_takes_the_copy_reaches_nobody() {
+fn a_reach_cancelled_from_the_start_reaches_nobody() {
     let _one = one_at_a_time();
     let (_dir, host, _here, guest, there) = two_computers();
     let prepared = prepare(&host, &on_loopback());
@@ -3982,12 +4069,7 @@ fn a_reach_cancelled_while_it_takes_the_copy_reaches_nobody() {
         .unwrap_err()
         .to_string();
     assert!(common::refusal_tags::opens(&e, CANCELLED_TAG), "{e}");
-    let offered: Vec<_> = std::fs::read_dir(&guest.scratch)
-        .unwrap()
-        .filter_map(|e| e.ok())
-        .filter(|e| e.file_name().to_string_lossy().starts_with(".offered-"))
-        .collect();
-    assert!(offered.is_empty());
+    assert!(offered_copies(&guest).is_empty());
     assert_eq!(
         linking::open_session_ids(),
         vec![prepared.session_id.clone()]

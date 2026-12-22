@@ -456,8 +456,9 @@ pub struct Setup {
     pub clock: Arc<dyn Clock>,
 }
 
-/// How long a session that ended on its own stays listed, so that a step asked of
-/// it says why it ended. It holds no socket, no thread and no code by then.
+/// How long a session that ended on its own stays listed (a host's from when it was
+/// first seen ended, a guest's from its end), so that a step asked of it says why
+/// it ended. It holds no socket, no thread and no code by then.
 const ENDED_KEPT: Duration = Duration::from_secs(60);
 
 struct Open {
@@ -1644,8 +1645,8 @@ struct Guest {
     host: device_link::PeerIdentity,
     known: bool,
     /// Why the watcher ended it on its own: the time to answer ran out, or the host
-    /// left. `None` while it waits.
-    ended: Mutex<Option<GuestEnd>>,
+    /// left; and when (system time). `None` while it waits.
+    ended: Mutex<Option<(GuestEnd, std::time::Instant)>>,
     /// The session's clock, and when the host stops waiting for this side's answer.
     clock: Arc<dyn Clock>,
     until: std::time::Instant,
@@ -1749,6 +1750,12 @@ impl GuestSlot {
             },
         }
     }
+
+    /// Whether it ended on its own less than [`ENDED_KEPT`] ago.
+    fn just_ended(&self) -> bool {
+        matches!(self, GuestSlot::Held(guest)
+            if lock(&guest.ended).is_some_and(|(_, at)| at.elapsed() < ENDED_KEPT))
+    }
 }
 
 /// The guests' sessions of this process.
@@ -1776,6 +1783,19 @@ impl Drop for SlotTaken {
 /// sends then waits unread on the guest's side).
 #[cfg(any(test, feature = "test-support"))]
 pub static WATCHERS_PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// For tests: whether something the host said waits unread on the guest's session
+/// `id` (the watchers paused, or it would be read).
+#[cfg(any(test, feature = "test-support"))]
+pub fn guest_has_unread(id: &str) -> bool {
+    let guest = match guests().get(id) {
+        Some(GuestSlot::Held(guest)) => guest.clone(),
+        _ => return false,
+    };
+    lock(&guest.channel)
+        .as_ref()
+        .is_some_and(Channel::peer_left)
+}
 
 /// For tests: whether the guest's session `id` ended on its own (the host left,
 /// its time ran out, the connection was lost) and is still held by its caller.
@@ -1873,12 +1893,13 @@ fn reach_on(
     .map_err(|e| told(e, ""))?;
     // One guest's session at a time, the slot taken in the same step as the look:
     // a second reach, or one beside a join, finds it busy. One that ended on its
-    // own holds nothing, and is let go here.
+    // own does not count, and stays for a while: a join asked of it is told why it
+    // ended.
     let id = format!("link-{}", uuid::Uuid::new_v4().simple());
     let mut slot = {
         let mut held = guests();
-        held.retain(|_, g| g.busy());
-        if let Some(other) = held.keys().next() {
+        held.retain(|_, g| g.busy() || g.just_ended());
+        if let Some((other, _)) = held.iter().find(|(_, g)| g.busy()) {
             return Err(refused(
                 BUSY_TAG,
                 other,
@@ -2000,18 +2021,25 @@ fn say_no(mut channel: Channel) {
 /// sees it go.
 const GUEST_GRACE: Duration = Duration::from_secs(5);
 
+/// How many looks [`host_gone`] makes at what waits, and the pause between two.
+const GONE_LOOKS: u32 = 64;
+const GONE_PAUSE: Duration = Duration::from_millis(5);
+
 /// Whether the host is gone, by what waits on `channel` (a guest's, whose watcher
 /// has stopped): its keep-alives are passed over, as the watcher passes them; its
-/// goodbye, anything else, or the end of the connection means it left. Never
-/// waits: only frames that have come whole are read, and at most a few of them
-/// (what is left is a keep-alive the wait for the host's answer passes over).
+/// goodbye, anything else, or the end of the connection means it left.
+///
+/// Something that waits and does not make a whole frame yet is given a moment to:
+/// it may be the goodbye. At most [`GONE_LOOKS`] looks, [`GONE_PAUSE`] apart, about
+/// a third of a second in all, whatever the host sends; what is left then is met by
+/// the wait for the host's answer.
 fn host_gone(channel: &mut Channel, guest: &Guest) -> Option<GuestEnd> {
     let never = AtomicBool::new(false);
     let mut keeping = device_link::KeepAlive::from(guest.clock.now());
-    for _ in 0..64 {
+    for _ in 0..GONE_LOOKS {
         match channel.keep_alive(&mut keeping, &never) {
-            // Something more waits: looked at too.
-            Ok(None) if channel.peer_left() => continue,
+            // Something more waits, or is still coming: looked at too.
+            Ok(None) if channel.peer_left() => std::thread::sleep(GONE_PAUSE),
             Ok(None) => return None,
             Err(LinkError::ConnectionLost) => return Some(GuestEnd::Lost),
             Ok(Some(_)) | Err(_) => return Some(guest.host_left()),
@@ -2063,7 +2091,9 @@ fn watch_guest(guest: &Guest) {
                 Ok(Some(_)) | Err(_) => Some(guest.host_left()),
             };
             if let Some(end) = end {
-                *lock(&guest.ended) = Some(end);
+                *lock(&guest.ended) = Some((end, std::time::Instant::now()));
+                // The copy offered will not be sent: not kept with the reason.
+                lock(&guest.mine).take();
                 // Ended outside the lock: the goodbye and the close take a moment.
                 let channel = held.take();
                 drop(held);
@@ -2110,7 +2140,7 @@ pub fn join(
             return Err(told(LinkError::NotConfirmed, &dto.session_id));
         }
         let ended = *lock(&guest.ended);
-        if let Some(end) = ended {
+        if let Some((end, _)) = ended {
             slots.remove(&dto.session_id);
             return Err(end.error());
         }
@@ -2131,7 +2161,7 @@ pub fn join(
         hook();
     }
     let Some(mut channel) = taken else {
-        let end = (*lock(&guest.ended)).unwrap_or(GuestEnd::HostLeft);
+        let end = lock(&guest.ended).map_or(GuestEnd::HostLeft, |(end, _)| end);
         return Err(end.error());
     };
     // The host left before the watcher saw it: no yes is said to nobody. What
@@ -2723,12 +2753,62 @@ mod tests {
         }
     }
 
-    /// Whether a guest's session is held is answered without waiting on whoever
-    /// holds its channel for a look: a channel in use is a session held.
+    /// The host's goodbye still on its way as the writer says yes (half of its frame
+    /// has come) is waited for, and is the host gone.
     #[test]
-    fn a_session_whose_channel_is_in_use_is_held_and_asking_does_not_wait() {
+    fn a_goodbye_still_coming_is_the_host_gone() {
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let guest = Arc::new(Guest {
+        let dir = tempfile::tempdir().unwrap();
+        let keys = DeviceKeys::load_or_create(dir.path()).unwrap();
+        let host = HostSession::open(device_link::HostConfig::new(
+            "the desk",
+            DeviceKeys::generate().unwrap(),
+            AddressPolicy::Loopback,
+            clock.clone(),
+        ))
+        .unwrap();
+        let mut reached = device_link::join(
+            &JoinConfig {
+                target: &JoinTarget::scanned(&host.payload()).unwrap(),
+                keys: &keys,
+                label: "the laptop",
+                policy: AddressPolicy::Loopback,
+                clock: clock.clone(),
+            },
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        // The host's own end of the channel, in hand to say what a leaving host says.
+        reached.answer(true, &AtomicBool::new(false)).unwrap();
+        let peer = host.wait_for_peer(&AtomicBool::new(false), &|| {}).unwrap();
+        let mut served = host.take_confirmed(&peer.key_hex()).unwrap();
+        let guest = guest_of(None);
+        std::thread::scope(|scope| {
+            let (half, came) = std::sync::mpsc::channel();
+            scope.spawn(move || {
+                served
+                    .send_in_two(&Message::Bye, &|| {
+                        half.send(()).unwrap();
+                        std::thread::sleep(Duration::from_millis(50));
+                    })
+                    .unwrap();
+            });
+            came.recv().unwrap();
+            while !reached.peer_left() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(
+                host_gone(&mut reached, &guest),
+                Some(guest.host_left()),
+                "the goodbye was not waited for"
+            );
+        });
+    }
+
+    /// A guest's session with no channel, that ended `ended`.
+    fn guest_of(ended: Option<(GuestEnd, std::time::Instant)>) -> Arc<Guest> {
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+        Arc::new(Guest {
             channel: Mutex::new(None),
             state_dir: PathBuf::new(),
             host: device_link::PeerIdentity {
@@ -2736,7 +2816,7 @@ mod tests {
                 label: "the desk".into(),
             },
             known: false,
-            ended: Mutex::new(None),
+            ended: Mutex::new(ended),
             until: clock.now(),
             clock,
             stop: Arc::new(AtomicBool::new(false)),
@@ -2744,7 +2824,26 @@ mod tests {
             mine: Mutex::new(None),
             id: "link-g".into(),
             told: Arc::new(|_: &str| {}),
-        });
+        })
+    }
+
+    /// A session that ended on its own keeps its reason for a while, not for good.
+    #[test]
+    fn a_session_that_ended_is_let_go_in_the_end() {
+        let now = std::time::Instant::now();
+        assert!(GuestSlot::Held(guest_of(Some((GuestEnd::HostLeft, now)))).just_ended());
+        if let Some(before) = now.checked_sub(ENDED_KEPT) {
+            assert!(!GuestSlot::Held(guest_of(Some((GuestEnd::HostLeft, before)))).just_ended());
+        }
+        assert!(!GuestSlot::Held(guest_of(None)).just_ended());
+        assert!(!GuestSlot::Joining.just_ended());
+    }
+
+    /// Whether a guest's session is held is answered without waiting on whoever
+    /// holds its channel for a look: a channel in use is a session held.
+    #[test]
+    fn a_session_whose_channel_is_in_use_is_held_and_asking_does_not_wait() {
+        let guest = guest_of(None);
         let slot = GuestSlot::Held(guest.clone());
         // Nobody looks, and it holds no channel: free.
         assert!(!slot.busy());

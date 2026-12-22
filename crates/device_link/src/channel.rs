@@ -678,6 +678,16 @@ impl Channel {
         self.conn.stream_clone()
     }
 
+    /// For tests: `message` sent as two halves of its frame, `between` run once the
+    /// first has left.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn send_in_two(&mut self, message: &Message, between: &dyn Fn()) -> Result<(), LinkError> {
+        let plain = message.encode()?;
+        let mut sealed = vec![0u8; plain.len() + 16];
+        let n = self.noise.write_message(&plain, &mut sealed)?;
+        self.conn.write_in_two(&sealed[..n], between)
+    }
+
     /// For tests: send a frame that announces `announced` bytes and carries `body`.
     #[cfg(test)]
     pub(crate) fn send_raw(

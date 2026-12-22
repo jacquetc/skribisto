@@ -352,6 +352,22 @@ impl Conn {
         self.stream.try_clone().unwrap()
     }
 
+    /// For tests: `body` as a frame, `between` run once its first half has left.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn write_in_two(
+        &mut self,
+        body: &[u8],
+        between: &dyn Fn(),
+    ) -> Result<(), LinkError> {
+        let never = AtomicBool::new(false);
+        let mut frame = (body.len() as u32).to_be_bytes().to_vec();
+        frame.extend_from_slice(body);
+        let (first, rest) = frame.split_at(frame.len() / 2);
+        self.write_all(first, &never, IDLE_LIMIT)?;
+        between();
+        self.write_all(rest, &never, IDLE_LIMIT)
+    }
+
     /// For tests: `bytes` as they are, no frame around them.
     #[cfg(test)]
     pub(crate) fn write_raw_bytes(&mut self, bytes: &[u8]) -> Result<(), LinkError> {
