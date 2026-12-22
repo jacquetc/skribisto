@@ -2466,6 +2466,52 @@ fn code_a_kept_block_leaves_open_keeps_its_lines() {
     }
 }
 
+/// An attribute line that starts a text after blank lines is still the next block's:
+/// the blank lines are in its piece, and it was taken for a block of its own, kept as
+/// written and followed by a blank line. The set was left given to nothing, and what
+/// the refused block stores as itself lost it: its footnote, or the definition it
+/// opens with, whose links lost the class. The case the property found.
+#[test]
+fn an_attribute_line_after_blank_lines_is_the_next_blocks() {
+    let deep = refused_line();
+    let words = "lamp \u{e9}t\u{e9}";
+    for blank in ["", "\n", "\n\n", " \t\n", "\r\n"] {
+        assert_eq!(
+            crate::djot_words::attribute_line(&format!("{blank}{{.c}}\n")),
+            Some("{.c}"),
+            "{blank:?}"
+        );
+        for (refused, stored_as) in [
+            // The definition a refused div opens with has it, and the link it finds.
+            (
+                format!("::: x\n[n]: u\n\n{deep}\n:::\n\n[lamp][n]\n"),
+                format!("{words}\n\n{{.c}}\n[n]: u\n\n[lamp][n]\n"),
+            ),
+            // A footnote has it.
+            (
+                format!("[^n]: {deep}\n\nnight\n"),
+                format!("{{.c}}\n[^n]: {words}\n\nnight\n"),
+            ),
+            // A div is stored as its words: the set goes with it.
+            (
+                format!("::: x\n{deep}\n[e]: u\n:::\n\nnight\n"),
+                format!("{words}\n\n[e]: u\n\nnight\n"),
+            ),
+        ] {
+            let djot = format!("{blank}{{.c}}\n{refused}");
+            let stored = storable_djot(djot.clone()).expect("stored");
+            assert_eq!(stored.djot, stored_as, "{djot:?}");
+            stored_as_promised(&djot).unwrap_or_else(|e| panic!("{djot:?}: {e}"));
+        }
+        // Above a block that is kept, both are kept to the byte.
+        let djot = format!("{blank}{{.c}}\nnight\n\n{deep}\n");
+        assert_eq!(
+            storable_djot(djot).expect("stored").djot,
+            format!("{blank}{{.c}}\nnight\n\n{words}\n")
+        );
+    }
+}
+
 /// A footnote whose first line holds only an attribute set is a footnote, not an
 /// attribute line: it was held as one, given to the refused quotation under it, and
 /// lost with it. The case the property found at 150,000 cases.

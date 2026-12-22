@@ -244,9 +244,16 @@ pub(crate) fn block_words(block: &str) -> Option<Vec<String>> {
 
 /// `block`, one of [`top_blocks`]' pieces, when it is nothing but an attribute line,
 /// `{…}`, with no blank line after it: the line, without the whitespace around it.
+/// Blank lines before it, which the first piece of a text holds, change nothing.
 /// The parser gives it to the definitions the next block opens with, a refused one
 /// among them, which [`block_read`] is told of.
 pub(crate) fn attribute_line(block: &str) -> Option<&str> {
+    let blank: usize = block
+        .split_inclusive('\n')
+        .take_while(|line| trimmed(line).is_empty())
+        .map(str::len)
+        .sum();
+    let block = &block[blank..];
     let line = block.strip_suffix('\n').unwrap_or(block);
     if line.contains('\n') {
         return None;
