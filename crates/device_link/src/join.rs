@@ -42,7 +42,14 @@ use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 /// One try at reaching an address.
-const CONNECT_TRY: Duration = Duration::from_millis(500);
+///
+/// Windows asks a computer that refuses twice more, half a second apart, before it
+/// says so: a shorter try there would take every refusal for silence.
+const CONNECT_TRY: Duration = if cfg!(windows) {
+    Duration::from_secs(3)
+} else {
+    Duration::from_millis(500)
+};
 
 /// How long after one address the next is tried, while the first is still tried.
 const CONNECT_STAGGER: Duration = Duration::from_millis(250);
@@ -319,7 +326,12 @@ fn reach(address: SocketAddr, delay: Duration, stop: &AtomicBool, clock: &dyn Cl
     }
 }
 
+/// Wait for the tries, told to stop, to end. Not on Windows, where one can take
+/// [`CONNECT_TRY`] to look: it ends by itself, and closes a connection it made.
 fn join_all(tries: Vec<std::thread::JoinHandle<()>>) {
+    if cfg!(windows) {
+        return;
+    }
     for t in tries {
         if t.join().is_err() {
             eprintln!("skrib: a connection's thread ended in a panic");
