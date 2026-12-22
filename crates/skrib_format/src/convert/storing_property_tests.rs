@@ -1207,6 +1207,15 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
             // is no heading any more, and the ids it took (its own, and the automatic
             // one the parser reserves for it even when it is given another) are free.
             let refused_heading = kept_headings.len() < headings.len();
+            // One found by a definition keeps the address it gives, wherever the
+            // definition stands: it names a kept heading, or nothing any more.
+            let left_to_find = |whole: &Reference, alone: &Reference| {
+                let left = if whole.by_heading { alone } else { whole };
+                match heading(&left.address, &alone_headings) {
+                    Some(kept) => format!("heading {kept}"),
+                    None => left.finds.clone(),
+                }
+            };
             let mut found: Vec<(String, String)> = Vec::new();
             for (whole, alone) in kept.into_iter().zip(alone) {
                 let finds = match heading(&whole.address, &headings) {
@@ -1215,16 +1224,10 @@ fn stored_as_promised(djot: &str) -> std::result::Result<(), TestCaseError> {
                         .position(|&kept| kept == headings[at].1)
                     {
                         Some(kept) => format!("heading {kept}"),
-                        None => match heading(&alone.address, &alone_headings) {
-                            Some(kept) => format!("heading {kept}"),
-                            None => alone.finds.clone(),
-                        },
+                        None => left_to_find(&whole, &alone),
                     },
                     None if refused_heading && whole.address.starts_with('#') => {
-                        match heading(&alone.address, &alone_headings) {
-                            Some(kept) => format!("heading {kept}"),
-                            None => alone.finds.clone(),
-                        }
+                        left_to_find(&whole, &alone)
                     }
                     None => whole.finds.clone(),
                 };
@@ -2482,6 +2485,34 @@ fn code_a_kept_block_leaves_open_keeps_its_lines() {
         assert_eq!(reading(&stored.djot).code, reading(&djot).code, "{kept:?}");
         stored_as_promised(&djot).unwrap_or_else(|e| panic!("{kept:?}: {e}"));
     }
+}
+
+/// A definition and the heading it names, both in a refused block: the definition is
+/// kept, so a kept block's link found by it has the address and the attributes it had,
+/// and the address names nothing any more. A link found by the heading's text finds
+/// nothing at all.
+#[test]
+fn a_definition_naming_a_heading_of_a_refused_block_still_finds_its_link() {
+    let deep = refused_line();
+    let djot =
+        format!("::: x\n{{.c}}\n[n]: #Title\n\n# Title\n\n{deep}\n:::\n\n[lamp][n] [Title][]\n");
+    let stored = storable_djot(djot.clone()).expect("stored");
+    assert_eq!(
+        stored.djot,
+        "Title\n\nlamp \u{e9}t\u{e9}\n\n{.c}\n[n]: #Title\n\n[lamp][n] [Title][]\n"
+    );
+    let found: Vec<(String, String)> = found_by_reference(&stored.djot)
+        .into_iter()
+        .map(|reference| (reference.finds, reference.attributes))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("link #Title".to_string(), "{.c}".to_string()),
+            ("link Title".to_string(), "{}".to_string())
+        ]
+    );
+    stored_as_promised(&djot).expect("what is promised of every text");
 }
 
 /// An attribute line that starts a text after blank lines is still the next block's:
