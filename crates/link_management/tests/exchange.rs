@@ -3940,7 +3940,7 @@ fn a_keep_alive_waits_unread(clock: &ManualClock, reached: &LinkReachedDto) {
 
 /// The host leaves while a keep-alive of its own waits unread on the guest's side:
 /// the yes said then is told the host left, and is not said to nobody. The
-/// companion of [`a_yes_said_over_an_unread_keep_alive_goes_through`].
+/// counterpart of [`a_yes_said_over_an_unread_keep_alive_goes_through`].
 #[test]
 fn a_yes_said_over_an_unread_keep_alive_and_a_goodbye_finds_the_host_gone() {
     let _one = one_at_a_time();
