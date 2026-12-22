@@ -254,8 +254,8 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
 /// One address is composed, for the same reason: `#` and the automatic id the parser
 /// makes of a heading's text, when composing that text changes the id (an inline
 /// link's or a picture's address, or a definition's). Left as typed it would name
-/// nothing once the heading is composed. An id given by an attribute holds no
-/// combining mark, so it never changes, and neither does an address naming it.
+/// nothing once the heading is composed. An id given by an attribute is an
+/// attribute's value, kept as typed, and so is an address naming it.
 ///
 /// A change of form must change nothing else. The result is kept only when it reads
 /// as the same text, block for block, as `djot` does, and every link and picture
@@ -2449,9 +2449,8 @@ mod tests {
     /// An address that names a heading by its automatic id is composed with the
     /// heading, so it goes on finding it: an inline link's, a picture's, a
     /// definition's. Left as typed, the heading's id changed under it and it found
-    /// nothing. An id given by an attribute is not the heading's text, holds no
-    /// combining mark (the parser takes none in one), and stays, and so does its
-    /// address.
+    /// nothing. An id given by an attribute is not the heading's text: it stays as
+    /// typed, and so does its address.
     #[test]
     fn an_address_naming_a_heading_by_its_automatic_id_is_composed_with_it() {
         let c = "\u{e9}t\u{e9}";
@@ -2468,8 +2467,8 @@ mod tests {
                 format!("[voir]: #Un-{E}\n\n[voir][]\n\n# Un {E}\n"),
                 format!("[voir]: #Un-{c}\n\n[voir][]\n\n# Un {c}\n"),
             ),
-            // An id given by an attribute is no automatic id: a combining mark is no
-            // character of one, so composing never changes it.
+            // An id given by an attribute is no automatic id: composing never
+            // changes it.
             (
                 format!("{{#Un}}\n# Un {E}\n\n[voir](#Un) et {E}\n"),
                 format!("{{#Un}}\n# Un {c}\n\n[voir](#Un) et {c}\n"),
