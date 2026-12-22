@@ -169,7 +169,7 @@ pub fn write(root: &Path, seal: &Seal) -> anyhow::Result<()> {
         std::fs::remove_file(&path)
             .with_context(|| format!("removing the link {}", path.display()))?;
     }
-    let text = ron::ser::to_string_pretty(seal, ron::ser::PrettyConfig::default())
+    let text = ron::ser::to_string_pretty(seal, crate::folder_io::ron_layout())
         .context("writing the seal")?;
     let mut tmp = crate::writer::temp_file_in(root)
         .with_context(|| format!("temp file in {}", root.display()))?;

@@ -791,7 +791,7 @@ impl Record {
 
     /// `lineage.ron`, as a write puts it down.
     pub(crate) fn to_file_text(&self) -> Result<String, ron::Error> {
-        let mut text = ron::ser::to_string_pretty(self, ron::ser::PrettyConfig::new())?;
+        let mut text = ron::ser::to_string_pretty(self, crate::folder_io::ron_layout())?;
         text.push('\n');
         Ok(text)
     }

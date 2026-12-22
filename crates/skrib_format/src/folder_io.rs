@@ -61,8 +61,15 @@ use super::slug::{ASSETS_DIR, TEMPLATES_DIR, binder_dir_name};
 use super::version_gate::compute_min_read_version;
 use super::writer::{discard, persist_durably};
 
+/// How every list of a project is laid out. Lines end the same way whatever system
+/// writes them: RON's own default is another on Windows, and a project two computers
+/// share had all its lists written again by each in turn.
+pub(crate) fn ron_layout() -> ron::ser::PrettyConfig {
+    ron::ser::PrettyConfig::new().new_line("\n")
+}
+
 fn to_ron<T: Serialize>(value: &T) -> Result<String> {
-    let cfg = ron::ser::PrettyConfig::new().struct_names(true);
+    let cfg = ron_layout().struct_names(true);
     let mut s = ron::ser::to_string_pretty(value, cfg)?;
     s.push('\n');
     Ok(s)
@@ -2260,8 +2267,7 @@ fn write_lineage(root: &Path, bundle: &WorkBundle, carried: &Carried) -> Result<
     let record_path = root.join(LINEAGE_FILE);
     let record = match (&lineage.record, &lineage.unread_record) {
         (Some(record), _) => {
-            let cfg = ron::ser::PrettyConfig::new();
-            let mut text = ron::ser::to_string_pretty(record, cfg)?;
+            let mut text = ron::ser::to_string_pretty(record, ron_layout())?;
             text.push('\n');
             Some(text)
         }

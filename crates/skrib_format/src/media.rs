@@ -472,10 +472,14 @@ fn lexical(path: &Path) -> PathBuf {
 /// relative one joined onto `base` (see [`link_base`]). Lexically normalised, so a
 /// stored `../Research/map.pdf` names the folder, not a `..` the file system resolves
 /// through a symbolic link.
+///
+/// A path from the root of a computer that has no drives, `/Users/a/plan.pdf`, is kept
+/// on Windows too, where it leads nowhere: joined onto `base` it was stored as a path
+/// under the project at the next save, and led nowhere on the first computer either.
 pub fn resolve_link(stored: &str, base: &Path) -> PathBuf {
     use std::path::Component;
     let stored_path = Path::new(stored);
-    if stored_path.is_absolute() || stored.starts_with('/') && !cfg!(windows) {
+    if stored_path.is_absolute() || stored.starts_with('/') {
         return stored_path.to_path_buf();
     }
     let mut out = base.to_path_buf();

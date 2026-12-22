@@ -231,13 +231,35 @@ fn a_linked_path_is_stored_relative_to_the_folder_holding_the_project() {
     );
 }
 
+/// `path`, absolute on this system: on Windows a path is absolute only with a drive.
+fn rooted(path: &str) -> std::path::PathBuf {
+    if cfg!(windows) {
+        std::path::PathBuf::from(format!("C:{path}"))
+    } else {
+        std::path::PathBuf::from(path)
+    }
+}
+
 #[test]
 fn a_path_inside_the_projects_folder_is_stored_without_climbing() {
-    let base = Path::new("/home/a/Books");
+    let base = rooted("/home/a/Books");
     assert_eq!(
-        super::media::relative_link(Path::new("/home/a/Books/Notes/x.txt"), base),
+        super::media::relative_link(&rooted("/home/a/Books/Notes/x.txt"), &base),
         "Notes/x.txt"
     );
+}
+
+/// A link from the root of a Mac or a Linux computer is the same after a project was
+/// opened and saved on any system, Windows with its drives included.
+#[test]
+fn a_link_from_the_root_is_kept_through_any_system() {
+    let base = rooted("/home/a/Books");
+    let opened = super::media::resolve_link("/Users/someone/plan.pdf", &base);
+    assert_eq!(opened, Path::new("/Users/someone/plan.pdf"));
+    if cfg!(windows) {
+        let saved = super::media::relative_link(&opened, &base);
+        assert_eq!(saved, "/Users/someone/plan.pdf");
+    }
 }
 
 #[test]
@@ -395,8 +417,8 @@ fn prune_keeps_a_file_whose_name_only_changed_case() {
 #[test]
 fn a_dot_dot_in_a_linked_path_is_applied_not_dropped() {
     let stored = super::media::relative_link(
-        Path::new("/data/Books/../Research/map.pdf"),
-        Path::new("/data/Books"),
+        &rooted("/data/Books/../Research/map.pdf"),
+        &rooted("/data/Books"),
     );
     assert_eq!(stored, "../Research/map.pdf");
 }

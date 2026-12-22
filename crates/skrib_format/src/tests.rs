@@ -3994,7 +3994,7 @@ fn written_with_footnotes(dir: &tempfile::TempDir) -> std::path::PathBuf {
 fn file_ending(root: &Path, suffix: &str) -> std::path::PathBuf {
     walk_files(root)
         .into_iter()
-        .find(|p| p.to_str().is_some_and(|s| s.ends_with(suffix)))
+        .find(|p| p.to_string_lossy().replace('\\', "/").ends_with(suffix))
         .unwrap_or_else(|| panic!("the sample project has a file ending {suffix}"))
 }
 
