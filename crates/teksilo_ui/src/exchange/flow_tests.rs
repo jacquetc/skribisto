@@ -1761,10 +1761,11 @@ fn the_host_refuses_and_the_guest_is_told_no() {
         host.click("Refuse");
         assert!(matches!(host.ending(), Ending::Declined { .. }));
         assert!(host.shows("You refused Laptop. Nothing was sent, and the session is closed."));
-        assert!(linking::open_session_ids().is_empty());
         until(&mut host, &mut guest, "the no", |_, g| {
             matches!(g.vm.stage(), Stage::Ended(_))
         });
+        // Both ended: before the guest has heard, it still holds its own.
+        assert!(linking::open_session_ids().is_empty());
         assert!(matches!(
             guest.ending(),
             Ending::Joined {
