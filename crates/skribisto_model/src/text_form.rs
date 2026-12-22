@@ -41,11 +41,13 @@
 //! Where it is done: where a writer's text is taken in. Prose and every other piece
 //! of Djot (`skrib_format::convert::djot_for_storing` and `storable_djot`, and
 //! `skrib_format::prose_blocks` for a text sent as blocks), which leave code, raw
-//! markup, math and addresses as written, since their bytes are their meaning. The
-//! titles given to `rename`, `create_item` and `new_work`, and the text put in by a
-//! project-wide replace. The entity commands themselves (`create_…`, `update_…`)
-//! store what they are given: a name, a label or a word written through them is
-//! passed through [`composed`] first, by whoever calls them.
+//! markup, math and addresses as written, since their bytes are their meaning. One
+//! address is composed: `#` and the id a heading has from its text, with that heading,
+//! which would lose it otherwise. The titles given to `rename`, `create_item` and
+//! `new_work`, and the text put in by a project-wide replace. The entity commands
+//! themselves (`create_…`, `update_…`) store what they are given: a name, a label or a
+//! word written through them is passed through [`composed`] first, by whoever calls
+//! them.
 //!
 //! Which is which, field by field. Composed by a use case: an item's prose rows
 //! (`set_prose`), its title (`rename`, `create_item`), a new project's title, author
