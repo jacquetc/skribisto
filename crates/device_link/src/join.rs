@@ -8,7 +8,10 @@
 //! is sent to any ([`LinkError::NotPrivate`]). All are tried side by side, each a
 //! quarter of a second after the one before, each for [`CONNECT_LIMIT`] in tries of
 //! half a second; the first that answers is taken, the others stop, and the cancel
-//! flag is looked at all along. When none answers:
+//! flag is looked at all along. On Windows a try lasts three seconds
+//! ([`CONNECT_TRY`]): an address that stays silent is given up after twelve seconds
+//! rather than ten, and a try under way when the others stop ends by itself, closing
+//! a connection it made. When none answers:
 //!
 //! - [`LinkError::SessionClosed`] only when every address refused the connection:
 //!   something answered at each, and nothing listens there (the session ended, or

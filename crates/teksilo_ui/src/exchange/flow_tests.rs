@@ -1762,6 +1762,7 @@ fn the_host_refuses_and_the_guest_is_told_no() {
         host.click("Refuse");
         assert!(matches!(host.ending(), Ending::Declined { .. }));
         assert!(host.shows("You refused Laptop. Nothing was sent, and the session is closed."));
+        assert!(host.vm.session().is_none(), "the host closed its own");
         until(&mut host, &mut guest, "the no", |_, g| {
             matches!(g.vm.stage(), Stage::Ended(_))
         });

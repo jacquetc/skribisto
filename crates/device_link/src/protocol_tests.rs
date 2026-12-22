@@ -2520,7 +2520,7 @@ fn an_address_past_the_eighth_is_not_tried() {
         .map(|n| std::net::IpAddr::from([127, 0, 0, n]))
         .collect();
     // macOS gives this computer 127.0.0.1 alone of them.
-    if std::net::TcpListener::bind((candidates[1], 0)).is_err() {
+    if cfg!(target_os = "macos") && std::net::TcpListener::bind((candidates[1], 0)).is_err() {
         eprintln!("skipped: this system has one loopback address");
         return;
     }
