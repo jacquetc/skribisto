@@ -822,7 +822,7 @@ impl Exchange {
     }
 
     /// For tests: whether an end of a guest's session waits for its reach.
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "mocks")))]
     pub(crate) fn has_pending_end(&self) -> bool {
         self.pending_end.is_some()
     }

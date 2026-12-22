@@ -47,11 +47,14 @@ impl AppEventPoster for NullPoster {
 }
 
 /// A poster that keeps what it is handed, for a test that delivers it itself.
+// Its only users are tests over the real store, which the `mocks` build does not compile.
+#[cfg(not(feature = "mocks"))]
 #[derive(Default)]
 struct QueuePoster {
     posted: std::sync::Mutex<Vec<(SubscriptionId, Box<dyn Any + Send>)>>,
 }
 
+#[cfg(not(feature = "mocks"))]
 impl AppEventPoster for QueuePoster {
     fn post_subscription_event(&self, sub_id: SubscriptionId, event: Box<dyn Any + Send>) {
         self.posted.lock().unwrap().push((sub_id, event));
@@ -59,10 +62,13 @@ impl AppEventPoster for QueuePoster {
 }
 
 /// The backend events posted to a tree built by [`tree_with_delivered_events`].
+// Its only users are tests over the real store, which the `mocks` build does not compile.
+#[cfg(not(feature = "mocks"))]
 pub(crate) struct PostedEvents {
     poster: Arc<QueuePoster>,
 }
 
+#[cfg(not(feature = "mocks"))]
 impl PostedEvents {
     /// Hands the tree's subscriptions every event posted so far, the way the event
     /// loop does, and keeps doing so until `done` holds or two seconds have passed:
@@ -114,6 +120,8 @@ impl PostedEvents {
 
 /// As [`tree_with_events`], with the events really delivered: for a test of what a
 /// widget does when the store changes under it.
+// Its only users are tests over the real store, which the `mocks` build does not compile.
+#[cfg(not(feature = "mocks"))]
 pub(crate) fn tree_with_delivered_events(app_ctx: &Rc<AppContext>) -> (WidgetTree, PostedEvents) {
     let mut tree = WidgetTree::new();
     let client = EventHubClient::new(&app_ctx.event_hub);
