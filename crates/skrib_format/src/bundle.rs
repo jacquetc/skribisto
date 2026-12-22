@@ -1527,3 +1527,63 @@ pub struct PaceWithChildren {
     pub holidays: Vec<common::entities::Holiday>,
     pub milestones: Vec<common::entities::Milestone>,
 }
+
+#[cfg(test)]
+mod joined_part_tests {
+    use super::JoinedPart;
+    use common::entities::ProgressSnapshot;
+
+    fn part(n: usize, books: &[(u64, i64)]) -> JoinedPart {
+        JoinedPart {
+            state: format!("{n:032x}"),
+            words: -(n as i64),
+            book_item_ids: books.iter().map(|b| b.0).collect(),
+            book_word_counts: books.iter().map(|b| b.1).collect(),
+        }
+    }
+
+    fn stored(parts: &[JoinedPart]) -> ProgressSnapshot {
+        let mut row = ProgressSnapshot::default();
+        JoinedPart::onto_row(parts, &mut row);
+        row
+    }
+
+    /// Parts go to the store's lists and back as they are; one whose Books and figures
+    /// do not pair is not stored, and the ones after it keep their Books.
+    #[test]
+    fn parts_go_to_the_store_and_back() {
+        let parts = vec![
+            part(1, &[(3, 4), (5, -6)]),
+            part(2, &[]),
+            part(3, &[(3, 9)]),
+        ];
+        assert_eq!(JoinedPart::of_row(&stored(&parts)), parts);
+        let mut cut = parts.clone();
+        cut[0].book_word_counts.pop();
+        assert_eq!(JoinedPart::of_row(&stored(&cut)), parts[1..]);
+    }
+
+    /// Lists that do not line up, or hold more parts than a merge writes, hold none.
+    #[test]
+    fn lists_that_do_not_line_up_hold_no_part() {
+        let parts = vec![part(1, &[(3, 4), (5, -6)]), part(2, &[(3, 9)])];
+        let spoils: [fn(&mut ProgressSnapshot); 5] = [
+            |r| drop(r.joined_states.pop()),
+            |r| drop(r.joined_word_counts.pop()),
+            |r| drop(r.joined_book_item_ids.pop()),
+            |r| drop(r.joined_book_word_counts.pop()),
+            |r| r.joined_book_parts[0] = 2,
+        ];
+        for spoil in spoils {
+            let mut row = stored(&parts);
+            spoil(&mut row);
+            assert_eq!(JoinedPart::of_row(&row), []);
+        }
+        let many: Vec<JoinedPart> = (0..JoinedPart::CAP + 1).map(|n| part(n, &[])).collect();
+        assert_eq!(JoinedPart::of_row(&stored(&many)), []);
+        assert_eq!(
+            JoinedPart::of_row(&stored(&many[1..])).len(),
+            JoinedPart::CAP
+        );
+    }
+}

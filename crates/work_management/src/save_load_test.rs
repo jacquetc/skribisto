@@ -1458,6 +1458,69 @@ fn progress_snapshots_survive_a_double_round_trip() {
     );
 }
 
+/// The parts a load refuses, as a merge refuses to read them: a list of Books and one of
+/// figures that do not pair, a Book that is gone, and every part of a row holding more
+/// than a merge writes. The others stay.
+#[test]
+fn a_load_drops_the_parts_a_merge_would_not_read() {
+    const T: &str = "2020-01-01T00:00:00+00:00";
+    let part = |n: usize, books: Vec<u64>, counts: Vec<i64>| skrib::JoinedPart {
+        state: format!("{n:032x}"),
+        words: 5,
+        book_item_ids: books,
+        book_word_counts: counts,
+    };
+    let row = |file_id: u64, joined: Vec<skrib::JoinedPart>| skrib::ProgressSnapshotFile {
+        file_id,
+        created_at: T.into(),
+        updated_at: T.into(),
+        day: format!("2020-05-0{file_id}T00:00:00+00:00"),
+        total_word_count: 1200,
+        total_char_count: None,
+        book_item_ids: vec![300],
+        book_word_counts: vec![1200],
+        counting_rule: 2,
+        baseline_word_count: Some(1100),
+        baseline_book_word_counts: vec![1100],
+        joined,
+    };
+    let mut bundle = sample_bundle();
+    bundle.progress_snapshots = vec![
+        row(
+            1,
+            vec![
+                part(1, vec![300], vec![5]),
+                part(2, vec![300], vec![5, 6]),
+                part(3, vec![300, 987_654], vec![2, 3]),
+                part(4, vec![], vec![]),
+            ],
+        ),
+        row(2, (0..16).map(|n| part(n, vec![], vec![])).collect()),
+        row(3, (0..17).map(|n| part(n, vec![], vec![])).collect()),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("A");
+    skrib::write_bundle(path.to_str().unwrap(), SkribShape::ExplodedFolder, &bundle).unwrap();
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    work_management_controller::load_work(
+        &db,
+        &hub,
+        &LoadWorkDto {
+            media_root: String::new(),
+            file_name: path.to_str().unwrap().to_string(),
+        },
+    )
+    .unwrap();
+    let out = store_to_bundle(&db, &hub, &dir.path().join("B"));
+    let mut days: Vec<_> = out.progress_snapshots.iter().collect();
+    days.sort_by_key(|s| s.day.clone());
+    let states =
+        |n: usize| -> Vec<&str> { days[n].joined.iter().map(|p| p.state.as_str()).collect() };
+    assert_eq!(states(0), [format!("{:032x}", 1), format!("{:032x}", 4)]);
+    assert_eq!((states(1).len(), states(2).len()), (16, 0));
+}
+
 /// A build that does not know what a merge joined a day from opens a project whose
 /// rows say it: `snapshots.ron`, written with parts, read through the row as such a
 /// build has it (the same struct name, every field but `joined`). serde passes over a

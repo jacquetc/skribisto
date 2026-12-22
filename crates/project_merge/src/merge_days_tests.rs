@@ -2015,8 +2015,43 @@ fn any_count() -> impl proptest::strategy::Strategy<Value = i64> {
     ]
 }
 
+/// Parts as a file may hold them: none, a few, more than a merge writes; naming the
+/// common state ([`COMMON`]) or another, twice or not; any figures; Book lists of any
+/// lengths, a Book twice, Book 0.
+fn any_parts() -> impl proptest::strategy::Strategy<Value = Vec<JoinedPart>> {
+    use proptest::collection::vec;
+    use proptest::prelude::*;
+    let id = || prop_oneof![1 => Just(0u64), 3 => Just(1u64), 3 => Just(5u64)];
+    let part = || {
+        (
+            prop_oneof![3 => Just(COMMON), 1 => Just("a"), 1 => Just("b")],
+            any_count(),
+            prop_oneof![
+                // As a merge writes them.
+                3 => vec((id(), any_count()), 0..3).prop_map(|books| books.into_iter().unzip()),
+                1 => (vec(id(), 0..3), vec(any_count(), 0..3)),
+            ],
+        )
+            .prop_map(
+                |(state, words, (book_item_ids, book_word_counts))| JoinedPart {
+                    state: state.to_string(),
+                    words,
+                    book_item_ids,
+                    book_word_counts,
+                },
+            )
+    };
+    prop_oneof![
+        6 => vec(part(), 0..3),
+        1 => (part(), 15usize..20).prop_map(|(part, n)| vec![part; n]),
+    ]
+}
+
+/// Stands for the common state's name in the parts of [`any_row`].
+const COMMON: &str = "the common state";
+
 /// A row of day `d` as a file may hold it: any counts, Book lists of any lengths, a
-/// Book named twice, Book 0 (what a Book that is gone is named as).
+/// Book named twice, Book 0 (what a Book that is gone is named as), any parts.
 fn any_row(d: i64) -> impl proptest::strategy::Strategy<Value = ProgressSnapshotFile> {
     use proptest::collection::vec;
     use proptest::prelude::*;
@@ -2026,8 +2061,9 @@ fn any_row(d: i64) -> impl proptest::strategy::Strategy<Value = ProgressSnapshot
         vec(prop_oneof![Just(0u64), Just(1u64), Just(5u64)], 0..3),
         vec(any_count(), 0..3),
         vec(any_count(), 0..3),
+        any_parts(),
     )
-        .prop_map(move |(total, baseline, ids, counts, baselines)| {
+        .prop_map(move |(total, baseline, ids, counts, baselines, joined)| {
             let mut r = row(
                 d,
                 "2026-08-01T10:00:00+00:00",
@@ -2039,8 +2075,145 @@ fn any_row(d: i64) -> impl proptest::strategy::Strategy<Value = ProgressSnapshot
             r.book_item_ids = ids;
             r.book_word_counts = counts;
             r.baseline_book_word_counts = baselines;
+            r.joined = joined;
             r
         })
+}
+
+/// A row whose Book lists line up, or any row ([`any_row`]): what a day joined from a
+/// part needs, often enough.
+fn readable_row(d: i64) -> impl proptest::strategy::Strategy<Value = ProgressSnapshotFile> {
+    use proptest::prelude::*;
+    prop_oneof![
+        1 => any_row(d),
+        3 => any_row(d).prop_map(|mut r| {
+            r.book_item_ids.sort_unstable();
+            r.book_item_ids.dedup();
+            r.book_word_counts.resize(r.book_item_ids.len(), 3);
+            r.baseline_book_word_counts.resize(r.book_item_ids.len(), 1);
+            r
+        }),
+    ]
+}
+
+/// The figures the parts of `rows` naming the common state agree on, read with none of
+/// the merge's own code: `None` when there is none, two differ, or one cannot be read.
+fn agreed_part(rows: [&ProgressSnapshotFile; 2]) -> Option<(i128, BTreeMap<u64, i128>)> {
+    let mut said: Vec<&JoinedPart> = Vec::new();
+    for row in rows.iter().filter(|row| row.joined.len() <= 16) {
+        said.extend(row.joined.iter().filter(|p| p.state == COMMON));
+    }
+    let first = *said.first()?;
+    let books: BTreeMap<u64, i128> = first
+        .book_item_ids
+        .iter()
+        .copied()
+        .zip(first.book_word_counts.iter().map(|w| i128::from(*w)))
+        .collect();
+    let readable = said.iter().all(|p| *p == first)
+        && first.book_item_ids.len() == first.book_word_counts.len()
+        && books.len() == first.book_item_ids.len()
+        && !books.contains_key(&0);
+    readable.then(|| (i128::from(first.words), books))
+}
+
+thread_local! {
+    /// How many days of any rows a merge joined from a part.
+    static ANY_JOINED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Day 1 of two files that hold `mine` and `theirs`, no snapshot left: it is joined,
+/// every figure this file's plus the copy's less the part's, exactly, or this file's
+/// row is kept and said. Nothing else, and no panic.
+fn any_rows_from_parts(
+    mine: ProgressSnapshotFile,
+    theirs: ProgressSnapshotFile,
+) -> Result<(), proptest::test_runner::TestCaseError> {
+    use proptest::prelude::*;
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let common = lineage::state_fingerprint(&a.b);
+    let named = |row: &ProgressSnapshotFile| {
+        let mut row = row.clone();
+        for part in row.joined.iter_mut().filter(|p| p.state == COMMON) {
+            part.state.clone_from(&common);
+        }
+        row
+    };
+    set_day(&mut a, 1, Some(named(&mine)), &mut clock);
+    set_day(&mut b, 1, Some(named(&theirs)), &mut clock);
+    let part = agreed_part([&mine, &theirs]);
+    let (a, b) = (without_snapshots(&a), without_snapshots(&b));
+    for (x, y) in [(&a, &b), (&b, &a)] {
+        let (mut z, notices) = merge(x, y, 0, &mut clock);
+        let (x_days, y_days) = (
+            days_of(&x.b.progress_snapshots),
+            days_of(&y.b.progress_snapshots),
+        );
+        let merged = days_of(&z.b.progress_snapshots);
+        let row = merged[&day(1)];
+        prop_assert!(row.joined.len() <= 16 || left_out(&notices));
+        if left_out(&notices) {
+            prop_assert_eq!(said_by(row), said_by(x_days[&day(1)]));
+        } else {
+            ANY_JOINED.set(ANY_JOINED.get() + 1);
+            let Some((words, books)) = &part else {
+                return Err(TestCaseError::fail("joined from no part that can be read"));
+            };
+            let sum = |s: Series, common: i128| {
+                raw(&x_days, &day(1), s).unwrap_or(0) + raw(&y_days, &day(1), s).unwrap_or(0)
+                    - common
+            };
+            prop_assert_eq!(
+                raw(&merged, &day(1), Series::Total),
+                Some(sum(Series::Total, *words))
+            );
+            for book in &row.book_item_ids {
+                let common = books.get(book).copied().unwrap_or(0);
+                prop_assert_eq!(
+                    raw(&merged, &day(1), Series::Book(*book)),
+                    Some(sum(Series::Book(*book), common))
+                );
+            }
+        }
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 8, 1).unwrap();
+        let _ = progress_management::merged::start_day_again(&mut z.b, today);
+    }
+    Ok(())
+}
+
+/// What `row` counts, its stamps, numbering and parts aside.
+fn said_by(row: &ProgressSnapshotFile) -> ProgressSnapshotFile {
+    ProgressSnapshotFile {
+        file_id: 0,
+        created_at: String::new(),
+        updated_at: String::new(),
+        joined: Vec::new(),
+        ..row.clone()
+    }
+}
+
+/// [`any_rows_from_parts`] over rows holding anything, and joined often enough to say
+/// something.
+#[test]
+fn rows_and_parts_holding_anything_are_joined_exactly_or_kept() {
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(400);
+    ANY_JOINED.set(0);
+    proptest::test_runner::TestRunner::new(proptest::test_runner::Config {
+        cases,
+        failure_persistence: None,
+        ..Default::default()
+    })
+    .run(&(readable_row(1), readable_row(1)), |(mine, theirs)| {
+        any_rows_from_parts(mine, theirs)
+    })
+    .unwrap();
+    println!("{cases} cases of any rows: {} joined", ANY_JOINED.get());
+    assert!(ANY_JOINED.get() >= cases as usize / 20);
 }
 
 proptest::proptest! {
@@ -2132,13 +2305,7 @@ proptest::proptest! {
                 let one_side = [mine_days.get(key), theirs_days.get(key)]
                     .into_iter()
                     .flatten()
-                    .any(|r| {
-                        let mut r = (*r).clone();
-                        r.file_id = row.file_id;
-                        r.created_at.clone_from(&row.created_at);
-                        r.updated_at.clone_from(&row.updated_at);
-                        r == **row
-                    });
+                    .any(|r| said_by(r) == said_by(row));
                 if one_side {
                     continue;
                 }
@@ -2497,4 +2664,195 @@ fn a_day_neither_counted_again_is_never_said() {
     assert_eq!((shows(&z, 1), shows(&z, 2)), (10, 5));
     assert!(!notices.contains(&Notice::DayKeptMine { day: day(1) }));
     assert!(notices.contains(&Notice::DayKeptMine { day: day(2) }));
+}
+
+// ── What a part holds ────────────────────────────────────────────────────────
+
+/// A took 5 words out of a Book that day, below where the day started: its part says
+/// −5, for the totals and for the Book. Joined with B and with C, the two results
+/// together show each once: read as nothing, the 5 would be off the day twice.
+#[test]
+fn a_part_below_nothing_is_read_as_it_is() {
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    write_in(&mut a, 1, 1, 100, &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    let mut c = fork(&mut a, &mut clock);
+    write_in(&mut a, 2, 1, -5, &mut clock);
+    let a_state = lineage::state_fingerprint(&a.b);
+    let a2 = fork(&mut a, &mut clock);
+    write_in(&mut b, 2, 1, 20, &mut clock);
+    write_in(&mut c, 2, 1, 30, &mut clock);
+    let (x, _) = merge(&a, &b, 115, &mut clock);
+    let (y, _) = merge(&a2, &c, 125, &mut clock);
+    let days = days_of(&x.b.progress_snapshots);
+    let part = days[&day(2)]
+        .joined
+        .iter()
+        .find(|p| p.state == a_state)
+        .unwrap();
+    assert_eq!(
+        (part.words, part.book_word_counts.as_slice()),
+        (-5, &[-5][..])
+    );
+    let (x, y) = (without_snapshots(&x), without_snapshots(&y));
+    for (p, q) in [(&x, &y), (&y, &x)] {
+        let (z, notices) = merge(p, q, 145, &mut clock);
+        assert!(!left_out(&notices));
+        let days = days_of(&z.b.progress_snapshots);
+        assert_eq!(raw(&days, &day(2), Series::Total), Some(45));
+        let book = days[&day(2)].book_item_ids[0];
+        assert_eq!(raw(&days, &day(2), Series::Book(book)), Some(45));
+    }
+}
+
+/// The state two files started a day from had no row of it: the part says it showed
+/// nothing, and the day is joined from it once the snapshot is gone.
+#[test]
+fn a_state_with_no_row_of_the_day_leaves_a_part_showing_nothing() {
+    let mut clock = Clock(0);
+    let mut o = start(0, &mut clock);
+    let mut a = fork(&mut o, &mut clock);
+    let mut b = fork(&mut o, &mut clock);
+    let mut c = fork(&mut o, &mut clock);
+    write(&mut a, 1, 10, &mut clock);
+    write(&mut b, 1, 20, &mut clock);
+    write(&mut c, 1, 5, &mut clock);
+    let first = lineage::state_fingerprint(&o.b);
+    let (x, _) = merge(&a, &b, 30, &mut clock);
+    assert_eq!(parts(&x, 1).get(&first), Some(&0));
+    let (x, c) = (without_snapshots(&x), without_snapshots(&c));
+    for (p, q) in [(&x, &c), (&c, &x)] {
+        let (z, notices) = merge(p, q, 35, &mut clock);
+        assert_eq!(shows(&z, 1), 35);
+        assert!(!left_out(&notices));
+    }
+}
+
+/// Nine copies each taken in on one day, the file writing between them: past the cap,
+/// the parts that stay are those of the copies' states, and each copy, written in again,
+/// is joined whole.
+#[test]
+fn past_the_cap_the_parts_of_the_copies_taken_in_stay() {
+    let mut clock = Clock(0);
+    let mut x = start(0, &mut clock);
+    let mut copies = Vec::new();
+    for _ in 0..9 {
+        let mut copy = fork(&mut x, &mut clock);
+        write(&mut copy, 1, 10, &mut clock);
+        write(&mut x, 1, 1, &mut clock);
+        let count = x.count + 10;
+        x = merge(&x, &copy, count, &mut clock).0;
+        copies.push(copy);
+    }
+    assert_eq!(shows(&x, 1), 99);
+    assert_eq!(parts(&x, 1).len(), JoinedPart::CAP);
+    let x = without_snapshots(&x);
+    for (n, copy) in copies.iter_mut().enumerate() {
+        write(copy, 1, 7, &mut clock);
+        let (z, notices) = merge(&x, &without_snapshots(copy), 106, &mut clock);
+        assert_eq!(shows(&z, 1), 106, "copy {n}");
+        assert!(!left_out(&notices));
+    }
+}
+
+/// The three computers in two Books, every snapshot gone, and the part naming A's state
+/// on one row alone, changed by hand. One naming a Book that is gone, or whose Books no
+/// longer add up to its totals while both rows' do, is not read: the day is kept and
+/// said.
+#[test]
+fn a_lone_part_that_cannot_be_right_is_not_read() {
+    for spoil in 0..4 {
+        let mut clock = Clock(0);
+        let mut a = start(0, &mut clock);
+        let mut b = fork(&mut a, &mut clock);
+        let mut c = fork(&mut a, &mut clock);
+        write_in(&mut a, 1, 1, 10, &mut clock);
+        let a_state = lineage::state_fingerprint(&a.b);
+        let a2 = fork(&mut a, &mut clock);
+        write_in(&mut b, 1, 1, 20, &mut clock);
+        write_in(&mut c, 1, 1, 30, &mut clock);
+        let (x, _) = merge(&a, &b, 30, &mut clock);
+        let (mut y, _) = merge(&a2, &c, 40, &mut clock);
+        older_save(&mut y, &mut clock);
+        let (mut x, y) = (without_snapshots(&x), without_snapshots(&y));
+        for row in &mut x.b.progress_snapshots {
+            for part in row.joined.iter_mut().filter(|p| p.state == a_state) {
+                match spoil {
+                    0 => {}
+                    1 => part.words = 0,
+                    2 => part.book_word_counts[0] = 0,
+                    _ => part.book_item_ids[0] = 4000,
+                }
+            }
+        }
+        x.b = saved(x.b, &clock.tick());
+        for (p, q) in [(&x, &y), (&y, &x)] {
+            let (z, notices) = merge(p, q, 60, &mut clock);
+            assert_eq!(left_out(&notices), spoil != 0, "spoil {spoil}");
+            assert_eq!(shows(&z, 1), if spoil == 0 { 60 } else { shows(p, 1) });
+        }
+    }
+}
+
+/// A Book taken out of the project for good by the merge itself: the parts naming it are
+/// dropped with it, as a load would drop them, and the others stay.
+#[test]
+fn the_parts_of_a_book_a_merge_takes_out_go_with_it() {
+    let at = "2026-08-01T10:00:00+00:00";
+    let part = |state: &str, book: u64| JoinedPart {
+        state: state.to_string(),
+        words: 5,
+        book_item_ids: vec![book],
+        book_word_counts: vec![5],
+    };
+    let mut clock = Clock(0);
+    let mut a = start(0, &mut clock);
+    let mut counted = row(1, at, (60, 50), [Some((60, 50)), None], false);
+    counted.joined = vec![part("a", 1), part("b", 5)];
+    set_day(&mut a, 1, Some(counted), &mut clock);
+    let mut b = fork(&mut a, &mut clock);
+    write(&mut a, 2, 1, &mut clock);
+    for binder in &mut b.b.binders {
+        binder.items.retain(|i| i.item.file_id != 5);
+    }
+    write(&mut b, 3, 1, &mut clock);
+    for (p, q) in [(&a, &b), (&b, &a)] {
+        let mut merged = run(&p.b, &q.b, &[]);
+        let titles: Vec<&str> = merged
+            .bundle
+            .binders
+            .iter()
+            .flat_map(|b| &b.items)
+            .map(|i| i.item.title.as_str())
+            .collect();
+        assert!(!titles.contains(&"Epilogue"), "{titles:?}");
+        let row = merged
+            .bundle
+            .progress_snapshots
+            .iter_mut()
+            .find(|r| r.day == day(1))
+            .unwrap();
+        let named: Vec<&str> = row.joined.iter().map(|p| p.state.as_str()).collect();
+        assert_eq!(named, ["a"]);
+    }
+}
+
+/// Two rows of one day alike but for their parts: the order the file lists them in does
+/// not decide which is read.
+#[test]
+fn two_rows_alike_but_for_their_parts_are_read_in_one_order() {
+    let at = "2026-08-01T10:00:00+00:00";
+    let with = |state: &str| {
+        let mut r = row(1, at, (60, 50), [None, None], false);
+        r.joined = vec![JoinedPart {
+            state: state.to_string(),
+            words: 5,
+            book_item_ids: Vec::new(),
+            book_word_counts: Vec::new(),
+        }];
+        r
+    };
+    let (one, two) = (vec![with("a"), with("b")], vec![with("b"), with("a")]);
+    assert_eq!(days_of(&one), days_of(&two));
 }
