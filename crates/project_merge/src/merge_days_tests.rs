@@ -1111,7 +1111,7 @@ struct Write {
 }
 
 /// A file of the forest: the file, the writes it holds (by number), the days a merge
-/// said it left the copy's count of out, and the states it was in.
+/// into it said it left words out of, and the states it was in.
 #[derive(Clone)]
 struct Held {
     file: File,
@@ -1183,9 +1183,11 @@ fn truth(h: &Held, writes: &[Write], s: Series) -> BTreeMap<i64, (i128, i128, i1
 
 /// Every day of `h` against what was written on it ([`truth`]), its row read as
 /// written ([`raw`]), a day with no row as nothing:
-/// - a day no merge said it left out shows exactly its words, but for words written in
-///   two files at once, which a join counts on both sides;
-/// - a day a merge left out shows no more than the words written on it;
+/// - a day no merge into this file said it left words out of shows exactly its words, no
+///   more and no less, but for words written in two files at once, which a join counts on
+///   both sides;
+/// - a day such a merge said shows no more than the words written on it;
+/// - the days said are the days the file's record names short;
 /// - each Book on a row: the same, but on a day it was taken out when the day's row
 ///   started it from anything but nothing, or a merge's count started it from nothing
 ///   (`Held::from_nothing`);
@@ -1194,6 +1196,20 @@ fn truth(h: &Held, writes: &[Write], s: Series) -> BTreeMap<i64, (i128, i128, i1
 fn check(h: &Held, writes: &[Write]) -> Result<(), proptest::test_runner::TestCaseError> {
     use proptest::prelude::*;
     let days = days_of(&h.file.b.progress_snapshots);
+    let named_short: BTreeSet<i64> = h
+        .file
+        .b
+        .lineage
+        .record
+        .iter()
+        .flat_map(|r| &r.short_days)
+        .map(|s| day_of(&s.day))
+        .collect();
+    prop_assert_eq!(
+        &named_short,
+        &h.short,
+        "the days named short are those said"
+    );
     // Days a Book the day's row started from anything but nothing was taken out: a
     // row that no longer holds a Book shows nothing in it, and the words it started
     // from are off the totals only (`with_words_of`).
@@ -1296,6 +1312,12 @@ thread_local! {
     /// The days the forests' merges counted whole from parts, where a merge reading
     /// snapshots only said it left the copy's count out.
     static COUNTED_WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The days the forests' merges kept or took because one of the two rows lacked words
+    /// an earlier merge had left out.
+    static MET_SHORT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The merges of two files with one latest state in common, whose records could not
+    /// prove it the only one.
+    static NOT_WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 proptest::proptest! {
@@ -1313,14 +1335,80 @@ proptest::proptest! {
     #[test]
     fn a_forest_of_merges_never_counts_a_word_twice(
         ops in proptest::collection::vec(op(), 1..30),
+        cap in cap(),
     ) {
-        forest(ops)?;
+        forest(ops, cap)?;
     }
 }
 
+/// How many states each file's record holds: all of them, or a few, so that records
+/// forget what two files have in common.
+fn cap() -> impl proptest::strategy::Strategy<Value = Option<usize>> {
+    use proptest::prelude::*;
+    prop_oneof![2 => Just(None), 1 => (1usize..8).prop_map(Some)]
+}
+
+/// The same forests, started from three computers that each wrote on one day and were
+/// brought together two by two, with more merges, snapshots pushed out and copies than
+/// writes: where days are joined from parts, days kept are joined again and records
+/// forget. Each is met, and often.
+#[test]
+fn a_forest_of_files_long_merged_counts_each_day_exactly_or_says_it() {
+    use proptest::prelude::*;
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60);
+    let config = proptest::test_runner::Config {
+        cases,
+        failure_persistence: None,
+        ..Default::default()
+    };
+    let more = prop_oneof![
+        4 => (0usize..4, 0usize..2, -30i64..40).prop_map(|(f, b, w)| Op::Write(f, b, w)),
+        1 => Just(Op::NextDay),
+        2 => (0usize..4).prop_map(Op::Churn),
+        6 => (0usize..4, 0usize..4).prop_map(|(a, b)| Op::Merge(a, b)),
+        1 => (0usize..4).prop_map(Op::OlderSave),
+    ];
+    COUNTED_WHOLE.set(0);
+    MET_SHORT.set(0);
+    NOT_WHOLE.set(0);
+    proptest::test_runner::TestRunner::new(config)
+        .run(
+            &(proptest::collection::vec(more, 1..16), cap()),
+            |(more, cap)| {
+                let mut ops = vec![
+                    Op::Fork(0),
+                    Op::Fork(0),
+                    Op::Write(0, 0, 10),
+                    Op::Fork(0),
+                    Op::Write(1, 0, 20),
+                    Op::Write(2, 1, 30),
+                    Op::Merge(0, 1),
+                    Op::Merge(3, 2),
+                    Op::Churn(0),
+                    Op::Churn(0),
+                    Op::Churn(3),
+                    Op::Churn(3),
+                ];
+                ops.extend(more);
+                forest(ops, cap)
+            },
+        )
+        .unwrap();
+    let met = (COUNTED_WHOLE.get(), MET_SHORT.get(), NOT_WHOLE.get());
+    println!("{cases} cases: from parts, short, not whole: {met:?}");
+    let least = cases as usize / 6;
+    assert!(
+        met.0 >= least && met.1 >= least && met.2 >= least,
+        "{met:?} in {cases}"
+    );
+}
+
 /// `forest[a]` with `other` brought in, as a merge applied is: today started again on
-/// the merged text. The merged file holds both files' writes; the days it said it
-/// left out are both files' and its own.
+/// the merged text. The merged file holds both files' writes; the days it lacks words of
+/// are those its own merges said, never the copy's in silence.
 fn join_in(
     forest: &mut [Held],
     a: usize,
@@ -1351,12 +1439,38 @@ fn join_in(
         notices
             .iter()
             .filter_map(|n| match n {
-                Notice::DayKeptMine { day } => Some(day_of(day)),
+                Notice::DayKeptMine { day } | Notice::DayShortInCopy { day } => Some(day_of(day)),
                 _ => None,
             })
             .collect()
     };
     let said = said_of(&notices);
+    // What a merge adds to a day that is not then exact is said by that merge, whatever
+    // was said of the day before.
+    let brought: BTreeSet<i64> = other
+        .writes
+        .difference(&forest[a].writes)
+        .map(|n| writes[*n].day)
+        .collect();
+    for d in forest[a].short.intersection(&brought) {
+        proptest::prop_assert!(said.contains(d), "day {} was short, and is not said", d);
+    }
+    let both_hold = |d: &&i64| {
+        [&forest[a], other].iter().all(|h| {
+            h.file
+                .b
+                .progress_snapshots
+                .iter()
+                .any(|r| day_of(&r.day) == **d)
+        })
+    };
+    let met = forest[a].short.union(&other.short).filter(both_hold);
+    MET_SHORT.set(MET_SHORT.get() + met.filter(|d| said.contains(d)).count());
+    let states = [&forest[a].file.b, &other.file.b].map(skrib_format::lineage::state_fingerprint);
+    let base = lineage::base(&forest[a].file.b, &states[0], &other.file.b, &states[1]);
+    if base.latest.len() == 1 && !base.latest_is_whole {
+        NOT_WHOLE.set(NOT_WHOLE.get() + 1);
+    }
     // A day joined from a part is one a merge reading snapshots only would have kept
     // this file's row of, with or without saying so: joining from parts says less,
     // never more, and what it no longer says is a day now counted whole (`check`).
@@ -1424,7 +1538,7 @@ fn join_in(
         })
         .collect();
     file.count = merged_days[&day(today)].total_word_count;
-    let mut short: BTreeSet<i64> = forest[a].short.union(&other.short).copied().collect();
+    let mut short = forest[a].short.clone();
     short.extend(said);
     let state = skrib_format::lineage::state_fingerprint(&file.b);
     let mut absorbed = forest[a].absorbed.clone();
@@ -1450,8 +1564,8 @@ fn join_in(
 }
 
 /// Run `ops` on a forest that starts with one file, holding every file to [`check`]
-/// after each.
-fn forest(ops: Vec<Op>) -> Result<(), proptest::test_runner::TestCaseError> {
+/// after each, and every record to `cap` states of each kind.
+fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner::TestCaseError> {
     let mut clock = Clock(0);
     let mut writes: Vec<Write> = Vec::new();
     let mut today = 1i64;
@@ -1607,7 +1721,10 @@ fn forest(ops: Vec<Op>) -> Result<(), proptest::test_runner::TestCaseError> {
                 }
             }
         }
-        for h in &forest {
+        for h in &mut forest {
+            if let (Some(cap), Some(record)) = (cap, &mut h.file.b.lineage.record) {
+                record.hold_to(cap);
+            }
             check(h, &writes)?;
         }
     }
@@ -1643,10 +1760,10 @@ fn a_forest_counts_whole_from_parts_what_snapshots_alone_left_out() {
         ops
     };
     COUNTED_WHOLE.set(0);
-    forest(ops(false)).unwrap();
+    forest(ops(false), None).unwrap();
     assert!(COUNTED_WHOLE.get() > 0, "a day counted whole from parts");
     COUNTED_WHOLE.set(0);
-    forest(ops(true)).unwrap();
+    forest(ops(true), None).unwrap();
     assert_eq!(COUNTED_WHOLE.get(), 0, "no part left to count from");
 }
 
@@ -1655,17 +1772,20 @@ fn a_forest_counts_whole_from_parts_what_snapshots_alone_left_out() {
 /// would count a word twice; the day keeps one row and says so.
 #[test]
 fn files_that_each_took_the_other_in_never_count_a_word_twice() {
-    forest(vec![
-        Op::Fork(0),
-        Op::Fork(0),
-        Op::Fork(0),
-        Op::Churn(0),
-        Op::Write(3, 0, 1),
-        Op::Merge(2, 0),
-        Op::Merge(0, 3),
-        Op::Merge(3, 2),
-        Op::Merge(0, 3),
-    ])
+    forest(
+        vec![
+            Op::Fork(0),
+            Op::Fork(0),
+            Op::Fork(0),
+            Op::Churn(0),
+            Op::Write(3, 0, 1),
+            Op::Merge(2, 0),
+            Op::Merge(0, 3),
+            Op::Merge(3, 2),
+            Op::Merge(0, 3),
+        ],
+        None,
+    )
     .unwrap();
 }
 
@@ -1674,17 +1794,20 @@ fn files_that_each_took_the_other_in_never_count_a_word_twice() {
 /// and says the copy's words of it are not counted.
 #[test]
 fn equal_figures_with_no_common_snapshot_say_what_is_left_out() {
-    forest(vec![
-        Op::Churn(0),
-        Op::Fork(0),
-        Op::Churn(0),
-        Op::Fork(0),
-        Op::Write(1, 0, 1),
-        Op::Write(0, 0, 1),
-        Op::Churn(1),
-        Op::Fork(3),
-        Op::Merge(3, 1),
-    ])
+    forest(
+        vec![
+            Op::Churn(0),
+            Op::Fork(0),
+            Op::Churn(0),
+            Op::Fork(0),
+            Op::Write(1, 0, 1),
+            Op::Write(0, 0, 1),
+            Op::Churn(1),
+            Op::Fork(3),
+            Op::Merge(3, 1),
+        ],
+        None,
+    )
     .unwrap();
 }
 
@@ -2049,17 +2172,20 @@ proptest::proptest! {
 /// nothing this file was not through, and nothing is said.
 #[test]
 fn a_forest_of_files_that_each_took_the_other_in_says_nothing_more() {
-    forest(vec![
-        Op::Fork(0),
-        Op::Write(0, 0, 10),
-        Op::Write(1, 0, 20),
-        Op::Fork(0),
-        Op::Fork(1),
-        Op::Merge(0, 3),
-        Op::Merge(1, 2),
-        Op::Merge(0, 1),
-        Op::Merge(1, 0),
-    ])
+    forest(
+        vec![
+            Op::Fork(0),
+            Op::Write(0, 0, 10),
+            Op::Write(1, 0, 20),
+            Op::Fork(0),
+            Op::Fork(1),
+            Op::Merge(0, 3),
+            Op::Merge(1, 2),
+            Op::Merge(0, 1),
+            Op::Merge(1, 0),
+        ],
+        None,
+    )
     .unwrap();
 }
 
@@ -2069,15 +2195,18 @@ fn a_forest_of_files_that_each_took_the_other_in_says_nothing_more() {
 /// shows nothing, as it would with no merge.
 #[test]
 fn a_day_taken_below_its_start_keeps_its_figure_when_a_merge_starts_it_again() {
-    forest(vec![
-        Op::Fork(0),
-        Op::Write(0, 1, 1),
-        Op::NextDay,
-        Op::Fork(0),
-        Op::Write(0, 1, -1),
-        Op::Merge(1, 0),
-        Op::Write(1, 1, 1),
-    ])
+    forest(
+        vec![
+            Op::Fork(0),
+            Op::Write(0, 1, 1),
+            Op::NextDay,
+            Op::Fork(0),
+            Op::Write(0, 1, -1),
+            Op::Merge(1, 0),
+            Op::Write(1, 1, 1),
+        ],
+        None,
+    )
     .unwrap();
 }
 
