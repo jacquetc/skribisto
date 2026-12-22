@@ -66,6 +66,8 @@ pub(super) fn menu(m: MenuItems, parts: &ProjectMenuParts) -> MenuItems {
     let can_save = crate::app::can_save(&menu_unsaved, &menu_backup_mode);
     // "Back up now" shows only for an open, non-backup project.
     let show_backup_now = show_open.zip(&menu_backup_mode).map(|(o, bm)| *o && !*bm);
+    let offers_exchange = crate::exchange::is_offered();
+    let show_exchange = show_backup_now.map(move |shown| *shown && offers_exchange);
     // Whether this project has an active writing plan — the summary row's `enabled`.
     // A concrete `Signal<bool>`, not a derived one: `App::build`'s recompute writes it,
     // and `MenuEntry::enabled` wants somewhere real to read.
@@ -164,9 +166,10 @@ pub(super) fn menu(m: MenuItems, parts: &ProjectMenuParts) -> MenuItems {
     )
     // The same exchange over the local network, with another device that shows
     // or enters a code: what comes back is compared as a copy brought in is.
+    // Not offered yet (`exchange::is_offered`).
     .item(
         MenuEntry::new(tr!(menu_exchange()))
-            .visible(show_backup_now.clone())
+            .visible(show_exchange)
             .intent("work.exchange"),
     )
     // Import from… sits immediately before Export. Plume starts a new

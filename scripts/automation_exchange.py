@@ -8,6 +8,8 @@ Against a scratch copy of the bundled example, in a private sandbox: settings,
 data (the key and the devices remembered live in `<data dir>/sync/device-link`),
 cache and state all under the scratch folder, never the operator's own.
 
+  0. the Work menu does not offer the exchange, unless the run is started with
+     `SKRIBISTO_EXCHANGE=1`, as every instance below is;
   1. Work ▸ Exchange with another device… opens the dialog on its three choices;
   2. *Devices exchanged with…* lists none in a fresh sandbox;
   3. *Enter a code* with an address outside any private network is refused
@@ -91,7 +93,7 @@ def fail(msg, s=None):
 
 
 class Session:
-    def __init__(self, project, dark, label=None):
+    def __init__(self, project, dark, label=None, offered=True):
         label = label or ("exchange-dark" if dark else "exchange")
         SESSIONS.append(self)
         self.app = None
@@ -105,6 +107,9 @@ class Session:
         env = fixture.isolated_config(locale="en-US", label=label, dark=dark,
                                       show_welcome=False)
         env.update(extra)
+        env.pop("SKRIBISTO_EXCHANGE", None)
+        if offered:
+            env["SKRIBISTO_EXCHANGE"] = "1"
         self.data_home = extra["XDG_DATA_HOME"]
         pins = fixture.config_pins_file(
             {"ui.locale": "en-US", "ui.dark": dark, "ui.show_welcome": False}, label=label)
@@ -456,7 +461,26 @@ def main():
     print("PASS")
 
 
+def not_offered(project):
+    """The exchange has no row in the menu of a run that does not ask for it."""
+    s = Session(project, dark=False, label="exchange-not-offered", offered=False)
+    if s.find("Starforgers", exact=False, timeout=30) is None:
+        fail("the example did not load", s)
+    s.click("Menu", role="Button")
+    s.click("Work", role="MenuItem")
+    for label in ("Save a copy for another device…", "Bring in a copy…"):
+        if s.find(label, role="MenuItem") is None:
+            fail(f"the Work menu does not offer {label!r}", s)
+    if s.find("Exchange with another device…", role="MenuItem", timeout=2) is not None:
+        fail("the Work menu offers the exchange", s)
+    s.shot("exchange-0-not-offered.png")
+    s.close()
+
+
 def run(scratch, project):
+    # 0. Hidden unless asked for.
+    not_offered(project)
+
     s = Session(project, dark=False)
     if s.find("Starforgers", exact=False, timeout=30) is None:
         fail("the example did not load", s)

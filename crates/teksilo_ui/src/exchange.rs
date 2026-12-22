@@ -1246,7 +1246,41 @@ pub(crate) fn received_name(incoming: &Path, stem: &str, from: &str) -> Option<S
     Some(target.to_string_lossy().into_owned())
 }
 
+/// Set to `1` to have the exchange in the Work menu. See [`is_offered`].
+pub(crate) const OFFER_ENV: &str = "SKRIBISTO_EXCHANGE";
+
+/// Whether the Work menu offers the exchange: not yet, except in a run started
+/// with `SKRIBISTO_EXCHANGE=1`.
+///
+/// The menu row is the only way a writer reaches the dialog (`work.exchange` has
+/// no shortcut and no place in the palette), and nothing listens on the network
+/// without the dialog, so a build that does not offer it never opens a port. The
+/// variable works in a release build too: that is the build to try it in.
+pub(crate) fn is_offered() -> bool {
+    offered_by(std::env::var_os(OFFER_ENV).as_deref())
+}
+
+fn offered_by(value: Option<&std::ffi::OsStr>) -> bool {
+    value.is_some_and(|value| value == "1")
+}
+
 /// Present the exchange dialog of `vm` over the window.
 pub(crate) fn present(ctx: &mut EventContext, vm: ExchangeViewModel) {
     view::present(ctx, vm);
+}
+
+#[cfg(test)]
+mod offer_tests {
+    use super::offered_by;
+    use std::ffi::OsStr;
+
+    /// A run that does not ask for the exchange does not offer it.
+    #[test]
+    fn the_exchange_is_offered_only_when_asked_for() {
+        assert!(!offered_by(None));
+        for other in ["", "0", "true", "11"] {
+            assert!(!offered_by(Some(OsStr::new(other))), "{other:?}");
+        }
+        assert!(offered_by(Some(OsStr::new("1"))));
+    }
 }
