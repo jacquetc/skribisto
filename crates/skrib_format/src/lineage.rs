@@ -218,6 +218,57 @@ pub struct Shared {
     /// holds it so.
     #[serde(default)]
     pub copy: bool,
+    /// Whether [`Self::copy`] was so until the file was made the project
+    /// ([`Record::settle_as_the_project`]). The copy it was put in place from may
+    /// be worked on elsewhere: the two were one file after this state, where two
+    /// files of which one alone was written as the copy never were.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub settled: bool,
+}
+
+/// What a record no longer names: how far its forgotten states can reach. Kept so
+/// that a comparison knows when a state the two files have in common may be missing
+/// from what they say ([`Base::latest_is_whole`]). All nothing while every state is
+/// still named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Forgotten {
+    /// The highest generation of a state of this line forgotten.
+    #[serde(default)]
+    pub own: u64,
+    /// The highest generation, on its own line, of a state of another line
+    /// forgotten: dropped here, or already forgotten by a file taken in.
+    #[serde(default)]
+    pub taken_in: u64,
+    /// The latest generation of this line that took such a state in.
+    #[serde(default)]
+    pub into: u64,
+}
+
+impl Forgotten {
+    fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn add_taken_in(&mut self, generation: u64, into: u64) {
+        self.taken_in = self.taken_in.max(generation);
+        self.into = self.into.max(into);
+    }
+}
+
+/// A day of the progress history whose row lacks words written on it: a merge kept
+/// this file's row, since nothing told which words of the day the two files shared,
+/// and said so. `state` is the state of the file whose words of the day the row lacks.
+///
+/// A day named here is never counted from again: the row does not hold what the
+/// states behind it hold. A day not named here holds every word written on it in
+/// every state behind this file's. It is in the record, not on the row: a build that
+/// does not know it saves the rows without what it does not know, and carries the
+/// record as it found it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ShortDay {
+    /// The row's day, as the row writes it.
+    pub day: String,
+    pub state: String,
 }
 
 /// `lineage.ron`.
@@ -244,6 +295,12 @@ pub struct Record {
     /// newest last. At most [`ANCESTRY_CAP`].
     #[serde(default)]
     pub merged: Vec<Merged>,
+    /// What the lists above have dropped.
+    #[serde(default, skip_serializing_if = "Forgotten::is_none")]
+    pub forgotten: Forgotten,
+    /// The days whose rows lack words, sorted ([`ShortDay`]).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub short_days: BTreeSet<ShortDay>,
 }
 
 /// A snapshot the file holds, as the record lists it.
@@ -276,6 +333,35 @@ impl Record {
             shared: Vec::new(),
             snapshots: Vec::new(),
             merged: Vec::new(),
+            forgotten: Forgotten::default(),
+            short_days: BTreeSet::new(),
+        }
+    }
+
+    /// Hold the ancestry and the states taken in to `cap` each, the oldest going
+    /// first, and remember how far what goes reaches ([`Forgotten`]). A state taken in
+    /// that a mark names stays: without it, the mark would read as a state of this line.
+    pub fn hold_to(&mut self, cap: usize) {
+        if self.ancestry.len() > cap {
+            let over = self.ancestry.len() - cap;
+            for gone in self.ancestry.drain(..over) {
+                self.forgotten.own = self.forgotten.own.max(gone.generation);
+            }
+        }
+        if self.merged.len() > cap {
+            let mut over = self.merged.len() - cap;
+            let (shared, forgotten) = (&self.shared, &mut self.forgotten);
+            self.merged.retain(|m| {
+                let marked = shared
+                    .iter()
+                    .any(|s| s.fp == m.fp && s.generation == m.generation);
+                if over == 0 || marked {
+                    return true;
+                }
+                over -= 1;
+                forgotten.add_taken_in(m.generation, m.into);
+                false
+            });
         }
     }
 
@@ -303,10 +389,7 @@ impl Record {
             generation: old.generation,
             at: old.at,
         });
-        if self.ancestry.len() > ANCESTRY_CAP {
-            let over = self.ancestry.len() - ANCESTRY_CAP;
-            self.ancestry.drain(..over);
-        }
+        self.hold_to(ANCESTRY_CAP);
         true
     }
 
@@ -321,6 +404,7 @@ impl Record {
             label: label.to_string(),
             at: at.to_string(),
             copy,
+            settled: false,
         });
         if self.shared.len() > SHARED_CAP {
             let over = self.shared.len() - SHARED_CAP;
@@ -340,11 +424,52 @@ impl Record {
     }
 
     /// Each state this line itself was in, with the generation it was in it
-    /// at. A state it came back to is there once for each time.
+    /// at. A state it came back to is there once for each time. A mark of a state
+    /// taken in from another line is not of this one.
     pub fn own_occurrences(&self) -> impl Iterator<Item = (&str, u64)> {
         std::iter::once((self.head.fp.as_str(), self.head.generation))
             .chain(self.ancestry.iter().map(|a| (a.fp.as_str(), a.generation)))
-            .chain(self.shared.iter().map(|s| (s.fp.as_str(), s.generation)))
+            .chain(
+                self.shared
+                    .iter()
+                    .filter(|s| {
+                        !self
+                            .merged
+                            .iter()
+                            .any(|m| m.generation == s.generation && m.fp == s.fp)
+                    })
+                    .map(|s| (s.fp.as_str(), s.generation)),
+            )
+    }
+
+    /// How likely a file still to come is to have parted from this line at each state
+    /// it names, the likeliest greatest: the head of a file taken in, whose own line
+    /// may go on; then a state a copy was written of; then any other, the newest
+    /// first within each.
+    pub fn likely_partings(&self) -> BTreeMap<&str, (u8, u64)> {
+        let mut out: BTreeMap<&str, (u8, u64)> = BTreeMap::new();
+        let mut note = |fp, likely: (u8, u64)| {
+            let slot = out.entry(fp).or_insert(likely);
+            *slot = (*slot).max(likely);
+        };
+        for (fp, generation) in self.occurrences() {
+            note(fp, (0, generation));
+        }
+        for mark in &self.shared {
+            note(&mark.fp, (1, mark.generation));
+        }
+        // The head of each merge: the latest of what it took in (`taken_head`).
+        let mut heads: BTreeMap<u64, &Merged> = BTreeMap::new();
+        for m in &self.merged {
+            let head = heads.entry(m.into).or_insert(m);
+            if m.generation > head.generation {
+                *head = m;
+            }
+        }
+        for head in heads.values() {
+            note(&head.fp, (2, head.generation));
+        }
+        out
     }
 
     /// Every moment on record: [`Self::own_occurrences`], and the states of
@@ -455,10 +580,6 @@ impl Record {
             generation: old.generation,
             at: old.at,
         });
-        if self.ancestry.len() > ANCESTRY_CAP {
-            let over = self.ancestry.len() - ANCESTRY_CAP;
-            self.ancestry.drain(..over);
-        }
         // Oldest first, the other head last: the cap drops from the front.
         let mut theirs: Vec<Merged> = other
             .merged
@@ -510,10 +631,13 @@ impl Record {
             state.into = generation;
             self.merged.push(state);
         }
-        if self.merged.len() > ANCESTRY_CAP {
-            let over = self.merged.len() - ANCESTRY_CAP;
-            self.merged.drain(..over);
+        // What `other` had forgotten came in with it, and this record cannot name it.
+        let gone = other.forgotten;
+        if !gone.is_none() {
+            self.forgotten
+                .add_taken_in(gone.own.max(gone.taken_in), generation);
         }
+        self.hold_to(ANCESTRY_CAP);
         generation
     }
 
@@ -547,6 +671,7 @@ impl Record {
         match self.shared.iter_mut().max_by_key(|s| s.generation) {
             Some(mark) if mark.copy => {
                 mark.copy = false;
+                mark.settled = true;
                 true
             }
             _ => false,
@@ -570,6 +695,7 @@ impl Record {
             label: label.to_string(),
             at: at.to_string(),
             copy: false,
+            settled: false,
         });
         self.shared.sort_by_key(|s| s.generation);
         if self.shared.len() > SHARED_CAP {
@@ -584,6 +710,15 @@ impl Record {
         let mut text = ron::ser::to_string_pretty(self, ron::ser::PrettyConfig::new())?;
         text.push('\n');
         Ok(text)
+    }
+
+    /// The states whose words of `day` its row lacks ([`ShortDay`]).
+    pub fn short_of(&self, day: &str) -> BTreeSet<&str> {
+        self.short_days
+            .iter()
+            .filter(|s| s.day == day)
+            .map(|s| s.state.as_str())
+            .collect()
     }
 
     /// The mark left when a copy was written of the state `fp`, if one was.
@@ -638,6 +773,13 @@ impl Lineage {
                 let found = self.snapshot_heads();
                 if let Some(top) = found.iter().map(|s| s.generation).max() {
                     record.head.generation = top.saturating_add(1);
+                    // Whatever the lost record named is forgotten, and nothing says
+                    // how far it went.
+                    record.forgotten = Forgotten {
+                        own: top,
+                        taken_in: u64::MAX,
+                        into: record.head.generation,
+                    };
                 }
                 record.shared = found
                     .iter()
@@ -647,6 +789,7 @@ impl Lineage {
                         label: String::new(),
                         at: String::new(),
                         copy: false,
+                        settled: false,
                     })
                     .collect();
                 record.shared.sort_by_key(|s| s.generation);
@@ -862,6 +1005,7 @@ impl Lineage {
                 // itself, and an older file be taken for the project.
                 record.shared.push(Shared {
                     copy: false,
+                    settled: false,
                     ..mark.clone()
                 });
             }
@@ -1419,6 +1563,111 @@ fn common_states(mine: &Record, other: &Record) -> Vec<Ancestor> {
     common
 }
 
+/// A state at a generation: a moment of one line.
+type Moment = (String, u64);
+
+/// Where a moment stands on a record: on its own line, or taken in from another by the
+/// state of the own line of that generation.
+#[derive(Clone, Copy)]
+enum Stands {
+    Own(u64),
+    TakenIn(u64),
+}
+
+/// Every moment `record` names, and where it stands.
+fn stands(record: &Record) -> BTreeMap<Moment, Stands> {
+    let mut map: BTreeMap<Moment, Stands> = BTreeMap::new();
+    for m in &record.merged {
+        let slot = map
+            .entry((m.fp.clone(), m.generation))
+            .or_insert(Stands::TakenIn(m.into));
+        if let Stands::TakenIn(into) = slot {
+            *into = (*into).min(m.into);
+        }
+    }
+    for (fp, generation) in record.own_occurrences() {
+        map.insert((fp.to_string(), generation), Stands::Own(generation));
+    }
+    map
+}
+
+/// Whether the record `map` was made of ([`stands`]) shows `p` to be behind `q`. `false`
+/// when it does not name both.
+fn behind(map: &BTreeMap<Moment, Stands>, p: &Moment, q: &Moment) -> bool {
+    match (map.get(p), map.get(q)) {
+        (Some(Stands::Own(a)), Some(Stands::Own(b))) => a < b,
+        (Some(Stands::TakenIn(into)), Some(Stands::Own(b))) => b >= into,
+        _ => false,
+    }
+}
+
+/// Whether `latest`, the latest states `mine` and `other` are seen to have in common
+/// ([`latest_common`]), are all of them, whatever the two records have forgotten.
+///
+/// A state both went through can be missing from what they have in common because one
+/// of them forgot it, or both did. It matters only when it is behind none of `latest`.
+/// So, of each record:
+/// - when one of `latest` is on its own line, and later than every state of that line
+///   it forgot and than every merge that brought one it forgot, all it forgot is
+///   behind that one;
+/// - otherwise a state the other names, that it does not and could have forgotten (by
+///   its generation), and that is behind none of `latest`, may be one. But not a state
+///   the other was in after the two parted by one being written as a copy of the other
+///   ([`parted_by_copying`]): this line was never in it.
+///
+/// And a state both forgot is behind one of `latest` as soon as one record shows all it
+/// forgot to be.
+fn latest_is_whole(mine: &Record, other: &Record, latest: &[Ancestor]) -> bool {
+    let latest: Vec<Moment> = latest
+        .iter()
+        .map(|a| (a.fp.clone(), a.generation))
+        .collect();
+    let maps = (stands(mine), stands(other));
+    let all_behind = |record: &Record, map: &BTreeMap<Moment, Stands>| {
+        latest.iter().any(|n| {
+            matches!(map.get(n), Some(Stands::Own(at))
+                if record.forgotten.own < *at && record.forgotten.into <= *at)
+        })
+    };
+    let may_name_one = |names: &BTreeMap<Moment, Stands>, record: &Record, map: &_| {
+        let map: &BTreeMap<Moment, Stands> = map;
+        names.iter().any(|(state, stand)| {
+            let own_after_the_copy = || {
+                matches!(stand, Stands::Own(_))
+                    && latest
+                        .iter()
+                        .any(|n| state.1 > n.1 && parted_by_copying(mine, other, n))
+            };
+            !map.contains_key(state)
+                && !latest.iter().any(|n| behind(names, state, n))
+                && (state.1 <= record.forgotten.taken_in
+                    || (state.1 <= record.forgotten.own && !own_after_the_copy()))
+        })
+    };
+    let (m, o) = (all_behind(mine, &maps.0), all_behind(other, &maps.1));
+    (m || !may_name_one(&maps.1, mine, &maps.0))
+        && (o || !may_name_one(&maps.0, other, &maps.1))
+        && (m || o || mine.forgotten.is_none() || other.forgotten.is_none())
+}
+
+/// Whether one of the two files was written as a copy of the other at `state`, and the
+/// other was not that copy: both mark it, one alone as the copy it was written as. The
+/// two were not one file since, so no state of one's own line after it is of the
+/// other's.
+fn parted_by_copying(mine: &Record, other: &Record, state: &Moment) -> bool {
+    let written_as_copy = |record: &Record| {
+        record
+            .shared
+            .iter()
+            .find(|s| s.fp == state.0 && s.generation == state.1)
+            .map(|s| s.copy || s.settled)
+    };
+    matches!(
+        (written_as_copy(mine), written_as_copy(other)),
+        (Some(a), Some(b)) if a != b
+    )
+}
+
 /// The states both records hold that neither shows to be behind another one
 /// both hold: the latest things the two lines have in common.
 ///
@@ -1434,41 +1683,13 @@ fn common_states(mine: &Record, other: &Record) -> Vec<Ancestor> {
 /// line and the other on the own line at or after the merge that took it in.
 /// Newest generation first, then by name.
 fn latest_common(mine: &Record, other: &Record) -> Vec<Ancestor> {
-    #[derive(Clone, Copy)]
-    enum Stands {
-        Own(u64),
-        TakenIn(u64),
-    }
-    let stands = |record: &Record| -> BTreeMap<(String, u64), Stands> {
-        let mut map: BTreeMap<(String, u64), Stands> = BTreeMap::new();
-        for m in &record.merged {
-            let slot = map
-                .entry((m.fp.clone(), m.generation))
-                .or_insert(Stands::TakenIn(m.into));
-            if let Stands::TakenIn(into) = slot {
-                *into = (*into).min(m.into);
-            }
-        }
-        for (fp, generation) in record.own_occurrences() {
-            map.insert((fp.to_string(), generation), Stands::Own(generation));
-        }
-        map
-    };
     let (m, o) = (stands(mine), stands(other));
-    let common: Vec<&(String, u64)> = m.keys().filter(|k| o.contains_key(*k)).collect();
-    let behind =
-        |map: &BTreeMap<(String, u64), Stands>, p: &(String, u64), q: &(String, u64)| match (
-            map[p], map[q],
-        ) {
-            (Stands::Own(a), Stands::Own(b)) => a < b,
-            (Stands::TakenIn(into), Stands::Own(b)) => b >= into,
-            _ => false,
-        };
+    let common: Vec<&Moment> = m.keys().filter(|k| o.contains_key(*k)).collect();
     // What one line holds on its own line, newest first: a state behind any
     // of these is behind the newest of them it is behind, so one pass over
     // the candidates in that order finds the latest without comparing every
     // two.
-    let mut latest: Vec<&(String, u64)> = Vec::new();
+    let mut latest: Vec<&Moment> = Vec::new();
     let mut by_generation = common.clone();
     by_generation.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     for p in by_generation {
@@ -1481,7 +1702,7 @@ fn latest_common(mine: &Record, other: &Record) -> Vec<Ancestor> {
     }
     // One found first may still be behind one found after it (taken in here,
     // on the own line there).
-    let kept: Vec<&(String, u64)> = latest
+    let kept: Vec<&Moment> = latest
         .iter()
         .filter(|p| {
             !latest
@@ -1554,6 +1775,14 @@ pub struct Base {
     /// The newest state both copies were in since they were one line, with or
     /// without a snapshot.
     pub newest_common: Option<Ancestor>,
+    /// The latest states the two files have in common, none behind another, whether or
+    /// not their snapshots are left ([`latest_common`]). Empty for two projects, or when
+    /// nothing on record is common.
+    pub latest: Vec<Ancestor>,
+    /// Whether [`Self::latest`] is known to be all of them. `false` when one of the
+    /// records may have forgotten another ([`latest_is_whole`]): nothing may then be
+    /// counted from a single state.
+    pub latest_is_whole: bool,
     /// Tier 1: the newest such state whose snapshot is in either file. Never a
     /// state from before the two lines parted.
     pub snapshot: Option<BaseSnapshot>,
@@ -1567,6 +1796,19 @@ pub struct Base {
     /// whether or not there is a snapshot, so that a text the snapshot lacks
     /// can still have a base.
     pub texts: BTreeMap<TextKey, TextBase>,
+}
+
+impl Base {
+    /// The one state the two files have in common that nothing else they share is
+    /// after, when the records prove it the only one: what one changed since and what
+    /// the other did are then apart. It is [`Self::newest_common`]: where both came to
+    /// one content on their own since they parted, that later state.
+    pub fn only_common(&self) -> Option<&Ancestor> {
+        if self.latest.len() != 1 || !self.latest_is_whole {
+            return None;
+        }
+        self.newest_common.as_ref()
+    }
 }
 
 /// Whether `other` holds no state of a writer's that `mine` has not been through:
@@ -1674,6 +1916,7 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
     } else {
         Vec::new()
     };
+    let whole_latest = latest_is_whole(&m, &o, &latest);
     if latest.len() > 1 {
         // Each file went through every one of these. All of them are the
         // base, or there is none: one alone would take one merge's answers
@@ -1692,7 +1935,9 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
             } else {
                 BaseKind::None
             },
-            newest_common: latest.into_iter().next(),
+            newest_common: latest.first().cloned(),
+            latest,
+            latest_is_whole: whole_latest,
             snapshot,
             also,
             texts: BTreeMap::new(),
@@ -1721,6 +1966,8 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
     Base {
         kind,
         newest_common: common.into_iter().next(),
+        latest,
+        latest_is_whole: whole_latest,
         snapshot,
         also: Vec::new(),
         texts,

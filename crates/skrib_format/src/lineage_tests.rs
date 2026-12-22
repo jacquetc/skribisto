@@ -2252,3 +2252,282 @@ fn a_save_a_missing_record_or_a_crafted_merge_hold_something_new() {
     });
     assert!(!nothing_new(&a, &crafted));
 }
+
+// ── What a record has forgotten ──────────────────────────────────────────────
+
+/// The latest states `mine` and `other` are seen to have in common, by name, and
+/// whether they are all of them.
+fn latest_of(mine: &Record, other: &Record) -> (BTreeSet<(String, u64)>, bool) {
+    let latest = latest_common(mine, other);
+    let whole = latest_is_whole(mine, other, &latest);
+    let named = latest.into_iter().map(|a| (a.fp, a.generation)).collect();
+    (named, whole)
+}
+
+/// `record` saved `times` times over, in states numbered from `from`.
+fn saved_on(mut record: Record, from: u32, times: u32) -> Record {
+    for n in from..from + times {
+        record.advance(&fp(n), T0);
+    }
+    record
+}
+
+/// Two files that each took the other in, then one saved past the cap: it forgets its
+/// own state the other took in, and the one state left in common is not said to be the
+/// only one. The same when what fills the cap is a third file's states.
+#[test]
+fn a_forgotten_common_state_is_never_taken_for_none() {
+    let (a, b) = (line(&[1, 2]), line(&[1, 3]));
+    let (x, y) = (merged(&a, &b, 10), merged(&b, &a, 20));
+    let (both, whole) = latest_of(&x, &y);
+    assert_eq!((both.len(), whole), (2, true));
+
+    let y_long = saved_on(y.clone(), 1000, 1100);
+    let (seen, whole) = latest_of(&x, &y_long);
+    assert_eq!(
+        (seen.len(), whole),
+        (1, false),
+        "b is forgotten by its own line"
+    );
+
+    let c = saved_on(line(&[1]), 5000, 1100);
+    let x_filled = merged(&x, &c, 30);
+    for (p, q) in [(&x_filled, &y), (&y, &x_filled)] {
+        let (seen, whole) = latest_of(p, q);
+        assert_eq!((seen.len(), whole), (1, false), "b is forgotten by x");
+    }
+    // Both forgot it, and neither can say the other knew more.
+    let (_, whole) = latest_of(&x_filled, &y_long);
+    assert!(!whole);
+}
+
+/// Two computers, one bringing the other's work in again and again, for far longer than
+/// a record remembers: what they last had in common is still known to be all of it, in
+/// both ways of working (the second file taking the result back, or never).
+#[test]
+fn two_computers_exchanging_for_long_keep_one_common_state() {
+    for takes_back in [false, true] {
+        let mut desktop = line(&[1, 2]);
+        let mut laptop = desktop.clone();
+        desktop.mark_shared("laptop", T0, false);
+        laptop.mark_shared("laptop", T0, true);
+        let mut n = 10;
+        for _ in 0..12 {
+            desktop = saved_on(desktop, n, 300);
+            laptop = saved_on(laptop, n + 300, 250);
+            n += 550;
+            let (latest, whole) = latest_of(&desktop, &laptop);
+            assert_eq!((latest.len(), whole), (1, true), "{takes_back} {n}");
+            desktop = merged(&desktop, &laptop, n);
+            n += 1;
+            if takes_back {
+                laptop = desktop.clone();
+            }
+        }
+        assert_ne!(desktop.forgotten, Forgotten::default());
+    }
+}
+
+/// A copy worked on for longer than its record remembers, the project saved a little in
+/// the meantime: they parted at the copy, which both mark. Unless the copy was put in
+/// the project's place later and both went on from there: that state is then theirs in
+/// common, the copy forgot it, and the state it was copied at is not the only one.
+#[test]
+fn a_copy_worked_on_for_long_parted_where_it_was_written() {
+    let mut project = line(&[1, 2]);
+    let mut copy = project.clone();
+    project.mark_shared("laptop", T0, false);
+    copy.mark_shared("laptop", T0, true);
+    let long = saved_on(copy.clone(), 1000, 1500);
+    let saved = saved_on(project.clone(), 100, 5);
+    for (p, q) in [(&saved, &long), (&long, &saved)] {
+        let (latest, whole) = latest_of(p, q);
+        assert_eq!((latest.len(), whole), (1, true));
+    }
+
+    let copy = saved_on(copy, 500, 3);
+    let mut in_its_place = copy.clone();
+    assert!(in_its_place.settle_as_the_project());
+    let in_its_place = saved_on(in_its_place, 600, 2);
+    let long = saved_on(copy, 1000, 1500);
+    let (latest, whole) = latest_of(&in_its_place, &long);
+    assert_eq!((latest.len(), whole), (1, false));
+}
+
+/// A mark put on a state taken in from another line does not make it one of this line's
+/// own, and the cap does not take the state from under its mark.
+#[test]
+fn a_mark_on_a_state_taken_in_is_not_of_this_line() {
+    let a = line(&[1, 2, 3, 4, 5]);
+    let b = line(&[1, 6]);
+    let mut x = merged(&a, &b, 10);
+    assert!(x.mark_copied_out_of(&fp(6), "stick", T0));
+    assert!(x.own_occurrences().all(|(name, _)| name != fp(6)));
+    x.hold_to(1);
+    assert!(x.own_occurrences().all(|(name, _)| name != fp(6)));
+    assert!(x.merged.iter().any(|m| m.fp == fp(6)));
+}
+
+/// What a record forgot and the days its rows lack words of are kept by the file; a
+/// record with neither is written without them, and one written without them reads.
+#[test]
+fn what_is_forgotten_and_the_short_days_survive_the_file() {
+    let plain = line(&[1, 2]);
+    let text = plain.to_file_text().unwrap();
+    assert!(!text.contains("forgotten") && !text.contains("short_days"));
+    assert!(matches!(parse_record(&text), Parsed::Record(r) if r == plain));
+    let mut record = saved_on(plain, 100, 1100);
+    record.short_days.insert(ShortDay {
+        day: T0.to_string(),
+        state: fp(7),
+    });
+    assert_eq!(record.short_of(T0), BTreeSet::from([fp(7).as_str()]));
+    assert!(record.short_of("another day").is_empty());
+    let text = record.to_file_text().unwrap();
+    assert!(matches!(parse_record(&text), Parsed::Record(r) if r == record));
+}
+
+#[derive(Debug, Clone)]
+enum Step {
+    Save(usize),
+    /// A copy written for another computer: both files mark it.
+    Copy(usize),
+    /// The file duplicated by hand: nothing marks it.
+    Duplicate(usize),
+    /// The first file put in the place of the second, itself staying where it is.
+    PutInPlace(usize, usize),
+    Merge(usize, usize),
+}
+
+thread_local! {
+    /// How many comparisons of forgetful records were said to be whole.
+    static WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many were wrong about the latest common states, and said not to be whole.
+    static CAUGHT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Runs `steps` over files whose records hold `cap` states, each beside the record it
+/// would have with no cap: when two of the first are said to know all their latest
+/// common states, none of those the second know is missing.
+fn whole_is_never_wrong(steps: &[Step], cap: usize) {
+    let mut n = 1u32;
+    let first = line(&[1]);
+    let mut files = vec![(first.clone(), first)];
+    for step in steps {
+        let len = files.len();
+        n += 1;
+        match step {
+            Step::Save(f) => {
+                let file = &mut files[f % len];
+                for record in [&mut file.0, &mut file.1] {
+                    record.advance(&fp(n), T0);
+                }
+            }
+            Step::Copy(f) if len < 5 => {
+                let mut copy = files[f % len].clone();
+                let file = &mut files[f % len];
+                for record in [&mut file.0, &mut file.1] {
+                    record.mark_shared("", T0, false);
+                }
+                for record in [&mut copy.0, &mut copy.1] {
+                    record.mark_shared("", T0, true);
+                }
+                files.push(copy);
+            }
+            Step::Duplicate(f) if len < 5 => files.push(files[f % len].clone()),
+            Step::Copy(_) | Step::Duplicate(_) => {}
+            Step::PutInPlace(f, g) => {
+                let mut file = files[f % len].clone();
+                file.0.settle_as_the_project();
+                file.1.settle_as_the_project();
+                files[g % len] = file;
+            }
+            Step::Merge(f, g) => {
+                let (f, g) = (f % len, g % len);
+                if f == g {
+                    continue;
+                }
+                let other = files[g].clone();
+                files[f].0.take_in(&other.0, &fp(n), T0);
+                files[f].1.take_in(&other.1, &fp(n), T0);
+            }
+        }
+        for file in &mut files {
+            file.0.hold_to(cap);
+        }
+        for (i, mine) in files.iter().enumerate() {
+            for other in &files[i + 1..] {
+                let (seen, whole) = latest_of(&mine.0, &other.0);
+                let (truth, known) = latest_of(&mine.1, &other.1);
+                assert!(known, "a record that forgot nothing knows them all");
+                if whole && !seen.is_empty() {
+                    // One more is a state the forgetful records no longer show to be
+                    // behind another: nothing is then counted from any of them.
+                    assert!(truth.is_subset(&seen), "{seen:?} {truth:?} {steps:?}");
+                    if !mine.0.forgotten.is_none() || !other.0.forgotten.is_none() {
+                        WHOLE.set(WHOLE.get() + 1);
+                    }
+                } else if !truth.is_subset(&seen) {
+                    CAUGHT.set(CAUGHT.get() + 1);
+                }
+            }
+        }
+    }
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(
+        std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(400)
+    ))]
+
+    #[test]
+    fn records_that_forget_never_pass_for_whole(
+        steps in proptest::collection::vec(
+            {
+                use proptest::prelude::*;
+                prop_oneof![
+                    6 => (0usize..5).prop_map(Step::Save),
+                    2 => (0usize..5).prop_map(Step::Copy),
+                    1 => (0usize..5).prop_map(Step::Duplicate),
+                    1 => (0usize..5, 0usize..5).prop_map(|(f, g)| Step::PutInPlace(f, g)),
+                    4 => (0usize..5, 0usize..5).prop_map(|(f, g)| Step::Merge(f, g)),
+                ]
+            },
+            1..60,
+        ),
+        cap in 1usize..6,
+    ) {
+        whole_is_never_wrong(&steps, cap);
+    }
+}
+
+/// The check above says something both ways: over fixed runs, many comparisons of
+/// forgetful records are whole, and many wrong ones are said not to be.
+#[test]
+fn forgetful_records_are_whole_often_and_caught_often() {
+    WHOLE.set(0);
+    CAUGHT.set(0);
+    let mut seed = 7u64;
+    let mut next = |below: u64| {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((seed >> 33) % below) as usize
+    };
+    for _ in 0..200 {
+        let steps: Vec<Step> = (0..40)
+            .map(|_| {
+                let (kind, f, g) = (next(12), next(5), next(5));
+                match kind {
+                    0..=5 => Step::Save(f),
+                    6 | 7 => Step::Copy(f),
+                    8 => Step::PutInPlace(f, g),
+                    _ => Step::Merge(f, g),
+                }
+            })
+            .collect();
+        whole_is_never_wrong(&steps, 3);
+    }
+    assert!(WHOLE.get() > 1000, "whole: {}", WHOLE.get());
+    assert!(CAUGHT.get() > 1000, "caught: {}", CAUGHT.get());
+}
