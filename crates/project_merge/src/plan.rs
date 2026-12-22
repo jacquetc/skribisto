@@ -225,11 +225,11 @@ pub enum Notice {
     /// up, counts no figure fits). The project's count was kept, and what only the
     /// copy wrote or took out that day may not be counted for it. Said only when that
     /// may be so: not of a day the merge counted exactly, nor of a copy holding
-    /// nothing this project has not been through (`lineage::only_merged_since`), nor
-    /// of equal rows of two files with no state in common at all.
+    /// nothing this project has not been through (`lineage::only_merged_since`).
     DayKeptMine { day: String },
-    /// Only the copy counted this day, and an earlier merge of the copy's left words
-    /// written on it out of its count: the count taken from it lacks them.
+    /// Only the copy counted this day, and its count, which is taken, may not be exact: an
+    /// earlier merge of the copy's left words written on the day out of it, or a build
+    /// that keeps no baselines saved it over a figure (`crate::bare_rows`).
     DayShortInCopy { day: String },
     /// Something this item, tag or plan pointed at was removed for good, and
     /// it no longer points there.

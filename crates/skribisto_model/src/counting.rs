@@ -114,7 +114,7 @@ pub fn item_method(
 /// which is the first *tag* of a list, so matching the bare subtag alone counted a
 /// project in `ja-JP` by words. The same reading as
 /// [`crate::goal_unit::default_unit_for_language`].
-fn is_cjk_language(tag: &str) -> bool {
+pub fn is_cjk_language(tag: &str) -> bool {
     let primary = tag.trim().split(['-', '_']).next().unwrap_or("");
     primary.eq_ignore_ascii_case("zh") || primary.eq_ignore_ascii_case("ja")
 }

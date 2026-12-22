@@ -7,6 +7,7 @@
 //! or a store.
 
 mod adopt;
+mod bare_rows;
 pub mod carried;
 mod fields;
 mod ids;

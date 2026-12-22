@@ -17,6 +17,7 @@
 //! another way than the one shown.
 
 use crate::Side;
+use crate::bare_rows::{self, Against, counted, kept_as_shown};
 use crate::carried::{CarriedBase, CarriedOutcome, CarriedVersions, Mergers};
 use crate::fields::{
     Rows, Rule, Spec, agreed, differs, merge_rows, merge_struct, nothing_else, plain, scalar, usual,
@@ -370,9 +371,19 @@ fn short(text: &str) -> String {
     out
 }
 
+/// The rows of a history, one a day, by the day's one spelling ([`days_of`]).
+pub(crate) type Days<'a> = BTreeMap<String, &'a ProgressSnapshotFile>;
+
+/// The instant a row's stamp names, however it is spelled.
+pub(crate) fn instant(at: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    chrono::DateTime::parse_from_rfc3339(at)
+        .ok()
+        .map(|at| at.with_timezone(&chrono::Utc))
+}
+
 /// One series of a progress row: the totals, or one Book's counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Series {
+pub(crate) enum Series {
     Total,
     Book(u64),
 }
@@ -382,7 +393,7 @@ enum Series {
 /// no Book twice. A row read from a file may be cut short or edited by hand; one whose
 /// lists do not line up holds no Book that can be read ([`held`]), and its day is never
 /// joined.
-fn lines_up(row: &ProgressSnapshotFile) -> bool {
+pub(crate) fn lines_up(row: &ProgressSnapshotFile) -> bool {
     let books = row.book_item_ids.len();
     row.book_word_counts.len() == books
         && (row.baseline_book_word_counts.is_empty()
@@ -409,7 +420,7 @@ fn held(row: &ProgressSnapshotFile, s: Series) -> Option<(i64, Option<i64>)> {
 }
 
 /// The count of `s` on the latest day before `day` whose row holds it.
-fn earlier(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> Option<i64> {
+pub(crate) fn earlier(days: &Days<'_>, day: &str, s: Series) -> Option<i64> {
     days.range::<str, _>((std::ops::Bound::Unbounded, std::ops::Bound::Excluded(day)))
         .rev()
         .find_map(|(_, row)| held(row, s).map(|(c, _)| c))
@@ -420,7 +431,7 @@ fn earlier(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series)
 /// than nothing; nothing when the day's row does not hold `s`. The tests read the
 /// merged history by it.
 #[cfg(test)]
-fn shown(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> i64 {
+fn shown(days: &Days<'_>, day: &str, s: Series) -> i64 {
     raw(days, day, s).map_or(0, |r| i64::try_from(r.max(0)).unwrap_or(i64::MAX))
 }
 
@@ -429,7 +440,7 @@ fn shown(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -
 /// baseline, or the count of the latest earlier day holding `s` for a row with no
 /// baseline; nothing when there is none, as [`shown`]). `None` when there is no row
 /// that day, or the row does not hold `s`.
-fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> Option<i128> {
+pub(crate) fn raw(days: &Days<'_>, day: &str, s: Series) -> Option<i128> {
     let (count, baseline) = days.get(day).and_then(|row| held(row, s))?;
     let from = baseline.or_else(|| earlier(days, day, s));
     Some(from.map_or(0, |from| i128::from(count) - i128::from(from)))
@@ -441,7 +452,7 @@ fn raw(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str, s: Series) -> 
 #[derive(Clone, Copy)]
 enum Common<'a> {
     /// The snapshot's rows, one a day ([`days_of`]).
-    Snapshot(&'a BTreeMap<String, &'a ProgressSnapshotFile>),
+    Snapshot(&'a Days<'a>),
     /// A part naming the state.
     Part(&'a JoinedPart),
 }
@@ -495,7 +506,7 @@ fn parts_of(row: &ProgressSnapshotFile) -> &[JoinedPart] {
 
 /// Whether the Books of `day`'s row show together what its totals do; `None` when it
 /// holds none.
-fn books_add_up(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str) -> Option<bool> {
+fn books_add_up(days: &Days<'_>, day: &str) -> Option<bool> {
     let row = days.get(day).filter(|row| !row.book_item_ids.is_empty())?;
     let books: Option<i128> = row
         .book_item_ids
@@ -515,12 +526,7 @@ fn books_add_up(days: &BTreeMap<String, &ProgressSnapshotFile>, day: &str) -> Op
 /// since leave no trace, so any figure is one the state could have shown. A part edited
 /// by hand on the one row naming its state, its Books made to agree with its totals, is
 /// read as it stands. (Named by both rows, both must say the same.)
-fn contradicted(
-    part: &JoinedPart,
-    day: &str,
-    mine: &BTreeMap<String, &ProgressSnapshotFile>,
-    theirs: &BTreeMap<String, &ProgressSnapshotFile>,
-) -> bool {
+fn contradicted(part: &JoinedPart, day: &str, mine: &Days<'_>, theirs: &Days<'_>) -> bool {
     let books: i128 = part.book_word_counts.iter().map(|w| i128::from(*w)).sum();
     books_add_up(mine, day) == Some(true)
         && books_add_up(theirs, day) == Some(true)
@@ -532,11 +538,7 @@ fn contradicted(
 /// with no row that day showed nothing, which a part with no Books says. `None` when the
 /// row's Book lists do not line up, or a figure does not fit in a count: no part is
 /// better than one that says another figure.
-fn part_of(
-    state: &str,
-    days: &BTreeMap<String, &ProgressSnapshotFile>,
-    day: &str,
-) -> Option<JoinedPart> {
+fn part_of(state: &str, days: &Days<'_>, day: &str) -> Option<JoinedPart> {
     let fits = |n: i128| i64::try_from(n).ok();
     let Some(row) = days.get(day) else {
         return Some(JoinedPart {
@@ -576,11 +578,16 @@ fn part_of(
 /// states a file still to come is least likely to have parted from before the others
 /// (`likely`, by state: `lineage::Record::likely_partings` of the two files). A part
 /// fewer is a day a later merge may not be able to join, never a wrong figure.
+///
+/// The rows are the files' own, as they stand, bare ones included (`crate::bare_rows`):
+/// a part says what its state shows, which is what the rows written after it went on
+/// from. `carried` are the rows the parts brought along are read off.
 fn parts_of_join(
     day: &str,
-    (mine_state, mine_days): (&str, &BTreeMap<String, &ProgressSnapshotFile>),
-    (other_state, theirs_days): (&str, &BTreeMap<String, &ProgressSnapshotFile>),
-    common: Option<(&str, &BTreeMap<String, &ProgressSnapshotFile>)>,
+    (mine_state, mine_days): (&str, &Days<'_>),
+    (other_state, theirs_days): (&str, &Days<'_>),
+    common: Option<(&str, &Days<'_>)>,
+    carried: [&ProgressSnapshotFile; 2],
     likely: &BTreeMap<&str, (u8, u64)>,
 ) -> Vec<JoinedPart> {
     let own: Vec<JoinedPart> = [
@@ -593,17 +600,12 @@ fn parts_of_join(
     .filter_map(|(state, days)| part_of(state, days, day))
     .collect();
     let own_names: BTreeSet<&str> = own.iter().map(|p| p.state.as_str()).collect();
-    let mut carried: BTreeMap<&str, Option<&JoinedPart>> = BTreeMap::new();
-    let rows = [
-        Some(mine_days),
-        Some(theirs_days),
-        common.map(|(_, days)| days),
-    ];
-    for part in rows
+    let rows = carried
         .into_iter()
-        .flatten()
-        .filter_map(|days| days.get(day))
-        .flat_map(|row| parts_of(row))
+        .chain(common.and_then(|(_, days)| days.get(day).copied()));
+    let mut carried: BTreeMap<&str, Option<&JoinedPart>> = BTreeMap::new();
+    for part in rows
+        .flat_map(parts_of)
         .filter(|p| part_lines_up(p) && !own_names.contains(p.state.as_str()))
     {
         let slot = carried.entry(part.state.as_str()).or_insert(Some(part));
@@ -658,11 +660,11 @@ fn parts_of_join(
 /// the counts are read from files, and can be any number.
 fn with_words_of(
     kept: &ProgressSnapshotFile,
-    mine: &BTreeMap<String, &ProgressSnapshotFile>,
-    theirs: &BTreeMap<String, &ProgressSnapshotFile>,
+    mine: &Days<'_>,
+    theirs: &Days<'_>,
     base: Common<'_>,
 ) -> Option<ProgressSnapshotFile> {
-    let day = kept.day.clone();
+    let day = lineage::day_key(&kept.day);
     let other = theirs.get(&day)?;
     if !(lines_up(kept) && lines_up(other) && base.lines_up(&day)) {
         return None;
@@ -711,17 +713,15 @@ thread_local! {
         const { std::cell::Cell::new(0) };
 }
 
-/// `rows` one per day, keyed by day: of a day held twice, the row written last, in the
+/// `rows` one per day, keyed by day (`lineage::day_key`): of a day held twice, the row written last, in the
 /// order every reader of the history takes (`skribisto_model::counting::written_order`,
 /// on the totals), the rest of the row deciding between two equal on it, so the order
 /// the file lists them in never does. A row whose instant cannot be read comes before
 /// every row whose instant can: it is kept only when the day has no other. (Such a row
 /// does not open: a project holding one is refused as it loads.)
-fn days_of(rows: &[ProgressSnapshotFile]) -> BTreeMap<String, &ProgressSnapshotFile> {
+fn days_of(rows: &[ProgressSnapshotFile]) -> Days<'_> {
     let key = |row: &ProgressSnapshotFile| {
-        let at = chrono::DateTime::parse_from_rfc3339(&row.updated_at)
-            .ok()
-            .map(|at| at.with_timezone(&chrono::Utc));
+        let at = instant(&row.updated_at);
         (
             skribisto_model::counting::written_order(
                 at,
@@ -740,12 +740,13 @@ fn days_of(rows: &[ProgressSnapshotFile]) -> BTreeMap<String, &ProgressSnapshotF
             ),
         )
     };
-    let mut days: BTreeMap<String, &ProgressSnapshotFile> = BTreeMap::new();
+    let mut days = Days::new();
     for row in rows {
-        match days.get(&row.day) {
+        let day = lineage::day_key(&row.day);
+        match days.get(&day) {
             Some(held) if key(held) >= key(row) => {}
             _ => {
-                days.insert(row.day.clone(), row);
+                days.insert(day, row);
             }
         }
     }
@@ -1331,224 +1332,289 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     // Any other day keeps this project's row, is said (`Notice::DayKeptMine`) and is
     // named short. A figure is exact, or this project's row and said.
     //
+    // All of that is read off rows showing what was written on their day. A build that
+    // keeps no baselines saves them without what tells it: they are given it back first
+    // (`crate::bare_rows`), and a day it cannot be given back to is one that cannot be
+    // counted.
+    //
     // A side that holds a day twice says what its row written last says, the row the
     // window reads that day from.
     let mut short_days: BTreeSet<lineage::ShortDay> = BTreeSet::new();
-    out.progress_snapshots = {
-        // What a day's row says: its totals, and the counting rule and
-        // baseline they are measured by. Two rows with the same totals counted
-        // by two rules are not the same day's writing.
-        type Said = (
-            i64,
-            Option<i64>,
-            Vec<u64>,
-            Vec<i64>,
-            i64,
-            Option<i64>,
-            Vec<i64>,
-        );
-        let said = |x: &ProgressSnapshotFile| -> Said {
-            (
-                x.total_word_count,
-                x.total_char_count,
-                x.book_item_ids.clone(),
-                x.book_word_counts.clone(),
-                x.counting_rule,
-                x.baseline_word_count,
-                x.baseline_book_word_counts.clone(),
-            )
-        };
-        // Whether two rows of a day are one record, untouched since: they say the same,
-        // were written at the same instant and joined from the same states. Two files
-        // can each count the same figures; they do not record them at one instant.
-        let instant = |at: &str| {
-            chrono::DateTime::parse_from_rfc3339(at)
-                .ok()
-                .map(|at| at.with_timezone(&chrono::Utc))
-        };
-        let one_record = |a: &ProgressSnapshotFile, b: &ProgressSnapshotFile| {
-            said(a) == said(b)
-                && a.joined == b.joined
-                && instant(&a.updated_at).is_some()
-                && instant(&a.updated_at) == instant(&b.updated_at)
-                && instant(&a.created_at) == instant(&b.created_at)
-        };
-        let (mine_days, theirs_days) = (
-            days_of(&m.progress_snapshots),
-            days_of(&o.progress_snapshots),
-        );
-        let bases_days: Vec<BTreeMap<String, &ProgressSnapshotFile>> = bases
-            .iter()
-            .map(|b| days_of(&b.progress_snapshots))
-            .collect();
-        // The rows of the one latest common state, when they are at hand: its snapshot,
-        // or this project's own when it is still in that state.
-        let only_common = found.only_common();
-        let common_days = only_common.and_then(|only| {
-            let is_base = found
-                .snapshot
-                .as_ref()
-                .is_some_and(|b| b.state.fp == only.fp && b.state.generation == only.generation);
-            if is_base {
-                bases_days.first()
-            } else {
-                (only.fp == mine_state).then_some(&mine_days)
-            }
-        });
-        // Otherwise what a part of either row says of it. Two parts naming the state
-        // that differ say nothing that can be trusted.
-        let common_part = |mine: &ProgressSnapshotFile, theirs: &ProgressSnapshotFile| {
-            #[cfg(test)]
-            if PARTS_IGNORED.get() {
-                return None;
-            }
-            let only = only_common?;
-            let mut parts = parts_of(mine)
-                .iter()
-                .chain(parts_of(theirs))
-                .filter(|p| p.state == only.fp);
-            let first = parts.next()?;
-            (parts.all(|p| p == first) && !contradicted(first, &mine.day, &mine_days, &theirs_days))
-                .then(|| first.clone())
-        };
-        // The copy holds nothing of a writer's this project has not been through: its
-        // present state is one this project absorbed (its own line, or the head a
-        // merge on it took in), or was made by bringing together two such states
-        // (`lineage::only_merged_since`).
-        let copy_adds_nothing =
-            lineage::only_merged_since(inputs.mine, &mine_state, inputs.other, &other_state);
-        let records = [inputs.mine, inputs.other].map(|b| b.lineage.record.as_ref());
-        let mut likely: BTreeMap<&str, (u8, u64)> = BTreeMap::new();
-        for record in records.into_iter().flatten() {
-            for (state, l) in record.likely_partings() {
-                let slot = likely.entry(state).or_insert(l);
-                *slot = (*slot).max(l);
-            }
-        }
-        // The states whose words of a day each file's row lacks.
-        let lacks = |file: usize, day: &str| {
-            records[file].map_or_else(BTreeSet::new, |record| record.short_of(day))
-        };
-        short_days.extend(
-            records[0]
-                .iter()
-                .flat_map(|record| record.short_days.iter().cloned()),
-        );
-        let name_short = |days: &mut BTreeSet<lineage::ShortDay>, day: &str, states| {
-            let states: BTreeSet<&str> = states;
-            days.extend(states.into_iter().map(|state| lineage::ShortDay {
-                day: day.to_string(),
-                state: state.to_string(),
-            }));
-        };
-
-        let mut days: BTreeMap<String, ProgressSnapshotFile> = theirs_days
-            .iter()
-            .map(|(day, row)| (day.clone(), (*row).clone()))
-            .collect();
-        for (day, theirs) in &theirs_days {
-            if mine_days.contains_key(day) || copy_adds_nothing {
-                continue;
-            }
-            // A day only the copy counted is the copy's, words it lacks and all.
-            let theirs_lacks = lacks(1, day);
-            if !theirs_lacks.is_subset(&lacks(0, day)) {
-                name_short(&mut short_days, day, theirs_lacks);
-                cx.notice(Notice::DayShortInCopy {
-                    day: theirs.day.clone(),
-                });
-            }
-        }
-        for s in mine_days.values().copied() {
-            let mine_lacks = lacks(0, &s.day);
-            let theirs_lacks = if copy_adds_nothing {
-                BTreeSet::new()
-            } else {
-                lacks(1, &s.day)
+    out.progress_snapshots =
+        {
+            // What a day's row says: its totals, and the counting rule and
+            // baseline they are measured by. Two rows with the same totals counted
+            // by two rules are not the same day's writing.
+            type Said = (
+                i64,
+                Option<i64>,
+                Vec<u64>,
+                Vec<i64>,
+                i64,
+                Option<i64>,
+                Vec<i64>,
+            );
+            let said = |x: &ProgressSnapshotFile| -> Said {
+                (
+                    x.total_word_count,
+                    x.total_char_count,
+                    x.book_item_ids.clone(),
+                    x.book_word_counts.clone(),
+                    x.counting_rule,
+                    x.baseline_word_count,
+                    x.baseline_book_word_counts.clone(),
+                )
             };
-            // Words of the day the copy's row lacks, that this project was not told of.
-            let copy_is_short = !theirs_lacks.is_subset(&mine_lacks);
-            let theirs = theirs_days.get(&s.day).copied();
-            let in_common = |row: &ProgressSnapshotFile| {
-                bases_days
+            // Whether two rows of a day are one record, untouched since: they say the same,
+            // were written at the same instant and joined from the same states. Two files
+            // can each count the same figures; they do not record them at one instant.
+            let one_record = |a: &ProgressSnapshotFile, b: &ProgressSnapshotFile| {
+                said(a) == said(b)
+                    && a.joined == b.joined
+                    && instant(&a.updated_at).is_some()
+                    && instant(&a.updated_at) == instant(&b.updated_at)
+                    && instant(&a.created_at) == instant(&b.created_at)
+            };
+            // The rows as the files hold them.
+            let (mine_found, theirs_found) = (
+                days_of(&m.progress_snapshots),
+                days_of(&o.progress_snapshots),
+            );
+            let bases_days: Vec<Days<'_>> = bases
+                .iter()
+                .map(|b| days_of(&b.progress_snapshots))
+                .collect();
+            // The rows of the state a common moment names: a snapshot's, or those of the
+            // file that is still in it.
+            let rows_of = |state: &lineage::Ancestor| {
+                let base = found
+                    .snapshot
                     .iter()
-                    .chain(common_days)
-                    .any(|b| b.get(&s.day).is_some_and(|r| one_record(r, row)))
+                    .chain(&found.also)
+                    .position(|b| b.state.fp == state.fp);
+                match base {
+                    Some(n) => bases_days.get(n),
+                    None if state.fp == mine_state => Some(&mine_found),
+                    None if state.fp == other_state => Some(&theirs_found),
+                    None => None,
+                }
             };
-            let whole = mine_lacks.is_empty() && !copy_is_short;
-            // The row this project keeps when nothing is left out by keeping it.
-            let nothing_to_add = !copy_is_short
-                && theirs.is_none_or(|theirs| {
-                    copy_adds_nothing || one_record(s, theirs) || in_common(theirs)
+            let rules_agree = bare_rows::rules_agree(&m) && bare_rows::rules_agree(&o);
+            let read = |side: usize| {
+                let since = &found.since[side];
+                let (own, other) = match side {
+                    0 => (&mine_found, &theirs_found),
+                    _ => (&theirs_found, &mine_found),
+                };
+                counted(
+                    own,
+                    &Against {
+                        other,
+                        since,
+                        common: since.common.as_ref().and_then(rows_of),
+                        rules_agree,
+                        taken: side == 1,
+                    },
+                )
+            };
+            let (mut mine_read, mut theirs_read) = (read(0), read(1));
+            bare_rows::agree(
+                [&mine_found, &theirs_found],
+                [&mut mine_read, &mut theirs_read],
+                &found.since,
+            );
+            let (mine_days, theirs_days) = (mine_read.days(), theirs_read.days());
+            let unknown =
+                |day: &str| mine_read.unknown.contains(day) || theirs_read.unknown.contains(day);
+            // The rows of the one latest common state, when they are at hand: its snapshot,
+            // or this project's own when it is still in that state.
+            let only_common = found.only_common();
+            let common_days = only_common.and_then(|only| {
+                let is_base = found.snapshot.as_ref().is_some_and(|b| {
+                    b.state.fp == only.fp && b.state.generation == only.generation
                 });
-            let merged = match theirs {
-                _ if nothing_to_add => Some(s.clone()),
-                Some(theirs) if whole && in_common(s) => Some(theirs.clone()),
-                Some(theirs) if whole => {
-                    let joined = match common_days {
-                        Some(common) => {
-                            with_words_of(s, &mine_days, &theirs_days, Common::Snapshot(common))
-                        }
-                        None => {
-                            let joined = common_part(s, theirs).and_then(|part| {
-                                with_words_of(s, &mine_days, &theirs_days, Common::Part(&part))
-                            });
-                            #[cfg(test)]
-                            if joined.is_some() {
-                                JOINED_FROM_PARTS.set(JOINED_FROM_PARTS.get() + 1);
-                            }
-                            joined
-                        }
-                    };
-                    let joined = joined.map(|mut row| {
-                        // The day keeps this project's count, and what it was joined from.
-                        row.joined = parts_of_join(
-                            &s.day,
-                            (&mine_state, &mine_days),
-                            (&other_state, &theirs_days),
-                            only_common
-                                .zip(common_days)
-                                .map(|(only, days)| (only.fp.as_str(), days)),
-                            &likely,
-                        );
-                        row
-                    });
-                    // Rows whose lists do not line up cannot be joined, and one that
-                    // says what the common state's did was not counted again.
-                    joined.or_else(|| {
-                        let was = said(common_days?.get(&s.day)?);
-                        if said(theirs) == was {
-                            Some(s.clone())
-                        } else if said(s) == was {
-                            Some(theirs.clone())
-                        } else {
-                            None
-                        }
-                    })
+                if is_base {
+                    bases_days.first()
+                } else {
+                    (only.fp == mine_state).then_some(&mine_found)
                 }
-                _ => None,
-            };
-            let row = merged.unwrap_or_else(|| {
-                // Equal rows say it too, when the two have a state in common: two
-                // writers can each have counted the same number of different words. Two
-                // files with no state in common at all are said to be so
-                // (`NoCommonState`), and an equal row then says nothing more.
-                let equal = theirs.is_some_and(|theirs| said(theirs) == said(s));
-                if !equal || copy_is_short || found.newest_common.is_some() {
-                    cx.notice(Notice::DayKeptMine { day: s.day.clone() });
-                }
-                name_short(&mut short_days, &s.day, theirs_lacks);
-                name_short(
-                    &mut short_days,
-                    &s.day,
-                    BTreeSet::from([other_state.as_str()]),
-                );
-                s.clone()
             });
-            days.insert(s.day.clone(), row);
-        }
-        days.into_values().collect()
-    };
+            // Otherwise what a part of either row says of it. Two parts naming the state
+            // that differ say nothing that can be trusted.
+            let common_part = |mine: &ProgressSnapshotFile, theirs: &ProgressSnapshotFile| {
+                #[cfg(test)]
+                if PARTS_IGNORED.get() {
+                    return None;
+                }
+                let only = only_common?;
+                let mut parts = parts_of(mine)
+                    .iter()
+                    .chain(parts_of(theirs))
+                    .filter(|p| p.state == only.fp);
+                let first = parts.next()?;
+                let day = lineage::day_key(&mine.day);
+                (parts.all(|p| p == first) && !contradicted(first, &day, &mine_days, &theirs_days))
+                    .then(|| first.clone())
+            };
+            // The copy holds nothing of a writer's this project has not been through: its
+            // present state is one this project absorbed (its own line, or the head a
+            // merge on it took in), or was made by bringing together two such states
+            // (`lineage::only_merged_since`).
+            let copy_adds_nothing =
+                lineage::only_merged_since(inputs.mine, &mine_state, inputs.other, &other_state);
+            let records = [inputs.mine, inputs.other].map(|b| b.lineage.record.as_ref());
+            let mut likely: BTreeMap<&str, (u8, u64)> = BTreeMap::new();
+            for record in records.into_iter().flatten() {
+                for (state, l) in record.likely_partings() {
+                    let slot = likely.entry(state).or_insert(l);
+                    *slot = (*slot).max(l);
+                }
+            }
+            // The states whose words of a day each file's row lacks.
+            let lacks = |file: usize, day: &str| {
+                records[file].map_or_else(BTreeSet::new, |record| record.short_of(day))
+            };
+            short_days.extend(records[0].iter().flat_map(|record| &record.short_days).map(
+                |short| lineage::ShortDay {
+                    day: lineage::day_key(&short.day),
+                    ..short.clone()
+                },
+            ));
+            let name_short = |days: &mut BTreeSet<lineage::ShortDay>, day: &str, states| {
+                let states: BTreeSet<&str> = states;
+                days.extend(states.into_iter().map(|state| lineage::ShortDay {
+                    day: day.to_string(),
+                    state: state.to_string(),
+                }));
+            };
+
+            // Each day's row, and whether it is the copy's.
+            let mut days: BTreeMap<String, (ProgressSnapshotFile, Side)> = theirs_days
+                .iter()
+                .map(|(day, row)| (day.clone(), ((*row).clone(), Side::Other)))
+                .collect();
+            for (day, theirs) in &theirs_days {
+                if mine_days.contains_key(day) || copy_adds_nothing {
+                    continue;
+                }
+                // A day only the copy counted is the copy's, words it lacks and all, and
+                // those a build that keeps no baselines may have left out of it.
+                let mut theirs_lacks = lacks(1, day);
+                if unknown(day) {
+                    theirs_lacks.insert(&other_state);
+                }
+                if !theirs_lacks.is_subset(&lacks(0, day)) {
+                    name_short(&mut short_days, day, theirs_lacks);
+                    cx.notice(Notice::DayShortInCopy {
+                        day: theirs.day.clone(),
+                    });
+                }
+            }
+            for (day, s) in mine_days.iter().map(|(day, s)| (day, *s)) {
+                let mine_lacks = lacks(0, day);
+                let mut theirs_lacks = lacks(1, day);
+                if copy_adds_nothing {
+                    // What it lacks, this project was through. But a file holding the very
+                    // same content can come from states this project never named: taken in
+                    // with it, they are not in this row either.
+                    theirs_lacks.retain(|state| {
+                        mine_state == other_state
+                            && records[0].is_none_or(|record| record.generation_of(state).is_none())
+                    });
+                }
+                // Words of the day the copy's row lacks, that this project was not told of.
+                let copy_is_short = !theirs_lacks.is_subset(&mine_lacks);
+                let theirs = theirs_days.get(day).copied();
+                let in_common = |row: &ProgressSnapshotFile| {
+                    bases_days
+                        .iter()
+                        .chain(common_days)
+                        .any(|b| b.get(day).is_some_and(|r| one_record(r, row)))
+                };
+                let whole = mine_lacks.is_empty() && !copy_is_short && !unknown(day);
+                // The row this project keeps when nothing is left out by keeping it.
+                let nothing_to_add = !copy_is_short
+                    && theirs.is_none_or(|theirs| {
+                        copy_adds_nothing
+                            || (one_record(s, theirs) && !theirs_read.unknown.contains(day))
+                            || (in_common(theirs) && !unknown(day))
+                    });
+                let merged = match theirs {
+                    // As it was found, not given back anything: the record of a merge that
+                    // takes nothing in names none, and a row changed by it would be one no
+                    // later merge could know of.
+                    _ if copy_adds_nothing && nothing_to_add => {
+                        Some((mine_found[day].clone(), Side::Mine))
+                    }
+                    _ if nothing_to_add => Some((s.clone(), Side::Mine)),
+                    Some(theirs) if whole && in_common(s) => Some((theirs.clone(), Side::Other)),
+                    Some(theirs) if whole => {
+                        let joined = match common_days {
+                            Some(common) => {
+                                with_words_of(s, &mine_days, &theirs_days, Common::Snapshot(common))
+                            }
+                            None => {
+                                let joined = common_part(s, theirs).and_then(|part| {
+                                    with_words_of(s, &mine_days, &theirs_days, Common::Part(&part))
+                                });
+                                #[cfg(test)]
+                                if joined.is_some() {
+                                    JOINED_FROM_PARTS.set(JOINED_FROM_PARTS.get() + 1);
+                                }
+                                joined
+                            }
+                        };
+                        let joined = joined.map(|mut row| {
+                            // The day keeps this project's count, and what it was joined from.
+                            row.joined = parts_of_join(
+                                day,
+                                (&mine_state, &mine_found),
+                                (&other_state, &theirs_found),
+                                only_common
+                                    .zip(common_days)
+                                    .map(|(only, days)| (only.fp.as_str(), days)),
+                                [s, theirs],
+                                &likely,
+                            );
+                            (row, Side::Mine)
+                        });
+                        // Rows whose lists do not line up cannot be joined, and one that
+                        // says what the common state's did was not counted again.
+                        joined.or_else(|| {
+                            let was = said(common_days?.get(day)?);
+                            if said(theirs) == was {
+                                Some((s.clone(), Side::Mine))
+                            } else if said(s) == was {
+                                Some((theirs.clone(), Side::Other))
+                            } else {
+                                None
+                            }
+                        })
+                    }
+                    _ => None,
+                };
+                let row = merged.unwrap_or_else(|| {
+                    // Equal rows say it too: two writers can each have counted the same
+                    // number of different words.
+                    cx.notice(Notice::DayKeptMine { day: s.day.clone() });
+                    name_short(&mut short_days, day, theirs_lacks);
+                    name_short(&mut short_days, day, BTreeSet::from([other_state.as_str()]));
+                    (s.clone(), Side::Mine)
+                });
+                days.insert(day.clone(), row);
+            }
+            // Each shows in this history what it showed in its own.
+            let merged: Days<'_> = days.iter().map(|(d, (row, _))| (d.clone(), row)).collect();
+            days.iter()
+                .map(|(day, (row, side))| {
+                    let from = match side {
+                        Side::Mine => &mine_days,
+                        Side::Other => &theirs_days,
+                    };
+                    kept_as_shown(day, row, from, &merged).unwrap_or_else(|| row.clone())
+                })
+                .collect()
+        };
 
     // ── Binders and items: which exist ──────────────────────────────────────
     let (fm, fo) = (flatten(&m), flatten(&o));

@@ -20,15 +20,21 @@ struct File {
     scene: u128,
     /// The count of each Book the text holds, for the forests' writes (`write_in`).
     books: BTreeMap<u64, i64>,
+    /// Whether the file holds a state its record does not name: Skribisto 3.6.2 saved it
+    /// last, or its record was lost. This build puts the state it finds on record before
+    /// it writes ([`found_here`]).
+    found: bool,
 }
 
-/// A clock for the instants a test writes at, one second a tick.
+/// A clock for the instants a test writes at, one second a tick. Ahead of the real one,
+/// by which a merge stamps the row it starts its day again with
+/// (`progress_management::merged`): every row is stamped in the order it is written.
 struct Clock(i64);
 
 impl Clock {
     fn tick(&mut self) -> String {
         self.0 += 1;
-        (chrono::DateTime::parse_from_rfc3339("2026-09-01T00:00:00+00:00")
+        (chrono::DateTime::parse_from_rfc3339("2030-09-01T00:00:00+00:00")
             .unwrap()
             .with_timezone(&chrono::Utc)
             + chrono::TimeDelta::seconds(self.0))
@@ -47,6 +53,7 @@ fn start(count: i64, clock: &mut Clock) -> File {
         count,
         scene: 2,
         books: BTreeMap::new(),
+        found: false,
     }
 }
 
@@ -54,6 +61,7 @@ fn start(count: i64, clock: &mut Clock) -> File {
 /// day's row goes on from where the day started; a day with no row starts at the
 /// count before.
 fn write(f: &mut File, d: i64, words: i64, clock: &mut Clock) {
+    found_here(f, d);
     let at = clock.tick();
     let key = day(d);
     match f.b.progress_snapshots.iter_mut().find(|r| r.day == key) {
@@ -91,8 +99,39 @@ fn write(f: &mut File, d: i64, words: i64, clock: &mut Clock) {
     f.b = saved(std::mem::replace(&mut f.b, project()), &at);
 }
 
+/// The state `f` was found in put on its record, as this build does before it writes over
+/// it (`work_io::stamp_lineage`).
+fn put_on_record(f: &mut File) {
+    if std::mem::take(&mut f.found) {
+        f.b.lineage.stamp(&lineage::state_fingerprint(&f.b), "");
+    }
+}
+
+/// [`put_on_record`], and the row of day `d` taken over as this build's next record takes
+/// it over: a day another rule counted keeps what it showed, and goes on from its count
+/// (`record_progress_snapshot_uc::day_start`).
+fn found_here(f: &mut File, d: i64) {
+    put_on_record(f);
+    let key = day(d);
+    let before = f.b.progress_snapshots.clone();
+    let days = days_of(&before);
+    let showed = |s: Series| raw(&days, &key, s).unwrap_or(0).max(0) as i64;
+    let row = f.b.progress_snapshots.iter_mut().find(|r| r.day == key);
+    if let Some(row) = row.filter(|r| r.is_bare()) {
+        row.counting_rule = 2;
+        row.baseline_word_count = Some(row.total_word_count - showed(Series::Total));
+        row.baseline_book_word_counts = row
+            .book_item_ids
+            .iter()
+            .zip(&row.book_word_counts)
+            .map(|(b, c)| c - showed(Series::Book(*b)))
+            .collect();
+    }
+}
+
 /// A copy of `f` written for another computer.
 fn fork(f: &mut File, clock: &mut Clock) -> File {
+    put_on_record(f);
     let at = clock.tick();
     let mut copy = f.b.clone();
     f.b.lineage.mark_copied_out("another computer", &at);
@@ -103,6 +142,7 @@ fn fork(f: &mut File, clock: &mut Clock) -> File {
         count: f.count,
         scene: if f.scene >= 5 { 2 } else { f.scene + 1 },
         books: f.books.clone(),
+        found: false,
     }
 }
 
@@ -141,6 +181,13 @@ fn merge_on(
             .find(|r| r.day == key)
             .unwrap();
         assert!(row.book_item_ids.iter().all(|b| !books.contains_key(b)));
+        if !books.is_empty() {
+            // The forests' text is their Books' words.
+            let showed = raw(&before, &key, Series::Total).unwrap_or(0);
+            let total: i64 = books.values().sum();
+            row.total_word_count = total;
+            row.baseline_word_count = Some(i64::try_from(i128::from(total) - showed).unwrap());
+        }
         for (book, count) in books {
             let showed = raw(&before, &key, Series::Book(*book));
             if *count == 0 && showed.is_none() {
@@ -170,6 +217,7 @@ fn merge_on(
             count,
             scene: a.scene,
             books: a.books.clone(),
+            found: false,
         },
         merged.plan.notices,
         from_nothing,
@@ -266,9 +314,9 @@ fn merge_without_parts(a: &File, b: &File, count: i64, clock: &mut Clock) -> (Fi
     out
 }
 
-/// `f` saved by a build that does not know what a day was joined from: it reads the
-/// rows and leaves the parts out, and its save is a new state.
-fn older_save(f: &mut File, clock: &mut Clock) {
+/// `f` with the parts of its rows taken out, and nothing else: a file edited by hand. (A
+/// build that knows no parts takes the baselines out with them: [`saved_by_3_6_2`].)
+fn parts_taken_out(f: &mut File, clock: &mut Clock) {
     let at = clock.tick();
     for row in &mut f.b.progress_snapshots {
         row.joined.clear();
@@ -332,7 +380,7 @@ fn three_computers_joined_twice_count_each_word_once_or_say_what_is_left_out() {
 /// both files were in it. With neither naming it, the day keeps this file's row and
 /// says so, as a merge reading snapshots only does: never a word twice.
 #[test]
-fn parts_an_older_build_left_out_are_never_guessed() {
+fn parts_a_row_lacks_are_never_guessed() {
     for dropped in [[true, false], [false, true], [true, true]] {
         let mut clock = Clock(0);
         let mut a = start(0, &mut clock);
@@ -347,10 +395,10 @@ fn parts_an_older_build_left_out_are_never_guessed() {
         churn(&mut x, 5, 4, &mut clock);
         churn(&mut y, 6, 4, &mut clock);
         if dropped[0] {
-            older_save(&mut x, &mut clock);
+            parts_taken_out(&mut x, &mut clock);
         }
         if dropped[1] {
-            older_save(&mut y, &mut clock);
+            parts_taken_out(&mut y, &mut clock);
         }
         let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
         if dropped == [true, true] {
@@ -471,7 +519,7 @@ fn a_part_carried_from_an_earlier_join_joins_the_day() {
     let (mut y, _) = merge(&a2, &d, 50, &mut clock);
     churn(&mut x, 5, 4, &mut clock);
     churn(&mut y, 6, 4, &mut clock);
-    older_save(&mut y, &mut clock);
+    parts_taken_out(&mut y, &mut clock);
     let (z, notices) = merge(&x, &y, x.count + y.count - 10, &mut clock);
     assert_eq!(shows(&z, 1), 100);
     assert!(!left_out(&notices));
@@ -774,6 +822,7 @@ fn a_join_writes_the_parts_it_was_made_from() {
         (&mine_state, &days_of(&mine_rows)),
         (&other_state, &days_of(&theirs_rows)),
         None,
+        [days_of(&mine_rows)[&day(1)], days_of(&theirs_rows)[&day(1)]],
         &BTreeMap::new(),
     );
     let names: Vec<&str> = parts.iter().map(|p| p.state.as_str()).collect();
@@ -796,6 +845,7 @@ fn a_join_writes_the_parts_it_was_made_from() {
         (&mine_state, &days_of(&mine_rows)),
         (&other_state, &days_of(&theirs_rows)),
         None,
+        [days_of(&mine_rows)[&day(1)], days_of(&theirs_rows)[&day(1)]],
         &BTreeMap::from([(last.as_str(), (2, 1)), (first, (1, 1))]),
     );
     assert_eq!(parts.len(), JoinedPart::CAP);
@@ -816,6 +866,7 @@ fn a_join_writes_the_parts_it_was_made_from() {
             (&mine_state, &days_of(&rows)),
             (&other_state, &days_of(&none)),
             None,
+            [days_of(&rows)[&day(1)], days_of(&none)[&day(1)]],
             &BTreeMap::new(),
         )
         .len()
@@ -951,6 +1002,7 @@ const BOOKS: [u64; 2] = [1, 5];
 /// saved, as `write` does, the row holding every Book the text holds: a Book the day's
 /// row does not hold yet starts from its count on the latest row.
 fn write_in(f: &mut File, d: i64, book: u64, words: i64, clock: &mut Clock) {
+    found_here(f, d);
     let at = clock.tick();
     let key = day(d);
     let before = f.books.get(&book).copied().unwrap_or(0);
@@ -1012,6 +1064,7 @@ fn write_in(f: &mut File, d: i64, book: u64, words: i64, clock: &mut Clock) {
 /// `book` taken out of the text on day `d`, every word of it: off the day's row, and
 /// its words off the totals.
 fn remove_book(f: &mut File, d: i64, book: u64, clock: &mut Clock) -> i64 {
+    found_here(f, d);
     let at = clock.tick();
     let key = day(d);
     let words = -f.books.remove(&book).unwrap_or(0);
@@ -1077,9 +1130,19 @@ enum Op {
     /// Snapshots of a file pushed out: copies of it written, a word typed in each,
     /// and each brought back.
     Churn(usize),
-    /// A file saved by a build that does not know what a day was joined from: the
-    /// parts of its rows are left out.
-    OlderSave(usize),
+    /// The same, by hand: a file put in two places, with no mark in either.
+    Duplicate(usize),
+    /// A copy of the first file, for the computer that has the second, in whose place it is
+    /// put.
+    Send(usize, usize),
+    /// A file written to a single file (or a folder) and read back.
+    Through(usize, bool),
+    /// A file opened and saved by Skribisto 3.6.2 ([`saved_by_3_6_2`]).
+    OldSave(usize),
+    /// Words written in a file with Skribisto 3.6.2, as `Write`.
+    OldWrite(usize, usize, i64),
+    /// A file's record lost: damaged, or gone; its snapshots left, or gone too.
+    Lose(usize, bool, bool),
 }
 
 fn op() -> impl proptest::strategy::Strategy<Value = Op> {
@@ -1093,7 +1156,11 @@ fn op() -> impl proptest::strategy::Strategy<Value = Op> {
         3 => (0usize..4).prop_map(Op::Fork),
         4 => (0usize..4, 0usize..4).prop_map(|(a, b)| Op::Merge(a, b)),
         1 => (0usize..4).prop_map(Op::Churn),
-        1 => (0usize..4).prop_map(Op::OlderSave),
+        1 => (0usize..4).prop_map(Op::Duplicate),
+        1 => (0usize..4, 0usize..4).prop_map(|(f, g)| Op::Send(f, g)),
+        1 => (0usize..4).prop_map(Op::OldSave),
+        2 => (0usize..4, 0usize..2, -30i64..40).prop_map(|(f, b, w)| Op::OldWrite(f, b, w)),
+        1 => (0usize..4, any::<bool>(), any::<bool>()).prop_map(|(f, d, s)| Op::Lose(f, d, s)),
     ]
 }
 
@@ -1110,13 +1177,24 @@ struct Write {
     earlier: bool,
 }
 
+/// What a row shows: the totals, and each Book it holds.
+type Shown = (i128, BTreeMap<u64, i128>);
+
 /// A file of the forest: the file, the writes it holds (by number), the days a merge
 /// into it said it left words out of, and the states it was in.
 #[derive(Clone)]
 struct Held {
     file: File,
     writes: BTreeSet<usize>,
-    short: BTreeSet<i64>,
+    /// Of each of those days, what the row kept shows, the words written on it since
+    /// included; `None` once Skribisto 3.6.2 saved it, whose row shows another figure.
+    short: BTreeMap<i64, Option<Shown>>,
+    /// The days whose figure a save by Skribisto 3.6.2 dropped with the baselines: what
+    /// the row shows in this file since is no longer what was written.
+    dropped: BTreeSet<i64>,
+    /// The days that lack words and that nothing names so any more: the record that did
+    /// was lost. No merge can tell.
+    forgot: BTreeSet<i64>,
     /// The state the file is in (its text's name, `lineage::state_fingerprint`), the
     /// states it absorbed, and the two its state was merged from, when a merge made
     /// it. A state it absorbed is one its own line was in (a save, a merge, the line it
@@ -1142,6 +1220,73 @@ impl Held {
         self.state = skrib_format::lineage::state_fingerprint(&self.file.b);
         self.absorbed.insert(self.state.clone());
         self.made_of = None;
+    }
+
+    /// Whether day `d` is held to no figure.
+    fn unheld(&self, d: i64) -> bool {
+        self.dropped.contains(&d) || self.forgot.contains(&d) || self.short.get(&d) == Some(&None)
+    }
+
+    /// Whether day `d` shows what was written on it, as far as a count can tell, in the
+    /// history `b`.
+    fn whole_in(&self, b: &WorkBundle, d: i64, writes: &[Write]) -> bool {
+        let days = days_of(&b.progress_snapshots);
+        let (total, books) = showed(b, &day(d));
+        [
+            Series::Total,
+            Series::Book(BOOKS[0]),
+            Series::Book(BOOKS[1]),
+        ]
+        .into_iter()
+        .all(|s| {
+            let truth = truth(self, writes, s).get(&d).copied();
+            let (net, down, up) = truth.unwrap_or_default();
+            raw(&days, &day(d), s).is_none_or(|r| net + down <= r && r <= net + up)
+        }) && (books.is_empty() || books.values().sum::<i128>() == total)
+    }
+
+    /// Whether day `d` stands below its start in the row Skribisto 3.6.2 recorded: this
+    /// build's next record takes the day over from what it shows, never less than nothing
+    /// ([`found_here`]), and the words taken out past its start are then counted when
+    /// typed back. The forests write no such day.
+    fn below_its_start(&self, d: i64) -> bool {
+        let days = days_of(&self.file.b.progress_snapshots);
+        days.get(&day(d)).is_some_and(|r| {
+            let books = r.book_item_ids.iter().map(|b| Series::Book(*b));
+            r.is_bare()
+                && std::iter::once(Series::Total)
+                    .chain(books)
+                    .any(|s| raw(&days, &day(d), s).is_some_and(|r| r < 0))
+        })
+    }
+
+    /// `words` written in `book` on day `d`: on a day named short, on top of what it
+    /// shows.
+    fn wrote(&mut self, d: i64, book: u64, words: i64, removal: bool) {
+        if let Some(Some((total, books))) = self.short.get_mut(&d) {
+            *total += i128::from(words);
+            if removal {
+                books.remove(&book);
+            } else if let Some(showed) = books.get_mut(&book) {
+                *showed += i128::from(words);
+            }
+        }
+    }
+
+    /// The file was saved by Skribisto 3.6.2: the days that no longer show what was
+    /// written on them, and those named short, are not held to a figure from now on.
+    fn saved_by_3_6_2(&mut self, writes: &[Write]) {
+        self.saved();
+        for kept in self.short.values_mut() {
+            *kept = None;
+        }
+        let days = days_of(&self.file.b.progress_snapshots);
+        let dropped: Vec<i64> = days
+            .keys()
+            .map(|k| day_of(k))
+            .filter(|d| !self.whole_in(&self.file.b, *d, writes))
+            .collect();
+        self.dropped.extend(dropped);
     }
 }
 
@@ -1186,7 +1331,10 @@ fn truth(h: &Held, writes: &[Write], s: Series) -> BTreeMap<i64, (i128, i128, i1
 /// - a day no merge into this file said it left words out of shows exactly its words, no
 ///   more and no less, but for words written in two files at once, which a join counts on
 ///   both sides;
-/// - a day such a merge said shows no more than the words written on it;
+/// - a day such a merge said shows the figure of the row it kept, and what was written on
+///   it since; no more than the words written on it;
+/// - a day whose figure Skribisto 3.6.2 dropped as it saved the file is held to nothing
+///   while no merge gives it back ([`join_in`] says when one must);
 /// - the days said are the days the file's record names short;
 /// - each Book on a row: the same, but on a day it was taken out when the day's row
 ///   started it from anything but nothing, or a merge's count started it from nothing
@@ -1207,7 +1355,7 @@ fn check(h: &Held, writes: &[Write]) -> Result<(), proptest::test_runner::TestCa
         .collect();
     prop_assert_eq!(
         &named_short,
-        &h.short,
+        &h.short.keys().copied().collect::<BTreeSet<i64>>(),
         "the days named short are those said"
     );
     // Days a Book the day's row started from anything but nothing was taken out: a
@@ -1259,13 +1407,28 @@ fn check(h: &Held, writes: &[Write]) -> Result<(), proptest::test_runner::TestCa
             {
                 continue;
             }
+            if h.unheld(d) {
+                continue;
+            }
             let shows = raw(&days, &day(d), s);
             let Some(shows) = shows.or(matches!(s, Series::Total).then_some(0)) else {
                 // A Book the day's row does not hold: taken out, or never there.
                 continue;
             };
             let (net, down, up) = truth.get(&d).copied().unwrap_or_default();
-            if h.short.contains(&d) {
+            if let Some(Some((total, books))) = h.short.get(&d) {
+                let kept = match s {
+                    Series::Total => Some(total),
+                    Series::Book(b) => books.get(&b),
+                };
+                prop_assert!(
+                    kept.is_none_or(|kept| *kept == shows),
+                    "day {} {:?}, short: shows {}, kept {:?}",
+                    d,
+                    s,
+                    shows,
+                    kept
+                );
                 prop_assert!(
                     shows <= written_up(d, s),
                     "day {} {:?}: shows {}, at most {} written",
@@ -1290,7 +1453,8 @@ fn check(h: &Held, writes: &[Write]) -> Result<(), proptest::test_runner::TestCa
     }
     for (key, row) in &days {
         let d = day_of(key);
-        if removal_days.iter().any(|(x, _)| *x == d) || row.book_item_ids.is_empty() {
+        if removal_days.iter().any(|(x, _)| *x == d) || row.book_item_ids.is_empty() || h.unheld(d)
+        {
             continue;
         }
         let books: i128 = row
@@ -1318,6 +1482,8 @@ thread_local! {
     /// The merges of two files with one latest state in common, whose records could not
     /// prove it the only one.
     static NOT_WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The days Skribisto 3.6.2 had dropped the figure of, exact again after a merge.
+    static GIVEN_BACK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The parts the forests held to what their state's row showed.
     static PARTS_HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -1371,12 +1537,14 @@ fn a_forest_of_files_long_merged_counts_each_day_exactly_or_says_it() {
         1 => Just(Op::NextDay),
         2 => (0usize..4).prop_map(Op::Churn),
         6 => (0usize..4, 0usize..4).prop_map(|(a, b)| Op::Merge(a, b)),
-        1 => (0usize..4).prop_map(Op::OlderSave),
+        1 => (0usize..4).prop_map(Op::OldSave),
+        1 => (0usize..4, 0usize..2, -30i64..40).prop_map(|(f, b, w)| Op::OldWrite(f, b, w)),
     ];
     COUNTED_WHOLE.set(0);
     MET_SHORT.set(0);
     NOT_WHOLE.set(0);
     PARTS_HELD.set(0);
+    GIVEN_BACK.set(0);
     proptest::test_runner::TestRunner::new(config)
         .run(
             &(proptest::collection::vec(more, 1..16), cap()),
@@ -1401,13 +1569,67 @@ fn a_forest_of_files_long_merged_counts_each_day_exactly_or_says_it() {
         )
         .unwrap();
     let met = (COUNTED_WHOLE.get(), MET_SHORT.get(), NOT_WHOLE.get());
-    println!("{cases} cases: from parts, short, not whole: {met:?}");
-    let least = cases as usize / 6;
+    let back = GIVEN_BACK.get();
+    println!("{cases} cases: from parts, short, not whole: {met:?}; given back: {back}");
+    let least = cases as usize / 12;
     assert!(
         met.0 >= least && met.1 >= least && met.2 >= least,
         "{met:?} in {cases}"
     );
     assert!(PARTS_HELD.get() >= cases as usize, "{}", PARTS_HELD.get());
+}
+
+/// The same forests for two or three computers, one of them on Skribisto 3.6.2 and
+/// another updated some day: copies of the desktop's file sent to the others and brought
+/// back, saved by 3.6.2 or written on with it, records lost, files written and read back
+/// in both shapes. The figures 3.6.2 drops come back, and often.
+#[test]
+fn a_forest_with_a_computer_on_3_6_2_gives_back_what_it_drops() {
+    use proptest::prelude::*;
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60);
+    let config = proptest::test_runner::Config {
+        cases,
+        failure_persistence: None,
+        ..Default::default()
+    };
+    let more = prop_oneof![
+        4 => (0usize..3, 0usize..2, -30i64..40).prop_map(|(f, b, w)| Op::Write(f, b, w)),
+        4 => (0usize..2, -30i64..40).prop_map(|(b, w)| Op::OldWrite(1, b, w)),
+        2 => Just(Op::OldSave(1)),
+        3 => Just(Op::NextDay),
+        3 => (1usize..3).prop_map(|g| Op::Send(0, g)),
+        5 => (0usize..3, 0usize..3).prop_map(|(a, b)| Op::Merge(a, b)),
+        1 => (0usize..3, any::<bool>()).prop_map(|(f, folder)| Op::Through(f, folder)),
+        1 => (0usize..3, any::<bool>(), any::<bool>()).prop_map(|(f, d, s)| Op::Lose(f, d, s)),
+    ];
+    GIVEN_BACK.set(0);
+    proptest::test_runner::TestRunner::new(config)
+        .run(
+            &(proptest::collection::vec(more, 1..20), cap()),
+            |(more, cap)| {
+                let mut ops = vec![
+                    Op::Write(0, 0, 100),
+                    Op::NextDay,
+                    Op::Fork(0),
+                    Op::Fork(0),
+                    Op::Write(0, 0, 10),
+                    Op::Write(2, 1, 20),
+                    Op::Merge(0, 2),
+                ];
+                ops.extend(more);
+                forest(ops, cap)
+            },
+        )
+        .unwrap();
+    println!("{cases} cases: given back: {}", GIVEN_BACK.get());
+    assert!(
+        GIVEN_BACK.get() >= cases as usize / 20,
+        "{}",
+        GIVEN_BACK.get()
+    );
 }
 
 /// `forest[a]` with `other` brought in, as a merge applied is: today started again on
@@ -1454,9 +1676,16 @@ fn join_in(
     let brought: BTreeSet<i64> = other
         .writes
         .difference(&forest[a].writes)
-        .map(|n| writes[*n].day)
+        .map(|n| writes[*n])
+        .filter(|w| w.words != 0)
+        .map(|w| w.day)
         .collect();
-    for d in forest[a].short.intersection(&brought) {
+    // (A write of no words leaves nothing out, and a merge that kept this file's text over
+    // it can come back to a state the other file was in, and named. Two files holding the same content hold nothing new of each other.)
+    let alike =
+        lineage::state_fingerprint(&forest[a].file.b) == lineage::state_fingerprint(&other.file.b);
+    let brings = |d: &&i64| brought.contains(d) && !alike;
+    for d in forest[a].short.keys().filter(brings) {
         proptest::prop_assert!(said.contains(d), "day {} was short, and is not said", d);
     }
     let both_hold = |d: &&i64| {
@@ -1468,7 +1697,13 @@ fn join_in(
                 .any(|r| day_of(&r.day) == **d)
         })
     };
-    let met = forest[a].short.union(&other.short).filter(both_hold);
+    let short_in_one: BTreeSet<i64> = forest[a]
+        .short
+        .keys()
+        .chain(other.short.keys())
+        .copied()
+        .collect();
+    let met = short_in_one.iter().filter(both_hold);
     MET_SHORT.set(MET_SHORT.get() + met.filter(|d| said.contains(d)).count());
     let states = [&forest[a].file.b, &other.file.b].map(skrib_format::lineage::state_fingerprint);
     let base = lineage::base(&forest[a].file.b, &states[0], &other.file.b, &states[1]);
@@ -1525,7 +1760,7 @@ fn join_in(
         other.made_of
     );
     proptest::prop_assert!(
-        said.is_empty() || !(nothing_new && records_say),
+        said.is_empty() || !(nothing_new && records_say) || alike && !other.short.is_empty(),
         "said {:?} of a copy holding nothing this file was not through",
         said
     );
@@ -1542,8 +1777,60 @@ fn join_in(
         })
         .collect();
     file.count = merged_days[&day(today)].total_word_count;
+    let (mine_days, theirs_days) = (
+        days_of(&mine_b.progress_snapshots),
+        days_of(&other_b.progress_snapshots),
+    );
+    let said_again = said.clone();
     let mut short = forest[a].short.clone();
-    short.extend(said);
+    for d in &said {
+        // This file's row is kept, or the copy's taken where this file holds none.
+        let holder = if mine_days.contains_key(&day(*d)) {
+            &forest[a]
+        } else {
+            other
+        };
+        let kept = showed(&holder.file.b, &day(*d));
+        // A row 3.6.2 saved may be given back what it lost before it is kept.
+        let now = showed(&file.b, &day(*d));
+        let given_back = days_of(&holder.file.b.progress_snapshots)[&day(*d)].is_bare()
+            && holder.whole_in(&file.b, *d, writes);
+        short.insert(
+            *d,
+            match holder.unheld(*d) {
+                true => None,
+                false if given_back => Some(now),
+                false => Some(kept),
+            },
+        );
+    }
+    // A day whose figure 3.6.2 dropped comes back exact, or is said, as soon as one of the
+    // two files still holds it. Not when the copy holds nothing this file was not
+    // through: nothing is taken from an earlier state. Nor when only one of them holds
+    // the day and it dropped the figure of a file that was never this one.
+    let met_before = base.since[1].common.is_some();
+    let dropped: BTreeSet<i64> = forest[a]
+        .dropped
+        .union(&other.dropped)
+        .copied()
+        .filter(|d| !said.contains(d))
+        .filter(|d| {
+            let (here, there) = (forest[a].dropped.contains(d), other.dropped.contains(d));
+            match (
+                mine_days.contains_key(&day(*d)),
+                theirs_days.contains_key(&day(*d)),
+            ) {
+                (true, true) => here && (there || records_say),
+                (true, false) => here,
+                _ => there && !met_before,
+            }
+        })
+        .collect();
+    let back = forest[a]
+        .dropped
+        .union(&other.dropped)
+        .filter(|d| !dropped.contains(d) && !said.contains(d));
+    GIVEN_BACK.set(GIVEN_BACK.get() + back.count());
     let state = skrib_format::lineage::state_fingerprint(&file.b);
     let mut absorbed = forest[a].absorbed.clone();
     absorbed.insert(other.state.clone());
@@ -1553,6 +1840,13 @@ fn join_in(
         file,
         writes: writes_of,
         short,
+        dropped,
+        forgot: forest[a]
+            .forgot
+            .union(&other.forgot)
+            .copied()
+            .filter(|d| !said_again.contains(d))
+            .collect(),
         state,
         absorbed,
         made_of,
@@ -1567,19 +1861,25 @@ fn join_in(
     Ok(())
 }
 
-/// Run `ops` on a forest that starts with one file, holding every file to [`check`]
+/// Run `ops` on a forest that starts with one file, its opening recorded, holding every file to [`check`]
 /// after each, and every record to `cap` states of each kind.
 fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner::TestCaseError> {
     let mut clock = Clock(0);
     let mut writes: Vec<Write> = Vec::new();
     let mut today = 1i64;
     let mut showed_in: BTreeMap<(String, String), (i128, BTreeMap<u64, i128>)> = BTreeMap::new();
-    let first = start(0, &mut clock);
+    let mut first = start(0, &mut clock);
+    // The record this build makes as it opens a project.
+    for book in BOOKS {
+        write_in(&mut first, today, book, 0, &mut clock);
+    }
     let first_state = skrib_format::lineage::state_fingerprint(&first.b);
     let mut forest = vec![Held {
         file: first,
         writes: Default::default(),
         short: Default::default(),
+        dropped: Default::default(),
+        forgot: Default::default(),
         state: first_state.clone(),
         absorbed: BTreeSet::from([first_state]),
         made_of: None,
@@ -1599,7 +1899,7 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
         match op {
             Op::Write(f, b, words) => {
                 let (f, book) = (f % n, BOOKS[b]);
-                if gone_today(&forest[f], book, &writes) {
+                if gone_today(&forest[f], book, &writes) || forest[f].below_its_start(today) {
                     continue;
                 }
                 let own = forest[f].own.get(&book).copied().unwrap_or(0);
@@ -1614,11 +1914,34 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                     ..Default::default()
                 });
                 forest[f].writes.insert(writes.len() - 1);
+                forest[f].wrote(today, book, words, false);
                 forest[f].saved();
+            }
+            Op::OldWrite(f, b, words) => {
+                let (f, book) = (f % n, BOOKS[b]);
+                if gone_today(&forest[f], book, &writes) {
+                    continue;
+                }
+                let own = forest[f].own.get(&book).copied().unwrap_or(0);
+                let held = forest[f].file.books.get(&book).copied().unwrap_or(0);
+                let words = words.max(-if f == 0 { held } else { own.min(held) });
+                *forest[f].own.entry(book).or_default() = (own + words).max(0);
+                let file = &mut forest[f].file;
+                *file.books.entry(book).or_default() += words;
+                write_with_3_6_2(file, today, words, &mut clock);
+                writes.push(Write {
+                    day: today,
+                    book: Some(book),
+                    words,
+                    ..Default::default()
+                });
+                forest[f].writes.insert(writes.len() - 1);
+                forest[f].saved_by_3_6_2(&writes);
             }
             Op::Shared(f, g, b, words) => {
                 let (f, g, book) = (f % n, g % n, BOOKS[b]);
-                if gone_today(&forest[f], book, &writes) || gone_today(&forest[g], book, &writes) {
+                let no_write = |h: &Held| gone_today(h, book, &writes) || h.below_its_start(today);
+                if no_write(&forest[f]) || no_write(&forest[g]) {
                     continue;
                 }
                 let words = words.max(0);
@@ -1632,6 +1955,7 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                 for x in BTreeSet::from([f, g]) {
                     write_in(&mut forest[x].file, today, book, words, &mut clock);
                     forest[x].writes.insert(writes.len() - 1);
+                    forest[x].wrote(today, book, words, false);
                     forest[x].saved();
                 }
             }
@@ -1640,17 +1964,24 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                 let Some(held) = forest[f].file.books.get(&book).copied() else {
                     continue;
                 };
+                if forest[f].below_its_start(today) {
+                    continue;
+                }
                 if f != 0 && forest[f].own.get(&book).copied().unwrap_or(0) < held {
                     continue;
                 }
                 forest[f].own.remove(&book);
                 // Where the day's row starts the Book: its baseline, or its count when
                 // the row is made now.
-                let earlier = days_of(&forest[f].file.b.progress_snapshots)
+                let days = days_of(&forest[f].file.b.progress_snapshots);
+                let started = days
                     .get(&day(today))
                     .and_then(|r| held_by(r, book))
-                    .map_or(held, |(_, baseline)| baseline.unwrap_or(0))
-                    != 0;
+                    .zip(raw(&days, &day(today), Series::Book(book)))
+                    .map_or(i128::from(held), |((count, _), showed)| {
+                        i128::from(count) - showed
+                    });
+                let earlier = started != 0;
                 let words = remove_book(&mut forest[f].file, today, book, &mut clock);
                 writes.push(Write {
                     day: today,
@@ -1661,6 +1992,7 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                     ..Default::default()
                 });
                 forest[f].writes.insert(writes.len() - 1);
+                forest[f].wrote(today, book, words, true);
                 forest[f].saved();
             }
             Op::NextDay => today = (today + 1).min(19),
@@ -1685,25 +2017,72 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                 join_in(&mut forest, a, &other, &writes, today, &mut clock)?;
                 forest[b].own.clear();
             }
-            Op::OlderSave(f) => {
+            Op::Send(f, g) => {
+                let (f, g) = (f % n, g % n);
+                if f != g {
+                    let copy = fork(&mut forest[f].file, &mut clock);
+                    forest[f].own.clear();
+                    forest[g] = Held {
+                        file: copy,
+                        ..forest[f].clone()
+                    };
+                }
+            }
+            Op::Through(f, folder) => {
+                let shape = SHAPES[usize::from(folder)];
+                let read = through(&forest[f % n].file, shape);
+                proptest::prop_assert_eq!(
+                    lineage::state_fingerprint(&read.b),
+                    forest[f % n].state.clone(),
+                    "a file read back holds the state written"
+                );
+                forest[f % n].file = read;
+            }
+            Op::Duplicate(f) => {
+                if n < 4 {
+                    let f = f % n;
+                    forest[f].own.clear();
+                    let mut copy = forest[f].clone();
+                    copy.file.scene = if copy.file.scene >= 5 {
+                        2
+                    } else {
+                        copy.file.scene + 1
+                    };
+                    forest.push(copy);
+                }
+            }
+            Op::OldSave(f) => {
                 let f = f % n;
-                // A file holding no part is saved by such a build as it is: the same
-                // state, no save to speak of.
-                if forest[f]
-                    .file
-                    .b
-                    .progress_snapshots
-                    .iter()
-                    .all(|r| r.joined.is_empty())
-                {
+                saved_by_3_6_2(&mut forest[f].file);
+                forest[f].saved_by_3_6_2(&writes);
+            }
+            Op::Lose(f, damaged, snapshots) => {
+                let file = &mut forest[f % n].file;
+                // What a reader of the file sees of it (`Lineage::seen_beside`). With the
+                // record and the snapshots gone, and rows 3.6.2 saved, nothing shows that
+                // there was one: a file no merge can tell from one that never had any.
+                let seen = damaged || file.b.progress_snapshots.iter().any(|r| !r.is_bare());
+                let snapshots = snapshots && !file.b.lineage.snapshots.is_empty();
+                if !seen && !snapshots {
                     continue;
                 }
-                older_save(&mut forest[f].file, &mut clock);
-                forest[f].saved();
+                let left = std::mem::take(&mut file.b.lineage);
+                if snapshots {
+                    file.b.lineage = left;
+                    file.b.lineage.record = None;
+                }
+                file.b.lineage.lost = seen;
+                file.found = true;
+                // Which days lack words was in the record: nothing says it any more.
+                let short = std::mem::take(&mut forest[f % n].short);
+                forest[f % n].forgot.extend(short.into_keys());
             }
             Op::Churn(f) => {
                 let f = f % n;
                 for _ in 0..3 {
+                    if forest[f].below_its_start(today) {
+                        break;
+                    }
                     forest[f].own.clear();
                     let mut t = Held {
                         file: fork(&mut forest[f].file, &mut clock),
@@ -1721,6 +2100,7 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                         ..Default::default()
                     });
                     t.writes.insert(writes.len() - 1);
+                    t.wrote(today, book, 1, false);
                     t.saved();
                     join_in(&mut forest, f, &t, &writes, today, &mut clock)?;
                 }
@@ -1785,7 +2165,7 @@ fn a_forest_counts_whole_from_parts_what_snapshots_alone_left_out() {
             Op::Churn(3),
         ];
         if older {
-            ops.extend([Op::OlderSave(0), Op::OlderSave(3)]);
+            ops.extend([Op::OldSave(0), Op::OldSave(3)]);
         }
         ops.push(Op::Merge(0, 3));
         ops
@@ -2254,8 +2634,10 @@ proptest::proptest! {
 
     /// Rows read from files can hold anything: the merge, and the day it is written on
     /// started again on the merged text (`progress_management::merged`), never panic
-    /// nor wrap. Every merged day is one side's row, or a join whose every figure is
-    /// exactly this file's plus the copy's less the common state's.
+    /// nor wrap. Every merged day is one side's row, showing in every series what it
+    /// showed there (a row with no baseline is given one when the row before it is
+    /// another now), or a join whose every figure is exactly this file's plus the
+    /// copy's less the common state's.
     #[test]
     fn rows_holding_anything_never_panic_nor_wrap(
         base in proptest::collection::vec(proptest::option::of(any_row(1)), 2),
@@ -2333,10 +2715,23 @@ proptest::proptest! {
                 }
             }
             for (key, row) in &merged {
-                let one_side = [mine_days.get(key), theirs_days.get(key)]
-                    .into_iter()
-                    .flatten()
-                    .any(|r| said_by(r) == said_by(row));
+                let one_side = [&mine_days, &theirs_days].into_iter().any(|days| {
+                    days.get(key).is_some_and(|r| {
+                        let mut row = said_by(row);
+                        if r.baseline_word_count.is_none() {
+                            row.baseline_word_count = None;
+                        }
+                        if r.baseline_book_word_counts.is_empty() {
+                            row.baseline_book_word_counts.clear();
+                        }
+                        let series = std::iter::once(Series::Total)
+                            .chain(r.book_item_ids.iter().map(|b| Series::Book(*b)));
+                        said_by(r) == row
+                            && series
+                                .into_iter()
+                                .all(|s| raw(days, key, s) == raw(&merged, key, s))
+                    })
+                });
                 if one_side {
                     continue;
                 }
@@ -2360,6 +2755,51 @@ proptest::proptest! {
             }
             let today = chrono::NaiveDate::from_ymd_opt(2026, 8, 2).unwrap();
             // Fails only on rows whose dates do not read; never panics.
+            let _ = progress_management::merged::start_day_again(&mut m.b, today);
+        }
+    }
+
+    /// Rows holding anything, some as 3.6.2 keeps them, at any instants, in files whose
+    /// records name their state or not, with the common state at hand or not: never
+    /// panic nor wrap, whichever file is this project.
+    #[test]
+    fn bare_rows_holding_anything_never_panic_nor_wrap(
+        base in proptest::collection::vec(any_row(1), 3),
+        sides in proptest::collection::vec(
+            (proptest::collection::vec(
+                (readable_row(1), proptest::prelude::any::<bool>(), 0u32..60, 0u32..60),
+                3,
+            ), proptest::prelude::any::<bool>()),
+            2,
+        ),
+        snapshots in proptest::prelude::any::<bool>(),
+    ) {
+        let mut clock = Clock(0);
+        let mut a = start(0, &mut clock);
+        let mut b = a.clone();
+        let on_day = |d: i64, r: ProgressSnapshotFile| ProgressSnapshotFile { day: day(d), ..r };
+        for (d, r) in (1i64..).zip(base) {
+            set_day(&mut a, d, Some(on_day(d, r)), &mut clock);
+        }
+        if snapshots {
+            b = fork(&mut a, &mut clock);
+        }
+        for (f, (rows, old)) in [&mut a, &mut b].into_iter().zip(sides) {
+            f.b.progress_snapshots = (1i64..)
+                .zip(rows)
+                .map(|(d, (r, bare, created, updated))| ProgressSnapshotFile {
+                    created_at: format!("2026-08-0{d}T10:{created:02}:00+00:00"),
+                    updated_at: format!("2026-08-0{d}T10:{updated:02}:00+00:00"),
+                    ..on_day(d, if bare { as_3_6_2_keeps(&r) } else { r })
+                })
+                .collect();
+            if !old {
+                f.b = saved(f.b.clone(), &clock.tick());
+            }
+        }
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            let (mut m, _) = merge(x, y, 0, &mut clock);
+            let today = chrono::NaiveDate::from_ymd_opt(2026, 8, 3).unwrap();
             let _ = progress_management::merged::start_day_again(&mut m.b, today);
         }
     }
@@ -2811,7 +3251,7 @@ fn a_lone_part_that_cannot_be_right_is_not_read() {
         write_in(&mut c, 1, 1, 30, &mut clock);
         let (x, _) = merge(&a, &b, 30, &mut clock);
         let (mut y, _) = merge(&a2, &c, 40, &mut clock);
-        older_save(&mut y, &mut clock);
+        parts_taken_out(&mut y, &mut clock);
         let (mut x, y) = (without_snapshots(&x), without_snapshots(&y));
         for row in &mut x.b.progress_snapshots {
             for part in row.joined.iter_mut().filter(|p| p.state == a_state) {
@@ -2892,4 +3332,695 @@ fn two_rows_alike_but_for_their_parts_are_read_in_one_order() {
     };
     let (one, two) = (vec![with("a"), with("b")], vec![with("b"), with("a")]);
     assert_eq!(days_of(&one), days_of(&two));
+}
+
+// ── A file saved by Skribisto 3.6.2 ──────────────────────────────────────────
+
+/// `row` as Skribisto 3.6.2 saves it: the fields it knows, and nothing else.
+fn as_3_6_2_keeps(row: &ProgressSnapshotFile) -> ProgressSnapshotFile {
+    ProgressSnapshotFile {
+        counting_rule: 0,
+        baseline_word_count: None,
+        baseline_book_word_counts: Vec::new(),
+        joined: Vec::new(),
+        ..row.clone()
+    }
+}
+
+/// `f` opened and saved by Skribisto 3.6.2: every row left as it saves them, the record
+/// and the snapshots as they were.
+fn saved_by_3_6_2(f: &mut File) {
+    for row in &mut f.b.progress_snapshots {
+        *row = as_3_6_2_keeps(row);
+    }
+    f.found = true;
+}
+
+/// The row Skribisto 3.6.2 records for day `d`, the text of `f` as it stands: it takes the
+/// place of the day's row and of any filed up to two days ahead, whatever they held.
+fn recorded_by_3_6_2(f: &mut File, d: i64, clock: &mut Clock) {
+    let at = clock.tick();
+    let rows = &mut f.b.progress_snapshots;
+    let file_id = rows.iter().map(|r| r.file_id).max().unwrap_or(0) + 1;
+    rows.retain(|r| !(d..=d + 2).contains(&day_of(&r.day)));
+    rows.push(ProgressSnapshotFile {
+        file_id,
+        created_at: at.clone(),
+        updated_at: at.clone(),
+        day: day(d),
+        total_word_count: f.count,
+        total_char_count: None,
+        book_item_ids: f.books.keys().copied().collect(),
+        book_word_counts: f.books.values().copied().collect(),
+        counting_rule: 0,
+        baseline_word_count: None,
+        baseline_book_word_counts: Vec::new(),
+        joined: Vec::new(),
+    });
+    set_text(&mut f.b, f.scene, &format!("Written at {at}.\n"));
+    saved_by_3_6_2(f);
+}
+
+/// `words` written in `f` on day `d` with Skribisto 3.6.2.
+fn write_with_3_6_2(f: &mut File, d: i64, words: i64, clock: &mut Clock) {
+    f.count += words;
+    recorded_by_3_6_2(f, d, clock);
+}
+
+/// `f` opened by this build, that records the state it finds and saves its own after.
+fn opened_here(f: &mut File, clock: &mut Clock) {
+    put_on_record(f);
+    let at = clock.tick();
+    set_text(&mut f.b, f.scene, &format!("Written at {at}.\n"));
+    f.b = saved(std::mem::replace(&mut f.b, project()), &at);
+}
+
+/// `f` as it is read back from a file of `shape` it was written to.
+fn through(f: &File, shape: skrib_format::SkribShape) -> File {
+    let dir = tempfile::tempdir().unwrap();
+    let path = match shape {
+        skrib_format::SkribShape::ZipFile => dir.path().join("Novel.skrib"),
+        _ => dir.path().join("Novel"),
+    };
+    let path = path.to_string_lossy().into_owned();
+    skrib_format::write_bundle(&path, shape, &f.b).unwrap();
+    let mut read = f.clone();
+    read.b = skrib_format::read_bundle(&path).unwrap();
+    read
+}
+
+const SHAPES: [skrib_format::SkribShape; 2] = [
+    skrib_format::SkribShape::ZipFile,
+    skrib_format::SkribShape::ExplodedFolder,
+];
+
+/// `mine` with `other` brought in, each read off a single file, then off a folder, with
+/// the snapshots they hold and without: what each of `days` shows, the same in all four,
+/// and whether it was said. A day not said shows its first figure, the exact one; a day
+/// said shows this project's own.
+fn exact_or_said(mine: &File, other: &File, days: &[(i64, i64)], clock: &mut Clock) {
+    for shape in SHAPES {
+        for snapshots in [true, false] {
+            let (m, o) = (through(mine, shape), through(other, shape));
+            let (m, o) = if snapshots {
+                (m, o)
+            } else {
+                (without_snapshots(&m), without_snapshots(&o))
+            };
+            let (z, notices) = merge(&m, &o, 0, clock);
+            for (d, exact) in days {
+                let said = notices.contains(&Notice::DayKeptMine { day: day(*d) });
+                let figure = if said { shows(&m, *d) } else { *exact };
+                assert_eq!(
+                    shows(&z, *d),
+                    figure,
+                    "day {d}, {shape:?}, snapshots {snapshots}, said {said}"
+                );
+                let short =
+                    !z.b.lineage
+                        .record
+                        .as_ref()
+                        .unwrap()
+                        .short_of(&day(*d))
+                        .is_empty();
+                assert_eq!(short, said, "named short as it is said");
+            }
+        }
+    }
+}
+
+/// The desktop and a laptop on 3.6.2, the laptop's file "Save a copy for another device"
+/// of the desktop's: a hundred words on day 1, then the laptop wrote 20 on day 2 and the
+/// desktop `desktop`, and the laptop's file was brought in.
+fn a_laptop_on_3_6_2(desktop: i64, clock: &mut Clock) -> (File, File) {
+    let mut d = start(0, clock);
+    write(&mut d, 1, 100, clock);
+    let mut l = fork(&mut d, clock);
+    if desktop != 0 {
+        write(&mut d, 2, desktop, clock);
+    }
+    write_with_3_6_2(&mut l, 2, 20, clock);
+    let (z, notices) = merge(&d, &l, d.count + 20, clock);
+    assert!(!left_out(&notices));
+    assert_eq!((shows(&z, 1), shows(&z, 2)), (100, 20 + desktop));
+    (z, l)
+}
+
+/// Review 2, major 1. The laptop, on 3.6.2, was brought in once (7 and 20 words on day 2:
+/// 27), and goes on from its own file: 4 words on day 3 and none on day 2. Its record says
+/// nothing of the state brought in the first time: counted from the only state it does
+/// name, day 2 showed 47.
+#[test]
+fn a_laptop_on_3_6_2_brought_in_again_never_counts_its_words_twice() {
+    for updated in [false, true] {
+        let mut clock = Clock(0);
+        let (desktop, mut laptop) = a_laptop_on_3_6_2(7, &mut clock);
+        write_with_3_6_2(&mut laptop, 3, 4, &mut clock);
+        if updated {
+            opened_here(&mut laptop, &mut clock);
+        }
+        exact_or_said(&desktop, &laptop, &[(1, 100), (2, 27), (3, 4)], &mut clock);
+    }
+}
+
+/// Review 2, major 1: the laptop wrote 5 more on day 2 after it was brought in. With
+/// nothing written on the desktop that day, 45 was shown for 25; with 7, 52 for 32.
+#[test]
+fn a_laptop_on_3_6_2_that_wrote_more_that_day_is_counted_once_or_said() {
+    for (desktop, exact) in [(0, 25), (7, 32)] {
+        for updated in [false, true] {
+            let mut clock = Clock(0);
+            let (desktop, mut laptop) = a_laptop_on_3_6_2(desktop, &mut clock);
+            write_with_3_6_2(&mut laptop, 2, 5, &mut clock);
+            if updated {
+                opened_here(&mut laptop, &mut clock);
+            }
+            exact_or_said(&desktop, &laptop, &[(1, 100), (2, exact)], &mut clock);
+        }
+    }
+}
+
+/// Once the laptop is on this build and has been brought in, the state it was brought in
+/// at is on its record, and its days are counted whole again.
+#[test]
+fn a_laptop_updated_and_brought_in_is_counted_whole_from_then_on() {
+    let mut clock = Clock(0);
+    let (desktop, mut laptop) = a_laptop_on_3_6_2(7, &mut clock);
+    write_with_3_6_2(&mut laptop, 3, 4, &mut clock);
+    opened_here(&mut laptop, &mut clock);
+    let (mut desktop, _) = merge(&desktop, &laptop, 131, &mut clock);
+    write(&mut desktop, 4, 10, &mut clock);
+    write(&mut laptop, 4, 30, &mut clock);
+    let (z, notices) = merge(&desktop, &laptop, 171, &mut clock);
+    assert_eq!((shows(&z, 3), shows(&z, 4)), (4, 40));
+    assert!(!notices.contains(&Notice::DayKeptMine { day: day(4) }));
+}
+
+/// Review 2, major 1, the other way in: a copy whose `lineage.ron` is damaged, or gone.
+/// The desktop took in the laptop's word of day 2; the laptop's record is then lost, and
+/// its file brought in again with another word on day 3. Its snapshots left or not, the
+/// word of day 2 is never counted twice. And a file that took such a copy in does not
+/// pass for one that knows every state behind it.
+#[test]
+fn a_copy_whose_record_is_lost_never_counts_a_word_twice() {
+    for damaged in [true, false] {
+        for snapshots in [true, false] {
+            let mut clock = Clock(0);
+            let mut desktop = start(0, &mut clock);
+            write(&mut desktop, 1, 100, &mut clock);
+            let mut laptop = fork(&mut desktop, &mut clock);
+            write(&mut laptop, 2, 1, &mut clock);
+            let (desktop, _) = merge(&desktop, &laptop, 101, &mut clock);
+            write(&mut laptop, 3, 1, &mut clock);
+            let lost = losing_its_record(&laptop, damaged, snapshots);
+            assert!(lost.b.lineage.record.is_none());
+            let (z, _) = merge(&desktop, &lost, 102, &mut clock);
+            assert_eq!((shows(&z, 1), shows(&z, 2)), (100, 1));
+            let record = z.b.lineage.record.as_ref().unwrap();
+            assert_eq!(
+                record.forgotten.taken_in,
+                u64::MAX,
+                "what it named is not known"
+            );
+        }
+    }
+}
+
+/// `f` read back from a folder whose `lineage.ron` was damaged, or is gone, its snapshots
+/// with it when `snapshots` is false.
+fn losing_its_record(f: &File, damaged: bool, snapshots: bool) -> File {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("Novel");
+    let path = folder.to_string_lossy().into_owned();
+    skrib_format::write_bundle(&path, skrib_format::SkribShape::ExplodedFolder, &f.b).unwrap();
+    let record = folder.join(lineage::LINEAGE_FILE);
+    if damaged {
+        std::fs::write(&record, "(version: 1, head: (fp: \"").unwrap();
+    } else {
+        std::fs::remove_file(&record).unwrap();
+    }
+    if !snapshots {
+        let _ = std::fs::remove_dir_all(folder.join(lineage::LINEAGE_DIR));
+    }
+    let mut read = f.clone();
+    read.b = skrib_format::read_bundle(&path).unwrap();
+    read
+}
+
+/// Review 2, major 2. The desktop and a copy wrote 10 and 20 on day 2, joined to 30. The
+/// project goes to a laptop on 3.6.2, which opens and saves it. The desktop writes on day
+/// 3 and brings it back: day 2 showed 10, and day 1, the first of the history, nothing.
+/// Then with 5 more on day 2 on the desktop, which showed 15 for 35.
+#[test]
+fn rows_that_went_through_3_6_2_never_replace_this_files_own() {
+    for more in [0, 5] {
+        let mut clock = Clock(0);
+        let mut desktop = start(0, &mut clock);
+        write(&mut desktop, 1, 100, &mut clock);
+        let mut copy = fork(&mut desktop, &mut clock);
+        write(&mut desktop, 2, 10, &mut clock);
+        write(&mut copy, 2, 20, &mut clock);
+        let (mut desktop, _) = merge(&desktop, &copy, 130, &mut clock);
+        assert_eq!((shows(&desktop, 1), shows(&desktop, 2)), (100, 30));
+        let mut laptop = fork(&mut desktop, &mut clock);
+        saved_by_3_6_2(&mut laptop);
+        assert_eq!((shows(&laptop, 1), shows(&laptop, 2)), (0, 10));
+        if more > 0 {
+            write(&mut desktop, 2, more, &mut clock);
+        }
+        write(&mut desktop, 3, 7, &mut clock);
+        let days = [(1, 100), (2, 30 + more), (3, 7)];
+        exact_or_said(&desktop, &laptop, &days, &mut clock);
+        exact_or_said(&laptop, &desktop, &days, &mut clock);
+        // Not written on by the laptop, nothing is said of the days: with no snapshot
+        // either, but of the one written on since.
+        for (p, q) in [(&desktop, &laptop), (&laptop, &desktop)] {
+            let (z, notices) = merge(p, q, 137 + more, &mut clock);
+            assert!(!left_out(&notices), "{notices:?}");
+            assert_eq!((shows(&z, 1), shows(&z, 2)), (100, 30 + more));
+            let (z, notices) = merge(&without_snapshots(p), &without_snapshots(q), 0, &mut clock);
+            assert_eq!(shows(&z, 1), 100);
+            assert_eq!(left_out(&notices), more > 0);
+        }
+    }
+}
+
+/// Review 2, major 2: 5 words written on the joined day with 3.6.2. The row is not the one
+/// the two files had in common: it shows 35, and with the desktop's own 4 that day, 39.
+#[test]
+fn a_row_3_6_2_wrote_more_words_on_is_not_taken_for_the_one_it_was() {
+    for (more, updated) in [(0, false), (4, false), (0, true), (4, true)] {
+        let mut clock = Clock(0);
+        let mut desktop = start(0, &mut clock);
+        write(&mut desktop, 1, 100, &mut clock);
+        let mut copy = fork(&mut desktop, &mut clock);
+        write(&mut desktop, 2, 10, &mut clock);
+        write(&mut copy, 2, 20, &mut clock);
+        let (mut desktop, _) = merge(&desktop, &copy, 130, &mut clock);
+        // The merge starts its day again on the merged text.
+        {
+            let row = desktop
+                .b
+                .progress_snapshots
+                .iter_mut()
+                .find(|r| r.day == day(2))
+                .unwrap();
+            row.total_word_count = 130;
+            row.baseline_word_count = Some(100);
+            row.updated_at = clock.tick();
+        }
+        desktop.b = saved(desktop.b, &clock.tick());
+        let mut laptop = fork(&mut desktop, &mut clock);
+        write_with_3_6_2(&mut laptop, 2, 5, &mut clock);
+        if updated {
+            opened_here(&mut laptop, &mut clock);
+            write(&mut laptop, 2, 1, &mut clock);
+        }
+        let typed = if updated { 6 } else { 5 };
+        if more > 0 {
+            write(&mut desktop, 2, more, &mut clock);
+        }
+        let days = [(1, 100), (2, 30 + more + typed)];
+        exact_or_said(&desktop, &laptop, &days, &mut clock);
+        let (z, notices) = merge(&desktop, &laptop, 0, &mut clock);
+        assert_eq!(shows(&z, 2), 30 + more + typed, "the snapshot is there");
+        assert!(!left_out(&notices));
+    }
+}
+
+/// Review 2, major 2: 25 days of history in a folder a sync service keeps, no snapshot
+/// anywhere, one save by 3.6.2 and a day written on each side. The days nobody wrote on
+/// are not said, nor named short.
+#[test]
+fn a_history_saved_once_by_3_6_2_says_nothing_of_the_days_nobody_wrote_on() {
+    let mut clock = Clock(0);
+    let mut desktop = start(0, &mut clock);
+    for d in 1..=25 {
+        write(&mut desktop, d, 10 + d, &mut clock);
+    }
+    let mut laptop = desktop.clone();
+    laptop.scene = 3;
+    write_with_3_6_2(&mut laptop, 27, 8, &mut clock);
+    write(&mut desktop, 26, 9, &mut clock);
+    for (p, q) in [(&desktop, &laptop), (&laptop, &desktop)] {
+        let (p, q) = (
+            through(p, skrib_format::SkribShape::ExplodedFolder),
+            through(q, skrib_format::SkribShape::ExplodedFolder),
+        );
+        let (z, notices) = merge(&p, &q, 0, &mut clock);
+        assert!(!left_out(&notices), "{notices:?}");
+        assert!(z.b.lineage.record.as_ref().unwrap().short_days.is_empty());
+        for d in 1..=25 {
+            assert_eq!(shows(&z, d), 10 + d, "day {d}");
+        }
+        assert_eq!((shows(&z, 26), shows(&z, 27)), (9, 8));
+    }
+}
+
+/// A row with no baseline is measured from the row of the day before. Taken from the copy
+/// into a history where another count stands there, it still shows what it showed: the
+/// laptop's 4 words of day 3, on 3.6.2, are not made 17 by the desktop's own day 2.
+#[test]
+fn a_day_taken_from_the_copy_shows_what_it_showed_there() {
+    let mut clock = Clock(0);
+    let (mut desktop, mut laptop) = a_laptop_on_3_6_2(7, &mut clock);
+    write_with_3_6_2(&mut laptop, 3, 4, &mut clock);
+    let (z, _) = merge(&desktop, &laptop, 131, &mut clock);
+    assert_eq!(shows(&z, 3), 4);
+    // And a row of this project, a day of the copy's put before it.
+    write_with_3_6_2(&mut desktop, 5, 6, &mut clock);
+    write_with_3_6_2(&mut laptop, 4, 50, &mut clock);
+    let showed = shows(&desktop, 5);
+    let (z, _) = merge(&desktop, &laptop, 0, &mut clock);
+    assert_eq!((shows(&z, 4), shows(&z, 5)), (50, showed));
+}
+
+/// A project of Japanese is counted by another rule in 3.6.2: its count and this build's
+/// are not two counts of one text, and the difference between them is no figure. The day
+/// is kept and said; a day only the copy holds is taken, and said to lack words.
+#[test]
+fn a_day_counted_by_two_rules_is_never_measured_across_them() {
+    let mut clock = Clock(0);
+    let mut desktop = start(0, &mut clock);
+    desktop.b.manifest.work.dict_language = vec!["ja-JP".into()];
+    write(&mut desktop, 1, 100, &mut clock);
+    let mut laptop = fork(&mut desktop, &mut clock);
+    write(&mut desktop, 2, 7, &mut clock);
+    laptop.count = 30;
+    write_with_3_6_2(&mut laptop, 2, 5, &mut clock);
+    write_with_3_6_2(&mut laptop, 3, 5, &mut clock);
+    let (z, notices) = merge(&desktop, &laptop, 0, &mut clock);
+    assert_eq!(shows(&z, 2), 7);
+    assert!(notices.contains(&Notice::DayKeptMine { day: day(2) }));
+    // Day 3 is measured from 3.6.2's own day 2, by its own rule.
+    assert_eq!(shows(&z, 3), 5);
+    assert!(!notices.contains(&Notice::DayShortInCopy { day: day(3) }));
+    let mut idle = fork(&mut desktop, &mut clock);
+    let mut other = fork(&mut idle, &mut clock);
+    other.count = 40;
+    write_with_3_6_2(&mut other, 4, 5, &mut clock);
+    write(&mut idle, 5, 1, &mut clock);
+    let (_, notices) = merge(&idle, &other, 0, &mut clock);
+    assert!(notices.contains(&Notice::DayShortInCopy { day: day(4) }));
+}
+
+/// What the forests found, kept: each sequence, before the rule it names, showed another
+/// figure than the words written, and said nothing.
+#[test]
+fn the_sequences_the_forests_found_stay_exact_or_said() {
+    use Op::*;
+    let of_three = |more: &[Op]| {
+        let mut ops = vec![
+            Write(0, 0, 100),
+            NextDay,
+            Fork(0),
+            Fork(0),
+            Write(0, 0, 10),
+            Write(2, 1, 20),
+            Merge(0, 2),
+        ];
+        ops.extend_from_slice(more);
+        ops
+    };
+    let sequences: [(&str, Vec<Op>, Option<usize>); 11] = [
+        (
+            "a figure given back is not counted again from a state that showed none",
+            vec![
+                Fork(0),
+                Fork(0),
+                OldWrite(2, 0, 1),
+                Merge(0, 2),
+                Duplicate(3),
+                Write(3, 0, 0),
+                Write(2, 0, 0),
+                Merge(2, 1),
+                Merge(2, 3),
+            ],
+            None,
+        ),
+        (
+            "of the merges a record forgot, others may come before the latest",
+            vec![
+                Fork(0),
+                Write(1, 0, 0),
+                Write(2, 0, 1),
+                NextDay,
+                Merge(1, 2),
+                OldSave(1),
+                Fork(0),
+                Churn(1),
+                Merge(2, 1),
+            ],
+            Some(1),
+        ),
+        (
+            "a Book first held by a row 3.6.2 wrote shows nothing there",
+            vec![
+                OldSave(0),
+                RemoveBook(0, 1),
+                Fork(0),
+                NextDay,
+                Lose(0, false, false),
+                OldWrite(1, 1, 1),
+                Fork(2),
+                Merge(1, 2),
+                Merge(0, 1),
+                Merge(2, 3),
+            ],
+            None,
+        ),
+        (
+            "one bare row in two files, given back in one alone",
+            vec![
+                Duplicate(0),
+                Write(1, 0, 1),
+                NextDay,
+                Churn(2),
+                NextDay,
+                Merge(1, 0),
+                OldSave(0),
+                OldSave(1),
+                Write(0, 0, 0),
+                Merge(2, 1),
+            ],
+            None,
+        ),
+        (
+            "one bare row that shows another figure in each of two files",
+            vec![
+                Fork(0),
+                OldWrite(1, 0, 1),
+                NextDay,
+                OldWrite(2, 0, 0),
+                NextDay,
+                Merge(1, 0),
+                OldSave(1),
+                Shared(0, 0, 0, 0),
+                Merge(1, 2),
+            ],
+            None,
+        ),
+        (
+            "a row found after a merge is not measured, nor shown as it stands",
+            vec![
+                Duplicate(0),
+                Write(1, 0, 0),
+                Fork(1),
+                Fork(3),
+                Write(3, 0, 1),
+                NextDay,
+                Merge(2, 3),
+                OldSave(2),
+                Merge(0, 2),
+            ],
+            None,
+        ),
+        (
+            "two rows of one count written at two instants are two",
+            vec![
+                OldSave(0),
+                Duplicate(0),
+                OldWrite(1, 1, 1),
+                Write(1, 1, -1),
+                Merge(0, 1),
+            ],
+            None,
+        ),
+        (
+            "a day only the copy holds, that nothing can measure",
+            vec![
+                Fork(0),
+                Duplicate(0),
+                RemoveBook(0, 0),
+                NextDay,
+                Write(0, 0, 1),
+                OldSave(3),
+                Churn(3),
+                Merge(1, 0),
+            ],
+            None,
+        ),
+        (
+            "a row joined, then saved bare, that reads as the one it was",
+            vec![
+                Fork(0),
+                NextDay,
+                Write(1, 0, 1),
+                Fork(0),
+                Duplicate(0),
+                OldWrite(0, 0, 0),
+                NextDay,
+                Send(0, 2),
+                Merge(0, 1),
+                OldWrite(0, 0, 0),
+                Merge(2, 0),
+            ],
+            None,
+        ),
+        (
+            "a file in the place of one that lost its record",
+            of_three(&[
+                Write(1, 0, 1),
+                Merge(1, 2),
+                Send(0, 2),
+                NextDay,
+                Merge(2, 1),
+                Lose(2, false, false),
+                Send(0, 1),
+                NextDay,
+                Merge(2, 0),
+            ]),
+            None,
+        ),
+        (
+            "two files saved bare after each took the other in",
+            vec![
+                Churn(0),
+                Fork(0),
+                Fork(0),
+                NextDay,
+                Shared(0, 2, 0, 1),
+                OldSave(0),
+                NextDay,
+                Merge(1, 0),
+                Merge(3, 2),
+                Fork(0),
+                OldSave(3),
+                Merge(1, 0),
+                Merge(3, 1),
+            ],
+            None,
+        ),
+    ];
+    for (what, ops, cap) in sequences {
+        if let Err(e) = forest(ops, cap) {
+            panic!("{what}: {e}");
+        }
+    }
+}
+
+/// A laptop saved the project with 3.6.2, was updated, and is brought into the desktop. It
+/// then takes in a file that never went through 3.6.2, which gives its day 1 back what
+/// 3.6.2 had dropped, and both write on that day. The state the two have in common showed
+/// none of the 100 words: counted from it, the day would show them twice.
+#[test]
+fn a_day_two_files_were_given_back_is_not_counted_from_the_state_that_lacked_it() {
+    let mut clock = Clock(0);
+    let mut desktop = start(0, &mut clock);
+    write(&mut desktop, 1, 100, &mut clock);
+    let mut third = fork(&mut desktop, &mut clock);
+    let mut laptop = fork(&mut desktop, &mut clock);
+    saved_by_3_6_2(&mut laptop);
+    set_text(&mut laptop.b, laptop.scene, "Saved with 3.6.2.\n");
+    let from_laptop = fork(&mut laptop, &mut clock);
+    assert_eq!(shows(&from_laptop, 1), 0);
+    write(&mut desktop, 2, 1, &mut clock);
+    write(&mut third, 2, 1, &mut clock);
+    let mut brought_in = |f: &File, other: &File| {
+        let (f, notices) = merge(f, other, 101, &mut clock);
+        assert!(!left_out(&notices), "{notices:?}");
+        assert_eq!(shows(&f, 1), 100);
+        f
+    };
+    let mut desktop = brought_in(&desktop, &from_laptop);
+    let mut laptop = brought_in(&laptop, &third);
+    write(&mut desktop, 1, 5, &mut clock);
+    write(&mut laptop, 1, 4, &mut clock);
+    for (mine, other, own) in [(&desktop, &laptop, 105), (&laptop, &desktop, 104)] {
+        let (z, notices) = merge(mine, other, 111, &mut clock);
+        let said = notices.contains(&Notice::DayKeptMine { day: day(1) });
+        assert_eq!(shows(&z, 1), if said { own } else { 109 });
+    }
+}
+
+/// Two files hold the same content, and the copy's record names a state whose words of
+/// day 1 are not in it that this project was never told of: said, and named here too.
+#[test]
+fn a_file_of_the_same_content_tells_what_its_day_lacks() {
+    let mut clock = Clock(0);
+    let mut mine = start(0, &mut clock);
+    write(&mut mine, 1, 10, &mut clock);
+    let mut other = mine.clone();
+    let left_out_of_it = "a".repeat(32);
+    let record = other.b.lineage.record.as_mut().unwrap();
+    record.short_days.insert(lineage::ShortDay {
+        day: day(1),
+        state: left_out_of_it.clone(),
+    });
+    let (z, notices) = merge(&mine, &other, 10, &mut clock);
+    assert!(notices.contains(&Notice::DayKeptMine { day: day(1) }));
+    let record = z.b.lineage.record.as_ref().unwrap();
+    assert!(record.short_of(&day(1)).contains(left_out_of_it.as_str()));
+    // Told once, it is not said again.
+    let (_, notices) = merge(&z, &other, 10, &mut clock);
+    assert!(!left_out(&notices));
+}
+
+/// Two files put side by side by hand, each with as many words on the same day and no
+/// state on record in common: the day keeps this file's 49 of the 98 written, and says
+/// so, though the two rows say the same.
+#[test]
+fn equal_counts_with_no_state_in_common_are_said_when_the_day_is_named_short() {
+    let mut clock = Clock(0);
+    let mut mine = start(0, &mut clock);
+    let mut other = File {
+        b: mine.b.clone(),
+        ..mine.clone()
+    };
+    for f in [&mut mine, &mut other] {
+        f.b.lineage = Default::default();
+        write(f, 1, 49, &mut clock);
+    }
+    let (m, notices) = merge(&mine, &other, 98, &mut clock);
+    assert_eq!(shows(&m, 1), 49);
+    assert!(left_out(&notices), "{notices:?}");
+    let record = m.b.lineage.record.as_ref().unwrap();
+    assert!(!record.short_of(&day(1)).is_empty());
+}
+
+/// A day spelled another way in the copy is the same day: joined, and named short under
+/// one name.
+#[test]
+fn a_day_spelled_another_way_is_the_same_day() {
+    let mut clock = Clock(0);
+    let mut mine = start(100, &mut clock);
+    let mut other = fork(&mut mine, &mut clock);
+    write(&mut mine, 2, 10, &mut clock);
+    write(&mut other, 2, 20, &mut clock);
+    for row in &mut other.b.progress_snapshots {
+        row.day = row.day.replace("+00:00", "Z");
+    }
+    let at = clock.tick();
+    other.b = saved(other.b, &at);
+    let (m, notices) = merge(&mine, &other, 130, &mut clock);
+    let rows = |f: &File| f.b.progress_snapshots.len();
+    assert_eq!((rows(&m), shows(&m, 2)), (rows(&mine), 30));
+    assert!(!left_out(&notices), "{notices:?}");
+    let other = without_snapshots(&other);
+    let (m, notices) = merge(&without_snapshots(&mine), &other, 130, &mut clock);
+    assert!(left_out(&notices));
+    assert_eq!(shows(&m, 2), 10);
+    let record = m.b.lineage.record.as_ref().unwrap();
+    let named: BTreeSet<&str> = record.short_days.iter().map(|s| s.day.as_str()).collect();
+    assert_eq!(named, BTreeSet::from([day(2).as_str()]));
 }
