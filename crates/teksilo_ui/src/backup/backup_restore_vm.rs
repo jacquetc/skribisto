@@ -51,6 +51,7 @@ use frontend::common::entities::WorkShape;
 use frontend::common::event::Event;
 use frontend::direct_access::UpdateWorkInfoDto;
 use frontend::work_management::SaveAsDto;
+use frontend::work_management::folder_swap::rename as folder_rename;
 use skrib_format::mark_existing_as_backup;
 
 use crate::app_ids::AppIds;
@@ -599,19 +600,35 @@ fn temp_sibling_path(path: &Path, tag: &str) -> PathBuf {
 /// the new one into `target`, then remove the old one. If the second rename
 /// fails, the first is rolled back (the original folder moves right back to
 /// `target`) before the error is returned — so the only failure window is a
-/// single `rename` syscall, never a half-written tree.
+/// single `rename` syscall, never a half-written tree. A file another program
+/// put at `target` meanwhile stops both, on every system: the original then stays
+/// aside, whole, and the error says where.
 fn atomic_replace(temp: &Path, target: &Path, as_folder: bool) -> std::io::Result<()> {
     if as_folder && target.exists() {
         let aside = temp_sibling_path(target, "restore-old");
-        std::fs::rename(target, &aside)?;
-        if let Err(e) = std::fs::rename(temp, target) {
-            let _ = std::fs::rename(&aside, target); // put the original back
-            return Err(e);
-        }
+        folder_rename(target, &aside)?;
+        put_in_place(temp, target, &aside)?;
         let _ = std::fs::remove_dir_all(&aside); // best-effort cleanup
         Ok(())
     } else {
         std::fs::rename(temp, target)
+    }
+}
+
+/// The second step of a folder's [`atomic_replace`], and its way back.
+fn put_in_place(temp: &Path, target: &Path, aside: &Path) -> std::io::Result<()> {
+    let Err(e) = folder_rename(temp, target) else {
+        return Ok(());
+    };
+    match folder_rename(aside, target) {
+        Ok(()) => Err(e),
+        Err(back) => Err(std::io::Error::new(
+            e.kind(),
+            format!(
+                "{e}; the project could not be put back either ({back}): it is whole at {}",
+                aside.display()
+            ),
+        )),
     }
 }
 
@@ -854,6 +871,30 @@ mod tests {
 
         assert_eq!(std::fs::read(&target).unwrap(), b"new");
         assert!(!temp.exists());
+    }
+
+    /// Something put a file at the project's name between the two renames: it is not
+    /// replaced, and the project stays aside, whole, where the error says.
+    #[test]
+    fn a_file_in_the_way_of_a_restored_folder_is_not_replaced() {
+        let d = tempdir().unwrap();
+        let (temp, target, aside) = (
+            d.path().join("new"),
+            d.path().join("proj"),
+            d.path().join("old"),
+        );
+        for (folder, text) in [(&temp, "restored"), (&aside, "original")] {
+            std::fs::create_dir(folder).unwrap();
+            std::fs::write(folder.join("project.skrib"), text).unwrap();
+        }
+        std::fs::write(&target, "in the way").unwrap();
+        let e = put_in_place(&temp, &target, &aside).unwrap_err();
+        assert!(e.to_string().contains(&*aside.to_string_lossy()), "{e}");
+        assert_eq!(std::fs::read(&target).unwrap(), b"in the way");
+        assert_eq!(
+            std::fs::read(aside.join("project.skrib")).unwrap(),
+            b"original"
+        );
     }
 
     #[test]

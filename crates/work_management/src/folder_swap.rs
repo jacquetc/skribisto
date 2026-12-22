@@ -759,7 +759,8 @@ struct SwapLock {
 ///
 /// By what the file system numbers the file with, not by its dates: Windows gives
 /// a file made again under a name just freed the creation date of the one that had
-/// it. Those dates are looked at only where a drive there numbers no file.
+/// it. Those dates are looked at only where the numbers cannot be had there: a drive
+/// that gives none, a file that cannot be opened again.
 fn same_file(file: &std::fs::File, path: &Path) -> bool {
     let Ok(named) = std::fs::symlink_metadata(path) else {
         return false;
@@ -1056,9 +1057,10 @@ fn remove_new(names: &Names) {
 /// has open cannot be renamed until it lets go: tried again for about two
 /// seconds there.
 ///
-/// A file at `to` is never replaced by a folder. Elsewhere the system refuses it;
-/// Windows would put the folder in the file's place, so it is looked at first.
-fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+/// A folder is not put in the place of a file at `to`. Elsewhere the system refuses
+/// it; Windows would replace the file, so it is looked at just before each try there
+/// (a file that comes between the look and the rename is still replaced).
+pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut tries = if cfg!(windows) { 8u32 } else { 1 };
     loop {
         #[cfg(windows)]
