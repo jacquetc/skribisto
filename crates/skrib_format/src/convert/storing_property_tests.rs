@@ -349,10 +349,13 @@ fn a_line() -> impl Strategy<Value = String> {
 
 /// Lines, and one time in four the same lines inside a div nothing closes: one block
 /// then holds them all, so a single line a load refuses has the whole text stored as
-/// its words, every other line with it.
+/// its words, every other line with it. One time in eight, they follow a blank line and
+/// an attribute line, both in the text's first piece.
 fn a_text() -> impl Strategy<Value = String> {
     (
-        proptest::sample::select(vec!["", "", "", "::: x\n"]),
+        // Eight for the odds of one in four and one in eight, in an order that leaves
+        // the failures saved for this property the texts they were saved for.
+        proptest::sample::select(vec!["", "", "", "", "", "\n{.c}\n", "::: x\n", "::: x\n"]),
         proptest::collection::vec(
             (
                 a_line(),
