@@ -54,6 +54,44 @@ fn one_at_a_time() -> MutexGuard<'static, ()> {
     held
 }
 
+thread_local! {
+    /// For a test: the asynchronous runtime the guest's window opened next is given.
+    /// The test ticks it; with none, a window does everything on its own thread.
+    static GUEST_RUNTIME: RefCell<Option<AsyncRuntimeHandle>> = const { RefCell::new(None) };
+}
+
+/// Takes the runtime away when dropped, also while a failed test unwinds.
+struct NoRuntime;
+
+impl Drop for NoRuntime {
+    fn drop(&mut self) {
+        GUEST_RUNTIME.with(|r| *r.borrow_mut() = None);
+    }
+}
+
+/// For a test: the clock of the guests' sessions reached next, the system's when
+/// there is none.
+static GUEST_CLOCK: Mutex<Option<Arc<device_link::ManualClock>>> = Mutex::new(None);
+
+/// Gives the guests the system's clock back when dropped, also while a failed test
+/// unwinds.
+struct SystemClockAgain;
+
+impl Drop for SystemClockAgain {
+    fn drop(&mut self) {
+        *GUEST_CLOCK.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    }
+}
+
+/// [`setup`], for a guest: on [`GUEST_CLOCK`] when there is one.
+fn guest_setup() -> Setup {
+    let mut setup = setup();
+    if let Some(clock) = &*GUEST_CLOCK.lock().unwrap_or_else(|p| p.into_inner()) {
+        setup.clock = clock.clone();
+    }
+    setup
+}
+
 fn setup() -> Setup {
     Setup {
         policy: device_link::AddressPolicy::Loopback,
@@ -89,7 +127,7 @@ impl LongOperation for LoopbackReach {
         };
         let reached = linking::reach_told_with(
             &self.0,
-            &setup(),
+            &guest_setup(),
             &*progress,
             cancel,
             Arc::new(move |said: &str| {
@@ -117,12 +155,15 @@ static REACH_HELD: AtomicBool = AtomicBool::new(false);
 /// For a test: a reach that has registered its session waits before it answers.
 static REACHED_HELD: AtomicBool = AtomicBool::new(false);
 
-/// Lets held reaches answer when dropped, also while a failed test unwinds.
+/// Lets held reaches run, hear their cancel and answer when dropped, also while a
+/// failed test unwinds.
 struct ReleaseReached;
 
 impl Drop for ReleaseReached {
     fn drop(&mut self) {
-        REACHED_HELD.store(false, std::sync::atomic::Ordering::SeqCst);
+        for held in [&REACH_HELD, &REACH_DEAF, &REACHED_HELD] {
+            held.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 }
 
@@ -334,7 +375,13 @@ impl Side {
             loopback(),
         );
         let (mut tree, posted, toasts, toast_host) =
-            crate::test_support::tree_with_delivered_events_and_toasts(&project.app_ctx);
+            crate::test_support::tree_with_delivered_events_and_toasts(
+                &project.app_ctx,
+                // The guest's window only: the host's is as in every other test.
+                GUEST_RUNTIME
+                    .with(|r| r.borrow().clone())
+                    .filter(|_| name == "Laptop"),
+            );
         tree.set_window_state(teksilo::core::window::WindowState::new(
             teksilo::core::WindowStateInit {
                 id: window(),
@@ -3046,6 +3093,103 @@ fn the_guests_question_follows_the_host_away() {
         assert!(!guest.shows("Send"));
         assert!(guest.shows("Try again"));
         assert!(linking::open_session_ids().is_empty());
+    });
+}
+
+/// The connection is lost while the guest's writer decides (the host says no more
+/// that it is still there, and never said goodbye): the question comes down, and
+/// says the connection was lost, not that the host closed its session.
+#[test]
+fn a_connection_lost_while_the_guest_decides_is_said() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let clock = Arc::new(device_link::ManualClock::new());
+        let _clock = SystemClockAgain;
+        *GUEST_CLOCK.lock().unwrap() = Some(clock.clone());
+        let (mut host, mut guest) = two_computers();
+        up_to_the_guests_question(&mut host, &mut guest);
+        // Only the guest's clock moves: the host, on its own, has nothing to say yet.
+        // Each interval once the guest has said it is there in the one before.
+        let sent = || device_link::KEEPALIVES_SENT.load(std::sync::atomic::Ordering::SeqCst);
+        for _ in 0..=device_link::KEEPALIVES_UNHEARD + 3 {
+            let before = sent();
+            clock.advance(device_link::KEEPALIVE_EVERY);
+            until_one(&mut guest, "the guest looks", |g| {
+                sent() > before || matches!(g.vm.stage(), Stage::Ended(_))
+            });
+        }
+        until_one(&mut guest, "the guest is told", |g| {
+            matches!(g.vm.stage(), Stage::Ended(_))
+        });
+        assert!(
+            matches!(
+                guest.ending(),
+                Ending::Refused { step: Step::Confirm, ref error, .. }
+                    if error.starts_with(frontend::link_management::PEER_GONE_TAG)
+            ),
+            "{:?}",
+            guest.ending()
+        );
+        assert!(guest.shows(
+            "The connection to the other device was lost before you answered. Nothing was sent."
+        ));
+        assert!(!guest.shows("Send"));
+    });
+}
+
+/// With an asynchronous runtime, as the program has, the session a reach hands back
+/// to a dialog that has gone is closed off the window's thread: the window has
+/// heard the reach end and the session is still open until the runtime runs.
+/// (Closing waits for the other device, up to about two seconds.)
+#[test]
+fn a_session_nobody_waits_for_is_closed_off_the_windows_thread() {
+    let _one = one_at_a_time();
+    with_real_messages(|| {
+        let runtime = AsyncRuntimeHandle::new();
+        let _runtime = NoRuntime;
+        GUEST_RUNTIME.with(|r| *r.borrow_mut() = Some(runtime.clone()));
+        let _release = ReleaseReached;
+        let (mut host, mut guest) = two_computers();
+        host.open_dialog();
+        host.click("Show a code");
+        show_code(&mut host);
+        let Stage::ShowingCode { shown, .. } = host.vm.stage() else {
+            panic!("{:?}", host.vm.stage());
+        };
+        guest.open_dialog();
+        guest.click("Enter a code");
+        guest.type_into(0, &shown.addresses[0]);
+        guest.type_into(1, &shown.typed_code);
+        REACH_HELD.store(true, std::sync::atomic::Ordering::SeqCst);
+        REACH_DEAF.store(true, std::sync::atomic::Ordering::SeqCst);
+        guest.click("Connect");
+        until_one(
+            &mut guest,
+            "the reach starts",
+            |g| matches!(g.vm.stage(), Stage::Joining { ref run, .. } if run.step == Step::Reach && run.op.is_some()),
+        );
+        guest.dialog_taken_down();
+        assert!(!guest.vm.inner.abandoned.borrow().is_empty());
+        REACH_HELD.store(false, std::sync::atomic::Ordering::SeqCst);
+        until_one(&mut guest, "the window hears the reach end", |g| {
+            g.vm.inner.abandoned.borrow().is_empty()
+        });
+        // The host's session, and the guest's that nobody waits for.
+        assert_eq!(
+            linking::open_session_ids().len(),
+            2,
+            "closed on the window's thread"
+        );
+        until(&mut host, &mut guest, "the host is told no", |h, _| {
+            runtime.tick();
+            matches!(h.vm.stage(), Stage::Ended(_))
+        });
+        assert!(matches!(
+            host.ending(),
+            Ending::Refused { step: Step::Await, ref error, .. }
+                if error.starts_with(frontend::link_management::PEER_DECLINED_TAG)
+        ));
+        assert!(linking::open_session_ids().is_empty(), "nothing is held");
     });
 }
 

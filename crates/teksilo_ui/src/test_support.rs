@@ -135,11 +135,13 @@ pub(crate) fn tree_with_delivered_events(app_ctx: &Rc<AppContext>) -> (WidgetTre
 /// registry is returned for the test to bind its window to a Work, as the
 /// application does (`ToastRegistry::set_window_audience`): a toast about a Work
 /// is shown only in the windows on that Work. The last value is the host, under
-/// which the toasts are built.
+/// which the toasts are built. `runtime`, when given, is the application's
+/// asynchronous runtime, which the test ticks itself.
 // Its only users are flow tests, which the `mocks` build does not compile.
 #[cfg(not(feature = "mocks"))]
 pub(crate) fn tree_with_delivered_events_and_toasts(
     app_ctx: &Rc<AppContext>,
+    runtime: Option<teksilo::prelude::AsyncRuntimeHandle>,
 ) -> (WidgetTree, PostedEvents, ToastRegistry, WidgetId) {
     use teksilo::widgets::{ToastHost, ToastInstallOptions};
 
@@ -150,6 +152,12 @@ pub(crate) fn tree_with_delivered_events_and_toasts(
     let registry = ToastRegistry::new(options.clone());
     let mut state: HashMap<TypeId, Box<dyn Any>> = HashMap::new();
     state.insert(TypeId::of::<ToastRegistry>(), Box::new(registry.clone()));
+    if let Some(runtime) = runtime {
+        state.insert(
+            TypeId::of::<teksilo::prelude::AsyncRuntimeHandle>(),
+            Box::new(runtime),
+        );
+    }
     let mut tree = WidgetTree::new();
     let client = EventHubClient::new(&app_ctx.event_hub);
     client.start(app_ctx.shutdown_rx.clone());
