@@ -1585,7 +1585,13 @@ pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAs
             let mut buf = vec![0u8; 1 << 16];
             loop {
                 let n = match std::io::Read::read(&mut from, &mut buf) {
-                    Ok(0) => break,
+                    // Synced through the handle that wrote it: Windows syncs no
+                    // file opened only to be read.
+                    Ok(0) => {
+                        to.sync_all()
+                            .with_context(|| format!("syncing {}", to_path.display()))?;
+                        break;
+                    }
                     Ok(n) => n,
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                     // Unreadable part-way: what was read of it is dropped.
@@ -1597,11 +1603,6 @@ pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAs
                 };
                 std::io::Write::write_all(&mut to, &buf[..n])
                     .with_context(|| format!("writing {}", to_path.display()))?;
-            }
-            if to_path.exists() {
-                std::fs::File::open(&to_path)
-                    .and_then(|f| f.sync_all())
-                    .with_context(|| format!("syncing {}", to_path.display()))?;
             }
         }
         sync_folder(&partial).with_context(|| format!("syncing {}", partial.display()))?;
