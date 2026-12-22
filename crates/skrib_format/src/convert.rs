@@ -260,16 +260,16 @@ pub fn storable_djot(djot: String) -> Result<StorableDjot> {
 /// A change of form must change nothing else. The result is kept only when it reads
 /// as the same text, block for block, as `djot` does, and every link and picture
 /// finds what it found: the same element by its id (the first that has it, and no
-/// more of them than before), or the same address byte for byte. Otherwise `djot` is
-/// returned as it was written, and is stored as typed, all of it: that happens when
-/// composing a heading would give it an id another element has, or would let a link
-/// find a heading it did not find. Composing the rest and keeping only that heading
-/// and its links as typed was not done: the heading, its links and the elements
-/// whose ids it meets would each need the same proof, for a case a writer meets only
-/// by mixing the two forms of one letter in headings and their addresses, and a text
-/// stored as typed loses nothing (search and mentions compare the composed form of
-/// both sides). A text a load would refuse is returned as it is, never parsed: the
-/// caller's own check deals with it.
+/// more of them than before), or the same address byte for byte, and has the
+/// attributes it had. Otherwise `djot` is returned as it was written, and is stored
+/// as typed, all of it: that happens when composing a heading would give it an id
+/// another element has, or would let a link find a heading it did not find. Composing
+/// the rest and keeping only that heading and its links as typed was not done: the
+/// heading, its links and the elements whose ids it meets would each need the same
+/// proof, for a case a writer meets only by mixing the two forms of one letter in
+/// headings and their addresses, and a text stored as typed loses nothing (search and
+/// mentions compare the composed form of both sides). A text a load would refuse is
+/// returned as it is, never parsed: the caller's own check deals with it.
 pub fn typed_text_in_nfc(djot: String) -> String {
     use skribisto_model::text_form::is_composed;
     if is_composed(&djot) || crate::djot_depth::check(&djot).is_err() {
@@ -298,12 +298,11 @@ enum Reference {
 
 /// What one parse of a text says of its links and pictures written by reference: by
 /// where each starts, the address it resolves to (none when it finds nothing) and
-/// whether its text is its label (`][]`); the addresses its definitions give; and
-/// where the label of each definition stands.
+/// whether its text is its label (`][]`); and where each definition whose address
+/// starts with a `#` has it.
 struct ReferencesRead {
     found: std::collections::HashMap<usize, (Option<String>, bool)>,
-    destinations: std::collections::HashSet<String>,
-    labels: Vec<std::ops::Range<usize>>,
+    fragments: Vec<usize>,
 }
 
 /// [`ReferencesRead`] of `djot`.
@@ -320,32 +319,23 @@ fn references_read(djot: &str) -> ReferencesRead {
     };
     let mut read = ReferencesRead {
         found: Default::default(),
-        destinations: Default::default(),
-        labels: Vec::new(),
+        fragments: Vec::new(),
     };
-    let mut definition: Option<String> = None;
+    // Whether a definition is open and nothing of its address was read yet.
+    let mut before_address = false;
     // Those open, innermost last: where each starts and the address it resolves to.
     let mut open: Vec<(usize, Option<String>)> = Vec::new();
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
         match event {
-            Event::Start(Container::LinkDefinition { .. }, _) => {
-                definition = Some(String::new());
-                // What opens it ends in `[label]:`, after the attribute lines given
-                // to it when it has some.
-                let opens = &djot[range.clone()];
-                if opens.ends_with("]:")
-                    && let Some(at) = opens.rfind('[')
-                {
-                    read.labels.push(range.start + at + 1..range.end - 2);
+            Event::Start(Container::LinkDefinition { .. }, _) => before_address = true,
+            Event::End(Container::LinkDefinition { .. }) => before_address = false,
+            Event::Str(_) if before_address => {
+                let piece = &djot[range.clone()];
+                let address = piece.trim_start_matches(is_djot_whitespace);
+                before_address = address.is_empty();
+                if address.starts_with('#') {
+                    read.fragments.push(range.end - address.len());
                 }
-            }
-            Event::Str(text) => {
-                if let Some(address) = definition.as_mut() {
-                    address.push_str(&text);
-                }
-            }
-            Event::End(Container::LinkDefinition { .. }) => {
-                read.destinations.extend(definition.take());
             }
             Event::Start(container, _) => {
                 if let Some(resolved) = by_reference(&container) {
@@ -370,32 +360,31 @@ fn references_read(djot: &str) -> ReferencesRead {
 /// it is composed.
 ///
 /// The parser finds one by a definition when its label is a definition's, and only
-/// otherwise by a heading's text. That is asked of the parser itself: the same text is
-/// read again with every definition's label made one that names nothing (each of its
-/// bytes a U+0001, so every offset stays where it was), and one that still resolves
-/// to the same address there was found by a heading. Its label is never rebuilt
-/// here: the parser makes it of its pieces line by line past the containers'
-/// markers. A text that holds a U+0001 itself is told by the addresses alone: one
-/// found by a heading is one whose address no definition gives.
+/// otherwise by a heading's text; the address is then `#` and the heading's id. That
+/// is asked of the parser itself: the same text is read again with the `#` that starts
+/// a definition's address made another character (U+0001, one byte too, so every offset
+/// stays where it was), and one that still resolves to the same `#id` there was found
+/// by a heading. Its label is never rebuilt here: the parser makes it of its pieces
+/// line by line past the containers' markers. And a definition that names the very
+/// heading its label is the text of is still told from it, so the link keeps the
+/// attributes the definition gives.
 fn references(djot: &str) -> std::collections::HashMap<usize, Reference> {
     let read = references_read(djot);
-    let blank: Option<ReferencesRead> = (!djot.contains('\u{1}')).then(|| {
-        let mut bytes = djot.as_bytes().to_vec();
-        for label in &read.labels {
-            bytes[label.clone()].fill(1);
-        }
-        // Whole characters are replaced by ASCII bytes: still UTF-8.
-        references_read(&String::from_utf8(bytes).unwrap_or_default())
-    });
+    let mut bytes = djot.as_bytes().to_vec();
+    for &at in &read.fragments {
+        bytes[at] = 1;
+    }
+    // One ASCII byte for another: still UTF-8.
+    let without = references_read(&String::from_utf8(bytes).unwrap_or_default());
     read.found
         .iter()
         .map(|(&start, (resolved, text_is_label))| {
-            let by_heading = resolved.as_ref().is_some_and(|address| match &blank {
-                Some(blank) => blank
-                    .found
-                    .get(&start)
-                    .is_some_and(|(there, _)| there.as_ref() == Some(address)),
-                None => !read.destinations.contains(address),
+            let by_heading = resolved.as_ref().is_some_and(|address| {
+                address.starts_with('#')
+                    && without
+                        .found
+                        .get(&start)
+                        .is_some_and(|(there, _)| there.as_ref() == Some(address))
             });
             let how = if by_heading {
                 Reference::ByHeading
@@ -559,7 +548,7 @@ fn composed_where_text(djot: &str) -> String {
 }
 
 /// Whether `is` reads as `was` does but for the form of its letters: the same text,
-/// block for block, and every link finding what it found.
+/// block for block, and every link finding what it found, with the attributes it had.
 fn reads_the_same(was: &str, is: &str) -> bool {
     use skribisto_model::text_form::composed;
     let same_text = match (djot_plain_text(was), djot_plain_text(is)) {
@@ -571,8 +560,9 @@ fn reads_the_same(was: &str, is: &str) -> bool {
     same_text && link_finds(was) == link_finds(is)
 }
 
-/// What each link and picture of `djot` finds, in order: how it is written, and
-/// either the element an address `#id` names, or its address as written.
+/// What each link and picture of `djot` finds, in order: how it is written, either
+/// the element an address `#id` names or its address as written, and the attributes
+/// it has, those of the definition that finds it among them.
 ///
 /// An address `#id` is resolved as a load resolves it: to the first element whose id
 /// is exactly `id` (a heading's, automatic or given, or one an attribute gives), by
@@ -580,7 +570,7 @@ fn reads_the_same(was: &str, is: &str) -> bool {
 /// that id, so that an id two elements come to share is seen. Any other address is
 /// compared byte for byte: no folding of forms, which would hide an address left
 /// behind by its heading.
-fn link_finds(djot: &str) -> Vec<(String, String)> {
+fn link_finds(djot: &str) -> Vec<(String, String, String)> {
     use jotdown::{Container, Event};
     let events: Vec<Event<'_>> = jotdown::Parser::new(djot).collect();
     // Each element with an id: its place among the elements opened, and its id.
@@ -620,12 +610,16 @@ fn link_finds(djot: &str) -> Vec<(String, String)> {
     events
         .iter()
         .filter_map(|event| match event {
-            Event::Start(Container::Link(address, kind), _) => {
-                Some((format!("{kind:?}"), finds(address)))
-            }
-            Event::Start(Container::Image(address, kind), _) => {
-                Some((format!("image {kind:?}"), finds(address)))
-            }
+            Event::Start(Container::Link(address, kind), attributes) => Some((
+                format!("{kind:?}"),
+                finds(address),
+                format!("{attributes:?}"),
+            )),
+            Event::Start(Container::Image(address, kind), attributes) => Some((
+                format!("image {kind:?}"),
+                finds(address),
+                format!("{attributes:?}"),
+            )),
             _ => None,
         })
         .collect()
@@ -2490,10 +2484,9 @@ mod tests {
     fn composition_that_would_retarget_an_address_is_given_up() {
         // A quoted id takes any character; `{#é}` would be no attribute at all.
         let typed = "# e\u{301}\n\n[go](#\u{e9})\n\n{id=\"\u{e9}\"}\n# Other\n".to_string();
-        assert_eq!(
-            link_finds(&typed),
-            [("Span(Inline)".to_string(), "element 6 of 1".to_string())]
-        );
+        assert_eq!(link_finds(&typed).len(), 1);
+        assert_eq!(link_finds(&typed)[0].0, "Span(Inline)");
+        assert_eq!(link_finds(&typed)[0].1, "element 6 of 1");
         let candidate = composed_where_text(&typed);
         assert_eq!(link_targets(&candidate), link_targets(&typed));
         assert_ne!(link_finds(&candidate), link_finds(&typed));
@@ -2547,12 +2540,76 @@ mod tests {
             format!("{{.c}}\n[Un {E}]: u\n\n# Un {c}\n\n[Un {E}][] {c}\n")
         );
         // A label that is a definition's and a heading's text both, the definition
-        // naming that heading: the two cannot be told apart, and whichever it is
-        // taken for, the link goes on finding the same heading.
+        // naming that heading: the link is the definition's, and goes on finding the
+        // same heading.
         let typed = format!("[Un {E}]: #Un-{E}\n\n# Un {E}\n\n[Un {E}][]\n");
         let is = typed_text_in_nfc(typed.clone());
         assert_eq!(link_finds(&is), link_finds(&typed));
         assert!(link_finds(&is)[0].1.starts_with("element"), "{is:?}");
+    }
+
+    /// A definition whose label is a heading's text and whose address is that heading's
+    /// id gives its link its attributes: the link is told found by the definition, and
+    /// keeps them. Told by the address alone it was the heading's, was composed with
+    /// it, no longer had the definition's label, and lost its class. Labels that hold a
+    /// `[` too: a label goes to the first `]`.
+    #[test]
+    fn a_link_keeps_the_attributes_of_a_definition_naming_the_heading() {
+        let c = "\u{e9}t\u{e9}";
+        // The definition's label, the rest of the heading's text as written, the link,
+        // how it is composed, and the link as stored. An escaped `[` is one in the
+        // label a text makes, and stays escaped in a label written apart from it.
+        for (label, heading, link, how, kept) in [
+            (
+                format!("{E}x"),
+                "x",
+                format!("[{E}x][]"),
+                Reference::TextIsLabel,
+                format!("[{E}x][]"),
+            ),
+            (
+                format!("{E}x"),
+                "x",
+                format!("[{E}][{E}x]"),
+                Reference::Labelled,
+                format!("[{c}][{E}x]"),
+            ),
+            (
+                format!("{E}[x"),
+                "[x",
+                format!("[{E}\\[x][]"),
+                Reference::TextIsLabel,
+                format!("[{E}\\[x][]"),
+            ),
+            (
+                format!("{E}\\[x"),
+                "\\\\[x",
+                format!("![{E}][{E}\\[x]"),
+                Reference::Labelled,
+                format!("![{c}][{E}\\[x]"),
+            ),
+        ] {
+            let typed = format!("{{.c}}\n[{label}]: #{E}x\n\n# {E}{heading}\n\n{link} {E}\n");
+            assert_eq!(
+                references(&typed).into_values().collect::<Vec<_>>(),
+                [how],
+                "{typed:?}"
+            );
+            let finds = link_finds(&typed);
+            assert!(finds[0].1.starts_with("element"), "{finds:?}");
+            assert!(finds[0].2.contains(".c"), "{finds:?}");
+            let is = typed_text_in_nfc(typed.clone());
+            assert_eq!(
+                is,
+                format!("{{.c}}\n[{label}]: #{c}x\n\n# {c}{heading}\n\n{kept} {c}\n")
+            );
+            assert_eq!(link_finds(&is), finds);
+        }
+        // The check itself: the same element found, without the class, is not the same.
+        let found = "{.c}\n[n]: #Title\n\n# Title\n\n[go][n]\n";
+        let lost = "{.c}\n[n]: #Title\n\n# Title\n\n[go][Title]\n";
+        assert_eq!(link_finds(found)[0].1, link_finds(lost)[0].1);
+        assert!(!reads_the_same(found, lost));
     }
 
     /// Composition is given up for one reason: composing would change what a link or

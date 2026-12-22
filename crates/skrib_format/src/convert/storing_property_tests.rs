@@ -254,6 +254,12 @@ fn a_line() -> impl Strategy<Value = String> {
             "[other]: #Un-e\u{301}te\u{301}\n\n# Un e\u{301}te\u{301}\n\n[Un e\u{301}te\u{301}][]\n\net e\u{301}te\u{301}.",
             "{#Un}\n# Un e\u{301}te\u{301}\n\n[voir](#Un) [l\u{e0}](#Un-e\u{301}te\u{301})",
             "{.c}\n[Un e\u{301}te\u{301}]: u\n\n# Un e\u{301}te\u{301}\n\n[Un e\u{301}te\u{301}][] e\u{301}te\u{301}",
+            // A definition's label and a heading's text both, the definition naming that
+            // heading and giving the link its class.
+            "{.c}\n[e\u{301}]: #e\u{301}\n\n# e\u{301}\n\n[e\u{301}][] ![lamp][e\u{301}] e\u{301}te\u{301}",
+            // The same with a `[` in the label: escaped or not where it is defined.
+            "{.c}\n[e\u{301}[x]: #e\u{301}x\n\n# e\u{301}[x\n\n[e\u{301}\\[x][] e\u{301}te\u{301}",
+            "> {.c}\n> [e\u{301}\\[x]: #e\u{301}x\n\n# e\u{301}\\\\[x\n\n![e\u{301}][e\u{301}\\[x]",
         ])
         .prop_map(str::to_string),
         // A table whose caption comes after cells, all of it typed with combining
@@ -624,7 +630,7 @@ fn reading(djot: &str) -> Reading {
 /// A link or a picture written by reference: where it starts, what it finds (its
 /// kind and its address), the attributes it has, its definition's among them, and
 /// whether it is found by a heading's text: its label no definition's, as the parser
-/// resolves it (see [`resolved_with_labels_blanked`]).
+/// resolves it (see [`resolved_with_addresses_blanked`]).
 struct Reference {
     at: usize,
     /// Its address as the parser gives it, in the form it was typed in.
@@ -668,14 +674,15 @@ fn found_by_reference(djot: &str) -> Vec<Reference> {
             (how == SpanLinkType::Reference).then(|| address.to_string()),
         ));
     }
-    // Read again with every definition's label made one that names nothing, byte for
-    // byte in place: what still resolves to the same address there was found by a
-    // heading's text, as the parser resolves a label (a definition first).
-    let blanked = resolved_with_labels_blanked(djot);
+    // Read again with every definition's address made another, byte for byte in place:
+    // what still resolves to the same `#id` there was found by a heading's text, as the
+    // parser resolves a label (a definition first).
+    let blanked = resolved_with_addresses_blanked(djot);
     found
         .into_iter()
         .map(|(reference, resolved)| Reference {
             by_heading: resolved
+                .filter(|address| address.starts_with('#'))
                 .is_some_and(|address| blanked.get(&reference.at) == Some(&Some(address))),
             ..reference
         })
@@ -683,18 +690,22 @@ fn found_by_reference(djot: &str) -> Vec<Reference> {
 }
 
 /// What each link and picture of `djot` written by reference resolves to, by where
-/// it starts, once every definition's label is made one that names nothing (each of
-/// its bytes a U+0001, so that every offset stays).
-fn resolved_with_labels_blanked(djot: &str) -> std::collections::HashMap<usize, Option<String>> {
+/// it starts, once every definition's address is made one no heading has (each of its
+/// bytes but whitespace a U+0001, so that every offset stays). Where the store changes
+/// only the `#` an address starts with, all of it is changed here.
+fn resolved_with_addresses_blanked(djot: &str) -> std::collections::HashMap<usize, Option<String>> {
     use jotdown::{Container, Event, LinkType, SpanLinkType};
     let mut bytes = djot.as_bytes().to_vec();
+    let mut in_definition = false;
     for (event, range) in jotdown::Parser::new(djot).into_offset_iter() {
-        // What opens one ends in `[label]:`, after its attribute lines if any.
-        if let Event::Start(Container::LinkDefinition { .. }, _) = event
-            && djot[range.clone()].ends_with("]:")
-            && let Some(at) = djot[range.clone()].rfind('[')
-        {
-            bytes[range.start + at + 1..range.end - 2].fill(1);
+        match event {
+            Event::Start(Container::LinkDefinition { .. }, _) => in_definition = true,
+            Event::End(Container::LinkDefinition { .. }) => in_definition = false,
+            Event::Str(_) if in_definition => bytes[range]
+                .iter_mut()
+                .filter(|byte| !byte.is_ascii_whitespace())
+                .for_each(|byte| *byte = 1),
+            _ => {}
         }
     }
     let blanked = String::from_utf8(bytes).expect("whole characters replaced by ASCII");
@@ -739,7 +750,8 @@ fn id_elements(djot: &str) -> Vec<(usize, String)> {
 /// What every link, picture and definition of `djot` finds, in order, read here on
 /// its own: an address `#id` finds the first element with exactly that id, told by
 /// its place among the elements opened, and how many have it; any other address is
-/// itself, byte for byte. No form is folded into another.
+/// itself, byte for byte. No form is folded into another. A link or a picture is told
+/// with its attributes, its definition's among them.
 fn what_links_find(djot: &str) -> Vec<String> {
     use jotdown::{Container, Event};
     let ids = id_elements(djot);
@@ -758,11 +770,14 @@ fn what_links_find(djot: &str) -> Vec<String> {
     let mut definition: Option<String> = None;
     for event in jotdown::Parser::new(djot) {
         match event {
-            Event::Start(Container::Link(address, kind), _) => {
-                found.push(format!("link {kind:?} {}", finds(&address)));
+            Event::Start(Container::Link(address, kind), attributes) => {
+                found.push(format!("link {kind:?} {} {attributes:?}", finds(&address)));
             }
-            Event::Start(Container::Image(address, kind), _) => {
-                found.push(format!("picture {kind:?} {}", finds(&address)));
+            Event::Start(Container::Image(address, kind), attributes) => {
+                found.push(format!(
+                    "picture {kind:?} {} {attributes:?}",
+                    finds(&address)
+                ));
             }
             Event::Start(Container::LinkDefinition { .. }, _) => definition = Some(String::new()),
             Event::Str(text) => {
