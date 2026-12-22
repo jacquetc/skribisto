@@ -1385,6 +1385,26 @@ fn a_stop_as_a_message_leaves_does_not_silence_the_channel() {
     );
 }
 
+/// A yes whose cancel came before it was sealed is not said, and costs the channel
+/// nothing: the no that follows is the first thing the other side hears. This look
+/// just before the sealing is the only one a message gets before its first byte.
+#[test]
+fn a_message_already_cancelled_is_not_sent_and_the_next_one_is() {
+    let _serial = serial();
+    let (_clock, _host, mut served, mut guest) = connected();
+    let e = served
+        .send(&Message::Decision(Decision::Accept), &AtomicBool::new(true))
+        .unwrap_err();
+    assert!(matches!(e, LinkError::Cancelled), "{e}");
+    served
+        .send(&Message::Decision(Decision::Decline), &never())
+        .unwrap();
+    assert_eq!(
+        guest.recv(&never(), Wait::Idle, "a message").unwrap(),
+        Message::Decision(Decision::Decline)
+    );
+}
+
 /// The next message on `channel` other than a keep-alive: what a guest that waits
 /// with [`Channel::recv_keeping_alive`] would take. One move of the clock past
 /// `KEEPALIVE_EVERY` lets the host say it is still there before what follows.
