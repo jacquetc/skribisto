@@ -2396,11 +2396,18 @@ mod tests {
         std::fs::create_dir_all(folder_partial.join("texts")).unwrap();
         std::fs::write(folder_partial.join("texts").join("1.txt"), b"a").unwrap();
         age(&folder_partial.join("texts").join("1.txt"));
-        // Windows opens no folder this way; there its files alone look old.
         for folder in [folder_partial.join("texts"), folder_partial.clone()] {
-            if let Ok(handle) = std::fs::File::open(folder) {
-                let _ = handle.set_modified(old);
+            let mut options = std::fs::OpenOptions::new();
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                // FILE_FLAG_BACKUP_SEMANTICS: Windows opens no folder without it,
+                // and sets its times only through a handle that may write.
+                options.write(true).custom_flags(0x0200_0000);
             }
+            #[cfg(not(windows))]
+            options.read(true);
+            options.open(folder).unwrap().set_modified(old).unwrap();
         }
         // One still being written.
         let running = partial_of(&aside.join("Novel (set aside c).skrib"));
@@ -2418,7 +2425,6 @@ mod tests {
         clean_set_aside_leftovers(aside);
         assert!(!stopped_partial.exists());
         assert!(!origin_sidecar(&stopped).exists(), "its note goes with it");
-        #[cfg(unix)]
         assert!(!folder_partial.exists(), "a folder stopped half copied");
         assert!(running.exists(), "still being written");
         assert!(partial_of(&there).exists() && there.exists());
