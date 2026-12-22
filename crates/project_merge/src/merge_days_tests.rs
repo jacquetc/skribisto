@@ -2632,13 +2632,19 @@ fn a_copy_whose_day_lacks_words_is_said_where_it_goes() {
     write(&mut idle, 2, 1, &mut clock);
     let (bare_a, bare_b) = (without_snapshots(&a), without_snapshots(&b));
     let a1 = kept_and_said(&bare_a, &bare_b, 10, &mut clock);
-    kept_and_said(&c, &a1, 5, &mut clock);
+    let c1 = kept_and_said(&c, &a1, 5, &mut clock);
+    // Told once: the copy, written in on another day, brings nothing more of this one.
+    let mut later = a1.clone();
+    write(&mut later, 4, 2, &mut clock);
+    let (again, notices) = merge(&c1, &later, 0, &mut clock);
+    assert_eq!(shows(&again, 1), 5);
+    assert!(!left_out(&notices), "{notices:?}");
 
     let (z, notices) = merge(&idle, &a1, 0, &mut clock);
     assert_eq!(shows(&z, 1), 10);
     assert!(notices.contains(&Notice::DayShortInCopy { day: day(1) }));
     assert!(!left_out(&notices));
-    // Told once: the same copy, gone on another day, says nothing more of this one.
+    // Told once here too.
     let mut a2 = a1.clone();
     write(&mut a2, 3, 2, &mut clock);
     let (_, notices) = merge(&z, &a2, 0, &mut clock);

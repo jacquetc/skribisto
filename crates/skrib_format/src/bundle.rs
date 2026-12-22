@@ -924,10 +924,12 @@ impl JoinedPart {
     /// `parts` put on `row` as the store holds them ([`Self::of_row`] reads them back).
     /// A part whose Book lists differ in length (a file edited by hand) says nothing
     /// that can be read, and is left out: cut to the shorter list, it would say another
-    /// state's figures than its own.
+    /// state's figures than its own. More parts than [`Self::CAP`] were written by no
+    /// merge, and none is stored.
     pub fn onto_row(parts: &[JoinedPart], row: &mut common::entities::ProgressSnapshot) {
         let parts: Vec<&JoinedPart> = parts
             .iter()
+            .filter(|_| parts.len() <= Self::CAP)
             .filter(|p| p.book_item_ids.len() == p.book_word_counts.len())
             .collect();
         row.joined_states = parts.iter().map(|p| p.state.clone()).collect();
@@ -1588,7 +1590,11 @@ mod joined_part_tests {
             assert_eq!(JoinedPart::of_row(&row), []);
         }
         let many: Vec<JoinedPart> = (0..JoinedPart::CAP + 1).map(|n| part(n, &[])).collect();
-        assert_eq!(JoinedPart::of_row(&stored(&many)), []);
+        assert!(stored(&many).joined_states.is_empty());
+        let mut row = stored(&many[1..]);
+        row.joined_states.push(many[0].state.clone());
+        row.joined_word_counts.push(0);
+        assert_eq!(JoinedPart::of_row(&row), []);
         assert_eq!(
             JoinedPart::of_row(&stored(&many[1..])).len(),
             JoinedPart::CAP
