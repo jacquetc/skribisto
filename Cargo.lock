@@ -5877,7 +5877,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-analysis-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5893,7 +5893,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-binder-item-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5911,7 +5911,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-binder-ordering"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "proptest",
@@ -5921,7 +5921,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-common"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5936,7 +5936,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-compiler"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "fluent-bundle",
@@ -5960,7 +5960,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-copy-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -5982,7 +5982,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-device-link"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "argon2",
  "blake3",
@@ -6001,7 +6001,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-direct-access"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6014,7 +6014,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-document-ingest"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6040,7 +6040,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-export-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6056,11 +6056,11 @@ dependencies = [
 
 [[package]]
 name = "skribisto-fonts"
-version = "3.6.2"
+version = "3.7.0"
 
 [[package]]
 name = "skribisto-frontend"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6092,7 +6092,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-handling-app-lifecycle"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6105,7 +6105,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-import-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6131,7 +6131,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-link-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6151,7 +6151,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-macros"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -6161,7 +6161,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-manuskript-import"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6178,7 +6178,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-mention-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6194,7 +6194,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-model"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "proptest",
  "serde",
@@ -6208,7 +6208,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-note-template-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6220,7 +6220,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-plume-import"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6234,7 +6234,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-progress-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6254,7 +6254,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-project-merge"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6273,7 +6273,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-prose-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6289,7 +6289,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-resource-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6307,7 +6307,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-rtf-reader"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "encoding_rs",
  "proptest",
@@ -6315,7 +6315,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-scrivener-fixtures"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "base64 0.22.1",
  "roxmltree 0.21.1",
@@ -6325,7 +6325,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-scrivener-import"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -6351,7 +6351,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-search-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6367,7 +6367,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-skrib-format"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6393,7 +6393,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-spellcheck-engine"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "encoding_rs",
  "proptest",
@@ -6404,7 +6404,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-tag-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6418,7 +6418,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-trash-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6433,7 +6433,7 @@ dependencies = [
 
 [[package]]
 name = "skribisto-work-management"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -7349,7 +7349,7 @@ dependencies = [
 
 [[package]]
 name = "teksilo_ui"
-version = "3.6.2"
+version = "3.7.0"
 dependencies = [
  "anyhow",
  "backtrace",
