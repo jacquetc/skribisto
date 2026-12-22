@@ -240,7 +240,14 @@ pub fn heap_size() -> usize {
 /// is recovered rather than propagated: a panic in one test should fail that
 /// test, not turn every later one into an unrelated lock error.
 #[cfg(test)]
-pub(crate) static GLOBAL_CACHE_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static GLOBAL_CACHE_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// [`GLOBAL_CACHE_TESTS`], held. The first line of every test that counts through
+/// [`cached_count`], directly or not.
+#[cfg(test)]
+pub(crate) fn exclusive_cache() -> std::sync::MutexGuard<'static, ()> {
+    GLOBAL_CACHE_TESTS.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Where a row of the progress history stands in the order rows are taken as written:
 /// later instant first, then the larger count, then the larger baseline (none before
@@ -287,6 +294,7 @@ mod tests {
     /// method. Characters used to be counted as stored, one more for each mark.
     #[test]
     fn a_count_does_not_depend_on_the_form_the_text_is_in() {
+        let _exclusive = exclusive_cache();
         let typed = "Un e\u{301}te\u{301} a\u{300} Vie\u{323}\u{302}t Nam, \u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.\n\n* * *\n\n_E\u{301}te\u{301}_ encore.";
         let composed = "Un \u{e9}t\u{e9} \u{e0} Vi\u{1ec7}t Nam, \u{d55c}\u{ae00}.\n\n* * *\n\n_\u{c9}t\u{e9}_ encore.";
         for method in [
@@ -471,11 +479,8 @@ mod tests {
         // cache is process-wide. Without the guard any sibling test that counts
         // something between `clear()` and the check puts an entry back, and this
         // fails with a heap size nobody in this function asked for. Every test
-        // that reaches the global cache takes the same lock — see
-        // [`crate::counting::GLOBAL_CACHE_TESTS`].
-        let _exclusive = super::GLOBAL_CACHE_TESTS
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        // that reaches the global cache takes the same lock.
+        let _exclusive = exclusive_cache();
         let djot = "une phrase que seule cette épreuve met en cache";
         let a = cached_count(djot, CountMethod::UnicodeWords);
         let b = cached_count(djot, CountMethod::UnicodeWords);

@@ -22,9 +22,7 @@ use crate::counting::{CountMethod, cached_count as count};
 /// entry landing there mid-assertion fails it for a reason that has nothing to do
 /// with either test.
 fn exclusive() -> std::sync::MutexGuard<'static, ()> {
-    crate::counting::GLOBAL_CACHE_TESTS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    crate::counting::exclusive_cache()
 }
 
 /// The prose either side of an image, with a wordy description in the middle.

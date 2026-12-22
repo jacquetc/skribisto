@@ -359,6 +359,7 @@ mod tests {
 
     #[test]
     fn a_subtree_counts_only_its_live_exported_prose_and_stops_at_its_binder() {
+        let _exclusive = counting::exclusive_cache();
         let (flat, prose) = fixture();
         let m = measure(
             &flat,
@@ -410,6 +411,7 @@ mod tests {
 
     #[test]
     fn children_are_the_live_manuscript_rows_one_level_down() {
+        let _exclusive = counting::exclusive_cache();
         let (flat, prose) = fixture();
         let kids = children(
             &flat,
@@ -431,6 +433,7 @@ mod tests {
     /// own: the rule `count_words` sums by, so a goal and the project total agree.
     #[test]
     fn a_row_with_no_language_is_counted_by_the_works() {
+        let _exclusive = counting::exclusive_cache();
         // Two words by the Unicode rule, eleven where each character is one.
         let katakana = "カタカナ コンピューター";
         let mut flat = vec![
