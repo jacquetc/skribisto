@@ -829,21 +829,33 @@ pub struct ProgressSnapshotFile {
     /// part), and left out when empty, so a row with none is written as before and
     /// fingerprints as before. A build that does not know the field reads a row holding
     /// it and ignores it (serde passes over a field a struct does not name); its save
-    /// drops it, and a merge then joins that day only from a snapshot, as it did before
-    /// the field: it says what it leaves out, and counts nothing twice.
+    /// drops it, and a merge then joins that day only from a snapshot, or says what it
+    /// leaves out: it counts nothing twice.
+    ///
+    /// Parts are content: a state's name ([`crate::lineage::state_fingerprint`]) is taken
+    /// over them. A build that records lineage and does not know the field would name a
+    /// file holding parts otherwise than this one, and take an untouched copy for a
+    /// changed one. No such build was released: the field and the record are in the same
+    /// first release, under the same [`crate::lineage::NAMING_SCHEME`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joined: Vec<JoinedPart>,
 }
 
-/// One part of a joined day ([`ProgressSnapshotFile::joined`]): the row holding it holds
-/// every word the row of that day in the state `state` held, and that row showed
-/// `words` for the totals and, for each Book it held, `book_word_counts` (index-paired
-/// with `book_item_ids`, which are weak references remapped on load like the row's).
+/// One part of a joined day ([`ProgressSnapshotFile::joined`]): the row of that day in
+/// the state `state` showed `words` for the totals and, for each Book it held,
+/// `book_word_counts` (index-paired with `book_item_ids`, which are weak references
+/// remapped on load like the row's).
 ///
 /// A part is what the snapshot of `state` would say of the day: the merge that wrote it
 /// had that state's row in hand. So a later merge whose common state is `state`, and
 /// whose snapshot of it is gone, reads the day's common figures from the part instead
 /// (`project_merge`, its progress rows, says when).
+///
+/// A part says what a state showed, not that the row holding it holds that state's
+/// words. A merge that cannot count a day keeps one file's row, with the parts it had;
+/// the day is then named in the file's record ([`crate::lineage::ShortDay`]), and no
+/// part is read for it again. Of a day not named there, the row holds every word
+/// written on it in every state behind the file, those its parts name included.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct JoinedPart {
     /// The state's name ([`crate::lineage::state_fingerprint`]).
@@ -859,16 +871,21 @@ pub struct JoinedPart {
 }
 
 impl JoinedPart {
+    /// How many parts a row holds at most. A row holding more was made by no merge, and
+    /// is read as holding none.
+    pub const CAP: usize = 16;
+
     /// The parts `row` holds, read off the store's flat lists (the
     /// `ProgressSnapshot.joined_*` fields): one entry of `joined_states` and
     /// `joined_word_counts` a part, one entry of the three `joined_book_*` lists a Book
     /// of a part, named by the part's place. Lists that do not line up (a length that
-    /// differs, a place past the parts) hold no part at all: a row with none is joined
-    /// only from a snapshot, which is the safe side.
+    /// differs, a place past the parts) or of more parts than [`Self::CAP`] hold no part
+    /// at all: a row with none is joined only from a snapshot, which is the safe side.
     pub fn of_row(row: &common::entities::ProgressSnapshot) -> Vec<JoinedPart> {
         let parts = row.joined_states.len();
         let books = row.joined_book_parts.len();
-        if row.joined_word_counts.len() != parts
+        if parts > Self::CAP
+            || row.joined_word_counts.len() != parts
             || row.joined_book_item_ids.len() != books
             || row.joined_book_word_counts.len() != books
             || row

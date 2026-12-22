@@ -5,13 +5,15 @@
 //!
 //! Two files of one project brought together (`copy_management`, `project_merge`)
 //! keep one row a day of the progress history. A day only one side counted keeps that
-//! side's row. A day both counted since their common state, when that common state is
-//! known whole, shows this project's figure plus the copy's less the common state's:
-//! exact when the words the two changed that day are different words (the same words
-//! written on both sides count twice, the same words taken out on both sides come off
-//! twice: a count cannot tell). Otherwise it keeps one side's row, and when that may
-//! leave out what only the copy wrote or took out that day, the merge says so
-//! (`project_merge`, its progress rows; `Notice::DayKeptMine`). So the words the copy
+//! side's row. A day both counted since their common state, when the files' records
+//! prove that state the only latest one and what it showed is at hand (its snapshot, or
+//! a part of either row), shows this project's figure plus the copy's less the common
+//! state's: exact when the words the two changed that day are different words (the same
+//! words written on both sides count twice, the same words taken out on both sides come
+//! off twice: a count cannot tell). Otherwise it keeps this project's row, the merge
+//! says so, and the file's record names the day as lacking words, so that no later
+//! merge counts from it as if it held them (`project_merge`, its progress rows;
+//! `Notice::DayKeptMine`; `skrib_format::lineage::ShortDay`). So the words the copy
 //! brings in are on the days they were written, or on none: never on another day.
 //! Without more, the first record after the merge would count them again: if this
 //! project's row for today is the count taken last, today is measured from where it

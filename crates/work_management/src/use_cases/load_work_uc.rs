@@ -1100,9 +1100,11 @@ pub(crate) fn materialize(
         // A part's Books are remapped as the row's are. A part naming a Book that does
         // not resolve can no longer say what its state's row showed, and is dropped
         // whole: a merge then has one part fewer to read a day from, never a wrong one.
+        // A row holding more parts than a merge writes holds none.
         let joined: Vec<skrib_format::JoinedPart> = s
             .joined
             .iter()
+            .filter(|_| s.joined.len() <= skrib_format::JoinedPart::CAP)
             .filter(|p| p.book_item_ids.len() == p.book_word_counts.len())
             .filter_map(|p| {
                 let book_item_ids = p
