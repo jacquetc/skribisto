@@ -247,3 +247,26 @@ Cpy = "Cpy"
 cours = "cours"
 Sie = "Sie"
 Programm = "Programm"
+
+# ── `Brin` is *Brin&g in a copy…*, a menu label cut by its access key.
+#    `recieve` is the misspelling whose correction the comment anchors are
+#    tested on. `ment`/`MENT` are the end of *Clément* after a combining accent
+#    written as an escape.
+Brin = "Brin"
+recieve = "recieve"
+ment = "ment"
+MENT = "MENT"
+
+# ── `copys` and `entitys` are the possessives *copy's* and *entity's* in the
+#    names of tests, which cannot hold an apostrophe. `appareil`, `reste`,
+#    `pont` and `passagers` are French, in tests that read the French sentences
+#    or French prose. `ot` and `ba` are short names of the merge: the other
+#    file's text beside `mt`, and b with a beside `ab`.
+copys = "copys"
+entitys = "entitys"
+appareil = "appareil"
+reste = "reste"
+pont = "pont"
+passagers = "passagers"
+ot = "ot"
+ba = "ba"

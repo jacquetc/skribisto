@@ -626,10 +626,10 @@ def run(scratch, project):
     host.shot("exchange-17-host-review.png")
     # Every text both changed is a question: keep both versions of each, so
     # that both sides' words are in the merged project.
-    boths = [n for n in host.nodes() if n.get("label") == "Both"]
-    if not boths and host.find("answers are still needed", exact=False, timeout=1):
+    both_buttons = [n for n in host.nodes() if n.get("label") == "Both"]
+    if not both_buttons and host.find("answers are still needed", exact=False, timeout=1):
         fail("the review asks questions but offers no 'Both'", host)
-    for n in boths:
+    for n in both_buttons:
         host.call("invoke_action", {"node": n["id"], "action": "click"})
         time.sleep(0.3)
     host.click("Bring together", role="Button")
