@@ -32,6 +32,8 @@ chrono = { workspace = true }
 uuid = { workspace = true }
 # The digest of a project file set aside, hashed as it is copied.
 blake3 = "1"
+# Tells whether two names are one file, on every system.
+same-file = "1"
 # Legacy `.skrib` SQLite reading/backup (still used directly by load_work's legacy path).
 rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 

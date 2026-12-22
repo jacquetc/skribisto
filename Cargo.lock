@@ -6440,6 +6440,7 @@ dependencies = [
  "chrono",
  "ron",
  "rusqlite",
+ "same-file",
  "serde",
  "serde_json",
  "skribisto-common",

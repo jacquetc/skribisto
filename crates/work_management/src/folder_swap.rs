@@ -756,25 +756,18 @@ struct SwapLock {
 }
 
 /// Whether `file`, open, is the file at `path` now.
+///
+/// By what the file system numbers the file with, never by its dates: Windows
+/// gives a file made again under a name just freed the creation date of the one
+/// that had it.
 fn same_file(file: &std::fs::File, path: &Path) -> bool {
-    let (Ok(held), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else {
+    let Ok(held) = file.try_clone().and_then(same_file::Handle::from_file) else {
         return false;
     };
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        (held.dev(), held.ino()) == (named.dev(), named.ino())
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        held.creation_time() == named.creation_time()
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = (held, named);
-        false
-    }
+    // A link put at the name is not the file, wherever it leads, and a pipe is
+    // not opened: that would wait for its other end.
+    std::fs::symlink_metadata(path).is_ok_and(|named| named.is_file())
+        && same_file::Handle::from_path(path).is_ok_and(|named| named == held)
 }
 
 impl SwapLock {
@@ -1038,7 +1031,19 @@ fn remove_new(names: &Names) {
 /// Rename `from` to `to`. On Windows a folder holding a file another program
 /// has open cannot be renamed until it lets go: tried again for about two
 /// seconds there.
+///
+/// A file at `to` is never replaced by a folder. Elsewhere the system refuses it;
+/// Windows would put the folder in the file's place, so it is looked at first.
 fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if std::fs::symlink_metadata(to).is_ok_and(|there| !there.is_dir())
+        && std::fs::symlink_metadata(from).is_ok_and(|moved| moved.is_dir())
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "a file is in the way",
+        ));
+    }
     let mut tries = if cfg!(windows) { 8u32 } else { 1 };
     loop {
         match std::fs::rename(from, to) {
