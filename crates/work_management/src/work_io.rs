@@ -524,7 +524,7 @@ pub(crate) fn own_line(
                     .as_ref()
                     .and_then(|found| found.generation_of(&state)),
             ) {
-                record.head.generation = record.head.generation.max(generation);
+                record.stand_at(record.head.generation.max(generation));
             }
             begun
         }
@@ -608,7 +608,9 @@ pub(crate) fn own_line(
 /// Before that, the state the session was opened on is put on record when the
 /// record does not know it (see [`opened_on`]), until a write of the project's
 /// own file has done so. Its moment is left empty: nobody knows when a build
-/// that kept no record wrote it.
+/// that kept no record wrote it, nor how many states it wrote before that one, and
+/// the record says so ([`skrib::lineage::Forgotten`]). So even when what is written
+/// is that very state: a save that changes nothing does not know it any better.
 pub(crate) fn stamp_lineage(
     lineage: &mut skrib::lineage::Lineage,
     work: common::open_work::OpenWork,
@@ -623,7 +625,6 @@ pub(crate) fn stamp_lineage(
         .filter(|o| !o.on_record && !o.unique_id.is_empty() && o.unique_id == unique_id)
         .map(|o| o.state.clone());
     if let Some(opened) = opened
-        && opened != state
         && lineage
             .record
             .as_ref()

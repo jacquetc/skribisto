@@ -829,8 +829,11 @@ pub struct ProgressSnapshotFile {
     /// part), and left out when empty, so a row with none is written as before and
     /// fingerprints as before. A build that does not know the field reads a row holding
     /// it and ignores it (serde passes over a field a struct does not name); its save
-    /// drops it, and a merge then joins that day only from a snapshot, or says what it
-    /// leaves out: it counts nothing twice.
+    /// drops it. Skribisto 3.6.2 is such a build, and drops the counting rule and the
+    /// baselines with it: the row is then bare ([`Self::is_bare`]), and shows another
+    /// figure than it did wherever that is not the rise since the day before. A merge
+    /// gives such a row back what it lost, or keeps this project's and says so
+    /// (`project_merge`, its progress rows).
     ///
     /// Parts are content: a state's name ([`crate::lineage::state_fingerprint`]) is taken
     /// over them. A build that records lineage and does not know the field would name a
@@ -839,6 +842,17 @@ pub struct ProgressSnapshotFile {
     /// first release, under the same [`crate::lineage::NAMING_SCHEME`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joined: Vec<JoinedPart>,
+}
+
+impl ProgressSnapshotFile {
+    /// Whether the row holds nothing but its counts: written, or saved again, by a build
+    /// that knows neither counting rules, nor baselines, nor parts.
+    pub fn is_bare(&self) -> bool {
+        self.counting_rule == 0
+            && self.baseline_word_count.is_none()
+            && self.baseline_book_word_counts.is_empty()
+            && self.joined.is_empty()
+    }
 }
 
 /// One part of a joined day ([`ProgressSnapshotFile::joined`]): the row of that day in

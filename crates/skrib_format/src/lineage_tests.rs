@@ -33,6 +33,7 @@ fn copy<'a>(record: &'a Record, fp: &'a str) -> Copy<'a> {
         unique_id: "novel",
         fp,
         record: Some(record),
+        lost: false,
     }
 }
 
@@ -114,11 +115,13 @@ fn another_project_is_another_project_whatever_the_records_say() {
         unique_id: "novel",
         fp: &head,
         record: Some(&record),
+        lost: false,
     };
     let other = Copy {
         unique_id: "another",
         fp: &head,
         record: Some(&record),
+        lost: false,
     };
     assert_eq!(relate(&mine, &other).relation, Relation::DifferentProject);
     // A project with no identity cannot be said to be the same as anything.
@@ -126,6 +129,7 @@ fn another_project_is_another_project_whatever_the_records_say() {
         unique_id: "",
         fp: &head,
         record: Some(&record),
+        lost: false,
     };
     assert_eq!(
         relate(&nameless, &nameless).relation,
@@ -274,6 +278,7 @@ fn a_copy_with_no_record_answers_with_its_present_state_alone() {
         unique_id: "novel",
         fp,
         record: None,
+        lost: false,
     };
     let same = fp(3);
     let earlier = fp(2);
@@ -1187,6 +1192,7 @@ fn a_record_under_another_naming_scheme_is_not_read() {
             unique_id: &back.manifest.work.unique_id,
             fp: &mine.head.fp,
             record: Some(&mine),
+            lost: false,
         };
         assert_eq!(
             relate(&me, &Copy::of(&back, &state)).relation,
@@ -1786,6 +1792,7 @@ fn each_source_of_a_merge_is_an_earlier_state_of_the_merged_file() {
             unique_id: "novel",
             fp: &state,
             record: None,
+            lost: false,
         };
         assert_eq!(
             relate(&copy(&both, &both.head.fp), &bare).relation,
@@ -1960,6 +1967,14 @@ fn a_mark_taken_from_a_file_found_never_makes_the_project_a_copy() {
         "the mark that a copy exists is kept"
     );
     assert!(!record.is_copy(), "the project now says it is the copy");
+
+    // Nor that this project was once a copy put in the project's place: two files that
+    // both said so of one state would read as two parted by copying there.
+    let mark = found.lineage.record.as_mut().unwrap();
+    assert!(mark.settle_as_the_project());
+    let kept = Lineage::on_own_line(&own.lineage, &found.lineage);
+    let taken = kept.record.unwrap().shared_mark(&state).cloned();
+    assert_eq!(taken.map(|s| (s.copy, s.settled)), Some((false, false)));
 }
 
 #[test]
@@ -2373,6 +2388,170 @@ fn a_mark_on_a_state_taken_in_is_not_of_this_line() {
     x.hold_to(1);
     assert!(x.own_occurrences().all(|(name, _)| name != fp(6)));
     assert!(x.merged.iter().any(|m| m.fp == fp(6)));
+
+    // With others taken in with it, they go and it stays, the oldest as it is.
+    let b = line(&[1, 6, 7, 8]);
+    let mut x = merged(&a, &b, 10);
+    assert!(x.mark_copied_out_of(&fp(6), "stick", T0));
+    x.hold_to(1);
+    let kept: Vec<&str> = x.merged.iter().map(|m| m.fp.as_str()).collect();
+    assert_eq!(kept, [fp(6)]);
+    assert!(x.own_occurrences().all(|(name, _)| name != fp(6)));
+    assert_eq!((x.forgotten.taken_in, x.forgotten.into), (4, 6));
+}
+
+/// One day is one day however its instant is spelled.
+#[test]
+fn a_day_named_short_is_found_under_any_spelling_of_it() {
+    assert_eq!(day_key("2026-08-01T00:00:00Z"), "2026-08-01T00:00:00+00:00");
+    assert_eq!(
+        day_key("2026-08-01T02:00:00+02:00"),
+        day_key("2026-08-01T00:00:00Z")
+    );
+    assert_eq!(day_key("no day"), "no day");
+    let mut record = line(&[1]);
+    record.short_days.insert(ShortDay {
+        day: "2026-08-01T00:00:00Z".to_string(),
+        state: fp(7),
+    });
+    let short = BTreeSet::from([fp(7)]);
+    let found = record.short_of("2026-08-01T00:00:00+00:00");
+    assert_eq!(
+        found
+            .into_iter()
+            .map(str::to_string)
+            .collect::<BTreeSet<_>>(),
+        short
+    );
+    assert!(record.short_of("2026-08-02T00:00:00Z").is_empty());
+}
+
+/// What a record says of the states it was not told of: nothing after saves of this
+/// build and merges of files that say nothing; that others came before one it was told
+/// of afterwards; and everything, for a record begun in the place of a lost one.
+#[test]
+fn a_record_is_marked_by_the_states_it_was_not_told_of_and_no_other() {
+    let plain = merged(&line(&[1, 2, 3]), &line(&[1, 4]), 10);
+    assert_eq!(plain.forgotten, Forgotten::default());
+
+    // Found holding a state no record names, after some that were recorded.
+    let found = line(&[1, 2]).effective(&fp(9));
+    assert_eq!(
+        found.forgotten,
+        Forgotten {
+            own: 3,
+            unrecorded: 3,
+            ..Default::default()
+        }
+    );
+    // The same state as the head's: nothing came between.
+    assert_eq!(line(&[1, 2]).effective(&fp(2)), line(&[1, 2]));
+    // A merge tells whoever takes it in, whatever comes after.
+    let took = merged(&line(&[1]), &saved_on(found, 20, 3), 30);
+    assert_eq!((took.forgotten.own, took.forgotten.unrecorded), (0, 0));
+    assert_eq!((took.forgotten.taken_in, took.forgotten.into), (3, 7));
+
+    // Never recorded: others may have come before, and no figure was dropped.
+    let old = Record::begin(&fp(1), "");
+    assert_eq!(
+        old.forgotten,
+        Forgotten {
+            own: 1,
+            ..Default::default()
+        }
+    );
+
+    // Put at another generation, it says the same from there.
+    let mut lineage = Lineage {
+        lost: true,
+        ..Default::default()
+    };
+    assert!(lineage.stamp(&fp(1), ""));
+    assert!(!lineage.lost, "said by the record from now on");
+    let mut lost = lineage.record.unwrap();
+    let all = |at| Forgotten {
+        own: at,
+        taken_in: u64::MAX,
+        into: at,
+        unrecorded: at,
+    };
+    assert_eq!(lost.forgotten, all(1));
+    lost.stand_at(5);
+    assert_eq!((lost.head.generation, lost.forgotten), (5, all(5)));
+    let text = lost.to_file_text().unwrap();
+    assert!(matches!(parse_record(&text), Parsed::Record(r) if r == lost));
+}
+
+/// Two files parted from a state found saved by nobody knows whom: what came before it is
+/// behind it, and it is the one they have in common.
+#[test]
+fn a_state_found_is_the_only_one_of_two_files_that_parted_there() {
+    let found = line(&[1, 2]).effective(&fp(9));
+    let (x, y) = (saved_on(found.clone(), 20, 1), saved_on(found, 30, 1));
+    assert_eq!(latest_of(&x, &y), ([(fp(9), 3)].into(), true));
+}
+
+/// One of two files lost its record, then took the other in: what the other saves after is
+/// later than the state the lost record stands at, and none that one named.
+#[test]
+fn what_came_after_the_state_a_lost_record_stands_at_is_not_missing_from_it() {
+    let kept = line(&[1, 2, 20, 41]);
+    let mut lineage = Lineage {
+        lost: true,
+        ..Default::default()
+    };
+    lineage.stamp(&fp(20), "");
+    let mut lost = lineage.record.unwrap();
+    lost.stand_at(3);
+    let x = merged(&lost, &kept, 50);
+    let y = saved_on(kept, 42, 1);
+    assert_eq!(latest_of(&x, &y), ([(fp(41), 4)].into(), true));
+}
+
+/// The head of a file taken in is read as such, though this one knew it already and not
+/// the states before it.
+#[test]
+fn the_head_of_a_merge_is_the_other_files_present_state() {
+    let other = line(&[1, 2, 3]);
+    let mut bare = Record::begin(&fp(3), T0);
+    bare.stand_at(3);
+    let knows_the_head = merged(&line(&[1, 6]), &bare, 10);
+    let twice = merged(&knows_the_head, &other, 11);
+    let head = taken_head(&twice, twice.head.generation).unwrap();
+    assert_eq!((head.fp.clone(), head.generation), (fp(3), 3));
+}
+
+/// A file beside whose rows no record stands lost one when only a build that keeps one
+/// can have written them.
+#[test]
+fn rows_only_a_recording_build_writes_tell_that_a_record_was_lost() {
+    let row = |rule: i64| ProgressSnapshotFile {
+        file_id: 1,
+        created_at: T0.to_string(),
+        updated_at: T0.to_string(),
+        day: T0.to_string(),
+        total_word_count: 1,
+        total_char_count: None,
+        book_item_ids: Vec::new(),
+        book_word_counts: Vec::new(),
+        counting_rule: rule,
+        baseline_word_count: None,
+        baseline_book_word_counts: Vec::new(),
+        joined: Vec::new(),
+    };
+    for (rows, record, lost) in [
+        (vec![], None, false),
+        (vec![row(0)], None, false),
+        (vec![row(0), row(2)], None, true),
+        (vec![row(2)], Some(line(&[1])), false),
+    ] {
+        let mut lineage = Lineage {
+            record,
+            ..Default::default()
+        };
+        lineage.seen_beside(&rows);
+        assert_eq!(lineage.lost, lost, "{rows:?}");
+    }
 }
 
 /// What a record forgot and the days its rows lack words of are kept by the file; a
@@ -2404,6 +2583,10 @@ enum Step {
     /// The first file put in the place of the second, itself staying where it is.
     PutInPlace(usize, usize),
     Merge(usize, usize),
+    /// Two states saved by a build that keeps no record, one after the other.
+    Unrecorded(usize),
+    /// The record lost.
+    Lose(usize),
 }
 
 thread_local! {
@@ -2414,8 +2597,8 @@ thread_local! {
 }
 
 /// Runs `steps` over files whose records hold `cap` states, each beside the record it
-/// would have with no cap: when two of the first are said to know all their latest
-/// common states, none of those the second know is missing.
+/// would have with no cap, no save unrecorded and none lost: when two of the first are said to know
+/// all their latest common states, none of those the second know is missing.
 fn whole_is_never_wrong(steps: &[Step], cap: usize) {
     let mut n = 1u32;
     let first = line(&[1]);
@@ -2423,6 +2606,16 @@ fn whole_is_never_wrong(steps: &[Step], cap: usize) {
     for step in steps {
         let len = files.len();
         n += 1;
+        // A build that keeps a record puts the state it finds on it before anything else.
+        let reads = |file: &mut (Record, Record)| file.0 = file.0.effective(&file.1.head.fp);
+        match step {
+            Step::Save(f) | Step::Copy(f) => reads(&mut files[f % len]),
+            Step::Merge(f, g) => {
+                reads(&mut files[f % len]);
+                reads(&mut files[g % len]);
+            }
+            _ => {}
+        }
         match step {
             Step::Save(f) => {
                 let file = &mut files[f % len];
@@ -2458,20 +2651,42 @@ fn whole_is_never_wrong(steps: &[Step], cap: usize) {
                 files[f].0.take_in(&other.0, &fp(n), T0);
                 files[f].1.take_in(&other.1, &fp(n), T0);
             }
+            Step::Unrecorded(f) => {
+                let whole = &mut files[f % len].1;
+                whole.advance(&fp(n), T0);
+                n += 1;
+                whole.advance(&fp(n), T0);
+            }
+            Step::Lose(f) => {
+                let file = &mut files[f % len];
+                let mut lineage = Lineage {
+                    lost: true,
+                    ..Default::default()
+                };
+                lineage.stamp(&file.1.head.fp, "");
+                file.0 = lineage.record.unwrap();
+            }
         }
         for file in &mut files {
             file.0.hold_to(cap);
         }
         for (i, mine) in files.iter().enumerate() {
             for other in &files[i + 1..] {
-                let (seen, whole) = latest_of(&mine.0, &other.0);
+                let read = |file: &(Record, Record)| file.0.effective(&file.1.head.fp);
+                let (read_mine, read_other) = (read(mine), read(other));
+                let (seen, whole) = latest_of(&read_mine, &read_other);
                 let (truth, known) = latest_of(&mine.1, &other.1);
+                // By name alone: a file whose record says less counts fewer states.
+                let names = |of: BTreeSet<(String, u64)>| -> BTreeSet<String> {
+                    of.into_iter().map(|(fp, _)| fp).collect()
+                };
+                let (seen, truth) = (names(seen), names(truth));
                 assert!(known, "a record that forgot nothing knows them all");
-                if whole && !seen.is_empty() {
+                if whole {
                     // One more is a state the forgetful records no longer show to be
                     // behind another: nothing is then counted from any of them.
                     assert!(truth.is_subset(&seen), "{seen:?} {truth:?} {steps:?}");
-                    if !mine.0.forgotten.is_none() || !other.0.forgotten.is_none() {
+                    if !read_mine.forgotten.is_none() || !read_other.forgotten.is_none() {
                         WHOLE.set(WHOLE.get() + 1);
                     }
                 } else if !truth.is_subset(&seen) {
@@ -2498,6 +2713,8 @@ proptest::proptest! {
                     1 => (0usize..5).prop_map(Step::Duplicate),
                     1 => (0usize..5, 0usize..5).prop_map(|(f, g)| Step::PutInPlace(f, g)),
                     4 => (0usize..5, 0usize..5).prop_map(|(f, g)| Step::Merge(f, g)),
+                    1 => (0usize..5).prop_map(Step::Unrecorded),
+                    1 => (0usize..5).prop_map(Step::Lose),
                 ]
             },
             1..60,

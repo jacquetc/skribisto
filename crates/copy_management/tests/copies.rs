@@ -1421,7 +1421,11 @@ fn a_copy_whose_record_stops_short_is_written_with_its_state_named() {
         std::fs::read(&copy).unwrap()
     );
     assert_eq!(state_at(&target), seen.other_fp);
-    assert_eq!(record_at(&target).head.fp, seen.other_fp);
+    let record = record_at(&target);
+    assert_eq!(record.head.fp, seen.other_fp);
+    // As a state found, after others or not: not as one this build saved.
+    assert!(record.head.at.is_empty());
+    assert_eq!(record.forgotten.unrecorded, record.head.generation);
 }
 
 /// A copy that changes between the comparison's reading of it and the moment

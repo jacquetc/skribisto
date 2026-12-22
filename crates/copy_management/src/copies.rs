@@ -839,10 +839,9 @@ fn replace_with(
             Some(_) => skrib_format::ShapeTag::Folder,
         };
         // A copy last written by a build that keeps no record has a record that
-        // stops one state short, or none: the write names the state it puts down.
-        other
-            .lineage
-            .stamp(&dto.other_fp, &chrono::Utc::now().to_rfc3339());
+        // stops one state short or more, or none: the write names the state it puts
+        // down, as one found (`Lineage::stamp`).
+        other.lineage.stamp(&dto.other_fp, "");
         // What is written at the project's place is the project: see
         // `place_as_the_project`.
         if let Some(record) = &mut other.lineage.record {

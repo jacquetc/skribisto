@@ -40,14 +40,22 @@
 //!    that moves at every save would make every save a new content.
 //! 3. **A head that does not match the content is not an error.** A build that
 //!    does not know these files carries them untouched while it changes the
-//!    project beside them. The content is then *a later state than the head*
-//!    ([`Record::effective`]), and the ancestry stays true.
+//!    project beside them, any number of times. The content is then *a later
+//!    state than the head* ([`Record::effective`]), the ancestry stays true, and the
+//!    record says that states it does not name came in between ([`Forgotten`]).
 //! 4. **A snapshot's texts are pinned.** A snapshot names each text by its hash
 //!    and the text itself is a `history/` blob. The history's own thinning does
 //!    not know the snapshot, so the texts are held here ([`Lineage::texts`]) and
 //!    written back by every save beside the ones the log names.
 //! 5. **Nothing here can refuse a save or an open.** A record that cannot be read
 //!    is a comparison that knows less, never a project that will not open.
+//! 6. **A field a count depends on raises [`VERSION`].** A build that reads the
+//!    record and does not know a field of it drops that field at its next save. For
+//!    one that is only shown, that is a loss. For one that says a figure may not be
+//!    counted from (as [`Record::forgotten`] and [`Record::short_days`] do), it is a
+//!    wrong figure said to be right, on every computer the file goes to next. Under a
+//!    later version the older build carries the whole record untouched, and compares
+//!    the file as one whose states it does not know.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -65,7 +73,9 @@ use crate::history::{HistoryLog, blob_relpath};
 pub const LINEAGE_FILE: &str = "lineage.ron";
 /// Directory holding the snapshots, relative to the bundle root.
 pub const LINEAGE_DIR: &str = "lineage";
-/// The version of the record's own layout, and of a snapshot's.
+/// The version of the record's own layout, and of a snapshot's. Raised by any
+/// change an older build must not write over, a new field a count depends on
+/// included (the module docs, rule 6).
 pub const VERSION: u32 = 1;
 /// How many past states the ancestry names. Past it the oldest is forgotten.
 pub const ANCESTRY_CAP: usize = 1024;
@@ -226,22 +236,31 @@ pub struct Shared {
     pub settled: bool,
 }
 
-/// What a record no longer names: how far its forgotten states can reach. Kept so
-/// that a comparison knows when a state the two files have in common may be missing
-/// from what they say ([`Base::latest_is_whole`]). All nothing while every state is
-/// still named.
+/// How far the states this record does not name can reach: those its lists dropped,
+/// and those nobody recorded (saved by a build that keeps no record, or named by a
+/// record since lost). Kept so that a comparison knows when a state the two files have
+/// in common may be missing from what they say ([`Base::latest_is_whole`]). All nothing
+/// while every state is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Forgotten {
-    /// The highest generation of a state of this line forgotten.
+    /// The highest generation at which this line may have been in a state not named
+    /// here. A state nobody recorded came before the one found after it, and may have
+    /// been given its generation where it was brought in: so that generation itself.
     #[serde(default)]
     pub own: u64,
     /// The highest generation, on its own line, of a state of another line
-    /// forgotten: dropped here, or already forgotten by a file taken in.
+    /// forgotten: dropped here, or already forgotten by a file taken in. The highest
+    /// there is when a record was lost: nothing says what it named.
     #[serde(default)]
     pub taken_in: u64,
     /// The latest generation of this line that took such a state in.
     #[serde(default)]
     pub into: u64,
+    /// The generation of the latest state of this line saved by a build that keeps no
+    /// record, after states that were recorded. Such a build may have left out of the
+    /// file what it does not know (`project_merge`, its bare rows).
+    #[serde(default)]
+    pub unrecorded: u64,
 }
 
 impl Forgotten {
@@ -261,14 +280,25 @@ impl Forgotten {
 ///
 /// A day named here is never counted from again: the row does not hold what the
 /// states behind it hold. A day not named here holds every word written on it in
-/// every state behind this file's. It is in the record, not on the row: a build that
-/// does not know it saves the rows without what it does not know, and carries the
-/// record as it found it.
+/// every state behind this file's, but for what a build that knows no baselines left
+/// out of the rows it saved (`project_merge` gives those back where it can).
+///
+/// It is in the record, not on the row: a build that keeps no record saves the rows
+/// without what it does not know of them, and carries the record as it found it. A
+/// build that does keep a record and did not know this field would drop it; none was
+/// released, and one to come reads it or leaves the whole record alone (the module
+/// docs, rule 6).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ShortDay {
-    /// The row's day, as the row writes it.
+    /// The row's day, as [`day_key`] spells it.
     pub day: String,
     pub state: String,
+}
+
+/// The one spelling of the instant `day`, a row's day: the same day written `Z` or
+/// `+00:00` is one day. As it stands when it does not read as an instant.
+pub fn day_key(day: &str) -> String {
+    instant(day).map_or_else(|| day.to_string(), |at| at.to_rfc3339())
 }
 
 /// `lineage.ron`.
@@ -319,9 +349,10 @@ struct RecordHeader {
 }
 
 impl Record {
-    /// The record of a file that had none: `fp` is its first state.
+    /// The record of a file that had none: `fp` is its first state. With no `at`, a
+    /// state somebody saved before anything was recorded, after others or not.
     pub fn begin(fp: &str, at: &str) -> Self {
-        Self {
+        let mut record = Self {
             version: VERSION,
             scheme: NAMING_SCHEME,
             head: State {
@@ -335,6 +366,41 @@ impl Record {
             merged: Vec::new(),
             forgotten: Forgotten::default(),
             short_days: BTreeSet::new(),
+        };
+        if at.is_empty() {
+            record.others_came_before();
+        }
+        record
+    }
+
+    /// Note that states nobody recorded may have come right before the head.
+    fn others_came_before(&mut self) {
+        self.forgotten.own = self.forgotten.own.max(self.head.generation);
+    }
+
+    /// Note that a build that keeps no record saved the head, over states that were
+    /// recorded.
+    fn saved_unrecorded(&mut self) {
+        self.others_came_before();
+        self.forgotten.unrecorded = self.head.generation;
+    }
+
+    /// Note that this record stands for one that was lost: whatever that one named,
+    /// states taken in included, is behind the head, and nothing says how far it went.
+    fn stands_for_a_lost_one(&mut self) {
+        self.saved_unrecorded();
+        self.forgotten.add_taken_in(u64::MAX, self.head.generation);
+    }
+
+    /// Put the one state of a record just begun at `generation`, where another file's
+    /// record has it.
+    pub fn stand_at(&mut self, generation: u64) {
+        self.head.generation = generation;
+        let gone = &mut self.forgotten;
+        for reach in [&mut gone.own, &mut gone.into, &mut gone.unrecorded] {
+            if *reach > 0 {
+                *reach = generation;
+            }
         }
     }
 
@@ -370,7 +436,9 @@ impl Record {
     ///
     /// The old head joins the ancestry and the new one is one generation later.
     /// A head left behind by a build that does not know lineage is handled by the
-    /// same step: whatever the file holds now came after what the head names.
+    /// same step: whatever the file holds now came after what the head names. `at` is
+    /// then empty, since nobody knows when it was written, nor how many states came in
+    /// between: the record says it does not name them all ([`Forgotten`]).
     pub fn advance(&mut self, fp: &str, at: &str) -> bool {
         if self.head.fp == fp {
             return false;
@@ -389,6 +457,9 @@ impl Record {
             generation: old.generation,
             at: old.at,
         });
+        if at.is_empty() {
+            self.saved_unrecorded();
+        }
         self.hold_to(ANCESTRY_CAP);
         true
     }
@@ -415,8 +486,8 @@ impl Record {
     /// The record as it reads for a file whose content is the state `fp`.
     ///
     /// The record itself when `fp` is its head. Otherwise a build that does not
-    /// know lineage wrote the file last, and the content is one state later than
-    /// the head.
+    /// know lineage wrote the file last, once or many times, and the content is one
+    /// state later than the head ([`Self::advance`]).
     pub fn effective(&self, fp: &str) -> Record {
         let mut record = self.clone();
         record.advance(fp, "");
@@ -611,6 +682,8 @@ impl Record {
             at: other.head.at.clone(),
             into: generation,
         });
+        let head = theirs.last().cloned();
+        let had = self.merged.len();
         let mut seen = known;
         for mut state in theirs {
             // A moment is kept once, with the moment's own time when any of
@@ -630,6 +703,17 @@ impl Record {
             }
             state.into = generation;
             self.merged.push(state);
+        }
+        // The head stands last among what its merge took in, known before or not: the
+        // latest of them is read as the head ([`taken_head`]), and an earlier state of
+        // the other line, which this one may never have been in, must not be.
+        let lacks_head =
+            |m: &Merged| (&m.fp, m.generation) != (&other.head.fp, other.head.generation);
+        if self.merged.len() > had
+            && self.merged.last().is_some_and(lacks_head)
+            && let Some(head) = head
+        {
+            self.merged.push(head);
         }
         // What `other` had forgotten came in with it, and this record cannot name it.
         let gone = other.forgotten;
@@ -712,11 +796,13 @@ impl Record {
         Ok(text)
     }
 
-    /// The states whose words of `day` its row lacks ([`ShortDay`]).
+    /// The states whose words of `day` its row lacks ([`ShortDay`]), however the day is
+    /// spelled.
     pub fn short_of(&self, day: &str) -> BTreeSet<&str> {
+        let day = day_key(day);
         self.short_days
             .iter()
-            .filter(|s| s.day == day)
+            .filter(|s| day_key(&s.day) == day)
             .map(|s| s.state.as_str())
             .collect()
     }
@@ -748,6 +834,10 @@ pub struct Lineage {
     /// The texts the snapshots name, by blake3 (hex): the `history/` blobs they
     /// pin.
     pub texts: BTreeMap<String, String>,
+    /// Whether the file shows it had a record this build cannot give: a damaged
+    /// `lineage.ron`, or none beside rows only a build that keeps one writes. Not
+    /// written: what is begun in its place says so ([`Forgotten`]).
+    pub lost: bool,
 }
 
 impl Lineage {
@@ -756,8 +846,23 @@ impl Lineage {
         self.record.is_none() && self.unread_record.is_none() && self.snapshots.is_empty()
     }
 
-    /// Record that the file is about to hold the state `fp`. Returns whether the
-    /// record changed.
+    /// Whether the file had a record this build cannot read: lost ([`Self::lost`], or
+    /// snapshots with nothing to list them), or of a later layout.
+    fn record_is_lost(&self) -> bool {
+        self.record.is_none()
+            && (self.lost || self.unread_record.is_some() || !self.snapshots.is_empty())
+    }
+
+    /// Whether rows `rows` beside no record at all show that one was lost: a counting
+    /// rule, a baseline or the parts of a joined day are written only by a build that
+    /// keeps a record at every save.
+    pub(crate) fn seen_beside(&mut self, rows: &[ProgressSnapshotFile]) {
+        self.lost |= self.record.is_none() && !rows.iter().all(ProgressSnapshotFile::is_bare);
+    }
+
+    /// Record that the file is about to hold the state `fp`, saved at `at`; or, with
+    /// `at` empty, that it was found holding it, saved by nobody knows whom after what
+    /// the record names ([`Record::advance`]). Returns whether the record changed.
     pub fn stamp(&mut self, fp: &str, at: &str) -> bool {
         if self.unread_record.is_some() {
             return false;
@@ -766,20 +871,17 @@ impl Lineage {
             Some(record) => record.advance(fp, at),
             None => {
                 let mut record = Record::begin(fp, at);
+                let lost = self.record_is_lost();
                 // Snapshots with no record to list them: the record was lost or
                 // damaged. They are of states this line went through, so the
                 // line does not start again below them, and each is a state
                 // known to exist elsewhere, as it was when it was kept.
                 let found = self.snapshot_heads();
                 if let Some(top) = found.iter().map(|s| s.generation).max() {
-                    record.head.generation = top.saturating_add(1);
-                    // Whatever the lost record named is forgotten, and nothing says
-                    // how far it went.
-                    record.forgotten = Forgotten {
-                        own: top,
-                        taken_in: u64::MAX,
-                        into: record.head.generation,
-                    };
+                    record.stand_at(top.saturating_add(1));
+                }
+                if lost {
+                    record.stands_for_a_lost_one();
                 }
                 record.shared = found
                     .iter()
@@ -795,6 +897,7 @@ impl Lineage {
                 record.shared.sort_by_key(|s| s.generation);
                 record.snapshots = found;
                 self.record = Some(record);
+                self.lost = false;
                 self.settle();
                 true
             }
@@ -1357,6 +1460,8 @@ pub struct Copy<'a> {
     pub fp: &'a str,
     /// Its record, when it has one this build reads.
     pub record: Option<&'a Record>,
+    /// With no record: whether it had one, now lost.
+    pub lost: bool,
 }
 
 impl<'a> Copy<'a> {
@@ -1366,6 +1471,7 @@ impl<'a> Copy<'a> {
             unique_id: &bundle.manifest.work.unique_id,
             fp,
             record: bundle.lineage.record.as_ref(),
+            lost: bundle.lineage.record_is_lost(),
         }
     }
 
@@ -1374,7 +1480,13 @@ impl<'a> Copy<'a> {
     fn effective(&self) -> Record {
         match self.record {
             Some(record) => record.effective(self.fp),
-            None => Record::begin(self.fp, ""),
+            None => {
+                let mut record = Record::begin(self.fp, "");
+                if self.lost {
+                    record.stands_for_a_lost_one();
+                }
+                record
+            }
         }
     }
 }
@@ -1413,12 +1525,12 @@ fn lines(mine: &Copy<'_>, other: &Copy<'_>) -> (Record, Record) {
     let mut o = other.effective();
     if mine.record.is_none() {
         if let Some(generation) = o.generation_of(&m.head.fp) {
-            m.head.generation = generation;
+            m.stand_at(generation);
         }
     } else if other.record.is_none()
         && let Some(generation) = m.generation_of(&o.head.fp)
     {
-        o.head.generation = generation;
+        o.stand_at(generation);
     }
     (m, o)
 }
@@ -1607,13 +1719,14 @@ fn behind(map: &BTreeMap<Moment, Stands>, p: &Moment, q: &Moment) -> bool {
 /// A state both went through can be missing from what they have in common because one
 /// of them forgot it, or both did. It matters only when it is behind none of `latest`.
 /// So, of each record:
-/// - when one of `latest` is on its own line, and later than every state of that line
-///   it forgot and than every merge that brought one it forgot, all it forgot is
-///   behind that one;
+/// - when one of `latest` is on its own line, at or after every state of that line
+///   it forgot and every merge that brought one it forgot, all it forgot is
+///   behind that one, or is it;
 /// - otherwise a state the other names, that it does not and could have forgotten (by
 ///   its generation), and that is behind none of `latest`, may be one. But not a state
 ///   the other was in after the two parted by one being written as a copy of the other
-///   ([`parted_by_copying`]): this line was never in it.
+///   ([`parted_by_copying`]): this line was never in it. Nor one the other shows to come
+///   after a state both name that all this one forgot is behind.
 ///
 /// And a state both forgot is behind one of `latest` as soon as one record shows all it
 /// forgot to be.
@@ -1626,11 +1739,23 @@ fn latest_is_whole(mine: &Record, other: &Record, latest: &[Ancestor]) -> bool {
     let all_behind = |record: &Record, map: &BTreeMap<Moment, Stands>| {
         latest.iter().any(|n| {
             matches!(map.get(n), Some(Stands::Own(at))
-                if record.forgotten.own < *at && record.forgotten.into <= *at)
+                if after_all_forgotten(record, *at))
         })
     };
     let may_name_one = |names: &BTreeMap<Moment, Stands>, record: &Record, map: &_| {
         let map: &BTreeMap<Moment, Stands> = map;
+        // From which generation on the other's own line comes after a state both name
+        // that all this one forgot is behind.
+        let known_from = map
+            .iter()
+            .filter(
+                |(_, stand)| matches!(stand, Stands::Own(at) if after_all_forgotten(record, *at)),
+            )
+            .filter_map(|(moment, _)| match names.get(moment)? {
+                Stands::Own(at) => Some(at.saturating_add(1)),
+                Stands::TakenIn(into) => Some(*into),
+            })
+            .min();
         names.iter().any(|(state, stand)| {
             let own_after_the_copy = || {
                 matches!(stand, Stands::Own(_))
@@ -1638,7 +1763,10 @@ fn latest_is_whole(mine: &Record, other: &Record, latest: &[Ancestor]) -> bool {
                         .iter()
                         .any(|n| state.1 > n.1 && parted_by_copying(mine, other, n))
             };
+            let own_since_known =
+                matches!(stand, Stands::Own(at) if known_from.is_some_and(|from| *at >= from));
             !map.contains_key(state)
+                && !own_since_known
                 && !latest.iter().any(|n| behind(names, state, n))
                 && (state.1 <= record.forgotten.taken_in
                     || (state.1 <= record.forgotten.own && !own_after_the_copy()))
@@ -1648,6 +1776,12 @@ fn latest_is_whole(mine: &Record, other: &Record, latest: &[Ancestor]) -> bool {
     (m || !may_name_one(&maps.1, mine, &maps.0))
         && (o || !may_name_one(&maps.0, other, &maps.1))
         && (m || o || mine.forgotten.is_none() || other.forgotten.is_none())
+}
+
+/// Whether every state `record` does not name is behind the one its own line was in at
+/// generation `at`, or is that one.
+fn after_all_forgotten(record: &Record, at: u64) -> bool {
+    record.forgotten.own <= at && record.forgotten.into <= at
 }
 
 /// Whether one of the two files was written as a copy of the other at `state`, and the
@@ -1768,6 +1902,50 @@ pub struct BaseSnapshot {
     pub texts: BTreeMap<String, String>,
 }
 
+/// What one file's own line went through since the two files were in one state.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LineSince {
+    /// The latest of [`Base::latest`] this line was itself in, if any.
+    pub common: Option<Ancestor>,
+    /// Whether another file may have been brought into this one since.
+    pub merged: bool,
+    /// Whether it was saved since by a build that keeps no record.
+    pub unrecorded: bool,
+    /// Whether another file may have been brought into it before such a save.
+    pub merged_then_unrecorded: bool,
+}
+
+impl LineSince {
+    fn of(record: &Record, latest: &[Ancestor]) -> Self {
+        let common = latest
+            .iter()
+            .filter(|a| {
+                record
+                    .own_occurrences()
+                    .any(|(fp, generation)| fp == a.fp && generation == a.generation)
+            })
+            .max_by_key(|a| a.generation)
+            .cloned();
+        let at = common.as_ref().map_or(0, |a| a.generation);
+        let merges = || {
+            std::iter::once(record.forgotten.into)
+                .chain(record.merged.iter().map(|m| m.into))
+                .filter(|into| *into > at)
+        };
+        Self {
+            merged: merges().next().is_some(),
+            unrecorded: record.forgotten.unrecorded > at,
+            // Of the merges no longer listed only the latest is known: others may have
+            // come before it.
+            merged_then_unrecorded: record.forgotten.unrecorded > at
+                && merges().any(|into| {
+                    into <= record.forgotten.unrecorded || into == record.forgotten.into
+                }),
+            common,
+        }
+    }
+}
+
 /// [`base`]'s answer: what each of the three tiers has to work with.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Base {
@@ -1783,6 +1961,9 @@ pub struct Base {
     /// records may have forgotten another ([`latest_is_whole`]): nothing may then be
     /// counted from a single state.
     pub latest_is_whole: bool,
+    /// What the line of each file, this project's then the copy's, went through since
+    /// the latest state in common that is on it.
+    pub since: [LineSince; 2],
     /// Tier 1: the newest such state whose snapshot is in either file. Never a
     /// state from before the two lines parted.
     pub snapshot: Option<BaseSnapshot>,
@@ -1864,13 +2045,22 @@ pub fn only_merged_since(
 
 /// The head of the file `record`'s line took in by the merge that made its state of
 /// generation `into`: of the states that merge took in, the latest (a head is one
-/// generation past everything its record knew). `None` when no merge made it.
+/// generation past everything its record knew). `None` when no merge made it, or when
+/// the head may be gone: once a merge's states start to go ([`Record::hold_to`]), one a
+/// mark names is kept past them, and may be an earlier state than the head.
 fn taken_head(record: &Record, into: u64) -> Option<&Merged> {
+    let marked = |m: &Merged| {
+        record
+            .shared
+            .iter()
+            .any(|s| s.fp == m.fp && s.generation == m.generation)
+    };
     record
         .merged
         .iter()
         .filter(|s| s.into == into)
         .max_by_key(|s| s.generation)
+        .filter(|head| into > record.forgotten.into || !marked(head))
 }
 
 /// What `mine` and `other`, two bundles as read, can be compared against.
@@ -1917,6 +2107,7 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
         Vec::new()
     };
     let whole_latest = latest_is_whole(&m, &o, &latest);
+    let since = [&m, &o].map(|record| LineSince::of(record, &latest));
     if latest.len() > 1 {
         // Each file went through every one of these. All of them are the
         // base, or there is none: one alone would take one merge's answers
@@ -1938,6 +2129,7 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
             newest_common: latest.first().cloned(),
             latest,
             latest_is_whole: whole_latest,
+            since,
             snapshot,
             also,
             texts: BTreeMap::new(),
@@ -1968,6 +2160,7 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
         newest_common: common.into_iter().next(),
         latest,
         latest_is_whole: whole_latest,
+        since,
         snapshot,
         also: Vec::new(),
         texts,
@@ -2288,6 +2481,7 @@ fn assemble(
     // damaged one, none at all) every snapshot file found is kept, since
     // nothing says which are wanted: a later build still wants its own, and a
     // record lost is no reason to lose the states that were kept with it.
+    let had_one = record.is_some();
     let (record, unread_record, wanted) = match record.as_deref().map(parse_record) {
         Some(Parsed::Record(r)) => {
             let wanted = r.snapshots.iter().map(|s| s.fp.clone()).collect();
@@ -2298,6 +2492,7 @@ fn assemble(
         Some(Parsed::Damaged) | None => (None, None, listed),
     };
     let mut lineage = Lineage {
+        lost: had_one && record.is_none() && unread_record.is_none(),
         record,
         unread_record,
         ..Default::default()

@@ -2225,6 +2225,8 @@ pub(crate) fn read_folder_kept(
         .keys()
         .filter_map(|rel| super::carry::resource_owner(rel))
         .collect();
+    let mut lineage = crate::lineage::load_folder(root);
+    lineage.seen_beside(&progress_snapshots);
     Ok(WorkBundle {
         manifest,
         tags,
@@ -2243,7 +2245,7 @@ pub(crate) fn read_folder_kept(
         orphan_comments,
         orphan_footnotes,
         history,
-        lineage: crate::lineage::load_folder(root),
+        lineage,
         binders,
         carried,
     })

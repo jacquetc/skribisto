@@ -131,6 +131,8 @@ fn a_save_names_the_state_it_writes_in_both_shapes() {
         let again = Computer::open(&path);
         assert_eq!(again.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
         assert_eq!(record_at(&again.path), second, "folder: {is_folder}");
+        // Every state was named as it was saved: the record says it lacks none.
+        assert_eq!(second.forgotten, lineage::Forgotten::default());
     }
 }
 
@@ -158,6 +160,7 @@ fn a_save_as_and_a_backup_carry_the_record() {
     assert_eq!(ahead_record.head.generation, 3);
     assert_eq!(ahead_record.head.fp, state_at(&ahead.succeeded_paths[0]));
     assert_eq!(ahead_record.ancestry.len(), 2);
+    assert_eq!(ahead_record.forgotten, lineage::Forgotten::default());
     assert_eq!(record_at(&here.path), record);
     here.retitle("Second");
 
@@ -173,6 +176,7 @@ fn a_save_as_and_a_backup_carry_the_record() {
     assert_eq!(in_folder.head.fp, record.head.fp);
     assert_eq!(in_folder.head.generation, record.head.generation);
     assert_eq!(in_folder.ancestry, record.ancestry);
+    assert_eq!(in_folder.forgotten, record.forgotten);
     assert_eq!(state_at(folder.to_str().unwrap()), record.head.fp);
 }
 
@@ -388,6 +392,33 @@ fn the_state_a_stale_record_does_not_name_is_put_on_record() {
         vec![(known.head.fp.clone(), 1), (unnamed, 2),]
     );
     assert_eq!(record.head.generation, 3);
+    // It may have saved others before that one.
+    let marked = lineage::Forgotten {
+        own: 2,
+        unrecorded: 2,
+        ..Default::default()
+    };
+    assert_eq!(record.forgotten, marked);
+}
+
+/// The same when the session saves without changing anything: the state written is the
+/// one found, and nobody knows it any better.
+#[test]
+fn a_save_that_changes_nothing_says_a_state_found_was_nobodys() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Novel.skrib");
+    drop(create(&path, false));
+    let mut bundle = skrib::read_bundle(path.to_str().unwrap()).unwrap();
+    bundle.manifest.work.title = "Saved by a build that keeps no record".into();
+    skrib::write_bundle(path.to_str().unwrap(), SkribShape::ZipFile, &bundle).unwrap();
+    let found = state_at(path.to_str().unwrap());
+
+    let here = Computer::open(&path);
+    assert_eq!(here.save("").outcome, crate::disk_baseline::OUTCOME_SAVED);
+    let record = record_at(&here.path);
+    assert_eq!((record.head.fp.clone(), record.head.generation), (found, 2));
+    assert!(record.head.at.is_empty(), "nobody knows when");
+    assert_eq!((record.forgotten.own, record.forgotten.unrecorded), (2, 2));
 }
 
 /// What `stamp_lineage` would put on a record that knows nothing, for the
