@@ -286,6 +286,11 @@ impl Conn {
     /// Whether a whole frame waits to be read, or the other end has gone (a read
     /// then says so at once). Looks without waiting and without taking anything: a
     /// frame that is still coming is left for a later look.
+    ///
+    /// For a wait on a writer, where a frame is a few bytes. What one look cannot
+    /// see whole counts as still coming: the start of a frame whose sender has gone
+    /// since, or a frame larger than the connection holds unread. Neither is honest
+    /// there, and the wait ends on it as on silence.
     pub(crate) fn frame_ready(&self) -> bool {
         if self.stream.set_nonblocking(true).is_err() {
             return true;
@@ -304,7 +309,7 @@ impl Conn {
                 }
             }
             Ok(_) => false,
-            Err(e) if e.kind() == ErrorKind::WouldBlock => false,
+            Err(e) if is_retry(&e) => false,
             Err(_) => true,
         };
         if self.stream.set_nonblocking(false).is_err() {
@@ -315,7 +320,8 @@ impl Conn {
 
     /// End the connection in order: this side's writing first, then whatever the
     /// other side still sends is read and let go until it closes its end too, or
-    /// `within` passes; then both ways. A socket closed with bytes it never read is
+    /// `within` passes in all, however much still comes; then both ways. Its caller
+    /// waits for that long at most. A socket closed with bytes it never read is
     /// reset rather than closed, and a reset can make the other side lose what this
     /// side sent last before it read it.
     pub(crate) fn close_after_reading(&mut self, within: Duration) {

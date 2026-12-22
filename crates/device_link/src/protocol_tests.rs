@@ -2506,8 +2506,8 @@ fn an_address_past_the_eighth_is_not_tried() {
 
 /// Keep-alives that come faster than they are read hold no wait: a look reads one
 /// frame, and the wait looks at its cancel and its deadline between two. Forty
-/// wait unread here; a cancelled wait reads none of them, and a wait past its
-/// deadline reads one.
+/// wait unread here; a cancelled wait reads none of them, a wait past its deadline
+/// none either, and one look reads one.
 #[test]
 fn keep_alives_that_pile_up_hold_no_wait_past_its_cancel_or_its_deadline() {
     let _serial = serial();
@@ -2537,6 +2537,9 @@ fn keep_alives_that_pile_up_hold_no_wait_past_its_cancel_or_its_deadline() {
     assert!(matches!(said, Err(LinkError::Cancelled)), "{said:?}");
     let said = guest.recv_keeping_alive(&never(), clock.now(), "the host's answer");
     assert!(matches!(said, Err(LinkError::TimedOut { .. })), "{said:?}");
+
+    let mut state = crate::KeepAlive::from(clock.now());
+    assert_eq!(guest.keep_alive(&mut state, &never()).unwrap(), None);
 
     let mut left = 0;
     while next_but_marker(&mut guest) {
@@ -2720,6 +2723,239 @@ fn a_no_said_over_an_unread_keep_alive_is_heard() {
     guest.finish();
     assert!(matches!(waited(&host), Err(LinkError::PeerDeclined)));
     host.close();
+}
+
+/// A clock that raises `stop` at one of its next readings: a stop that falls inside
+/// a look, wherever the look reads the time.
+#[derive(Debug, Default)]
+struct StoppingClock {
+    clock: ManualClock,
+    stop: AtomicBool,
+    /// How many readings are left before the stop; none is armed at zero.
+    left: std::sync::atomic::AtomicU32,
+}
+
+impl crate::Clock for StoppingClock {
+    fn now(&self) -> std::time::Instant {
+        use std::sync::atomic::Ordering::SeqCst;
+        // Read by one thread only, the one that looks.
+        let left = self.left.load(SeqCst);
+        if left > 0 {
+            self.left.store(left - 1, SeqCst);
+            self.stop.fetch_or(left == 1, SeqCst);
+        }
+        self.clock.now()
+    }
+}
+
+/// A stop that falls inside a look, at whichever of its steps, costs the channel
+/// nothing: a frame begun is read whole, a keep-alive sealed leaves whole, and
+/// both sides are still understood after it.
+#[test]
+fn a_stop_inside_a_look_costs_the_channel_nothing() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let _serial = serial();
+    let host_clock = Arc::new(ManualClock::new());
+    let host = host_on(&host_clock);
+    let clock = Arc::new(StoppingClock::default());
+    let mut guest = crate::join(
+        &JoinConfig {
+            target: &scanned(&host),
+            keys: &DeviceKeys::generate().unwrap(),
+            label: "the laptop",
+            policy: AddressPolicy::Loopback,
+            clock: clock.clone(),
+        },
+        &never(),
+    )
+    .unwrap();
+    guest.answer(true, &never()).unwrap();
+    let peer = waited(&host).unwrap();
+    let mut served = host.take_confirmed(&peer.key_hex()).unwrap();
+    let mut stopped = 0;
+    for reading in 1..=16 {
+        // A keep-alive waits to be read, and this side's own is due.
+        served.send(&Message::Judging, &never()).unwrap();
+        soon("a keep-alive waits", || guest.peer_left());
+        let mut state = crate::KeepAlive::from(clock.clock.now());
+        clock.clock.advance(crate::KEEPALIVE_EVERY);
+        clock.left.store(reading, SeqCst);
+        match guest.keep_alive(&mut state, &clock.stop) {
+            Ok(None) | Err(LinkError::Cancelled) => {}
+            other => panic!("a stop at reading {reading}: {other:?}"),
+        }
+        clock.left.store(0, SeqCst);
+        stopped += u32::from(clock.stop.swap(false, SeqCst));
+    }
+    assert!(stopped >= 6, "the stop fell inside {stopped} looks only");
+    served
+        .send(&Message::Decision(Decision::Accept), &never())
+        .unwrap();
+    assert_eq!(
+        next_but_keepalives(&mut guest),
+        Message::Decision(Decision::Accept)
+    );
+    guest.answer(false, &never()).unwrap();
+    assert!(matches!(
+        next_but_keepalives(&mut served),
+        Message::Answer { send: false, .. }
+    ));
+}
+
+/// Write on `wire` until its connection takes nothing more, and say how many bytes
+/// it took: the other side has stopped reading.
+fn fill_up(wire: &TcpStream) -> usize {
+    use std::io::Write;
+    wire.set_nonblocking(true).unwrap();
+    let mut filled = 0;
+    // Down to one byte at a time: what is refused then refuses any message.
+    for piece in [64 * 1024, 1] {
+        let block = vec![0u8; piece];
+        let mut full_since = std::time::Instant::now();
+        while full_since.elapsed() < Duration::from_millis(200) {
+            match (&mut &*wire).write(&block) {
+                Ok(n) => {
+                    filled += n;
+                    full_since = std::time::Instant::now();
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(e) => panic!("{e}"),
+            }
+        }
+    }
+    wire.set_nonblocking(false).unwrap();
+    filled
+}
+
+/// A keep-alive the other side leaves no room for holds a look for a second on the
+/// session's clock, not for a transfer's wait, and is a connection lost: not a
+/// writer who did not answer.
+#[test]
+fn a_keep_alive_that_cannot_leave_is_a_lost_connection_within_seconds() {
+    let _serial = serial();
+    let (clock, _host, served, mut guest) = connected();
+    let wire = guest.connection();
+    fill_up(&wire);
+    let mut state = crate::KeepAlive::from(clock.now());
+    clock.advance(crate::KEEPALIVE_EVERY);
+    let looked = std::thread::scope(|scope| {
+        let looking = scope.spawn(|| guest.keep_alive(&mut state, &never()));
+        // Moved a little at a time, since the look may begin after a move: five
+        // seconds in all, far under a transfer's wait.
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_millis(200));
+            if looking.is_finished() {
+                break;
+            }
+            clock.advance(Duration::from_millis(1100));
+        }
+        let ended = within_two_seconds(|| looking.is_finished());
+        // One that still waits ends with the connection: a failure, not a hang.
+        let _ = wire.shutdown(std::net::Shutdown::Both);
+        let looked = looking.join().unwrap();
+        assert!(ended, "the look still waited after five seconds");
+        looked
+    });
+    assert!(
+        matches!(looked, Err(LinkError::ConnectionLost)),
+        "{looked:?}"
+    );
+    drop(served);
+}
+
+/// A stop that comes while a keep-alive is on its way out does not cut it: it
+/// leaves as soon as the other side reads, whole, and the channel still says what
+/// comes after it.
+#[test]
+fn a_stop_while_a_keep_alive_waits_to_leave_does_not_cut_it() {
+    use std::io::Read;
+    let _serial = serial();
+    let (clock, _host, served, mut guest) = connected();
+    let filled = fill_up(&guest.connection());
+    let mut state = crate::KeepAlive::from(clock.now());
+    clock.advance(crate::KEEPALIVE_EVERY);
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let looking = scope.spawn(|| guest.keep_alive(&mut state, &stop));
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!looking.is_finished(), "the connection is full");
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(200));
+        // What filled the connection, then the keep-alive's frame: its length, the
+        // message, the authentication tag.
+        let mut left = filled + 4 + 1 + 16;
+        let mut wire = served.connection();
+        let mut buf = vec![0u8; 64 * 1024];
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        while left > 0 {
+            match wire.read(&mut buf) {
+                Ok(0) => panic!("the connection ended with {left} bytes to come"),
+                Ok(n) => left -= n,
+                Err(_) => assert!(std::time::Instant::now() < until, "{left} bytes never came"),
+            }
+        }
+        assert_eq!(looking.join().unwrap().unwrap(), None);
+    });
+    guest.answer(true, &never()).unwrap();
+}
+
+/// A side that ends its channel reads what still comes for a second in all,
+/// however fast and however long the other side goes on.
+#[test]
+fn ending_a_channel_does_not_last_as_long_as_the_other_side_talks() {
+    use std::io::Write;
+    let _serial = serial();
+    let (_clock, _host, served, guest) = connected();
+    let mut wire = served.connection();
+    let over = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let _over = RaiseOnDrop(&over);
+        scope.spawn(|| {
+            let block = [0u8; 4096];
+            let until = std::time::Instant::now() + Duration::from_secs(8);
+            while std::time::Instant::now() < until
+                && !over.load(std::sync::atomic::Ordering::SeqCst)
+            {
+                match wire.write(&block) {
+                    Ok(_) => {}
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                        ) => {}
+                    Err(_) => break,
+                }
+            }
+        });
+        let started = std::time::Instant::now();
+        guest.finish();
+        let took = started.elapsed();
+        assert!(
+            took >= Duration::from_millis(900),
+            "nothing held it: {took:?}"
+        );
+        assert!(took < Duration::from_secs(4), "{took:?}");
+    });
+}
+
+/// A frame announced larger than any is refused by the look that sees its length,
+/// before room is made for it: it is not taken for one still coming.
+#[test]
+fn an_oversized_frame_is_refused_by_one_look() {
+    let _serial = serial();
+    let (clock, _host, mut served, mut guest) = connected();
+    served
+        .send_raw((MAX_FRAME_BYTES + 1) as u32, &[0u8; 16], &never())
+        .unwrap();
+    soon("its start waits", || guest.peer_left());
+    let mut state = crate::KeepAlive::from(clock.now());
+    let looked = guest.keep_alive(&mut state, &never());
+    assert!(
+        matches!(looked, Err(LinkError::FrameTooLarge { .. })),
+        "{looked:?}"
+    );
 }
 
 /// Clears the hook of a refusal's count when dropped.

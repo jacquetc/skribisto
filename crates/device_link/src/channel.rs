@@ -163,12 +163,18 @@ impl Channel {
     /// a word is seen in seconds, not at the writer's limit. Called once every
     /// [`crate::POLL`] or so.
     ///
-    /// A look does not wait on the other side. It reads at most one frame, and only
-    /// one that has come whole (a frame still on its way is left for a later look,
-    /// and one that never comes whole is silence, lost as any silence is); its own
-    /// keep-alive is given [`SAY_LIMIT`] to leave. So whoever holds the channel for
-    /// a look holds it for a moment, and the caller looks at its own deadline and
-    /// stop flag between two frames, however fast they come.
+    /// A look reads at most one frame, and only one that has come whole (a frame
+    /// still on its way is left for a later look, and one that never comes whole is
+    /// silence, lost as any silence is). So it does not wait on the other side, and
+    /// the caller looks at its own deadline and stop flag between two frames,
+    /// however fast they come.
+    ///
+    /// `cancel` is looked at before a frame is read and before one is sealed, never
+    /// inside: a frame half read, or sealed and not sent, would cost the channel
+    /// every one after it, the writer's answer included. A whole frame is read
+    /// without waiting. A keep-alive is given [`SAY_LIMIT`] to leave, the one wait
+    /// of a look, and only against a device that has let its connection fill up;
+    /// one that cannot leave is a connection lost.
     ///
     /// Keep-alives that come faster than [`crate::KEEPALIVE_EVERY`] are not refused.
     /// Nothing is gained by sending them: each costs this side one short read every
@@ -183,9 +189,10 @@ impl Channel {
         state: &mut KeepAlive,
         cancel: &AtomicBool,
     ) -> Result<Option<Message>, LinkError> {
+        let never = AtomicBool::new(false);
         self.conn.check(cancel)?;
         if self.conn.frame_ready() {
-            match self.recv(cancel, Wait::Idle, "word from the other device")? {
+            match self.recv(&never, Wait::Idle, "word from the other device")? {
                 Message::Judging => state.unheard = 0,
                 other => return Ok(Some(other)),
             }
@@ -195,7 +202,12 @@ impl Channel {
             if state.unheard >= KEEPALIVES_UNHEARD {
                 return Err(LinkError::ConnectionLost);
             }
-            self.send_within(&Message::Judging, cancel, SAY_LIMIT)?;
+            self.conn.check(cancel)?;
+            self.send_within(&Message::Judging, &never, SAY_LIMIT)
+                .map_err(|e| match e {
+                    LinkError::TimedOut { .. } => LinkError::ConnectionLost,
+                    e => e,
+                })?;
             #[cfg(any(test, feature = "test-support"))]
             crate::KEEPALIVES_SENT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             state.unheard += 1;
@@ -227,6 +239,10 @@ impl Channel {
         waiting_for: &'static str,
     ) -> Result<Message, LinkError> {
         let mut state = KeepAlive::from(since);
+        // A wait that starts past its deadline takes nothing.
+        if self.conn.now() >= until {
+            return Err(LinkError::TimedOut { waiting_for });
+        }
         loop {
             if let Some(message) = self.keep_alive(&mut state, cancel)? {
                 return Ok(message);
@@ -259,7 +275,13 @@ impl Channel {
                 "the channel lost a message on the way and says nothing more",
             ));
         }
-        // Stopped before a message is sealed, not half way through sending it.
+        // Stopped before a message is sealed, not half way through sending it. This
+        // look is the last one before the first byte (`Conn::write_all` does not
+        // look again): a stop that falls in the microseconds between the two is a
+        // stop that came just after the message left, and is met the same way, at
+        // the next look (a yes that left is followed by a goodbye, a piece of a
+        // copy by nothing). Looking again there would drop a message already
+        // counted, and silence the channel.
         self.conn.check(cancel)?;
         let plain = message.encode()?;
         let mut sealed = vec![0u8; plain.len() + 16];

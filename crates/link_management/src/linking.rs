@@ -2033,8 +2033,9 @@ fn watch_guest(guest: &Guest) {
                 std::thread::sleep(device_link::POLL);
                 continue;
             }
-            // The stop flag is the look's cancel too: it also ends a look that is
-            // saying its own keep-alive.
+            // The stop flag is the look's cancel too, seen between its steps: a
+            // frame begun is finished, so the channel join_link or close_link takes
+            // over still says its yes or its no.
             let end = match channel.keep_alive(&mut keeping, &guest.stop) {
                 // Stopped: join_link or close_link takes it from here.
                 Err(LinkError::Cancelled) => return,
