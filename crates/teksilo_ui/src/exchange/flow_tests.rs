@@ -1295,10 +1295,11 @@ fn both_changed_are_brought_together_and_the_result_goes_back() {
         assert!(host.vm.session().is_some(), "the other device waits");
         // The guest heard, through its own wiring, that its version was taken
         // and that it now waits for the merge.
-        assert!(
-            matches!(guest.vm.stage(), Stage::Joining { run, .. } if run.taken),
-            "{:?}",
-            guest.vm.stage()
+        until(
+            &mut host,
+            &mut guest,
+            "the copy taken",
+            |_, g| matches!(g.vm.stage(), Stage::Joining { run, .. } if run.taken),
         );
         assert!(host.shows("Laptop waits for your decision"));
         assert!(host.shows("The exchange stays open up to 60 minutes after your yes."));
