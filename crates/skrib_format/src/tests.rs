@@ -3998,6 +3998,21 @@ fn file_ending(root: &Path, suffix: &str) -> std::path::PathBuf {
         .unwrap_or_else(|| panic!("the sample project has a file ending {suffix}"))
 }
 
+/// The lists of a project end their lines the same way whatever system writes them.
+#[test]
+fn no_list_holds_the_line_ends_of_one_system() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = written_with_footnotes(&dir);
+    let mut lists = 0;
+    for path in walk_files(&root) {
+        if path.extension().is_some_and(|e| e == "ron" || e == "skrib") {
+            lists += 1;
+            assert!(!fs::read(&path).unwrap().contains(&b'\r'), "{path:?}");
+        }
+    }
+    assert!(lists > 3, "{lists} lists");
+}
+
 /// A comment list, a footnote list or a work-level list that is there but cannot be
 /// read refuses the project, exactly as one that does not parse does.
 ///

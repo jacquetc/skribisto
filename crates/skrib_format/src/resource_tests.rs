@@ -249,16 +249,22 @@ fn a_path_inside_the_projects_folder_is_stored_without_climbing() {
     );
 }
 
-/// A link from the root of a Mac or a Linux computer is the same after a project was
-/// opened and saved on any system, Windows with its drives included.
+/// A link from the root of a Mac or a Linux computer is kept by Windows, and one to a
+/// share or a drive of a Windows computer by the others, wherever the project goes.
 #[test]
-fn a_link_from_the_root_is_kept_through_any_system() {
-    let base = rooted("/home/a/Books");
-    let opened = super::media::resolve_link("/Users/someone/plan.pdf", &base);
-    assert_eq!(opened, Path::new("/Users/someone/plan.pdf"));
-    if cfg!(windows) {
-        let saved = super::media::relative_link(&opened, &base);
-        assert_eq!(saved, "/Users/someone/plan.pdf");
+fn a_link_of_another_system_is_kept_as_it_is() {
+    let foreign: &[&str] = if cfg!(windows) {
+        &["/Users/someone/plan.pdf"]
+    } else {
+        &["//nas/docs/plan.pdf", "D:/Research/plan.pdf"]
+    };
+    for stored in foreign {
+        let opened = super::media::resolve_link(stored, &rooted("/home/a/Books"));
+        assert_eq!(opened, Path::new(stored));
+        for base in ["/home/a/Books", "/home/a/Other/Place"] {
+            let saved = super::media::relative_link(&opened, &rooted(base));
+            assert_eq!(&saved, stored, "saved in {base}");
+        }
     }
 }
 

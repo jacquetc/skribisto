@@ -407,6 +407,12 @@ pub fn link_base(project_path: &Path) -> Option<PathBuf> {
 /// Windows drive) is kept absolute, which the writer is told in the resource's details.
 pub fn relative_link(absolute: &Path, base: &Path) -> String {
     use std::path::Component;
+    // Nothing leads from here to a Windows computer's share or drive.
+    if !cfg!(windows)
+        && let Some(stored) = absolute.to_str().filter(|s| of_windows(s))
+    {
+        return stored.replace('\\', "/");
+    }
     // `..` applied first, on both sides: `/data/Books/../Research/map.pdf` is
     // `/data/Research/map.pdf`, and dropping the `..` instead would store a path into
     // the wrong folder.
@@ -446,6 +452,17 @@ pub fn relative_link(absolute: &Path, base: &Path) -> String {
     }
 }
 
+/// Whether `path` is one only Windows writes: a share, `//host/docs/plan.pdf`, or a
+/// drive, `D:/Research/plan.pdf`, with either separator.
+fn of_windows(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let slash = |at: usize| matches!(bytes.get(at), Some(b'/' | b'\\'));
+    (slash(0) && slash(1))
+        || (bytes.first().is_some_and(u8::is_ascii_alphabetic)
+            && bytes.get(1) == Some(&b':')
+            && slash(2))
+}
+
 /// `path` with `.` dropped and each `..` applied to the part before it, without asking
 /// the file system (a link is a place the writer named, not wherever a symbolic link
 /// leads). A `..` at the root stays at the root.
@@ -473,13 +490,15 @@ fn lexical(path: &Path) -> PathBuf {
 /// stored `../Research/map.pdf` names the folder, not a `..` the file system resolves
 /// through a symbolic link.
 ///
-/// A path from the root of a computer that has no drives, `/Users/a/plan.pdf`, is kept
-/// on Windows too, where it leads nowhere: joined onto `base` it was stored as a path
-/// under the project at the next save, and led nowhere on the first computer either.
+/// A path that is another system's is kept as it is stored: a share or a drive of a
+/// Windows computer elsewhere ([`of_windows`]), and on Windows a path from the root of
+/// a computer that has no drives, `/Users/a/plan.pdf`. Joined onto `base` it was stored
+/// as a path under the project at the next save, and led nowhere on the computer it
+/// came from either.
 pub fn resolve_link(stored: &str, base: &Path) -> PathBuf {
     use std::path::Component;
     let stored_path = Path::new(stored);
-    if stored_path.is_absolute() || stored.starts_with('/') {
+    if stored_path.is_absolute() || stored.starts_with('/') || of_windows(stored) {
         return stored_path.to_path_buf();
     }
     let mut out = base.to_path_buf();
