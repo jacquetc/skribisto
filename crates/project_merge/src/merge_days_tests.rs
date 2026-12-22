@@ -1318,6 +1318,8 @@ thread_local! {
     /// The merges of two files with one latest state in common, whose records could not
     /// prove it the only one.
     static NOT_WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The parts the forests held to what their state's row showed.
+    static PARTS_HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 proptest::proptest! {
@@ -1374,6 +1376,7 @@ fn a_forest_of_files_long_merged_counts_each_day_exactly_or_says_it() {
     COUNTED_WHOLE.set(0);
     MET_SHORT.set(0);
     NOT_WHOLE.set(0);
+    PARTS_HELD.set(0);
     proptest::test_runner::TestRunner::new(config)
         .run(
             &(proptest::collection::vec(more, 1..16), cap()),
@@ -1404,6 +1407,7 @@ fn a_forest_of_files_long_merged_counts_each_day_exactly_or_says_it() {
         met.0 >= least && met.1 >= least && met.2 >= least,
         "{met:?} in {cases}"
     );
+    assert!(PARTS_HELD.get() >= cases as usize, "{}", PARTS_HELD.get());
 }
 
 /// `forest[a]` with `other` brought in, as a merge applied is: today started again on
@@ -1569,6 +1573,7 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
     let mut clock = Clock(0);
     let mut writes: Vec<Write> = Vec::new();
     let mut today = 1i64;
+    let mut showed_in: BTreeMap<(String, String), (i128, BTreeMap<u64, i128>)> = BTreeMap::new();
     let first = start(0, &mut clock);
     let first_state = skrib_format::lineage::state_fingerprint(&first.b);
     let mut forest = vec![Held {
@@ -1726,9 +1731,35 @@ fn forest(ops: Vec<Op>, cap: Option<usize>) -> Result<(), proptest::test_runner:
                 record.hold_to(cap);
             }
             check(h, &writes)?;
+            for (d, row) in days_of(&h.file.b.progress_snapshots) {
+                let shows = showed(&h.file.b, &d);
+                showed_in.insert((h.state.clone(), d.clone()), shows);
+                // A part says what its state's row of the day showed, whatever has
+                // happened to the row holding it since.
+                for part in &row.joined {
+                    if let Some(shows) = showed_in.get(&(part.state.clone(), d.clone())) {
+                        let books = part.book_item_ids.iter().copied();
+                        let counts = part.book_word_counts.iter().map(|w| i128::from(*w));
+                        let said = (i128::from(part.words), books.zip(counts).collect());
+                        proptest::prop_assert_eq!(&said, shows, "the part of {}", d);
+                        PARTS_HELD.set(PARTS_HELD.get() + 1);
+                    }
+                }
+            }
         }
     }
     Ok(())
+}
+
+/// What the row of day `d` in `b` shows: the totals, and each Book it holds.
+fn showed(b: &WorkBundle, d: &str) -> (i128, BTreeMap<u64, i128>) {
+    let days = days_of(&b.progress_snapshots);
+    let books = days[d]
+        .book_item_ids
+        .iter()
+        .filter_map(|b| Some((*b, raw(&days, d, Series::Book(*b))?)))
+        .collect();
+    (raw(&days, d, Series::Total).unwrap_or(0), books)
 }
 
 /// The three computers as a forest: A wrote on a day, B and C too, A's line and a copy
