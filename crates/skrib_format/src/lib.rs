@@ -210,7 +210,7 @@ pub use slug::{
 pub use sniff::{BackupSniff, sniff_backup, sniff_backup_filename};
 pub use tree_read::{Gathered, TreeReader, gather, item_metas};
 pub use writer::{
-    Written, mark_existing_as_backup, temp_file_in, verify_backup_at, write_bundle,
+    Written, mark_existing_as_backup, sync_file, temp_file_in, verify_backup_at, write_bundle,
     write_bundle_checked, write_bundle_guarded, write_zip_in_existing_folder,
 };
 pub use xml_depth::{FoldersTooDeep, MAX_DEPTH as MAX_XML_DEPTH, XmlDeclaresEntities, XmlTooDeep};

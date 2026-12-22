@@ -1068,7 +1068,7 @@ pub fn set_aside_noted(
         std::io::copy(&mut source, &mut hasher).context("copying the version on disk")?;
         hasher.flush().context("copying the version on disk")?;
         let digest = hasher.hasher.finalize().to_hex().to_string();
-        out.sync_all().context("syncing the copy")?;
+        skrib_format::sync_file(&out).context("syncing the copy")?;
         Ok(digest)
     })();
     match copied {
@@ -1276,7 +1276,7 @@ pub fn finish_set_aside(partial: &Path, kept: &Path, origin: &Path) -> anyhow::R
             .with_context(|| format!("noting where {} came from", kept.display()))?;
         wrote = true;
         std::io::Write::write_all(&mut note, origin.to_string_lossy().as_bytes())
-            .and_then(|()| note.sync_all())
+            .and_then(|()| skrib_format::sync_file(&note))
             .with_context(|| format!("noting where {} came from", kept.display()))?;
         sync_folder(dir).with_context(|| format!("syncing {}", dir.display()))?;
         // Nothing takes a name whose hidden one is held: anything there now is
@@ -1588,7 +1588,7 @@ pub fn set_history_aside(project: &Path, dir: &Path) -> anyhow::Result<HistoryAs
                     // Synced through the handle that wrote it: Windows syncs no
                     // file opened only to be read.
                     Ok(0) => {
-                        to.sync_all()
+                        skrib_format::sync_file(&to)
                             .with_context(|| format!("syncing {}", to_path.display()))?;
                         break;
                     }

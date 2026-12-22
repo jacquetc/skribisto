@@ -418,7 +418,7 @@ fn copy_synced(from: &Path, to: &Path) -> std::io::Result<()> {
         .create_new(true)
         .open(to)?;
     std::io::copy(&mut source, &mut dest)?;
-    dest.sync_all()?;
+    skrib_format::sync_file(&dest)?;
     drop(dest);
     std::fs::set_permissions(to, std::fs::metadata(from)?.permissions())
 }
@@ -757,17 +757,35 @@ struct SwapLock {
 
 /// Whether `file`, open, is the file at `path` now.
 ///
-/// By what the file system numbers the file with, never by its dates: Windows
-/// gives a file made again under a name just freed the creation date of the one
-/// that had it.
+/// By what the file system numbers the file with, not by its dates: Windows gives
+/// a file made again under a name just freed the creation date of the one that had
+/// it. Those dates are looked at only where a drive there numbers no file.
 fn same_file(file: &std::fs::File, path: &Path) -> bool {
-    let Ok(held) = file.try_clone().and_then(same_file::Handle::from_file) else {
+    let Ok(named) = std::fs::symlink_metadata(path) else {
         return false;
     };
     // A link put at the name is not the file, wherever it leads, and a pipe is
     // not opened: that would wait for its other end.
-    std::fs::symlink_metadata(path).is_ok_and(|named| named.is_file())
-        && same_file::Handle::from_path(path).is_ok_and(|named| named == held)
+    if !named.is_file() {
+        return false;
+    }
+    let held = file.try_clone().and_then(same_file::Handle::from_file);
+    match (held, same_file::Handle::from_path(path)) {
+        (Ok(held), Ok(there)) => held == there,
+        _ => same_dates(file, &named),
+    }
+}
+
+#[cfg(windows)]
+fn same_dates(file: &std::fs::File, named: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    file.metadata()
+        .is_ok_and(|held| held.creation_time() == named.creation_time())
+}
+
+#[cfg(not(windows))]
+fn same_dates(_: &std::fs::File, _: &std::fs::Metadata) -> bool {
+    false
 }
 
 impl SwapLock {
@@ -839,7 +857,13 @@ fn take_lock(names: &Names, wait: Duration) -> Result<SwapLock> {
                         path: names.lock.clone(),
                     });
                 }
-                // The one taken was removed or replaced meanwhile: take anew.
+                // The one taken was removed or replaced meanwhile: take anew. Within
+                // the wait too, for a name that never leads to the file taken (a
+                // link at it).
+                if std::time::Instant::now() >= deadline {
+                    return Err(busy());
+                }
+                std::thread::sleep(Duration::from_millis(25));
             }
             Err(std::fs::TryLockError::WouldBlock) => {
                 if std::time::Instant::now() >= deadline {
@@ -1004,7 +1028,7 @@ fn write_marker(names: &Names, marker: &Marker) -> Result<()> {
     let written = (|| -> std::io::Result<()> {
         let mut file = std::fs::File::create(&tmp)?;
         file.write_all(text.as_bytes())?;
-        file.sync_all()?;
+        skrib_format::sync_file(&file)?;
         std::fs::rename(&tmp, &names.marker)
     })();
     if let Err(e) = written {
@@ -1035,17 +1059,17 @@ fn remove_new(names: &Names) {
 /// A file at `to` is never replaced by a folder. Elsewhere the system refuses it;
 /// Windows would put the folder in the file's place, so it is looked at first.
 fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
-    #[cfg(windows)]
-    if std::fs::symlink_metadata(to).is_ok_and(|there| !there.is_dir())
-        && std::fs::symlink_metadata(from).is_ok_and(|moved| moved.is_dir())
-    {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::AlreadyExists,
-            "a file is in the way",
-        ));
-    }
     let mut tries = if cfg!(windows) { 8u32 } else { 1 };
     loop {
+        #[cfg(windows)]
+        if std::fs::symlink_metadata(to).is_ok_and(|there| !there.is_dir())
+            && std::fs::symlink_metadata(from).is_ok_and(|moved| moved.is_dir())
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "a file is in the way",
+            ));
+        }
         match std::fs::rename(from, to) {
             Ok(()) => return Ok(()),
             Err(e) if tries > 1 && e.kind() == std::io::ErrorKind::PermissionDenied => {
@@ -1385,7 +1409,8 @@ pub fn swap_through(swap: &Swap<'_>, at: &mut dyn FnMut(Step) -> Result<()>) -> 
                 names.root.display()
             ))
         } else {
-            // The note stays: the next look at the project puts it right.
+            // The note stays: the next look at the project puts it right, once what
+            // is in the way has gone.
             anyhow::Error::new(Unfinished {
                 old: names.old.clone(),
             })
@@ -1808,6 +1833,19 @@ mod tests {
         // Another program now takes the new file as its own.
         let other = take_lock(&names, Duration::ZERO).unwrap();
         assert!(other.still_held());
+    }
+
+    /// A link at the lock's name never leads to the file taken: the wait ends.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_the_locks_name_ends_the_wait() {
+        let dir = tempfile::tempdir().unwrap();
+        let names = names_in(dir.path());
+        let elsewhere = dir.path().join("elsewhere");
+        std::fs::write(&elsewhere, b"").unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &names.lock).unwrap();
+        let e = take_lock(&names, Duration::from_millis(100)).unwrap_err();
+        assert!(e.downcast_ref::<Busy>().is_some(), "{e:#}");
     }
 
     #[test]
