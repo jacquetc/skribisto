@@ -195,6 +195,23 @@ Si los archivos cambian en la carpeta mientras el proyecto está abierto para es
 se pone en pausa como con un solo archivo. Una carpeta no tiene una única versión que reemplazar,
 así que las respuestas son *Guardar la mía como un solo archivo…* y *Usar la versión del disco*.
 
+## Actualizar Skribisto en todos los ordenadores
+
+Las versiones de Skribisto anteriores a la 3.7.0 abren y guardan los mismos proyectos, y su texto
+está seguro con ellas. Pero no conservan todo lo que indica cuántas palabras se escribieron cada
+día. Mientras no todos los ordenadores tengan la versión 3.7.0 o una posterior:
+
+- las palabras contadas en algunos días pueden ser menos o más de las escritas;
+- al combinar dos versiones, un día puede conservar el recuento de su proyecto, y un aviso lo
+  dice.
+
+Incluso con la misma versión en todas partes, un día puede conservar el recuento de un solo
+ordenador. En una carpeta sincronizada, esto ocurre cuando se escribe en los dos ordenadores el
+mismo día y aparece una segunda versión del proyecto: al combinar las dos, ese día muestra el
+recuento de su proyecto, y el aviso lo dice.
+
+Solo afecta a las palabras contadas por día. Su texto no se toca nunca.
+
 ## Cuando el reloj de un ordenador está mal
 
 Skribisto nunca deja que el reloj decida qué versión es más reciente, qué combinar ni qué

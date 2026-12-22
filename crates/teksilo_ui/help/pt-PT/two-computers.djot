@@ -191,6 +191,22 @@ Se ficheiros mudarem na pasta enquanto o projeto está aberto para escrita, a gr
 como num ficheiro único. Uma pasta não tem uma versão única para substituir, por isso as respostas
 são *Guardar a minha como um único ficheiro…* e *Usar a versão do disco*.
 
+## Atualizar o Skribisto em todos os computadores
+
+As versões do Skribisto anteriores à 3.7.0 abrem e guardam os mesmos projetos, e o seu texto está
+seguro com elas. Mas não conservam tudo o que diz quantas palavras foram escritas em cada dia.
+Enquanto nem todos os computadores tiverem a versão 3.7.0 ou posterior:
+
+- as palavras contadas em alguns dias podem ser a menos ou a mais;
+- quando junta duas versões, um dia pode manter a contagem do seu projeto, e um aviso di-lo.
+
+Mesmo com a mesma versão em todo o lado, um dia pode manter a contagem de um só computador. Numa
+pasta sincronizada, isto acontece quando se escreve nos dois computadores no mesmo dia e aparece
+uma segunda versão do projeto: quando junta as duas, esse dia mostra a contagem do seu projeto, e o
+aviso di-lo.
+
+Isto só diz respeito às palavras contadas por dia. O seu texto nunca é alterado.
+
 ## Quando o relógio de um computador está errado
 
 O Skribisto nunca deixa o relógio decidir qual versão é mais recente, o que juntar ou que

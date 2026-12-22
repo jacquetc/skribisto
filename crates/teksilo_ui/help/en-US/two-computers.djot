@@ -181,6 +181,23 @@ If files change in the folder while the project is open for writing, saving is p
 single file. A folder has no single version to replace, so the answers are *Save mine as a
 single file…* and *Use the version on disk*.
 
+## Update Skribisto on every computer
+
+Versions of Skribisto before 3.7.0 open and save the same projects, and your text is safe with
+them. They do not keep everything that tells how many words were written on which day, though.
+Until every computer has version 3.7.0 or later:
+
+- the words counted for some days may be too few or too many;
+- when you bring two versions together, a day may keep your project's count, and a notice says
+  so.
+
+Even with the same version everywhere, a day can keep the count of one computer. In a synced
+folder, this happens when both computers write on the same day and a second version of the
+project appears: when you bring the two together, that day shows your project's count, and the
+notice says so.
+
+Only the words counted per day are concerned. Your text is never touched.
+
 ## When a computer's clock is wrong
 
 Skribisto never lets the clock decide which version is newer, what to bring together or which

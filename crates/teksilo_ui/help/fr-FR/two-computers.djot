@@ -200,6 +200,23 @@ l’enregistrement est suspendu comme pour un fichier unique. Un dossier n’a p
 remplacer, donc les réponses sont *Enregistrer la mienne comme fichier unique…* et *Utiliser la
 version sur le disque*.
 
+## Mettre à jour Skribisto sur chaque ordinateur
+
+Les versions de Skribisto antérieures à la 3.7.0 ouvrent et enregistrent les mêmes projets, et
+votre texte y est en sécurité. Mais elles ne gardent pas tout ce qui dit combien de mots ont été
+écrits quel jour. Tant que chaque ordinateur n’a pas la version 3.7.0 ou une version plus récente :
+
+- les mots comptés pour certains jours peuvent être trop peu nombreux ou trop nombreux ;
+- quand vous fusionnez deux versions, un jour peut garder le décompte de votre projet, et un avis
+  le dit.
+
+Même avec la même version partout, un jour peut garder le décompte d’un seul ordinateur. Dans un
+dossier synchronisé, cela arrive quand les deux ordinateurs écrivent le même jour et qu’une
+deuxième version du projet apparaît : quand vous fusionnez les deux, ce jour montre le décompte de
+votre projet, et l’avis le dit.
+
+Seul le nombre de mots par jour est concerné. Votre texte n’est jamais touché.
+
 ## Quand l’horloge d’un ordinateur se trompe
 
 Skribisto ne laisse jamais l’horloge décider quelle version est la plus récente, ce qu’il faut

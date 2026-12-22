@@ -190,6 +190,23 @@ Jeśli pliki w folderze zmienią się, gdy projekt jest otwarty do zapisu, zapis
 wstrzymane tak jak w przypadku jednego pliku. Folder nie ma jednej wersji do zastąpienia, więc
 odpowiedzi to *Zapisz moją jako pojedynczy plik…* i *Użyj wersji z dysku*.
 
+## Zaktualizuj Skribisto na każdym komputerze
+
+Wersje Skribisto starsze niż 3.7.0 otwierają i zapisują te same projekty, a Twój tekst jest w nich
+bezpieczny. Nie zachowują jednak wszystkiego, co mówi, ile słów napisano którego dnia. Dopóki nie
+każdy komputer ma wersję 3.7.0 lub nowszą:
+
+- liczba słów w niektórych dniach może być za mała albo za duża;
+- gdy łączysz dwie wersje, dzień może zachować liczbę z Twojego projektu, a powiadomienie o tym
+  mówi.
+
+Nawet przy tej samej wersji wszędzie dzień może zachować liczbę tylko z jednego komputera. W
+synchronizowanym folderze dzieje się tak, gdy tego samego dnia pisze się na obu komputerach i
+pojawia się druga wersja projektu: gdy łączysz obie, ten dzień pokazuje liczbę z Twojego projektu, a
+powiadomienie o tym mówi.
+
+Dotyczy to tylko liczby słów na dzień. Twój tekst nigdy nie jest zmieniany.
+
 ## Gdy zegar komputera się myli
 
 Skribisto nigdy nie pozwala, by zegar decydował, która wersja jest nowsza, co połączyć ani

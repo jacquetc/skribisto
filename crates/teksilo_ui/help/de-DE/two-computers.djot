@@ -204,6 +204,23 @@ angehalten wie bei einer einzelnen Datei. Ein Ordner hat keine einzelne Version,
 könnte; die Antworten lauten daher *Meine als einzelne Datei speichern …* und *Version auf dem
 Datenträger verwenden*.
 
+## Skribisto auf jedem Computer aktualisieren
+
+Versionen von Skribisto vor 3.7.0 öffnen und speichern dieselben Projekte, und Ihr Text ist bei
+ihnen sicher. Sie bewahren aber nicht alles auf, was angibt, wie viele Wörter an welchem Tag
+geschrieben wurden. Solange nicht jeder Computer Version 3.7.0 oder neuer hat:
+
+- können für manche Tage zu wenige oder zu viele Wörter gezählt sein;
+- kann ein Tag, wenn Sie zwei Versionen zusammenführen, die Zählung Ihres Projekts behalten; ein
+  Hinweis sagt es dann.
+
+Auch mit derselben Version auf allen Computern kann ein Tag die Zählung nur eines Computers
+behalten. In einem synchronisierten Ordner geschieht das, wenn auf beiden Computern am selben Tag
+geschrieben wird und eine zweite Version des Projekts auftaucht: Wenn Sie die beiden
+zusammenführen, zeigt dieser Tag die Zählung Ihres Projekts, und der Hinweis sagt es.
+
+Betroffen sind nur die Wörter, die pro Tag gezählt werden. Ihr Text wird nie verändert.
+
 ## Wenn die Uhr eines Computers falsch geht
 
 Skribisto lässt die Uhr nie entscheiden, welche Version neuer ist, was zusammengeführt wird

@@ -196,6 +196,23 @@ Se dei file cambiano nella cartella mentre il progetto è aperto in scrittura, i
 sospeso come per un file singolo. Una cartella non ha un'unica versione da sostituire, quindi le
 risposte sono *Salva la mia come file singolo…* e *Usa la versione sul disco*.
 
+## Aggiornare Skribisto su ogni computer
+
+Le versioni di Skribisto precedenti alla 3.7.0 aprono e salvano gli stessi progetti, e il tuo
+testo con loro è al sicuro. Non conservano però tutto ciò che dice quante parole sono state scritte
+in quale giorno. Finché non tutti i computer hanno la versione 3.7.0 o una successiva:
+
+- le parole contate per alcuni giorni possono essere troppo poche o troppe;
+- quando unisci due versioni, un giorno può mantenere il conteggio del tuo progetto, e un avviso
+  lo dice.
+
+Anche con la stessa versione ovunque, un giorno può mantenere il conteggio di un solo computer. In
+una cartella sincronizzata succede quando si scrive sui due computer nello stesso giorno e compare
+una seconda versione del progetto: quando unisci le due, quel giorno mostra il conteggio del tuo
+progetto, e l'avviso lo dice.
+
+Riguarda solo le parole contate per giorno. Il tuo testo non viene mai toccato.
+
 ## Quando l'orologio di un computer è sbagliato
 
 Skribisto non lascia mai che sia l'orologio a decidere quale versione è più recente, che cosa
