@@ -2264,7 +2264,9 @@ fn a_waiting_mark_is_not_lost_by_closing_a_clean_project() {
             == before.as_ref().ok().cloned()
         {
             assert!(waited.elapsed() < Duration::from_secs(60), "never saved");
-            std::thread::sleep(Duration::from_millis(5));
+            // Windows does not replace a file while it is read: the save, which
+            // tries for two seconds, needs times when nobody reads it.
+            std::thread::sleep(Duration::from_millis(150));
         }
         here.write_scene(1, "Typed while the copy was written.");
         here.save();

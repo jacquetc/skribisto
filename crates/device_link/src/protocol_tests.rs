@@ -2518,6 +2518,11 @@ fn an_address_past_the_eighth_is_not_tried() {
     let mut candidates: Vec<std::net::IpAddr> = (1..=crate::payload::MAX_ADDRESSES as u8)
         .map(|n| std::net::IpAddr::from([127, 0, 0, n]))
         .collect();
+    // macOS gives this computer 127.0.0.1 alone of them.
+    if std::net::TcpListener::bind((candidates[1], 0)).is_err() {
+        eprintln!("skipped: this system has one loopback address");
+        return;
+    }
     candidates.push("127.0.0.1".parse().unwrap());
     let (listeners, bound, _port) = crate::host::bind_first(&candidates).unwrap();
     assert_eq!(bound, candidates[..crate::payload::MAX_ADDRESSES].to_vec());

@@ -664,7 +664,7 @@ fn clearing_a_card_title_stores_it_empty() {
     let mut board = board_with(&["Rain"]);
     board.on_card(1);
     board.press(Key::F2, Modifiers::NONE);
-    board.press(Key::A, Modifiers::CTRL);
+    board.press(Key::A, Modifiers::COMMAND);
     board.press(Key::Backspace, Modifiers::NONE);
     board.press(Key::Enter, Modifiers::NONE);
     assert_eq!(stored_title(&board, 1), "", "a cleared title was refused");

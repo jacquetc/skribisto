@@ -691,10 +691,10 @@ mod tests {
         let mut clicks = TitleClicks::default();
         press_title(&mut clicks, row(1));
         clicks.row_pressed();
-        clicks.title_pressed(row(1), PointerButton::Primary, Modifiers::CTRL);
+        clicks.title_pressed(row(1), PointerButton::Primary, Modifiers::COMMAND);
         assert!(
             !clicks.take_double_click(row(1), &nth(2)),
-            "a Ctrl click selects"
+            "a Ctrl click (⌘ on a Mac) selects"
         );
 
         let mut clicks = TitleClicks::default();

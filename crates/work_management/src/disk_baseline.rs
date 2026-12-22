@@ -2395,11 +2395,12 @@ mod tests {
         std::fs::create_dir_all(folder_partial.join("texts")).unwrap();
         std::fs::write(folder_partial.join("texts").join("1.txt"), b"a").unwrap();
         age(&folder_partial.join("texts").join("1.txt"));
-        let texts = std::fs::File::open(folder_partial.join("texts")).unwrap();
-        let _ = texts.set_modified(old);
-        let _ = std::fs::File::open(&folder_partial)
-            .unwrap()
-            .set_modified(old);
+        // Windows opens no folder this way; there its files alone look old.
+        for folder in [folder_partial.join("texts"), folder_partial.clone()] {
+            if let Ok(handle) = std::fs::File::open(folder) {
+                let _ = handle.set_modified(old);
+            }
+        }
         // One still being written.
         let running = partial_of(&aside.join("Novel (set aside c).skrib"));
         std::fs::write(&running, b"being written").unwrap();

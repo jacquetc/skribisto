@@ -2144,6 +2144,21 @@ fn a_copy_of_the_old_project_put_back_mid_swap_is_finished_over() {
     assert_eq!(state_at(&beside[0]), mine_before);
 }
 
+/// `folder` open, so that its times can be set.
+fn folder_handle(folder: &Path) -> std::fs::File {
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Windows opens a folder only with FILE_FLAG_BACKUP_SEMANTICS, and sets
+        // its times only through a handle that may write.
+        options.write(true).custom_flags(0x0200_0000);
+    }
+    #[cfg(not(windows))]
+    options.read(true);
+    options.open(folder).unwrap()
+}
+
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
@@ -2167,10 +2182,7 @@ fn a_swap_whose_note_has_gone_between_its_renames_puts_the_project_back() {
     std::fs::remove_file(swap_name(&here.path, "json")).unwrap();
     let new = swap_name(&here.path, "new");
     let long_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
-    std::fs::File::open(&new)
-        .unwrap()
-        .set_modified(long_ago)
-        .unwrap();
+    folder_handle(&new).set_modified(long_ago).unwrap();
     let found = recover(&here.path).unwrap();
     assert_ne!(found, Recovered::Nothing);
     assert_eq!(state_at(&here.path), mine_before);
