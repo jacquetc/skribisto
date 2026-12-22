@@ -573,18 +573,21 @@ fn reads_the_same(was: &str, is: &str) -> bool {
 fn link_finds(djot: &str) -> Vec<(String, String, String)> {
     use jotdown::{Container, Event};
     let events: Vec<Event<'_>> = jotdown::Parser::new(djot).collect();
-    // Each element with an id: its place among the elements opened, and its id.
-    let mut ids: Vec<(usize, String)> = Vec::new();
+    // By id, the first element that has it, by its place among the elements opened,
+    // and how many have it: read once, so that a text of many headings and many
+    // links to them costs no more than its length.
+    let mut ids: std::collections::HashMap<String, (usize, usize)> = Default::default();
+    let mut has_id = |id: String, at: usize| ids.entry(id).or_insert((at, 0)).1 += 1;
     let mut opened = 0usize;
     for event in &events {
         if let Event::Start(container, attributes) = event {
             match container {
                 // A section's id is its heading's.
                 Container::Section { .. } => {}
-                Container::Heading { id, .. } => ids.push((opened, id.to_string())),
+                Container::Heading { id, .. } => has_id(id.to_string(), opened),
                 _ => {
                     if let Some(id) = attributes.get_value("id") {
-                        ids.push((opened, id.to_string()));
+                        has_id(id.to_string(), opened);
                     }
                 }
             }
@@ -592,18 +595,9 @@ fn link_finds(djot: &str) -> Vec<(String, String, String)> {
         }
     }
     let finds = |address: &str| -> String {
-        match address.strip_prefix('#') {
-            Some(fragment) => {
-                let named: Vec<usize> = ids
-                    .iter()
-                    .filter(|(_, id)| id == fragment)
-                    .map(|(at, _)| *at)
-                    .collect();
-                match named.first() {
-                    Some(first) => format!("element {first} of {}", named.len()),
-                    None => format!("address {address}"),
-                }
-            }
+        let named = address.strip_prefix('#').and_then(|id| ids.get(id));
+        match named {
+            Some((first, count)) => format!("element {first} of {count}"),
             None => format!("address {address}"),
         }
     };
