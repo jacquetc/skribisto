@@ -662,7 +662,7 @@ impl Drop for Snapshot {
 
 /// The snapshot of the single-file project at `source`, in `scratch`.
 fn snapshot(source: &str, scratch: &Path, cancel: &AtomicBool) -> Result<Snapshot> {
-    snapshot_with(source, scratch, cancel, &|| {})
+    snapshot_with(source, scratch, cancel, &|_| {})
 }
 
 /// [`snapshot`] for a step of the host's ([`serve`], [`reply`]): a cancel while
@@ -685,14 +685,23 @@ fn snapshot_or_end(
     })
 }
 
-/// [`snapshot`], calling `between` once the bytes are copied and before the
-/// source is looked at again. For tests, which change the source there.
+/// How far a private copy has come ([`snapshot_with`]).
+enum Copying {
+    /// A block of it is written.
+    Block,
+    /// All of it is, and the source is not looked at again yet.
+    Whole,
+}
+
+/// [`snapshot`], calling `at` as the copy goes. For tests, which change the source
+/// or cancel there.
 fn snapshot_with(
     source: &str,
     scratch: &Path,
     cancel: &AtomicBool,
-    between: &dyn Fn(),
+    at: &dyn Fn(Copying),
 ) -> Result<Snapshot> {
+    let cancelled = || cancel.load(std::sync::atomic::Ordering::Relaxed);
     let unreadable = |why: String| refused(COPY_UNREADABLE_TAG, source, why);
     match skrib_format::detect_shape(source) {
         Ok(SkribShape::ZipFile) => {}
@@ -727,7 +736,7 @@ fn snapshot_with(
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         // A cancel stops a long copy too, the copy removed.
-        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        if cancelled() {
             drop(to);
             discard(&path);
             return Err(told(LinkError::Cancelled, ""));
@@ -748,6 +757,7 @@ fn snapshot_with(
             return Err(scratch_failed("writing a private copy", e));
         }
         size += n as u64;
+        at(Copying::Block);
     }
     if let Err(e) = to.sync_all() {
         drop(to);
@@ -764,7 +774,7 @@ fn snapshot_with(
             unique_id: String::new(),
         },
     };
-    between();
+    at(Copying::Whole);
     // The file at the path must still be the one copied: same length, same time
     // of last change. One that changed is refused; the writer offers it again.
     let now = std::fs::metadata(source).map_err(|e| unreadable(e.to_string()))?;
@@ -780,7 +790,13 @@ fn snapshot_with(
     }
     // Reading it unpacks it in this computer's scratch folder: a failure there is
     // this side's own (`[link-local-error]`, naming that folder), not the copy's.
-    let bundle = match skrib_format::read_bundle(&snapshot_path.to_string_lossy()) {
+    // A cancel stops the reading too, and one that came since the last block is seen
+    // here at the latest.
+    let read = skrib_format::read_bundle_until(&snapshot_path.to_string_lossy(), &cancelled);
+    if cancelled() {
+        return Err(told(LinkError::Cancelled, ""));
+    }
+    let bundle = match read {
         Ok(bundle) => bundle,
         Err(skrib_format::SkribFormatError::Unreadable(e))
             if copy_management::copies::is_scratch_failure(&e) =>
@@ -2578,8 +2594,10 @@ mod tests {
             &source.to_string_lossy(),
             &scratch,
             &AtomicBool::new(false),
-            &|| {
-                std::fs::write(&source, b"PK\x03\x04 a longer file now").unwrap();
+            &|at| {
+                if matches!(at, Copying::Whole) {
+                    std::fs::write(&source, b"PK\x03\x04 a longer file now").unwrap();
+                }
             },
         )
         .unwrap_err()
@@ -2653,6 +2671,56 @@ mod tests {
             .to_string();
         assert!(common::refusal_tags::opens(&e, CANCELLED_TAG), "{e}");
         assert_eq!(std::fs::read_dir(&scratch).unwrap().count(), 0);
+    }
+
+    /// A cancel in the middle of a copy of several blocks stops it at the next one,
+    /// and one that comes once every block is written is seen before the copy is
+    /// taken as read; the file reads as a project, so only the cancel can stop it.
+    /// Nothing is left in the scratch folder.
+    #[test]
+    fn a_cancel_is_seen_between_two_blocks_and_after_the_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let scratch = dir.path().join("scratch");
+        std::fs::create_dir(&scratch).unwrap();
+        // Several blocks: only its first bytes say it is a zip.
+        let long = dir.path().join("long.skrib");
+        let mut bytes = b"PK\x03\x04".to_vec();
+        bytes.resize(4 * 64 * 1024, 7);
+        std::fs::write(&long, bytes).unwrap();
+        let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../skrib_format/tests/fixtures/named-state.skrib");
+        assert!(
+            snapshot(
+                &project.to_string_lossy(),
+                &scratch,
+                &AtomicBool::new(false)
+            )
+            .is_ok(),
+            "it reads when nothing cancels"
+        );
+        for (source, whole) in [(&long, false), (&project, true)] {
+            let cancel = AtomicBool::new(false);
+            let blocks = std::cell::Cell::new(0);
+            let e = snapshot_with(&source.to_string_lossy(), &scratch, &cancel, &|at| {
+                let here = match at {
+                    Copying::Block => {
+                        blocks.set(blocks.get() + 1);
+                        !whole && blocks.get() == 2
+                    }
+                    Copying::Whole => whole,
+                };
+                if here {
+                    cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(common::refusal_tags::opens(&e, CANCELLED_TAG), "{e}");
+            if !whole {
+                assert_eq!(blocks.get(), 2, "stopped at the next block");
+            }
+            assert_eq!(std::fs::read_dir(&scratch).unwrap().count(), 0);
+        }
     }
 
     /// Whether a guest's session is held is answered without waiting on whoever
