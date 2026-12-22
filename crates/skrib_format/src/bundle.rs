@@ -1568,10 +1568,18 @@ mod joined_part_tests {
     fn lists_that_do_not_line_up_hold_no_part() {
         let parts = vec![part(1, &[(3, 4), (5, -6)]), part(2, &[(3, 9)])];
         let spoils: [fn(&mut ProgressSnapshot); 5] = [
-            |r| drop(r.joined_states.pop()),
-            |r| drop(r.joined_word_counts.pop()),
-            |r| drop(r.joined_book_item_ids.pop()),
-            |r| drop(r.joined_book_word_counts.pop()),
+            |r| {
+                r.joined_states.pop();
+            },
+            |r| {
+                r.joined_word_counts.pop();
+            },
+            |r| {
+                r.joined_book_item_ids.pop();
+            },
+            |r| {
+                r.joined_book_word_counts.pop();
+            },
             |r| r.joined_book_parts[0] = 2,
         ];
         for spoil in spoils {

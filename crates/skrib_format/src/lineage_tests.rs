@@ -1442,6 +1442,13 @@ fn a_lost_record_keeps_its_snapshots_and_does_not_start_again_below_them() {
             .map(|c| c.fp),
             Some(shared_state.clone())
         );
+        // Another took this line in at a state the lost record named: the shared state
+        // is the latest the two still name in common, and is not said to be the last.
+        let mut lost = whole.record.clone().expect("record");
+        lost.advance(&fp(88), T0);
+        copy_record.take_in(&lost, &fp(99), T0);
+        let (latest, whole) = latest_of(&record, &copy_record);
+        assert_eq!((latest.len(), whole), (1, false));
     }
 }
 
