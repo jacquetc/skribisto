@@ -916,7 +916,8 @@ fn refused_transfer(announced: u64, send: impl FnOnce(&mut Channel) + Send + 'st
     let into = tempfile::tempdir().unwrap();
     let sender = std::thread::spawn(move || {
         send(&mut guest);
-        drop(guest);
+        // Closed in order: on Windows a reset loses what was sent just before.
+        guest.close_in_order();
     });
     let e = served
         .recv_file(
@@ -2554,7 +2555,7 @@ fn keep_alives_that_pile_up_hold_no_wait_past_its_cancel_or_its_deadline() {
         "all of them wait unread",
         || matches!(wire.peek(&mut seen), Ok(n) if n >= whole),
     );
-    wire.set_nonblocking(false).unwrap();
+    wire.set_nonblocking(!crate::wire::BLOCKS).unwrap();
 
     let cancelled = AtomicBool::new(true);
     let far = clock.now() + CONFIRM_LIMIT;
@@ -2850,7 +2851,7 @@ fn fill_up(wire: &TcpStream) -> usize {
             }
         }
     }
-    wire.set_nonblocking(false).unwrap();
+    wire.set_nonblocking(!crate::wire::BLOCKS).unwrap();
     filled
 }
 

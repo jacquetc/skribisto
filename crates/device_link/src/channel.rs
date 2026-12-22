@@ -672,6 +672,12 @@ impl Channel {
         self.conn.close_after_reading(BYE_LIMIT);
     }
 
+    /// For tests: end the connection with no goodbye, reading before it closes.
+    #[cfg(test)]
+    pub(crate) fn close_in_order(mut self) {
+        self.conn.close_after_reading(BYE_LIMIT);
+    }
+
     /// For tests: a handle on this side's connection, to break it from elsewhere.
     #[cfg(test)]
     pub(crate) fn connection(&self) -> std::net::TcpStream {

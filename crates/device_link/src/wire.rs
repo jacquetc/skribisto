@@ -10,6 +10,10 @@
 //! The socket's own timeouts are [`POLL`]: no read or write blocks longer, and
 //! between two tries every loop looks at the caller's cancel flag, at the session's
 //! closed flag, and at its deadline on the session's [`Clock`].
+//!
+//! On Windows the socket never blocks ([`BLOCKS`]) and a try that found nothing to do
+//! waits a moment itself: there a write whose timeout passes may have sent its bytes
+//! all the same, and tried again would send them twice.
 
 use crate::{Clock, IDLE_LIMIT, LinkError};
 use std::io::{ErrorKind, Read, Write};
@@ -21,6 +25,19 @@ use std::time::{Duration, Instant};
 /// How long one read or write of a socket blocks at most, and how often a session's
 /// thread looks at its flags and its clock.
 pub const POLL: Duration = Duration::from_millis(50);
+
+/// Whether the socket waits by itself for up to [`POLL`] (see the module docs).
+pub(crate) const BLOCKS: bool = !cfg!(windows);
+
+/// How long a try that found nothing to do waits where the socket does not.
+const PAUSE: Duration = Duration::from_millis(5);
+
+/// Wait before the next try, where the socket itself did not.
+fn pause() {
+    if !BLOCKS {
+        std::thread::sleep(PAUSE);
+    }
+}
 
 /// The most plaintext one frame of a file carries.
 pub const CHUNK_BYTES: usize = 32 * 1024;
@@ -71,7 +88,7 @@ impl Conn {
         closed: Arc<AtomicBool>,
     ) -> Result<Self, LinkError> {
         let set = |e| LinkError::io("setting up the connection", e);
-        stream.set_nonblocking(false).map_err(set)?;
+        stream.set_nonblocking(!BLOCKS).map_err(set)?;
         stream.set_read_timeout(Some(POLL)).map_err(set)?;
         stream.set_write_timeout(Some(POLL)).map_err(set)?;
         stream.set_nodelay(true).map_err(set)?;
@@ -177,7 +194,7 @@ impl Conn {
             match self.stream.write(buf) {
                 Ok(0) => return Err(LinkError::PeerGone),
                 Ok(n) => buf = &buf[n..],
-                Err(e) if is_retry(&e) => {}
+                Err(e) if is_retry(&e) => pause(),
                 Err(e) if is_gone(&e) => return Err(LinkError::PeerGone),
                 Err(e) => return Err(LinkError::io("writing to the other device", e)),
             }
@@ -241,7 +258,7 @@ impl Conn {
                         frame.deadline = self.now() + IDLE_LIMIT;
                     }
                 }
-                Err(e) if is_retry(&e) => {}
+                Err(e) if is_retry(&e) => pause(),
                 Err(e) if is_gone(&e) => return Err(LinkError::PeerGone),
                 Err(e) => return Err(LinkError::io("reading from the other device", e)),
             }
@@ -277,7 +294,7 @@ impl Conn {
             Err(e) if e.kind() == ErrorKind::WouldBlock => false,
             Err(_) => true,
         };
-        if self.stream.set_nonblocking(false).is_err() {
+        if self.stream.set_nonblocking(!BLOCKS).is_err() {
             return true;
         }
         moved
@@ -312,7 +329,7 @@ impl Conn {
             Err(e) if is_retry(&e) => false,
             Err(_) => true,
         };
-        if self.stream.set_nonblocking(false).is_err() {
+        if self.stream.set_nonblocking(!BLOCKS).is_err() {
             return true;
         }
         ready
@@ -339,7 +356,7 @@ impl Conn {
             match self.stream.read(&mut sink) {
                 Ok(0) => break,
                 Ok(_) => {}
-                Err(e) if is_retry(&e) => {}
+                Err(e) if is_retry(&e) => pause(),
                 Err(_) => break,
             }
         }
