@@ -221,13 +221,16 @@ pub(crate) fn end_all(app_ctx: &AppContext) {
     let completion =
         frontend::common::long_operation::lock_or_recover(&app_ctx.long_operation_manager)
             .completion_signal();
-    // A step looks at its cancel every `device_link::POLL`; a goodbye is written
-    // within a second. Two seconds in all, whatever is still running.
+    // A step looks at its cancel every `device_link::POLL`, then ends its channel.
+    // Two seconds in all, whatever is still running.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     for op in &running {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
         completion.wait_for(op, Some(left));
     }
+    // On this thread, or the process would be gone before the goodbye is. Each is
+    // immediate when the other device answers, and takes about two seconds when it
+    // does not (`Effect::Close`); a process seldom holds more than one.
     for session in frontend::link_management::linking::open_session_ids() {
         let _ = links::close_link(
             app_ctx,
@@ -753,9 +756,9 @@ impl ExchangeViewModel {
                 None
             }
             Effect::Withhold { session } => {
-                // Closing a guest's session joins its watcher (at most one poll) and
-                // says no (a goodbye given a second): off the window's thread where
-                // there is one. What close_link answers says whether the host was told.
+                // Closing a guest's session joins its watcher and says no, which waits
+                // for the other device to close its end (`Effect::Close`): off the
+                // window's thread where there is one. What close_link answers says whether the host was told.
                 let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
                 let withhold = move || {
                     let dto = CloseLinkDto {
@@ -804,8 +807,9 @@ impl ExchangeViewModel {
                     }
                 };
                 match ctx {
-                    // Closing joins the session's thread (at most one poll): off the
-                    // window's thread. The machine holds the session no more either
+                    // Closing says goodbye, waits for the other device to close its
+                    // end and joins the session's thread: at once when it answers,
+                    // about two seconds when it does not. Off the window's thread. The machine holds the session no more either
                     // way; quitting closes what is still open (`end_all`).
                     Some(ctx) if ctx.app_state::<AsyncRuntimeHandle>().is_some() => {
                         ctx.spawn_local_with(
@@ -1040,8 +1044,8 @@ impl ExchangeViewModel {
         let Ok(Some(reached)) = links::get_reach_link_result(&self.inner.app_ctx, &op) else {
             return;
         };
-        // Closing joins the session's watcher and says no (a goodbye given a
-        // second): off the window's thread where there is one, as every close.
+        // Off the window's thread where there is one, as every close
+        // (`Effect::Close`).
         let app = &self.inner.app_ctx;
         let (db, hub) = (app.db_context.clone(), app.event_hub.clone());
         let close = move || {

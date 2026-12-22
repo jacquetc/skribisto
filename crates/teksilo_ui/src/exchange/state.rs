@@ -47,7 +47,9 @@ pub(crate) const COPY_GONE: &str = "[exchange-copy-gone]";
 /// The tags `serve_link` answers with before it takes the other device
 /// (`linking::serve`, before `take_confirmed`): what it offers does not read or
 /// changed while it was copied (`snapshot`), or the device named is not the one
-/// that came. The session is as it was, and the other device still waits.
+/// that came. The session is as it was, and the other device still waits. A cancel
+/// while the copy is taken is not one of these: it ends the session
+/// (`linking::snapshot_or_end`).
 pub(crate) const SERVE_STILL_WAITS: [&str; 3] =
     [COPY_CHANGED_TAG, COPY_UNREADABLE_TAG, NOT_CONFIRMED_TAG];
 
