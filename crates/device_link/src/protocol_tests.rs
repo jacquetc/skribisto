@@ -2958,6 +2958,66 @@ fn an_oversized_frame_is_refused_by_one_look() {
     );
 }
 
+/// A guest of another version that could not be told so is one all the same: the
+/// host hears of it, and its connection ends in order.
+#[test]
+fn a_guest_of_another_version_that_cannot_be_told_still_counts_as_one() {
+    use std::io::{Read, Write};
+    struct NoHook;
+    impl Drop for NoHook {
+        fn drop(&mut self) {
+            *crate::wire::BEFORE_WRITE.lock().unwrap() = None;
+        }
+    }
+    let _serial = serial();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut guest = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (stream, _) = listener.accept().unwrap();
+    let hello = handshake::frame(
+        handshake::HELLO,
+        &handshake::hello(Mode::Qr, handshake::VERSION + 1),
+    );
+    guest
+        .write_all(&(hello.len() as u32).to_be_bytes())
+        .unwrap();
+    guest.write_all(&hello).unwrap();
+    // More than the host reads: closing over it would be a reset.
+    guest.write_all(&[7u8; 48]).unwrap();
+    let _no_hook = NoHook;
+    let host_end = stream.try_clone().unwrap();
+    // The host can say nothing more as it begins to answer.
+    *crate::wire::BEFORE_WRITE.lock().unwrap() = Some(Box::new(move || {
+        let _ = host_end.shutdown(std::net::Shutdown::Write);
+    }));
+    let clock = Arc::new(ManualClock::new());
+    let psk = crate::code::Secret::generate().unwrap().key();
+    let failed = handshake::respond(
+        Conn::new(stream, clock.clone(), Arc::new(AtomicBool::new(false))).unwrap(),
+        &handshake::HostSide {
+            keys: &DeviceKeys::generate().unwrap(),
+            qr_psk: &psk,
+            typed_psk: &psk,
+            qr_binding: &[],
+            port: 1,
+            label: "the desk",
+            on_refusal: &|| false,
+            version: handshake::VERSION,
+        },
+        clock.now(),
+    )
+    .expect_err("another version is refused");
+    assert!(
+        matches!(failed.error, LinkError::OtherVersion),
+        "{}",
+        failed.error
+    );
+    assert!(failed.counted);
+    assert!(matches!(guest.read(&mut [0u8; 8]), Ok(0)));
+    std::thread::sleep(Duration::from_millis(100));
+    let error = guest.take_error().unwrap();
+    assert!(error.is_none(), "the connection was reset: {error:?}");
+}
+
 /// Clears the hook of a refusal's count when dropped.
 struct NoHook;
 
@@ -2973,6 +3033,10 @@ impl Drop for NoHook {
 /// count and the end are one step, so the guest is not taken in between the look
 /// and an end by that count. Whichever comes first, no guest that is in has its
 /// session ended as too many attempts.
+///
+/// The hook runs where the step would be cut in two. With the state held there the
+/// guest is not taken in, which is what the test is for; were it let go before,
+/// the guest would come in under the hook and lose its session to the count.
 #[test]
 fn a_refusal_counted_as_a_guest_comes_in_ends_no_guest_that_is_in() {
     let _serial = serial();

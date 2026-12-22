@@ -397,7 +397,7 @@ impl HostSession {
             Some(allowed) => config.policy.allowed_listen_addresses(allowed)?,
             None => config.policy.listen_addresses()?,
         };
-        // Bound first, then cut: the first MAX_ADDRESSES that bind are kept, so an
+        // The first MAX_ADDRESSES that bind are kept and the rest not tried: an
         // address that cannot be bound does not keep a later one out.
         let (listeners, addresses, port) = match (bind_first(&candidates), &config.allowed) {
             (Ok(bound), _) => bound,
@@ -727,7 +727,10 @@ impl HostSession {
 
     /// End the session now: a guest waiting for the writer's answer is told no, a
     /// guest waiting for a reply is told goodbye, an exchange under way stops at its
-    /// next look. Returns once the session's thread, and its attempts, have.
+    /// next look. Returns once the session's thread, and its attempts, have: at once
+    /// when the other side closes its end too, and after about two seconds when it
+    /// does not (a second for the goodbye to leave, a second for the other side to
+    /// close: [`Channel::finish`]).
     /// Nothing happens to a session that has already ended.
     pub fn close(&self) {
         if let Some(held) = self.shared.end(EndReason::Closed) {

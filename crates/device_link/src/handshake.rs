@@ -231,7 +231,9 @@ pub(crate) struct Failed {
 }
 
 /// How long a guest that was refused is given to close its end, once the refusal
-/// has left, before the host closes the connection anyway (real time).
+/// has left, before the host closes the connection anyway (real time). A device
+/// that keeps it open holds its attempt, and the end of a session closed
+/// meanwhile, for that long and no longer.
 const REFUSAL_CLOSE_LIMIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Answer one guest on `conn`, as the host, within [`HANDSHAKE_LIMIT`] of
@@ -306,7 +308,12 @@ fn respond_on(
         return Err(LinkError::damaged("not the hello of a guest"));
     }
     if body[4] != host.version {
-        conn.write_frame(&frame(REJECT, &[REJECT_OTHER_VERSION]), &never, IDLE_LIMIT)?;
+        // Another version tried, whether or not it could be told so.
+        if let Err(e) =
+            conn.write_frame(&frame(REJECT, &[REJECT_OTHER_VERSION]), &never, IDLE_LIMIT)
+        {
+            eprintln!("skrib: telling a guest its version is another: {e}");
+        }
         return Err(LinkError::OtherVersion);
     }
     let (mode, psk, binding) = match body[5] {
