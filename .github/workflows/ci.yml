@@ -133,8 +133,9 @@ jobs:
           - name: mac
             os: macos-latest
     runs-on: ${{ matrix.os }}
-    # Cold-build budget, as for test-linux.
-    timeout-minutes: 75
+    # Room for the Windows leg: its files are scanned as they are written, and the
+    # suites that write whole projects take several times what they do on Linux.
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
