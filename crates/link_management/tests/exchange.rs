@@ -63,6 +63,20 @@ fn never() -> AtomicBool {
     AtomicBool::new(false)
 }
 
+/// The next message on `channel` that says something: on a slow computer the other
+/// side also says that it is still there.
+fn heard(channel: &mut device_link::Channel, waiting_for: &'static str) -> device_link::Message {
+    loop {
+        match channel
+            .recv(&never(), device_link::Wait::Idle, waiting_for)
+            .unwrap()
+        {
+            device_link::Message::Judging => {}
+            said => return said,
+        }
+    }
+}
+
 fn finished(mgr: &LongOperationManager, id: &str) -> Result<(), String> {
     assert!(mgr.wait_for_operation(id, Some(Duration::from_secs(120))));
     match mgr.get_operation_status(id) {
@@ -883,13 +897,12 @@ fn a_hostile_archive_from_the_peer_is_never_handed_over() {
         .unwrap();
         // Its writer says yes to the host it reached.
         ch.answer(true, &never()).unwrap();
-        let wait = device_link::Wait::Idle;
         assert!(matches!(
-            ch.recv(&never(), wait, "yes").unwrap(),
+            heard(&mut ch, "yes"),
             device_link::Message::Decision(_)
         ));
         assert!(matches!(
-            ch.recv(&never(), wait, "offer").unwrap(),
+            heard(&mut ch, "offer"),
             device_link::Message::Offer(_)
         ));
         ch.send(
@@ -904,7 +917,7 @@ fn a_hostile_archive_from_the_peer_is_never_handed_over() {
         )
         .unwrap();
         ch.send_file(&hostile, size, &never(), &|_, _| {}).unwrap();
-        ch.recv(&never(), wait, "verdict").unwrap()
+        heard(&mut ch, "verdict")
     });
     let peer = await_peer(&prepared);
     let served = serve(&prepared, &peer, &host, &host.offer(&here)).unwrap();
@@ -1435,9 +1448,7 @@ fn the_wire_stays_silent_before_the_yes() {
         })
     };
     assert_eq!(
-        guest
-            .recv(&never(), device_link::Wait::Idle, "the yes")
-            .unwrap(),
+        heard(&mut guest, "the yes"),
         device_link::Message::Decision(device_link::Decision::Accept)
     );
     drop(guest);
