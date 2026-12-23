@@ -568,6 +568,10 @@ mod tests {
     }
 
     const LONG: Duration = Duration::from_secs(60);
+    /// A life long enough for a slow computer to draw the tip within it, and a
+    /// wait that outlasts it.
+    const SHORT: Duration = Duration::from_millis(800);
+    const PAST_IT: Duration = Duration::from_millis(1000);
     const WIDE: f32 = 1200.0;
 
     #[test]
@@ -718,14 +722,14 @@ mod tests {
 
     #[test]
     fn a_frame_after_its_time_is_up_takes_the_tip_away() {
-        let mut bar = Bar::new(WIDE, Duration::from_millis(40));
+        let mut bar = Bar::new(WIDE, SHORT);
         bar.show();
         assert!(bar.drawn());
         assert!(
             bar.tree.wake_at_handle().get().is_some(),
             "the window is asked to wake when the tip is due to leave"
         );
-        std::thread::sleep(Duration::from_millis(60));
+        std::thread::sleep(PAST_IT);
         bar.frame();
         assert_eq!(bar.key(), None);
         assert!(!bar.drawn());
@@ -747,12 +751,12 @@ mod tests {
 
     #[test]
     fn the_pointer_resting_on_the_tip_keeps_it() {
-        let mut bar = Bar::new(WIDE, Duration::from_millis(60));
+        let mut bar = Bar::new(WIDE, SHORT);
         bar.show();
         let sentence = bar.sentence().expect("a sentence");
         bar.tree.pointer_move(bar.tree.bounds(sentence).center());
         bar.settle();
-        std::thread::sleep(Duration::from_millis(120));
+        std::thread::sleep(PAST_IT);
         bar.frame();
         assert!(bar.drawn(), "still being read");
 
@@ -760,23 +764,23 @@ mod tests {
         bar.tree.pointer_move(bar.tree.bounds(bar.left).center());
         bar.settle();
         assert!(bar.drawn());
-        std::thread::sleep(Duration::from_millis(120));
+        std::thread::sleep(PAST_IT);
         bar.frame();
         assert!(!bar.drawn());
     }
 
     #[test]
     fn distraction_free_mode_keeps_the_tip_for_when_the_bar_is_back() {
-        let mut bar = Bar::new(WIDE, Duration::from_millis(60));
+        let mut bar = Bar::new(WIDE, SHORT);
         bar.show();
         bar.distraction_free.set(true);
         bar.settle();
-        std::thread::sleep(Duration::from_millis(120));
+        std::thread::sleep(PAST_IT);
         bar.frame();
         assert!(bar.key().is_some(), "it did not run out unseen");
         bar.distraction_free.set(false);
         bar.settle();
-        std::thread::sleep(Duration::from_millis(120));
+        std::thread::sleep(PAST_IT);
         bar.frame();
         assert_eq!(bar.key(), None);
     }
@@ -812,7 +816,7 @@ mod tests {
 
     #[test]
     fn a_window_that_closes_with_the_pointer_on_the_tip_does_not_keep_it_for_good() {
-        let mut bar = Bar::new(WIDE, Duration::from_millis(40));
+        let mut bar = Bar::new(WIDE, SHORT);
         bar.show();
         let sentence = bar.sentence().expect("a sentence");
         bar.tree.pointer_move(bar.tree.bounds(sentence).center());
@@ -822,7 +826,7 @@ mod tests {
         // Another window's next look finds nobody holding it, and counts from
         // there: the time it was held is not charged after the fact.
         assert!(vm.poll(Instant::now(), |_| {}).is_some());
-        std::thread::sleep(Duration::from_millis(60));
+        std::thread::sleep(PAST_IT);
         assert_eq!(vm.poll(Instant::now(), |_| {}), None);
         assert!(!vm.visible().get());
     }

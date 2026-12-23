@@ -369,9 +369,16 @@ mod tests {
             std::os::unix::fs::symlink(&outside, folder.join("linked.txt")).unwrap();
             disk_baseline::write_origin(&folder, &project).unwrap();
             let when = SystemTime::now() - (200 + n) * DAY;
-            std::fs::File::open(&folder)
-                .and_then(|f| f.set_modified(when))
-                .unwrap();
+            let mut options = std::fs::OpenOptions::new();
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                // FILE_FLAG_BACKUP_SEMANTICS: Windows opens no folder without it.
+                options.write(true).custom_flags(0x0200_0000);
+            }
+            #[cfg(not(windows))]
+            options.read(true);
+            options.open(&folder).unwrap().set_modified(when).unwrap();
             kept.push(folder);
         }
         // Kept beside the project when it could not go where versions are
