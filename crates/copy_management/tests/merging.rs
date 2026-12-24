@@ -2881,3 +2881,436 @@ fn a_merge_files_today_under_the_writers_calendar_day() {
         assert_eq!(written_last.day, today.to_rfc3339(), "zone {hours:+}");
     }
 }
+
+// ── Carried files, through the files on disk ────────────────────────────────
+
+/// Write `b` back at `path`, in the shape it has there.
+fn write_back(path: &Path, b: &skrib::WorkBundle) {
+    let folder = path.is_dir();
+    let shape = if folder {
+        SkribShape::ExplodedFolder
+    } else {
+        SkribShape::ZipFile
+    };
+    skrib::write_bundle(&s(path), shape, b).unwrap();
+    // A folder is whole when the seal a save leaves says what it holds.
+    if folder {
+        let seal = skrib::seal::Seal::new(
+            skrib::seal::SealState::Complete,
+            &disk_baseline::identity(),
+            &skrib::folder_state::Listing::scan(path).unwrap(),
+            Vec::new(),
+            &Default::default(),
+        );
+        skrib::seal::write(path, &seal).unwrap();
+    }
+}
+
+/// Change what the project file at `path` carries, as a save does: the state it
+/// leaves is on record.
+fn carry(path: &Path, change: impl FnOnce(&mut std::collections::BTreeMap<String, Vec<u8>>)) {
+    let mut b = skrib::read_bundle(&s(path)).unwrap();
+    let mut files = b
+        .carried
+        .iter()
+        .map(|(path, f)| (path.clone(), f.bytes.clone()))
+        .collect();
+    change(&mut files);
+    b.carried = files
+        .into_iter()
+        .map(|(path, bytes)| (path, skrib::CarriedFile::new(bytes)))
+        .collect();
+    let state = lineage::state_fingerprint(&b);
+    b.lineage.stamp(&state, &chrono::Utc::now().to_rfc3339());
+    write_back(path, &b);
+}
+
+fn carried_at(path: &Path) -> std::collections::BTreeMap<String, String> {
+    skrib::read_bundle(&s(path))
+        .unwrap()
+        .carried
+        .iter()
+        .map(|(path, f)| (path.clone(), String::from_utf8_lossy(&f.bytes).into_owned()))
+        .collect()
+}
+
+/// Bring `other` into `mine`, which must ask nothing.
+fn merged_without_a_question(mine: &Path, other: &Path, aside: &Path) {
+    let plan = analyze(mine, other);
+    assert_eq!(plan.outcome, CopyMergeAnalysis::Ready);
+    assert!(plan.conflict_keys.is_empty(), "{:?}", plan.conflict_keys);
+    let done = try_apply(&merging(&plan, mine, other, aside, &|_| None)).unwrap();
+    assert_eq!(done.outcome, CopyMergeOutcome::Merged);
+}
+
+fn part(n: usize) -> String {
+    format!("extension/parts/{n:03}.dat")
+}
+
+/// Forget what the file went through, as a build that keeps no record leaves it.
+fn forget_the_past(path: &Path) {
+    let mut b = skrib::read_bundle(&s(path)).unwrap();
+    b.lineage = Default::default();
+    b.history = Default::default();
+    write_back(path, &b);
+}
+
+/// Fifty files made on each of two computers, and one copied before it was
+/// finished: nothing is asked, whether or not the two files still say what they
+/// had in common, and nothing is lost.
+#[test]
+fn a_hundred_carried_files_of_one_side_ask_nothing() {
+    for known in [true, false] {
+        let (dir, here, there) = two_computers();
+        carry(&here.path, |files| {
+            for n in 0..50 {
+                files.insert(part(n), format!("here {n}\n").into_bytes());
+            }
+            files.insert(part(999), b"one\ntwo\n".to_vec());
+        });
+        carry(&there.path, |files| {
+            for n in 50..100 {
+                files.insert(part(n), format!("there {n}\n").into_bytes());
+            }
+            files.insert(part(999), b"one\n".to_vec());
+        });
+        if !known {
+            forget_the_past(&here.path);
+            forget_the_past(&there.path);
+        }
+        let base = analyze(&here.path, &there.path).base_kind;
+        assert_eq!(base == CopyMergeBase::Snapshot, known);
+
+        merged_without_a_question(&here.path, &there.path, &dir.path().join("aside"));
+        let held = carried_at(&here.path);
+        assert_eq!(held.len(), 101);
+        assert_eq!(held[&part(3)], "here 3\n");
+        assert_eq!(held[&part(73)], "there 73\n");
+        assert_eq!(held[&part(999)], "one\ntwo\n");
+    }
+}
+
+/// A file one computer removed and the other did not touch stays removed; one
+/// the other added to is asked about.
+#[test]
+fn a_carried_file_removed_on_one_computer_is_not_brought_back_unasked() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false).path;
+    carry(&here, |files| {
+        files.insert(part(1), b"one\n".to_vec());
+        files.insert(part(2), b"one\n".to_vec());
+    });
+    let there = dir.path().join("Copy.skrib");
+    Desk::open(&here).share(&there);
+    carry(&here, |files| files.clear());
+    carry(&there, |files| {
+        files.insert(part(2), b"one\ntwo\n".to_vec());
+        files.insert(part(3), b"new\n".to_vec());
+    });
+    let plan = analyze(&here, &there);
+    assert_eq!(plan.base_kind, CopyMergeBase::Snapshot);
+    assert_eq!(plan.conflict_keys, [format!("file/{}", part(2))]);
+    let aside = dir.path().join("aside");
+    let done = try_apply(&merging(&plan, &here, &there, &aside, &|_| Some("mine"))).unwrap();
+    assert_eq!(done.outcome, CopyMergeOutcome::Merged);
+    assert_eq!(carried_at(&here).into_keys().collect::<Vec<_>>(), [part(3)]);
+}
+
+/// Two files whose paths cannot stand side by side, one added on each computer,
+/// are never both written, whatever is answered, in a project kept as one file
+/// or as a folder, whether or not the two still say what they had in common.
+#[test]
+fn carried_files_that_cannot_stand_side_by_side_are_never_both_written() {
+    const PAIRS: [[&str; 2]; 2] = [
+        ["extension/a", "extension/a/b"],
+        ["extension/A", "extension/a"],
+    ];
+    let mut merges = 0;
+    for folder in [false, true] {
+        for known in [true, false] {
+            for (pair, turned) in [(0, false), (0, true), (1, false), (1, true)] {
+                let [mut added_here, mut added_there] = PAIRS[pair];
+                if turned {
+                    std::mem::swap(&mut added_here, &mut added_there);
+                }
+                // Every combination of answers to what is asked about files:
+                // none, and each side's.
+                let mut combination = 0;
+                loop {
+                    let (dir, here, there) = if folder {
+                        a_folder_and_its_copy()
+                    } else {
+                        two_computers()
+                    };
+                    let held = "extension/both".to_string();
+                    for (path, added) in [(&here.path, added_here), (&there.path, added_there)] {
+                        carry(path, |files| {
+                            files.insert(held.clone(), b"both\n".to_vec());
+                            files.insert(added.into(), format!("{added}\n").into_bytes());
+                        });
+                        if !known {
+                            forget_the_past(path);
+                        }
+                    }
+                    let plan = analyze(&here.path, &there.path);
+                    assert_eq!(plan.base_kind == CopyMergeBase::Snapshot, known);
+                    let asked: Vec<&String> = plan
+                        .conflict_keys
+                        .iter()
+                        .filter(|key| key.starts_with("file/"))
+                        .collect();
+                    let answers = [None, Some("mine"), Some("other")];
+                    let of = |key: &str| {
+                        let n = asked.iter().position(|k| *k == key)?;
+                        answers[combination / 3_usize.pow(n as u32) % 3]
+                    };
+                    let aside = dir.path().join("aside");
+                    let dto = merging(&plan, &here.path, &there.path, &aside, &|key| {
+                        if key.starts_with("file/") {
+                            of(key)
+                        } else {
+                            Some("mine")
+                        }
+                    });
+                    let case = format!(
+                        "folder {folder}, known {known}, {added_here} and {added_there}, \
+                         answers {:?}",
+                        asked.iter().map(|k| of(k)).collect::<Vec<_>>()
+                    );
+                    let before = carried_at(&here.path);
+                    let outcome = try_apply(&dto)
+                        .unwrap_or_else(|e| panic!("{case}: {e}"))
+                        .outcome;
+                    let now = carried_at(&here.path);
+                    if asked.iter().any(|key| of(key).is_none()) {
+                        assert_eq!(outcome, CopyMergeOutcome::Unanswered, "{case}");
+                        assert_eq!(now, before, "{case}");
+                    } else {
+                        assert_eq!(outcome, CopyMergeOutcome::Merged, "{case}");
+                        let kept = match of(asked.first().expect(&case)) {
+                            Some("other") => added_there,
+                            _ => added_here,
+                        };
+                        let now: Vec<_> = now.into_keys().collect();
+                        assert_eq!(now, [kept, "extension/both"], "{case}");
+                    }
+                    merges += 1;
+                    combination += 1;
+                    if combination == 3_usize.pow(asked.len() as u32) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(merges, 2 * 2 * 4 * 3, "one question each time");
+}
+
+/// Three computers, each writing its own files and adding to one of them, whose
+/// copies cross: each pair is brought together on two computers, and the results
+/// are brought together again, twice over. Nothing is asked at any step, and in
+/// the end each computer holds every file, whole.
+#[test]
+fn crossed_merges_between_three_copies_ask_nothing_and_lose_no_carried_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let at = |name: &str| dir.path().join(name).join("Novel.skrib");
+    let [one, two, three] = ["one", "two", "three"].map(|name| {
+        std::fs::create_dir_all(dir.path().join(name)).unwrap();
+        at(name)
+    });
+    let first = Desk::create(&one, false);
+    first.share(&two);
+    first.share(&three);
+    drop(first);
+    let aside = dir.path().join("aside");
+    let own = |computer: usize| part(900 + computer);
+    // What each has written in its own file so far.
+    let mut whole = [String::new(), String::new(), String::new()];
+    // Each computer writes: a new file, and one line more of the file of its own.
+    let mut write = |computer: usize, path: &Path, round: usize| {
+        whole[computer].push_str(&format!("round {round} of {computer}\n"));
+        let mine = whole[computer].clone();
+        carry(path, |files| {
+            files.insert(part(100 * computer + round), b"done\n".to_vec());
+            files.insert(own(computer), mine.into_bytes());
+        });
+    };
+    // A file as it is now, carried to another computer.
+    let sent = |from: &Path, n: usize| {
+        let to = dir.path().join(format!("sent-{n}.skrib"));
+        std::fs::copy(from, &to).unwrap();
+        to
+    };
+    let paths = [&one, &two, &three];
+    let mut copies = 0;
+    let bring = |mine: &Path, other: &Path| {
+        let plan = analyze(mine, other);
+        if plan.outcome == CopyMergeAnalysis::NothingToMerge {
+            return false;
+        }
+        merged_without_a_question(mine, other, &aside);
+        true
+    };
+    let mut merges = 0;
+    for round in 1..=3 {
+        for (computer, path) in paths.iter().enumerate() {
+            write(computer, path, round);
+        }
+        // Everyone sends its file, then goes on writing before the others' come.
+        let as_sent: Vec<PathBuf> = paths
+            .iter()
+            .map(|path| {
+                copies += 1;
+                sent(path, copies)
+            })
+            .collect();
+        for (computer, path) in paths.iter().enumerate() {
+            write(computer, path, 10 + round);
+        }
+        for (computer, path) in paths.iter().enumerate() {
+            for (from, copy) in as_sent.iter().enumerate() {
+                if from != computer {
+                    merges += bring(path, copy) as usize;
+                }
+            }
+        }
+    }
+    assert!(merges >= 15, "the copies really crossed: {merges} merges");
+    // At last nobody writes, and all is brought to each.
+    let last: Vec<PathBuf> = paths
+        .iter()
+        .map(|path| {
+            copies += 1;
+            sent(path, copies)
+        })
+        .collect();
+    for path in paths {
+        for copy in &last {
+            bring(path, copy);
+        }
+        let held = carried_at(path);
+        assert_eq!(held.len(), 3 * 6 + 3, "{:?}", held.keys());
+        for (computer, whole) in whole.iter().enumerate() {
+            assert_eq!(&held[&own(computer)], whole);
+        }
+    }
+}
+
+// ── Being told of a merge ───────────────────────────────────────────────────
+
+use copy_management::merge_events::{self, CopiesMerged, MergeListener};
+use skrib::manuscript::fingerprint;
+
+/// Hears the merges into one project. The registry is the process's, and other
+/// tests merge at the same time.
+struct Heard {
+    path: String,
+    events: std::sync::Mutex<Vec<CopiesMerged>>,
+}
+
+impl Heard {
+    fn at(path: &Path) -> Arc<Self> {
+        Arc::new(Heard {
+            path: s(path),
+            events: Default::default(),
+        })
+    }
+    fn events(&self) -> Vec<CopiesMerged> {
+        self.events.lock().unwrap().clone()
+    }
+}
+
+impl MergeListener for Heard {
+    fn on_merged(&self, event: &CopiesMerged) {
+        if event.path == self.path {
+            self.events.lock().unwrap().push(event.clone());
+        }
+    }
+}
+
+#[test]
+fn a_merge_tells_which_manuscripts_went_in_and_which_came_out() {
+    for (n, (dir, here, there)) in [each_wrote_a_scene(), a_folder_and_its_copy()]
+        .into_iter()
+        .enumerate()
+    {
+        let at = |path: &Path| fingerprint(&skrib::read_bundle(&s(path)).unwrap());
+        let (mine, other) = (at(&here.path), at(&there.path));
+        let heard = Heard::at(&here.path);
+        let _listening = merge_events::register(format!("test.told.{n}"), heard.clone());
+        // Another listener that breaks takes nothing from the merge, nor from
+        // the one that hears.
+        struct Broken(String);
+        impl MergeListener for Broken {
+            fn on_merged(&self, event: &CopiesMerged) {
+                assert_ne!(event.path, self.0, "deliberately broken");
+            }
+        }
+        let _broken = merge_events::register(
+            format!("test.told.broken.{n}"),
+            Arc::new(Broken(s(&here.path))),
+        );
+
+        // Asking what a merge would do is not one.
+        let plan = analyze(&here.path, &there.path);
+        assert!(heard.events().is_empty());
+        let aside = dir.path().join("set-aside");
+        let done = try_apply(&merging(&plan, &here.path, &there.path, &aside, &|_| None)).unwrap();
+        assert_eq!(done.outcome, CopyMergeOutcome::Merged);
+
+        let merged = at(&here.path);
+        assert!(merged != mine && merged != other && mine != other);
+        let unique_id = skrib::peek_manifest(&s(&here.path)).unwrap().work.unique_id;
+        assert_eq!(
+            heard.events(),
+            [CopiesMerged {
+                unique_id,
+                path: s(&here.path),
+                mine,
+                other,
+                merged,
+            }]
+        );
+    }
+}
+
+/// A merge that wrote nothing tells nobody: refused because a file changed, left
+/// with a question, or cancelled in time. One cancelled too late was made, and
+/// is told.
+#[test]
+fn a_merge_that_was_not_made_is_not_told() {
+    let (dir, here, there) = both_rewrote_a_scene();
+    let aside = dir.path().join("set-aside");
+    let heard = Heard::at(&here.path);
+    let _listening = merge_events::register("test.not-told", heard.clone());
+    let plan = analyze(&here.path, &there.path);
+    let answered = merging(&plan, &here.path, &there.path, &aside, &|_| Some("both"));
+
+    let mut stale = answered.clone();
+    stale.plan_fingerprint = "0".repeat(32);
+    let outcome = try_apply(&stale).unwrap().outcome;
+    assert_eq!(outcome, CopyMergeOutcome::PlanChanged);
+
+    let unanswered = merging(&plan, &here.path, &there.path, &aside, &|_| None);
+    let outcome = try_apply(&unanswered).unwrap().outcome;
+    assert_eq!(outcome, CopyMergeOutcome::Unanswered);
+
+    let changed = apply_through(&answered, &|_| {
+        Err(anyhow::Error::new(disk_baseline::Refused::bare(
+            disk_baseline::Refusal::ChangedOnDisk,
+        )))
+    });
+    assert_ne!(
+        changed.map(|done| done.outcome).ok(),
+        Some(CopyMergeOutcome::Merged)
+    );
+
+    use copy_management::merging::{PHASE_KEEPING_BOTH, PHASE_WRITING_MERGED};
+    let (status, _) = merge_cancelled_at(PHASE_KEEPING_BOTH, &answered);
+    assert_eq!(status, OperationStatus::Cancelled);
+    assert!(heard.events().is_empty(), "{:?}", heard.events());
+
+    let (status, _) = merge_cancelled_at(PHASE_WRITING_MERGED, &answered);
+    assert_eq!(status, OperationStatus::Completed);
+    assert_eq!(heard.events().len(), 1);
+}

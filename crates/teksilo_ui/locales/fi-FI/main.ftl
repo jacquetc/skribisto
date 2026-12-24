@@ -4871,8 +4871,8 @@ copies-merge-title = Yhdistä nämä kaksi
 # { $name } is the copy's file name.
 copies-merge-intro = Mitä tapahtuisi, jos { $name } yhdistettäisiin tähän projektiin. Mitään ei kirjoiteta, ennen kuin valitset Yhdistä.
 copies-merge-base-snapshot = Verrattuna tilaan, joka niillä oli yhteinen: se, minkä vain toinen on muuttanut, säilytetään kysymättä.
-copies-merge-base-text-history = Vain joillekin teksteille on kirjattu yhteinen versio. Kaikki muu, mikä eroaa, on kysymys, koska mikään ei kerro, kumpi on sitä muuttanut.
-copies-merge-base-none = Kumpaankaan tiedostoon ei ole kirjattu, mikä niillä oli yhteistä. Jokainen ero on kysymys, eikä mitään poisteta.
+copies-merge-base-text-history = Vain joillekin teksteille on kirjattu yhteinen versio. Kaikki muu, mikä työssäsi eroaa, on kysymys, koska mikään ei kerro, kumpi on sitä muuttanut.
+copies-merge-base-none = Kumpaankaan tiedostoon ei ole kirjattu, mikä niillä oli yhteistä. Jokainen ero työssäsi on kysymys, eikä mitään poisteta.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Kohteen ”{ $subject }” järjestystä ei voitu yhdistää. Tämän projektin järjestys säilyy, ja kopion lisäämät kohdat tulevat naapuriensa jälkeen.
 copies-merge-notice-reading-changed = Kohteessa ”{ $subject }” jotkin kohdat ovat nyt kirjassa, osassa tai luvussa, jossa kummassakaan tiedostossa ei niitä ollut. Tarkista, missä ne ovat.
@@ -4955,6 +4955,8 @@ copies-merge-conflict-trashed-other = Muutettu tässä projektissa, siirretty ro
 copies-merge-conflict-moved = Siirretty kahteen paikkaan.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Molemmat muuttivat tiedostoa { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Näitä tiedostoja ei voi säilyttää yhdessä, koska niiden nimet ovat ristiriidassa. Valitse, mitkä säilytetään; muut jätetään pois.
 copies-merge-value-mine = Tämä projekti: { $value }
 copies-merge-value-other = Kopio: { $value }
 copies-merge-value-base = Ennen: { $value }

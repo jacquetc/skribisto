@@ -4644,8 +4644,8 @@ copies-merge-title = Kunfandi la du
 # { $name } is the copy's file name.
 copies-merge-intro = Kion farus la kunfando de { $name } en ĉi tiun verkon. Nenio estas skribita, ĝis vi elektos Kunfandi.
 copies-merge-base-snapshot = Mezurite laŭ la stato, kiun la du havis komune: tio, kion nur unu el ili ŝanĝis, estas konservata sen demando.
-copies-merge-base-text-history = Nur kelkaj tekstoj havas registritan komunan version. Ĉio alia malsama estas demando, ĉar nenio diras, kiu el la du ŝanĝis ĝin.
-copies-merge-base-none = Neniu el la dosieroj registras, kion la du havis komune. Ĉiu diferenco estas demando, kaj nenio estas forigata.
+copies-merge-base-text-history = Nur kelkaj tekstoj havas registritan komunan version. Ĉio alia malsama en via verko estas demando, ĉar nenio diras, kiu el la du ŝanĝis ĝin.
+copies-merge-base-none = Neniu el la dosieroj registras, kion la du havis komune. Ĉiu diferenco en via verko estas demando, kaj nenio estas forigata.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Ne eblis kunfandi la ordon de «{ $subject }». La ordo de ĉi tiu verko estas konservita, kaj tio, kion la kopio aldonas, venas post ĝiaj najbaroj.
 copies-merge-notice-reading-changed = En «{ $subject }», kelkaj eroj nun legiĝas en libro, parto aŭ ĉapitro, en kiu neniu el la dosieroj havis ilin. Kontrolu, kie ili estas.
@@ -4728,6 +4728,8 @@ copies-merge-conflict-trashed-other = Ŝanĝite en ĉi tiu verko, metite en la r
 copies-merge-conflict-moved = Movite al du lokoj.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Ambaŭ ŝanĝis la dosieron { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Ĉi tiuj dosieroj ne povas esti konservitaj kune, ĉar iliaj nomoj konfliktas. Elektu, kiujn konservi; la aliaj estas ellasitaj.
 copies-merge-value-mine = Ĉi tiu verko: { $value }
 copies-merge-value-other = La kopio: { $value }
 copies-merge-value-base = Antaŭe: { $value }

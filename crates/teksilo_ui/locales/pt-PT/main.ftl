@@ -4799,8 +4799,8 @@ copies-merge-title = Juntar os dois
 # { $name } is the copy's file name.
 copies-merge-intro = O que faria juntar { $name } a este projeto. Nada é escrito até escolher Juntar.
 copies-merge-base-snapshot = Medido em relação ao estado que os dois tinham em comum: o que só um deles alterou é guardado sem perguntar.
-copies-merge-base-text-history = Só alguns textos têm uma versão comum registada. Tudo o resto que difere é uma pergunta, porque nada diz qual dos dois o alterou.
-copies-merge-base-none = Nenhum dos dois ficheiros regista o que os dois tinham em comum. Cada diferença é uma pergunta, e nada é removido.
+copies-merge-base-text-history = Só alguns textos têm uma versão comum registada. Tudo o resto que difere no seu trabalho é uma pergunta, porque nada diz qual dos dois o alterou.
+copies-merge-base-none = Nenhum dos dois ficheiros regista o que os dois tinham em comum. Cada diferença no seu trabalho é uma pergunta, e nada é removido.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Não foi possível juntar a ordem de «{ $subject }». A ordem deste projeto é mantida, e o que a cópia acrescenta vem depois dos seus vizinhos.
 copies-merge-notice-reading-changed = Em «{ $subject }», alguns elementos lêem-se agora num livro, numa parte ou num capítulo em que nenhum dos dois ficheiros os tinha. Verifique onde estão.
@@ -4883,6 +4883,8 @@ copies-merge-conflict-trashed-other = Alterado neste projeto, posto no lixo na c
 copies-merge-conflict-moved = Movido para dois lugares.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Os dois alteraram o ficheiro { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Estes ficheiros não podem ser mantidos juntos, porque os seus nomes entram em conflito. Escolha quais manter; os outros ficam de fora.
 copies-merge-value-mine = Este projeto: { $value }
 copies-merge-value-other = A cópia: { $value }
 copies-merge-value-base = Antes: { $value }

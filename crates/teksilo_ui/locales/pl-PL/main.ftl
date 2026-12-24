@@ -5656,8 +5656,8 @@ copies-merge-title = Połącz oba
 # { $name } is the copy's file name.
 copies-merge-intro = Co zrobiłoby połączenie { $name } z tym projektem. Nic nie zostaje zapisane, dopóki nie wybierzesz Połącz.
 copies-merge-base-snapshot = Porównano ze stanem, który oba miały wspólny: to, co zmienił tylko jeden z nich, zostaje zachowane bez pytania.
-copies-merge-base-text-history = Tylko niektóre teksty mają zapisaną wspólną wersję. Wszystko inne, co się różni, jest pytaniem, bo nic nie mówi, które z dwóch to zmieniło.
-copies-merge-base-none = Żaden z plików nie zawiera zapisu tego, co oba miały wspólne. Każda różnica jest pytaniem i nic nie jest usuwane.
+copies-merge-base-text-history = Tylko niektóre teksty mają zapisaną wspólną wersję. Wszystko inne, co się różni w Twojej pracy, jest pytaniem, bo nic nie mówi, które z dwóch to zmieniło.
+copies-merge-base-none = Żaden z plików nie zawiera zapisu tego, co oba miały wspólne. Każda różnica w Twojej pracy jest pytaniem i nic nie jest usuwane.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Nie udało się połączyć kolejności „{ $subject }”. Zostaje kolejność z tego projektu, a to, co dodaje kopia, trafia za jego sąsiadami.
 copies-merge-notice-reading-changed = W „{ $subject }” niektóre elementy czyta się teraz w książce, części lub rozdziale, w którym żaden z plików ich nie miał. Sprawdź, gdzie się znajdują.
@@ -5742,6 +5742,8 @@ copies-merge-conflict-trashed-other = Zmienione w tym projekcie, wrzucone do kos
 copies-merge-conflict-moved = Przeniesione w dwa miejsca.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Oba zmieniły plik { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Tych plików nie można zachować razem, bo ich nazwy ze sobą kolidują. Wybierz, które zachować; pozostałe zostaną pominięte.
 copies-merge-value-mine = Ten projekt: { $value }
 copies-merge-value-other = Kopia: { $value }
 copies-merge-value-base = Wcześniej: { $value }

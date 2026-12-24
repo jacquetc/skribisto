@@ -52,7 +52,7 @@ impl Choice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConflictKind {
     /// One text changed on both sides where the changes meet, or with no
-    /// common version to tell the changes by. The only kind with no default:
+    /// common version to tell the changes by. No default, as for a clash:
     /// the writer answers it before anything is written.
     Text,
     /// One field given two values.
@@ -66,6 +66,12 @@ pub enum ConflictKind {
     Moved,
     /// A file whose bytes both sides changed. The default is the project's.
     Bytes,
+    /// Files of the two sides that cannot stand side by side: one is where
+    /// another needs a folder, or a disk may take their names for one. The
+    /// readings are the paths each side has, and one side's are kept, all of
+    /// them. No default: whatever is chosen leaves files out, so the writer
+    /// chooses.
+    Clash,
 }
 
 impl ConflictKind {
@@ -78,6 +84,7 @@ impl ConflictKind {
             ConflictKind::TrashedVsEdited => "trashed_vs_edited",
             ConflictKind::Moved => "moved",
             ConflictKind::Bytes => "bytes",
+            ConflictKind::Clash => "clash",
         }
     }
 }

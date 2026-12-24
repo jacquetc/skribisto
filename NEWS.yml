@@ -1,3 +1,9 @@
+Version: 3.7.2
+Date: 2026-12-24
+Type: stable
+Description:
+- "When you bring two versions of a project together, files kept in the project by something other than Skribisto no longer raise needless questions. When nothing says what the two had in common, a file only one of them has is kept. Of two versions of a file, the longer is kept when the other is its beginning; if their common version is known, only when both are shown to have added to it. Two files whose names cannot stand side by side are now one question, and you choose which to keep"
+---
 Version: 3.7.1
 Date: 2026-12-23
 Type: stable

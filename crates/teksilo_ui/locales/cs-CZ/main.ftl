@@ -5243,8 +5243,8 @@ copies-merge-title = Sloučení obou
 # { $name } is the copy's file name.
 copies-merge-intro = Co by udělalo sloučení souboru { $name } s tímto projektem. Nic se nezapíše, dokud nezvolíte Sloučit.
 copies-merge-base-snapshot = Porovnáno se stavem, který měly oba společný: co změnil jen jeden z nich, se zachová bez otázky.
-copies-merge-base-text-history = Jen některé texty mají zaznamenanou společnou verzi. Všechno ostatní, co se liší, je otázka, protože nic neříká, který z obou to změnil.
-copies-merge-base-none = Žádný soubor nemá zaznamenáno, co měly oba společné. Každý rozdíl je otázka a nic se neodstraní.
+copies-merge-base-text-history = Jen některé texty mají zaznamenanou společnou verzi. Všechno ostatní, co se ve vaší práci liší, je otázka, protože nic neříká, který z obou to změnil.
+copies-merge-base-none = Žádný soubor nemá zaznamenáno, co měly oba společné. Každý rozdíl ve vaší práci je otázka a nic se neodstraní.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Pořadí v „{ $subject }“ se nepodařilo sloučit. Ponechává se pořadí z tohoto projektu a co kopie přidává, přijde za jeho sousedy.
 copies-merge-notice-reading-changed = V „{ $subject }“ se některé položky nyní čtou v knize, části nebo kapitole, ve které je neměl žádný ze souborů. Zkontrolujte, kde jsou.
@@ -5329,6 +5329,8 @@ copies-merge-conflict-trashed-other = Změněno v tomto projektu, přesunuto do 
 copies-merge-conflict-moved = Přesunuto na dvě místa.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Oba změnily soubor { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Tyto soubory nelze ponechat společně, protože si jejich názvy překážejí. Zvolte, které ponechat; ostatní se vynechají.
 copies-merge-value-mine = Tento projekt: { $value }
 copies-merge-value-other = Kopie: { $value }
 copies-merge-value-base = Dříve: { $value }

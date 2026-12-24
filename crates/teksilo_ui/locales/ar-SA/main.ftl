@@ -6301,8 +6301,8 @@ copies-merge-title = دمج الاثنين
 # { $name } is the copy's file name.
 copies-merge-intro = ما الذي سيفعله دمج { $name } في هذا المشروع. لا يُكتب شيء حتى تختار دمج.
 copies-merge-base-snapshot = القياس بالنسبة إلى الحالة المشتركة بين الاثنين: ما غيّره أحدهما فقط يُبقى دون سؤال.
-copies-merge-base-text-history = لبعض النصوص فقط نسخة مشتركة مسجّلة. كل ما عدا ذلك مما يختلف هو سؤال، لأن لا شيء يبيّن أيّ الاثنين غيّره.
-copies-merge-base-none = لا يسجّل أيٌّ من الملفين ما كان مشتركًا بين الاثنين. كل فرق هو سؤال، ولا يُحذف شيء.
+copies-merge-base-text-history = لبعض النصوص فقط نسخة مشتركة مسجّلة. كل ما عدا ذلك مما يختلف في عملك هو سؤال، لأن لا شيء يبيّن أيّ الاثنين غيّره.
+copies-merge-base-none = لا يسجّل أيٌّ من الملفين ما كان مشتركًا بين الاثنين. كل فرق في عملك هو سؤال، ولا يُحذف شيء.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = تعذّر دمج ترتيب «{ $subject }». يُبقى ترتيب هذا المشروع، وما تضيفه النسخة يأتي بعد جيرانه.
 copies-merge-notice-reading-changed = في «{ $subject }»، صارت بعض العناصر تُقرأ في كتاب أو جزء أو فصل لم تكن فيه في أي من الملفين. تحقّق من أماكنها.
@@ -6388,6 +6388,8 @@ copies-merge-conflict-trashed-other = تغيّر في هذا المشروع، و
 copies-merge-conflict-moved = نُقل إلى مكانين.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = غيّر الاثنان الملف { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = لا يمكن الاحتفاظ بهذه الملفات معًا، لأن أسماءها تتعارض. اختر أيّها يُحتفظ به؛ وتُستبعد الأخرى.
 copies-merge-value-mine = هذا المشروع: { $value }
 copies-merge-value-other = النسخة: { $value }
 copies-merge-value-base = قبل: { $value }

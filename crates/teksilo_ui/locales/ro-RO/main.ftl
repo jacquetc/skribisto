@@ -5657,8 +5657,8 @@ copies-merge-title = Îmbină cele două
 # { $name } is the copy's file name.
 copies-merge-intro = Ce ar face îmbinarea lui { $name } cu acest proiect. Nu se scrie nimic până nu alegeți Îmbină.
 copies-merge-base-snapshot = Măsurat față de starea pe care cele două o aveau în comun: ce a modificat doar unul dintre ele se păstrează fără întrebare.
-copies-merge-base-text-history = Doar unele texte au o versiune comună consemnată. Tot restul care diferă este o întrebare, pentru că nimic nu spune care dintre cele două l-a modificat.
-copies-merge-base-none = Niciunul dintre fișiere nu consemnează ce aveau cele două în comun. Fiecare diferență este o întrebare, și nu se elimină nimic.
+copies-merge-base-text-history = Doar unele texte au o versiune comună consemnată. Tot restul care diferă în munca dumneavoastră este o întrebare, pentru că nimic nu spune care dintre cele două l-a modificat.
+copies-merge-base-none = Niciunul dintre fișiere nu consemnează ce aveau cele două în comun. Fiecare diferență din munca dumneavoastră este o întrebare, și nu se elimină nimic.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Ordinea din „{ $subject }” nu a putut fi îmbinată. Ordinea acestui proiect este păstrată, iar ce adaugă copia vine după vecinii săi.
 copies-merge-notice-reading-changed = În „{ $subject }”, unele elemente se citesc acum într-o carte, o parte sau un capitol în care niciunul dintre fișiere nu le avea. Verificați unde se află.
@@ -5742,6 +5742,8 @@ copies-merge-conflict-trashed-other = Modificat în acest proiect, pus în coșu
 copies-merge-conflict-moved = Mutat în două locuri.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Amândouă au modificat fișierul { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Aceste fișiere nu pot fi păstrate împreună, pentru că numele lor intră în conflict. Alegeți pe care să le păstrați; celelalte sunt lăsate deoparte.
 copies-merge-value-mine = Acest proiect: { $value }
 copies-merge-value-other = Copia: { $value }
 copies-merge-value-base = Înainte: { $value }

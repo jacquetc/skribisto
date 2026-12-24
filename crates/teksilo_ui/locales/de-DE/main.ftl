@@ -4891,8 +4891,8 @@ copies-merge-title = Die beiden zusammenführen
 # { $name } is the copy's file name.
 copies-merge-intro = Das würde geschehen, wenn { $name } in dieses Projekt zusammengeführt wird. Es wird nichts geschrieben, bis Sie Zusammenführen wählen.
 copies-merge-base-snapshot = Gemessen an dem Stand, den beide gemeinsam hatten: Was nur eines von ihnen geändert hat, wird ohne Rückfrage übernommen.
-copies-merge-base-text-history = Nur für einige Texte ist eine gemeinsame Version verzeichnet. Alles andere, was sich unterscheidet, ist eine Frage, denn nichts sagt, welches von beiden es geändert hat.
-copies-merge-base-none = Keine der beiden Dateien verzeichnet, was beide gemeinsam hatten. Jeder Unterschied ist eine Frage, und nichts wird entfernt.
+copies-merge-base-text-history = Nur für einige Texte ist eine gemeinsame Version verzeichnet. Alles andere, was sich in Ihrem Werk unterscheidet, ist eine Frage, denn nichts sagt, welches von beiden es geändert hat.
+copies-merge-base-none = Keine der beiden Dateien verzeichnet, was beide gemeinsam hatten. Jeder Unterschied in Ihrem Werk ist eine Frage, und nichts wird entfernt.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Die Reihenfolge von „{ $subject }“ konnte nicht zusammengeführt werden. Die Reihenfolge dieses Projekts bleibt, und was die Kopie hinzufügt, steht nach seinen Nachbarn.
 copies-merge-notice-reading-changed = In „{ $subject }“ stehen einige Elemente jetzt in einem Buch, einem Teil oder einem Kapitel, in dem sie in keiner der beiden Dateien standen. Prüfen Sie, wo sie sind.
@@ -4975,6 +4975,8 @@ copies-merge-conflict-trashed-other = In diesem Projekt geändert, in der Kopie 
 copies-merge-conflict-moved = An zwei Stellen verschoben.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Beide haben die Datei { $what } geändert.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Diese Dateien können nicht zusammen behalten werden, weil ihre Namen einander im Weg stehen. Wählen Sie, welche bleiben; die anderen werden weggelassen.
 copies-merge-value-mine = Dieses Projekt: { $value }
 copies-merge-value-other = Die Kopie: { $value }
 copies-merge-value-base = Vorher: { $value }

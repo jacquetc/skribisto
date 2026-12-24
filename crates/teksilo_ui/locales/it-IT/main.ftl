@@ -4756,8 +4756,8 @@ copies-merge-title = Unisci i due
 # { $name } is the copy's file name.
 copies-merge-intro = Cosa farebbe unire { $name } a questo progetto. Non viene scritto nulla finché non scegli Unisci.
 copies-merge-base-snapshot = Misurato rispetto allo stato che i due avevano in comune: ciò che solo uno dei due ha modificato viene mantenuto senza domande.
-copies-merge-base-text-history = Solo alcuni testi hanno una versione comune registrata. Tutto il resto che differisce è una domanda, perché nulla dice quale dei due l’ha modificato.
-copies-merge-base-none = Nessuno dei due file registra ciò che i due avevano in comune. Ogni differenza è una domanda, e nulla viene rimosso.
+copies-merge-base-text-history = Solo alcuni testi hanno una versione comune registrata. Tutto il resto che differisce nel tuo lavoro è una domanda, perché nulla dice quale dei due l’ha modificato.
+copies-merge-base-none = Nessuno dei due file registra ciò che i due avevano in comune. Ogni differenza nel tuo lavoro è una domanda, e nulla viene rimosso.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Non è stato possibile unire l’ordine di «{ $subject }». Viene mantenuto l’ordine di questo progetto, e ciò che la copia aggiunge viene dopo i suoi vicini.
 copies-merge-notice-reading-changed = In «{ $subject }», alcuni elementi ora si leggono in un libro, una parte o un capitolo in cui nessuno dei due file li aveva. Controlla dove si trovano.
@@ -4840,6 +4840,8 @@ copies-merge-conflict-trashed-other = Modificato in questo progetto, messo nel c
 copies-merge-conflict-moved = Spostato in due posti.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Entrambi hanno modificato il file { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Questi file non possono essere tenuti insieme, perché i loro nomi sono in conflitto. Scegli quali tenere; gli altri vengono lasciati fuori.
 copies-merge-value-mine = Questo progetto: { $value }
 copies-merge-value-other = La copia: { $value }
 copies-merge-value-base = Prima: { $value }

@@ -4805,8 +4805,8 @@ copies-merge-title = De twee samenvoegen
 # { $name } is the copy's file name.
 copies-merge-intro = Wat het samenvoegen van { $name } met dit project zou doen. Er wordt niets geschreven totdat u Samenvoegen kiest.
 copies-merge-base-snapshot = Afgemeten aan de staat die de twee gemeen hadden: wat maar een van beide heeft gewijzigd, wordt zonder vraag overgenomen.
-copies-merge-base-text-history = Slechts van enkele teksten is een gemeenschappelijke versie vastgelegd. Al het andere dat verschilt is een vraag, want niets zegt welke van de twee het heeft gewijzigd.
-copies-merge-base-none = Geen van beide bestanden heeft vastgelegd wat de twee gemeen hadden. Elk verschil is een vraag, en er wordt niets verwijderd.
+copies-merge-base-text-history = Slechts van enkele teksten is een gemeenschappelijke versie vastgelegd. Al het andere dat in uw werk verschilt is een vraag, want niets zegt welke van de twee het heeft gewijzigd.
+copies-merge-base-none = Geen van beide bestanden heeft vastgelegd wat de twee gemeen hadden. Elk verschil in uw werk is een vraag, en er wordt niets verwijderd.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = De volgorde van “{ $subject }” kon niet worden samengevoegd. De volgorde van dit project blijft, en wat de kopie toevoegt komt na zijn buren.
 copies-merge-notice-reading-changed = In “{ $subject }” staan enkele onderdelen nu in een boek, een deel of een hoofdstuk waarin ze in geen van beide bestanden stonden. Controleer waar ze staan.
@@ -4889,6 +4889,8 @@ copies-merge-conflict-trashed-other = In dit project gewijzigd, in de kopie in d
 copies-merge-conflict-moved = Naar twee plekken verplaatst.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Beide hebben het bestand { $what } gewijzigd.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Deze bestanden kunnen niet samen worden bewaard, omdat hun namen elkaar in de weg zitten. Kies welke u bewaart; de andere worden weggelaten.
 copies-merge-value-mine = Dit project: { $value }
 copies-merge-value-other = De kopie: { $value }
 copies-merge-value-base = Eerder: { $value }

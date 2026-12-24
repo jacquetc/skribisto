@@ -79,6 +79,7 @@ pub(crate) enum ConflictKind {
     TrashedVsEdited,
     Moved,
     Bytes,
+    Clash,
 }
 
 impl ConflictKind {
@@ -89,6 +90,7 @@ impl ConflictKind {
             "trashed_vs_edited" => ConflictKind::TrashedVsEdited,
             "moved" => ConflictKind::Moved,
             "bytes" => ConflictKind::Bytes,
+            "clash" => ConflictKind::Clash,
             _ => ConflictKind::Scalar,
         }
     }
@@ -614,6 +616,7 @@ impl Conflict {
             }
             ConflictKind::Moved => tr!(copies_merge_conflict_moved()),
             ConflictKind::Bytes => tr!(copies_merge_conflict_bytes(what = self.what.clone())),
+            ConflictKind::Clash => tr!(copies_merge_conflict_clash()),
         }
     }
 
@@ -621,9 +624,10 @@ impl Conflict {
     /// sentence: for the kinds whose readings are values. The others carry a
     /// title or a path there, which the sentence and the row already say.
     pub(crate) fn value_lines(&self) -> Vec<LocalizedString> {
-        // A move's readings are the places, which are written out as they are.
+        // A move's readings are the places, and those of files that cannot stand
+        // side by side their paths, which are written out as they are.
         let what = match self.kind {
-            ConflictKind::Moved => String::new(),
+            ConflictKind::Moved | ConflictKind::Clash => String::new(),
             ConflictKind::Scalar => self.what.clone(),
             _ => return Vec::new(),
         };

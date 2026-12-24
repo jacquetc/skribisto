@@ -5788,8 +5788,8 @@ copies-merge-title = Объединить проект и копию
 # { $name } is the copy's file name.
 copies-merge-intro = Что произойдёт, если объединить { $name } с этим проектом. Ничего не записывается, пока вы не выберете Объединить.
 copies-merge-base-snapshot = Сравнение с состоянием, которое было у обоих общим: то, что изменил только один из них, сохраняется без вопроса.
-copies-merge-base-text-history = Общая версия записана лишь для некоторых текстов. Всё остальное, что различается, становится вопросом, потому что ничто не говорит, кто из двоих это изменил.
-copies-merge-base-none = Ни в одном из файлов не записано, что было у обоих общим. Каждое различие становится вопросом, и ничего не удаляется.
+copies-merge-base-text-history = Общая версия записана лишь для некоторых текстов. Всё остальное, что различается в вашей работе, становится вопросом, потому что ничто не говорит, кто из двоих это изменил.
+copies-merge-base-none = Ни в одном из файлов не записано, что было у обоих общим. Каждое различие в вашей работе становится вопросом, и ничего не удаляется.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Порядок в «{ $subject }» не удалось объединить. Сохраняется порядок этого проекта, а то, что добавляет копия, идёт после его соседей.
 copies-merge-notice-reading-changed = В «{ $subject }» некоторые элементы теперь читаются в книге, части или главе, в которых их не было ни в одном из файлов. Проверьте, где они находятся.
@@ -5874,6 +5874,8 @@ copies-merge-conflict-trashed-other = Изменено в этом проект�
 copies-merge-conflict-moved = Перемещено в два места.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Оба изменили файл { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Эти файлы нельзя сохранить вместе, потому что их имена мешают друг другу. Выберите, какие оставить; остальные не войдут в проект.
 copies-merge-value-mine = Этот проект: { $value }
 copies-merge-value-other = Копия: { $value }
 copies-merge-value-base = Раньше: { $value }

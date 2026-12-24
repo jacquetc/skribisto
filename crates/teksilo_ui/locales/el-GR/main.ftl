@@ -4910,8 +4910,8 @@ copies-merge-title = Συγχώνευση των δύο
 # { $name } is the copy's file name.
 copies-merge-intro = Τι θα έκανε η συγχώνευση του { $name } με αυτό το έργο. Δεν γράφεται τίποτα μέχρι να επιλέξετε Συγχώνευση.
 copies-merge-base-snapshot = Σύγκριση με την κατάσταση που είχαν τα δύο από κοινού: ό,τι άλλαξε μόνο το ένα κρατιέται χωρίς ερώτηση.
-copies-merge-base-text-history = Μόνο ορισμένα κείμενα έχουν καταγεγραμμένη κοινή εκδοχή. Ό,τι άλλο διαφέρει είναι ερώτηση, επειδή τίποτα δεν λέει ποιο από τα δύο το άλλαξε.
-copies-merge-base-none = Κανένα από τα δύο αρχεία δεν έχει καταγράψει τι είχαν τα δύο από κοινού. Κάθε διαφορά είναι ερώτηση και τίποτα δεν αφαιρείται.
+copies-merge-base-text-history = Μόνο ορισμένα κείμενα έχουν καταγεγραμμένη κοινή εκδοχή. Ό,τι άλλο διαφέρει στη δουλειά σας είναι ερώτηση, επειδή τίποτα δεν λέει ποιο από τα δύο το άλλαξε.
+copies-merge-base-none = Κανένα από τα δύο αρχεία δεν έχει καταγράψει τι είχαν τα δύο από κοινού. Κάθε διαφορά στη δουλειά σας είναι ερώτηση και τίποτα δεν αφαιρείται.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Η σειρά στο «{ $subject }» δεν μπόρεσε να συγχωνευτεί. Κρατιέται η σειρά αυτού του έργου και ό,τι προσθέτει το αντίγραφο μπαίνει μετά τα γειτονικά του.
 copies-merge-notice-reading-changed = Στο «{ $subject }», ορισμένα στοιχεία διαβάζονται τώρα σε βιβλίο, μέρος ή κεφάλαιο όπου δεν ήταν σε κανένα από τα δύο αρχεία. Ελέγξτε πού βρίσκονται.
@@ -4994,6 +4994,8 @@ copies-merge-conflict-trashed-other = Άλλαξε σε αυτό το έργο, 
 copies-merge-conflict-moved = Μετακινήθηκε σε δύο θέσεις.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Και τα δύο άλλαξαν το αρχείο { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Αυτά τα αρχεία δεν μπορούν να κρατηθούν μαζί, επειδή τα ονόματά τους συγκρούονται. Επιλέξτε ποια θα κρατηθούν· τα άλλα μένουν εκτός.
 copies-merge-value-mine = Αυτό το έργο: { $value }
 copies-merge-value-other = Το αντίγραφο: { $value }
 copies-merge-value-base = Πριν: { $value }

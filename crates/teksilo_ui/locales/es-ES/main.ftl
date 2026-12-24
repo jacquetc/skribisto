@@ -4893,8 +4893,8 @@ copies-merge-title = Combinar los dos
 # { $name } is the copy's file name.
 copies-merge-intro = Lo que haría combinar { $name } con este proyecto. No se escribe nada hasta que elija Combinar.
 copies-merge-base-snapshot = Medido respecto al estado que los dos tenían en común: lo que solo uno de ellos cambió se conserva sin preguntar.
-copies-merge-base-text-history = Solo algunos textos tienen una versión común registrada. Todo lo demás que difiere es una pregunta, porque nada dice cuál de los dos lo cambió.
-copies-merge-base-none = Ninguno de los dos archivos registra lo que los dos tenían en común. Cada diferencia es una pregunta, y no se elimina nada.
+copies-merge-base-text-history = Solo algunos textos tienen una versión común registrada. Todo lo demás que difiere en su trabajo es una pregunta, porque nada dice cuál de los dos lo cambió.
+copies-merge-base-none = Ninguno de los dos archivos registra lo que los dos tenían en común. Cada diferencia en su trabajo es una pregunta, y no se elimina nada.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = No se pudo combinar el orden de «{ $subject }». Se conserva el orden de este proyecto, y lo que añade la copia va después de sus vecinos.
 copies-merge-notice-reading-changed = En «{ $subject }», algunos elementos se leen ahora en un libro, una parte o un capítulo en el que ninguno de los dos archivos los tenía. Compruebe dónde están.
@@ -4977,6 +4977,8 @@ copies-merge-conflict-trashed-other = Cambiado en este proyecto, puesto en la pa
 copies-merge-conflict-moved = Movido a dos lugares.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Los dos cambiaron el archivo { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Estos archivos no se pueden conservar juntos, porque sus nombres se estorban. Elija cuáles conservar; los otros quedan fuera.
 copies-merge-value-mine = Este proyecto: { $value }
 copies-merge-value-other = La copia: { $value }
 copies-merge-value-base = Antes: { $value }

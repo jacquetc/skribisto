@@ -4793,8 +4793,8 @@ copies-merge-title = A kettő összeolvasztása
 # { $name } is the copy's file name.
 copies-merge-intro = Mit tenne a(z) { $name } összeolvasztása ezzel a projekttel. Semmi sem íródik, amíg Ön az Összeolvasztás gombot nem választja.
 copies-merge-base-snapshot = A kettő közös állapotához mérve: ami csak az egyikben módosult, az kérdés nélkül megmarad.
-copies-merge-base-text-history = Csak néhány szövegnek van rögzített közös változata. Minden más eltérés kérdés, mert semmi sem mondja meg, a kettő közül melyik módosította.
-copies-merge-base-none = Egyik fájl sem rögzíti, mi volt a kettőben közös. Minden eltérés kérdés, és semmi sem törlődik.
+copies-merge-base-text-history = Csak néhány szövegnek van rögzített közös változata. A munkájában minden más eltérés kérdés, mert semmi sem mondja meg, a kettő közül melyik módosította.
+copies-merge-base-none = Egyik fájl sem rögzíti, mi volt a kettőben közös. A munkájában minden eltérés kérdés, és semmi sem törlődik.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = A(z) „{ $subject }” sorrendjét nem sikerült összeolvasztani. Ennek a projektnek a sorrendje marad, és amit a másolat hozzáad, az a szomszédai után kerül.
 copies-merge-notice-reading-changed = A(z) „{ $subject }” alatt néhány elem most olyan könyvben, részben vagy fejezetben olvasható, amelyben egyik fájlban sem volt. Nézze meg, hol vannak.
@@ -4877,6 +4877,8 @@ copies-merge-conflict-trashed-other = Ebben a projektben módosítva, a másolat
 copies-merge-conflict-moved = Két helyre áthelyezve.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Mindkettő módosította ezt a fájlt: { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Ezek a fájlok nem tarthatók meg együtt, mert a nevük ütközik. Válassza ki, melyek maradjanak; a többi kimarad.
 copies-merge-value-mine = Ez a projekt: { $value }
 copies-merge-value-other = A másolat: { $value }
 copies-merge-value-base = Előtte: { $value }

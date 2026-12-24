@@ -279,7 +279,8 @@ pub fn row_texts(
 ///    under the path's lock, only if what is there is still what step 1 read:
 ///    one rename over a file, two for a folder
 ///    (`work_management::folder_swap`).
-/// 6. It is read back, and must hold the state that was merged.
+/// 6. It is read back, and must hold the state that was merged. Whoever listens
+///    is then told what was brought together ([`crate::merge_events`]).
 ///
 /// Up to step 5's rename nothing has changed at the project's place. A write
 /// that fails before it removes the copies it kept, each only while the file
@@ -805,16 +806,17 @@ fn apply_with(
     ));
     // 6.
     let read_back = skrib_format::read_bundle(&dto.mine_path)
-        .map(|b| lineage::state_fingerprint(&b))
+        .map(|b| (lineage::state_fingerprint(&b), b))
         .map_err(|e| anyhow!("{e}"));
     match (read_back, failed) {
-        (Ok(fp), failed) if fp == state => {
+        (Ok((fp, back)), failed) if fp == state => {
             if let Some(e) = failed {
                 eprintln!(
                     "skrib: the merged project is in place at '{}', after: {e:#}",
                     target.display()
                 );
             }
+            crate::merge_events::merged(&dto.mine_path, &mine, &other, &back);
             Ok(kept(CopyMergeOutcome::Merged))
         }
         // The tag, then the path as a JSON string (`copies::refused`): the interface

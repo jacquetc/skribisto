@@ -4759,8 +4759,8 @@ copies-merge-title = İkisini birleştir
 # { $name } is the copy's file name.
 copies-merge-intro = { $name } dosyasını bu projeye birleştirmenin ne yapacağı. Birleştir düğmesini seçene kadar hiçbir şey yazılmaz.
 copies-merge-base-snapshot = İkisinin ortak olduğu hâle göre ölçüldü: yalnızca birinin değiştirdiği şey soru sorulmadan korunur.
-copies-merge-base-text-history = Yalnızca bazı metinlerin kayıtlı bir ortak sürümü var. Farklı olan geri kalan her şey bir sorudur, çünkü hiçbir şey ikisinden hangisinin değiştirdiğini söylemiyor.
-copies-merge-base-none = İki dosyadan hiçbiri ikisinin neyi ortak taşıdığını kaydetmemiş. Her fark bir sorudur ve hiçbir şey silinmez.
+copies-merge-base-text-history = Yalnızca bazı metinlerin kayıtlı bir ortak sürümü var. Çalışmanızda farklı olan geri kalan her şey bir sorudur, çünkü hiçbir şey ikisinden hangisinin değiştirdiğini söylemiyor.
+copies-merge-base-none = İki dosyadan hiçbiri ikisinin neyi ortak taşıdığını kaydetmemiş. Çalışmanızdaki her fark bir sorudur ve hiçbir şey silinmez.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = “{ $subject }” sırası birleştirilemedi. Bu projenin sırası korunur, kopyanın eklediği şeyler komşularından sonra gelir.
 copies-merge-notice-reading-changed = “{ $subject }” içinde bazı öğeler artık iki dosyada da olmayan bir kitapta, bölümde ya da kısımda okunuyor. Nerede olduklarını kontrol edin.
@@ -4843,6 +4843,8 @@ copies-merge-conflict-trashed-other = Bu projede değiştirildi, kopyada çöp k
 copies-merge-conflict-moved = İki yere taşındı.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = İkisi de { $what } dosyasını değiştirdi.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Bu dosyalar birlikte tutulamaz, çünkü adları çakışıyor. Hangilerinin tutulacağını seçin; diğerleri dışarıda bırakılır.
 copies-merge-value-mine = Bu proje: { $value }
 copies-merge-value-other = Kopya: { $value }
 copies-merge-value-base = Önce: { $value }

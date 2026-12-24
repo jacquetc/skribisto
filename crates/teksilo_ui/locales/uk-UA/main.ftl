@@ -5649,8 +5649,8 @@ copies-merge-title = Об’єднати проєкт і копію
 # { $name } is the copy's file name.
 copies-merge-intro = Що станеться, якщо об’єднати { $name } із цим проєктом. Нічого не записується, доки ви не виберете Об’єднати.
 copies-merge-base-snapshot = Порівняння зі станом, який був у обох спільним: те, що змінив лише один із них, зберігається без запитання.
-copies-merge-base-text-history = Спільну версію записано лише для деяких текстів. Усе інше, що відрізняється, стає запитанням, бо ніщо не каже, хто з двох це змінив.
-copies-merge-base-none = Ні в одному з файлів не записано, що було в обох спільним. Кожна відмінність стає запитанням, і нічого не видаляється.
+copies-merge-base-text-history = Спільну версію записано лише для деяких текстів. Усе інше, що відрізняється у вашій роботі, стає запитанням, бо ніщо не каже, хто з двох це змінив.
+copies-merge-base-none = Ні в одному з файлів не записано, що було в обох спільним. Кожна відмінність у вашій роботі стає запитанням, і нічого не видаляється.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Порядок у «{ $subject }» не вдалося об’єднати. Зберігається порядок цього проєкту, а те, що додає копія, йде після його сусідів.
 copies-merge-notice-reading-changed = У «{ $subject }» деякі елементи тепер читаються в книзі, частині чи розділі, у яких їх не було ні в одному з файлів. Перевірте, де вони.
@@ -5735,6 +5735,8 @@ copies-merge-conflict-trashed-other = Змінено в цьому проєкт�
 copies-merge-conflict-moved = Переміщено в два місця.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Обидва змінили файл { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Ці файли не можна зберегти разом, бо їхні імена заважають одне одному. Виберіть, які залишити; решта не ввійде до проєкту.
 copies-merge-value-mine = Цей проєкт: { $value }
 copies-merge-value-other = Копія: { $value }
 copies-merge-value-base = Раніше: { $value }

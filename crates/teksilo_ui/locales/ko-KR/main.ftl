@@ -3806,8 +3806,8 @@ copies-merge-title = 둘을 병합
 # { $name } is the copy's file name.
 copies-merge-intro = { $name }을(를) 이 프로젝트에 병합하면 처리될 내용입니다. 병합을 선택하기 전에는 아무것도 쓰지 않습니다.
 copies-merge-base-snapshot = 둘이 공통으로 가졌던 상태를 기준으로 비교했습니다. 한쪽만 변경한 내용은 묻지 않고 그대로 둡니다.
-copies-merge-base-text-history = 일부 텍스트만 공통 버전이 기록되어 있습니다. 그 밖에 다른 부분은 모두 질문이 됩니다. 어느 쪽이 변경했는지 알려 주는 것이 없기 때문입니다.
-copies-merge-base-none = 어느 파일에도 둘이 공통으로 가졌던 상태가 기록되어 있지 않습니다. 모든 차이가 질문이 되며, 아무것도 제거되지 않습니다.
+copies-merge-base-text-history = 일부 텍스트만 공통 버전이 기록되어 있습니다. 작품에서 그 밖에 다른 부분은 모두 질문이 됩니다. 어느 쪽이 변경했는지 알려 주는 것이 없기 때문입니다.
+copies-merge-base-none = 어느 파일에도 둘이 공통으로 가졌던 상태가 기록되어 있지 않습니다. 작품의 모든 차이가 질문이 되며, 아무것도 제거되지 않습니다.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = “{ $subject }”의 순서를 병합하지 못했습니다. 이 프로젝트의 순서를 유지하며, 사본이 추가한 항목은 이웃한 항목 뒤에 놓입니다.
 copies-merge-notice-reading-changed = “{ $subject }”에서 일부 항목이 어느 파일에도 없던 책, 부 또는 장에 속하게 읽힙니다. 위치를 확인하세요.
@@ -3889,6 +3889,8 @@ copies-merge-conflict-trashed-other = 이 프로젝트에서는 변경되었고,
 copies-merge-conflict-moved = 두 곳으로 옮겨졌습니다.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = 둘 다 파일 { $what }을(를) 변경했습니다.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = 이 파일들은 이름이 서로 충돌하여 함께 유지할 수 없습니다. 유지할 쪽을 선택하세요. 다른 쪽은 제외됩니다.
 copies-merge-value-mine = 이 프로젝트: { $value }
 copies-merge-value-other = 사본: { $value }
 copies-merge-value-base = 이전: { $value }

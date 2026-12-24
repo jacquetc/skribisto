@@ -4816,8 +4816,8 @@ copies-merge-title = Slå sammen de to
 # { $name } is the copy's file name.
 copies-merge-intro = Dette ville skje hvis { $name } slås sammen med dette prosjektet. Ingenting blir skrevet før du velger Slå sammen.
 copies-merge-base-snapshot = Målt mot tilstanden de to hadde felles: det bare én av dem har endret, beholdes uten spørsmål.
-copies-merge-base-text-history = Bare noen tekster har en felles versjon registrert. Alt annet som er forskjellig, er et spørsmål, for ingenting sier hvilken av de to som har endret det.
-copies-merge-base-none = Ingen av filene har registrert hva de to hadde felles. Hver forskjell er et spørsmål, og ingenting fjernes.
+copies-merge-base-text-history = Bare noen tekster har en felles versjon registrert. Alt annet som er forskjellig i arbeidet ditt, er et spørsmål, for ingenting sier hvilken av de to som har endret det.
+copies-merge-base-none = Ingen av filene har registrert hva de to hadde felles. Hver forskjell i arbeidet ditt er et spørsmål, og ingenting fjernes.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Rekkefølgen til «{ $subject }» kunne ikke slås sammen. Rekkefølgen i dette prosjektet beholdes, og det kopien legger til, kommer etter naboene.
 copies-merge-notice-reading-changed = I «{ $subject }» står noen elementer nå i en bok, en del eller et kapittel som ingen av filene hadde dem i. Sjekk hvor de er.
@@ -4900,6 +4900,8 @@ copies-merge-conflict-trashed-other = Endret i dette prosjektet, lagt i papirkur
 copies-merge-conflict-moved = Flyttet til to steder.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Begge har endret filen { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Disse filene kan ikke beholdes sammen, fordi navnene er i veien for hverandre. Velg hvilke som skal beholdes; de andre utelates.
 copies-merge-value-mine = Dette prosjektet: { $value }
 copies-merge-value-other = Kopien: { $value }
 copies-merge-value-base = Før: { $value }

@@ -18,7 +18,7 @@
 
 use crate::Side;
 use crate::bare_rows::{self, Against, counted, kept_as_shown};
-use crate::carried::{CarriedBase, CarriedOutcome, CarriedVersions, Mergers};
+use crate::carried::{CarriedBase, CarriedOutcome, CarriedVersions, Mergers, clashes, settled};
 use crate::fields::{
     Rows, Rule, Spec, agreed, differs, merge_rows, merge_struct, nothing_else, plain, scalar, usual,
 };
@@ -3299,26 +3299,80 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
 
     // ── The files carried for others ────────────────────────────────────────
     out.carried.clear();
+    fn digest(f: Option<&CarriedFile>) -> Option<&str> {
+        f.map(|f| f.digest.as_str())
+    }
+    fn bytes(f: Option<&CarriedFile>) -> Option<&[u8]> {
+        f.map(|f| f.bytes.as_slice())
+    }
+    // What the common state had at a path; `None` when nothing says.
+    let was = |path: &str| -> Option<Option<&str>> {
+        agreed(bases.iter().map(|b| digest(b.carried.get(path))))
+    };
+    // The files one side has and the other has not, and that may be kept: not
+    // those the other removed and this one left as they were.
+    let alone = |here: &'_ WorkBundle, there: &'_ WorkBundle| -> Vec<String> {
+        here.carried
+            .iter()
+            .filter(|(path, _)| !there.carried.contains_key(*path))
+            .filter(|(path, f)| was(path) != Some(digest(Some(f))))
+            .map(|(path, _)| path.clone())
+            .collect()
+    };
+    let (mine_alone, other_alone) = (alone(&m, &o), alone(&o, &m));
+    let clashes = clashes(
+        &mine_alone.iter().map(String::as_str).collect::<Vec<_>>(),
+        &other_alone.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    for clash in &clashes {
+        let listed = |paths: &BTreeSet<&str>| paths.iter().copied().collect::<Vec<_>>().join(", ");
+        let key = format!("file/{}", clash.name());
+        let chosen = cx.conflict(
+            &At {
+                key: &key,
+                kind: RowKind::File,
+                title: clash.name(),
+            },
+            Conflict {
+                key: key.clone(),
+                kind: ConflictKind::Clash,
+                what: clash.name().to_string(),
+                mine: listed(&clash.mine),
+                other: listed(&clash.other),
+                base: String::new(),
+                default: None,
+                allowed: vec![Choice::Mine, Choice::Other],
+                chosen: None,
+            },
+        );
+        let (from, kept) = if chosen == Some(Choice::Other) {
+            (&o, &clash.other)
+        } else {
+            (&m, &clash.mine)
+        };
+        for path in kept {
+            out.carried
+                .insert(path.to_string(), from.carried[*path].clone());
+        }
+    }
+    let asked: BTreeSet<&str> = clashes
+        .iter()
+        .flat_map(|c| c.mine.iter().chain(&c.other))
+        .copied()
+        .collect();
     let paths: BTreeSet<&String> = m.carried.keys().chain(o.carried.keys()).collect();
     for path in paths {
+        if asked.contains(path.as_str()) {
+            continue;
+        }
         let (mine, other) = (m.carried.get(path), o.carried.get(path));
-        fn digest(f: Option<&CarriedFile>) -> Option<&str> {
-            f.map(|f| f.digest.as_str())
-        }
-        fn bytes(f: Option<&CarriedFile>) -> Option<&[u8]> {
-            f.map(|f| f.bytes.as_slice())
-        }
         if digest(mine) == digest(other) {
             if let Some(file) = mine {
                 out.carried.insert(path.clone(), file.clone());
             }
             continue;
         }
-        let was: Option<Option<&str>> = agreed(
-            bases
-                .iter()
-                .map(|b| b.carried.get(path).map(|f| f.digest.as_str())),
-        );
+        let was = was(path);
         let key = format!("file/{path}");
         let at = At {
             key: &key,
@@ -3328,12 +3382,6 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         let base = match was {
             None => CarriedBase::Unknown,
             Some(None) => CarriedBase::Absent,
-            Some(Some(d)) if Some(d) == digest(mine) => {
-                CarriedBase::Bytes(bytes(mine).unwrap_or_default())
-            }
-            Some(Some(d)) if Some(d) == digest(other) => {
-                CarriedBase::Bytes(bytes(other).unwrap_or_default())
-            }
             Some(Some(d)) => CarriedBase::Digest(d),
         };
         let binder = mine.or(other).and_then(|f| f.binder);
@@ -3343,6 +3391,13 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         } else if was == Some(digest(other)) {
             cx.changed(&at, Side::Mine);
             mine.cloned()
+        } else if let Some(side) = settled(base, bytes(mine), bytes(other)) {
+            cx.changed(&at, side);
+            match side {
+                Side::Mine => mine,
+                Side::Other => other,
+            }
+            .cloned()
         } else {
             let asked = inputs.mergers.for_path(path).map(|merger| {
                 merger.merge(&CarriedVersions {
@@ -3376,9 +3431,9 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                                 String::new()
                             },
                             base: String::new(),
-                            // A file one of the two no longer has, or never
-                            // had, is kept until the writer says otherwise:
-                            // nobody here can tell what it holds.
+                            // A file one of the two no longer has is kept
+                            // until the writer says otherwise: nobody here
+                            // can tell what it holds.
                             default: Some(if mine.is_none() {
                                 Choice::Other
                             } else {
@@ -3632,3 +3687,7 @@ mod props;
 #[cfg(test)]
 #[path = "merge_days_tests.rs"]
 mod days_tests;
+
+#[cfg(test)]
+#[path = "merge_carried_tests.rs"]
+mod carried_tests;

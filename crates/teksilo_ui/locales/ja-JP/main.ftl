@@ -3884,8 +3884,8 @@ copies-merge-title = 2つを統合
 # { $name } is the copy's file name.
 copies-merge-intro = { $name } をこのプロジェクトに統合すると行われる内容です。「統合」を選ぶまで、何も書き込まれません。
 copies-merge-base-snapshot = 2つに共通していた状態を基準にしています。片方だけが変更した内容は、確認なしで残されます。
-copies-merge-base-text-history = 共通のバージョンが記録されているのは一部のテキストだけです。それ以外の違いはすべて確認の対象になります。どちらが変更したのかを示すものがないためです。
-copies-merge-base-none = どちらのファイルにも、2つに共通していた状態が記録されていません。すべての違いが確認の対象になり、何も削除されません。
+copies-merge-base-text-history = 共通のバージョンが記録されているのは一部のテキストだけです。作品のそれ以外の違いはすべて確認の対象になります。どちらが変更したのかを示すものがないためです。
+copies-merge-base-none = どちらのファイルにも、2つに共通していた状態が記録されていません。作品のすべての違いが確認の対象になり、何も削除されません。
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = 「{ $subject }」の順序を統合できませんでした。このプロジェクトの順序が残され、コピーが追加した項目は、その隣の項目の後ろに入ります。
 copies-merge-notice-reading-changed = 「{ $subject }」で、どちらのファイルにもなかった本、部、章の中に読まれる項目があります。場所を確認してください。
@@ -3967,6 +3967,8 @@ copies-merge-conflict-trashed-other = このプロジェクトでは変更され
 copies-merge-conflict-moved = 2か所に移動されました。
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = 両方がファイル { $what } を変更しました。
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = これらのファイルは名前が衝突するため、両方を残すことはできません。残すほうを選んでください。もう一方は含まれません。
 copies-merge-value-mine = このプロジェクト:{ $value }
 copies-merge-value-other = コピー:{ $value }
 copies-merge-value-base = 変更前:{ $value }

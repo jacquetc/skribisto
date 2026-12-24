@@ -5407,8 +5407,8 @@ copies-merge-title = Bring the two together
 # { $name } is the copy's file name.
 copies-merge-intro = What bringing { $name } into this project would do. Nothing is written until you choose Bring together.
 copies-merge-base-snapshot = Measured against the state the two had in common: what only one of them changed is kept without a question.
-copies-merge-base-text-history = Only some texts have a common version on record. Everything else that differs is a question, because nothing says which of the two changed it.
-copies-merge-base-none = Neither file records what the two had in common. Every difference is a question, and nothing is removed.
+copies-merge-base-text-history = Only some texts have a common version on record. Everything else that differs in your work is a question, because nothing says which of the two changed it.
+copies-merge-base-none = Neither file records what the two had in common. Every difference in your work is a question, and nothing is removed.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = The order of “{ $subject }” could not be brought together. This project's order is kept, and what the copy adds comes after its neighbours.
 copies-merge-notice-reading-changed = In “{ $subject }”, some items now read in a book, a part or a chapter neither file had them in. Check where they are.
@@ -5491,6 +5491,8 @@ copies-merge-conflict-trashed-other = Changed in this project, put in the trash 
 copies-merge-conflict-moved = Moved to two places.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Both changed the file { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = These files cannot be kept together, because their names are in each other's way. Choose which to keep; the others are left out.
 copies-merge-value-mine = This project: { $value }
 copies-merge-value-other = The copy: { $value }
 copies-merge-value-base = Before: { $value }

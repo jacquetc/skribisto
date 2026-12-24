@@ -5267,8 +5267,8 @@ copies-merge-title = Flet de to sammen
 # { $name } is the copy's file name.
 copies-merge-intro = Det, der ville ske, hvis { $name } flettes ind i dette projekt. Intet bliver skrevet, før du vælger Flet sammen.
 copies-merge-base-snapshot = Målt mod den tilstand, de to havde til fælles: det, kun den ene har ændret, beholdes uden spørgsmål.
-copies-merge-base-text-history = Kun nogle tekster har en fælles version registreret. Alt andet, der er forskelligt, er et spørgsmål, for intet fortæller, hvilken af de to der har ændret det.
-copies-merge-base-none = Ingen af filerne har registreret, hvad de to havde til fælles. Hver forskel er et spørgsmål, og intet fjernes.
+copies-merge-base-text-history = Kun nogle tekster har en fælles version registreret. Alt andet, der er forskelligt i dit arbejde, er et spørgsmål, for intet fortæller, hvilken af de to der har ændret det.
+copies-merge-base-none = Ingen af filerne har registreret, hvad de to havde til fælles. Hver forskel i dit arbejde er et spørgsmål, og intet fjernes.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Rækkefølgen af »{ $subject }« kunne ikke flettes. Dette projekts rækkefølge beholdes, og det, kopien tilføjer, kommer efter naboerne.
 copies-merge-notice-reading-changed = I »{ $subject }« står nogle elementer nu i en bog, en del eller et kapitel, hvor ingen af filerne havde dem. Tjek, hvor de er.
@@ -5351,6 +5351,8 @@ copies-merge-conflict-trashed-other = Ændret i dette projekt, lagt i papirkurve
 copies-merge-conflict-moved = Flyttet to steder hen.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Begge har ændret filen { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Disse filer kan ikke beholdes sammen, fordi deres navne er i vejen for hinanden. Vælg, hvilke der skal beholdes; de andre udelades.
 copies-merge-value-mine = Dette projekt: { $value }
 copies-merge-value-other = Kopien: { $value }
 copies-merge-value-base = Før: { $value }

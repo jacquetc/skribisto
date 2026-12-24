@@ -936,6 +936,29 @@ fn every_field_a_plan_asks_about_has_a_word() {
     });
 }
 
+/// Files that cannot stand side by side are named, each side's under the
+/// sentence that asks which to keep.
+#[test]
+fn files_that_cannot_be_kept_together_are_named() {
+    with_real_messages(|| {
+        let conflict = Conflict {
+            key: "file/ext/a".into(),
+            row_key: "file/ext/a".into(),
+            kind: ConflictKind::named("clash"),
+            what: "ext/a".into(),
+            mine: "ext/a".into(),
+            other: "ext/a/b, ext/a/c".into(),
+            base: String::new(),
+            default: None,
+            allowed: vec![Answer::Mine, Answer::Other],
+        };
+        let sentence = said(conflict.sentence());
+        assert!(sentence.contains("cannot be kept together"), "{sentence}");
+        let lines: Vec<String> = conflict.value_lines().into_iter().map(said).collect();
+        assert_eq!(lines, ["This project: ext/a", "The copy: ext/a/b, ext/a/c"]);
+    });
+}
+
 #[test]
 fn what_the_merge_is_measured_against_is_said_for_each_base() {
     with_real_messages(|| {
@@ -945,9 +968,15 @@ fn what_the_merge_is_measured_against_is_said_for_each_base() {
         );
         let history = said(base_line(&CopyMergeBase::TextHistory));
         assert!(history.starts_with("Only some texts have a common version on record."));
-        assert!(history.contains("is a question"), "{history}");
+        assert!(
+            history.contains("differs in your work is a question"),
+            "{history}"
+        );
         let none = said(base_line(&CopyMergeBase::None));
-        assert!(none.contains("Every difference is a question"), "{none}");
+        assert!(
+            none.contains("Every difference in your work is a question"),
+            "{none}"
+        );
         assert!(none.contains("nothing is removed"), "{none}");
     });
 }

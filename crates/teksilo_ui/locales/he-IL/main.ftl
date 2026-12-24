@@ -5205,8 +5205,8 @@ copies-merge-title = מיזוג השניים
 # { $name } is the copy's file name.
 copies-merge-intro = מה יעשה מיזוג של { $name } לתוך הפרויקט הזה. דבר לא נכתב עד שבוחרים למזג.
 copies-merge-base-snapshot = ההשוואה היא למצב המשותף לשניים: מה ששונה רק בצד אחד נשמר בלי לשאול.
-copies-merge-base-text-history = רק לחלק מהטקסטים רשומה גרסה משותפת. כל שאר ההבדלים הם שאלה, כי שום דבר לא אומר מי משני הצדדים שינה אותם.
-copies-merge-base-none = אף אחד מהקבצים לא מתעד מה היה משותף לשניים. כל הבדל הוא שאלה, ושום דבר לא נמחק.
+copies-merge-base-text-history = רק לחלק מהטקסטים רשומה גרסה משותפת. כל שאר ההבדלים בעבודה שלכם הם שאלה, כי שום דבר לא אומר מי משני הצדדים שינה אותם.
+copies-merge-base-none = אף אחד מהקבצים לא מתעד מה היה משותף לשניים. כל הבדל בעבודה שלכם הוא שאלה, ושום דבר לא נמחק.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = לא ניתן היה למזג את הסדר של “{ $subject }”. הסדר של הפרויקט הזה נשמר, ומה שהעותק מוסיף בא אחרי שכניו.
 copies-merge-notice-reading-changed = ב־“{ $subject }”, פריטים מסוימים נקראים עכשיו בספר, בחלק או בפרק שבאף אחד מהקבצים הם לא היו בו. כדאי לבדוק איפה הם.
@@ -5290,6 +5290,8 @@ copies-merge-conflict-trashed-other = שונה בפרויקט הזה, הושם �
 copies-merge-conflict-moved = הועבר לשני מקומות.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = שניהם שינו את הקובץ { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = אי אפשר לשמור את הקבצים האלה יחד, כי השמות שלהם מתנגשים. בחרו אילו לשמור; האחרים יישארו בחוץ.
 copies-merge-value-mine = הפרויקט הזה: { $value }
 copies-merge-value-other = העותק: { $value }
 copies-merge-value-base = לפני: { $value }

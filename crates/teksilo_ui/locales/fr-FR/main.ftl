@@ -5300,8 +5300,8 @@ copies-merge-title = Fusionner les deux
 # { $name } is the copy's file name.
 copies-merge-intro = Ce que ferait la fusion de { $name } dans ce projet. Rien n’est écrit tant que vous n’avez pas choisi Fusionner.
 copies-merge-base-snapshot = Mesuré par rapport à l’état que les deux avaient en commun : ce que l’un seulement a modifié est conservé sans question.
-copies-merge-base-text-history = Seuls certains textes ont une version commune enregistrée. Tout le reste qui diffère est une question, car rien ne dit lequel des deux l’a modifié.
-copies-merge-base-none = Aucun des deux fichiers ne garde la trace de ce que les deux avaient en commun. Chaque différence est une question, et rien n’est supprimé.
+copies-merge-base-text-history = Seuls certains textes ont une version commune enregistrée. Tout le reste qui diffère dans votre travail est une question, car rien ne dit lequel des deux l’a modifié.
+copies-merge-base-none = Aucun des deux fichiers ne garde la trace de ce que les deux avaient en commun. Chaque différence dans votre travail est une question, et rien n’est supprimé.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = L’ordre de « { $subject } » n’a pas pu être fusionné. L’ordre de ce projet est conservé, et ce que la copie ajoute vient après ses voisins.
 copies-merge-notice-reading-changed = Dans « { $subject } », certains éléments se lisent désormais dans un livre, une partie ou un chapitre où aucun des deux fichiers ne les avait. Vérifiez où ils se trouvent.
@@ -5384,6 +5384,8 @@ copies-merge-conflict-trashed-other = Modifié dans ce projet, mis à la corbeil
 copies-merge-conflict-moved = Déplacé à deux endroits.
 # { $what } is the path of a file inside the project.
 copies-merge-conflict-bytes = Les deux ont modifié le fichier { $what }.
+# Shown above the paths of the files on each side, for example "a" and "a/b", or "A" and "a".
+copies-merge-conflict-clash = Ces fichiers ne peuvent pas être gardés ensemble, car leurs noms se gênent. Choisissez lesquels garder ; les autres sont laissés de côté.
 copies-merge-value-mine = Ce projet : { $value }
 copies-merge-value-other = La copie : { $value }
 copies-merge-value-base = Avant : { $value }

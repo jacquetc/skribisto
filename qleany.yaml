@@ -4790,7 +4790,7 @@ features:
       - name: conflict_row_keys
         type: string
         is_list: true
-      # text, scalar, removed_vs_changed, trashed_vs_edited, moved, bytes.
+      # text, scalar, removed_vs_changed, trashed_vs_edited, moved, bytes, clash.
       - name: conflict_kinds
         type: string
         is_list: true
