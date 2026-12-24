@@ -3732,6 +3732,7 @@ analysis-arrivals-pasted = Vloženo
 analysis-arrivals-dictated = Nadiktováno
 analysis-arrivals-imported = Importováno
 analysis-arrivals-programmatic = Vloženo aplikací
+analysis-arrivals-phrases = Několik slov najednou, z metody zadávání
 analysis-arrivals-count = { $count ->
     [one] { $count } znak
     [few] { $count } znaky

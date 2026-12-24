@@ -3755,6 +3755,7 @@ analysis-arrivals-pasted = הודבק
 analysis-arrivals-dictated = הוכתב
 analysis-arrivals-imported = יובא
 analysis-arrivals-programmatic = הוכנס עבורכם
+analysis-arrivals-phrases = כמה מילים בבת אחת, משיטת הקלט
 analysis-arrivals-count = { $count ->
     [one] { $count } תו
    *[other] { $count } תווים

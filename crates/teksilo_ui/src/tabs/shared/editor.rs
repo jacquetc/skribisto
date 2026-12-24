@@ -369,7 +369,9 @@ pub fn writing_column(
             // the application's to decide, so the mapping is here rather than in
             // teksilo. `Ime` maps to `Typed` because a writer composing in Japanese
             // is typing — the characters that land are not the keys pressed, but any
-            // other answer would be wrong about them specifically.
+            // other answer would be wrong about them specifically. The toolkit does
+            // not yet say how much an input method handed over at once, so nothing
+            // is recorded as `Arrival::Phrases` for now.
             use common::arrival::Arrival;
             use teksilo::widgets::EditSource;
             let arrival = match source {

@@ -3846,6 +3846,9 @@ analysis-arrivals-pasted = Pasted
 analysis-arrivals-dictated = Dictated
 analysis-arrivals-imported = Imported
 analysis-arrivals-programmatic = Inserted for you
+# Several words the system's input method handed over in one go: its clipboard, a
+# suggested sentence, an expanded shortcut. Shown only when some were counted.
+analysis-arrivals-phrases = Several words at once, from the input method
 analysis-arrivals-count = { $count ->
     [one] { $count } character
    *[other] { $count } characters

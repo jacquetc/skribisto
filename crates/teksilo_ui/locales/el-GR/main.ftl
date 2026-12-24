@@ -3467,6 +3467,7 @@ analysis-arrivals-pasted = Επικολλημένο
 analysis-arrivals-dictated = Υπαγορευμένο
 analysis-arrivals-imported = Εισηγμένο
 analysis-arrivals-programmatic = Παρεμβλήθηκε αυτόματα
+analysis-arrivals-phrases = Πολλές λέξεις μαζί, από τη μέθοδο εισαγωγής
 analysis-arrivals-count = { $count ->
     [one] { $count } χαρακτήρας
    *[other] { $count } χαρακτήρες

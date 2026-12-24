@@ -4207,6 +4207,7 @@ analysis-arrivals-pasted = Вставлено
 analysis-arrivals-dictated = Продиктовано
 analysis-arrivals-imported = Импортировано
 analysis-arrivals-programmatic = Вставлено программой
+analysis-arrivals-phrases = Несколько слов сразу, из метода ввода
 analysis-arrivals-count = { $count ->
     [one] { $count } знак
     [few] { $count } знака

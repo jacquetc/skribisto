@@ -761,7 +761,10 @@ fn sentence_strip(
 /// dictated; neither says anything about who wrote the words.
 ///
 /// A route that contributed nothing says so, rather than being left out: a
-/// missing line reads as "not measured", which would be a different claim.
+/// missing line reads as "not measured", which would be a different claim. For
+/// `Arrival::Phrases` that claim is the true one: the toolkit does not yet say
+/// how much an input method handed over at once, so a zero means not measured,
+/// and that line is there only when it is not zero.
 fn arrivals_view(counts: &common::arrival::Counts) -> impl Widget {
     use common::arrival::Arrival;
 
@@ -772,16 +775,15 @@ fn arrivals_view(counts: &common::arrival::Counts) -> impl Widget {
     let routes: Vec<(LocalizedString, LocalizedString)> = if total == 0 {
         Vec::new()
     } else {
-        Arrival::ALL
-            .into_iter()
-            .map(|route| {
-                let n = counts.get(&route).copied().unwrap_or(0);
+        routes_shown(counts)
+            .map(|(route, n)| {
                 let label = match route {
                     Arrival::Typed => tr!(analysis_arrivals_typed()),
                     Arrival::Pasted => tr!(analysis_arrivals_pasted()),
                     Arrival::Dictated => tr!(analysis_arrivals_dictated()),
                     Arrival::Imported => tr!(analysis_arrivals_imported()),
                     Arrival::Programmatic => tr!(analysis_arrivals_programmatic()),
+                    Arrival::Phrases => tr!(analysis_arrivals_phrases()),
                 };
                 let value = if n == 0 {
                     tr!(analysis_arrivals_none())
@@ -824,6 +826,17 @@ fn arrivals_view(counts: &common::arrival::Counts) -> impl Widget {
     )
 }
 
+/// The routes the arrivals pane names, in order, each with its count.
+fn routes_shown(
+    counts: &common::arrival::Counts,
+) -> impl Iterator<Item = (common::arrival::Arrival, u64)> + '_ {
+    use common::arrival::Arrival;
+    Arrival::ALL
+        .into_iter()
+        .map(|route| (route, counts.get(&route).copied().unwrap_or(0)))
+        .filter(|(route, n)| *route != Arrival::Phrases || *n > 0)
+}
+
 fn footnote_words_section(value: Option<i64>) -> impl Widget {
     let line = match value {
         Some(n) => note(tr!(analysis_footnote_words_count(count = n))),
@@ -850,16 +863,36 @@ mod arrivals_tests {
         let mut counts = Counts::new();
         counts.insert(Arrival::Typed, 1200);
 
-        // The view's own lookup, on a tally where four of the five routes are
-        // simply absent from the map. Each has to resolve to a number the view
-        // can render as "none" — an absent key that yielded no row at all is how
-        // "none arrived that way" would silently become "not measured".
-        let rendered: Vec<u64> = Arrival::ALL
-            .iter()
-            .map(|route| counts.get(route).copied().unwrap_or(0))
-            .collect();
-        assert_eq!(rendered, vec![1200, 0, 0, 0, 0]);
-        assert_eq!(rendered.len(), 5, "five routes, all of them shown");
+        // Every other route is simply absent from the map: an absent key that
+        // yielded no row at all is how "none arrived that way" would silently
+        // become "not measured".
+        let shown: Vec<(Arrival, u64)> = super::routes_shown(&counts).collect();
+        assert_eq!(
+            shown,
+            [
+                (Arrival::Typed, 1200),
+                (Arrival::Pasted, 0),
+                (Arrival::Dictated, 0),
+                (Arrival::Imported, 0),
+                (Arrival::Programmatic, 0),
+            ]
+        );
+    }
+
+    /// The toolkit does not yet say how much an input method handed over at once:
+    /// a zero means not measured, so it is not shown as "none".
+    #[test]
+    fn phrases_are_shown_only_when_not_zero() {
+        let mut counts = Counts::from([(Arrival::Typed, 3)]);
+        assert!(super::routes_shown(&counts).all(|(route, _)| route != Arrival::Phrases));
+        counts.insert(Arrival::Phrases, 40);
+        let shown: Vec<(Arrival, u64)> = super::routes_shown(&counts).collect();
+        assert_eq!(shown.last(), Some(&(Arrival::Phrases, 40)));
+        assert_eq!(
+            shown.iter().map(|(_, n)| n).sum::<u64>(),
+            counts.values().sum::<u64>(),
+            "the lines shown add up to what was counted"
+        );
     }
 
     /// **The order is the declaration order, and is never a ranking.** Sorting
@@ -879,6 +912,7 @@ mod arrivals_tests {
                 Arrival::Dictated,
                 Arrival::Imported,
                 Arrival::Programmatic,
+                Arrival::Phrases,
             ],
             "the order is fixed in the type, so no distribution of counts can reorder it"
         );

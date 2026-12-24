@@ -3361,6 +3361,7 @@ analysis-arrivals-pasted = Yapıştırılan
 analysis-arrivals-dictated = Dikte edilen
 analysis-arrivals-imported = İçe aktarılan
 analysis-arrivals-programmatic = Sizin için eklenen
+analysis-arrivals-phrases = Giriş yönteminden bir kerede birden çok sözcük
 analysis-arrivals-count = { $count ->
     [one] { $count } karakter
    *[other] { $count } karakter

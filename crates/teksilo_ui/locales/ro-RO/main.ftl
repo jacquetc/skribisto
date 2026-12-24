@@ -4032,6 +4032,7 @@ analysis-arrivals-pasted = Lipit
 analysis-arrivals-dictated = Dictat
 analysis-arrivals-imported = Importat
 analysis-arrivals-programmatic = Inserat de aplicație
+analysis-arrivals-phrases = Mai multe cuvinte deodată, prin metoda de introducere
 analysis-arrivals-count = { $count ->
        [one] { $count } caracter
        [few] { $count } caractere

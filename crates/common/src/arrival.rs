@@ -6,7 +6,8 @@
 //! ## What this counts, and what it does not
 //!
 //! Characters, by the channel they came down: typed, pasted, dictated, imported,
-//! or inserted by the application. That is a fact about **input**, and it is the
+//! inserted by the application, or handed over several words at once by the
+//! system's input method. That is a fact about **input**, and it is the
 //! only kind of fact this holds.
 //!
 //! It is emphatically **not** a measure of authorship. A writer who drafts in
@@ -72,22 +73,35 @@ pub enum Arrival {
     /// Inserted by the application: a template, an expansion, a typographic
     /// substitution, a spelling suggestion the writer accepted from a menu.
     Programmatic,
+    /// Handed over by the system's input method **several words at once**: its
+    /// own clipboard, a sentence it suggested, a shortcut it expanded, some
+    /// dictation. Which of these it was, the application is not told.
+    ///
+    /// Neither [`Self::Typed`], which would be untrue, nor any one of the
+    /// causes above, which would be a guess: it states the one fact seen. A
+    /// single word from an input method is typed, as is the settled result of a
+    /// composition in a script that does not separate its words.
+    ///
+    /// The toolkit does not yet say how much an input method handed over at once,
+    /// so nothing is recorded here for now; a zero means not measured.
+    Phrases,
 }
 
 impl Arrival {
     /// Every route, for a consumer that wants a complete breakdown.
-    pub const ALL: [Arrival; 5] = [
+    pub const ALL: [Arrival; 6] = [
         Arrival::Typed,
         Arrival::Pasted,
         Arrival::Dictated,
         Arrival::Imported,
         Arrival::Programmatic,
+        Arrival::Phrases,
     ];
 }
 
 /// Characters by route, for one project.
 ///
-/// A plain map rather than a struct with five fields, so a route added later
+/// A plain map rather than a struct with a field each, so a route added later
 /// does not change this type's shape for every consumer.
 pub type Counts = HashMap<Arrival, u64>;
 
@@ -414,9 +428,25 @@ mod tests {
         assert_eq!(a.peek(w(1), Arrival::Typed), 8000);
     }
 
+    /// Phrases are a count of their own, in both buckets, and take nothing
+    /// from what was typed.
+    #[test]
+    fn phrases_are_counted_apart_from_typing() {
+        let a = Arrivals::new();
+        a.record(w(1), Arrival::Typed, 10);
+        a.record(w(1), Arrival::Phrases, 25);
+        let taken = a.take(w(1));
+        assert_eq!(
+            taken,
+            Counts::from([(Arrival::Typed, 10), (Arrival::Phrases, 25)])
+        );
+        assert_eq!(a.session_total(w(1)), taken);
+        assert!(a.take(w(1)).is_empty());
+    }
+
     #[test]
     fn every_route_is_in_all() {
-        assert_eq!(Arrival::ALL.len(), 5);
+        assert_eq!(Arrival::ALL.len(), 6);
         for route in Arrival::ALL {
             assert!(Arrival::ALL.iter().filter(|r| **r == route).count() == 1);
         }

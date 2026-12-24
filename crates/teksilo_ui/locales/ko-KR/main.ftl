@@ -2580,6 +2580,7 @@ analysis-arrivals-pasted = 붙여넣기
 analysis-arrivals-dictated = 음성 입력
 analysis-arrivals-imported = 가져옴
 analysis-arrivals-programmatic = 자동 삽입
+analysis-arrivals-phrases = 입력기에서 여러 단어를 한꺼번에 입력
 analysis-arrivals-count = { $count }자
 analysis-arrivals-none = 없음
 

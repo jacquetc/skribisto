@@ -3379,6 +3379,7 @@ analysis-arrivals-pasted = Limet inn
 analysis-arrivals-dictated = Diktert
 analysis-arrivals-imported = Importert
 analysis-arrivals-programmatic = Satt inn for deg
+analysis-arrivals-phrases = Flere ord på én gang, fra inndatametoden
 analysis-arrivals-count = { $count ->
     [one] { $count } tegn
    *[other] { $count } tegn

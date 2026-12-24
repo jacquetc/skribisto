@@ -3713,6 +3713,7 @@ analysis-arrivals-pasted = Sat ind
 analysis-arrivals-dictated = Dikteret
 analysis-arrivals-imported = Importeret
 analysis-arrivals-programmatic = Indsat for dig
+analysis-arrivals-phrases = Flere ord ad gangen, fra inputmetoden
 analysis-arrivals-count = { $count ->
     [one] { $count } tegn
    *[other] { $count } tegn

@@ -3790,6 +3790,7 @@ analysis-arrivals-pasted = Collé
 analysis-arrivals-dictated = Dicté
 analysis-arrivals-imported = Importé
 analysis-arrivals-programmatic = Inséré pour vous
+analysis-arrivals-phrases = Plusieurs mots d’un coup, par la méthode de saisie
 analysis-arrivals-count = { $count ->
     [one] { $count } caractère
    *[other] { $count } caractères

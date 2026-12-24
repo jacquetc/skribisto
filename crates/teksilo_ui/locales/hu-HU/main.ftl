@@ -3391,6 +3391,7 @@ analysis-arrivals-pasted = Beillesztett
 analysis-arrivals-dictated = Diktált
 analysis-arrivals-imported = Importált
 analysis-arrivals-programmatic = A program szúrta be
+analysis-arrivals-phrases = Egyszerre több szó, a beviteli módból
 analysis-arrivals-count = { $count ->
     [one] { $count } karakter
    *[other] { $count } karakter

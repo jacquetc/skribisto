@@ -3305,6 +3305,7 @@ analysis-arrivals-pasted = Algluitaj
 analysis-arrivals-dictated = Diktitaj
 analysis-arrivals-imported = Importitaj
 analysis-arrivals-programmatic = Enmetitaj por vi
+analysis-arrivals-phrases = Pluraj vortoj samtempe, de la eniga metodo
 analysis-arrivals-count = { $count ->
     [one] { $count } signo
    *[other] { $count } signoj

@@ -2653,6 +2653,7 @@ analysis-arrivals-pasted = 貼り付け
 analysis-arrivals-dictated = 音声入力
 analysis-arrivals-imported = インポート
 analysis-arrivals-programmatic = 自動挿入
+analysis-arrivals-phrases = 入力メソッドから複数の語をまとめて入力
 analysis-arrivals-count = { $count }文字
 analysis-arrivals-none = なし
 

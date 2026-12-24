@@ -4104,6 +4104,7 @@ analysis-arrivals-pasted = Вставлено
 analysis-arrivals-dictated = Продиктовано
 analysis-arrivals-imported = Імпортовано
 analysis-arrivals-programmatic = Вставлено програмою
+analysis-arrivals-phrases = Кілька слів одразу, з методу введення
 analysis-arrivals-count = { $count ->
     [one] { $count } символ
     [few] { $count } символи

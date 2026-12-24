@@ -4633,6 +4633,7 @@ analysis-arrivals-pasted = ملصوق
 analysis-arrivals-dictated = مُملى
 analysis-arrivals-imported = مستورد
 analysis-arrivals-programmatic = مُدرج تلقائيًا
+analysis-arrivals-phrases = عدة كلمات دفعة واحدة، من أسلوب الإدخال
 analysis-arrivals-count = { $count ->
     [zero] لا محارف
     [one] محرف واحد

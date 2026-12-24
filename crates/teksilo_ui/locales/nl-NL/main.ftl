@@ -3407,6 +3407,7 @@ analysis-arrivals-pasted = Geplakt
 analysis-arrivals-dictated = Gedicteerd
 analysis-arrivals-imported = Geïmporteerd
 analysis-arrivals-programmatic = Voor u ingevoegd
+analysis-arrivals-phrases = Meerdere woorden tegelijk, via de invoermethode
 analysis-arrivals-count = { $count ->
     [one] { $count } teken
    *[other] { $count } tekens

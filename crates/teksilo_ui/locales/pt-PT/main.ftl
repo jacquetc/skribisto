@@ -3409,6 +3409,7 @@ analysis-arrivals-pasted = Colado
 analysis-arrivals-dictated = Ditado
 analysis-arrivals-imported = Importado
 analysis-arrivals-programmatic = Inserido automaticamente
+analysis-arrivals-phrases = Várias palavras de uma só vez, pelo método de introdução
 analysis-arrivals-count = { $count ->
     [one] { $count } carácter
    *[other] { $count } caracteres

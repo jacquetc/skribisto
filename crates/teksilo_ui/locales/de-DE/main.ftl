@@ -3494,6 +3494,7 @@ analysis-arrivals-pasted = Eingefügt
 analysis-arrivals-dictated = Diktiert
 analysis-arrivals-imported = Importiert
 analysis-arrivals-programmatic = Für Sie eingefügt
+analysis-arrivals-phrases = Mehrere Wörter auf einmal, von der Eingabemethode
 analysis-arrivals-count = { $count ->
     [one] { $count } Zeichen
    *[other] { $count } Zeichen

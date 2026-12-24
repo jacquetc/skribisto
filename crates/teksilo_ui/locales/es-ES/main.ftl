@@ -3459,6 +3459,7 @@ analysis-arrivals-pasted = Pegado
 analysis-arrivals-dictated = Dictado
 analysis-arrivals-imported = Importado
 analysis-arrivals-programmatic = Insertado por la aplicación
+analysis-arrivals-phrases = Varias palabras a la vez, desde el método de entrada
 analysis-arrivals-count = { $count ->
     [one] { $count } carácter
    *[other] { $count } caracteres

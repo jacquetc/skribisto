@@ -3304,6 +3304,7 @@ analysis-arrivals-pasted = Inklistrat
 analysis-arrivals-dictated = Dikterat
 analysis-arrivals-imported = Importerat
 analysis-arrivals-programmatic = Infogat åt dig
+analysis-arrivals-phrases = Flera ord på en gång, från inmatningsmetoden
 analysis-arrivals-count = { $count ->
        [one] { $count } tecken
       *[other] { $count } tecken

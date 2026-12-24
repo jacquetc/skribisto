@@ -3469,6 +3469,7 @@ analysis-arrivals-pasted = Liitetty
 analysis-arrivals-dictated = Saneltu
 analysis-arrivals-imported = Tuotu
 analysis-arrivals-programmatic = Lisätty puolestasi
+analysis-arrivals-phrases = Useita sanoja kerralla, syöttötavasta
 analysis-arrivals-count = { $count ->
     [one] { $count } merkki
    *[other] { $count } merkkiä

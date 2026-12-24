@@ -4076,6 +4076,7 @@ analysis-arrivals-pasted = Wklejony
 analysis-arrivals-dictated = Podyktowany
 analysis-arrivals-imported = Zaimportowany
 analysis-arrivals-programmatic = Wstawiony za Ciebie
+analysis-arrivals-phrases = Kilka słów naraz, z metody wprowadzania
 analysis-arrivals-count = { $count ->
         [one] { $count } znak
         [few] { $count } znaki
