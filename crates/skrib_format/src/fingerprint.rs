@@ -719,7 +719,7 @@ fn strip_footnote(f: &mut crate::bundle::FootnoteFile) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
@@ -817,7 +817,7 @@ mod tests {
 
     /// Every `file_id` of `b`, and every reference to one, sent through `f`, each kind
     /// of row with a salt of its own, as a store that numbers its tables apart does.
-    fn renumber(b: &mut WorkBundle, f: impl Fn(u64, u64) -> u64) {
+    pub(crate) fn renumber(b: &mut WorkBundle, f: impl Fn(u64, u64) -> u64) {
         const WORK: u64 = 1;
         const TAG: u64 = 2;
         const WORD: u64 = 3;
@@ -941,7 +941,7 @@ mod tests {
     /// The shared fixture with a row of every kind that has a `file_id`, and every
     /// field that holds one filled: what the fixture lacks is added here. A field left
     /// empty would let the line that restates it be removed unnoticed.
-    fn bundle_with_every_id() -> WorkBundle {
+    pub(crate) fn bundle_with_every_id() -> WorkBundle {
         let mut b = crate::tests::build_bundle(ShapeTag::Folder);
         let stamp = || "2026-01-02T03:04:05Z".to_string();
         let ids: Vec<u64> = b

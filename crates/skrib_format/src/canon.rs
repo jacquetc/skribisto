@@ -22,8 +22,9 @@
 //!   that leaves it at its default, on any build;
 //! - a field whose default is anything else (`true`, a named variant, a
 //!   number) changes every digest. That is a new naming scheme:
-//!   [`crate::lineage::NAMING_SCHEME`] goes up with it, and the test that pins
-//!   the digest of a fixed project says so before anything ships;
+//!   [`crate::lineage::NAMING_SCHEME`] goes up with it, and so does
+//!   [`crate::manuscript::METHOD`]; the tests that pin the digests of a fixed
+//!   project say so before anything ships;
 //! - renaming a field renames it here. Renaming a type does not.
 //!
 //! The encoding is self-delimiting, so that no two values share a digest by

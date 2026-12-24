@@ -260,6 +260,7 @@ fn the_cost_of_a_save_of_a_large_project() {
         };
         let fingerprints = timed(skrib::content_fingerprint);
         let states = timed(skrib::lineage::state_fingerprint);
+        let manuscripts = timed(|b| skrib::manuscript::fingerprint(b).hash);
         println!(
             "{name}: {words} words in {} scenes, {PICTURES} pictures, {:.1} MB on disk",
             scenes.len(),
@@ -300,5 +301,6 @@ fn the_cost_of_a_save_of_a_large_project() {
         );
         println!("  content_fingerprint: {}", summary(fingerprints));
         println!("  state_fingerprint:   {}", summary(states));
+        println!("  manuscript::fingerprint: {}", summary(manuscripts));
     }
 }

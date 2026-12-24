@@ -89,6 +89,10 @@ mod loaded;
 /// another filesystem gave its name. Every reader and writer of bundle-supplied
 /// paths resolves through it, on top of [`safe_path`]'s containment check.
 mod locate;
+/// One fingerprint of the manuscript alone, numbered by its method. `pub` because
+/// whoever keeps one across sessions has to ask for it on a save, on an open and
+/// after a merge.
+pub mod manuscript;
 mod mapping;
 /// A ceiling on the nesting of the Markdown and HTML the converters read, so a hostile
 /// or corrupt document cannot abort the process through `text-document`'s recursion or
@@ -195,6 +199,7 @@ pub use loaded::{
     LoadedTrash, LoadedWork,
 };
 pub use locate::nfd;
+pub use manuscript::ManuscriptFingerprint;
 pub use mapping::{bundle_to_loaded, from_entities, mark_as_backup};
 pub use markup_depth::{
     MARKUP_QUOTE_LEVELS_KEPT, MAX_HTML_DEPTH, MAX_MARKDOWN_DEPTH, MarkupTooDeep,

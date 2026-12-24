@@ -62,6 +62,16 @@
 //! contributor keeping a record across sessions has to ask the same question of
 //! a bundle read straight off disk when a project *opens*. Two implementations of
 //! "the manuscript's fingerprint" would disagree for reasons nobody could see.
+//!
+//! ## Which fingerprint to keep
+//!
+//! That one changes for every project when a release adds a field to the format,
+//! and when a day's row is added to the progress history. It stays as it is, for
+//! whoever compares against values already stored. Anything that starts keeping
+//! one now wants
+//! [`SaveContext::manuscript`](crate::bundle_contributors::SaveContext::manuscript),
+//! which is [`skrib_format::manuscript::fingerprint`]: neither changes it, it
+//! names the method it was made by, and an open and a merge ask the same function.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, RwLock};
@@ -106,17 +116,23 @@ pub struct SaveContext {
     /// covers the whole bundle, carried files included, which is what backup
     /// skip-if-unchanged needs and what this deliberately is not.
     pub manuscript_fingerprint: String,
+    /// The manuscript's numbered fingerprint, from
+    /// [`skrib_format::manuscript::fingerprint`]: the one to keep from one
+    /// session to the next. Left out of it are the carried files, as above, and
+    /// the rows of the progress history.
+    pub manuscript: skrib_format::ManuscriptFingerprint,
 }
 
 impl SaveContext {
     /// A context naming one open project and a plain in-place save, **for
     /// testing a contributor in isolation**.
     ///
-    /// [`Self::manuscript_fingerprint`] is empty, which no real write ever
-    /// produces: a contributor that reads it should set the field rather than
-    /// assert on this. What this exists for is the far commoner case of a
-    /// contributor that only looks at the project, whose tests would otherwise
-    /// all hand-write every field and all break together the day one is added.
+    /// [`Self::manuscript_fingerprint`] and [`Self::manuscript`] are empty, which
+    /// no real write ever produces: a contributor that reads one should set the
+    /// field rather than assert on this. What this exists for is the far commoner
+    /// case of a contributor that only looks at the project, whose tests would
+    /// otherwise all hand-write every field and all break together the day one is
+    /// added.
     /// [`Self::work_unique_id`] is empty too; set it if the contributor reads it.
     ///
     /// ```
@@ -137,6 +153,7 @@ impl SaveContext {
             work_unique_id: String::new(),
             kind: crate::lifecycle::SaveKind::Save,
             manuscript_fingerprint: String::new(),
+            manuscript: Default::default(),
         }
     }
 }
@@ -222,6 +239,10 @@ pub fn has_contributors() -> bool {
 /// separate implementations of "the manuscript's fingerprint" would answer
 /// differently for reasons nobody could see, so there is one.
 ///
+/// Its values are kept by its present users and must not change. What is kept from
+/// now on is better served by [`skrib_format::manuscript::fingerprint`]: see the
+/// module's documentation.
+///
 /// **`carried` is excluded and `manifest.shape` is canonicalised.** The first is
 /// what makes it *the manuscript* rather than the bundle: a contributor's own
 /// bytes, and any file this build does not model, are not the book. The second
@@ -266,13 +287,14 @@ pub(crate) fn collect(
         return out;
     }
 
-    // Scoped so the copy `manuscript_fingerprint` makes is gone before any
+    // Scoped so the copies the two fingerprints make are gone before any
     // extension code runs.
     let ctx = SaveContext {
         work,
         work_unique_id: work_unique_id.to_string(),
         kind,
         manuscript_fingerprint: manuscript_fingerprint(bundle),
+        manuscript: skrib_format::manuscript::fingerprint(bundle),
     };
 
     let reg = REGISTRY.read().unwrap_or_else(|e| e.into_inner());

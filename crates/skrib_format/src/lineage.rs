@@ -154,7 +154,23 @@ pub fn state_fingerprint(bundle: &WorkBundle) -> String {
 /// The name of the state `bundle` holds; `prose_named` when each text of its
 /// items already stands as its blake3, as in a bundle made of a [`Snapshot`].
 fn name_of(bundle: &WorkBundle, prose_named: bool) -> String {
+    let mut fp = content_digest(bundle, prose_named, |_| {})
+        .to_hex()
+        .to_string();
+    fp.truncate(FP_LEN);
+    fp
+}
+
+/// What a state is named by, before it is cut to [`FP_LEN`], of `bundle` as
+/// `also` leaves it. [`crate::manuscript`] takes out what is no part of the
+/// manuscript.
+pub(crate) fn content_digest(
+    bundle: &WorkBundle,
+    prose_named: bool,
+    also: impl FnOnce(&mut WorkBundle),
+) -> blake3::Hash {
     let content = crate::fingerprint::content_of(bundle, |b| {
+        also(b);
         b.manifest.shape = ShapeTag::Zip;
         b.manifest.format_version = 0;
         if !prose_named {
@@ -171,9 +187,7 @@ fn name_of(bundle: &WorkBundle, prose_named: bool) -> String {
             *text = text_hash(text);
         }
     });
-    let mut fp = crate::canon::digest(&content).to_hex().to_string();
-    fp.truncate(FP_LEN);
-    fp
+    crate::canon::digest(&content)
 }
 
 /// The state a file describes.

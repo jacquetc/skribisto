@@ -6396,6 +6396,10 @@ fn a_single_file_s_unreadable_history_is_kept_as_the_whole_file() {
 #[path = "lineage_save_test.rs"]
 mod lineage_save;
 
+/// The numbered fingerprint of the manuscript through the real write paths.
+#[path = "manuscript_save_test.rs"]
+mod manuscript_save;
+
 /// What a save of a large project costs: a measurement, run by hand.
 #[path = "save_cost_test.rs"]
 mod save_cost;
