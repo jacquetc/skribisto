@@ -3,6 +3,9 @@ Date: 2026-12-24
 Type: stable
 Description:
 - "When you bring two versions of a project together, files kept in the project by something other than Skribisto no longer raise needless questions. When nothing says what the two had in common, a file only one of them has is kept. Of two versions of a file, the longer is kept when the other is its beginning; if their common version is known, only when both are shown to have added to it. Two files whose names cannot stand side by side are now one question, and you choose which to keep"
+- "Creating a project, importing one, saving under another name or keeping a copy can no longer replace the project.skrib file inside a project kept as a folder, which is that project's own list. Until now the rest of the project stayed around the new file, and the folder opened as neither. A new project kept as a folder no longer goes into a folder that already holds files either"
+- "A project kept as one file and called \"Project\" can be saved and opened again. Until now it was saved once as project.skrib, a name kept for projects saved as folders, and never again. It is now called project-1.skrib. If you have such a file, nothing in it is lost: rename it, then open it. Skribisto says so when you try to open it"
+- "Restoring a backup of a project that was one file called project.skrib no longer replaces the whole folder the file is in"
 ---
 Version: 3.7.1
 Date: 2026-12-23

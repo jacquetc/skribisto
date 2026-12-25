@@ -128,7 +128,11 @@ pub(crate) fn save_as_from_banner(
         crate::models::FolderPurpose::SaveAs,
         FileDialogRequest::save_file()
             .title(tr!(backup_banner_save_as()))
-            .default_file_name(format!("{base}.skrib"))
+            .default_file_name(
+                skrib_format::place_for_one_file(std::path::Path::new(&format!("{base}.skrib")))
+                    .to_string_lossy()
+                    .into_owned(),
+            )
             .add_filter(tr!(dialog_filter_skrib()).resolve_now(), &["skrib"]),
     );
     let save_as = save_as.clone();

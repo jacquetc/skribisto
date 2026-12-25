@@ -183,7 +183,7 @@ impl SaveAsViewModel {
     /// it as in-flight, and toasts. On a start failure the error is surfaced and
     /// nothing is registered.
     ///
-    /// The "starting" toast routes on the Work [`Self::start_flushed`] just
+    /// The "starting" toast routes on the Work [`Self::start_agreed`] just
     /// captured (F1), not a fresh live read — at this exact instant the two
     /// agree, but reading the same snapshot [`Self::start`] recorded keeps this
     /// in lockstep with every later handler below, which cannot re-read live.
@@ -192,12 +192,22 @@ impl SaveAsViewModel {
     /// or started, and the writer is told why: the import replaces that file when it
     /// finishes, and this window, which would by then claim it, would write its own
     /// project back over the import at its next save.
+    ///
+    /// One file picked under the name a folder project's list has, where nothing is,
+    /// goes beside it ([`skrib_format::free_place_for_one_file`]); the toasts name it.
     pub fn begin(&self, ctx: &mut EventContext, target: String, as_folder: bool) {
-        use crate::shared::import_destination::{TARGET_IMPORTING, refuse_if_importing};
+        use crate::shared::import_destination::{
+            TARGET_IMPORTING, picked_file, refuse_if_importing,
+        };
+        let (target, replace) = if as_folder {
+            (target, String::new())
+        } else {
+            picked_file(&target, agreed_to_replace)
+        };
         if refuse_if_importing(ctx, &target, &TARGET_IMPORTING) {
             return;
         }
-        match self.start_flushed(target.clone(), as_folder) {
+        match self.start_agreed(target.clone(), as_folder, replace) {
             Ok((work_id, op_id)) => {
                 let toast = if as_folder {
                     tr!(saving_as_folder(target = target))
@@ -240,13 +250,13 @@ impl SaveAsViewModel {
     /// Returns the captured Work **and the operation's own id** — [`Self::begin`]
     /// needs the latter for its "starting" toast's dedup key, which is per
     /// operation rather than merely per Work (see `ToastWorkExt::scoped_op_id`).
-    fn start_flushed(
+    fn start_agreed(
         &self,
         target: String,
         as_folder: bool,
+        replace: String,
     ) -> anyhow::Result<(CapturedWork, String)> {
         self.flush();
-        let replace = agreed_to_replace(&target, as_folder);
         let op_id = work_management_commands::save_as(
             &self.app_ctx,
             &SaveAsDto {
@@ -260,10 +270,25 @@ impl SaveAsViewModel {
         Ok((self.start(op_id.clone(), as_folder), op_id))
     }
 
+    /// [`Self::start_agreed`], over what is at `target` now.
+    #[cfg(test)]
+    fn start_flushed(
+        &self,
+        target: String,
+        as_folder: bool,
+    ) -> anyhow::Result<(CapturedWork, String)> {
+        let replace = if as_folder {
+            String::new()
+        } else {
+            agreed_to_replace(std::path::Path::new(&target))
+        };
+        self.start_agreed(target, as_folder, replace)
+    }
+
     /// Register the in-flight Save As, capturing the CURRENT `WorkInfo` id (the
     /// project being saved) and the CURRENT Work (F1 — a [`crate::shared::long_op::CapturedWork`])
     /// so completion targets both even if the user switches projects before the
-    /// background op finishes. Called by [`Self::start_flushed`] once the long
+    /// background op finishes. Called by [`Self::start_agreed`] once the long
     /// operation has started; returns the captured Work for [`Self::begin`]'s own
     /// "starting" toast.
     fn start(&self, op_id: String, as_folder: bool) -> CapturedWork {
@@ -385,11 +410,7 @@ impl SaveAsViewModel {
             .unwrap_or_default();
         // Routes AND scopes on the Work THIS Save As started for — see
         // `Pending::tracked`'s doc — never a live `self.ids.work_id.get()`.
-        let message = match (target_changed(&error), folder_holds_files(&error)) {
-            (Some(path), _) => tr!(save_as_target_changed(path = path)),
-            (None, Some(path)) => tr!(save_as_folder_holds_files(path = path)),
-            (None, None) => tr!(save_error(error = error)),
-        };
+        let message = failure_words(error);
         ctx.show_toast(
             Toast::error(message)
                 .scoped_op_id(SAVE_AS_TOAST_ID, pending.tracked.work_id(), &op_id)
@@ -400,33 +421,41 @@ impl SaveAsViewModel {
 
 /// The digest of the single file at `target`, as it is now that the writer has
 /// picked that place and agreed to replace what is there: the one file the Save As
-/// may write over. Empty when nothing is there, and for a folder.
+/// may write over. Empty when nothing is there.
 ///
 /// The write starts later, on another thread, and a sync service can put another
 /// file at `target` in between. The backend then finds a file that is not this one
 /// and writes nothing (`save_as_uc::SAVE_AS_REFUSED_TAG`).
-fn agreed_to_replace(target: &str, as_folder: bool) -> String {
-    if as_folder {
-        return String::new();
-    }
-    match skrib_format::disk_state::probe(std::path::Path::new(target)) {
+fn agreed_to_replace(target: &std::path::Path) -> String {
+    match skrib_format::disk_state::probe(target) {
         Ok(skrib_format::disk_state::DiskState::File { digest, .. }) => digest,
         _ => String::new(),
     }
 }
 
-/// The path a Save As refused to write over, when `error` is that refusal.
-fn target_changed(error: &str) -> Option<String> {
-    let tag = frontend::work_management::SAVE_AS_REFUSED_TAG;
-    error
-        .find(tag)
-        .map(|at| error[at + tag.len()..].trim().to_string())
+/// What to say of a Save As that failed with `error`: each refusal the backend tags in
+/// words of its own, anything else as it stands.
+fn failure_words(error: String) -> LocalizedString {
+    use frontend::work_management::{
+        SAVE_AS_FOLDER_HOLDS_TAG, SAVE_AS_NAME_KEPT_TAG, SAVE_AS_REFUSED_TAG,
+    };
+    if let Some(path) = tagged(&error, SAVE_AS_REFUSED_TAG) {
+        tr!(save_as_target_changed(path = path))
+    } else if let Some(path) = tagged(&error, SAVE_AS_FOLDER_HOLDS_TAG) {
+        tr!(save_as_folder_holds_files(path = path))
+    } else if let Some(path) = tagged(&error, SAVE_AS_NAME_KEPT_TAG) {
+        let file = std::path::Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or(path);
+        tr!(save_as_name_kept_for_list(file = file))
+    } else {
+        tr!(save_error(error = error))
+    }
 }
 
-/// The folder a Save As refused to write into because it holds files, when
-/// `error` is that refusal.
-fn folder_holds_files(error: &str) -> Option<String> {
-    let tag = frontend::work_management::SAVE_AS_FOLDER_HOLDS_TAG;
+/// The path that follows `tag` in `error`, when `error` is that refusal.
+fn tagged(error: &str, tag: &str) -> Option<String> {
     error
         .find(tag)
         .map(|at| error[at + tag.len()..].trim().to_string())
@@ -437,36 +466,54 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
+    /// One file under the name of a folder project's list: the notice says to choose
+    /// another name, not another folder.
+    #[test]
+    fn a_save_as_under_the_name_of_a_list_says_to_choose_another() {
+        crate::test_support::with_shipped_messages("en-US", || {
+            let tag = frontend::work_management::SAVE_AS_NAME_KEPT_TAG;
+            let said = failure_words(format!("{tag}/home/tav/Old/project.skrib")).resolve_now();
+            assert!(said.contains("project.skrib"), "{said}");
+            assert!(said.ends_with("Choose another name."), "{said}");
+        });
+    }
+
     #[test]
     fn a_save_as_into_a_folder_holding_files_names_the_folder() {
         let tag = frontend::work_management::SAVE_AS_FOLDER_HOLDS_TAG;
         assert_eq!(
-            folder_holds_files(&format!("save_as failed: {tag}/home/tav/Old copy")).as_deref(),
+            tagged(&format!("save_as failed: {tag}/home/tav/Old copy"), tag).as_deref(),
             Some("/home/tav/Old copy")
         );
-        assert_eq!(target_changed(&format!("{tag}/home/tav/Old copy")), None);
-        assert_eq!(folder_holds_files("disk full"), None);
+        assert_eq!(
+            tagged(
+                &format!("{tag}/home/tav/Old copy"),
+                frontend::work_management::SAVE_AS_REFUSED_TAG
+            ),
+            None
+        );
+        assert_eq!(tagged("disk full", tag), None);
     }
 
     #[test]
     fn a_refused_save_as_names_the_file_it_did_not_replace() {
         let tag = frontend::work_management::SAVE_AS_REFUSED_TAG;
         assert_eq!(
-            target_changed(&format!("{tag}/home/tav/Other.skrib")).as_deref(),
+            tagged(&format!("{tag}/home/tav/Other.skrib"), tag).as_deref(),
             Some("/home/tav/Other.skrib")
         );
-        assert_eq!(target_changed("disk full"), None);
+        assert_eq!(tagged("disk full", tag), None);
     }
 
     #[test]
     fn the_file_agreed_to_is_named_by_its_content() {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("Other.skrib");
-        assert_eq!(agreed_to_replace(target.to_str().unwrap(), false), "");
+        assert_eq!(agreed_to_replace(&target), "");
         std::fs::write(&target, b"a file").unwrap();
-        let named = agreed_to_replace(target.to_str().unwrap(), false);
+        let named = agreed_to_replace(&target);
         assert_eq!(named, blake3::hash(b"a file").to_hex().to_string());
-        assert_eq!(agreed_to_replace(target.to_str().unwrap(), true), "");
+        assert_eq!(agreed_to_replace(dir.path()), "", "a folder");
     }
 
     /// No project is open in these tests, so `start_flushed`'s backend call is a

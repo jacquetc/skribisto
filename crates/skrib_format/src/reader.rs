@@ -112,9 +112,7 @@ pub fn peek_manifest(path: &str) -> Result<ProjectManifest> {
         SkribShape::ExplodedFolder => {
             let root = folder_root(path);
             let manifest_path = root.join(MANIFEST_NAME);
-            crate::media::refuse_link(&root, &manifest_path, "the manifest")?;
-            let text = std::fs::read_to_string(&manifest_path)
-                .with_context(|| format!("reading {}", manifest_path.display()))?;
+            let text = crate::shape::read_manifest_text(&root)?;
             ron::from_str(&text).with_context(|| format!("parsing {}", manifest_path.display()))
         }
         SkribShape::ZipFile => {

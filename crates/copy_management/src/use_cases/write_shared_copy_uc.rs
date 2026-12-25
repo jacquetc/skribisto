@@ -357,7 +357,7 @@ fn run(
             &path.display().to_string(),
         )));
     }
-    if path.is_dir() {
+    if skrib_format::is_folder_or_its_manifest(&path) {
         return Err(anyhow::Error::msg(common::refusal_tags::with_path(
             COPY_ONTO_FOLDER_TAG,
             &path.display().to_string(),

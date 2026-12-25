@@ -1854,9 +1854,7 @@ pub(crate) fn read_folder_kept(
     root: &Path,
     keep: Option<std::sync::Arc<tempfile::TempDir>>,
 ) -> Result<WorkBundle> {
-    crate::media::refuse_link(root, &root.join(MANIFEST_NAME), "the manifest")?;
-    let manifest_text = fs::read_to_string(root.join(MANIFEST_NAME))
-        .with_context(|| format!("reading {}", root.join(MANIFEST_NAME).display()))?;
+    let manifest_text = crate::shape::read_manifest_text(root)?;
     let mut manifest: ProjectManifest = from_ron(&manifest_text, "project.skrib")?;
     let locator = Locator::new();
 

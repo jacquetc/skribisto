@@ -1004,6 +1004,7 @@ could-not-open-work = „{ $file }” nu a putut fi deschis
 # this build understands.
 could-not-open-work-too-new = „{ $file }” necesită o versiune mai nouă de Skribisto
 could-not-open-work-too-new-detail = Salvat cu formatul Skribisto { $written_by }; deschiderea lui necesită formatul { $requires } sau mai nou, iar această versiune acceptă cel mult formatul { $supported }. Actualizați Skribisto pentru a-l deschide.
+one-file-named-as-list = { $path } este un proiect întreg într-un singur fișier, sub un nume pe care Skribisto îl rezervă pentru lista unui proiect păstrat ca dosar. Nu s-a pierdut nimic din el: redenumiți fișierul, de exemplu { $example }, apoi deschideți-l.
 could-not-open-work-importing = „{ $file }” este în curs de scriere de către un import
 could-not-open-work-importing-detail = Un import scrie peste acest proiect și nu s-a terminat. Deschideți-l după ce importul se încheie: deschis acum, ar arăta proiectul pe care importul îl înlocuiește, iar următoarea salvare ar scrie acel proiect înapoi peste import.
 could-not-open-example = Exemplul nu a putut fi deschis: { $error }
@@ -5499,6 +5500,8 @@ disk-history-no-aside-folder = Istoricul ilizibil nu a putut fi pus deoparte: ac
 disk-history-set-aside-failed = Istoricul ilizibil nu a putut fi pus deoparte, așa că nu s-a salvat nimic: { $error }
 save-as-target-changed = Nu s-a salvat nimic: fișierul { $path } s-a schimbat după ce l-ați ales. Folosiți din nou „Salvare ca”.
 save-as-folder-holds-files = Nu s-a salvat nimic: dosarul { $path } conține deja fișiere. O operă păstrată într-un dosar se salvează într-un dosar nou sau gol.
+save-as-name-kept-for-list = Nu s-a salvat nimic: un singur fișier nu se poate numi { $file }, numele pe care Skribisto îl rezervă pentru lista unui proiect păstrat ca dosar. Alegeți alt nume.
+save-as-name-kept-for-list-gone = Nu s-a salvat nimic: un singur fișier nu se poate numi { $file }, numele pe care Skribisto îl rezervă pentru lista unui proiect păstrat ca dosar.
 backups-row-set-aside = Versiune pusă deoparte · { $detail }
 backups-row-rescue = Copie de salvare a modificărilor nesalvate · { $detail }
 backup-choice-heading-set-aside = Ați deschis o versiune pusă deoparte

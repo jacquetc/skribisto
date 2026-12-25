@@ -82,7 +82,8 @@ pub enum OutputRefused {
     /// A file is already at the target, and the import was not allowed to
     /// replace it. `file` is the target's file name.
     TargetExists { file: String },
-    /// A folder is at the target: a project kept as a folder, most likely. The
+    /// A folder is at the target (a project kept as a folder, most likely), or the
+    /// target is named `project.skrib`, as the list of one is. The
     /// import writes one file, and no platform renames a file over a folder, so
     /// it is refused whether or not replacing was allowed. `file` is the
     /// target's name.
@@ -149,13 +150,14 @@ pub struct StagedOutput {
 
 impl StagedOutput {
     /// Stage an import to `target`, refusing an existing target unless
-    /// `overwrite` allows replacing it, and a folder at the target always.
+    /// `overwrite` allows replacing it, and a folder at the target, or the name of
+    /// the manifest of a project kept as one, always.
     pub fn begin(target: &str, overwrite: bool) -> Result<Self, OutputRefused> {
         let target_path = PathBuf::from(target);
         // Asked here, before the source is opened: [`Self::commit`]'s rename
         // would fail on a folder only once the whole project had been read and
         // converted.
-        if target_path.is_dir() {
+        if crate::is_folder_or_its_manifest(&target_path) {
             return Err(OutputRefused::TargetIsFolder {
                 file: file_name(&target_path),
             });
@@ -327,8 +329,22 @@ mod tests {
                 }),
                 "overwrite {overwrite}: a folder is not a file an import may replace"
             );
+            // Named by the manifest in it, it is the same project: the file is only
+            // its list, and an import in its place would leave neither project.
+            assert_eq!(
+                StagedOutput::begin(&target.join("project.skrib").to_string_lossy(), overwrite)
+                    .err(),
+                Some(OutputRefused::TargetIsFolder {
+                    file: "project.skrib".to_string()
+                }),
+                "overwrite {overwrite}: nor is the manifest of a folder project"
+            );
         }
         assert!(target.join("project.skrib").is_file(), "left as it was");
+        // Nor is that name taken where nothing is yet: the project imported could be
+        // neither saved nor opened.
+        let free = dir.path().join("project.skrib");
+        assert!(StagedOutput::begin(&free.to_string_lossy(), false).is_err());
     }
 
     #[test]

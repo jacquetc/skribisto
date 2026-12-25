@@ -988,6 +988,7 @@ could-not-open-work = »{ $file }« kunne ikke åbnes
 # this build understands.
 could-not-open-work-too-new = »{ $file }« kræver en nyere Skribisto
 could-not-open-work-too-new-detail = Gemt med Skribisto-format { $written_by }. Det kræver format { $requires } eller nyere at åbne det, og denne version understøtter op til format { $supported }. Opdatér Skribisto for at åbne det.
+one-file-named-as-list = { $path } er et helt projekt i én fil under et navn, som Skribisto forbeholder listen i et projekt, der er gemt som mappe. Intet i den er gået tabt: omdøb filen, for eksempel til { $example }, og åbn den derefter.
 could-not-open-work-importing = »{ $file }« er ved at blive skrevet af en import
 could-not-open-work-importing-detail = En import skriver over dette projekt og er ikke færdig. Åbn det, når importen er færdig: åbnede du det nu, ville det vise det projekt, importen er ved at erstatte, og den næste gemning ville skrive det projekt tilbage over importen.
 could-not-open-example = Eksemplet kunne ikke åbnes: { $error }
@@ -5110,6 +5111,8 @@ disk-history-no-aside-folder = Den ulæselige historik kunne ikke lægges til si
 disk-history-set-aside-failed = Den ulæselige historik kunne ikke lægges til side, så intet blev gemt: { $error }
 save-as-target-changed = Der blev ikke gemt noget: filen { $path } er ændret, efter at du valgte den. Brug »Gem som« igen.
 save-as-folder-holds-files = Der blev ikke gemt noget: mappen { $path } indeholder allerede filer. Et værk i en mappe gemmes i en ny eller tom mappe.
+save-as-name-kept-for-list = Der blev ikke gemt noget: en enkelt fil kan ikke hedde { $file }, det navn, som Skribisto forbeholder listen i et projekt, der er gemt som mappe. Vælg et andet navn.
+save-as-name-kept-for-list-gone = Der blev ikke gemt noget: en enkelt fil kan ikke hedde { $file }, det navn, som Skribisto forbeholder listen i et projekt, der er gemt som mappe.
 backups-row-set-aside = Version lagt til side · { $detail }
 backups-row-rescue = Redningskopi af ugemte ændringer · { $detail }
 backup-choice-heading-set-aside = Du har åbnet en version, der blev lagt til side

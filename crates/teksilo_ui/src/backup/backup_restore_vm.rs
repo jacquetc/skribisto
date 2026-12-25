@@ -150,6 +150,10 @@ impl BackupRestoreViewModel {
             );
             return;
         };
+        if let Some(why) = not_a_project_to_replace(&target) {
+            ctx.show_toast(Toast::error(why).target_work(self.ids.work_id.get()));
+            return;
+        }
         self.check_open_elsewhere(ctx, target);
     }
 
@@ -247,6 +251,12 @@ impl BackupRestoreViewModel {
             })
         {
             return self.check_open_elsewhere(ctx, target);
+        }
+
+        // Asked again: the confirmation may have waited a long time.
+        if let Some(why) = not_a_project_to_replace(&target) {
+            ctx.show_toast(Toast::error(why).target_work(self.ids.work_id.get()));
+            return;
         }
 
         // 1) Copy the current on-disk original aside (completes before any write).
@@ -489,6 +499,37 @@ impl BackupRestoreViewModel {
     }
 }
 
+/// Why the folder at `target` is not to be replaced by a restore, in words, or `None`
+/// when it holds a folder project, and for a file.
+///
+/// A backup of a project kept as one file called `project.skrib` records the folder
+/// around it, the writer's own, perhaps all their documents. Whether that file is still
+/// there, has been renamed since, or is not on this computer to be told from a list,
+/// the folder is neither copied nor replaced. Nor when it no longer reads, as one file
+/// cut short does not: unless the folder holds binders, and so is a project whose list
+/// is damaged, which is what a backup is for.
+fn not_a_project_to_replace(target: &str) -> Option<LocalizedString> {
+    if !Path::new(target).is_dir() {
+        return None;
+    }
+    if let Some(file) = skrib_format::one_file_named_as_a_manifest(target) {
+        return Some(crate::project::one_file_named_as_list(&file));
+    }
+    match std::fs::metadata(Path::new(target).join(skrib_format::MANIFEST_NAME)) {
+        Ok(md) if skrib_format::disk_state::is_dataless(&md) => Some(tr!(backup_restore_error(
+            error = "the project is in the cloud, not on this computer".to_string()
+        ))),
+        Ok(md)
+            if md.is_file()
+                && (skrib_format::peek_manifest(target).is_ok()
+                    || skrib_format::holds_a_binder(Path::new(target))) =>
+        {
+            None
+        }
+        _ => Some(tr!(backup_restore_original_missing())),
+    }
+}
+
 /// Put the project at `target` in safety before a restore replaces it, and say
 /// what the restore may then replace.
 ///
@@ -713,6 +754,126 @@ mod tests {
         assert_eq!(
             drain_dialog_titles(&mut tree),
             vec![tr!(backup_restore_confirm_title()).resolve_now()]
+        );
+    }
+
+    /// An original recorded as a folder that is no folder project (one file called
+    /// `project.skrib` was the project, whether still there or renamed since) is never
+    /// replaced: that would take the writer's other files in it. Nothing is asked,
+    /// copied aside, written or replaced.
+    #[test]
+    fn a_restore_never_replaces_a_folder_that_is_no_project() {
+        for (name, content) in [
+            ("project.skrib", &b"PK\x03\x04rest"[..]),
+            ("project-1.skrib", b"PK\x03\x04rest"),
+            // The one file, damaged: it no longer says what it was.
+            ("project.skrib", b"PK"),
+            ("project.skrib", b""),
+            ("project.skrib", b"\0\0\0\0\0\0\0\0"),
+        ] {
+            let dir = tempdir().unwrap();
+            let folder = dir.path().join("Documents");
+            std::fs::create_dir(&folder).unwrap();
+            std::fs::write(folder.join(name), content).unwrap();
+            assert_restore_refused(dir.path(), &folder);
+        }
+    }
+
+    /// Nor one whose `project.skrib` is not on this computer: what it is cannot be told
+    /// without fetching it.
+    #[cfg(unix)]
+    #[test]
+    fn a_restore_never_replaces_a_folder_whose_list_is_in_the_cloud() {
+        let dir = tempdir().unwrap();
+        let folder = dir.path().join("Documents");
+        std::fs::create_dir(&folder).unwrap();
+        let list = folder.join("project.skrib");
+        std::fs::write(&list, b"(format_version: 1)").unwrap();
+        let _in_the_cloud = skrib_format::disk_state::pretend_placeholder(&list).unwrap();
+        assert_restore_refused(dir.path(), &folder);
+    }
+
+    /// A project kept as a folder whose list is damaged is restored: its binders say it
+    /// was one.
+    #[cfg(not(feature = "mocks"))]
+    #[test]
+    fn a_folder_project_whose_list_is_damaged_is_restored() {
+        use crate::test_support::{RealProject, press};
+        let _registry = crate::test_support::IsolatedOpenRegistry::new();
+        for damaged in [&b"(format_ver"[..], b""] {
+            let project = RealProject::folder_novel();
+            project.save();
+            let target = project.path.to_string_lossy().into_owned();
+            std::fs::write(project.path.join("project.skrib"), damaged).unwrap();
+            assert!(skrib_format::read_bundle(&target).is_err());
+
+            let session = project.session();
+            let restore = BackupRestoreViewModel::new(
+                project.app_ctx.clone(),
+                session.ids.clone(),
+                session.single_work.clone(),
+                session.backup_mode.clone(),
+                session.backup_context.clone(),
+            );
+            let mut tree = crate::test_support::tree_with_events(&project.app_ctx);
+            let (confirmed, to) = (restore.clone(), target.clone());
+            press(&mut tree, move |c| confirmed.do_restore(c, to.clone()));
+            let op_id = restore
+                .pending
+                .borrow()
+                .as_ref()
+                .map(|p| p.tracked.op_id().to_string())
+                .expect("the restore started");
+            let completion = project
+                .app_ctx
+                .long_operation_manager
+                .lock()
+                .unwrap()
+                .completion_signal();
+            assert!(completion.wait_for(&op_id, Some(std::time::Duration::from_secs(60))));
+            let completed = Event {
+                origin: frontend::common::event::Origin::LongOperation(
+                    frontend::common::event::LongOperationEvent::Completed,
+                ),
+                ids: vec![],
+                data: Some(format!(r#"{{"id":"{op_id}"}}"#)),
+            };
+            press(&mut tree, move |c| {
+                restore.on_long_op_completed(c, &completed)
+            });
+            skrib_format::read_bundle(&target).expect("restored");
+        }
+    }
+
+    fn assert_restore_refused(around: &Path, folder: &Path) {
+        use crate::test_support::{drain_dialog_titles, press};
+        let _registry = crate::test_support::IsolatedOpenRegistry::new();
+        std::fs::write(folder.join("taxes.ods"), b"mine").unwrap();
+        let target = folder.to_string_lossy().into_owned();
+        let session = crate::sessions::WorkSession::for_test();
+        let restore = restore_vm_for(&session, 1);
+        session.backup_context.set(Some(BackupContext {
+            path: "/tmp/backup.skrib".to_string(),
+            backup_of: Some(target.clone()),
+            backup_created_at: None,
+            authoritative: true,
+            origin: Default::default(),
+        }));
+        let mut tree = crate::test_support::tree_with_events(&restore.app_ctx);
+        let asking = restore.clone();
+        press(&mut tree, move |c| asking.begin(c));
+        assert!(
+            drain_dialog_titles(&mut tree).is_empty(),
+            "nothing is asked"
+        );
+        let confirmed = restore.clone();
+        press(&mut tree, move |c| confirmed.do_restore(c, target.clone()));
+        assert!(restore.pending.borrow().is_none(), "nothing started");
+        assert_eq!(std::fs::read(folder.join("taxes.ods")).unwrap(), b"mine");
+        assert_eq!(
+            std::fs::read_dir(around).unwrap().count(),
+            1,
+            "nothing was copied beside it"
         );
     }
 

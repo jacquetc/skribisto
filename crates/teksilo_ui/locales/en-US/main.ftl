@@ -1008,6 +1008,9 @@ could-not-open-work = Could not open "{ $file }"
 # this build understands.
 could-not-open-work-too-new = "{ $file }" needs a newer Skribisto
 could-not-open-work-too-new-detail = Saved by Skribisto format { $written_by }; opening it needs format { $requires } or newer, and this build supports up to format { $supported }. Update Skribisto to open it.
+# Body, under could-not-open-work: a whole project in one file, called as the list inside a
+# folder project is (project.skrib). $path is that file, $example a name to give it.
+one-file-named-as-list = { $path } is a whole project in one file, under a name Skribisto keeps for the list of a project kept as a folder. Nothing in it is lost: rename the file, for example to { $example }, then open it.
 could-not-open-work-importing = "{ $file }" is being written by an import
 could-not-open-work-importing-detail = An import is writing over this project and has not finished. Open it once the import is done: opened now, it would show the project the import is replacing, and its next save would write that project back over the import.
 could-not-open-example = Could not open example: { $error }
@@ -5251,6 +5254,10 @@ disk-history-no-aside-folder = The unreadable history could not be set aside: th
 disk-history-set-aside-failed = The unreadable history could not be set aside, so nothing was saved: { $error }
 save-as-target-changed = Nothing was saved: the file at { $path } changed after you chose it. Use Save As again.
 save-as-folder-holds-files = Nothing was saved: the folder { $path } already holds files. A work kept as a folder is saved into a new or an empty folder.
+# $file is project.skrib (in any case), never translated.
+save-as-name-kept-for-list = Nothing was saved: a single file cannot be called { $file }, the name Skribisto keeps for the list inside a project kept as a folder. Choose another name.
+# The same, once there is nothing left to give another name to.
+save-as-name-kept-for-list-gone = Nothing was saved: a single file cannot be called { $file }, the name Skribisto keeps for the list inside a project kept as a folder.
 backups-row-set-aside = Version set aside · { $detail }
 backups-row-rescue = Rescue copy of unsaved changes · { $detail }
 backup-choice-heading-set-aside = You've opened a version that was set aside

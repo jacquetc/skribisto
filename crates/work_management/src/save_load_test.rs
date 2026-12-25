@@ -2289,6 +2289,452 @@ fn a_new_work_saved_over_another_project_keeps_nothing_of_it() {
     );
 }
 
+/// A folder project carrying a file for an extension, a repository beside it and a
+/// note the writer dropped in it. Its manifest names `unique_id`.
+fn folder_project_with_more_in_it(root: &std::path::Path, unique_id: &str) {
+    let mut bundle = sample_bundle();
+    bundle.manifest.work.unique_id = unique_id.to_string();
+    bundle.carried.insert(
+        "ext/data.ron".into(),
+        skrib::CarriedFile::new(b"(beats: [])".to_vec()),
+    );
+    skrib::write_bundle(root.to_str().unwrap(), SkribShape::ExplodedFolder, &bundle).unwrap();
+    std::fs::create_dir(root.join(".git")).unwrap();
+    std::fs::write(root.join(".git/HEAD"), b"ref: refs/heads/main").unwrap();
+    std::fs::write(root.join("research.txt"), b"the writer's own").unwrap();
+}
+
+/// Every file under `root`, hidden ones too, with its bytes.
+fn every_file(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    let mut files = std::collections::BTreeMap::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let bytes = std::fs::read(&path).unwrap();
+                files.insert(path.to_string_lossy().into_owned(), bytes);
+            }
+        }
+    }
+    files
+}
+
+/// A New Work never goes into a folder that holds something, whether the folder is
+/// named or the `project.skrib` in it, and whatever shape was asked for: a folder is
+/// written file by file, so the files of the project replaced that no list names
+/// stayed there, and the next opening read them as the new project's. Nothing is
+/// created and nothing in the folder is touched, the writer's own files included.
+#[test]
+fn a_new_work_never_goes_into_a_folder_that_holds_something() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("Old");
+    folder_project_with_more_in_it(&project, "another-book");
+    let nameless = dir.path().join("Nameless");
+    folder_project_with_more_in_it(&nameless, "");
+    let damaged = dir.path().join("Damaged");
+    folder_project_with_more_in_it(&damaged, "another-book");
+    std::fs::write(damaged.join("project.skrib"), b"(half a man").unwrap();
+    let notes = dir.path().join("Notes");
+    std::fs::create_dir(&notes).unwrap();
+    std::fs::write(notes.join("ideas.txt"), b"mine").unwrap();
+    let before = every_file(dir.path());
+
+    for target in [
+        project.clone(),
+        project.join("project.skrib"),
+        nameless,
+        damaged,
+        notes,
+    ] {
+        for is_folder in [true, false] {
+            let db = DbContext::new().unwrap();
+            let hub = Arc::new(EventHub::new());
+            let refused = work_management_controller::new_work(
+                &db,
+                &hub,
+                &NewWorkDto {
+                    file_name: target.to_str().unwrap().to_string(),
+                    is_folder,
+                    template_kind: NewWorkTemplate::Novel,
+                    labels: labels(),
+                    ..Default::default()
+                },
+            );
+            assert!(
+                refused.is_err(),
+                "{} (is_folder {is_folder}) was taken",
+                target.display()
+            );
+            assert!(
+                db.get_store().works.read().unwrap().is_empty(),
+                "nothing is created"
+            );
+        }
+    }
+    assert_eq!(every_file(dir.path()), before);
+}
+
+/// A folder free of the writer's files is still taken: a new one, an empty one, and
+/// one holding only hidden files, which no save reads, writes or removes.
+#[test]
+fn a_new_work_goes_into_a_free_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let empty = dir.path().join("Empty");
+    std::fs::create_dir(&empty).unwrap();
+    let repository = dir.path().join("Repository");
+    std::fs::create_dir_all(repository.join(".git")).unwrap();
+    std::fs::write(repository.join(".git/HEAD"), b"ref: refs/heads/main").unwrap();
+    for target in [dir.path().join("New"), empty, repository.clone()] {
+        let db = DbContext::new().unwrap();
+        let hub = Arc::new(EventHub::new());
+        let path = target.to_str().unwrap();
+        new_work(&db, &hub, path, true, NewWorkTemplate::Novel);
+        save_in_place(&db, &hub).expect("the first save");
+        assert!(skrib::read_bundle(path).unwrap().carried.is_empty());
+    }
+    assert!(repository.join(".git/HEAD").is_file());
+}
+
+/// Save the one open project to the file it names, as the app does.
+fn save_in_place(db: &DbContext, hub: &Arc<EventHub>) -> anyhow::Result<String> {
+    SaveWorkUseCase::new(
+        Box::new(SaveWorkUnitOfWorkFactory::new(db, hub)),
+        &SaveWorkDto {
+            media_root: String::new(),
+            work_id: live_work_id(db),
+            file_name: String::new(),
+            replace: String::new(),
+            without_history: false,
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .map(|saved| saved.outcome)
+}
+
+/// Whatever the session believes of the folder, a project is never written into the
+/// folder of another one. Here the other project arrives after the new one was
+/// created, and the session takes the folder as it then is.
+#[test]
+fn a_save_never_writes_into_the_folder_of_another_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Novel");
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    new_work(
+        &db,
+        &hub,
+        root.to_str().unwrap(),
+        true,
+        NewWorkTemplate::Novel,
+    );
+    folder_project_with_more_in_it(&root, "another-book");
+    crate::disk_baseline::set_from_disk(
+        common::open_work::OpenWork::of(&db, live_work_id(&db)),
+        &root,
+    );
+    let before = every_file(&root);
+
+    let refused = save_in_place(&db, &hub).expect_err("another project's folder");
+    assert!(refused.to_string().contains("another project"), "{refused}");
+    assert_eq!(every_file(&root), before);
+}
+
+/// A Save As to one file onto the `project.skrib` of a project kept as a folder, the
+/// one a file dialog can pick, is refused: the file is that project's manifest, and
+/// one file in its place left a folder that opens as neither project.
+#[test]
+fn save_as_one_file_never_replaces_the_manifest_of_a_folder_project() {
+    let (dir, db, hub) = load_sample();
+    let other = dir.path().join("Other");
+    folder_project_with_more_in_it(&other, "another-book");
+    let before = every_file(&other);
+    let manifest = other.join("project.skrib");
+    let Ok(skrib::disk_state::DiskState::File { digest, .. }) = skrib::disk_state::probe(&manifest)
+    else {
+        panic!("the manifest is a file");
+    };
+    let refused = SaveAsUseCase::new(
+        Box::new(SaveAsUnitOfWorkFactory::new(&db, &hub)),
+        &SaveAsDto {
+            media_root: String::new(),
+            work_id: live_work_id(&db),
+            file_name: manifest.to_str().unwrap().to_string(),
+            as_folder: false,
+            replace: digest,
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect_err("the manifest of another project");
+    assert!(
+        refused
+            .to_string()
+            .contains(crate::use_cases::save_as_uc::SAVE_AS_NAME_KEPT_TAG),
+        "{refused}"
+    );
+    assert_eq!(every_file(&other), before);
+}
+
+/// Save the open project of `db` twice, let it go, then open `path` afresh: what a
+/// writer does with a project in its first two minutes.
+fn saves_twice_and_opens(db: DbContext, hub: Arc<EventHub>, path: &std::path::Path) {
+    use crate::disk_baseline::OUTCOME_SAVED;
+    let outcomes = [
+        save_in_place(&db, &hub).expect("the first save"),
+        save_in_place(&db, &hub).expect("the second save"),
+    ];
+    assert_eq!(outcomes, [OUTCOME_SAVED, OUTCOME_SAVED], "{path:?}");
+    drop(db);
+    load_path(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} opens: {e:#}"));
+}
+
+/// Save the open project as one file at `path`, as the app does.
+fn save_as_one_file(
+    db: &DbContext,
+    hub: &Arc<EventHub>,
+    path: &std::path::Path,
+) -> anyhow::Result<()> {
+    SaveAsUseCase::new(
+        Box::new(SaveAsUnitOfWorkFactory::new(db, hub)),
+        &SaveAsDto {
+            media_root: String::new(),
+            work_id: live_work_id(db),
+            file_name: path.to_str().unwrap().to_string(),
+            as_folder: false,
+            replace: String::new(),
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .map(|_| ())
+}
+
+/// Open `path` in a store of its own.
+fn load_path(path: &str) -> anyhow::Result<(DbContext, Arc<EventHub>)> {
+    let db = DbContext::new()?;
+    let hub = Arc::new(EventHub::new());
+    work_management_controller::load_work(
+        &db,
+        &hub,
+        &LoadWorkDto {
+            media_root: String::new(),
+            file_name: path.to_string(),
+        },
+    )?;
+    Ok((db, hub))
+}
+
+/// A new project for a book called "Project", as one file in an empty folder, saves
+/// again and opens again.
+#[test]
+fn a_new_work_called_project_saves_again_and_opens() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = skrib::place_for_one_file(&dir.path().join("project.skrib"));
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    new_work(
+        &db,
+        &hub,
+        path.to_str().unwrap(),
+        false,
+        NewWorkTemplate::Novel,
+    );
+    saves_twice_and_opens(db, hub, &path);
+}
+
+/// So does a project saved as one file called "project".
+#[test]
+fn a_save_as_called_project_saves_again_and_opens() {
+    let (_dir, db, hub) = load_sample();
+    let empty = tempfile::tempdir().unwrap();
+    let path = skrib::place_for_one_file(&empty.path().join("project.skrib"));
+    save_as_one_file(&db, &hub, &path).expect("saved as");
+    let (db, hub) = load_path(path.to_str().unwrap()).expect("opens once");
+    saves_twice_and_opens(db, hub, &path);
+}
+
+/// The name itself is never given to one file, by New Work, by Save As or by a save
+/// sent there: nothing is written.
+#[test]
+fn one_file_is_never_called_as_the_list_of_a_folder_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("project.skrib");
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    let dto = |is_folder| NewWorkDto {
+        file_name: path.to_str().unwrap().to_string(),
+        is_folder,
+        template_kind: NewWorkTemplate::Novel,
+        labels: labels(),
+        ..Default::default()
+    };
+    assert!(work_management_controller::new_work(&db, &hub, &dto(false)).is_err());
+    assert!(db.get_store().works.read().unwrap().is_empty());
+
+    let (_dir, db, hub) = load_sample();
+    save_as_one_file(&db, &hub, &path).expect_err("Save As");
+    let zip = dir.path().join("Novel.skrib");
+    save_as_one_file(&db, &hub, &zip).expect("an ordinary name");
+    let (db, hub) = load_path(zip.to_str().unwrap()).unwrap();
+    SaveWorkUseCase::new(
+        Box::new(SaveWorkUnitOfWorkFactory::new(&db, &hub)),
+        &SaveWorkDto {
+            media_root: String::new(),
+            work_id: live_work_id(&db),
+            file_name: path.to_str().unwrap().to_string(),
+            replace: String::new(),
+            without_history: false,
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect_err("a save sent there");
+    assert!(!path.exists());
+
+    // A project kept as a folder is still named by its list.
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    std::fs::remove_file(&zip).unwrap();
+    work_management_controller::new_work(&db, &hub, &dto(true)).expect("a folder project");
+}
+
+/// A one-file project opened under another case of `project.skrib`, where the case does
+/// not count (a link stands for that here), saves like any other, also over a file
+/// that no longer reads and that the writer chose to replace.
+#[cfg(unix)]
+#[test]
+fn a_project_opened_under_another_case_of_the_name_can_be_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let on_disk = dir.path().join("project.skrib");
+    let zip = |to: &std::path::Path| {
+        skrib::write_bundle(to.to_str().unwrap(), SkribShape::ZipFile, &sample_bundle()).unwrap()
+    };
+    let opened_as = dir.path().join("Project.skrib");
+    for damaged in [false, true] {
+        let _ = std::fs::remove_file(&opened_as);
+        zip(&on_disk);
+        if !opened_as.exists() {
+            std::os::unix::fs::symlink(&on_disk, &opened_as).unwrap();
+        }
+        let (db, hub) = load_path(opened_as.to_str().unwrap()).expect("opens");
+        if damaged {
+            std::fs::write(&on_disk, b"cut short").unwrap();
+            crate::disk_baseline::set_from_disk(
+                common::open_work::OpenWork::of(&db, live_work_id(&db)),
+                &opened_as,
+            );
+        }
+        assert_eq!(
+            save_in_place(&db, &hub).expect("saves"),
+            crate::disk_baseline::OUTCOME_SAVED
+        );
+        load_path(opened_as.to_str().unwrap()).expect("opens again");
+    }
+}
+
+/// A project already called `Project.skrib` is a file like any other once open: it
+/// saves, also where the writer agreed to replace what came there, to write it again
+/// where it is gone, or picked it in Save As. A new one never gets that name.
+#[test]
+fn a_project_already_called_in_another_case_can_always_be_saved() {
+    use crate::disk_baseline::{OUTCOME_SAVED, REPLACE_NOTHING};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Project.skrib");
+    let (_dir, db, hub) = load_sample();
+    save_as_one_file(&db, &hub, &path).expect_err("a new file");
+    assert!(!path.exists());
+
+    skrib::write_bundle(
+        path.to_str().unwrap(),
+        SkribShape::ZipFile,
+        &sample_bundle(),
+    )
+    .unwrap();
+    let (db, hub) = load_path(path.to_str().unwrap()).expect("opens");
+    let digest = || match skrib::disk_state::probe(&path) {
+        Ok(skrib::disk_state::DiskState::File { digest, .. }) => digest,
+        other => panic!("{other:?}"),
+    };
+    let save = |replace: String| {
+        SaveWorkUseCase::new(
+            Box::new(SaveWorkUnitOfWorkFactory::new(&db, &hub)),
+            &SaveWorkDto {
+                media_root: String::new(),
+                work_id: live_work_id(&db),
+                file_name: String::new(),
+                replace,
+                without_history: false,
+            },
+        )
+        .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+        .expect("saves")
+        .outcome
+    };
+    assert_eq!(save(String::new()), OUTCOME_SAVED);
+    std::fs::write(&path, b"cut short").unwrap();
+    assert_eq!(save(digest()), OUTCOME_SAVED, "over what came there");
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(save(REPLACE_NOTHING.to_string()), OUTCOME_SAVED, "gone");
+
+    SaveAsUseCase::new(
+        Box::new(SaveAsUnitOfWorkFactory::new(&db, &hub)),
+        &SaveAsDto {
+            media_root: String::new(),
+            work_id: live_work_id(&db),
+            file_name: path.to_str().unwrap().to_string(),
+            as_folder: false,
+            replace: digest(),
+        },
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect("Save As over itself");
+    assert_eq!(save(String::new()), OUTCOME_SAVED);
+    load_path(path.to_str().unwrap()).expect("opens again");
+}
+
+/// A whole project in one file called `project.skrib`, from before that was refused or
+/// renamed so: opening it says to rename it and touches nothing, whether it is alone
+/// or took the place of a folder project's list, and renamed it opens and saves.
+#[test]
+fn one_file_already_called_so_is_opened_by_renaming_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let alone = dir.path().join("Alone");
+    std::fs::create_dir(&alone).unwrap();
+    let overwritten = dir.path().join("Overwritten");
+    folder_project_with_more_in_it(&overwritten, "another-book");
+    let whole = dir.path().join("whole.skrib");
+    skrib::write_bundle(
+        whole.to_str().unwrap(),
+        SkribShape::ZipFile,
+        &sample_bundle(),
+    )
+    .unwrap();
+    for folder in [alone, overwritten] {
+        let path = folder.join("project.skrib");
+        std::fs::copy(&whole, &path).unwrap();
+        let before = every_file(&folder);
+        for spelling in [&path, &folder] {
+            let refused = load_path(spelling.to_str().unwrap()).expect_err("not a list");
+            assert!(
+                matches!(refused.downcast_ref(),
+                    Some(skrib::SkribFormatError::OneFileNamedAsManifest { path: at }) if *at == path),
+                "{refused:#}"
+            );
+        }
+        assert_eq!(every_file(&folder), before);
+
+        let renamed = folder.join("project-1.skrib");
+        std::fs::rename(&path, &renamed).unwrap();
+        let (db, hub) = load_path(renamed.to_str().unwrap()).expect("opens renamed");
+        saves_twice_and_opens(db, hub, &renamed);
+        let mut others = before.clone();
+        others.remove(path.to_str().unwrap());
+        let mut after = every_file(&folder);
+        after.remove(renamed.to_str().unwrap());
+        assert_eq!(after, others, "nothing else is touched");
+    }
+}
+
 /// A save thins the history it adds to, so saving often does not grow the project:
 /// one text rewritten and saved many times in a row keeps its newest states, counts
 /// the others as removed, and a save that changed nothing adds none.

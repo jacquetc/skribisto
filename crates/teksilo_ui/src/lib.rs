@@ -324,7 +324,10 @@ fn sanitize_folder_name(raw: &str) -> String {
     if name.is_empty() || WINDOWS_RESERVED.contains(&stem.as_str()) {
         return "work".to_string();
     }
-    name
+    // A folder of that name would be taken for the list inside it.
+    skrib_format::place_for_one_file(std::path::Path::new(&name))
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// The bundled writing typefaces (OFL-1.1), registered additively into the
@@ -903,6 +906,9 @@ mod tests {
     fn strips_leading_and_trailing_dots_and_spaces() {
         assert_eq!(sanitize_folder_name("  .hidden.  "), "hidden");
         assert_eq!(sanitize_folder_name("trailing."), "trailing");
+        // The list inside a folder project has that name.
+        assert_eq!(sanitize_folder_name("project.skrib"), "project-1.skrib");
+        assert_eq!(sanitize_folder_name("Project"), "Project");
     }
 
     #[test]

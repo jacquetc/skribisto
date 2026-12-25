@@ -207,7 +207,11 @@ pub use markup_depth::{
 pub use place::{SourceChanged, place_file_as_the_project_checked, rewrite_record_checked};
 pub use reader::{is_archive_of_something_else, peek_manifest, read_bundle, read_bundle_until};
 pub use safe_path::{UnsafePath, bundle_relative};
-pub use shape::{MANIFEST_NAME, SkribShape, canonical_project_path, detect_shape, folder_root};
+pub use shape::{
+    MANIFEST_NAME, SkribShape, canonical_project_path, detect_shape, folder_root,
+    free_place_for_one_file, holds_a_binder, is_folder_or_its_manifest, is_manifest_in_any_case,
+    is_whole_project, one_file_named_as_a_manifest, place_for_one_file,
+};
 pub use slug::{
     binder_dir_name, nearest_titled_ancestor, nearest_titled_ancestors, prose_file_name,
     prose_kind, prose_relpath, short_id, slugify,

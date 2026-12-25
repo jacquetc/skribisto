@@ -141,7 +141,12 @@ impl Desk {
     /// Bring the copy in, up to the answer: its title and whether it offers
     /// each of `labels`. The dialog is left built in the tree.
     fn bring_in(&mut self, labels: &[&str]) -> (String, Vec<bool>) {
-        let (vm, copy) = (self.vm.clone(), self.copy());
+        self.bring_in_from(self.copy(), labels)
+    }
+
+    /// [`Self::bring_in`], of the copy at `copy`.
+    fn bring_in_from(&mut self, copy: String, labels: &[&str]) -> (String, Vec<bool>) {
+        let vm = self.vm.clone();
         press(&mut self.tree, move |c| vm.compare_with(c, copy.clone()));
         self.finish();
         let request = self
@@ -1345,6 +1350,56 @@ fn the_disk_notice_does_nothing_it_then_refuses() {
     });
 }
 
+/// A copy that is sound but called `project.skrib`, as the list of a folder project is:
+/// the answer says to rename it, not that it could not be read as a project.
+#[test]
+fn a_copy_called_as_a_list_is_answered_with_what_to_do() {
+    with_real_messages(|| {
+        let mut desk = Desk::new();
+        desk.share();
+        let copy = std::path::PathBuf::from(desk.copy());
+        let named = copy.with_file_name("project.skrib");
+        std::fs::rename(&copy, &named).unwrap();
+        // As the file dialog's answer is handed over.
+        let picked = skrib_format::canonical_project_path(&named.to_string_lossy());
+        let advice = tr!(one_file_named_as_list(
+            path = named.to_string_lossy().into_owned(),
+            example = "project-1.skrib".to_string()
+        ))
+        .resolve_now();
+        let (_, shown) = desk.bring_in_from(picked, &[&advice]);
+        assert_eq!(shown, [true], "{advice}");
+    });
+}
+
+/// A place picked under the name of a folder project's list, where nothing is: the
+/// copy and the Save As go beside it, each to the first name free there, and both
+/// read. Under that name neither would open.
+#[test]
+fn a_file_picked_as_project_goes_beside_that_name() {
+    with_real_messages(|| {
+        let mut desk = Desk::new();
+        let at = desk.away.as_ref().unwrap().path().to_path_buf();
+        let named = at.join("project.skrib").to_string_lossy().into_owned();
+        let (vm, picked) = (desk.vm.clone(), named.clone());
+        press(&mut desk.tree, move |c| vm.begin_share(c, picked.clone()));
+        desk.finish();
+        skrib_format::read_bundle(&at.join("project-1.skrib").to_string_lossy()).unwrap();
+
+        let (save_as, picked) = (desk.vm.save_as.clone(), named.clone());
+        press(&mut desk.tree, move |c| {
+            save_as.begin(c, picked.clone(), false)
+        });
+        let second = at.join("project-2.skrib");
+        let started = std::time::Instant::now();
+        while !second.exists() && started.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        skrib_format::read_bundle(&second.to_string_lossy()).unwrap();
+        assert!(!Path::new(&named).exists());
+    });
+}
+
 /// The button pressed twice before the save it asked for has landed: the
 /// version on disk is set aside once.
 #[test]
@@ -2301,6 +2356,10 @@ fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
                 Box::new(move |now| not_kept(&why, path, now)),
             ));
         }
+        sentences.push((
+            "onto the name of a list".into(),
+            Box::new(|now| not_kept(&KeepFailed::OntoFolder, "/home/tav/project.skrib", now)),
+        ));
         sentences.push(("folder not whole".into(), Box::new(folder_not_whole)));
         for kept in ["", "/home/tav/set-aside/Novel.skrib"] {
             sentences.push((
@@ -2402,11 +2461,11 @@ fn no_sentence_about_a_copy_that_is_gone_sends_the_writer_back_to_it() {
                 assert_eq!(here, gone, "{name}: one wording is enough");
             }
         }
-        // The other-windows, save-running and unsaved gates; three ways a keep
+        // The other-windows, save-running and unsaved gates; four ways a keep
         // is refused; the folder not whole; two replacements that moved; five
         // folder refusals and the refused request, for a replacement and for a
         // merge; two readings; four merges that wrote nothing.
-        assert_eq!(twins, 3 + 3 + 1 + 2 + 2 * 6 + 3 + 4, "{twins}");
+        assert_eq!(twins, 3 + 4 + 1 + 2 + 2 * 6 + 3 + 4, "{twins}");
     });
 }
 

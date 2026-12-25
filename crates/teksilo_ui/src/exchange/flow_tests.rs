@@ -2721,6 +2721,17 @@ fn a_copy_that_came_is_kept_where_the_writer_chooses_before_it_opens() {
             &crate::copies::agreed_to_replace(Path::new(&mine)),
         );
         assert_eq!(std::fs::read(&mine).unwrap(), before);
+        // Over the manifest of a project kept as a folder: refused, whatever the
+        // dialog agreed to replace, or that project would be lost.
+        let folder_project = tempfile::tempdir().unwrap();
+        let manifest = folder_project.path().join("project.skrib");
+        std::fs::write(&manifest, b"(manifest)").unwrap();
+        keep(
+            &mut host,
+            &manifest.to_string_lossy(),
+            &crate::copies::agreed_to_replace(&manifest),
+        );
+        assert_eq!(std::fs::read(&manifest).unwrap(), b"(manifest)");
         // Over a project open in another window or instance: refused.
         let elsewhere = tempfile::tempdir().unwrap();
         let open_there = elsewhere.path().join("Open elsewhere.skrib");
@@ -2802,6 +2813,34 @@ fn a_copy_that_came_is_kept_where_the_writer_chooses_before_it_opens() {
             })
             .collect();
         assert!(strays.is_empty(), "{strays:?}");
+    });
+}
+
+/// A copy that came, kept under the name of a folder project's list where nothing is,
+/// goes beside it, where it opens.
+#[test]
+fn a_copy_kept_as_project_goes_beside_that_name() {
+    let _one = one_at_a_time();
+    let _registry = IsolatedOpenRegistry::new();
+    with_real_messages(|| {
+        let (mut host, mut guest) = two_computers();
+        guest.add_scene("Written on the laptop");
+        up_to_the_question(&mut host, &mut guest);
+        exchange(&mut host, &mut guest);
+        let incoming = host.ending().incoming().unwrap().to_string();
+        let came = std::fs::read(&incoming).unwrap();
+        compare_what_came(&mut host, &[OPEN_COPY]);
+        let place = tempfile::tempdir().unwrap();
+        let named = place.path().join("project.skrib");
+        let (copies, picked) = (host.copies.clone(), named.to_string_lossy().into_owned());
+        press(&mut host.tree, move |c| {
+            copies.keep_received_at(c, &incoming, &picked, "")
+        });
+        assert!(!named.exists());
+        assert_eq!(
+            std::fs::read(place.path().join("project-1.skrib")).unwrap(),
+            came
+        );
     });
 }
 

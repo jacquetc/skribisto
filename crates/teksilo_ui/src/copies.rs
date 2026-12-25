@@ -578,15 +578,33 @@ pub(crate) fn not_kept(why: &KeepFailed, path: &str, now: CopyNow) -> LocalizedS
         }
         (KeepFailed::Open, CopyNow::Here) => tr!(copies_keep_received_open(path = path)),
         (KeepFailed::Open, CopyNow::Gone) => tr!(copies_keep_received_open_gone(path = path)),
-        (KeepFailed::OntoFolder, CopyNow::Here) => tr!(copies_share_onto_folder(path = path)),
-        (KeepFailed::OntoFolder, CopyNow::Gone) => {
-            tr!(copies_share_onto_folder_gone(path = path))
-        }
+        (KeepFailed::OntoFolder, now) => onto_folder(path, now),
         // Names no next step: one wording.
         (KeepFailed::Io(error), _) => tr!(copies_keep_received_failed(
             path = path,
             error = error.clone()
         )),
+    }
+}
+
+/// What is said of one file not written at `path`, a folder or the name of the list
+/// inside a folder project. Of that name, that one file cannot have it: what is there
+/// may be a whole project in one file as well as such a list.
+fn onto_folder(path: String, now: CopyNow) -> LocalizedString {
+    let place = Path::new(&path);
+    if skrib_format::is_manifest_in_any_case(place) && !place.is_dir() {
+        let file = place
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        return match now {
+            CopyNow::Here => tr!(save_as_name_kept_for_list(file = file)),
+            CopyNow::Gone => tr!(save_as_name_kept_for_list_gone(file = file)),
+        };
+    }
+    match now {
+        CopyNow::Here => tr!(copies_share_onto_folder(path = path)),
+        CopyNow::Gone => tr!(copies_share_onto_folder_gone(path = path)),
     }
 }
 
@@ -878,7 +896,8 @@ impl CopiesViewModel {
     /// was there).
     ///
     /// Refused, before anything is written, onto a project open in any window of
-    /// any instance (this one's included) and onto a folder. The copy is then made
+    /// any instance (this one's included) and onto a folder, or the manifest of a
+    /// project kept as one. The copy is then made
     /// off the window's thread, into a temporary file beside the target, which is
     /// put in its place: the target is the old file or the whole copy, never a
     /// part of it. Just before that last step, [`keep_copy`] asks again whether a
@@ -897,10 +916,14 @@ impl CopiesViewModel {
         agreed: &str,
         guard: Option<Guard>,
     ) {
+        // Beside the name a folder project's list has, which one file cannot take.
+        let (place, agreed) =
+            crate::shared::import_destination::picked_file(target, |_| agreed.to_string());
+        let (target, agreed) = (place.as_str(), agreed.as_str());
         let mine = self.project_path();
         let early = if open_at(Path::new(target), mine.as_deref()) {
             Some(KeepFailed::Open)
-        } else if Path::new(target).is_dir() {
+        } else if skrib_format::is_folder_or_its_manifest(Path::new(target)) {
             Some(KeepFailed::OntoFolder)
         } else {
             None
@@ -1170,8 +1193,16 @@ impl CopiesViewModel {
     /// operation's saves never write over a save that came in between (they go
     /// ahead only over what this session last left there), and a mark that could
     /// not be put down then is put down by the project's next save.
+    ///
+    /// Under the name a folder project's list has, where nothing is, the copy goes
+    /// beside it ([`skrib_format::free_place_for_one_file`]); the toasts name it.
     fn begin_share(&self, ctx: &mut EventContext, target: String) {
-        use crate::shared::import_destination::{TARGET_IMPORTING, refuse_if_importing};
+        use crate::shared::import_destination::{
+            TARGET_IMPORTING, picked_file, refuse_if_importing,
+        };
+        // The one file the copy may replace: the one that was there when the
+        // writer picked the place and agreed.
+        let (target, replace) = picked_file(&target, agreed_to_replace);
         if refuse_if_importing(ctx, &target, &TARGET_IMPORTING) {
             return;
         }
@@ -1179,12 +1210,6 @@ impl CopiesViewModel {
             self.refuse(ctx, Toast::error(tr!(copies_flush_failed())));
             return;
         }
-        // The one file the copy may replace: the one that was there when the
-        // writer picked the place and agreed.
-        let replace = match skrib_format::disk_state::probe(Path::new(&target)) {
-            Ok(skrib_format::disk_state::DiskState::File { digest, .. }) => digest,
-            _ => String::new(),
-        };
         // What the writer called the copy: the name they gave its file.
         let label = Path::new(&target)
             .file_stem()
@@ -1561,7 +1586,11 @@ impl CopiesViewModel {
             ),
             Wording::Unreadable => (
                 tr!(copies_unreadable_title()),
-                tr!(copies_unreadable_text(name = name)),
+                // A sound project under a name that keeps it from being read.
+                match skrib_format::one_file_named_as_a_manifest(&other) {
+                    Some(file) => crate::project::one_file_named_as_list(&file),
+                    None => tr!(copies_unreadable_text(name = name)),
+                },
                 None,
             ),
             // The one answer whose text names a next step ("update, then bring
@@ -2279,7 +2308,7 @@ pub(crate) fn share_failed(error: &str) -> LocalizedString {
     } else if says(error, COPY_ONTO_PROJECT_TAG) {
         tr!(copies_share_onto_project())
     } else if let Some(path) = tagged(error, COPY_ONTO_FOLDER_TAG) {
-        tr!(copies_share_onto_folder(path = path))
+        onto_folder(path, CopyNow::Here)
     } else if says(error, COPY_NOT_SAVED_TAG) {
         tr!(copies_share_not_saved())
     } else if says(error, COPY_SOURCE_NOT_SAVED_TAG) {
@@ -2494,6 +2523,31 @@ mod tests {
             Some("/home/tav/Copies")
         );
         assert_eq!(tagged("disk full", COPY_ONTO_FOLDER_TAG), None);
+    }
+
+    /// One file refused under the name of a folder project's list says that of the name,
+    /// not that the file there is a project kept as a folder; a folder is still said to
+    /// be one. With the copy gone, no other name is asked for.
+    #[test]
+    fn a_copy_refused_under_the_name_of_a_list_says_so() {
+        crate::test_support::with_real_messages(|| {
+            let kept = |path: &str, now| not_kept(&KeepFailed::OntoFolder, path, now).resolve_now();
+            let shared = share_failed(&frontend::common::refusal_tags::with_path(
+                COPY_ONTO_FOLDER_TAG,
+                "/home/tav/Books/project.skrib",
+            ))
+            .resolve_now();
+            let here = kept("/home/tav/Books/project.skrib", CopyNow::Here);
+            assert_eq!(shared, here);
+            assert!(here.contains("a single file cannot be called"), "{here}");
+            assert!(here.ends_with("Choose another name."), "{here}");
+            let gone = kept("/home/tav/Books/project.skrib", CopyNow::Gone);
+            assert!(gone.contains("a single file cannot be called"), "{gone}");
+            assert!(!gone.contains("Choose"), "{gone}");
+            assert!(
+                kept("/home/tav/Books", CopyNow::Here).contains("is a project kept as a folder")
+            );
+        });
     }
 
     /// The failures a writer can act on are worded with the path they name,

@@ -236,13 +236,8 @@ struct VersionProbe {
 fn probe_text(path: &str, shape: SkribShape) -> anyhow::Result<String> {
     match shape {
         SkribShape::ExplodedFolder => {
-            // Refused through a link before a byte of it is read, as the folder reader
-            // that follows would refuse it.
-            let root = folder_root(path);
-            let manifest_path = root.join(MANIFEST_NAME);
-            crate::media::refuse_link(&root, &manifest_path, "the manifest")?;
-            std::fs::read_to_string(&manifest_path)
-                .with_context(|| format!("reading {}", manifest_path.display()))
+            // As the folder reader that follows reads it, refusals included.
+            crate::shape::read_manifest_text(&folder_root(path))
         }
         SkribShape::ZipFile => {
             // Streams ONLY the `project.skrib` entry, mirroring `peek_manifest`'s zip
@@ -273,7 +268,7 @@ fn probe_text(path: &str, shape: SkribShape) -> anyhow::Result<String> {
 /// The sole authority on "too new to open" — see the module docs for why
 /// `migrate_bundle` must not second-guess it.
 pub(crate) fn check_version_gate(path: &str, shape: SkribShape) -> Result<(), SkribFormatError> {
-    let text = probe_text(path, shape).map_err(SkribFormatError::Unreadable)?;
+    let text = probe_text(path, shape).map_err(SkribFormatError::from)?;
     let probe: VersionProbe = ron::from_str(&text)
         .with_context(|| format!("parsing {MANIFEST_NAME} version fields from '{path}'"))
         .map_err(SkribFormatError::Unreadable)?;

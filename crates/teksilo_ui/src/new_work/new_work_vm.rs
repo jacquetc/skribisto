@@ -225,7 +225,11 @@ fn build_target_path(dir: &str, name: &str, format_idx: usize) -> String {
     } else {
         format!("{slug}.skrib")
     };
-    Path::new(dir).join(leaf).to_string_lossy().into_owned()
+    // A book called "Project" goes beside the name a folder project's list has; the
+    // form shows the name it takes.
+    skrib_format::place_for_one_file(&Path::new(dir).join(leaf))
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Filesystem-forbidden characters (POSIX separators + the Windows set); each
@@ -1556,6 +1560,28 @@ mod tests {
             }
         }
         assert_eq!(std::fs::read(&existing).unwrap(), b"PK");
+    }
+
+    /// A work named "Project" goes beside `project.skrib`, the name of a folder
+    /// project's list, which stays as it is: the form shows the name taken, and the
+    /// project created saves again and opens.
+    #[test]
+    #[cfg(not(feature = "mocks"))]
+    fn a_work_called_project_never_takes_the_name_of_a_manifest() {
+        let _registry = crate::test_support::IsolatedOpenRegistry::new();
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = dir.path().join("project.skrib");
+        std::fs::write(&manifest, b"(manifest)").unwrap();
+        let (vm, app_ctx, mut tree) = filled_in("Project", dir.path());
+        let shown = vm.target_path().get();
+        assert_eq!(Path::new(&shown), dir.path().join("project-1.skrib"));
+        assert!(vm.can_create().get());
+        let creating = vm.clone();
+        crate::test_support::press(&mut tree, move |c| {
+            creating.create(c, None);
+        });
+        assert_eq!(works(&app_ctx), vec!["Project".to_string()]);
+        assert_eq!(std::fs::read(&manifest).unwrap(), b"(manifest)");
     }
 
     /// A project open in a window is never replaced: Create refuses it with the reason,

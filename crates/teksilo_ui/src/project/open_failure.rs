@@ -75,6 +75,12 @@ fn open_failure_parts(path: &str, error: &anyhow::Error) -> (LocalizedString, Lo
                 supported = *supported as i64,
             )),
         ),
+        Some(SkribFormatError::OneFileNamedAsManifest { path }) => (
+            tr!(could_not_open_work(
+                file = display_name(&path.to_string_lossy())
+            )),
+            one_file_named_as_list(path),
+        ),
         // Everything else already says something specific and true — it just needed the
         // chain kept intact on the way here.
         _ => (
@@ -82,6 +88,15 @@ fn open_failure_parts(path: &str, error: &anyhow::Error) -> (LocalizedString, Lo
             lit!(format!("{error:#}")),
         ),
     }
+}
+
+/// What to do about `file`, a whole project in one file under the name of the list
+/// inside a folder project: rename it.
+pub(crate) fn one_file_named_as_list(file: &std::path::Path) -> LocalizedString {
+    tr!(one_file_named_as_list(
+        path = file.to_string_lossy().into_owned(),
+        example = display_name(&skrib_format::place_for_one_file(file).to_string_lossy()),
+    ))
 }
 
 /// The toast for a project not opened because an import is still writing it: opened
@@ -196,6 +211,28 @@ mod tests {
     /// "From the future" is the one failure worth its own wording, because it is the one
     /// the reader can act on. `downcast_ref` must find it through the context layers
     /// stacked on top by the use case and the frontend command.
+    /// A sound project under the name of a folder's list is told by the file, not the
+    /// folder it is recorded as, and the way out is in the writer's language.
+    #[test]
+    fn one_file_named_as_a_list_says_to_rename_it() {
+        for (locale, rename) in [
+            ("en-US", "rename the file"),
+            ("fr-FR", "renommez le fichier"),
+        ] {
+            crate::test_support::with_shipped_messages(locale, || {
+                let err = anyhow::Error::new(SkribFormatError::OneFileNamedAsManifest {
+                    path: "/home/tav/Books/project.skrib".into(),
+                })
+                .context("reading project '/home/tav/Books'");
+                let (title, body) = open_failure_parts("/home/tav/Books", &err);
+                assert!(title.resolve_now().contains("project.skrib"));
+                let body = body.resolve_now();
+                assert!(body.contains(rename), "{body}");
+                assert!(body.contains("project-1.skrib"), "{body}");
+            });
+        }
+    }
+
     #[test]
     fn a_too_new_file_gets_its_own_actionable_message_through_the_context_layers() {
         with_messages(|| {

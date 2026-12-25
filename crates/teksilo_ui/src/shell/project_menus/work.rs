@@ -123,10 +123,7 @@ pub(super) fn menu(m: MenuItems, parts: &ProjectMenuParts) -> MenuItems {
                     crate::models::FolderPurpose::SaveAs,
                     FileDialogRequest::save_file()
                         .title(tr!(dialog_save_as_file_title()).resolve_now())
-                        .default_file_name(format!(
-                            "{}.skrib",
-                            crate::project_stem(&ctx, &file_ids)
-                        ))
+                        .default_file_name(save_as_file_name(&ctx, &file_ids))
                         .add_filter(tr!(dialog_filter_skrib()).resolve_now(), &["skrib"]),
                 );
                 let _ = ectx.save_file(req, move |res, ectx2| {
@@ -360,4 +357,53 @@ pub(crate) fn save_as_folder(
             vm.begin(ectx2, target, true);
         }
     });
+}
+
+/// The name the Save As dialog proposes for one file: the open project's, unless that is
+/// `project.skrib`, which one file cannot take (a project kept in a folder "project").
+fn save_as_file_name(ctx: &frontend::AppContext, ids: &crate::app_ids::AppIds) -> String {
+    let name = format!("{}.skrib", crate::project_stem(ctx, ids));
+    skrib_format::place_for_one_file(std::path::Path::new(&name))
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[cfg(all(test, not(feature = "mocks")))]
+mod tests {
+    use super::*;
+    use crate::test_support::RealProject;
+
+    /// The dialog proposes the project's name, and never the one a folder project's
+    /// list has: that of a project kept in a folder "project".
+    #[test]
+    fn the_save_as_dialog_never_proposes_the_name_of_a_list() {
+        let novel = RealProject::folder_novel();
+        novel.save();
+        let (path, dir) = novel.into_place();
+        for (folder, proposed) in [
+            ("Tidewrack", "Tidewrack.skrib"),
+            ("project", "project-1.skrib"),
+            ("Project", "Project-1.skrib"),
+        ] {
+            let away = tempfile::tempdir().unwrap();
+            let here = away.path().join(folder);
+            copy_folder(&path, &here);
+            let project = RealProject::opened(here, away);
+            assert_eq!(save_as_file_name(&project.app_ctx, &project.ids), proposed);
+        }
+        drop(dir);
+    }
+
+    fn copy_folder(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let at = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy_folder(&entry.path(), &at);
+            } else {
+                std::fs::copy(entry.path(), at).unwrap();
+            }
+        }
+    }
 }

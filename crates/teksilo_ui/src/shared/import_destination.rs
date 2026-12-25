@@ -83,15 +83,36 @@ pub(crate) fn build_target(dir: &str, name: &str) -> String {
             target.push(part);
         }
     }
-    target.to_string_lossy().into_owned()
+    // One file cannot take the name of a folder project's list; the form shows the name
+    // it takes instead.
+    skrib_format::place_for_one_file(&target)
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Where one file goes when the writer picked `picked` in a file dialog, and the digest
+/// of the file it may replace there (empty: none).
+///
+/// `agreed` reads that digest at the place picked, which is what the dialog asked
+/// about. A file moved beside the name a folder project's list has
+/// ([`skrib_format::free_place_for_one_file`]) replaces nothing: nobody was asked about
+/// what may appear there meanwhile.
+pub(crate) fn picked_file(picked: &str, agreed: impl FnOnce(&Path) -> String) -> (String, String) {
+    let place = skrib_format::free_place_for_one_file(Path::new(picked));
+    if place == Path::new(picked) {
+        (picked.to_string(), agreed(&place))
+    } else {
+        (place.to_string_lossy().into_owned(), String::new())
+    }
 }
 
 fn name_state(target: &str, messages: &DestinationMessages) -> ValidationState {
     if target.is_empty() {
         ValidationState::Error((messages.name_required)())
-    } else if Path::new(target).is_dir() {
-        // Offering to replace it would only end, once the whole project had been
-        // converted, in a rename no platform performs.
+    } else if skrib_format::is_folder_or_its_manifest(Path::new(target)) {
+        // Offering to replace a folder would only end, once the whole project had been
+        // converted, in a rename no platform performs; replacing the manifest of a
+        // project kept as one, in the loss of that project. The importer refuses both.
         ValidationState::Error((messages.name_is_folder)())
     } else if Path::new(target).exists() {
         ValidationState::Warning((messages.name_exists)())
@@ -738,6 +759,45 @@ mod tests {
             matches!(dest.name_validation().get(), ValidationState::Error(m) if m.resolve_now() == "a folder")
         );
         assert!(!dest.is_ready().get(), "Import stays off");
+    }
+
+    /// A place moved from under a folder project's name replaces nothing, whatever is
+    /// there by then; any other keeps what the writer agreed to.
+    #[test]
+    fn a_picked_file_that_is_moved_replaces_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let picked = |name: &str| {
+            let at = dir.path().join(name).to_string_lossy().into_owned();
+            picked_file(&at, |_| "what is there".to_string())
+        };
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        assert_eq!(
+            picked("Novel.skrib"),
+            (at("Novel.skrib"), "what is there".to_string())
+        );
+        assert_eq!(
+            picked("project.skrib"),
+            (at("project-1.skrib"), String::new())
+        );
+    }
+
+    /// A project named "project" goes beside the `project.skrib` of a project kept as a
+    /// folder, and the form shows it; under that name the import would be refused.
+    #[test]
+    fn a_project_called_project_never_takes_the_name_of_a_manifest() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = dir.path().join("project.skrib");
+        std::fs::write(&manifest, b"(manifest)").unwrap();
+        let dest = ImportDestination::new(&MESSAGES);
+        dest.location()
+            .set(dir.path().to_string_lossy().into_owned());
+        dest.name().set("project".into());
+        let beside = dir.path().join("project-1.skrib");
+        assert_eq!(Path::new(&dest.target_path().get()), beside);
+        assert_eq!(Path::new(&dest.target()), beside);
+        assert!(dest.is_ready().get());
+        assert!(matches!(name_state(&manifest.to_string_lossy(), &MESSAGES),
+                ValidationState::Error(m) if m.resolve_now() == "a folder"));
     }
 
     /// Reading the verdicts never touches the disk: a file created behind the

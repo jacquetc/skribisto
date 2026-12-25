@@ -1258,6 +1258,32 @@ fn write_project(
     folder: Option<&mut skrib::FolderTerms>,
     mark: Mark<'_>,
 ) -> Result<(String, skrib::Written, String)> {
+    // A single file is replaced whole; a folder is written file by file, and what no
+    // list names stays in it. So a project never goes into the folder of another one,
+    // whose files it would then carry as its own. Every caller refuses such a folder
+    // before this; no route may write into one because a caller forgot to.
+    if shape == SkribShape::ExplodedFolder && holds_another_project(&target, &g.work.unique_id) {
+        return Err(anyhow!(
+            "'{target}' already holds another project; nothing was written"
+        ));
+    }
+    // And one file never goes by the name of a folder project's list: it could be
+    // neither saved again nor opened. A project that opened can always be saved: one
+    // called `Project.skrib` is written back there, whatever became of the file since.
+    let place = Path::new(&target);
+    let opened = || {
+        g.work_info.as_ref().and_then(|wi| wi.file_name.as_deref()) == Some(target.as_str())
+            || skrib::is_whole_project(place)
+    };
+    if shape != SkribShape::ExplodedFolder
+        && (place.is_dir()
+            || place.file_name().is_some_and(|n| n == skrib::MANIFEST_NAME)
+            || (skrib::is_folder_or_its_manifest(place) && !opened()))
+    {
+        return Err(anyhow!(
+            "one file cannot be written at '{target}': a folder is there, or it is the name of the list of a project kept as a folder; nothing was written"
+        ));
+    }
     let mut bundle = skrib::from_entities(
         &g.work,
         &g.tags,

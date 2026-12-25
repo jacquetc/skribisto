@@ -24,6 +24,7 @@ pub mod project_switcher;
 mod quit_sequencer_vm;
 pub mod save_failed_question;
 
+pub(crate) use open_failure::one_file_named_as_list;
 pub use open_failure::{import_in_flight_toast, open_failure_toast};
 pub use project_lifecycle_vm::ProjectLifecycleViewModel;
 pub(crate) use project_lifecycle_vm::reload_personal_words;

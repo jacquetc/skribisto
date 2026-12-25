@@ -270,6 +270,10 @@ pub const SAVE_AS_REFUSED_TAG: &str = "save-as-target-changed:";
 /// name would stay or go file by file, and the result would be neither project.
 pub const SAVE_AS_FOLDER_HOLDS_TAG: &str = "save-as-folder-holds-files:";
 
+/// How the error of a Save As to one file under the name of a folder project's list
+/// (`project.skrib`) starts, followed by the path. The UI words it.
+pub const SAVE_AS_NAME_KEPT_TAG: &str = "save-as-name-kept-for-list:";
+
 fn run_save_as(
     uow: &dyn SaveAsUnitOfWorkTrait,
     dto: &SaveAsDto,
@@ -294,6 +298,17 @@ fn run_save_as(
         return Err(anyhow!(
             "'{target}' already holds another project; choose another folder"
         ));
+    }
+    // One file never takes the name of a folder project's list, there or not, the
+    // session's own included: over that list, the rest of the project would stay around
+    // a file that is no longer it; in an empty folder, the file would not open.
+    let place = std::path::Path::new(&target);
+    if !dto.as_folder && skrib_format::is_folder_or_its_manifest(place) {
+        return Err(if place.is_dir() {
+            anyhow!("{SAVE_AS_FOLDER_HOLDS_TAG}{target}")
+        } else {
+            anyhow!("{SAVE_AS_NAME_KEPT_TAG}{target}")
+        });
     }
     // The per-project media directory, resolved from where the project's bytes
     // are *now* — its current path — not from where this Save As is about to put

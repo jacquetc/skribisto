@@ -37,6 +37,9 @@ pub enum SkribFormatError {
         requires_at_least: u32,
         supported: u32,
     },
+    /// `path`, called `project.skrib` as the list inside a folder project is, is a whole
+    /// project in one file. The file is sound, and opens under another name.
+    OneFileNamedAsManifest { path: std::path::PathBuf },
     /// `format_version` is 0 — no build ever wrote that, so the manifest is bogus.
     InvalidVersion,
     /// Everything else: corrupt RON, a missing blob, an unrecognised header, I/O failure,
@@ -55,6 +58,12 @@ impl fmt::Display for SkribFormatError {
                 f,
                 "this .skrib needs format {requires_at_least} or newer to open \
                  (written by format {written_by}; this build supports up to {supported})"
+            ),
+            Self::OneFileNamedAsManifest { path } => write!(
+                f,
+                "{} is a whole project in one file, under the name of the list of a \
+                 project kept as a folder; rename the file to open it",
+                path.display()
             ),
             Self::InvalidVersion => write!(f, "invalid .skrib: format_version is 0"),
             Self::Unreadable(e) => write!(f, "{e}"),
@@ -76,7 +85,8 @@ impl std::error::Error for SkribFormatError {
 }
 
 impl From<anyhow::Error> for SkribFormatError {
+    /// One of these kept inside an `anyhow::Error` on the way comes back as it was.
     fn from(e: anyhow::Error) -> Self {
-        Self::Unreadable(e)
+        e.downcast().unwrap_or_else(Self::Unreadable)
     }
 }

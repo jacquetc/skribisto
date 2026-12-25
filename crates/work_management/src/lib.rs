@@ -40,6 +40,6 @@ pub use dtos::*;
 /// Asked by the UI before a folder Save As, so the writer can pick another place
 /// instead of the backend refusing after the fact.
 pub use use_cases::save_as_uc::{
-    SAVE_AS_FOLDER_HOLDS_TAG, SAVE_AS_REFUSED_TAG, folder_holds_another_project,
-    save_as_putting_back,
+    SAVE_AS_FOLDER_HOLDS_TAG, SAVE_AS_NAME_KEPT_TAG, SAVE_AS_REFUSED_TAG,
+    folder_holds_another_project, save_as_putting_back,
 };

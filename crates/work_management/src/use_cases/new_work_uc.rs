@@ -135,6 +135,28 @@ impl NewWorkUseCase {
             anyhow::bail!("new work has no file name — choose a name and location");
         }
 
+        // A project kept as a folder is written file by file, so in a folder that holds
+        // something the files no list names would stay, and the next opening would read
+        // them as this project's: those of the project replaced, or the writer's own.
+        // Neither can be told from the other, so none is removed: the folder is refused,
+        // as Save As refuses it, whichever way it is named. The UI refuses it first; this
+        // is what every other caller gets, and a folder that came there since.
+        if super::save_as_uc::folder_holds_another_project(&dto.file_name, "", None) {
+            anyhow::bail!(
+                "the folder '{}' already holds another project or other files; choose another place",
+                skrib_format::folder_root(&dto.file_name).display()
+            );
+        }
+
+        if !dto.is_folder
+            && skrib_format::is_folder_or_its_manifest(std::path::Path::new(&dto.file_name))
+        {
+            anyhow::bail!(
+                "one file cannot be called '{}': a folder is there, or it is the name of the list of a project kept as a folder; choose another name",
+                dto.file_name
+            );
+        }
+
         // Checked before anything is written: names from another ladder would put every
         // rung in the wrong bucket.
         let ladder = ladder_of(&dto.status_ladder);

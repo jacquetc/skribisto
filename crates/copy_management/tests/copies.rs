@@ -452,6 +452,27 @@ fn a_copy_holds_what_is_in_the_window_and_so_does_the_project_file() {
     assert_eq!(seen.other_texts_changed, 0);
 }
 
+/// A copy written for another device, named "project", opens there and saves again.
+#[test]
+fn a_shared_copy_called_project_opens_and_saves_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+    let away = tempfile::tempdir().unwrap();
+    let named = away.path().join("project.skrib");
+    let refused = here.try_share(&named, "", "").unwrap_err();
+    assert!(
+        refused.contains(copy_management::COPY_ONTO_FOLDER_TAG),
+        "{refused}"
+    );
+    assert!(!named.exists());
+    let path = skrib_format::free_place_for_one_file(&named);
+    here.try_share(&path, "", "").unwrap();
+    let there = Desk::open(&path);
+    there.save();
+    there.save();
+    Desk::open(&path);
+}
+
 #[test]
 fn a_copy_is_never_written_over_the_project_a_folder_or_a_file_nobody_agreed_to() {
     let dir = tempfile::tempdir().unwrap();
@@ -472,6 +493,20 @@ fn a_copy_is_never_written_over_the_project_a_folder_or_a_file_nobody_agreed_to(
         onto_folder.contains(copy_management::COPY_ONTO_FOLDER_TAG),
         "{onto_folder}"
     );
+
+    // Nor over the manifest of a project kept as a folder, whose digest the caller
+    // gives: the writer agreed to replace a file, not to lose a project.
+    let other = Desk::create(&dir.path().join("Other"), true);
+    let manifest = other.path.join("project.skrib");
+    let list = std::fs::read(&manifest).unwrap();
+    let onto_manifest = here
+        .try_share(&manifest, "", &digest_of(&manifest))
+        .unwrap_err();
+    assert!(
+        onto_manifest.contains(copy_management::COPY_ONTO_FOLDER_TAG),
+        "{onto_manifest}"
+    );
+    assert_eq!(std::fs::read(&manifest).unwrap(), list);
 
     let taken = dir.path().join("taken.skrib");
     std::fs::write(&taken, b"somebody's file").unwrap();

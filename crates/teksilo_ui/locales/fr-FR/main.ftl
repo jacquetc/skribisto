@@ -986,6 +986,7 @@ could-not-open-work = Impossible d’ouvrir « { $file } »
 # nouveau), $supported la plus récente que cette version comprend.
 could-not-open-work-too-new = « { $file } » nécessite une version plus récente de Skribisto
 could-not-open-work-too-new-detail = Enregistré au format Skribisto { $written_by } ; son ouverture nécessite le format { $requires } ou plus récent, or cette version ne prend en charge que le format { $supported } au maximum. Mettez Skribisto à jour pour l’ouvrir.
+one-file-named-as-list = { $path } est un projet entier dans un seul fichier, sous un nom que Skribisto réserve à la liste d’un projet conservé en dossier. Rien n’en est perdu : renommez le fichier, par exemple en { $example }, puis ouvrez-le.
 could-not-open-work-importing = « { $file } » est en cours d’écriture par un import
 could-not-open-work-importing-detail = Un import réécrit ce projet et n’est pas terminé. Ouvrez-le une fois l’import achevé : ouvert maintenant, il montrerait le projet que l’import remplace, et son prochain enregistrement réécrirait ce projet par-dessus l’import.
 could-not-open-example = Impossible d’ouvrir l’exemple : { $error }
@@ -5142,6 +5143,8 @@ disk-history-no-aside-folder = L’historique illisible n’a pas pu être mis d
 disk-history-set-aside-failed = L’historique illisible n’a pas pu être mis de côté, rien n’a donc été enregistré : { $error }
 save-as-target-changed = Rien n’a été enregistré : le fichier { $path } a changé après que vous l’avez choisi. Utilisez de nouveau Enregistrer sous.
 save-as-folder-holds-files = Rien n’a été enregistré : le dossier { $path } contient déjà des fichiers. Une œuvre en dossier s’enregistre dans un dossier nouveau ou vide.
+save-as-name-kept-for-list = Rien n’a été enregistré : un fichier unique ne peut pas s’appeler { $file }, nom que Skribisto réserve à la liste d’un projet conservé en dossier. Choisissez un autre nom.
+save-as-name-kept-for-list-gone = Rien n’a été enregistré : un fichier unique ne peut pas s’appeler { $file }, nom que Skribisto réserve à la liste d’un projet conservé en dossier.
 backups-row-set-aside = Version mise de côté · { $detail }
 backups-row-rescue = Copie de secours de modifications non enregistrées · { $detail }
 backup-choice-heading-set-aside = Vous avez ouvert une version mise de côté
