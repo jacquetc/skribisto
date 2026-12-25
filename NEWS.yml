@@ -6,6 +6,7 @@ Description:
 - "Creating a project, importing one, saving under another name or keeping a copy can no longer replace the project.skrib file inside a project kept as a folder, which is that project's own list. Until now the rest of the project stayed around the new file, and the folder opened as neither. A new project kept as a folder no longer goes into a folder that already holds files either"
 - "A project kept as one file and called \"Project\" can be saved and opened again. Until now it was saved once as project.skrib, a name kept for projects saved as folders, and never again. It is now called project-1.skrib. If you have such a file, nothing in it is lost: rename it, then open it. Skribisto says so when you try to open it"
 - "Restoring a backup of a project that was one file called project.skrib no longer replaces the whole folder the file is in"
+- "A backup made after another project took the place of the open project's file no longer holds that other project's history"
 ---
 Version: 3.7.1
 Date: 2026-12-23

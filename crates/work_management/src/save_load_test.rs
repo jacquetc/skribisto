@@ -5204,6 +5204,90 @@ fn a_backup_carries_unmodelled_files_and_the_contributors_current_state() {
     );
 }
 
+/// A backup is written from the open project, with the history and the unmodelled
+/// files of the file it was opened from. When another project has taken the place of
+/// that file in the meantime, those are the other project's own: a backup that took
+/// them would hold versions of a manuscript that is not its own, and give them to the
+/// open project when it is restored.
+#[test]
+fn a_backup_takes_nothing_from_another_project_put_in_its_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir
+        .path()
+        .join("tidewrack.skrib")
+        .to_string_lossy()
+        .into_owned();
+    let mut mine = sample_bundle();
+    mine.manifest.work.unique_id = "the-open-project".into();
+    let my_state = skrib::lineage::state_fingerprint(&mine);
+    mine.lineage.stamp(&my_state, &Utc::now().to_rfc3339());
+    skrib::write_bundle(&path, SkribShape::ZipFile, &mine).unwrap();
+
+    let db = DbContext::new().unwrap();
+    let hub = Arc::new(EventHub::new());
+    work_management_controller::load_work(
+        &db,
+        &hub,
+        &LoadWorkDto {
+            media_root: String::new(),
+            file_name: path.clone(),
+        },
+    )
+    .expect("load");
+
+    let mut other = sample_bundle();
+    other.manifest.work.unique_id = "another-project".into();
+    skrib::history::record(&mut other, Utc::now());
+    other.carried.insert(
+        "ext/data.ron".into(),
+        skrib::CarriedFile::new(b"(of: \"another project\")".to_vec()),
+    );
+    let their_state = skrib::lineage::state_fingerprint(&other);
+    other.lineage.stamp(&their_state, &Utc::now().to_rfc3339());
+    skrib::write_bundle(&path, SkribShape::ZipFile, &other).unwrap();
+    let there = skrib::read_bundle(&path).unwrap();
+    assert!(!there.history.is_empty() && !there.carried.is_empty());
+
+    let dest = dir.path().join("backups");
+    std::fs::create_dir_all(&dest).unwrap();
+    let res = BackupNowUseCase::new(
+        Box::new(BackupNowUnitOfWorkFactory::new(&db, &hub)),
+        &plain_backup_dto(
+            live_work_id(&db),
+            vec![dest.to_str().unwrap().to_string()],
+            vec![],
+        ),
+    )
+    .execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    .expect("backup");
+
+    let backup = skrib::read_bundle(&res.succeeded_paths[0]).expect("read the backup");
+    assert_eq!(backup.manifest.work.unique_id, "the-open-project");
+    assert!(
+        !backup.binders.is_empty(),
+        "the open project is what is backed up"
+    );
+    assert_eq!(
+        backup.carried.keys().collect::<Vec<_>>(),
+        Vec::<&String>::new(),
+        "the other project's files are in the backup"
+    );
+    assert!(
+        backup.history.is_empty(),
+        "the other project's history is in the backup"
+    );
+    assert!(there.lineage.record.is_some());
+    let record = backup.lineage.record.as_ref().expect("a record");
+    assert!(
+        record.occurrences().any(|(state, _)| state == my_state),
+        "the backup lost the open project's own line"
+    );
+    assert!(
+        !format!("{:?}", backup.lineage).contains(&their_state),
+        "the backup names a state of the other project"
+    );
+}
+
 /// **Two projects open at once, and each event names exactly one of them.**
 ///
 /// The whole point of the payload being `unique_id` rather than a store id: a

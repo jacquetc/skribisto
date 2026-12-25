@@ -1069,7 +1069,7 @@ pub(crate) fn loaded_binder_item_uids(loaded: &skrib_format::LoadedWork) -> Vec<
 /// replaced manuscript inside the new one, to travel with it wherever it is sent.
 /// Only a readable manifest naming another project counts: a source with no manifest
 /// (none yet, or a legacy file) has nothing of another project's to carry.
-fn holds_another_project(source: &str, unique_id: &str) -> bool {
+pub(crate) fn holds_another_project(source: &str, unique_id: &str) -> bool {
     if unique_id.is_empty() {
         return false;
     }

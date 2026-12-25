@@ -342,7 +342,13 @@ fn run_backup(
     // Before the fingerprint on purpose: `CarriedFile` serialises its digest for
     // exactly this reason, so a project whose only change is an extension's own
     // data is not skipped as unchanged.
-    bundle.carried = skrib::carry::load_for_save(&source, &bundle.resources)?;
+    //
+    // Unless the file there is another project's by now: its files, its history and
+    // its lineage are its own, and a save takes none of them either.
+    let foreign = work_io::holds_another_project(&source, &unique_id);
+    if !foreign {
+        bundle.carried = skrib::carry::load_for_save(&source, &bundle.resources)?;
+    }
     for (path, bytes) in contributed {
         bundle.carried.insert(path, skrib::CarriedFile::new(bytes));
     }
@@ -353,16 +359,20 @@ fn run_backup(
     // Without this a restore would hand back the manuscript with its past erased —
     // and since the fingerprint above is computed *before* this line (and the log is
     // `#[serde(skip)]` besides), carrying it cannot perturb skip-if-unchanged.
-    bundle.history = skrib::history::load(&source);
+    if !foreign {
+        bundle.history = skrib::history::load(&source);
+    }
     // And its lineage, with the head on the state the backup holds: the store may
     // be ahead of the project's file, and a backup restored later must say which
     // state it is.
-    bundle.lineage = skrib::lineage::load(&source);
+    if !foreign {
+        bundle.lineage = skrib::lineage::load(&source);
+    }
     // The file on disk may be another computer's, put there by a sync service
     // while this window holds the writer's own version: the backup is a state
     // of this session's line, and the other computer's versions in the history
     // are marked as of its line (`work_io::own_line`).
-    crate::work_io::own_line(&mut bundle.lineage, work, &unique_id).apply(&mut bundle.history);
+    work_io::own_line(&mut bundle.lineage, work, &unique_id).apply(&mut bundle.history);
     let state = skrib::lineage::state_fingerprint(&bundle);
     crate::work_io::stamp_lineage(
         &mut bundle.lineage,
