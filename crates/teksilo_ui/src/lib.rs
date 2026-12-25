@@ -698,7 +698,7 @@ pub fn run() {
     // last-write-wins compromise for app_state readers; the attach/menu/dock
     // paths use constructor-threaded handles and are correct.
 
-    TeksiloAppBuilder::new()
+    identity::identify(TeksiloAppBuilder::new())
         .theme(theme)
         // After `.theme`, which resets the mode to Manual. Under *System* the
         // desktop decides light or dark for every window, now and as it
@@ -706,7 +706,6 @@ pub fn run() {
         // that fills that slot, inside `--style`.
         .native_theme(startup::desktop_theme(&themes))
         .theme_mode(theme_mode)
-        .application("eu", "skribisto", "Skribisto")
         .settings(SettingsBundle::new().with_window_state(true))
         // Ship the writing serifs so the manuscript defaults render everywhere
         // and the typeface picker lists them (additive; Inter stays the default).

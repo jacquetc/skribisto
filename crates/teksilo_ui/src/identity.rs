@@ -397,6 +397,26 @@ pub fn app_paths() -> Option<AppPaths> {
     current().app_paths()
 }
 
+/// Tell the application builder who is running: everything it keeps on disk (the
+/// settings store, the windows' places, the notifications, the inspector's state) is
+/// then in the directories [`app_paths`] names, the ones the start-up read.
+///
+/// **The only way this crate should identify the builder.** A triple written out
+/// there gave the community's `general.toml` to write whoever was running, while the
+/// start-up read a registered identity's own.
+///
+/// # Panics
+///
+/// Where no home directory is detectable, as the builder itself does: without one
+/// there is nowhere to keep the settings.
+#[must_use]
+pub(crate) fn identify(
+    builder: teksilo::app::TeksiloAppBuilder,
+) -> teksilo::app::TeksiloAppBuilder {
+    let id = current();
+    builder.application(&id.qualifier, &id.organization, &id.application)
+}
+
 /// Where this edition asks whether a newer release exists, or `None` when it
 /// never asks. See [`AppIdentity::update_feed`].
 pub fn update_feed() -> Option<String> {
@@ -823,6 +843,38 @@ mod tests {
         );
     }
 
+    /// The windows keep their settings where the start-up reads them, whoever is
+    /// running. The builder used to be given the community's triple outright, so under a
+    /// registered identity one `general.toml` was read and another written.
+    #[test]
+    fn the_builder_keeps_its_files_in_the_running_identity_s_directories() {
+        let _serial = lock_for_test();
+        let of_the_builder = || {
+            let builder = identify(teksilo::app::TeksiloAppBuilder::new());
+            let paths = builder.configured_app_paths().expect("it is identified");
+            (
+                paths.config_file("general"),
+                paths.data_file("window_state"),
+            )
+        };
+        let of_the_start_up = || {
+            let paths = app_paths().expect("a home directory is detectable in tests");
+            (
+                paths.config_file("general"),
+                paths.data_file("window_state"),
+            )
+        };
+        let community = of_the_builder();
+        assert_eq!(community, of_the_start_up());
+        let literal = AppPaths::new("eu", "skribisto", "Skribisto").expect("a home directory");
+        assert_eq!(community.0, literal.config_file("general"));
+        assert_eq!(community.1, literal.data_file("window_state"));
+
+        let _h = register(AppIdentity::new("eu", "acme", "Acme Writer"));
+        assert_eq!(of_the_builder(), of_the_start_up());
+        assert_ne!(of_the_builder(), community);
+    }
+
     /// `family_paths` is the exception that makes the cross-edition overwrite
     /// guard work; if it ever started following the registered identity, two
     /// editions would stop seeing each other's open projects.
@@ -917,7 +969,9 @@ mod tests {
 
     /// **The drift guard.** Every module must resolve its directories through
     /// [`app_paths`] (or, for the one caller that needs it, [`family_paths`]);
-    /// none may call `AppPaths::new` itself.
+    /// none may call `AppPaths::new` itself, nor `TeksiloAppBuilder::application`,
+    /// which calls it on the triple it is given ([`identify`] does it for the
+    /// builder), nor write the community's triple out for anything else to resolve.
     ///
     /// A site that keeps its own literal does not fail loudly — it silently reads
     /// and writes the *community's* file while every module around it uses the
@@ -961,19 +1015,31 @@ mod tests {
             let Ok(text) = std::fs::read_to_string(&file) else {
                 continue;
             };
-            for (index, _) in text.match_indices("AppPaths::new(") {
-                // `for_testing` / `from_dirs` are fine; only the OS-resolving
-                // constructor decides which installation's files we touch.
-                let line = text[..index].matches('\n').count() + 1;
-                offenders.push(format!("{}:{line}", file.display()));
+            // `for_testing` / `from_dirs` are fine; only what resolves a triple
+            // through the OS decides which installation's files we touch.
+            for resolver in ["AppPaths::new(", ".application(", "::application("] {
+                for (index, _) in text.match_indices(resolver) {
+                    let line = text[..index].matches('\n').count() + 1;
+                    offenders.push(format!("{}:{line} ({resolver}…)", file.display()));
+                }
+            }
+            // The triple may be laid out over several lines, so it is looked for
+            // without its spaces.
+            let packed: String = text.split_whitespace().collect();
+            let triple = format!(
+                "{COMMUNITY_QUALIFIER:?},{COMMUNITY_ORGANIZATION:?},{COMMUNITY_APPLICATION:?}"
+            );
+            if packed.contains(&triple) {
+                offenders.push(format!("{} (the community triple)", file.display()));
             }
         }
 
         assert!(
             offenders.is_empty(),
-            "these sites resolve their own AppPaths instead of going through \
+            "these sites resolve their own directories instead of going through \
              `identity::app_paths()`, so they would keep reading the community \
              installation's files under any other edition:\n  {}\n\n\
+             The application builder is identified by `identity::identify`.\n\n\
              If a site genuinely needs the community directories whatever edition is \
              running — today only `open_registry::dir`, so that the editions share one \
              lock directory and can see each other's open projects — use \

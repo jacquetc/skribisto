@@ -448,7 +448,7 @@ pub(crate) fn build_ui_config(
     translation_dev: Vec<(teksilo::prelude::LanguageIdentifier, std::path::PathBuf)>,
 ) -> UiConfig {
     // Read persisted UI prefs before constructing the app (same AppPaths the
-    // builder will use via `.application(...)`).
+    // builder is given by `identity::identify`).
     let prefs = cli::read_prefs();
     let themes = open_themes(&prefs);
     let cli::Prefs {
