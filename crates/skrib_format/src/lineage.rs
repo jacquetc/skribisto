@@ -1554,8 +1554,9 @@ fn lines(mine: &Copy<'_>, other: &Copy<'_>) -> (Record, Record) {
 ///
 /// The generation is what makes it a moment of one line and not a likeness. A
 /// copy's record is the project's record up to the copy, so everything before
-/// the copy is in both at the same generation, and nothing after it is unless
-/// one file was put in the other's place.
+/// the copy is in both at the same generation. A later state is when one file was
+/// put in the other's place, or when the two made the same change in as many saves
+/// (the same scene put in the trash on each side).
 fn fork(mine: &Record, other: &Record) -> Option<Ancestor> {
     let theirs: BTreeSet<(&str, u64)> = other.occurrences().collect();
     mine.occurrences()
@@ -1978,14 +1979,20 @@ pub struct Base {
     /// What the line of each file, this project's then the copy's, went through since
     /// the latest state in common that is on it.
     pub since: [LineSince; 2],
-    /// Tier 1: the newest such state whose snapshot is in either file. Never a
-    /// state from before the two lines parted.
+    /// Tier 1: the snapshot of that state, when either file has it. Never one of an
+    /// earlier state: what one side undid between the two would read as never done,
+    /// and the other side's copy of it would be put back.
     pub snapshot: Option<BaseSnapshot>,
     /// The other states the two files have in common that are not behind
     /// [`Self::snapshot`]'s, each with its snapshot: two files that each took
     /// the other's line in have two common states, and what is merged over
     /// one must hold over the other. Empty for two copies of one line.
     pub also: Vec<BaseSnapshot>,
+    /// With no [`Self::snapshot`], those of earlier states both files name, the newest
+    /// first. What happened between one of these and the newest state in common is
+    /// unknown, so none is a base. They say one thing: a row one of them holds, and
+    /// one file no longer does, was removed there and not added by the other.
+    pub before: Vec<BaseSnapshot>,
     /// Tier 2: for each text, the version it had when the lines parted, where
     /// the two histories still show which it was ([`text_bases`]). Filled
     /// whether or not there is a snapshot, so that a text the snapshot lacks
@@ -2121,18 +2128,46 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
         Vec::new()
     };
     let whole_latest = latest_is_whole(&m, &o, &latest);
-    let since = [&m, &o].map(|record| LineSince::of(record, &latest));
+    // The snapshots of the states both files name, for when none is a base.
+    let earlier = || -> Vec<BaseSnapshot> {
+        if !same_project {
+            return Vec::new();
+        }
+        let theirs: BTreeSet<(&str, u64)> = o.occurrences().collect();
+        let mut states: Vec<Ancestor> = m
+            .occurrences()
+            .filter(|moment| theirs.contains(moment))
+            .map(|(fp, generation)| Ancestor {
+                fp: fp.to_string(),
+                generation,
+                at: String::new(),
+            })
+            .collect();
+        states.sort_by(|a, b| {
+            b.generation
+                .cmp(&a.generation)
+                .then_with(|| a.fp.cmp(&b.fp))
+        });
+        let mut seen = BTreeSet::new();
+        states.retain(|state| seen.insert(state.fp.clone()));
+        states.iter().filter_map(&snapshot_of).collect()
+    };
+    let lines_since = [&m, &o].map(|record| LineSince::of(record, &latest));
     if latest.len() > 1 {
         // Each file went through every one of these. All of them are the
         // base, or there is none: one alone would take one merge's answers
         // for changes.
         let mut all: Vec<BaseSnapshot> = latest.iter().filter_map(&snapshot_of).collect();
-        let whole = all.len() == latest.len();
-        let (snapshot, also) = if whole {
+        // A state both came to since, with no snapshot, is after them all.
+        let whole = all.len() == latest.len()
+            && common
+                .first()
+                .is_none_or(|newest| all.iter().any(|s| s.state.fp == newest.fp));
+        let (snapshot, also, before) = if whole {
             let first = all.remove(0);
-            (Some(first), all)
+            (Some(first), all, Vec::new())
         } else {
-            (None, Vec::new())
+            (None, Vec::new(), earlier())
         };
         return Base {
             kind: if whole {
@@ -2143,22 +2178,57 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
             newest_common: latest.first().cloned(),
             latest,
             latest_is_whole: whole_latest,
-            since,
+            since: lines_since,
             snapshot,
             also,
+            before,
             texts: BTreeMap::new(),
         };
     }
-    let snapshot = common.iter().find_map(snapshot_of);
+    let newest = common.first();
+    let snapshot = newest.and_then(&snapshot_of);
+    let before = if snapshot.is_none() {
+        earlier()
+    } else {
+        Vec::new()
+    };
     let texts = if same_project {
         let fork = fork(&m, &o);
-        let after = |line: &Record| -> BTreeSet<String> {
-            fork.iter()
-                .flat_map(|fork| line.moments_after(fork))
+        // The newest state in common, at the generation `line` has it at.
+        let on = |line: &Record| -> Option<Ancestor> {
+            let (newest, fork) = (newest?, fork.as_ref()?);
+            let generation = *since(line, fork).get(newest.fp.as_str())?;
+            Some(Ancestor {
+                generation,
+                ..newest.clone()
+            })
+        };
+        let sides = [(&m, &mine.history), (&o, &other.history)];
+        let [after_mine, after_other] = sides.map(|(line, _)| -> BTreeSet<String> {
+            on(line)
+                .iter()
+                .flat_map(|state| line.moments_after(state))
                 .map(str::to_string)
                 .collect()
-        };
-        text_bases(&mine.history, &other.history, &after(&m), &after(&o))
+        });
+        let mut texts = text_bases(&mine.history, &other.history, &after_mine, &after_other);
+        // The two may have come to that state apart, by saves of their own: what either
+        // log says the text was in it is then its base. The state's name covers every
+        // text, so of two logs that disagree one is wrong, and nothing says which.
+        if !before.is_empty() {
+            let [held_mine, held_other] = sides.map(|(line, log)| {
+                on(line).map_or_else(BTreeMap::new, |state| texts_held_at(line, log, &state))
+            });
+            let agreed = |(key, text): &(&TextKey, &TextBase)| {
+                [&held_mine, &held_other]
+                    .iter()
+                    .all(|held| held.get(*key).is_none_or(|there| there.hash == text.hash))
+            };
+            for (key, text) in held_mine.iter().chain(&held_other).filter(agreed) {
+                texts.entry(key.clone()).or_insert_with(|| text.clone());
+            }
+        }
+        texts
     } else {
         BTreeMap::new()
     };
@@ -2174,11 +2244,106 @@ pub fn base(mine: &WorkBundle, mine_fp: &str, other: &WorkBundle, other_fp: &str
         newest_common: common.into_iter().next(),
         latest,
         latest_is_whole: whole_latest,
-        since,
+        since: lines_since,
         snapshot,
         also: Vec::new(),
+        before,
         texts,
     }
+}
+
+/// What each text of `log`, the log of `record`'s own file, was in the state `state` of
+/// that file's line: the version its last save up to `state` recorded, when nothing can
+/// have come between. That is when every later version is one a save made after
+/// `state`; when the log, in the order of its moments, holds too few of those for
+/// thinning to have taken one away ([`text_bases`]); and when no save went unrecorded
+/// since. Not a text one save recorded two versions of, as a merge does of one it
+/// leaves out, nor one whose moment a later state of the line has too: that save may be
+/// the one that recorded it.
+///
+/// Nothing at all for a state a merge took in: this file was never in it, and its own
+/// saves of a lower generation are on another branch.
+fn texts_held_at(
+    record: &Record,
+    log: &HistoryLog,
+    state: &Ancestor,
+) -> BTreeMap<TextKey, TextBase> {
+    if !matches!(record.follows_from(state), Some((_, true))) {
+        return BTreeMap::new();
+    }
+    let after = record.moments_after(state);
+    // The moments of this line's saves, with their generations: those up to `state`,
+    // and those since.
+    let (until, since): (BTreeMap<&str, u64>, BTreeMap<&str, u64>) = record
+        .ancestry
+        .iter()
+        .map(|a| (a.at.as_str(), a.generation))
+        .chain([(record.head.at.as_str(), record.head.generation)])
+        .filter(|(at, _)| !at.is_empty())
+        .partition(|(_, generation)| *generation <= state.generation);
+    let mut out = BTreeMap::new();
+    for (key, versions) in own_versions(log) {
+        let later = versions
+            .iter()
+            .rev()
+            .take_while(|e| after.contains(e.at.as_str()))
+            .count();
+        let (held, _) = versions.split_at(versions.len() - later);
+        let Some(e) = held.last() else {
+            continue;
+        };
+        let recorded = until
+            .get(e.at.as_str())
+            .is_some_and(|generation| record.forgotten.unrecorded <= *generation);
+        let one_of_two = held.iter().any(|v| v.at == e.at && v.hash != e.hash);
+        if !recorded
+            || since.contains_key(e.at.as_str())
+            || one_of_two
+            || later >= crate::history::DEFAULT_MIN_KEEP as usize
+            || !in_order(&versions)
+        {
+            continue;
+        }
+        if let Some(text) = log.blobs.get(&e.hash).filter(|t| text_hash(t) == e.hash) {
+            out.insert(
+                key,
+                TextBase {
+                    at: e.at.clone(),
+                    hash: e.hash.clone(),
+                    text: text.clone(),
+                },
+            );
+        }
+    }
+    out
+}
+
+/// The versions of each text a file recorded itself, in the order of its log. One
+/// recorded on another line was never held by the file whose log keeps it.
+fn own_versions(log: &HistoryLog) -> BTreeMap<TextKey, Vec<crate::history::HistoryEntry>> {
+    let mut out: BTreeMap<TextKey, Vec<crate::history::HistoryEntry>> = BTreeMap::new();
+    for e in log.entries.iter().filter(|e| !e.another_line) {
+        if let Some(kind) = crate::slug::prose_kind(&e.role) {
+            out.entry((e.item_uid, kind.to_string()))
+                .or_default()
+                .push(e.clone());
+        }
+    }
+    out
+}
+
+/// Whether `versions`, one text's in one log, are in the order of their moments: the
+/// order thinning counts the newest in.
+fn in_order(versions: &[crate::history::HistoryEntry]) -> bool {
+    let mut last = None;
+    versions.iter().all(|e| {
+        let Some(at) = instant(&e.at) else {
+            return false;
+        };
+        let ordered = last.is_none_or(|last| last <= at);
+        last = Some(at);
+        ordered
+    })
 }
 
 fn instant(at: &str) -> Option<chrono::DateTime<chrono::Utc>> {
@@ -2236,36 +2401,10 @@ pub fn text_bases(
     other_after: &BTreeSet<String>,
 ) -> BTreeMap<TextKey, TextBase> {
     type Entry = crate::history::HistoryEntry;
-    let by_text = |log: &'_ HistoryLog| -> BTreeMap<TextKey, Vec<Entry>> {
-        let mut out: BTreeMap<TextKey, Vec<Entry>> = BTreeMap::new();
-        // A version recorded on another line was never held by the file whose
-        // log keeps it: it is no version the two copies share.
-        for e in log.entries.iter().filter(|e| !e.another_line) {
-            if let Some(kind) = crate::slug::prose_kind(&e.role) {
-                out.entry((e.item_uid, kind.to_string()))
-                    .or_default()
-                    .push(e.clone());
-            }
-        }
-        out
-    };
-    // Whether `versions`, one text's in one log, are in the order of their
-    // moments: the order thinning counts the newest in.
-    let in_order = |versions: &[Entry]| {
-        let mut last = None;
-        versions.iter().all(|e| {
-            let Some(at) = instant(&e.at) else {
-                return false;
-            };
-            let ordered = last.is_none_or(|last| last <= at);
-            last = Some(at);
-            ordered
-        })
-    };
     let kept_whatever_their_age = crate::history::DEFAULT_MIN_KEEP as usize;
-    let theirs = by_text(other);
+    let theirs = own_versions(other);
     let mut out: BTreeMap<TextKey, TextBase> = BTreeMap::new();
-    for (key, versions) in by_text(mine) {
+    for (key, versions) in own_versions(mine) {
         let Some(their_versions) = theirs.get(&key) else {
             continue;
         };

@@ -2755,3 +2755,173 @@ fn forgetful_records_are_whole_often_and_caught_often() {
     assert!(WHOLE.get() > 1000, "whole: {}", WHOLE.get());
     assert!(CAUGHT.get() > 1000, "caught: {}", CAUGHT.get());
 }
+
+// ── A state both came to with no snapshot of it ──────────────────────────────
+
+/// The project and a copy written of it make the same change, and are in one state
+/// again, which no file has a snapshot of. The state they parted at is no base: a
+/// change one of them undid since would read against it as never done. Its snapshot
+/// is given apart, for the rows it names; and each text the change recorded has the
+/// version it had in the newest state.
+#[test]
+fn the_state_two_files_parted_at_is_no_base_once_both_made_the_same_change() {
+    let time = |t: &str| {
+        chrono::DateTime::parse_from_rfc3339(t)
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    };
+    let save = |file: &mut WorkBundle, text: &str, at: &str| {
+        edit(file, text);
+        crate::history::record(file, time(at));
+        let fp = state_fingerprint(file);
+        file.lineage.stamp(&fp, at);
+        fp
+    };
+    // The copy comes to the state in as many saves as the project, then in one more.
+    for saves_more in [false, true] {
+        let mut mine = bundle();
+        crate::history::record(&mut mine, time(MON));
+        let parted = state_fingerprint(&mine);
+        mine.lineage.stamp(&parted, MON);
+        let mut other = mine.clone();
+        mine.lineage.mark_copied_out("the laptop", MON);
+        let as_written = other.clone();
+        other.lineage.share(&as_written, "the laptop", MON);
+        if saves_more {
+            save(&mut other, "On the way.\n", TUE);
+        }
+        let same = save(&mut mine, "The same change.\n", WED);
+        assert_eq!(
+            save(
+                &mut other,
+                "The same change.\n",
+                "2026-08-05T10:00:00+00:00"
+            ),
+            same
+        );
+        let mine_fp = save(&mut mine, "Mine.\n", THU);
+        let other_fp = save(&mut other, "Other.\n", FRI);
+        let changed = mine.history.entries.last().unwrap();
+        let key = (
+            changed.item_uid,
+            crate::slug::prose_kind(&changed.role).unwrap().to_string(),
+        );
+        for (a, a_fp, b, b_fp) in [
+            (&mine, &mine_fp, &other, &other_fp),
+            (&other, &other_fp, &mine, &mine_fp),
+        ] {
+            let found = base(a, a_fp, b, b_fp);
+            assert_eq!(found.kind, BaseKind::TextHistory);
+            assert!(found.snapshot.is_none() && found.also.is_empty());
+            let before: Vec<&str> = found.before.iter().map(|s| &*s.state.fp).collect();
+            assert_eq!(before, [&parted]);
+            assert_eq!(found.newest_common.as_ref().unwrap().fp, same);
+            assert_eq!(found.texts[&key].text, "The same change.\n");
+        }
+    }
+}
+
+/// Two files that each took the other in have both sources as their base, until they
+/// come to one state since that no file has a snapshot of.
+#[test]
+fn a_state_both_came_to_after_two_merges_leaves_neither_source_a_base() {
+    let mut a = bundle();
+    let first = state_fingerprint(&a);
+    a.lineage.stamp(&first, MON);
+    let mut b = a.clone();
+    let save = |file: &mut WorkBundle, text: &str, at: &str| {
+        edit(file, text);
+        let fp = state_fingerprint(file);
+        file.lineage.stamp(&fp, at);
+        fp
+    };
+    let a_fp = save(&mut a, "Mine.\n", TUE);
+    let b_fp = save(&mut b, "Other.\n", TUE);
+    for more_saves in [false, true] {
+        let (mut here, mut there) = (a.clone(), b.clone());
+        assert!(here.lineage.merge_in(&a, &a_fp, &b, &b_fp, &a_fp, WED));
+        assert!(there.lineage.merge_in(&b, &b_fp, &a, &a_fp, &b_fp, WED));
+        if more_saves {
+            save(&mut there, "On the way.\n", WED);
+        }
+        let same = save(&mut here, "The same.\n", THU);
+        assert_eq!(save(&mut there, "The same.\n", THU), same);
+        let here_fp = save(&mut here, "Here.\n", FRI);
+        let there_fp = save(&mut there, "There.\n", FRI);
+        let found = base(&here, &here_fp, &there, &there_fp);
+        assert!(found.snapshot.is_none() && found.also.is_empty());
+        let before: BTreeSet<&str> = found.before.iter().map(|s| &*s.state.fp).collect();
+        assert_eq!(before, BTreeSet::from([&*a_fp, &*b_fp]));
+    }
+}
+
+/// Both make the same change, but one file's save did not record its text. Its history
+/// then says the text was still the first one in the state both came to, and the other's
+/// says it was the new one. The state holds one text: one of the two is wrong, and
+/// neither is taken for the base.
+#[test]
+fn a_text_two_histories_disagree_on_has_no_base() {
+    let time = |t: &str| {
+        chrono::DateTime::parse_from_rfc3339(t)
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    };
+    let save = |file: &mut WorkBundle, text: &str, at: &str, recorded: bool| {
+        edit(file, text);
+        if recorded {
+            crate::history::record(file, time(at));
+        }
+        let fp = state_fingerprint(file);
+        file.lineage.stamp(&fp, at);
+        fp
+    };
+    for recorded in [true, false] {
+        let mut mine = bundle();
+        crate::history::record(&mut mine, time(MON));
+        let parted = state_fingerprint(&mine);
+        mine.lineage.stamp(&parted, MON);
+        let mut other = mine.clone();
+        mine.lineage.mark_copied_out("the laptop", MON);
+        let as_written = other.clone();
+        other.lineage.share(&as_written, "the laptop", MON);
+        let same = save(&mut mine, "The same change.\n", TUE, true);
+        assert_eq!(save(&mut other, "The same change.\n", WED, recorded), same);
+        let mine_fp = save(&mut mine, "Mine.\n", THU, true);
+        let other_fp = save(&mut other, "Other.\n", FRI, true);
+        let changed = mine.history.entries.last().unwrap();
+        let key = (
+            changed.item_uid,
+            crate::slug::prose_kind(&changed.role).unwrap().to_string(),
+        );
+        for (a, a_fp, b, b_fp) in [
+            (&mine, &mine_fp, &other, &other_fp),
+            (&other, &other_fp, &mine, &mine_fp),
+        ] {
+            let found = base(a, a_fp, b, b_fp);
+            assert_eq!(found.newest_common.as_ref().unwrap().fp, same);
+            let text = found.texts.get(&key).map(|t| t.text.as_str());
+            assert_eq!(text, recorded.then_some("The same change.\n"));
+        }
+    }
+}
+
+/// A version recorded at a moment two states of the line have may be of the later one:
+/// it does not say what the text was in the earlier.
+#[test]
+fn a_version_at_the_moment_of_a_later_state_too_is_no_text_of_the_earlier() {
+    let versions = log(&[(MON, "first"), (TUE, "second")]);
+    let held = |last: &str| {
+        let mut record = Record::begin(&fp(1), MON);
+        assert!(record.advance(&fp(2), TUE));
+        assert!(record.advance(&fp(3), last));
+        let state = Ancestor {
+            fp: fp(2),
+            generation: 2,
+            at: String::new(),
+        };
+        let found = texts_held_at(&record, &versions, &state);
+        found.into_values().map(|t| t.text).collect::<Vec<_>>()
+    };
+    assert_eq!(held(WED), ["second"]);
+    assert_eq!(held(TUE), [""; 0]);
+}

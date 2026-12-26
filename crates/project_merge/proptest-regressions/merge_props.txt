@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 531bdd43c574188a187b63200bb4a8fd0d895610fb81dc03e545162ebd6a65ad # shrinks to at = 26, more = [], trash_in_mine = false
+cc add501d9409787e677c69edc795299391894e10d3e29323f61557d5ef2d6a512 # shrinks to mine_edits = [(11, 1, 0), (39, 0, 0)], other_edits = [(11, 1, 0), (39, 0, 0), (10, 0, 0)]

@@ -100,7 +100,7 @@ fn status(n: u64, name: &str) -> BinderStatusFile {
     }
 }
 
-fn template(n: u64, name: &str) -> NoteTemplateFile {
+pub(super) fn template(n: u64, name: &str) -> NoteTemplateFile {
     let uid = uid(8000 + n as u128);
     NoteTemplateFile {
         file_id: n,
@@ -113,7 +113,7 @@ fn template(n: u64, name: &str) -> NoteTemplateFile {
     }
 }
 
-fn stored(n: u64, name: &str) -> ResourceFile {
+pub(super) fn stored(n: u64, name: &str) -> ResourceFile {
     let uid = uid(8500 + n as u128);
     ResourceFile {
         file_id: n,
@@ -1503,6 +1503,11 @@ fn nothing_lost(mine_edits: &[Edit], other_edits: &[Edit]) -> Result<(), TestCas
 
     // What only one side did to an item is done.
     let merged = answered(&a, &b, Choice::Both);
+    // Unless the two came to one state since they parted, both making the same
+    // changes: no file holds that state, so whether a side that reads as it did at the
+    // parting did nothing, or undid a change both had made, is unknown. What differs
+    // is then asked, and nothing one side has out of the trash goes by itself.
+    let unknown_since = merged.plan.base != BaseKind::Snapshot;
     let now = held(&merged.bundle);
     // An item that went into the trash with what it stands in, or came out
     // of it, is named by a notice: only that item, never the rest.
@@ -1517,15 +1522,24 @@ fn nothing_lost(mine_edits: &[Edit], other_edits: &[Edit]) -> Result<(), TestCas
             continue;
         };
         prop_assert!(m.title == x.title || m.title == y.title);
-        if x.title == w.title {
+        if unknown_since {
+            let key = format!("item/{}/title", id.hyphenated());
+            prop_assert_eq!(
+                x.title != y.title,
+                merged.plan.conflicts().any(|(_, c)| c.key == key),
+                "the title of {}",
+                &m.title
+            );
+        } else if x.title == w.title {
             prop_assert_eq!(&m.title, &y.title);
-        }
-        if y.title == w.title {
+        } else if y.title == w.title {
             prop_assert_eq!(&m.title, &x.title);
         }
-        // A tag is worn when one put it on and neither took it off.
+        // A tag is worn when one put it on and neither took it off; and when one
+        // still wears it that may have put it on again.
         let worn = !m.tags.is_empty();
         let expected = match (w.tags.is_empty(), x.tags.is_empty(), y.tags.is_empty()) {
+            (_, a, b) if unknown_since => !(a && b),
             (true, a, b) => !(a && b),
             (false, a, b) => !(a || b),
         };
@@ -1562,7 +1576,8 @@ fn nothing_lost(mine_edits: &[Edit], other_edits: &[Edit]) -> Result<(), TestCas
                 || (there.binder, there.parent) != (w.binder, w.parent)
                 || there.children.iter().any(|c| !was.contains_key(c))
                 || (there.live && !w.live)
-                || pointed_at;
+                || pointed_at
+                || (unknown_since && there.live);
             if changed {
                 prop_assert!(
                     now.contains_key(id),

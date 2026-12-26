@@ -400,7 +400,8 @@ pub(crate) fn nothing_else(_: &str, _: Side) -> bool {
 /// nothing is taken for removed. With several (`bases`: two files that each
 /// merged the same two), a row is taken for removed only when every one of
 /// them had it, and one that only some had is asked about like a changed
-/// one.
+/// one. So is one only known from before the state the two last had in common
+/// ([`Cx::known_before`]), unless it is in the trash.
 pub(crate) fn merge_rows<T: Serialize + DeserializeOwned + Clone>(
     cx: &mut Cx<'_>,
     rows: &Rows<'_, T>,
@@ -465,11 +466,15 @@ pub(crate) fn merge_rows<T: Serialize + DeserializeOwned + Clone>(
         };
         let at = rows.on.unwrap_or(own);
         let was = in_bases(id);
-        let Some(first) = was.first() else {
+        let known_before = cx.known_before.contains(&key);
+        if was.is_empty() && !known_before {
             cx.changed(&at, side);
             return true;
-        };
-        let everywhere = was.len() == bases.len();
+        }
+        // Known to both once, and nothing says what either did to it since: only what
+        // is in the trash goes by itself.
+        let in_trash = fields(row).get("activated") == Some(&Value::Bool(false));
+        let everywhere = !was.is_empty() && was.len() == bases.len() || known_before && in_trash;
         let changed =
             was.iter().any(|was| differs(&rows.spec, *was, row)) || (rows.also_changed)(id, side);
         if everywhere && !changed {
@@ -492,7 +497,9 @@ pub(crate) fn merge_rows<T: Serialize + DeserializeOwned + Clone>(
                 what: title.clone(),
                 mine,
                 other,
-                base: (rows.title)(first),
+                base: was
+                    .first()
+                    .map_or_else(|| title.clone(), |was| (rows.title)(was)),
                 default: Some(keep),
                 allowed: vec![Choice::Mine, Choice::Other],
                 chosen: None,

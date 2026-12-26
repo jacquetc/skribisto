@@ -5,7 +5,7 @@
 //! anything is written.
 
 use crate::Side;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The writer's answer to one conflict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -343,6 +343,9 @@ pub(crate) struct Cx<'a> {
     rows: Vec<Draft>,
     index: BTreeMap<String, usize>,
     pub(crate) notices: Vec<Notice>,
+    /// The keys of the rows both files once had, when the state they last had in
+    /// common is known by name only (`skrib_format::lineage::Base::before`).
+    pub(crate) known_before: BTreeSet<String>,
 }
 
 #[derive(Debug)]
@@ -362,6 +365,7 @@ impl<'a> Cx<'a> {
             rows: Vec::new(),
             index: BTreeMap::new(),
             notices: Vec::new(),
+            known_before: BTreeSet::new(),
         }
     }
 

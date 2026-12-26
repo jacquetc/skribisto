@@ -937,10 +937,22 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     for b in &mut base_bundles {
         rekey(b, &mut ids, Which::First, &no_names);
     }
-    let base_kind = match (base_bundles.is_empty(), found.texts.is_empty()) {
-        (false, _) => BaseKind::Snapshot,
-        (true, false) => BaseKind::TextHistory,
-        (true, true) => BaseKind::None,
+    // With no such state at hand, the earlier ones both files were in: they tell a row
+    // one side removed from a row the other added, and nothing else (`Base::before`).
+    let mut before_bundles: Vec<WorkBundle> = found
+        .before
+        .iter()
+        .map(|s| s.snapshot.to_bundle(&s.texts).bundle)
+        .collect();
+    for b in &mut before_bundles {
+        rekey(b, &mut ids, Which::First, &no_names);
+    }
+    let base_kind = if !base_bundles.is_empty() {
+        BaseKind::Snapshot
+    } else if !found.texts.is_empty() || !before_bundles.is_empty() {
+        BaseKind::TextHistory
+    } else {
+        BaseKind::None
     };
     match base_kind {
         BaseKind::Snapshot => {}
@@ -979,6 +991,44 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     }
     rekey(&mut o, &mut ids, Which::Other, &unify);
     let bases: Vec<&WorkBundle> = base_bundles.iter().collect();
+    // One word whichever way its letters were typed, its case kept: the
+    // dictionary matches case (and `ids` keys it the same way).
+    let word_id =
+        |d: &skrib_format::DictWordFile| skribisto_model::text_form::composed(&d.word).into_owned();
+    let pace_id = |p: &PaceFile| match p.book_item {
+        Some(id) => ids.key(Kind::Item, id),
+        None => String::new(),
+    };
+    // The rows of those earlier states, by the key `merge_rows` gives them. Not the
+    // pictures: one that stays where it was removed changes no text, and one a text
+    // shows stays whatever is answered.
+    for b in &before_bundles {
+        let mut known = |prefix: &str, id: String| cx.known_before.insert(format!("{prefix}/{id}"));
+        for t in &b.tags {
+            known("tag", ids.key(Kind::Tag, t.file_id));
+        }
+        for s in &b.statuses {
+            known("status", ids.key(Kind::Status, s.file_id));
+        }
+        for d in &b.dict_words {
+            known("word", word_id(d));
+        }
+        for r in &b.text_replacement_rules {
+            known("rule", triggers.key(&r.trigger));
+        }
+        for t in &b.note_templates {
+            known("template", ids.key(Kind::Template, t.file_id));
+        }
+        for r in &b.resources {
+            known("resource", ids.key(Kind::Resource, r.file_id));
+        }
+        for bb in &b.binders {
+            known("binder", ids.key(Kind::Binder, bb.binder.file_id));
+        }
+        for p in &b.paces {
+            known("pace", pace_id(p));
+        }
+    }
 
     // What each file refers to. A row one side removed while the other came
     // to refer to it was changed by that other side: its removal is asked.
@@ -986,8 +1036,11 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     // in the common state and a second scene put on since is newly used,
     // and removing it would take it off that second scene unasked.
     let (refs_m, refs_o) = (references(&m), references(&o));
-    let refs_b: Vec<BTreeSet<(Kind, u64, Referrer)>> =
-        bases.iter().map(|b| references(b)).collect();
+    let refs_b: Vec<BTreeSet<(Kind, u64, Referrer)>> = base_bundles
+        .iter()
+        .chain(&before_bundles)
+        .map(references)
+        .collect();
     let newly_used = |kind: Kind, id: u64, side: Side| -> bool {
         let now = match side {
             Side::Mine => &refs_m,
@@ -1097,9 +1150,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         &Rows {
             kind: RowKind::Word,
             prefix: "word",
-            // One word whichever way its letters were typed, its case kept: the
-            // dictionary matches case (and `ids` keys it the same way).
-            id: &|d| skribisto_model::text_form::composed(&d.word).into_owned(),
+            id: &word_id,
             title: &|d| d.word.clone(),
             spec: sp(&show, &usual),
             on: None,
@@ -1380,8 +1431,9 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 days_of(&m.progress_snapshots),
                 days_of(&o.progress_snapshots),
             );
-            let bases_days: Vec<Days<'_>> = bases
+            let bases_days: Vec<Days<'_>> = base_bundles
                 .iter()
+                .chain(&before_bundles)
                 .map(|b| days_of(&b.progress_snapshots))
                 .collect();
             // The rows of the state a common moment names: a snapshot's, or those of the
@@ -1391,6 +1443,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                     .snapshot
                     .iter()
                     .chain(&found.also)
+                    .chain(&found.before)
                     .position(|b| b.state.fp == state.fp);
                 match base {
                     Some(n) => bases_days.get(n),
@@ -1636,7 +1689,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     let item_spec = sp(&show, &rule_item);
     // Whether `side` changed the item `id` since the common state: a field,
     // a title, a text, a comment, or something new put under it.
-    let item_changed = |id: u64, side: Side| -> bool {
+    let changed_since = |fbs: &[BTreeMap<u64, Flat<'_>>], id: u64, side: Side| -> bool {
         if fbs.is_empty() {
             return true;
         }
@@ -1674,6 +1727,12 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 || is.under.iter().any(|child| !fb.contains_key(child))
         })
     };
+    let item_changed = |id: u64, side: Side| changed_since(&fbs, id, side);
+    // The earlier states both files were in, when what they last had in common is
+    // known by name only. What was done between the two is unknown: a row one side
+    // removed goes by itself only from the other's trash, as one of these states held
+    // it. One still in the book may have been put back there since: it is asked about.
+    let earlier: Vec<BTreeMap<u64, Flat<'_>>> = before_bundles.iter().map(flatten).collect();
     let mut keep: BTreeSet<u64> = BTreeSet::new();
     // The items some answer keeps. What is asked about other rows is asked
     // over these, so that the questions do not depend on the answers.
@@ -1706,11 +1765,32 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         // Nowhere in what the two had in common: added. In all of it and
         // unchanged: removed by the other side. Else the writer is asked.
         let known = fbs.iter().filter(|fb| fb.contains_key(id)).count();
-        if known == 0 {
+        let known_before = earlier.iter().any(|fb| fb.contains_key(id));
+        // A row in the trash whose text one file rewrote since does not go by itself.
+        // Nor does one with a text nothing says the state of: reading as an earlier state
+        // had it proves nothing, both may have rewritten it and one put it back.
+        let rewritten = flat.it.item.prose_refs.iter().any(|pr| {
+            let Some(kind) = skrib_format::prose_kind(&pr.role) else {
+                return false;
+            };
+            let text = flat.it.prose.get(&pr.file_id).map_or("", String::as_str);
+            match found.texts.get(&(item_uid(*id), kind.to_string())) {
+                Some(was) => text != was.text,
+                None => !text.trim().is_empty(),
+            }
+        });
+        let left_in_the_trash = known_before
+            && !flat.it.item.activated
+            && !rewritten
+            && earlier
+                .chunks(1)
+                .any(|fb| fb[0].contains_key(id) && !changed_since(fb, *id, side));
+        if known == 0 && !known_before {
             cx.changed(&at, side);
             keep.insert(*id);
             may_stay.insert(*id);
-        } else if known == fbs.len() && !item_changed(*id, side) {
+        } else if left_in_the_trash || (known > 0 && known == fbs.len() && !item_changed(*id, side))
+        {
             cx.changed(&at, side.opposite());
         } else {
             may_stay.insert(*id);
@@ -1765,6 +1845,39 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                         .any(|fb| fb.get(id).map(|was| was.binder) != Some(binder)))
         })
     };
+    // Whether no earlier state both files were in has the binder as `side` has it now,
+    // when what they last had in common is known by name only: its own fields, and the
+    // order of the items still in it. Being put in the trash is no change that keeps it,
+    // and an item that came or went is asked about by itself.
+    let but_in_the_trash = |field: &str| match field {
+        "activated" => Rule::Skip,
+        _ => rule_path(field),
+    };
+    let binder_spec = sp(&show, &but_in_the_trash);
+    let changed_since_before = |id: u64, side: Side| -> bool {
+        let find = |b: &WorkBundle| {
+            b.binders
+                .iter()
+                .find(|bb| bb.binder.file_id == id)
+                .map(|bb| {
+                    let items: Vec<u64> = bb.items.iter().map(|it| it.item.file_id).collect();
+                    (bb.binder.clone(), items)
+                })
+        };
+        let now = find(match side {
+            Side::Mine => &m,
+            Side::Other => &o,
+        });
+        let as_now = |was: &WorkBundle| match (find(was), &now) {
+            (Some((was, had)), Some((now, has))) => {
+                let still = had.iter().filter(|item| has.contains(item));
+                let since_then = has.iter().filter(|item| had.contains(item));
+                still.eq(since_then) && !differs(&binder_spec, &was, now)
+            }
+            _ => false,
+        };
+        !before_bundles.is_empty() && !before_bundles.iter().any(as_now)
+    };
     let binder_files = |bundle: &WorkBundle| -> Vec<skrib_format::BinderFile> {
         bundle.binders.iter().map(|bb| bb.binder.clone()).collect()
     };
@@ -1778,8 +1891,9 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             spec: sp(&show, &rule_path),
             on: None,
             also_changed: &|id, side| {
-                ids.known(Kind::Binder, id)
-                    .is_some_and(|binder| holds_kept(binder, side))
+                ids.known(Kind::Binder, id).is_some_and(|binder| {
+                    holds_kept(binder, side) || changed_since_before(binder, side)
+                })
             },
             ordered: true,
         },
@@ -3192,10 +3306,6 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     }
 
     // ── Plans ───────────────────────────────────────────────────────────────
-    let pace_id = |p: &PaceFile| match p.book_item {
-        Some(id) => ids.key(Kind::Item, id),
-        None => String::new(),
-    };
     let pace_title = |p: &PaceFile| {
         p.book_item
             .and_then(|id| names.get(&(Kind::Item, id)).cloned())
@@ -3482,6 +3592,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 .snapshot
                 .iter()
                 .chain(&found.also)
+                .chain(&found.before)
                 .map(|s| s.state.fp.as_str()),
         )
     {

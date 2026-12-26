@@ -1104,3 +1104,515 @@ fn a_change_one_side_made_and_undid_is_not_made_again_by_the_merge() {
     assert_eq!(merged.plan.count(RowClass::Conflict), 0);
     assert_eq!(text_of(&merged.bundle, 3).unwrap(), "A first draft.\n");
 }
+
+// ── The same change on both sides, then something else on each ───────────────
+
+/// Both files make the change `same`, which puts them in one state no file has a
+/// snapshot of; then each makes its own. With `apart` the copy comes to that state one
+/// save later than the project. Merged either way round, the project first.
+fn after_the_same_change(
+    (mut a, mut b): (WorkBundle, WorkBundle),
+    apart: bool,
+    same: impl Fn(&mut WorkBundle),
+    in_a: impl Fn(&mut WorkBundle),
+    in_b: impl Fn(&mut WorkBundle),
+) -> [Merged; 2] {
+    if apart {
+        let as_it_was = text_of(&b, 5).unwrap();
+        set_text(&mut b, 5, "Not for long.\n");
+        b = saved(b, "2026-08-03T18:00:00+00:00");
+        set_text(&mut b, 5, &as_it_was);
+    }
+    same(&mut a);
+    same(&mut b);
+    let (mut a, mut b) = (saved(a, T1), saved(b, "2026-08-04T10:00:00+00:00"));
+    assert_eq!(state_fingerprint(&a), state_fingerprint(&b));
+    in_a(&mut a);
+    in_b(&mut b);
+    let (a, b) = (saved(a, T2), saved(b, "2026-08-05T10:00:00+00:00"));
+    let both = [run(&a, &b, &[]), run(&b, &a, &[])];
+    for merged in &both {
+        assert_eq!(merged.plan.base, BaseKind::TextHistory);
+        trash_is_whole(&merged.bundle);
+    }
+    both
+}
+
+fn asked(merged: &Merged) -> Vec<&str> {
+    merged.plan.conflicts().map(|(_, c)| &*c.key).collect()
+}
+
+/// Two copies of one project, both written of the same state, and compared with each
+/// other: neither has a mark saying it was written as a copy of the other.
+fn two_copies() -> (WorkBundle, WorkBundle) {
+    let (mut project, laptop) = pair();
+    let at = "2026-08-03T10:00:00+00:00";
+    let mut stick = project.clone();
+    project.lineage.mark_copied_out("the stick", at);
+    let as_written = stick.clone();
+    stick.lineage.share(&as_written, "the stick", at);
+    (laptop, stick)
+}
+
+#[test]
+fn an_item_both_put_in_the_trash_and_one_then_deleted_for_good_does_not_come_back() {
+    for (files, apart) in [(pair(), false), (pair(), true), (two_copies(), false)] {
+        // A scene, then a folder with the scenes in it. The other writes elsewhere.
+        for (root, under) in [(4, &[][..]), (1, &[2, 3, 4][..])] {
+            let merges = after_the_same_change(
+                files.clone(),
+                apart,
+                |b| trash(b, root, under),
+                |a| set_text(a, 5, "Many years later.\n"),
+                |b| {
+                    for n in under.iter().chain([&root]) {
+                        remove(b, *n);
+                    }
+                },
+            );
+            for merged in merges {
+                assert_eq!(asked(&merged), [""; 0]);
+                assert!(
+                    under
+                        .iter()
+                        .chain([&root])
+                        .all(|n| !has(&merged.bundle, *n))
+                );
+                assert!(merged.bundle.trash_infos.is_empty());
+                assert_eq!(
+                    text_of(&merged.bundle, 5).as_deref(),
+                    Some("Many years later.\n")
+                );
+            }
+        }
+    }
+}
+
+/// Both put a scene in the trash; one took it back out, the other emptied its trash.
+/// The state they parted at has the scene out of the trash, as the first file does:
+/// that it was put back since is nowhere on record, so the writer is asked.
+#[test]
+fn an_item_both_put_in_the_trash_and_one_took_back_out_is_not_deleted_unasked() {
+    for (files, apart) in [(pair(), false), (pair(), true), (two_copies(), false)] {
+        let merges = after_the_same_change(
+            files,
+            apart,
+            |b| trash(b, 4, &[]),
+            |a| {
+                it(a, 4).item.activated = true;
+                a.trash_infos.clear();
+            },
+            |b| remove(b, 4),
+        );
+        for merged in merges {
+            assert_eq!(asked(&merged), [format!("{}/removed", item_key(4))]);
+            assert!(live(&merged.bundle, 4));
+        }
+    }
+}
+
+/// A text written in the trash since, the one the scene had where the two parted
+/// included, is a change the deletion knew nothing of.
+#[test]
+fn an_item_both_put_in_the_trash_and_one_rewrote_there_is_not_deleted_unasked() {
+    for written in ["She slept at last.\n", "She did not sleep.\n"] {
+        for apart in [false, true] {
+            let merges = after_the_same_change(
+                pair(),
+                apart,
+                |b| {
+                    set_text(b, 4, "She slept.\n");
+                    trash(b, 4, &[]);
+                },
+                |a| set_text(a, 4, written),
+                |b| remove(b, 4),
+            );
+            for merged in merges {
+                assert_eq!(asked(&merged), [format!("{}/removed", item_key(4))]);
+                assert_eq!(text_of(&merged.bundle, 4).as_deref(), Some(written));
+            }
+        }
+    }
+}
+
+/// A project with one row of each kind a file can delete.
+fn with_every_row() -> WorkBundle {
+    let mut b = with_two_binders();
+    b.note_templates
+        .push(super::props::template(1, "Character"));
+    b.note_template_bodies.insert(1, "Name:\n".into());
+    let map = super::props::stored(1, "Map");
+    b.resource_blobs.insert(
+        map.uid.hyphenated().to_string(),
+        skrib_format::Blob::Bytes(vec![1, 2, 3, 4]),
+    );
+    b.resources.push(map);
+    b
+}
+
+/// A row that has no trash is in use until it is deleted: whether the file that still
+/// has it did something to it since the two last had one state is unknown. One question
+/// for each, and the row stays until it is answered.
+#[test]
+fn a_row_one_deleted_after_both_made_the_same_change_is_asked_about_once() {
+    type Delete = fn(&mut WorkBundle);
+    type Count = fn(&WorkBundle) -> usize;
+    let rows: [(&str, Delete, Count); 5] = [
+        (
+            "tag/",
+            |b| {
+                b.tags.clear();
+                b.manifest.work.tag_ids.clear();
+            },
+            |b| b.tags.len(),
+        ),
+        ("status/", |b| b.statuses.clear(), |b| b.statuses.len()),
+        (
+            "template/",
+            |b| {
+                b.note_templates.clear();
+                b.note_template_bodies.clear();
+            },
+            |b| b.note_templates.len(),
+        ),
+        (
+            "resource/",
+            |b| {
+                b.resources.clear();
+                b.resource_blobs.clear();
+            },
+            |b| b.resources.len(),
+        ),
+        // With a scene that is in the book, itself asked about.
+        (
+            "binder/",
+            |b| {
+                b.binders.remove(1);
+                b.manifest.binder_order = vec![1];
+            },
+            |b| b.binders.len() - 1,
+        ),
+    ];
+    for (prefix, delete, count) in rows {
+        for apart in [false, true] {
+            let merges = after_the_same_change(
+                pair_of(with_every_row()),
+                apart,
+                |b| trash(b, 4, &[]),
+                |a| set_text(a, 5, "Many years later.\n"),
+                delete,
+            );
+            for merged in merges {
+                let asked = asked(&merged);
+                let of_the_row: Vec<_> = asked.iter().filter(|k| k.starts_with(prefix)).collect();
+                assert_eq!(of_the_row.len(), 1, "{asked:?}");
+                assert!(of_the_row[0].ends_with("/removed"));
+                let in_the_binder = usize::from(prefix == "binder/");
+                assert_eq!(asked.len(), 1 + in_the_binder, "{asked:?}");
+                assert_eq!(count(&merged.bundle), 1);
+            }
+        }
+    }
+}
+
+/// Both make a change; one puts it back as it was, the other goes on elsewhere. Read
+/// against the state the two parted at, only the other changed anything: the undoing
+/// would be lost.
+#[test]
+fn a_change_both_made_and_one_undid_is_not_made_again_unasked() {
+    type Change = fn(&mut WorkBundle);
+    let title = format!("{}/title", item_key(4));
+    let rows: [(&str, Change, Change); 5] = [
+        (
+            &title,
+            |b| it(b, 4).item.title = "Dawn".into(),
+            |b| it(b, 4).item.title = "Night".into(),
+        ),
+        (
+            "tag/",
+            |b| b.tags[0].name = "Second draft".into(),
+            |b| b.tags[0].name = "Draft".into(),
+        ),
+        (
+            "status/",
+            |b| b.statuses[0].name = "To write".into(),
+            |b| b.statuses[0].name = "To do".into(),
+        ),
+        (
+            "template/",
+            |b| {
+                b.note_template_bodies.insert(1, "Name, age:\n".into());
+            },
+            |b| {
+                b.note_template_bodies.insert(1, "Name:\n".into());
+            },
+        ),
+        (
+            "binder/",
+            |b| b.binders[1].binder.name = "Research".into(),
+            |b| b.binders[1].binder.name = "Notes".into(),
+        ),
+    ];
+    for (key, change, undo) in rows {
+        for apart in [false, true] {
+            let merges =
+                after_the_same_change(pair_of(with_every_row()), apart, change, undo, |b| {
+                    set_text(b, 5, "Many years later.\n")
+                });
+            for merged in merges {
+                let asked = asked(&merged);
+                assert_eq!(asked.len(), 1, "{asked:?}");
+                assert!(asked[0].starts_with(key), "{asked:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_scene_both_put_in_the_trash_and_one_took_back_out_stays_out() {
+    for apart in [false, true] {
+        let merges = after_the_same_change(
+            pair(),
+            apart,
+            |b| trash(b, 4, &[]),
+            |a| {
+                it(a, 4).item.activated = true;
+                a.trash_infos.clear();
+            },
+            |b| set_text(b, 5, "Many years later.\n"),
+        );
+        for merged in merges {
+            assert!(live(&merged.bundle, 4), "{:?}", asked(&merged));
+        }
+    }
+}
+
+/// Both rewrite a scene alike, and one puts the old text back. What the text was when
+/// the two last had one state is in the histories: against it, that side alone changed
+/// the text when the other left it, and both did when the other wrote a third version.
+#[test]
+fn a_text_both_rewrote_and_one_put_back_is_kept_or_asked_about() {
+    const OLD: &str = "She did not sleep.\n";
+    for apart in [false, true] {
+        let same = |b: &mut WorkBundle| set_text(b, 4, "She slept.\n");
+        let put_back = |a: &mut WorkBundle| set_text(a, 4, OLD);
+        let merges = after_the_same_change(pair(), apart, same, put_back, |b| {
+            set_text(b, 5, "Many years later.\n")
+        });
+        for merged in merges {
+            assert_eq!(asked(&merged), [""; 0]);
+            assert_eq!(text_of(&merged.bundle, 4).as_deref(), Some(OLD));
+        }
+        let merges = after_the_same_change(pair(), apart, same, put_back, |b| {
+            set_text(b, 4, "She slept until noon.\n")
+        });
+        for merged in merges {
+            assert_eq!(asked(&merged), [text_key(4)]);
+        }
+        let merges = after_the_same_change(pair(), apart, same, put_back, |b| remove(b, 4));
+        for merged in merges {
+            assert_eq!(asked(&merged), [format!("{}/removed", item_key(4))]);
+            assert_eq!(text_of(&merged.bundle, 4).as_deref(), Some(OLD));
+        }
+    }
+}
+
+/// Three computers. The desktop and the laptop both put a scene in the trash, and each
+/// brings in what the third wrote: one and the same state again, a merge of its own on
+/// each. Then the desktop takes the scene back out and the laptop empties its trash.
+#[test]
+fn a_scene_taken_back_out_after_both_brought_in_a_third_copy_is_not_deleted_unasked() {
+    let (desktop, laptop) = pair();
+    let mut third = laptop.clone();
+    set_text(&mut third, 5, "Many years later.\n");
+    let third = saved(third, "2026-08-04T07:00:00+00:00");
+    let bring_in = |mut file: WorkBundle, at: &str| {
+        trash(&mut file, 4, &[]);
+        let file = saved(file, T1);
+        let mut merged = run(&file, &third, &[]);
+        assert_eq!(asked(&merged), [""; 0]);
+        let when = chrono::DateTime::parse_from_rfc3339(at).unwrap();
+        crate::seal(&mut merged, &file, &third, when.with_timezone(&chrono::Utc));
+        merged.bundle
+    };
+    let mut desktop = bring_in(desktop, "2026-08-04T11:00:00+00:00");
+    let laptop = bring_in(laptop, "2026-08-04T12:00:00+00:00");
+    assert_eq!(state_fingerprint(&desktop), state_fingerprint(&laptop));
+    let emptied = {
+        let mut b = laptop.clone();
+        remove(&mut b, 4);
+        saved(b, T2)
+    };
+    // The desktop went on elsewhere: both had the scene in the trash, and it goes.
+    let mut elsewhere = desktop.clone();
+    set_text(&mut elsewhere, 3, "The key was gone.\n");
+    let elsewhere = saved(elsewhere, T2);
+    it(&mut desktop, 4).item.activated = true;
+    desktop.trash_infos.clear();
+    let desktop = saved(desktop, T2);
+    for (a, b) in [(&desktop, &emptied), (&emptied, &desktop)] {
+        let merged = run(a, b, &[]);
+        assert_eq!(asked(&merged), [format!("{}/removed", item_key(4))]);
+        assert!(live(&merged.bundle, 4));
+    }
+    for (a, b) in [(&elsewhere, &emptied), (&emptied, &elsewhere)] {
+        let merged = run(a, b, &[]);
+        assert_eq!(asked(&merged), [""; 0]);
+        assert!(!has(&merged.bundle, 4));
+    }
+}
+
+/// The state two files last had in common came to one of them by a merge: it was never in
+/// it, and what it wrote itself before that merge is no text of that state. The laptop
+/// writes a scene its own way, brings in a copy of what the desktop had written and keeps
+/// its own text; the desktop then writes a third one.
+#[test]
+fn a_text_written_before_a_merge_is_not_taken_for_the_one_it_brought_in() {
+    let (mut desktop, mut laptop) = pair();
+    set_text(&mut desktop, 3, "The key was gone.\n");
+    let mut desktop = saved(desktop, T1);
+    let mut stick = desktop.clone();
+    let at = "2026-08-04T09:30:00+00:00";
+    desktop.lineage.mark_copied_out("the stick", at);
+    let as_written = stick.clone();
+    stick.lineage.share(&as_written, "the stick", at);
+    set_text(&mut stick, 5, "Many years later.\n");
+    let stick = saved(stick, "2026-08-04T10:00:00+00:00");
+    set_text(&mut laptop, 3, "The key was in the lock.\n");
+    let laptop = saved(laptop, "2026-08-04T10:30:00+00:00");
+    let keep = [(&*text_key(3), Choice::Mine)];
+    let mut merged = run(&laptop, &stick, &keep);
+    assert!(merged.plan.unanswered().is_empty());
+    let when = chrono::DateTime::parse_from_rfc3339("2026-08-04T11:00:00+00:00").unwrap();
+    crate::seal(
+        &mut merged,
+        &laptop,
+        &stick,
+        when.with_timezone(&chrono::Utc),
+    );
+    let laptop = merged.bundle;
+    set_text(&mut desktop, 3, "There was no key.\n");
+    let desktop = saved(desktop, T2);
+    for (a, b) in [(&laptop, &desktop), (&desktop, &laptop)] {
+        assert_eq!(asked(&run(a, b, &[])), [text_key(3)]);
+    }
+}
+
+/// Both rewrite a scene and put it in the trash, and both histories are lost. One then
+/// puts the first text back, there in the trash, and the other deletes the scene. The
+/// text reads as it did where the two parted, and nothing says it was not rewritten.
+#[test]
+fn an_item_in_the_trash_whose_text_nothing_places_is_not_deleted_unasked() {
+    const OLD: &str = "She did not sleep.\n";
+    let merges = after_the_same_change(
+        pair(),
+        false,
+        |b| {
+            set_text(b, 4, "She slept.\n");
+            trash(b, 4, &[]);
+        },
+        |a| {
+            a.history = Default::default();
+            set_text(a, 4, OLD);
+        },
+        |b| {
+            b.history = Default::default();
+            remove(b, 4);
+        },
+    );
+    for merged in merges {
+        assert_eq!(asked(&merged), [format!("{}/removed", item_key(4))]);
+        assert_eq!(text_of(&merged.bundle, 4).as_deref(), Some(OLD));
+    }
+    // One with no text, or a blank one, has nothing to lose: it goes.
+    let mut start = project();
+    let last = it(&mut start, 5).item.file_id;
+    let binder = start
+        .binders
+        .iter_mut()
+        .find(|bb| bb.items.iter().any(|i| i.item.file_id == last))
+        .unwrap();
+    binder.items.push(item(8, "No text", 0, None));
+    binder.items.push(item(9, "Blank", 0, Some("\n")));
+    let merges = after_the_same_change(
+        pair_of(start),
+        false,
+        |b| {
+            trash(b, 8, &[]);
+            trash(b, 9, &[]);
+        },
+        |a| {
+            a.history = Default::default();
+            set_text(a, 3, "The key was gone.\n");
+        },
+        |b| {
+            b.history = Default::default();
+            remove(b, 8);
+            remove(b, 9);
+        },
+    );
+    for merged in merges {
+        // Only the text the project wrote is asked about, its history lost too.
+        assert_eq!(asked(&merged), [text_key(3)]);
+        assert!(!has(&merged.bundle, 8) && !has(&merged.bundle, 9));
+    }
+}
+
+/// A binder put in the trash on one side and deleted on the other goes. One given
+/// another name first, or whose notes were put in another order, was changed by the side
+/// that still has it, and is asked about.
+#[test]
+fn a_binder_changed_then_put_in_the_trash_is_not_deleted_unasked() {
+    type Change = fn(&mut WorkBundle);
+    let trash_it = |b: &mut WorkBundle| {
+        let binder = b.binders[1].binder.file_id;
+        b.binders[1].binder.activated = false;
+        for i in &mut b.binders[1].items {
+            i.item.activated = false;
+        }
+        b.trash_infos.push(TrashInfoFile {
+            file_id: 80,
+            created_at: T2.into(),
+            updated_at: T2.into(),
+            trashed_at: T2.into(),
+            origin_binder_id: binder as i64,
+            trashed_binder: Some(binder),
+            trashed_binder_item: None,
+        });
+    };
+    let changes: [(Change, bool); 3] = [
+        (|_| {}, false),
+        (|b| b.binders[1].binder.name = "Old notes".into(), true),
+        (|b| b.binders[1].items.swap(0, 1), true),
+    ];
+    for (change, asks) in changes {
+        for apart in [false, true] {
+            let mut start = with_two_binders();
+            let more = item(8, "Another note", 0, Some("Find the lock.\n"));
+            start.binders[1].items.push(more);
+            let merges = after_the_same_change(
+                pair_of(start),
+                apart,
+                |b| trash(b, 4, &[]),
+                |a| {
+                    change(a);
+                    trash_it(a);
+                },
+                |b| {
+                    b.binders.remove(1);
+                    b.manifest.binder_order = vec![1];
+                },
+            );
+            for merged in merges {
+                let asked = asked(&merged);
+                assert_eq!(asked.len(), usize::from(asks), "{asked:?}");
+                assert!(
+                    asked
+                        .iter()
+                        .all(|k| k.starts_with("binder/") && k.ends_with("/removed"))
+                );
+                assert_eq!(merged.bundle.binders.len(), 1 + usize::from(asks));
+            }
+        }
+    }
+}
