@@ -293,9 +293,45 @@ fn registry() -> &'static RwLock<Mergers> {
 
 /// Register `merger`, for the whole application, for every carried path that
 /// starts with `prefix`. Called once at start-up by whoever owns those files.
-pub fn register_carried_merger(prefix: &str, merger: Arc<dyn CarriedMerger>) {
-    registry()
-        .write()
-        .unwrap_or_else(|e| e.into_inner())
-        .register(prefix, merger);
+///
+/// The returned [`MergerHandle`] takes the merger back when it is dropped. Hold it
+/// for as long as the merger should answer: for an application, that is the whole
+/// process.
+pub fn register_carried_merger(prefix: &str, merger: Arc<dyn CarriedMerger>) -> MergerHandle {
+    let replaced = change(|mergers| {
+        mergers.register(prefix, merger.clone());
+    });
+    drop(replaced);
+    MergerHandle {
+        prefix: prefix.to_string(),
+        merger,
+    }
+}
+
+/// Change the registry, and return what it held before for the caller to drop with
+/// the registry no longer held: a merger is somebody else's code, and what it does as
+/// it is dropped may come back here.
+fn change(with: impl FnOnce(&mut Mergers)) -> Mergers {
+    let mut registry = registry().write().unwrap_or_else(|e| e.into_inner());
+    let before = registry.clone();
+    with(&mut registry);
+    before
+}
+
+/// Takes its merger back when dropped, and that one only: a merger registered later
+/// for the same paths stays.
+#[must_use = "the merger answers only as long as this is held"]
+pub struct MergerHandle {
+    prefix: String,
+    merger: Arc<dyn CarriedMerger>,
+}
+
+impl Drop for MergerHandle {
+    fn drop(&mut self) {
+        drop(change(|mergers| {
+            mergers
+                .by_prefix
+                .retain(|(p, m)| *p != self.prefix || !Arc::ptr_eq(m, &self.merger));
+        }));
+    }
 }

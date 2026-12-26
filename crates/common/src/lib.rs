@@ -11,6 +11,8 @@
 /// which deliberately does not depend on `work_management`, and the save that
 /// reads is inside it.
 pub mod arrival;
+/// The long operation the running thread is the worker of — see the module docs.
+pub mod current_operation;
 pub mod database;
 pub mod dated;
 pub mod direct_access;

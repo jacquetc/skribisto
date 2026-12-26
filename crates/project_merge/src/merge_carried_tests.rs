@@ -485,3 +485,44 @@ fn common_states_that_disagree_leave_the_file_kept() {
     assert_eq!(found.also.len(), 1, "two common states");
     expect((x, y), BaseKind::Snapshot, Some(Some("one\n")));
 }
+
+/// Answers for any file with a fixed text.
+struct Says(&'static str);
+
+impl CarriedMerger for Says {
+    fn merge(&self, _versions: &CarriedVersions<'_>) -> CarriedOutcome {
+        CarriedOutcome::Merged(Some(self.0.as_bytes().to_vec()))
+    }
+}
+
+/// A merger registered for the whole application answers for as long as its handle is
+/// held, and dropping the handle takes back that registration and no later one.
+#[test]
+fn a_registered_merger_answers_until_its_handle_is_dropped() {
+    use crate::carried::{Mergers, register_carried_merger};
+    // A folder this test alone uses: the registry is the whole process's.
+    const FOLDER: &str = "extension/registered-until-dropped/";
+    let path = format!("{FOLDER}001.dat");
+    let answer = || {
+        let nothing = CarriedVersions {
+            path: &path,
+            base: CarriedBase::Unknown,
+            mine: None,
+            other: None,
+        };
+        let mergers = Mergers::registered();
+        let merger = mergers.for_path(&path)?;
+        match merger.merge(&nothing) {
+            CarriedOutcome::Merged(bytes) => bytes.map(|b| String::from_utf8(b).unwrap()),
+            CarriedOutcome::Conflict => None,
+        }
+    };
+    assert_eq!(answer(), None);
+    let first = register_carried_merger(FOLDER, Arc::new(Says("first")));
+    assert_eq!(answer().as_deref(), Some("first"));
+    let second = register_carried_merger(FOLDER, Arc::new(Says("second")));
+    drop(first);
+    assert_eq!(answer().as_deref(), Some("second"), "the later one stays");
+    drop(second);
+    assert_eq!(answer(), None);
+}

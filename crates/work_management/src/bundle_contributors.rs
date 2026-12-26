@@ -30,7 +30,7 @@
 //!    it may never rewrite the book. So is a hidden path
 //!    ([`skrib_format::carry::is_hidden`]): the reader never carries one back, so
 //!    the file would be written once and lost on the next open.
-//! 2. **A contributor can never fail a save.** An error, or a refused path, is
+//! 2. **A contributor can never fail a save.** An error, a panic, or a refused path is
 //!    reported on stderr and skipped. The alternative is a broken extension
 //!    that stops a writer saving their manuscript, which is precisely the
 //!    dependency the edition split exists to avoid.
@@ -46,7 +46,8 @@
 //! ## What a contributor is told
 //!
 //! [`SaveContext`](crate::bundle_contributors::SaveContext) — which project,
-//! *which kind of write*, and a fingerprint of the manuscript. The last two exist
+//! *which kind of write*, a fingerprint of the manuscript, and the long operation the
+//! write is part of. The second and third exist
 //! because "write a file into the bundle" and "notice that the book changed" are
 //! different questions, and a contributor that had to answer the second from the
 //! first could only do it by re-reading the project off disk on every save.
@@ -121,6 +122,16 @@ pub struct SaveContext {
     /// session to the next. Left out of it are the carried files, as above, and
     /// the rows of the progress history.
     pub manuscript: skrib_format::ManuscriptFingerprint,
+    /// The long operation this write is part of: the id the caller that started it
+    /// was given, and the one its events name ([`common::long_operation`]). A
+    /// contributor told of a write here can so match it with how that write ended,
+    /// which is not known yet when it is asked.
+    ///
+    /// `None` for a write that is no long operation. An operation that writes the
+    /// project more than once (a copy written for another computer saves the
+    /// project first, a backup goes to several places) gives every write the same
+    /// id, and an id is used once in a process: it means nothing in another one.
+    pub operation: Option<String>,
 }
 
 impl SaveContext {
@@ -133,7 +144,8 @@ impl SaveContext {
     /// case of a contributor that only looks at the project, whose tests would
     /// otherwise all hand-write every field and all break together the day one is
     /// added.
-    /// [`Self::work_unique_id`] is empty too; set it if the contributor reads it.
+    /// [`Self::work_unique_id`] is empty and [`Self::operation`] is `None` too; set
+    /// them if the contributor reads them.
     ///
     /// ```
     /// # use work_management::bundle_contributors::SaveContext;
@@ -154,6 +166,7 @@ impl SaveContext {
             kind: crate::lifecycle::SaveKind::Save,
             manuscript_fingerprint: String::new(),
             manuscript: Default::default(),
+            operation: None,
         }
     }
 }
@@ -194,13 +207,28 @@ pub fn register(
     contributor: Arc<dyn BundleContributor>,
 ) -> ContributorHandle {
     let namespace = namespace.into();
-    let mut reg = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
-    reg.retain(|r| r.namespace != namespace);
-    reg.push(Registration {
-        namespace: namespace.clone(),
-        contributor,
+    let replaced = take_out(&namespace, |reg| {
+        reg.push(Registration {
+            namespace: namespace.clone(),
+            contributor,
+        });
     });
+    drop(replaced);
     ContributorHandle { namespace }
+}
+
+/// Take what `namespace` registered out of the registry, then do `then` to it. The
+/// caller drops what is returned, with the registry no longer held: a contributor is
+/// code of an extension's, and what it does as it is dropped may come back here (it
+/// holds the handle of another one, for instance).
+fn take_out(namespace: &str, then: impl FnOnce(&mut Vec<Registration>)) -> Vec<Registration> {
+    let mut reg = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
+    let (gone, kept) = std::mem::take(&mut *reg)
+        .into_iter()
+        .partition(|r| r.namespace == namespace);
+    *reg = kept;
+    then(&mut reg);
+    gone
 }
 
 /// Unregisters its contributor when dropped.
@@ -210,8 +238,7 @@ pub struct ContributorHandle {
 
 impl Drop for ContributorHandle {
     fn drop(&mut self) {
-        let mut reg = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
-        reg.retain(|r| r.namespace != self.namespace);
+        drop(take_out(&self.namespace, |_| {}));
     }
 }
 
@@ -269,9 +296,10 @@ pub fn manuscript_fingerprint(bundle: &skrib_format::WorkBundle) -> String {
 /// picked up a project's unmodelled files is cheaper, and the write paths have
 /// nothing to gain from asking later.
 ///
-/// Never returns an error and never panics: a contributor that fails, or that
-/// claims a path belonging to the manuscript, is skipped with a message on
-/// stderr. See the module docs for why a save must survive a bad extension.
+/// Never returns an error and never panics: a contributor that fails or panics is
+/// skipped whole, a path of its that belongs to the manuscript is skipped alone,
+/// each with a message on stderr. See the module docs for why a save must survive a bad
+/// extension.
 pub(crate) fn collect(
     bundle: &skrib_format::WorkBundle,
     work: common::open_work::OpenWork,
@@ -295,16 +323,34 @@ pub(crate) fn collect(
         kind,
         manuscript_fingerprint: manuscript_fingerprint(bundle),
         manuscript: skrib_format::manuscript::fingerprint(bundle),
+        operation: common::current_operation::current_operation(),
     };
 
-    let reg = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
-    for r in reg.iter() {
-        let files = match r.contributor.files(&ctx) {
-            Ok(f) => f,
-            Err(e) => {
+    // Taken out of the lock before any of them is asked, as `lifecycle::notify` does:
+    // a contributor may register or take back one while it is asked, and one that
+    // panics leaves no lock of ours held.
+    let contributors: Vec<(String, Arc<dyn BundleContributor>)> = REGISTRY
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|r| (r.namespace.clone(), r.contributor.clone()))
+        .collect();
+    for (namespace, contributor) in contributors {
+        // `AssertUnwindSafe`: the contributor is behind an `Arc` and this call
+        // borrows nothing of ours that a panic could leave torn.
+        let asked =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| contributor.files(&ctx)));
+        let files = match asked {
+            Ok(Ok(f)) => f,
+            Ok(Err(e)) => {
                 eprintln!(
-                    "skribisto: bundle contributor '{}' failed, skipping its files: {e}",
-                    r.namespace
+                    "skribisto: bundle contributor '{namespace}' failed, skipping its files: {e}"
+                );
+                continue;
+            }
+            Err(_) => {
+                eprintln!(
+                    "skribisto: bundle contributor '{namespace}' panicked, skipping its files"
                 );
                 continue;
             }
@@ -312,17 +358,15 @@ pub(crate) fn collect(
         for (path, bytes) in files {
             if skrib_format::carry::is_modelled(&path) {
                 eprintln!(
-                    "skribisto: bundle contributor '{}' tried to write '{path}', which belongs \
-                     to the manuscript — refused",
-                    r.namespace
+                    "skribisto: bundle contributor '{namespace}' tried to write '{path}', which \
+                     belongs to the manuscript — refused"
                 );
                 continue;
             }
             if skrib_format::carry::is_hidden(&path) {
                 eprintln!(
-                    "skribisto: bundle contributor '{}' tried to write '{path}', a hidden name \
-                     a project never reads back: refused",
-                    r.namespace
+                    "skribisto: bundle contributor '{namespace}' tried to write '{path}', a \
+                     hidden name a project never reads back: refused"
                 );
                 continue;
             }

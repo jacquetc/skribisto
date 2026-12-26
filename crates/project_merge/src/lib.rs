@@ -18,7 +18,8 @@ pub mod plan;
 pub mod prose;
 
 pub use carried::{
-    CarriedBase, CarriedMerger, CarriedOutcome, CarriedVersions, Mergers, register_carried_merger,
+    CarriedBase, CarriedMerger, CarriedOutcome, CarriedVersions, MergerHandle, Mergers,
+    register_carried_merger,
 };
 pub use merge::{Inputs, LeftOut, Merged, TextVersions, merge};
 pub use plan::{BaseKind, Choice, Conflict, ConflictKind, Notice, Plan, Row, RowClass, RowKind};

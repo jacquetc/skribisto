@@ -128,9 +128,10 @@
 //
 // HAND CHANGES, not in `long_operation.tera`, each marked where it is: a failure's
 // detail said on standard error, out of the status lock (`OperationStatuses::settle`;
-// `tests/long_operation_hand_changes.rs` holds both), and the handles of
+// `tests/long_operation_hand_changes.rs` holds these three), the handles of
 // forgotten operations dropped as an operation starts (`start_operation`,
-// `drop_forgotten_handles`); and five doc passages corrected (`OperationError::
+// `drop_forgotten_handles`), and the worker's thread saying which operation it runs
+// (`start_operation`, `crate::current_operation`); and five doc passages corrected (`OperationError::
 // Forgotten`, `OperationCompletion`, `finished_retention`,
 // `get_operation_outcome`, `completion_signal`'s example): an end is forgotten
 // once `finished_retention` other ends follow it, not more than that many, and a
@@ -829,6 +830,9 @@ impl LongOperationManager {
                 statuses: statuses.clone(),
                 completion: completion_clone,
             };
+            // HAND CHANGE, not in `long_operation.tera`: what the operation calls
+            // can ask which operation it is part of.
+            let _entered = crate::current_operation::enter(&id_clone);
 
             let progress_callback = {
                 let progress = progress_clone.clone();

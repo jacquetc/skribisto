@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Cyril Jacquet
 
 //! The hand changes of `common::long_operation`, which a regeneration of that file
-//! drops: a failure's detail is said on standard error, and the handles of
-//! operations whose end is forgotten are dropped. Each test fails when its change
+//! drops: a failure's detail is said on standard error, the handles of operations
+//! whose end is forgotten are dropped, and an operation's body can ask which operation
+//! it is. Each test fails when its change
 //! is lost.
 
 use std::sync::Arc;
@@ -84,4 +85,42 @@ fn handles_are_bounded_by_the_retention_however_many_operations_end() {
             n + 1
         );
     }
+}
+
+/// An operation that tells the id it finds itself running under, from its first line,
+/// and from a thread of its own.
+struct TellsItsId(std::sync::mpsc::Sender<[Option<String>; 2]>);
+
+impl LongOperation for TellsItsId {
+    type Output = ();
+
+    fn execute(
+        &self,
+        _progress: Box<dyn Fn(OperationProgress) + Send>,
+        _cancel: Arc<AtomicBool>,
+    ) -> anyhow::Result<()> {
+        use common::current_operation::current_operation;
+        let here = current_operation();
+        let elsewhere = std::thread::spawn(current_operation).join().unwrap();
+        self.0.send([here, elsewhere])?;
+        Ok(())
+    }
+}
+
+/// The body of an operation finds the id its caller was given, each its own when
+/// several run at once; outside an operation there is none.
+#[test]
+fn an_operation_can_ask_which_one_it_is() {
+    let manager = LongOperationManager::new();
+    let started: Vec<_> = (0..8)
+        .map(|_| {
+            let (tell, told) = std::sync::mpsc::channel();
+            (manager.start_operation(TellsItsId(tell)), told)
+        })
+        .collect();
+    for (id, told) in started {
+        let said = told.recv_timeout(Duration::from_secs(60)).unwrap();
+        assert_eq!(said, [Some(id), None]);
+    }
+    assert_eq!(common::current_operation::current_operation(), None);
 }
