@@ -5303,6 +5303,16 @@ folder-reading-differs = Files that are not the ones the last save wrote: { $dif
 folder-reading-unnamed = Files in the folder that the work does not name: { $count } ({ $names }).
 folder-reading-sync-marks = Copies a sync service made of files that two computers wrote: { $count } ({ $names }).
 folder-reading-interrupted-here = The last save from this computer did not finish.
+# { $names } lists some of the nouns below, separated by commas.
+folder-reading-doubtful = May be wrong or missing on some items, so check them: { $names }.
+folder-reading-doubtful-tags = tags
+folder-reading-doubtful-statuses = statuses
+folder-reading-doubtful-covers = covers
+folder-reading-doubtful-resources = attached files and links
+folder-reading-doubtful-references = references and points of view
+folder-reading-doubtful-trash = what is in the trash
+folder-reading-doubtful-goals = the book of a goal or milestone
+folder-reading-doubtful-progress = the progress history
 folder-reading-unreadable = Some of its files could not be read.
 folder-reading-closing = Nothing is saved into the folder meanwhile, and what you type is kept in a rescue copy. If a sync service is still working, let it finish: this notice changes when the folder is whole.
 folder-reading-closing-whole = Open it again to write into it.

@@ -90,6 +90,23 @@ pub struct Seal {
     /// would prune it as one no list names.
     #[serde(default)]
     pub kept: BTreeSet<String>,
+    /// Whether the save this seal opened writes every row under the number the folder
+    /// already gives it (see `row_numbers`), so that the numbers of a folder found
+    /// `Saving` can be believed. Builds up to 3.7.1 wrote the store's numbers of the
+    /// day, and leave this out: the folder a save of theirs left half written is read
+    /// by its places instead (see `binder_lists`).
+    #[serde(default)]
+    pub keeps_numbers: bool,
+    /// While `Saving` over a folder whose manifest says an older format: the files in
+    /// `files` that are written as this build writes them already, by an earlier save cut
+    /// short before the manifest. What an older format means otherwise, and has to be
+    /// turned once, is not turned again in these.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub ahead: BTreeSet<String>,
+    /// While a save sets right a folder an earlier build left half written: how the
+    /// numbers in the files it has not come to yet are to be read (see `two_numberings`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<crate::two_numberings::Translation>,
 }
 
 /// Who is asking: this installation's id and its computer's name.
@@ -127,6 +144,9 @@ impl Seal {
                 .filter(|rel| listing.files.contains_key(*rel))
                 .cloned()
                 .collect(),
+            keeps_numbers: true,
+            ahead: BTreeSet::new(),
+            translation: None,
         }
     }
 
@@ -171,6 +191,7 @@ pub fn write(root: &Path, seal: &Seal) -> anyhow::Result<()> {
     }
     let text = ron::ser::to_string_pretty(seal, crate::folder_io::ron_layout())
         .context("writing the seal")?;
+    crate::folder_io::step()?;
     let mut tmp = crate::writer::temp_file_in(root)
         .with_context(|| format!("temp file in {}", root.display()))?;
     if let Err(e) = tmp.write_all(text.as_bytes()) {
@@ -217,6 +238,10 @@ pub enum Reason {
     /// The last save by this computer did not finish. The writer decides:
     /// this is what a crash during a save always left, now said.
     InterruptedHere,
+    /// The folder was left half written by an earlier build, and these are attached by
+    /// numbers that had to be guessed ([`crate::doubtful_links`]). [`judge`] never gives
+    /// it: it looks at files, not into them.
+    Doubtful { links: Vec<crate::Links> },
     /// Files bearing a sync service's mark: the project was changed on two
     /// computers at once.
     SyncMarks { count: usize, names: Vec<String> },

@@ -22,6 +22,8 @@
 
 #[cfg(test)]
 mod asset_tests;
+/// Which binder folder holds which binder, in a folder a save was cut short in too.
+mod binder_lists;
 /// A stored file's bytes, in memory or on disk. `pub` because every producer of a
 /// bundle (the importers, the save use cases) hands its pictures and files over as one.
 pub mod blob;
@@ -36,15 +38,20 @@ mod carry_tests;
 /// Which versions of a row are worth showing, and where its timeline begins and ends.
 pub mod changes;
 pub mod convert;
+/// Stopping a save after a given number of its writes, for the tests of what it leaves.
+#[cfg(any(test, feature = "test-cuts"))]
+pub mod cut_short;
+#[cfg(test)]
+mod cut_short_tests;
+/// What a single-file project is on disk right now: the check a save makes
+/// before it writes over a project a sync service may have changed.
+pub mod disk_state;
 /// What the Djot parser cannot be given, refused as a bundle is read: nesting past
 /// its recursion's reach, a heading deeper than it can count, a paragraph it would
 /// take minutes to read, and one that holds something open over more lines than is
 /// safe, which the read joins into one line instead wherever that changes nothing the
 /// editor reads. `pub` because the boundary it guards is the format's, and a caller
 /// reading prose from anywhere else wants the same check.
-/// What a single-file project is on disk right now: the check a save makes
-/// before it writes over a project a sync service may have changed.
-pub mod disk_state;
 pub mod djot_depth;
 /// The work the Djot parser's inline pass does and the lines it holds open, counted
 /// as it would do them, which [`djot_depth`] refuses past their ceilings.
@@ -119,6 +126,8 @@ pub mod regular_file;
 #[cfg(test)]
 mod resource_tests;
 pub mod retention;
+/// The numbers rows are written under in a project folder: those it already gives them.
+mod row_numbers;
 pub mod safe_path;
 /// Where a zip read extracts and a zip write stages. `pub` so the app can point it
 /// at a folder on disk rather than a RAM-backed temporary folder.
@@ -140,6 +149,8 @@ mod tests;
 /// One ordered, relationship-hydrated read of the open Work tree, shared by every use
 /// case that snapshots it (`save_work` / `save_as` / `backup_now` / `export_work`).
 pub mod tree_read;
+/// A folder an earlier build left half written, whose files name rows by two numberings.
+mod two_numberings;
 /// The single authority on "can this build open this bundle" — the pre-parse version
 /// gate and the content-derived read floor it judges. `pub` because
 /// [`compute_min_read_version`](version_gate::compute_min_read_version) is the forcing
@@ -193,7 +204,9 @@ pub use djot_depth::{DjotRefusal, MAX_DEPTH as MAX_DJOT_DEPTH, TooDeep};
 pub use djot_nesting::closing_fences;
 pub use errors::SkribFormatError;
 pub use fingerprint::content_fingerprint;
-pub use folder_io::{FolderChanged, FolderTerms, plan_removals, write_folder_checked};
+pub use folder_io::{
+    FolderChanged, FolderTerms, doubtful_links, plan_removals, write_folder_checked,
+};
 pub use loaded::{
     LoadedBinder, LoadedHoliday, LoadedItem, LoadedMilestone, LoadedPace, LoadedProgressSnapshot,
     LoadedTrash, LoadedWork,
@@ -204,7 +217,9 @@ pub use mapping::{bundle_to_loaded, from_entities, mark_as_backup};
 pub use markup_depth::{
     MARKUP_QUOTE_LEVELS_KEPT, MAX_HTML_DEPTH, MAX_MARKDOWN_DEPTH, MarkupTooDeep,
 };
-pub use place::{SourceChanged, place_file_as_the_project_checked, rewrite_record_checked};
+pub use place::{
+    RecordWritten, SourceChanged, place_file_as_the_project_checked, rewrite_record_checked,
+};
 pub use reader::{is_archive_of_something_else, peek_manifest, read_bundle, read_bundle_until};
 pub use safe_path::{UnsafePath, bundle_relative};
 pub use shape::{
@@ -218,6 +233,7 @@ pub use slug::{
 };
 pub use sniff::{BackupSniff, sniff_backup, sniff_backup_filename};
 pub use tree_read::{Gathered, TreeReader, gather, item_metas};
+pub use two_numberings::Links;
 pub use writer::{
     Written, mark_existing_as_backup, sync_file, temp_file_in, verify_backup_at, write_bundle,
     write_bundle_checked, write_bundle_guarded, write_zip_in_existing_folder,

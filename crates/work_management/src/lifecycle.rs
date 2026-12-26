@@ -110,8 +110,9 @@ pub enum LifecycleEvent {
 
 /// A listener on project lifecycle.
 pub trait LifecycleListener: Send + Sync {
-    /// Must not block. A panic is caught and reported rather than propagated —
-    /// see the module docs.
+    /// Must not block, nor save the project itself: `Saved` is said from inside the
+    /// save, which still holds the project's file. A panic is caught and reported
+    /// rather than propagated — see the module docs.
     fn on_event(&self, event: &LifecycleEvent);
 }
 

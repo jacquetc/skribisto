@@ -343,6 +343,21 @@ fn not_replaced(kept: &str, now: CopyNow) -> LocalizedString {
     }
 }
 
+/// `error` as the writer reads it after "could not be …": a copy whose tags or other links
+/// may be wrong is said as the notice of a folder open for reading says it, anything else
+/// as it came.
+pub(crate) fn reason_shown(error: &str) -> String {
+    let doubts = frontend::copy_management::copies::COPY_DOUBTFUL_TAG;
+    match tagged(error, doubts) {
+        Some(reasons) => crate::save::disk_changed_banner::reading_sentences(&reasons)
+            .iter()
+            .map(|sentence| sentence.resolve_now())
+            .collect::<Vec<_>>()
+            .join(" "),
+        None => error.to_string(),
+    }
+}
+
 /// What is said when a replacement failed: with the place of the file that was
 /// the project, when the error names one
 /// (`frontend::copy_management::copies::KEPT_AT_TAG`). `now`: see [`CopyNow`].
@@ -352,7 +367,7 @@ fn replace_failed(error: &str, now: CopyNow) -> LocalizedString {
         _ => folder_refusal(error, now)
             .or_else(|| failure_said(error))
             .or_else(|| request_refused(error, now))
-            .unwrap_or_else(|| tr!(copies_replace_failed(error = error.to_string()))),
+            .unwrap_or_else(|| tr!(copies_replace_failed(error = reason_shown(error)))),
     }
 }
 
@@ -2141,7 +2156,7 @@ impl CopiesViewModel {
             Failed::Replace => replace_failed(&error, now),
             Failed::Analyze => folder_refusal(&error, now)
                 .or_else(|| failure_said(&error))
-                .unwrap_or_else(|| tr!(copies_merge_analyze_failed(error = error))),
+                .unwrap_or_else(|| tr!(copies_merge_analyze_failed(error = reason_shown(&error)))),
             Failed::Merge => merge_flow::merge_failed(&error, now),
         };
         self.show(
@@ -2578,6 +2593,30 @@ mod tests {
             }
         }
         assert!(failure_said("disk full").is_none());
+    }
+
+    /// A copy whose tags may be wrong is refused with the words of the notice of a folder
+    /// open for reading, never with the JSON that carries them.
+    #[test]
+    fn a_doubtful_copy_is_refused_with_what_may_be_wrong() {
+        let error = frontend::common::refusal_tags::with_path(
+            frontend::copy_management::copies::COPY_DOUBTFUL_TAG,
+            r#"[{"kind":"doubtful","links":["tags","covers"]}]"#,
+        );
+        crate::test_support::with_real_messages(|| {
+            for said in [
+                replace_failed(&error, CopyNow::Here),
+                merge_flow::merge_failed(&error, CopyNow::Here),
+            ] {
+                let said = said.resolve_now();
+                assert!(
+                    said.contains("May be wrong or missing on some items, so check them: tags"),
+                    "{said}"
+                );
+                assert!(!said.contains(['[', '{']), "{said}");
+            }
+        });
+        assert_eq!(reason_shown("disk full"), "disk full");
     }
 
     /// The reason a failure gave is shown as it gave it, and only for the

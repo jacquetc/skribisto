@@ -237,8 +237,18 @@ impl LongOperation for BackupNowUseCase {
         let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
 
         let uow = self.uow_factory.create();
-        uow.begin_transaction()?;
-        let outcome = run_backup(&*uow, &self.dto, &stamp, &progress_callback, &cancel_flag);
+        // Noted before the store is frozen for the read (`disk_baseline`, "Which
+        // file is the project's own").
+        let work = uow.open_work(self.dto.work_id as EntityId);
+        let since = crate::disk_baseline::stand_at(work, || uow.begin_transaction())?;
+        let outcome = run_backup(
+            &*uow,
+            &self.dto,
+            since.as_ref(),
+            &stamp,
+            &progress_callback,
+            &cancel_flag,
+        );
         uow.end_transaction()?;
 
         let (work_id, result) = outcome?;
@@ -254,11 +264,15 @@ impl LongOperation for BackupNowUseCase {
 fn run_backup(
     uow: &dyn BackupNowUnitOfWorkTrait,
     dto: &BackupNowDto,
+    since: Option<&crate::disk_baseline::Stand>,
     stamp: &str,
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
 ) -> Result<(EntityId, BackupResultDto)> {
-    let g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    let mut g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    if let Some(since) = since {
+        since.lead(&mut g.work_info);
+    }
     // The backup file name/dir is derived from the project's own path; the
     // content is serialised fresh from the store — always as a zip.
     let source = g

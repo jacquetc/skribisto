@@ -8,14 +8,16 @@
 // migrate_to_skrib_file / migrate_to_skrib_folder use cases.
 //
 // READ-ONLY long operation: it never mutates the store. The new path/shape is
-// recorded into WorkInfo by the UI thread on completion (via update_work_info),
+// recorded into WorkInfo by the UI thread on completion (via update_work_info; until
+// then `disk_baseline` knows where the project is),
 // NOT here — a background write transaction would hold a whole-store savepoint
 // whose failure-rollback could erase concurrent UI edits. Reuses the shared
 // `work_io` reader, exactly like `save_work`.
 use crate::SaveAsDto;
 use crate::SaveAsResultDto;
+use crate::disk_baseline::{self, Expect, OwnWrite, Stand};
 use crate::work_io::{self, TreeReader};
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use common::database::QueryUnitOfWork;
 use common::direct_access::binder::BinderRelationshipField;
 use common::direct_access::binder_item::BinderItemRelationshipField;
@@ -26,11 +28,13 @@ use common::direct_access::work_info::WorkInfoRelationshipField;
 use common::entities::{
     Asset, Binder, BinderItem, BinderStatus, BinderTag, Comment, CommentReply, Content, DictWord,
     Footnote, Holiday, Milestone, NoteTemplate, Pace, ProgressSnapshot, Resource, SmartPunctuation,
-    TextReplacementRule, TrashInfo, Work, WorkInfo,
+    TextReplacementRule, TrashInfo, Work, WorkInfo, WorkShape,
 };
 use common::long_operation::{LongOperation, OperationProgress};
+use common::open_work::OpenWork;
 use common::types::EntityId;
 use skrib_format::SkribShape;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -240,22 +244,155 @@ impl LongOperation for SaveAsUseCase {
             return Err(anyhow!("a target .skrib path is required"));
         }
 
-        let uow = self.uow_factory.create();
-        uow.begin_transaction()?;
-        let outcome = run_save_as(
-            &*uow,
-            &self.dto,
-            &progress_callback,
-            &cancel_flag,
-            self.putting_back,
-        );
-        uow.end_transaction()?;
-
-        let (work_id, result) = outcome?;
+        let (uow, work_id, result) = self.run(&*progress_callback, &cancel_flag)?;
         uow.publish_save_as_event(vec![work_id], None);
         progress_callback(OperationProgress::new(100.0, Some("completed".to_string())));
         Ok(result)
     }
+}
+
+/// One reading of the project: who read it, where the project stood, and what was read.
+struct Read {
+    uow: Box<dyn SaveAsUnitOfWorkTrait>,
+    since: Option<Stand>,
+    g: work_io::Gathered,
+    /// What the project's information names, kept as it is: after this Save As it goes
+    /// on naming that until somebody writes the new path in it.
+    named: Option<WorkInfo>,
+}
+
+impl SaveAsUseCase {
+    fn read(
+        &self,
+        progress: &(dyn Fn(OperationProgress) + Send),
+        cancel: &AtomicBool,
+    ) -> Result<Read> {
+        let id = self.dto.work_id as EntityId;
+        let uow = self.uow_factory.create();
+        let since = disk_baseline::stand_at(uow.open_work(id), || uow.begin_transaction())?;
+        let gathered = work_io::gather(&*uow, id, progress, cancel);
+        uow.end_transaction()?;
+        let mut g = gathered?;
+        let named = g.work_info.clone();
+        if let Some(since) = &since {
+            since.lead(&mut g.work_info);
+        }
+        Ok(Read {
+            uow,
+            since,
+            g,
+            named,
+        })
+    }
+
+    /// The copy holds everything a save of the project put on disk before the copy
+    /// became the project: a save that landed after the project was read is not the
+    /// writer's last word left behind in the old file, under a window that says
+    /// "saved" and shows the new one.
+    ///
+    /// The project is written while saves go on, since the new place can be slow. Then,
+    /// with the project's own place held so that none can land any more, it is read and
+    /// written a second time if one did. Onto the project's own place, it is read and
+    /// written once with that place held.
+    fn run(
+        &self,
+        progress: &(dyn Fn(OperationProgress) + Send),
+        cancel: &AtomicBool,
+    ) -> Result<(Box<dyn SaveAsUnitOfWorkTrait>, EntityId, SaveAsResultDto)> {
+        let target = Path::new(&self.dto.file_name);
+        let work = self
+            .uow_factory
+            .create()
+            .open_work(self.dto.work_id as EntityId);
+        let place = disk_baseline::key(target);
+        let onto_itself = |stand: &Stand| *stand.path() == *place;
+
+        // Counted only onto the project's own place.
+        let _own_write = OwnWrite::begin(work, &self.dto.file_name);
+        let mut first = None;
+        if !disk_baseline::stand(work).as_ref().is_some_and(onto_itself) {
+            let read = self.read(progress, cancel)?;
+            let lock = disk_baseline::lock(target);
+            let _writing = disk_baseline::guard(&lock);
+            let left = self.write(&read, work, None)?;
+            first = Some((read, left));
+        }
+        loop {
+            // Closed since: where the writes of it still under way have its place.
+            let stand = match &first {
+                Some((read, _)) => read.since.as_ref().map(Stand::now),
+                None => disk_baseline::stand(work),
+            };
+            let locks = disk_baseline::locks_with_own(stand.as_ref(), target);
+            let _held: Vec<_> = locks.iter().map(|l| disk_baseline::guard(l)).collect();
+            // Taken elsewhere by another Save As while this waited: once for each.
+            if stand.is_some_and(|stand| stand.path() != stand.now().path()) {
+                continue;
+            }
+            let (read, left) = match first.take() {
+                Some((read, left)) if !read.since.as_ref().is_some_and(|s| s.now().overtaken()) => {
+                    (read, left)
+                }
+                Some((read, left)) => {
+                    let again = self
+                        .read(&|_| {}, &AtomicBool::new(false))
+                        .with_context(|| {
+                            format!(
+                                "'{}' does not hold what was last saved of the project, which was closed meanwhile; '{}' does",
+                                left.output_path,
+                                read.g.work_info.as_ref().and_then(|wi| wi.file_name.as_deref()).unwrap_or_default(),
+                            )
+                        })?;
+                    let left = self.write(&again, work, Some(&left.expect))?;
+                    (again, left)
+                }
+                None => {
+                    let read = self.read(progress, cancel)?;
+                    let left = self.write(&read, work, None)?;
+                    (read, left)
+                }
+            };
+            // The window becomes the copy: from here on its saves go there, and are
+            // compared with what this put there. Last, once nothing can fail any more: a
+            // Save As its caller is told failed must not have moved the project.
+            work_io::became(
+                work,
+                &left.output_path,
+                if self.dto.as_folder {
+                    WorkShape::Folder
+                } else {
+                    WorkShape::Zip
+                },
+                left.expect,
+                read.named.as_ref(),
+                read.since.as_ref(),
+            );
+            return Ok((
+                read.uow,
+                read.g.work.id,
+                SaveAsResultDto {
+                    output_path: left.output_path,
+                },
+            ));
+        }
+    }
+
+    fn write(&self, read: &Read, work: OpenWork, over: Option<&Expect>) -> Result<Left> {
+        write_copy(
+            &read.g,
+            &self.dto,
+            work,
+            read.since.as_ref(),
+            over,
+            self.putting_back,
+        )
+    }
+}
+
+/// What a Save As left at the place it was told.
+struct Left {
+    output_path: String,
+    expect: Expect,
 }
 
 /// The tag a Save As refusal starts with when the place it was told to write holds a
@@ -274,22 +411,23 @@ pub const SAVE_AS_FOLDER_HOLDS_TAG: &str = "save-as-folder-holds-files:";
 /// (`project.skrib`) starts, followed by the path. The UI words it.
 pub const SAVE_AS_NAME_KEPT_TAG: &str = "save-as-name-kept-for-list:";
 
-fn run_save_as(
-    uow: &dyn SaveAsUnitOfWorkTrait,
+/// Write what was read of the project where the Save As was told to, that place's lock
+/// held. `over` is what an earlier pass of the same Save As left there.
+fn write_copy(
+    g: &work_io::Gathered,
     dto: &SaveAsDto,
-    progress: &(dyn Fn(OperationProgress) + Send),
-    cancel: &AtomicBool,
+    work: OpenWork,
+    since: Option<&Stand>,
+    over: Option<&Expect>,
     putting_back: bool,
-) -> Result<(EntityId, SaveAsResultDto)> {
+) -> Result<Left> {
     let forced = if dto.as_folder {
         SkribShape::ExplodedFolder
     } else {
         SkribShape::ZipFile
     };
-    let g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
     let (target, shape, tag) =
         work_io::resolve_target(&dto.file_name, g.work_info.as_ref(), Some(forced))?;
-    let work_id = g.work.id;
     // A folder is written in place and then pruned of every file the project does
     // not list, so a folder holding another project would lose that project. The UI
     // asks first; this is the refusal every other caller gets.
@@ -302,7 +440,7 @@ fn run_save_as(
     // One file never takes the name of a folder project's list, there or not, the
     // session's own included: over that list, the rest of the project would stay around
     // a file that is no longer it; in an empty folder, the file would not open.
-    let place = std::path::Path::new(&target);
+    let place = Path::new(&target);
     if !dto.as_folder && skrib_format::is_folder_or_its_manifest(place) {
         return Err(if place.is_dir() {
             anyhow!("{SAVE_AS_FOLDER_HOLDS_TAG}{target}")
@@ -329,9 +467,9 @@ fn run_save_as(
         .and_then(|wi| wi.file_name.clone())
         .unwrap_or_else(|| target.clone());
     let dirs = work_io::ProjectDirs::of(
-        std::path::Path::new(&source),
+        Path::new(&source),
         &g.work.unique_id,
-        std::path::Path::new(&dto.media_root),
+        Path::new(&dto.media_root),
     );
     // Save As is a copy of the state already on disk, not a new edit: it carries
     // the source's history so the copy remembers as much as the original, and
@@ -339,42 +477,45 @@ fn run_save_as(
     let history = work_io::HistoryAction::Carry {
         source: source.clone(),
     };
-    // One write at a time into the destination, like a save. A Save As onto the
-    // project's own path is checked like a save too; anywhere else the writer has
-    // just picked the place, and nothing is known of it to compare with.
-    let work = uow.open_work(work_id);
-    let path = std::path::Path::new(&target).to_path_buf();
-    let lock = crate::disk_baseline::lock(&path);
-    let _writing = crate::disk_baseline::guard(&lock);
+    // A Save As onto the project's own path is checked like a save; anywhere else the
+    // writer has just picked the place, and nothing is known of it to compare with.
+    let path = Path::new(&target).to_path_buf();
     // A single file is replaced only when it is the one the writer agreed to
     // replace: the project's own as this session knows it, or, anywhere else, the
     // file whose digest the caller took when the writer picked the place (`replace`,
     // empty for a place that held nothing). The dialog was answered a while ago, and
     // a sync service may have put another file there since.
-    let expect = match shape {
-        SkribShape::ZipFile => match crate::disk_baseline::get(work, &path) {
-            Some(own) => Some(own),
-            None if dto.replace.is_empty() => Some(crate::disk_baseline::Expect::Nothing),
-            None => Some(crate::disk_baseline::Expect::File(dto.replace.clone())),
-        },
+    let own = since
+        .map(Stand::now)
+        .filter(|now| now.path() == disk_baseline::key(&path));
+    let own_expect = own.as_ref().map(|now| now.expectation(&path, true));
+    let expect = match (over, shape) {
+        (Some(over), _) => Some(over.clone()),
+        (None, SkribShape::ZipFile) => Some(own_expect.unwrap_or_else(|| {
+            if dto.replace.is_empty() {
+                Expect::Nothing
+            } else {
+                Expect::File(dto.replace.clone())
+            }
+        })),
         // A folder is never written into unless it is the session's own (a
         // save) or holds nothing: files of ours laid among another project's,
         // or among the same project's from another day, are neither project.
-        SkribShape::ExplodedFolder => Some(
-            crate::disk_baseline::get(work, &path)
+        (None, SkribShape::ExplodedFolder) => Some(
+            own_expect
                 .filter(|own| own.folder().is_some())
-                .unwrap_or_else(|| crate::disk_baseline::Expect::Folder(std::sync::Arc::default())),
+                .unwrap_or_else(|| Expect::Folder(Arc::default())),
         ),
         _ => None,
     };
     let mut folder = match (&expect, shape) {
         (Some(expect), SkribShape::ExplodedFolder) => {
-            Some(crate::disk_baseline::folder_terms(expect, &path, ""))
+            Some(disk_baseline::folder_terms(expect, &path, ""))
         }
         _ => None,
     };
     let look = || match &expect {
-        Some(expect) => crate::disk_baseline::check_against(expect, &path, ""),
+        Some(expect) => disk_baseline::check_against(expect, &path, ""),
         None => Ok(()),
     };
     let refusal_tag = if shape == SkribShape::ExplodedFolder {
@@ -383,17 +524,13 @@ fn run_save_as(
         SAVE_AS_REFUSED_TAG
     };
     look().map_err(|_| anyhow!("{refusal_tag}{}", path.display()))?;
-    // The session's own folder, written into again: its baseline moves with
-    // the write, finished or not (see `save_work_uc`).
-    let own_folder = shape == SkribShape::ExplodedFolder
-        && crate::disk_baseline::get(work, &path).is_some_and(|own| own.folder().is_some());
     let write = if putting_back {
         work_io::serialize_and_write_putting_back
     } else {
         work_io::serialize_and_write
     };
     let written = write(
-        &g,
+        g,
         work,
         target,
         shape,
@@ -409,47 +546,36 @@ fn run_save_as(
     // be taken for another computer's by every later save, the ordinary Save
     // included, with nothing in the session able to adopt them.
     if written.is_err()
-        && own_folder
-        && let Some(terms) = folder.clone()
+        && let (Some(own), Some(terms)) = (&own, &folder)
+        && own.expectation(&path, true).folder().is_some()
     {
-        crate::disk_baseline::moved(work, &path, crate::disk_baseline::folder_after(terms));
+        own.moved(&path, disk_baseline::folder_after(terms.clone()), false);
     }
     let (output, written) =
-        written.map_err(
-            |e| match e.downcast_ref::<crate::disk_baseline::Refused>() {
-                Some(_) => anyhow!("{refusal_tag}{}", path.display()),
-                None => e,
-            },
-        )?;
-    // The window becomes the copy: from here on its saves are compared with what
-    // this write put there.
-    crate::disk_baseline::set(
-        work,
-        std::path::Path::new(&output),
-        match (written.digest, folder) {
-            (Some(digest), _) => crate::disk_baseline::Expect::File(digest),
-            (None, Some(terms)) => crate::disk_baseline::folder_after(terms),
-            (None, None) => crate::disk_baseline::Expect::File(String::new()),
-        },
-    );
+        written.map_err(|e| match e.downcast_ref::<disk_baseline::Refused>() {
+            Some(_) => anyhow!("{refusal_tag}{}", path.display()),
+            None => e,
+        })?;
     // The window becomes the copy once this lands (the UI records the new path), and
     // every later save reads the pictures and resources from the copy's directories.
     // Resolved from the written output, which exists now, so a folder is recognised.
     work_io::carry_project_files(
-        &g,
+        g,
         &dirs,
         &work_io::ProjectDirs::of(
-            std::path::Path::new(&output),
+            Path::new(&output),
             &g.work.unique_id,
-            std::path::Path::new(&dto.media_root),
+            Path::new(&dto.media_root),
         ),
     )?;
-    Ok((
-        work_id,
-        SaveAsResultDto {
-            output_path: output,
+    Ok(Left {
+        output_path: output,
+        expect: match (written.digest, folder) {
+            (Some(digest), _) => Expect::File(digest),
+            (None, Some(terms)) => disk_baseline::folder_after(terms),
+            (None, None) => Expect::File(String::new()),
         },
-    ))
+    })
 }
 
 /// Whether writing the project `unique_id` as a folder at `target` would write over
@@ -493,12 +619,9 @@ pub fn folder_holds_another_project(target: &str, unique_id: &str, current: Opti
 
 /// Whether `target` is where the project at `current` lives. `current` names the
 /// folder or its `project.skrib`; both are compared after resolving links.
-fn same_place(target: &std::path::Path, current: &str) -> bool {
+fn same_place(target: &Path, current: &str) -> bool {
     let current = skrib_format::canonical_project_path(current);
-    match (
-        target.canonicalize(),
-        std::path::Path::new(&current).canonicalize(),
-    ) {
+    match (target.canonicalize(), Path::new(&current).canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
         _ => false,
     }

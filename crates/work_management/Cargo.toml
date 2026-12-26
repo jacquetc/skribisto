@@ -38,6 +38,9 @@ same-file = "1"
 rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 
 [dev-dependencies]
+# Stops a save into a project folder after a given number of its writes
+# (`skrib_format::cut_short`).
+skrib_format = { workspace = true, features = ["test-cuts"] }
 # Only the save/load round-trip test writes to a scratch dir directly.
 tempfile = "3"
 # Reads a saved list through the struct an older build has, to show it opens.

@@ -4229,7 +4229,7 @@ fn with_second_binder(name: &str) -> WorkBundle {
 
 /// Every binder's prose paths pointed at its folder of today, as `from_entities` writes
 /// them after a binder moves, or an item moves between binders.
-fn refile_prose(bundle: &mut WorkBundle) {
+pub(crate) fn refile_prose(bundle: &mut WorkBundle) {
     for (index, bb) in bundle.binders.iter_mut().enumerate() {
         let folder = crate::slug::binder_dir_name(index, &bb.binder.name);
         for item in &mut bb.items {

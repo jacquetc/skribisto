@@ -301,9 +301,18 @@ fn listed_names(path: &Path) -> Option<Vec<Vec<u8>>> {
     Some(names)
 }
 
+/// What [`rewrite_record_checked`] put down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecordWritten {
+    /// A single file, with this digest.
+    File(String),
+    /// The record of a folder, as a listing holds it.
+    InFolder(crate::folder_state::Entry),
+}
+
 /// Write anew only the record of the project at `target`, a single file or a
-/// folder, as `edit` changes it. Returns whether anything was written: `false`
-/// when the project has no record this build reads, or `edit` changed nothing.
+/// folder, as `edit` changes it. Returns what was written: `None` when the
+/// project has no record this build reads, or `edit` changed nothing.
 ///
 /// Nothing else of the project is touched. A single file is rebuilt beside it
 /// with only `lineage.ron` new (every other entry as it is stored), read back,
@@ -315,13 +324,13 @@ pub fn rewrite_record_checked(
     target: &Path,
     edit: &mut dyn FnMut(&mut crate::lineage::Record) -> bool,
     before_replace: &mut dyn FnMut() -> Result<()>,
-) -> Result<bool> {
+) -> Result<Option<RecordWritten>> {
     use crate::lineage::LINEAGE_FILE;
     let Some(mut record) = crate::lineage::load_record(&target.to_string_lossy()) else {
-        return Ok(false);
+        return Ok(None);
     };
     if !edit(&mut record) {
-        return Ok(false);
+        return Ok(None);
     }
     let text = record.to_file_text().context("writing the record")?;
     let expected = record.clone();
@@ -335,7 +344,8 @@ pub fn rewrite_record_checked(
     match crate::shape::detect_shape(&target.to_string_lossy())? {
         crate::SkribShape::ZipFile => {
             let (tmp, digest) = with_record(target, &text, target)?;
-            put_in_place(tmp, digest, target, &mut check, before_replace)?;
+            put_in_place(tmp, digest.clone(), target, &mut check, before_replace)?;
+            Ok(Some(RecordWritten::File(digest)))
         }
         crate::SkribShape::ExplodedFolder => {
             use std::io::Write;
@@ -359,17 +369,15 @@ pub fn rewrite_record_checked(
             }
             persist_synced_rechecked(tmp, &file, before_replace)?;
             check(target)?;
+            let entry = crate::folder_state::entry_of_bytes(LINEAGE_FILE, text.as_bytes());
             if let Some(mut seal) = crate::seal::read(&root) {
-                seal.files.insert(
-                    LINEAGE_FILE.to_string(),
-                    crate::folder_state::entry_of_bytes(LINEAGE_FILE, text.as_bytes()),
-                );
+                seal.files.insert(LINEAGE_FILE.to_string(), entry.clone());
                 crate::seal::write(&root, &seal)?;
             }
+            Ok(Some(RecordWritten::InFolder(entry)))
         }
-        crate::SkribShape::LegacySqlite => return Ok(false),
+        crate::SkribShape::LegacySqlite => Ok(None),
     }
-    Ok(true)
 }
 
 #[cfg(test)]

@@ -71,7 +71,8 @@
 //!   that cannot be acted on: `[copies-no-place]` (no path), `[copies-unpaired-answers]`
 //!   (no path), `[copies-not-an-answer]` (followed by the conflict's key),
 //!   `[copies-not-a-device-id]` (followed by what was given; said by
-//!   `copy_management::staged` of a presence file).
+//!   `copy_management::staged` of a presence file). And `[copies-doubtful]`, followed by
+//!   the reasons as JSON, of a copy whose tags or other links may be wrong.
 //! - `copy_management::use_cases::write_shared_copy_uc`, each followed by a path or by
 //!   nothing: `[shared-copy-target-changed]`, `[shared-copy-onto-project]`,
 //!   `[shared-copy-onto-folder]`, `[shared-copy-not-saved]`, `[shared-copy-of-backup]`,
@@ -98,10 +99,11 @@
 //!   already open), `[link-not-confirmed]`, `[link-wrong-step]`. Followed by the
 //!   name of the field: `[link-no-place]`.
 //!
-//! Three refusals older than this convention keep their own form, a name and a colon
-//! in front of a path, and their own readers: `save-as-target-changed:` and
-//! `save-as-folder-holds-files:` (`work_management::use_cases::save_as_uc`), and
-//! `zip-too-large:` (`skrib_format::zip_io`).
+//! Four refusals outside this convention keep their own form, a name and a colon
+//! in front of a path, and their own readers: `save-as-target-changed:`,
+//! `save-as-folder-holds-files:` and `save-as-name-kept-for-list:`
+//! (`work_management::use_cases::save_as_uc`), and `zip-too-large:`
+//! (`skrib_format::zip_io`).
 //!
 //! The tags are for programs. Text shown to a writer says its own words for each
 //! refusal, and may show what led to it ([`reason_after`], read from the error with

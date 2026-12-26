@@ -273,7 +273,7 @@ pub(super) fn merge_failed(error: &str, now: CopyNow) -> LocalizedString {
         _ => super::folder_refusal(error, now)
             .or_else(|| super::failure_said(error))
             .or_else(|| super::request_refused(error, now))
-            .unwrap_or_else(|| tr!(copies_merge_failed(error = error.to_string()))),
+            .unwrap_or_else(|| tr!(copies_merge_failed(error = super::reason_shown(error)))),
     }
 }
 

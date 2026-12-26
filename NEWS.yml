@@ -7,6 +7,9 @@ Description:
 - "A project kept as one file and called \"Project\" can be saved and opened again. Until now it was saved once as project.skrib, a name kept for projects saved as folders, and never again. It is now called project-1.skrib. If you have such a file, nothing in it is lost: rename it, then open it. Skribisto says so when you try to open it"
 - "Restoring a backup of a project that was one file called project.skrib no longer replaces the whole folder the file is in"
 - "A backup made after another project took the place of the open project's file no longer holds that other project's history"
+- "A project kept as a folder can be opened again after a save that did not finish, because the computer went down or the program was stopped. When the binders had been renamed, moved, added or deleted since the project was opened, it could be refused, or open with a binder missing or in the place of another. A folder an earlier version left like that is opened too, with its texts. An earlier version did not always write enough to tell which tag, status, cover or character belongs to which item: when that is so, the work opens for reading, and the notice names what to check before you open it for writing"
+- "Saving while a Save As was ending could bring the window back to the first file, and the next saves were then stopped or went there. They go to the new file, which also holds what was saved while it was being written"
+- "Of two saves made one right after the other, the older could end last and stay in the file. A project kept as a folder and closed during two saves could also be taken, when opened again, for one changed on another computer. So could a project opened again while its last save was still being written: opening it now waits for that save, a few seconds at most"
 ---
 Version: 3.7.1
 Date: 2026-12-23

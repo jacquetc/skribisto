@@ -846,6 +846,11 @@ fn look_at_folder(
         &orphans,
         &kept,
     ) {
+        // Whole by its files, and still half of one save and half of another: an earlier
+        // build stopped there and left no seal.
+        Health::Whole if !skrib_format::doubtful_links(root, sealed.as_ref()).is_empty() => {
+            StagedCopyCondition::FolderNotWhole
+        }
         Health::Whole => {
             found.state_fp = skrib_format::lineage::state_fingerprint(&bundle);
             StagedCopyCondition::Whole

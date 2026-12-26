@@ -115,6 +115,23 @@ fn joined(names: &[String]) -> String {
     names.join(", ")
 }
 
+/// What the banner calls one kind of attachment that may be wrong
+/// (`skrib_format::Links`, as its reason carries it). `None` for a kind this
+/// version has no word for.
+fn doubtful_link(link: &str) -> Option<LocalizedString> {
+    Some(match link {
+        "tags" => tr!(folder_reading_doubtful_tags()),
+        "statuses" => tr!(folder_reading_doubtful_statuses()),
+        "covers" => tr!(folder_reading_doubtful_covers()),
+        "resources" => tr!(folder_reading_doubtful_resources()),
+        "references" => tr!(folder_reading_doubtful_references()),
+        "trash" => tr!(folder_reading_doubtful_trash()),
+        "goals" => tr!(folder_reading_doubtful_goals()),
+        "progress" => tr!(folder_reading_doubtful_progress()),
+        _ => return None,
+    })
+}
+
 /// One sentence per reason a folder is open for reading, from the JSON of the
 /// reasons (`skrib_format::seal::Reason`, plus `interrupted_here` and
 /// `unreadable`). Never empty: reasons nobody here can word are said as a
@@ -161,6 +178,18 @@ pub fn reading_sentences(reasons: &str) -> Vec<LocalizedString> {
                     names = names(v)
                 )),
                 "interrupted_here" => tr!(folder_reading_interrupted_here()),
+                "doubtful" => {
+                    let links: Vec<String> = v
+                        .get("links")
+                        .and_then(|l| l.as_array())
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|link| link.as_str())
+                        .filter_map(doubtful_link)
+                        .map(|link| link.resolve_now())
+                        .collect();
+                    tr!(folder_reading_doubtful(names = joined(&links)))
+                }
                 "unreadable" => tr!(folder_reading_unreadable()),
                 _ => return None,
             })
@@ -176,10 +205,11 @@ pub fn reading_sentences(reasons: &str) -> Vec<LocalizedString> {
 /// open for reading for `reasons`. `None` when it is not offered: files that
 /// are not on this computer, or that do not read, cannot be written beside.
 ///
-/// A save this computer left unfinished and files the work does not name are
-/// taken as they stand and the folder is still judged for the rest
-/// ([`FolderDecision::Accept`]). Anything else the writer was told and chose
-/// to pass over: the folder is not judged ([`FolderDecision::Trust`]).
+/// A save this computer left unfinished, attachments that may be wrong
+/// because of one, and files the work does not name are taken as they stand,
+/// and the folder is still judged for the rest ([`FolderDecision::Accept`]).
+/// Anything else the writer was told and chose to pass over: the folder is not
+/// judged ([`FolderDecision::Trust`]).
 pub fn as_it_is(reasons: &str) -> Option<FolderDecision> {
     as_it_is_of(reasons)
 }
@@ -237,13 +267,14 @@ fn as_it_is_of(reasons: &str) -> Option<FolderDecision> {
         "unnamed",
         "sync_marks",
         "interrupted_here",
+        "doubtful",
     ];
     if kinds.iter().any(|k| !known.contains(k)) {
         return None;
     }
     if kinds
         .iter()
-        .all(|k| matches!(*k, "interrupted_here" | "unnamed"))
+        .all(|k| matches!(*k, "interrupted_here" | "doubtful" | "unnamed"))
     {
         Some(FolderDecision::Accept)
     } else {
@@ -1091,6 +1122,30 @@ mod tests {
             Some(FolderDecision::Trust)
         );
         assert_eq!(as_it_is("not json"), None);
+    }
+
+    /// Every kind the format can name has its word, in the list the writer reads
+    /// before accepting the folder.
+    #[test]
+    fn what_may_be_wrong_is_named_before_the_folder_is_accepted() {
+        use frontend::work_management::disk_baseline::Links;
+        crate::test_support::with_real_messages(|| {
+            for link in Links::ALL {
+                let name = serde_json::to_value(link).expect("json");
+                let name = name.as_str().expect("a word");
+                assert!(doubtful_link(name).is_some(), "{name} has no word");
+            }
+            let doubts =
+                r#"[{"kind":"interrupted_here"},{"kind":"doubtful","links":["tags","trash"]}]"#;
+            let said = reading_sentences(doubts);
+            assert_eq!(said.len(), 2);
+            assert_eq!(
+                said[1].resolve_now(),
+                "May be wrong or missing on some items, so check them: \
+                 tags, what is in the trash."
+            );
+            assert_eq!(as_it_is(doubts), Some(FolderDecision::Accept));
+        });
     }
 
     #[test]

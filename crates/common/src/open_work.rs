@@ -80,6 +80,11 @@ impl OpenWork {
         }
     }
 
+    /// Whether both are of one store.
+    pub fn same_store(self, other: Self) -> bool {
+        self.store == other.store
+    }
+
     /// The Work's id in its store, for reading the row back.
     pub fn work_id(self) -> EntityId {
         self.work

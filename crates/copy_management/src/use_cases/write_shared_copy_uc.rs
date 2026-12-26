@@ -29,6 +29,7 @@ use skrib_format::SkribShape;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use work_management::disk_baseline;
+use work_management::save_in_place::SavedSince;
 use work_management::work_io::{self, TreeReader};
 
 pub trait WriteSharedCopyUnitOfWorkFactoryTrait: Send + Sync {
@@ -219,22 +220,68 @@ impl LongOperation for WriteSharedCopyUseCase {
     ) -> Result<Self::Output> {
         progress_callback(OperationProgress::new(0.0, Some("Starting…".to_string())));
 
+        // A save of the project can land between the read and the save of it here: nothing
+        // has been written by then, and the project is read again, once.
+        let attempt = || self.attempt(&*progress_callback, &cancel_flag);
+        let result = attempt()
+            .or_else(|e| {
+                if e.is::<SavedSince>() {
+                    attempt()
+                } else {
+                    Err(e)
+                }
+            })
+            .map_err(|e| match e.downcast_ref::<SavedSince>() {
+                Some(SavedSince(own)) => source_not_saved(&own.display().to_string()),
+                None => e,
+            })?;
+        progress_callback(OperationProgress::new(100.0, Some("completed".to_string())));
+        Ok(result)
+    }
+}
+
+/// The refusal of a copy whose project could not be saved first:
+/// [`COPY_SOURCE_NOT_SAVED_TAG`].
+fn source_not_saved(own: &str) -> anyhow::Error {
+    anyhow::Error::msg(common::refusal_tags::with_path(
+        COPY_SOURCE_NOT_SAVED_TAG,
+        own,
+    ))
+}
+
+impl WriteSharedCopyUseCase {
+    /// The project read, saved, and its copy written. The error is [`SavedSince`] when
+    /// another save of the project came first.
+    fn attempt(
+        &self,
+        progress_callback: &(dyn Fn(OperationProgress) + Send),
+        cancel_flag: &AtomicBool,
+    ) -> Result<SharedCopyDto> {
         let uow = self.uow_factory.create();
-        uow.begin_transaction()?;
+        // Where the project stands before the store is frozen for the read: the save
+        // below writes what is read now, and goes ahead only while no save of the
+        // project has landed since (it would hold more than what is read here, and
+        // would be written over with less).
+        let work = uow.open_work(self.dto.work_id as EntityId);
+        let since = disk_baseline::stand_at(work, || uow.begin_transaction())?;
         let reach = crate::copies::NoReturn::default();
         let outcome = run(
             &*uow,
             &self.dto,
-            &progress_callback,
-            &cancel_flag,
+            since.as_ref(),
+            progress_callback,
+            cancel_flag,
             &reach,
             &*self.between,
         );
         uow.end_transaction()?;
 
-        let (work_id, result) = reach.ended(outcome, &cancel_flag)?;
+        // Nothing was written: no point of no return was passed, whatever `run` noted.
+        if outcome.as_ref().is_err_and(|e| e.is::<SavedSince>()) {
+            return outcome.map(|(_, copy)| copy);
+        }
+        let (work_id, result) = reach.ended(outcome, cancel_flag)?;
         uow.publish_write_shared_copy_event(vec![work_id], None);
-        progress_callback(OperationProgress::new(100.0, Some("completed".to_string())));
         Ok(result)
     }
 }
@@ -264,13 +311,15 @@ pub const COPY_NOT_SAVED_TAG: &str = "[shared-copy-not-saved]";
 pub const COPY_OF_BACKUP_TAG: &str = "[shared-copy-of-backup]";
 
 /// [`WriteSharedCopyUseCase`] run at once on this thread, `between` run after the
-/// project is saved and before the copy is written. For tests, which cannot
-/// otherwise change the place between the two.
+/// project is saved and before the copy is written, `progress` as an operation's. For
+/// tests, which cannot otherwise change the place between the two, or save the project
+/// while it is read.
 #[doc(hidden)]
 pub fn write_shared_copy_through(
     db_context: &common::database::db_context::DbContext,
     event_hub: &Arc<common::event::EventHub>,
     dto: &WriteSharedCopyDto,
+    progress: Box<dyn Fn(OperationProgress) + Send>,
     between: Box<dyn Fn() + Send + Sync>,
 ) -> Result<SharedCopyDto> {
     let uow = crate::units_of_work::write_shared_copy_uow::WriteSharedCopyUnitOfWorkFactory::new(
@@ -278,7 +327,7 @@ pub fn write_shared_copy_through(
     );
     let mut uc = WriteSharedCopyUseCase::new(Box::new(uow), dto);
     uc.between = between;
-    uc.execute(Box::new(|_| {}), Arc::new(AtomicBool::new(false)))
+    uc.execute(progress, Arc::new(AtomicBool::new(false)))
 }
 
 /// What the text of the error starts with when the project could not be saved into its own file
@@ -309,6 +358,7 @@ fn no_folder(folder: &std::path::Path) -> anyhow::Error {
 fn run(
     uow: &dyn WriteSharedCopyUnitOfWorkTrait,
     dto: &WriteSharedCopyDto,
+    since: Option<&disk_baseline::Stand>,
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
     reach: &crate::copies::NoReturn,
@@ -320,16 +370,11 @@ fn run(
             "no place was given for the copy",
         ));
     }
-    // What the session expects at the project's place before the store is
-    // read: the save below writes what is read now, and goes ahead only while no
-    // save of the project has landed since (it would hold more than what is read
-    // here, and would be written over with less).
-    let before = disk_baseline::expectation(
-        uow.open_work(dto.work_id as EntityId),
-        std::path::Path::new(""),
-        true,
-    );
-    let g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    let before = since.map(|stand| stand.expectation(std::path::Path::new(""), true));
+    let mut g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    if let Some(since) = since {
+        since.lead(&mut g.work_info);
+    }
     let work_id = g.work.id;
     let target = dto.file_name.clone();
     let path = std::path::Path::new(&target).to_path_buf();
@@ -407,20 +452,17 @@ fn run(
     // A save the look at the disk refuses (the file changed outside this
     // session), or one that fails, writes no copy: the writer settles it through
     // the ordinary save, which knows how to ask.
-    let not_saved = || {
-        anyhow::Error::msg(common::refusal_tags::with_path(
-            COPY_SOURCE_NOT_SAVED_TAG,
-            &own.to_string(),
-        ))
-    };
+    let not_saved = || source_not_saved(&own);
     // The point of no return (`copies`, "Cancelling"): a cancel asked for
     // before it leaves the project's file as it was; from here the copy is
     // written, or what stopped it is said.
     crate::copies::stop_if_cancelled(cancel)?;
     reach.pass();
-    let save = |copied_out: Option<&str>, over: Option<&disk_baseline::Expect>| {
+    let save = |g: &mut work_io::Gathered,
+                copied_out: Option<&str>,
+                over: Option<&disk_baseline::Expect>| {
         work_management::save_in_place::run_leaving(
-            &g,
+            g,
             uow.open_work(work_id),
             &work_management::save_in_place::Terms {
                 file_name: "",
@@ -429,12 +471,13 @@ fn run(
                 without_history: false,
                 copied_out,
                 over,
+                since,
             },
         )
     };
-    let (saved, left) = save(None, before.as_ref()).map_err(|e| {
+    let (saved, left) = save(&mut g, None, before.as_ref()).map_err(|e| {
         eprintln!("skrib: the project at '{own}' was not saved before its copy: {e:#}");
-        not_saved()
+        if e.is::<SavedSince>() { e } else { not_saved() }
     })?;
     if saved.outcome != disk_baseline::OUTCOME_SAVED {
         return Err(not_saved());
@@ -505,7 +548,7 @@ fn run(
     // nothing of what was done: the copy is written, and the project holds its
     // state.
     let marked = match left {
-        Some(left) => match save(Some(&dto.label), Some(&left)) {
+        Some(left) => match save(&mut g, Some(&dto.label), Some(&left)) {
             Ok((marked, _)) if marked.outcome == disk_baseline::OUTCOME_SAVED => Ok(()),
             Ok((marked, _)) => Err(marked.outcome),
             Err(e) => Err(format!("{e:#}")),

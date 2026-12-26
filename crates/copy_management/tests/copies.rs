@@ -1081,6 +1081,21 @@ fn a_copy_that_does_not_read_or_is_another_project_replaces_nothing() {
         )
     };
 
+    // A folder an earlier build left half written: an item names a tag in no list.
+    let folder = dir.path().join("half written");
+    let mut bundle = skrib::read_bundle(&s(&here.path)).unwrap();
+    bundle.manifest.shape = skrib::ShapeTag::Folder;
+    bundle.lineage = Default::default();
+    bundle.binders[0].items[0].item.tag_ids = vec![987654];
+    skrib::write_bundle(&s(&folder), SkribShape::ExplodedFolder, &bundle).unwrap();
+    let failed = ask(&folder, &state_at(&folder)).unwrap_err();
+    assert_eq!(
+        common::refusal_tags::path_after(&failed, copy_management::copies::COPY_DOUBTFUL_TAG)
+            .as_deref(),
+        Some(r#"[{"kind":"doubtful","links":["tags"]}]"#),
+        "{failed}"
+    );
+
     let garbage = dir.path().join("garbage.skrib");
     std::fs::write(&garbage, b"PK\x03\x04 not an archive at all").unwrap();
     assert_eq!(
@@ -2386,6 +2401,7 @@ fn a_folder_gone_after_the_save_is_a_copy_not_written_of_a_saved_project() {
             media_root: String::new(),
             label: "the laptop".into(),
         },
+        Box::new(|_| {}),
         Box::new(move || std::fs::remove_dir(&gone).unwrap()),
     )
     .unwrap_err()
@@ -2412,6 +2428,77 @@ fn a_folder_gone_after_the_save_is_a_copy_not_written_of_a_saved_project() {
         record_at(&here.path).shared_mark(&state).is_none(),
         "no mark"
     );
+}
+
+/// A save of the project that lands while it is read for a copy: the project is read
+/// again, and the copy holds what that save wrote. When it happens at each read, the copy
+/// is refused as one of a project not saved, and nothing is written.
+#[test]
+fn a_save_landing_while_a_copy_is_prepared_does_not_refuse_the_copy() {
+    for each_time in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+        here.write_scene(0, "Typed since.");
+        let work_id = here.work_id();
+        let window = Desk {
+            db: here.db.clone(),
+            hub: here.hub.clone(),
+            path: here.path.clone(),
+        };
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let saves = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let landed = saves.clone();
+        let progress = move |p: common::long_operation::OperationProgress| {
+            // Said once at each reading, with the store frozen for it.
+            let reading = p.percentage == 50.0;
+            if !reading {
+                return;
+            }
+            let before = calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if before > 0 && !each_time {
+                return;
+            }
+            window.write_scene(0, &format!("Typed since, {before}."));
+            let mut mgr = LongOperationManager::new();
+            let dto = SaveWorkDto {
+                work_id,
+                ..Default::default()
+            };
+            let id = works::save_work(&window.db, &window.hub, &mut mgr, &dto).unwrap();
+            finished(&mgr, &id).unwrap();
+            landed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        };
+        let target = dir.path().join("Novel copy.skrib");
+        let written = copy_management::write_shared_copy_through(
+            &here.db,
+            &here.hub,
+            &WriteSharedCopyDto {
+                work_id,
+                file_name: s(&target),
+                replace: String::new(),
+                media_root: String::new(),
+                label: "the laptop".into(),
+            },
+            Box::new(progress),
+            Box::new(|| {}),
+        );
+        assert!(saves.load(std::sync::atomic::Ordering::Relaxed) > 0);
+        if each_time {
+            let failed = written.unwrap_err().to_string();
+            assert_eq!(
+                common::refusal_tags::path_after(
+                    &failed,
+                    copy_management::COPY_SOURCE_NOT_SAVED_TAG
+                ),
+                Some(s(&here.path)),
+                "{failed}"
+            );
+            assert!(!target.exists());
+        } else {
+            assert_eq!(written.unwrap().fingerprint, state_at(&here.path));
+            assert_eq!(state_at(&target), state_at(&here.path));
+        }
+    }
 }
 
 /// What the folder of the place is, read through links: a link to a folder is that

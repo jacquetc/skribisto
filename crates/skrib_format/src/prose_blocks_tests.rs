@@ -164,37 +164,47 @@ fn unchanged_blocks_give_back_every_file_byte_for_byte() {
 /// proof that the vocabulary represents what it claims to, exactly.
 #[test]
 fn every_block_written_afresh_means_what_it_meant() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
     let mut files = corpus();
     files.extend(
         CONSTRUCTS
             .iter()
             .map(|d| (format!("construct {d:?}"), (*d).to_string())),
     );
-    let mut fresh_blocks = 0usize;
-    for (name, djot) in &files {
-        let blocks = read_blocks(djot).unwrap_or_else(|e| panic!("{name}: {e}"));
-        for (i, block) in blocks.iter().enumerate() {
-            if matches!(block, ProseBlock::Locked { .. }) {
-                continue;
+    // The longest test of the crate, were it one thread's.
+    let (next, fresh_blocks) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let prove = || {
+        while let Some((name, djot)) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let blocks = read_blocks(djot).unwrap_or_else(|e| panic!("{name}: {e}"));
+            for (i, block) in blocks.iter().enumerate() {
+                if matches!(block, ProseBlock::Locked { .. }) {
+                    continue;
+                }
+                fresh_blocks.fetch_add(1, Ordering::Relaxed);
+                let original = write_blocks(djot, std::slice::from_ref(block)).expect("kept");
+                let fresh = write_blocks("", std::slice::from_ref(block))
+                    .unwrap_or_else(|e| panic!("{name} block {i}: {e}"));
+                assert_eq!(
+                    djot_as_the_editor_writes_it(&fresh).expect("editor"),
+                    djot_as_the_editor_writes_it(&original).expect("editor"),
+                    "{name} block {i}: {block:?} written afresh as {fresh:?}"
+                );
             }
-            fresh_blocks += 1;
-            let original = write_blocks(djot, std::slice::from_ref(block)).expect("kept");
-            let fresh = write_blocks("", std::slice::from_ref(block))
-                .unwrap_or_else(|e| panic!("{name} block {i}: {e}"));
+            // The whole text written afresh, nothing kept, means the same to the editor too.
+            let fresh = write_blocks("", &blocks).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(
                 djot_as_the_editor_writes_it(&fresh).expect("editor"),
-                djot_as_the_editor_writes_it(&original).expect("editor"),
-                "{name} block {i}: {block:?} written afresh as {fresh:?}"
+                djot_as_the_editor_writes_it(djot).expect("editor"),
+                "{name} written afresh"
             );
         }
-        // The whole text written afresh, nothing kept, means the same to the editor too.
-        let fresh = write_blocks("", &blocks).unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert_eq!(
-            djot_as_the_editor_writes_it(&fresh).expect("editor"),
-            djot_as_the_editor_writes_it(djot).expect("editor"),
-            "{name} written afresh"
-        );
-    }
+    };
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(prove);
+        }
+    });
+    let fresh_blocks = fresh_blocks.into_inner();
     assert!(fresh_blocks > 5000, "only {fresh_blocks} blocks proved");
 }
 

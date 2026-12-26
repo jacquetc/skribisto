@@ -504,6 +504,45 @@ fn as_folder(from: &Path, to: &Path) -> PathBuf {
     to.to_path_buf()
 }
 
+/// `folder` as a build that wrote no seal can leave it half written: an item names a tag
+/// that is in no list.
+fn made_doubtful(folder: &Path) {
+    let _ = std::fs::remove_file(folder.join("seal.ron"));
+    let _ = std::fs::remove_file(folder.join("lineage.ron"));
+    let binders = std::fs::read_dir(folder.join("binders")).unwrap();
+    let mut lists = binders.map(|b| b.unwrap().path().join("items.ron"));
+    let list = lists
+        .find(|l| std::fs::read_to_string(l).unwrap().contains("tag_ids: []"))
+        .expect("an item without a tag");
+    let text = std::fs::read_to_string(&list).unwrap();
+    let text = text.replacen("tag_ids: []", "tag_ids: [987654]", 1);
+    std::fs::write(&list, text).unwrap();
+}
+
+/// A copy kept as a folder whose tags may be wrong is not brought in: neither read into a
+/// plan nor merged, under any of its names, and what may be wrong is said.
+#[test]
+fn a_copy_whose_links_may_be_wrong_is_not_merged() {
+    let (dir, here, there) = each_wrote_a_scene();
+    let folder = as_folder(&there.path, &dir.path().join("copy"));
+    let plan = analyze(&here.path, &folder);
+    assert_eq!(plan.outcome, CopyMergeAnalysis::Ready);
+    made_doubtful(&folder);
+    let mine = std::fs::read(&here.path).unwrap();
+    let doubt = |failed: String| {
+        let tag = copy_management::copies::COPY_DOUBTFUL_TAG;
+        let reasons = common::refusal_tags::path_after(&failed, tag).expect(&failed);
+        assert_eq!(reasons, r#"[{"kind":"doubtful","links":["tags"]}]"#);
+    };
+    for name in [folder.clone(), folder.join("project.skrib")] {
+        doubt(try_analyze(&here.path, &name).unwrap_err());
+        let aside = dir.path().join("aside");
+        doubt(try_apply(&merging(&plan, &here.path, &name, &aside, &|_| None)).unwrap_err());
+        assert!(!aside.exists());
+    }
+    assert_eq!(std::fs::read(&here.path).unwrap(), mine);
+}
+
 /// The seal another computer's save writes before its first file: the folder
 /// may mix two saves until its last file has arrived.
 fn a_save_from_elsewhere_has_begun_in(folder: &Path) {

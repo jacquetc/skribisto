@@ -36,6 +36,10 @@ test-placeholders = []
 # that such a failure is told as this computer's, never as the project's. Never in
 # a build the program ships.
 test-scratch-faults = []
+# A seam for the tests of a save cut short: `cut_short::after` stops every write into
+# a project folder after a given number of them, as a crash would. Never in a build
+# the program ships.
+test-cuts = []
 
 [dependencies]
 anyhow = { workspace = true }

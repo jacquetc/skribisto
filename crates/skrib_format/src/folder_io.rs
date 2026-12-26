@@ -50,6 +50,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use super::binder_lists::Found;
 use super::bundle::*;
 use super::folder_state::{Entry, Listing};
 use super::history::{HISTORY_DIR, HISTORY_INDEX, blob_relpath};
@@ -58,8 +59,19 @@ use super::migration::COMMENT_BODIES_ARE_DJOT_FROM;
 use super::seal::{Seal, SealState};
 use super::shape::MANIFEST_NAME;
 use super::slug::{ASSETS_DIR, TEMPLATES_DIR, binder_dir_name};
+use super::two_numberings::{Links, Lists};
 use super::version_gate::compute_min_read_version;
 use super::writer::{discard, persist_durably};
+
+/// Asked before each file or folder a save writes, renames or removes: only the tests of
+/// a save cut short make it fail (see `cut_short`).
+#[cfg(any(test, feature = "test-cuts"))]
+pub(crate) use super::cut_short::step;
+#[cfg(not(any(test, feature = "test-cuts")))]
+#[inline]
+pub(crate) fn step() -> std::io::Result<()> {
+    Ok(())
+}
 
 /// How every list of a project is laid out. Lines end the same way whatever system
 /// writes them: RON's own default is another on Windows, and a project two computers
@@ -68,7 +80,7 @@ pub(crate) fn ron_layout() -> ron::ser::PrettyConfig {
     ron::ser::PrettyConfig::new().new_line("\n")
 }
 
-fn to_ron<T: Serialize>(value: &T) -> Result<String> {
+pub(crate) fn to_ron<T: Serialize>(value: &T) -> Result<String> {
     let cfg = ron_layout().struct_names(true);
     let mut s = ron::ser::to_string_pretty(value, cfg)?;
     s.push('\n');
@@ -104,6 +116,7 @@ fn own_way(root: &Path, path: &Path) -> Result<()> {
                 );
                 // `remove_file` takes a link to a folder on Unix; Windows wants
                 // `remove_dir` for one. Neither follows the link.
+                step()?;
                 fs::remove_file(&at)
                     .or_else(|_| fs::remove_dir(&at))
                     .with_context(|| format!("removing the link {}", at.display()))?;
@@ -123,13 +136,16 @@ fn own_dir(root: &Path, dir: &Path) -> Result<()> {
         return Ok(());
     }
     own_way(root, dir)?;
+    if !dir.is_dir() {
+        step()?;
+    }
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))
 }
 
 /// Write `bytes` to `path`, under the project folder `root`, only if the on-disk
 /// content differs. Returns whether a write happened. Uses a same-dir temp file +
 /// atomic rename, in a folder of the project's own (see [`own_way`]).
-fn write_if_changed(root: &Path, path: &Path, bytes: &[u8]) -> Result<bool> {
+pub(crate) fn write_if_changed(root: &Path, path: &Path, bytes: &[u8]) -> Result<bool> {
     if planning() {
         return Ok(false);
     }
@@ -149,6 +165,7 @@ fn write_if_changed(root: &Path, path: &Path, bytes: &[u8]) -> Result<bool> {
         .parent()
         .ok_or_else(|| anyhow::anyhow!("no parent dir for {}", path.display()))?;
     fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+    step()?;
     let mut tmp = super::writer::temp_file_in(parent)
         .with_context(|| format!("temp file in {}", parent.display()))?;
     if let Err(e) = tmp.write_all(bytes) {
@@ -632,13 +649,15 @@ fn stored_folder_of(rel: &str) -> Option<String> {
 /// remove (a hidden file, litter, something that appeared), nor is one the
 /// writer chose to keep. Under a planning door nothing is removed and the path
 /// is recorded.
-fn remove_owned(root: &Path, path: &Path) -> Result<()> {
+pub(crate) fn remove_owned(root: &Path, path: &Path) -> Result<()> {
     let spelled = door_spelling(root, path);
     let path = spelled.as_deref().unwrap_or(path);
     DOOR.with(|d| {
         let mut d = d.borrow_mut();
         let Some(door) = d.as_mut().filter(|door| door.root == root) else {
-            fs::remove_file(path).ok();
+            if fs::symlink_metadata(path).is_ok() && step().is_ok() {
+                fs::remove_file(path).ok();
+            }
             return Ok(());
         };
         let Some(rel) = crate::folder_state::rel_of(root, path) else {
@@ -661,7 +680,7 @@ fn remove_owned(root: &Path, path: &Path) -> Result<()> {
         if now.as_ref() != door.known.files.get(&rel) {
             return Err(changed_at(door, &rel));
         }
-        if now.is_some() && fs::remove_file(path).is_ok() {
+        if now.is_some() && step().is_ok() && fs::remove_file(path).is_ok() {
             door.known.files.remove(&rel);
             door.touched = true;
         }
@@ -789,12 +808,15 @@ fn unreferenced_stored(known: &Listing, bundle: &WorkBundle) -> Vec<String> {
 ///    first byte. Anything else there: nothing is written, and the error is a
 ///    [`FolderChanged`]. A new project has an empty `known`, so it is written
 ///    only where nothing is.
-/// 2. The seal is written as `Saving` ([`crate::seal`]).
-/// 3. The write, each file compared again right before it is replaced or
+/// 2. In a folder an earlier save was cut short in, the binders' numbers are set
+///    right ([`super::binder_lists::settle`]), while that save's seal still tells
+///    which they are.
+/// 3. The seal is written as `Saving` ([`crate::seal`]).
+/// 4. The write, each file compared again right before it is replaced or
 ///    removed. A difference stops the save there ([`FolderChanged`], with
 ///    `partly_written`); the seal stays `Saving`.
-/// 4. The stored-file folders an earlier session removed go.
-/// 5. The seal is written as `Complete`, with the folder as it now is.
+/// 5. The stored-file folders an earlier session removed go.
+/// 6. The seal is written as `Complete`, with the folder as it now is.
 ///
 /// `terms.known` is moved in every case: see [`FolderTerms::known`].
 pub fn write_folder_checked(
@@ -804,29 +826,26 @@ pub fn write_folder_checked(
 ) -> Result<()> {
     check_whole(root, terms)?;
     fs::create_dir_all(root).with_context(|| format!("creating {}", root.display()))?;
+    let kept = terms.unnamed.clone();
+    let mut settled = under_door(root, terms, || super::binder_lists::settle(root, &kept))?;
     let removed_before = unreferenced_stored(&terms.known, bundle);
-    crate::seal::write(
-        root,
-        &Seal::new(
-            SealState::Saving,
-            &terms.own,
-            &terms.known,
-            removed_before,
-            &terms.unnamed,
-        ),
-    )?;
-
-    let set = DoorSet::new(Door::new(
-        root,
-        DoorMode::Checked,
-        std::mem::take(&mut terms.known),
-        terms.unnamed.clone(),
-    ));
-    let written = write_folder_placing(root, bundle, Placing::Keep);
-    if let Some(door) = set.take() {
-        terms.known = door.known;
+    let mut opening = Seal::new(
+        SealState::Saving,
+        &terms.own,
+        &terms.known,
+        removed_before,
+        &settled.kept,
+    );
+    opening.ahead = super::binder_lists::written_ahead(root, &terms.known);
+    crate::seal::write(root, &opening)?;
+    // What the writer chose to keep since the seal before that one.
+    if let Some(found) = &mut settled.found {
+        super::binder_lists::note_kept(found, &settled.kept);
     }
-    written?;
+
+    under_door(root, terms, || {
+        write_folder_placing(root, bundle, Placing::Keep, settled.found)
+    })?;
 
     // What an earlier session's writer removed, now that no Undo can want it.
     for rel in std::mem::take(&mut terms.remove_stored) {
@@ -835,6 +854,7 @@ pub fn write_folder_checked(
         if unreferenced
             && stored_folder_of(&format!("{rel}/x")).as_deref() == Some(rel.as_str())
             && !crate::media::passes_through_link(root, &dir)
+            && step().is_ok()
             && fs::remove_dir_all(&dir).is_ok()
         {
             terms.known.stored.remove(&rel);
@@ -858,6 +878,26 @@ pub fn write_folder_checked(
     )
 }
 
+/// Run `write` with every replacement and removal it makes in the project folder `root`
+/// compared with `terms.known`, which is moved as it goes, whether it finishes or not.
+fn under_door<T>(
+    root: &Path,
+    terms: &mut FolderTerms,
+    write: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let set = DoorSet::new(Door::new(
+        root,
+        DoorMode::Checked,
+        std::mem::take(&mut terms.known),
+        terms.unnamed.clone(),
+    ));
+    let written = write();
+    if let Some(door) = set.take() {
+        terms.known = door.known;
+    }
+    written
+}
+
 /// The write of [`write_folder_checked`] without its look at the whole folder:
 /// a test's way to stand where a file lands between that look and its own turn.
 #[cfg(test)]
@@ -873,7 +913,7 @@ pub(crate) fn write_under_door_for_tests(
         known,
         terms.unnamed.clone(),
     ));
-    let written = write_folder_placing(root, bundle, Placing::Keep);
+    let written = write_folder_placing(root, bundle, Placing::Keep, None);
     if let Some(door) = set.take() {
         terms.known = door.known;
     }
@@ -893,7 +933,7 @@ pub fn plan_removals(root: &Path, bundle: &WorkBundle) -> Result<Vec<String>> {
         Listing::default(),
         BTreeSet::new(),
     ));
-    let planned = write_folder_placing(root, bundle, Placing::Keep);
+    let planned = write_folder_placing(root, bundle, Placing::Keep, None);
     let door = set.take();
     planned?;
     let mut removals = door.map(|door| door.removals).unwrap_or_default();
@@ -944,21 +984,22 @@ fn remove_os_litter(dir: &Path) {
             continue;
         };
         let litter = crate::sync_names::is_os_litter(name) || name.starts_with("._");
-        if litter && entry.metadata().is_ok_and(|md| md.is_file()) {
+        if litter && entry.metadata().is_ok_and(|md| md.is_file()) && step().is_ok() {
             fs::remove_file(entry.path()).ok();
         }
     }
 }
 
 pub fn write_folder(root: &Path, bundle: &WorkBundle) -> Result<()> {
-    write_folder_placing(root, bundle, Placing::Keep)
+    let settled = super::binder_lists::settle(root, &BTreeSet::new())?;
+    write_folder_placing(root, bundle, Placing::Keep, settled.found)
 }
 
 /// [`write_folder`] into a folder that is thrown away once the write is done (a zip's
 /// staging): pictures and stored files are hard-linked rather than copied where the
 /// file system allows, which is what keeps a zip save of a large project affordable.
 pub(crate) fn write_folder_staged(root: &Path, bundle: &WorkBundle) -> Result<()> {
-    write_folder_placing(root, bundle, Placing::Throwaway)
+    write_folder_placing(root, bundle, Placing::Throwaway, None)
 }
 
 /// Whether the folder written outlives the write. See [`crate::Blob::place_at`].
@@ -979,6 +1020,7 @@ fn place(root: &Path, blob: &crate::Blob, dest: &Path, placing: Placing) -> Resu
     let dest = spelled.as_deref().unwrap_or(dest);
     own_way(root, dest)?;
     door_before_write(root, dest)?;
+    step()?;
     let placed = match placing {
         Placing::Keep => blob.place_at(dest)?,
         Placing::Throwaway => blob.link_or_place_at(dest)?,
@@ -994,7 +1036,13 @@ fn place(root: &Path, blob: &crate::Blob, dest: &Path, placing: Placing) -> Resu
     Ok(placed)
 }
 
-fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> Result<()> {
+/// `found` is the folder's binder lists, when they have just been read.
+fn write_folder_placing(
+    root: &Path,
+    bundle: &WorkBundle,
+    placing: Placing,
+    found: Option<Vec<Found>>,
+) -> Result<()> {
     if !planning() {
         fs::create_dir_all(root).with_context(|| format!("creating {}", root.display()))?;
     }
@@ -1009,6 +1057,18 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         paths: &placed,
     };
     let locator = Locator::new();
+
+    // The rows under the numbers the folder gives them, not the store's of the day:
+    // whatever file this write is stopped at, the others still name the same rows. A
+    // staging folder is new, and a plan writes nothing.
+    let source = bundle;
+    let (numbered, found) = match placing {
+        Placing::Keep if !planning() => {
+            super::row_numbers::as_the_folder_has_them(root, bundle, found)?.unzip()
+        }
+        _ => (None, None),
+    };
+    let bundle = numbered.as_ref().unwrap_or(source);
 
     // Carried files go down **first**, so that anything this build also models
     // overwrites them with its own authoritative bytes rather than the other way
@@ -1042,11 +1102,20 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         &root.join("replacements.ron"),
         to_ron(&bundle.text_replacement_rules)?.as_bytes(),
     )?;
-    write_if_changed(
-        root,
-        &root.join("trash.ron"),
-        to_ron(&bundle.trash_infos)?.as_bytes(),
-    )?;
+    // A trashed item is found through its record alone. A record this save drops, of an
+    // item brought back or deleted for good, stays beside the new ones until the lists
+    // that said the item is trashed are gone: the final list is written after them.
+    let mut records = bundle.trash_infos.clone();
+    if !planning() {
+        let target = |t: &TrashInfoFile| (t.trashed_binder, t.trashed_binder_item);
+        let known: BTreeSet<_> = records.iter().map(target).collect();
+        records.extend(
+            super::row_numbers::rows_on_disk::<TrashInfoFile>(root, "trash.ron")
+                .into_iter()
+                .filter(|t| !known.contains(&target(t))),
+        );
+    }
+    write_if_changed(root, &root.join("trash.ron"), to_ron(&records)?.as_bytes())?;
     write_if_changed(
         root,
         &root.join("paces.ron"),
@@ -1152,7 +1221,7 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
             .and_then(|n| n.to_str())
             .ok_or_else(|| anyhow::anyhow!("bad asset path '{}'", a.path))?
             .to_string();
-        let blob = bundle.asset_blobs.get(&a.content_hash).ok_or_else(|| {
+        let blob = source.asset_blobs.get(&a.content_hash).ok_or_else(|| {
             anyhow::anyhow!(
                 "missing bytes for asset {} ({})",
                 a.file_name,
@@ -1165,13 +1234,31 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         expected_assets.insert(nfc(&fname));
     }
     // After the pictures it names: the reader refuses a project whose index names a
-    // picture that is not there.
+    // picture that is not there. One this save drops stays named, and there, until no
+    // text and no cover on disk can want it: the final index and the prune come last.
+    let mut pictures = bundle.assets.clone();
+    if !planning() {
+        let known: BTreeSet<&str> = bundle
+            .assets
+            .iter()
+            .map(|a| a.content_hash.as_str())
+            .collect();
+        pictures.extend(
+            super::row_numbers::rows_on_disk::<AssetFile>(root, "assets.ron")
+                .into_iter()
+                .filter(|a| !known.contains(a.content_hash.as_str()))
+                .filter(|a| {
+                    locator
+                        .locate(root, &a.path, "asset")
+                        .is_ok_and(|file| file.is_file())
+                }),
+        );
+    }
     write_if_changed(
         root,
         &root.join("assets.ron"),
-        to_ron(&bundle.assets)?.as_bytes(),
+        to_ron(&pictures)?.as_bytes(),
     )?;
-    prune_assets_dir(&assets_dir, &expected_assets, &carried)?;
 
     // Resources: each stored file in its own `resources/<uid>/` folder under its own
     // name, then the index. Placed like assets (a folder project saved in place
@@ -1187,7 +1274,7 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         if r.kind != common::entities::ResourceKind::StoredFile {
             continue;
         }
-        let Some(blob) = bundle.resource_blobs.get(&r.uid.hyphenated().to_string()) else {
+        let Some(blob) = source.resource_blobs.get(&r.uid.hyphenated().to_string()) else {
             continue;
         };
         let rel = crate::slug::resource_relpath(r.uid, &r.file_name);
@@ -1213,15 +1300,15 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
     // log does not reference: written here and kept by both prunes below, or the
     // thinning of the log would take a snapshot's texts with it.
     let mut pinned_blobs: BTreeSet<String> = BTreeSet::new();
-    if !bundle.lineage.texts.is_empty() {
+    if !source.lineage.texts.is_empty() {
         own_dir(root, &history_dir)?;
-        for (hash, text) in &bundle.lineage.texts {
+        for (hash, text) in &source.lineage.texts {
             write_if_changed(root, &root.join(blob_relpath(hash)), text.as_bytes())?;
             pinned_blobs.insert(format!("{hash}.djot"));
         }
     }
-    write_lineage(root, bundle, &carried)?;
-    if bundle.history.is_empty() {
+    write_lineage(root, source, &carried)?;
+    if source.history.is_empty() {
         // Nothing to keep — remove any index left from a previous save so the
         // on-disk state matches the bundle rather than resurrecting a stale log.
         // Not through a linked `history/`: the index it would remove is elsewhere.
@@ -1232,8 +1319,8 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
     } else {
         own_dir(root, &history_dir)?;
         let mut expected_blobs: BTreeSet<String> = pinned_blobs;
-        for hash in bundle.history.referenced_hashes() {
-            let text = bundle.history.blobs.get(&hash).ok_or_else(|| {
+        for hash in source.history.referenced_hashes() {
+            let text = source.history.blobs.get(&hash).ok_or_else(|| {
                 anyhow::anyhow!("history index references blob {hash} with no bytes in the bundle")
             })?;
             write_if_changed(root, &root.join(blob_relpath(&hash)), text.as_bytes())?;
@@ -1242,17 +1329,19 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         write_if_changed(
             root,
             &root.join(HISTORY_INDEX),
-            to_ron(&bundle.history.entries)?.as_bytes(),
+            to_ron(&source.history.entries)?.as_bytes(),
         )?;
         prune_dir(&history_dir, &expected_blobs, "djot", &carried)?;
     }
 
-    // Binders, in three steps across all of them, so that a save cut short anywhere
+    // Binders, in four steps across all of them, so that a save cut short anywhere
     // leaves every item named by some binder's `items.ron`, with its prose on disk:
     //
     // 1. every binder's prose and sidecars, deleting nothing;
-    // 2. every binder's `items.ron` ([`write_binder_lists`]);
-    // 3. after the manifest, the prunes of every `text/` and of the binder folders.
+    // 2. every binder's `items.ron` ([`write_binder_lists`]), still holding what moves
+    //    out of it;
+    // 3. after the manifest, those lists without it;
+    // 4. the prunes of every `text/` and of the binder folders.
     //
     // Binder by binder, an item moved from the first binder to the second was dropped
     // from the first `items.ron` and its prose pruned before the second `items.ron`
@@ -1337,7 +1426,7 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
     // written the `items.ron` on disk still names the old files (a renamed scene's file
     // name changes, a moved scene's folder does), and a save cut short with those gone
     // would leave a project that does not open, or opens without the scene.
-    write_binder_lists(root, &binders_dir, &lists)?;
+    let losing_items = write_binder_lists(root, &binders_dir, &lists, found)?;
 
     // Commit point — written last.
     //
@@ -1352,8 +1441,8 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
     // Only the manifest is cloned, so this costs nothing measurable next to the prose
     // blobs already written above.
     let mut manifest = bundle.manifest.clone();
-    manifest.format_min_read_version = Some(compute_min_read_version(bundle));
-    manifest.legacy_resource_dirs = bundle
+    manifest.format_min_read_version = Some(compute_min_read_version(source));
+    manifest.legacy_resource_dirs = source
         .carried
         .keys()
         .filter_map(|rel| super::carry::resource_owner(rel))
@@ -1364,7 +1453,26 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
         to_ron(&manifest)?.as_bytes(),
     )?;
 
-    // After the commit point: every `items.ron` is written by now, so no file pruned
+    // After the commit point: every binder an item moved into is in the manifest, so the
+    // binder it left can let it go. Before, one moved into a binder made since the last
+    // save was in no list the project read.
+    for index in losing_items {
+        let (bdir, list) = &lists[index];
+        write_if_changed(root, &bdir.join("items.ron"), to_ron(list)?.as_bytes())?;
+    }
+    write_if_changed(
+        root,
+        &root.join("trash.ron"),
+        to_ron(&bundle.trash_infos)?.as_bytes(),
+    )?;
+    write_if_changed(
+        root,
+        &root.join("assets.ron"),
+        to_ron(&bundle.assets)?.as_bytes(),
+    )?;
+    prune_assets_dir(&assets_dir, &expected_assets, &carried)?;
+
+    // Every `items.ron` is as it is to stay by now, so no file pruned
     // below is one an `items.ron` on disk still names.
     for (tdir, expected_prose, expected_sidecars) in &text_prunes {
         prune_dir(tdir, expected_prose, "djot", &carried)?;
@@ -1426,39 +1534,6 @@ fn write_folder_placing(root: &Path, bundle: &WorkBundle, placing: Placing) -> R
     Ok(())
 }
 
-/// Among the folders holding a list for the binder at `index` of the manifest, the one
-/// that is the binder's own: the folder named as a save names it, from the binder's
-/// place and the name its own list gives ([`crate::slug::binder_dir_name`]).
-///
-/// With one candidate there is nothing to pick. With several and none so named (the
-/// folder was renamed by hand), the first by name is taken, so that the same folder
-/// opens the same way every time and on every computer; before, it was whichever the
-/// disk listed last.
-fn pick_binder_folder(
-    index: usize,
-    mut candidates: Vec<(ItemsFile, PathBuf)>,
-) -> Option<ItemsFile> {
-    if candidates.len() > 1 {
-        let named_as_saved = |(itf, dir): &(ItemsFile, PathBuf)| {
-            let expected = nfc(&crate::slug::binder_dir_name(index, &itf.binder.name));
-            dir.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| nfc(n) == expected)
-        };
-        let chosen = candidates.iter().position(named_as_saved).unwrap_or(0);
-        for (at, (_, dir)) in candidates.iter().enumerate() {
-            if at != chosen {
-                eprintln!(
-                    "skrib: ignoring binder folder {}: another folder holds the same binder",
-                    dir.display()
-                );
-            }
-        }
-        return Some(candidates.swap_remove(chosen).0);
-    }
-    candidates.pop().map(|(itf, _)| itf)
-}
-
 use super::writer::{TEMP_LEFTOVER_AGE, is_temp_name as is_temp_leftover_name};
 
 /// Remove from the folder `dir` of the project at `root` the temporary files a write cut
@@ -1499,7 +1574,7 @@ fn sweep_temp_leftovers(root: &Path, dir: &Path) {
             .ok()
             .and_then(|touched| now.duration_since(touched).ok())
             .is_some_and(|age| age >= TEMP_LEFTOVER_AGE);
-        if meta.is_file() && old_enough {
+        if meta.is_file() && old_enough && step().is_ok() {
             fs::remove_file(entry.path()).ok();
         }
     }
@@ -1516,27 +1591,26 @@ fn same_binder(a: &BinderFile, b: &BinderFile) -> bool {
 }
 
 /// How [`set_aside_name`] starts.
-const SET_ASIDE_PREFIX: &str = ".set-aside-";
+pub(crate) const SET_ASIDE_PREFIX: &str = ".set-aside-";
 
 /// The name, in the folder `binders/`, of the folder that keeps, until the next manifest
 /// is written, a binder list a save had to write over in the folder `folder`. Hidden, so
 /// it is neither carried nor read before a binder's own folder.
-fn set_aside_name(folder: &std::ffi::OsStr) -> std::ffi::OsString {
+pub(crate) fn set_aside_name(folder: &std::ffi::OsStr) -> std::ffi::OsString {
     let mut name = std::ffi::OsString::from(SET_ASIDE_PREFIX);
     name.push(folder);
     name
 }
 
-/// The binder list in the folder `bdir` of the project at `root` as it is on disk: its
-/// bytes and what they hold. `None` when there is none, when it is reached through a
+/// The binder list `path` of the project at `root` as it is on disk: its bytes and what
+/// they hold. `None` when there is none, when it is reached through a
 /// link, or when it does not parse, which the reader could not take either. One that
 /// cannot be read is an error: the save stops before it writes over it.
-fn list_on_disk(root: &Path, bdir: &Path) -> Result<Option<(Vec<u8>, ItemsFile)>> {
-    let path = bdir.join("items.ron");
-    if crate::media::passes_through_link(root, &path) {
+pub(crate) fn list_on_disk(root: &Path, path: &Path) -> Result<Option<(Vec<u8>, ItemsFile)>> {
+    if crate::media::passes_through_link(root, path) {
         return Ok(None);
     }
-    match fs::read(&path) {
+    match fs::read(path) {
         Ok(bytes) => {
             let parsed = std::str::from_utf8(&bytes)
                 .ok()
@@ -1560,10 +1634,11 @@ fn list_on_disk(root: &Path, bdir: &Path) -> Result<Option<(Vec<u8>, ItemsFile)>
 ///   disk that holds items now another binder's is rewritten where it is, the same
 ///   items, with those marked as moving out ([`ItemsFile::moving_out`]). Then every
 ///   binder gets its new list, a binder that loses items *with those items still in
-///   it*, still marked. Last, those binders get their lists without them. Cut short
-///   anywhere, a moved item is in its old binder's list or its new one, often both, and
-///   whenever it is in both, the copy in the old binder's is marked: the reader keeps
-///   only the other ([`drop_interrupted_moves`]).
+///   it*, still marked. Last, once the manifest is written, those binders get their
+///   lists without them: their positions in `lists` are returned, for the caller to do
+///   it. Cut short anywhere, a moved item is in its old binder's list or its new one,
+///   often both, and whenever it is in both, the copy in the old binder's is marked: the
+///   reader keeps only the other ([`drop_interrupted_moves`]).
 /// * **A folder that holds another binder's list.** A binder's folder is named by its
 ///   position and its name, so two binders of the same name that swap places swap
 ///   folders, and a binder made where a deleted one was takes its folder. Before
@@ -1572,13 +1647,18 @@ fn list_on_disk(root: &Path, bdir: &Path) -> Result<Option<(Vec<u8>, ItemsFile)>
 ///   other folder holds, and which the prune of binder folders removes once the
 ///   manifest is written.
 ///
+/// And a binder renamed or moved leaves its list in the folder it had. That one names
+/// what the binder held before, so it goes as soon as every new list is there: beside
+/// the new one it could be taken for the binder's own.
+///
 /// The prose these lists name is already on disk, and nothing is pruned until the
 /// manifest is written, so every list on disk, old or new, names files that are there.
 fn write_binder_lists(
     root: &Path,
     binders_dir: &Path,
     lists: &[(PathBuf, ItemsFile)],
-) -> Result<()> {
+    found: Option<Vec<Found>>,
+) -> Result<Vec<usize>> {
     // The binder each item now belongs to, by its position in `lists`.
     let mut home: BTreeMap<uuid::Uuid, usize> = BTreeMap::new();
     for (index, (_, list)) in lists.iter().enumerate() {
@@ -1590,20 +1670,29 @@ fn write_binder_lists(
     }
     // Every list on disk now, by its folder's name, before anything is written. No two
     // binders of `lists` share a folder, so each folder's entry is still what is on disk
-    // when its binder is written below. The set-aside folders of an earlier save cut
-    // short are left out: their binders' own folders are read instead.
-    let mut on_disk: BTreeMap<std::ffi::OsString, (Vec<u8>, ItemsFile)> = BTreeMap::new();
-    if let Ok(entries) = fs::read_dir(binders_dir) {
-        for entry in entries.flatten() {
-            let folder = entry.file_name();
-            if folder.as_encoded_bytes().starts_with(b".") {
-                continue;
-            }
-            if let Some(list) = list_on_disk(root, &entry.path())? {
-                on_disk.insert(folder, list);
-            }
+    // when its binder is written below. One an earlier save cut short had set aside is
+    // among them when it is the only one of its binder: it is read, and so marked and
+    // kept, like any other.
+    let found = match found {
+        Some(found) => found,
+        None => {
+            let manifest = crate::shape::read_manifest_text(root)
+                .ok()
+                .and_then(|text| ron::from_str::<ProjectManifest>(&text).ok());
+            let read = |path: &Path| list_on_disk(root, path);
+            super::binder_lists::find(root, manifest.as_ref(), None, read)?
         }
-    }
+    };
+    let in_a_folder: BTreeSet<uuid::Uuid> = found
+        .iter()
+        .filter(|f| !f.set_aside())
+        .map(|f| f.list.binder.uid)
+        .collect();
+    let mut on_disk: BTreeMap<std::ffi::OsString, (Vec<u8>, ItemsFile)> = found
+        .into_iter()
+        .filter(|f| !f.set_aside() || !in_a_folder.contains(&f.list.binder.uid))
+        .map(|f| (f.folder, (f.bytes, f.list)))
+        .collect();
 
     // Step one: mark, in place, every list on disk holding items that now belong to
     // another binder, before any list names one of them anew. A binder the writer
@@ -1659,18 +1748,30 @@ fn write_binder_lists(
             && let Some((bytes, old)) = on_disk.get(folder)
             && !same_binder(&old.binder, &list.binder)
         {
-            let aside = binders_dir.join(set_aside_name(folder));
+            let aside = binders_dir
+                .join(super::binder_lists::free_set_aside_name(folder, |name| {
+                    on_disk.contains_key(name)
+                }));
             own_dir(root, &aside)?;
             write_if_changed(root, &aside.join("items.ron"), bytes)?;
         }
         write_if_changed(root, &bdir.join("items.ron"), first.as_bytes())?;
     }
-    // Step three: the lists without what moved out, now that its new binders name it.
-    for index in second_pass {
-        let (bdir, list) = &lists[index];
-        write_if_changed(root, &bdir.join("items.ron"), to_ron(list)?.as_bytes())?;
+    // The list a binder of `lists` left in a folder it no longer has.
+    for (folder, (_, old)) in &on_disk {
+        let path = binders_dir.join(folder).join("items.ron");
+        let left = !folder.as_encoded_bytes().starts_with(b".")
+            && lists
+                .iter()
+                .any(|(_, list)| same_binder(&old.binder, &list.binder))
+            && !lists.iter().any(|(bdir, _)| {
+                bdir.file_name() == Some(folder) || may_be_same_file(&bdir.join("items.ron"), &path)
+            });
+        if left {
+            remove_owned(root, &path)?;
+        }
     }
-    Ok(())
+    Ok(second_pass)
 }
 
 /// The comment sidecar's name for a prose blob: `12-the-lamp.djot` →
@@ -1816,7 +1917,7 @@ fn prune_binder_dirs(root: &Path, binders_dir: &Path, keep: &BTreeSet<String>) -
         }
         if name.starts_with(SET_ASIDE_PREFIX) {
             // Ours, hidden, and of no use once the manifest is written.
-            if !planning() {
+            if !planning() && step().is_ok() {
                 fs::remove_dir_all(&p).ok();
             }
             continue;
@@ -1836,7 +1937,9 @@ fn prune_binder_dirs(root: &Path, binders_dir: &Path, keep: &BTreeSet<String>) -
         if !planning() {
             for folder in &folders {
                 remove_os_litter(folder);
-                fs::remove_dir(folder).ok();
+                if step().is_ok() {
+                    fs::remove_dir(folder).ok();
+                }
             }
         }
     }
@@ -1854,26 +1957,86 @@ pub(crate) fn read_folder_kept(
     root: &Path,
     keep: Option<std::sync::Arc<tempfile::TempDir>>,
 ) -> Result<WorkBundle> {
+    Ok(read_folder_noting(root, keep)?.0)
+}
+
+/// What of the project folder at `root` is attached by numbers that had to be guessed, by
+/// the kinds of what may be wrong: see [`super::two_numberings`]. Empty for any folder but
+/// one a build up to 3.7.1 left half written, and for most of those.
+///
+/// Reads the folder again when there is anything to look for, which its `seal` tells.
+pub fn doubtful_links(root: &Path, seal: Option<&Seal>) -> Vec<Links> {
+    if seal.is_some_and(|seal| {
+        seal.state == SealState::Complete || (seal.keeps_numbers && seal.translation.is_none())
+    }) {
+        return Vec::new();
+    }
+    read_folder_noting(root, None).map_or_else(|_| Vec::new(), |(_, doubtful)| doubtful)
+}
+
+pub(crate) fn read_folder_noting(
+    root: &Path,
+    keep: Option<std::sync::Arc<tempfile::TempDir>>,
+) -> Result<(WorkBundle, Vec<Links>)> {
     let manifest_text = crate::shape::read_manifest_text(root)?;
     let mut manifest: ProjectManifest = from_ron(&manifest_text, "project.skrib")?;
     let locator = Locator::new();
+    // What a save cut short left word of. An archive is never written over, and never
+    // half written.
+    let seal = match keep {
+        None => crate::seal::read(root),
+        Some(_) => None,
+    };
+    let sealed = keep.is_some() || seal.is_some();
+    let unfinished = super::binder_lists::Unfinished::of(seal.as_ref(), &manifest_text);
 
-    let tags = read_ron_vec(root, "tags.ron")?;
+    let mut tags: Vec<BinderTagFile> = read_ron_vec(root, "tags.ron")?;
+    // A row written before rows had a uid is given the same one at every read, by which
+    // the save that writes it knows the row again (see `row_numbers`).
+    for t in &mut tags {
+        t.uid = super::binder_lists::uid_of_row(
+            "tag",
+            &manifest.work.unique_id,
+            t.uid,
+            t.file_id,
+            &t.created_at,
+        );
+    }
     let dict_words = read_ron_vec(root, "dictionary.ron")?;
     // Additive: a pre-feature bundle has no `replacements.ron`; `read_ron_vec` treats a
     // missing file as an empty vec, so old projects load with zero rules (no version bump).
     let text_replacement_rules = read_ron_vec(root, "replacements.ron")?;
-    let trash_infos = read_ron_vec(root, "trash.ron")?;
+    let trash: Vec<TrashInfoFile> = read_ron_vec(root, "trash.ron")?;
     // Additive: a pre-Pace bundle has no `paces.ron`; `read_ron_vec` treats a missing
     // file as an empty vec, so old projects load with zero paces (no version bump).
-    let paces = read_ron_vec(root, "paces.ron")?;
-    let progress_snapshots = read_ron_vec(root, "snapshots.ron")?;
+    let paces: Vec<PaceFile> = read_ron_vec(root, "paces.ron")?;
+    let snapshots: Vec<ProgressSnapshotFile> = read_ron_vec(root, "snapshots.ron")?;
     // Additive: a bundle written before comments existed has no orphanage, which
     // `read_ron_vec` reads back as an empty vec — no `format_version` bump needed.
     //
     // The bodies are Djot the comment and footnote cards parse, so they are held to
     // the same ceiling as the prose below, and refused the same way.
     let mut orphan_comments: Vec<CommentFile> = read_ron_vec(root, "orphan_comments.ron")?;
+    // A project written before comment bodies were Djot, over which a save was cut short:
+    // some files of comments are Djot by now and some are not, and only here, file by
+    // file, can it be told which (see `migration::Ahead`).
+    let mixed_bodies = unfinished
+        .as_ref()
+        .filter(|_| manifest.format_version < COMMENT_BODIES_ARE_DJOT_FROM);
+    let turn_plain_bodies = |path: &Path, text: &str, threads: &mut [CommentFile]| {
+        let rel = crate::folder_state::rel_of(root, path);
+        if let (Some(cut), Some(rel)) = (mixed_bodies, rel)
+            && !cut.wrote_ahead(&rel, text.as_bytes())
+        {
+            super::migration::bodies_to_djot(threads);
+        }
+    };
+    if mixed_bodies.is_some() {
+        let path = root.join("orphan_comments.ron");
+        if let Ok(text) = fs::read_to_string(&path) {
+            turn_plain_bodies(&path, &text, &mut orphan_comments);
+        }
+    }
     admit_comment_bodies(&manifest, &mut orphan_comments, "orphan_comments.ron")?;
     let mut orphan_footnotes: Vec<FootnoteFile> = read_ron_vec(root, "orphan_footnotes.ron")?;
     crate::djot_depth::admit_footnotes(&mut orphan_footnotes)
@@ -1884,7 +2047,16 @@ pub(crate) fn read_folder_kept(
     // autosave rewrite the file from that empty state within seconds of opening, so a
     // typo in a hand-edited manifest would cost the writer every template permanently.
     // Refusing to open keeps the bytes on disk and is recoverable.
-    let note_templates: Vec<NoteTemplateFile> = read_ron_vec(root, "templates.ron")?;
+    let mut note_templates: Vec<NoteTemplateFile> = read_ron_vec(root, "templates.ron")?;
+    for t in &mut note_templates {
+        t.uid = super::binder_lists::uid_of_row(
+            "template",
+            &manifest.work.unique_id,
+            t.uid,
+            t.file_id,
+            &t.created_at,
+        );
+    }
     let mut note_template_bodies = std::collections::BTreeMap::new();
     for t in &note_templates {
         let path = locator.locate(root, &t.path, "note-template body")?;
@@ -2045,51 +2217,64 @@ pub(crate) fn read_folder_kept(
         asset_blobs.insert(a.content_hash.clone(), blob);
     }
 
-    // Every binder folder's list, by the binder's file id. Two folders can hold one
-    // id: a folder a sync service brought back after the binder was renamed on the
-    // other computer, or one copied by hand. Which of them is the binder is then
-    // decided by name, below, and never by the order the disk lists them in.
-    let mut by_id: std::collections::HashMap<u64, Vec<(ItemsFile, PathBuf)>> =
-        std::collections::HashMap::new();
-    let binders_dir = root.join("binders");
-    if let Ok(entries) = fs::read_dir(&binders_dir) {
-        // A hidden folder holds a list a save cut short had set aside (see
-        // `write_binder_lists`): read last, and taken only for a binder no other folder
-        // holds, since the binder's own folder, once written, is the newer list.
-        let mut entries: Vec<fs::DirEntry> = entries.flatten().collect();
-        entries.sort_by_key(|e| {
-            (
-                e.file_name().as_encoded_bytes().starts_with(b"."),
-                e.file_name(),
-            )
-        });
-        for entry in entries {
-            let set_aside = entry.file_name().as_encoded_bytes().starts_with(b".");
-            let items_path = entry.path().join("items.ron");
-            crate::media::refuse_link(root, &items_path, "the binder list")?;
-            if items_path.is_file() {
-                let text = fs::read_to_string(&items_path)
-                    .with_context(|| format!("reading {}", items_path.display()))?;
-                let itf: ItemsFile = from_ron(&text, "items.ron")?;
-                if set_aside && by_id.contains_key(&itf.binder.file_id) {
-                    continue;
-                }
-                by_id
-                    .entry(itf.binder.file_id)
-                    .or_default()
-                    .push((itf, entry.path()));
+    // Every binder folder's list, then which of them are the manifest's binders (see
+    // `binder_lists`): never decided by the order the disk lists the folders in.
+    let mut found =
+        super::binder_lists::find(root, Some(&manifest), seal.as_ref(), |items_path| {
+            crate::media::refuse_link(root, items_path, "the binder list")?;
+            if !items_path.is_file() {
+                return Ok(None);
             }
-        }
-    }
-
-    let mut lists = Vec::with_capacity(manifest.binder_order.len());
-    for (index, bid) in manifest.binder_order.iter().enumerate() {
-        let candidates = by_id.remove(bid).unwrap_or_default();
-        let itf = pick_binder_folder(index, candidates).ok_or_else(|| {
-            anyhow::anyhow!("binder {bid} listed in manifest but no items.ron found")
+            let text = fs::read_to_string(items_path)
+                .with_context(|| format!("reading {}", items_path.display()))?;
+            let list: ItemsFile = from_ron(&text, "items.ron")?;
+            Ok(Some((text.into_bytes(), list)))
         })?;
-        lists.push(itf);
+    let resolved = super::binder_lists::resolve(&manifest, &found, unfinished.as_ref(), !sealed)?;
+    let mut lists = Lists {
+        tags,
+        templates: note_templates,
+        statuses,
+        assets,
+        resources,
+        trash,
+        paces,
+        snapshots,
+    };
+    let mut doubtful = match unfinished.as_ref().filter(|cut| cut.mixes_numbers()) {
+        Some(cut) => {
+            super::two_numberings::translate(
+                root, &manifest, cut, &mut lists, &mut found, &resolved,
+            )
+            .doubtful
+        }
+        // Without a seal nothing tells which file is of which save.
+        None if !sealed => super::two_numberings::unsealed(&lists, &found, &resolved),
+        None => Default::default(),
+    };
+    let Lists {
+        tags,
+        templates: note_templates,
+        statuses,
+        assets,
+        resources,
+        trash: mut trash_infos,
+        paces,
+        snapshots: progress_snapshots,
+    } = lists;
+    let mut lists: Vec<ItemsFile> = resolved
+        .binders
+        .iter()
+        .map(|(number, at)| {
+            let mut list = found[*at].list.clone();
+            list.binder.file_id = *number;
+            list
+        })
+        .collect();
+    if resolved.by_place {
+        manifest.binder_order = resolved.binders.iter().map(|(number, _)| *number).collect();
     }
+    drop(found);
     // Before any prose is read: a leftover copy is not read at all.
     drop_interrupted_moves(&mut lists);
 
@@ -2144,6 +2329,7 @@ pub(crate) fn read_folder_kept(
                     };
                     if let Some(ctext) = ctext {
                         let mut list: Vec<CommentFile> = from_ron(&ctext, "comments.ron")?;
+                        turn_plain_bodies(&cpath, &ctext, &mut list);
                         admit_comment_bodies(&manifest, &mut list, &comments_file_name(&pr.path))?;
                         if !list.is_empty() {
                             comments.insert(pr.file_id, list);
@@ -2176,6 +2362,14 @@ pub(crate) fn read_folder_kept(
             binder: itf.binder,
             items,
         });
+    }
+
+    super::row_numbers::part_shared_text_numbers(&mut binders);
+    if unfinished.is_some() || !doubtful.is_empty() {
+        // A save cut short leaves the records of the trash as they were beside those it
+        // was adding (see `write_folder_placing`): which of them hold is for the lists
+        // to say.
+        super::two_numberings::records_of_the_trashed(&binders, &mut trash_infos);
     }
 
     // Everything on disk the reader above did not claim. Walking the tree once,
@@ -2232,7 +2426,14 @@ pub(crate) fn read_folder_kept(
         .collect();
     let mut lineage = crate::lineage::load_folder(root);
     lineage.seen_beside(&progress_snapshots);
-    Ok(WorkBundle {
+    let ahead = super::migration::Ahead {
+        bodies: mixed_bodies.is_some(),
+        milestones: unfinished
+            .as_ref()
+            .zip(fs::read(root.join("paces.ron")).ok())
+            .is_some_and(|(cut, bytes)| cut.wrote_ahead("paces.ron", &bytes)),
+    };
+    let mut bundle = WorkBundle {
         manifest,
         tags,
         dict_words,
@@ -2253,7 +2454,20 @@ pub(crate) fn read_folder_kept(
         lineage,
         binders,
         carried,
-    })
+    };
+    let older = bundle.manifest.format_version < super::migration::MILESTONES_SAY_THEIR_KIND_FROM;
+    if older && (ahead.bodies || ahead.milestones) {
+        super::migration::advance(&mut bundle, ahead)?;
+    }
+    // The save that was cut short had named the state it was writing. If this is that
+    // state, nothing in it was guessed wrongly.
+    if !doubtful.is_empty()
+        && let Some(record) = &bundle.lineage.record
+        && record.head.fp == crate::lineage::state_fingerprint(&bundle)
+    {
+        doubtful.clear();
+    }
+    Ok((bundle, doubtful.into_iter().collect()))
 }
 
 /// Write the lineage record and its snapshots, and remove what is left of an

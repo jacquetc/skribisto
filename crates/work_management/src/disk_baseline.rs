@@ -20,6 +20,30 @@
 //! moves because a change was merely seen: a baseline refreshed on sight is how
 //! the second save after a foreign change goes through unchallenged.
 //!
+//! # Which file is the project's own
+//!
+//! A Save As makes its copy the project the moment it lands ([`becomes`]), here,
+//! before the window has written the new path in the project's `WorkInfo`: a save
+//! told only "the project's own file" must not go back to the file left behind in the
+//! meantime. So whoever reads that path first notes where the project stands
+//! ([`stand_at`]), puts the path right by it ([`Stand::lead`]), and asks again where
+//! the project is as it writes ([`Stand::now`]).
+//!
+//! # Several writes of one project at once
+//!
+//! Two saves can be under way together, or a save and a Save As, and the one that read
+//! the project first can reach the disk last. Every reading is numbered as it is made,
+//! and the project's place keeps the number of the reading its file holds. A save that
+//! finds a later one there writes nothing: the file already holds all it was given and
+//! more ([`Stand::overtaken`]). A Save As that finds one reads the project again.
+//!
+//! A close takes the project out of the open ones ([`forget`]), and the writes still
+//! under way go on sharing its place among themselves, each checked against what the
+//! one before it left there, until the last is done. Opened again meanwhile, the project
+//! would be read without their text, and the first save of it refused for their writes: so
+//! the open waits for those of its place first
+//! ([`wait_for_the_writes_of_a_closed_project`]).
+//!
 //! # One write at a time per path
 //!
 //! [`lock`] hands out one mutex per project path. Whoever checks and writes holds
@@ -47,9 +71,12 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
+use common::entities::{WorkInfo, WorkShape};
 use common::open_work::OpenWork;
+pub use skrib_format::Links;
 use skrib_format::disk_state::{self, DiskState};
 use skrib_format::folder_state::Listing;
 use skrib_format::seal;
@@ -368,6 +395,28 @@ fn reasons_json(health: &seal::Health) -> Option<String> {
     }
 }
 
+/// `health`, and what may be attached wrongly in the folder, said right after what
+/// stopped a save there. A folder with anything `doubtful` is never whole.
+fn with_doubts(health: seal::Health, doubtful: &[Links]) -> seal::Health {
+    if doubtful.is_empty() {
+        return health;
+    }
+    let mut reasons = match health {
+        seal::Health::Whole => Vec::new(),
+        seal::Health::Reading(reasons) => reasons,
+    };
+    let cut = |r: &seal::Reason| {
+        matches!(
+            r,
+            seal::Reason::InterruptedHere | seal::Reason::SavingElsewhere { .. }
+        )
+    };
+    let at = reasons.iter().position(cut).map_or(0, |at| at + 1);
+    let links = doubtful.to_vec();
+    reasons.insert(at, seal::Reason::Doubtful { links });
+    seal::Health::Reading(reasons)
+}
+
 /// What opening the folder project at `path` found, for the session to know
 /// and the writer to be told.
 ///
@@ -385,15 +434,17 @@ pub fn open_folder(
     let sealed = seal::read(&root);
     let believed = seal::believed(sealed.as_ref(), format_version);
     let own = identity();
+    let doubtful = skrib_format::doubtful_links(&root, sealed.as_ref());
     let judge = |kept: &std::collections::BTreeSet<String>| {
-        seal::judge(
+        let health = seal::judge(
             &listing,
             sealed.as_ref(),
             format_version,
             &own,
             &orphans,
             kept,
-        )
+        );
+        with_doubts(health, &doubtful)
     };
     // The folder judged on its own, as a session with no decision is told.
     let plain = judge(&Default::default());
@@ -404,6 +455,7 @@ pub fn open_folder(
     }
     // An answer is to what the writer was shown, and nothing else: the same
     // reasons, worked out from the same folder.
+    let told = decided.as_ref().is_some_and(|d| d.seen.is_some());
     let decision = decided
         .filter(|d| match &d.seen {
             Some(seen) => {
@@ -430,6 +482,10 @@ pub fn open_folder(
     let reading = match decision {
         // Files still in the cloud are not a matter of trust: they cannot be
         // compared, so no save could go through anyway.
+        //
+        // Nor is a folder an earlier build left half written, whose tags or trash may
+        // be wrong: not judging a folder at every open is not having been told of that.
+        Some(FolderDecision::Trust) if !told && !doubtful.is_empty() => plain_reasons,
         Some(FolderDecision::Trust) => {
             let cloud = listing.not_downloaded().len();
             (cloud > 0).then(|| {
@@ -444,7 +500,12 @@ pub fn open_folder(
         Some(FolderDecision::Accept) => match judge(&kept) {
             seal::Health::Whole => None,
             seal::Health::Reading(mut reasons) => {
-                reasons.retain(|r| *r != seal::Reason::InterruptedHere);
+                reasons.retain(|r| {
+                    !matches!(
+                        r,
+                        seal::Reason::InterruptedHere | seal::Reason::Doubtful { .. }
+                    )
+                });
                 (!reasons.is_empty())
                     .then(|| reasons_json(&seal::Health::Reading(reasons)).unwrap_or_default())
             }
@@ -470,9 +531,8 @@ pub fn open_folder(
 
 /// Why `work`'s folder is open for reading, as JSON, if it is.
 pub fn reading(work: OpenWork) -> Option<String> {
-    held(baselines())
-        .get(&work)
-        .and_then(|b| b.expect.folder().and_then(|k| k.reading.clone()))
+    let (_, expect) = baseline_of(work)?;
+    expect.folder()?.reading.clone()
 }
 
 /// Whether the folder project at `path`, open for reading, could be opened
@@ -493,13 +553,18 @@ pub fn folder_reasons_now(path: &Path) -> Option<String> {
         // Does not read: not whole, whatever the seal says.
         Err(_) => return Some(r#"[{"kind":"unreadable"}]"#.to_string()),
     };
-    let reasons = reasons_json(&seal::judge(
+    let sealed = seal::read(&root);
+    let health = seal::judge(
         &listing,
-        seal::read(&root).as_ref(),
+        sealed.as_ref(),
         format_version,
         &identity(),
         &orphans,
         &Default::default(),
+    );
+    let reasons = reasons_json(&with_doubts(
+        health,
+        &skrib_format::doubtful_links(&root, sealed.as_ref()),
     ));
     if let Some(reasons) = &reasons {
         note_shown(&root, reasons, folder_mark(&listing, &orphans));
@@ -614,10 +679,244 @@ impl std::error::Error for Refused {}
 struct Baseline {
     path: PathBuf,
     expect: Expect,
+    /// The number of the reading of the project that is at `path` ([`next_reading`]).
+    holds: u64,
+    /// The Save As that made this place the project's, if one did.
+    save_as: Option<Relocation>,
 }
 
-fn baselines() -> &'static Mutex<HashMap<OpenWork, Baseline>> {
-    static MAP: OnceLock<Mutex<HashMap<OpenWork, Baseline>>> = OnceLock::new();
+/// Where a Save As took a project.
+#[derive(Debug, Clone)]
+struct Relocation {
+    /// What the project's `WorkInfo` may still name although the project has left
+    /// it: what it named when the Save As ran, and every place Save As took the
+    /// project through before this one.
+    left: Vec<Option<String>>,
+    /// Where the project is, as the Save As returned it to its caller.
+    to: String,
+    shape: WorkShape,
+}
+
+/// A number later than that of every reading made before, in this process.
+fn next_reading() -> u64 {
+    static READING: AtomicU64 = AtomicU64::new(0);
+    READING.fetch_add(1, Ordering::Relaxed)
+}
+
+/// The place of one open project, shared by the session and by every write of it that is
+/// under way. The session lets go of it at the close, and what was remembered for the
+/// project's writes is dropped once the last of them has let go too.
+#[derive(Debug)]
+struct Seat {
+    work: OpenWork,
+    baseline: Mutex<Baseline>,
+    closed: AtomicBool,
+}
+
+impl Drop for Seat {
+    fn drop(&mut self) {
+        if !*self.closed.get_mut() {
+            return;
+        }
+        let baseline = held(&self.baseline).clone();
+        // Opened again while a backup of it still ran, the place is that session's by now,
+        // with what it put there.
+        let open = held(baselines());
+        let opened_again = open
+            .values()
+            .any(|seat| held(&seat.baseline).path == baseline.path);
+        if baseline.expect.folder().is_some() && !opened_again {
+            skrib_format::folder_state::forget_own_writes(&folder_root(&baseline.path));
+        }
+        drop(open);
+        crate::work_io::forget_opened(self.work);
+    }
+}
+
+/// The writes under way of projects' own places, each by where its project stands
+/// ([`OwnWrite`]).
+static OWN_WRITES: (Mutex<Vec<Arc<Seat>>>, Condvar) = (Mutex::new(Vec::new()), Condvar::new());
+
+/// A write under way of the place of an open project: a save, or a Save As onto it. Held
+/// from before the project is read until the write is done.
+/// [`wait_for_the_writes_of_a_closed_project`] waits for these, and for no other write: a
+/// backup, a copy or a Save As elsewhere leaves the project's place as it is, however long
+/// it takes.
+#[must_use]
+pub(crate) struct OwnWrite(Option<Arc<Seat>>);
+
+impl OwnWrite {
+    /// For the save of `work` that is told to go to `file_name`, empty for the project's
+    /// own place.
+    pub(crate) fn begin(work: OpenWork, file_name: &str) -> OwnWrite {
+        let seat = held(baselines()).get(&work).cloned();
+        let seat = seat.filter(|seat| {
+            file_name.is_empty() || held(&seat.baseline).path == key(Path::new(file_name))
+        });
+        held(&OWN_WRITES.0).extend(seat.clone());
+        OwnWrite(seat)
+    }
+}
+
+impl Drop for OwnWrite {
+    fn drop(&mut self) {
+        let Some(own) = self.0.take() else { return };
+        let done = {
+            let mut under_way = held(&OWN_WRITES.0);
+            let at = under_way.iter().position(|seat| Arc::ptr_eq(seat, &own));
+            at.map(|at| under_way.swap_remove(at))
+        };
+        // The last to let go forgets the project's own writes, before anybody waiting
+        // reads it.
+        drop((done, own));
+        OWN_WRITES.1.notify_all();
+    }
+}
+
+/// How long an open waits for the last writes of the project it opens. The window opens a
+/// project on the thread it draws with, so this is also the longest it stands still for
+/// them. A save takes a fraction of it but on a slow disk. Past it, the project is read as
+/// it is, and its first save, checked as any other, is refused if the late write landed.
+const LAST_WRITES_END_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Wait for the writes still under way of the project at `path`, closed in the store
+/// `within` belongs to. To be called before anything of the project is read. None of these
+/// writes needs the thread that waits here: what they say goes into queues without end.
+pub fn wait_for_the_writes_of_a_closed_project(within: OpenWork, path: &Path) {
+    let place = key(path);
+    let going_on = |under_way: &mut Vec<Arc<Seat>>| {
+        under_way.iter().any(|seat| {
+            seat.closed.load(Ordering::Relaxed)
+                && seat.work.same_store(within)
+                && held(&seat.baseline).path == place
+        })
+    };
+    let _ = OWN_WRITES
+        .1
+        .wait_timeout_while(held(&OWN_WRITES.0), LAST_WRITES_END_WITHIN, going_on);
+}
+
+/// Where an open project stood as it was read, and the number of that reading.
+#[derive(Debug, Clone)]
+pub struct Stand {
+    then: Baseline,
+    reading: u64,
+    seat: Arc<Seat>,
+}
+
+impl Stand {
+    /// Where the project stands now, for the same reading of it: a Save As may have
+    /// taken it elsewhere, and other writes may have landed. Closed or not.
+    pub fn now(&self) -> Stand {
+        Stand {
+            then: held(&self.seat.baseline).clone(),
+            ..self.clone()
+        }
+    }
+
+    /// The place itself.
+    pub fn path(&self) -> &Path {
+        &self.then.path
+    }
+
+    /// Whether what is at the project's place was read later than this was: it holds
+    /// everything this does.
+    pub fn overtaken(&self) -> bool {
+        self.then.holds > self.reading
+    }
+
+    /// Make `info`, the project's information read after this was noted, name the
+    /// project's own place: a Save As already made the project a copy whose path
+    /// nobody has written in there yet. Any other path it names is left as it is.
+    pub fn lead(&self, info: &mut Option<WorkInfo>) {
+        if let (Some(info), Some(save_as)) = (info.as_mut(), &self.then.save_as)
+            && save_as.left.contains(&info.file_name)
+        {
+            info.file_name = Some(save_as.to.clone());
+            info.shape = save_as.shape.clone();
+        }
+    }
+
+    /// The path a Save As returned for the project's place, when one took it there.
+    pub(crate) fn named(&self) -> Option<&str> {
+        self.then.save_as.as_ref().map(|s| s.to.as_str())
+    }
+
+    /// The places Save As took the project away from, whose folders may still hold a
+    /// picture or a stored file put there just before.
+    pub(crate) fn places_left(&self) -> impl Iterator<Item = &str> {
+        let left = self.then.save_as.iter().flat_map(|s| &s.left);
+        left.filter_map(|place| place.as_deref())
+    }
+
+    /// What a write into `path` must find there. See [`expectation`].
+    pub fn expectation(&self, path: &Path, own_path: bool) -> Expect {
+        if own_path || self.then.path == key(path) {
+            self.then.expect.clone()
+        } else {
+            Expect::Nothing
+        }
+    }
+
+    /// The project's place is what a write of it left at `path`, to be found there by
+    /// the next one. `whole` when the write went to its end, and the place holds this
+    /// reading. The project may be closed: nothing is brought back for a session, and
+    /// the writes still under way find what they must.
+    pub fn moved(&self, path: &Path, expect: Expect, whole: bool) {
+        let mut baseline = held(&self.seat.baseline);
+        baseline.path = key(path);
+        baseline.expect = expect;
+        if whole {
+            baseline.holds = self.reading;
+        }
+    }
+}
+
+impl Stand {
+    /// The record alone of the project was written anew at its place
+    /// (`skrib_format::rewrite_record_checked`).
+    pub(crate) fn record_rewritten(&self, written: skrib_format::RecordWritten) {
+        let mut baseline = held(&self.seat.baseline);
+        match (&mut baseline.expect, written) {
+            (Expect::Folder(known), skrib_format::RecordWritten::InFolder(entry)) => {
+                let files = &mut Arc::make_mut(known).listing.files;
+                files.insert(skrib_format::lineage::LINEAGE_FILE.to_string(), entry);
+            }
+            (expect, skrib_format::RecordWritten::File(digest)) => {
+                *expect = Expect::File(digest);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Where `work`'s project stands now. `None` for a `work` this module was never told
+/// about, or whose project is closed.
+pub fn stand(work: OpenWork) -> Option<Stand> {
+    let seat = held(baselines()).get(&work).cloned()?;
+    let then = held(&seat.baseline).clone();
+    Some(Stand {
+        then,
+        reading: next_reading(),
+        seat,
+    })
+}
+
+/// [`stand`], noted as `freeze` fixes what is about to be read of the store. One at a
+/// time: of two readings, the one with the later number is the later one.
+pub fn stand_at<E>(
+    work: OpenWork,
+    freeze: impl FnOnce() -> Result<(), E>,
+) -> Result<Option<Stand>, E> {
+    static FREEZING: Mutex<()> = Mutex::new(());
+    let _one = held(&FREEZING);
+    let stand = stand(work);
+    freeze()?;
+    Ok(stand)
+}
+
+fn baselines() -> &'static Mutex<HashMap<OpenWork, Arc<Seat>>> {
+    static MAP: OnceLock<Mutex<HashMap<OpenWork, Arc<Seat>>>> = OnceLock::new();
     MAP.get_or_init(Default::default)
 }
 
@@ -654,15 +953,81 @@ pub fn guard(m: &Mutex<()>) -> MutexGuard<'_, ()> {
     held(m)
 }
 
+/// The mutexes for a write into `target` by the project standing at `stand`, whose own
+/// place no other write may touch meanwhile: both, or one when they are the same. Taken
+/// in one order whoever asks, so that two projects each saved over the other's place do
+/// not wait for each other for ever.
+pub(crate) fn locks_with_own(stand: Option<&Stand>, target: &Path) -> Vec<Arc<Mutex<()>>> {
+    let mut places = vec![key(target)];
+    places.extend(stand.map(|stand| stand.then.path.clone()));
+    places.sort();
+    places.dedup();
+    places.iter().map(|place| lock(place)).collect()
+}
+
 /// Record what `work` expects at `path` from now on.
 pub fn set(work: OpenWork, path: &Path, expect: Expect) {
-    held(baselines()).insert(
+    let seat = Arc::new(Seat {
         work,
-        Baseline {
+        baseline: Mutex::new(Baseline {
             path: key(path),
             expect,
-        },
-    );
+            holds: next_reading(),
+            save_as: None,
+        }),
+        closed: AtomicBool::new(false),
+    });
+    let _before = held(baselines()).insert(work, seat);
+}
+
+/// A Save As put the project `work` down at `path`, in `shape`: the project is there
+/// from now on, and `expect` is what the session left there. `named` is what the
+/// project's `WorkInfo` named when the Save As read it. `None` when it had none. `since`
+/// is where the project stood as the Save As read it.
+///
+/// A project closed meanwhile is not brought back: only the writes of it still under way
+/// go to its new place.
+pub(crate) fn becomes(
+    work: OpenWork,
+    path: &str,
+    shape: WorkShape,
+    expect: Expect,
+    named: Option<&WorkInfo>,
+    since: Option<&Stand>,
+) {
+    let place = Path::new(path);
+    let now = match since {
+        Some(since) => since.clone(),
+        None => {
+            set(work, place, expect.clone());
+            match stand(work) {
+                Some(now) => now,
+                None => return,
+            }
+        }
+    };
+    let mut baseline = held(&now.seat.baseline);
+    let mut left: Vec<Option<String>> = named
+        .map(|info| info.file_name.clone())
+        .into_iter()
+        .collect();
+    if let Some(before) = &baseline.save_as {
+        left.extend(before.left.iter().cloned());
+        left.push(Some(before.to.clone()));
+    }
+    left.retain(|name| name.as_deref() != Some(path));
+    left.sort();
+    left.dedup();
+    *baseline = Baseline {
+        path: key(place),
+        expect,
+        holds: now.reading,
+        save_as: Some(Relocation {
+            left,
+            to: path.to_string(),
+            shape,
+        }),
+    };
 }
 
 /// Read what is at `path` now and record it as what `work` expects there. For
@@ -682,40 +1047,25 @@ pub fn set_from_disk(work: OpenWork, path: &Path) {
 /// What `work` expects at `path`, if it holds a baseline for that very path.
 pub fn get(work: OpenWork, path: &Path) -> Option<Expect> {
     let key = key(path);
-    held(baselines())
-        .get(&work)
-        .filter(|b| b.path == key)
-        .map(|b| b.expect.clone())
+    baseline_of(work)
+        .filter(|(place, _)| *place == key)
+        .map(|(_, expect)| expect)
 }
 
 /// Where `work`'s project is, and what the session expects there.
 pub fn baseline_of(work: OpenWork) -> Option<(PathBuf, Expect)> {
-    held(baselines())
-        .get(&work)
-        .map(|b| (b.path.clone(), b.expect.clone()))
+    let seat = held(baselines()).get(&work).cloned()?;
+    let baseline = held(&seat.baseline);
+    Some((baseline.path.clone(), baseline.expect.clone()))
 }
 
-/// Drop `work`'s baseline: the project is closed.
+/// Drop `work`'s baseline: the project is closed. The writes of it still under way keep
+/// its place among themselves (see the module's documentation).
 pub fn forget(work: OpenWork) {
     let gone = held(baselines()).remove(&work);
-    if let Some(Baseline {
-        path,
-        expect: Expect::Folder(_),
-    }) = gone
-    {
-        skrib_format::folder_state::forget_own_writes(&folder_root(&path));
-    }
-}
-
-/// Record what `work` expects at `path` after a write of its own landed there,
-/// unless the project was closed meanwhile: a close forgets the baseline, and a
-/// save that was still running must not bring it back for a project nobody holds.
-pub fn moved(work: OpenWork, path: &Path, expect: Expect) {
-    if let Some(baseline) = held(baselines()).get_mut(&work) {
-        *baseline = Baseline {
-            path: key(path),
-            expect,
-        };
+    match gone {
+        Some(seat) => seat.closed.store(true, Ordering::Relaxed),
+        None => crate::work_io::forget_opened(work),
     }
 }
 
@@ -733,13 +1083,7 @@ pub fn moved(work: OpenWork, path: &Path, expect: Expect) {
 /// path. A copy of the session's text (a rescue copy) never lands on a file that is
 /// already there.
 pub fn expectation(work: OpenWork, path: &Path, own_path: bool) -> Option<Expect> {
-    let baselines = held(baselines());
-    let baseline = baselines.get(&work)?;
-    if own_path || baseline.path == key(path) {
-        Some(baseline.expect.clone())
-    } else {
-        Some(Expect::Nothing)
-    }
+    Some(stand(work)?.expectation(path, own_path))
 }
 
 /// Whether the project at `path` may be written over by `work`: [`expectation`]

@@ -23,7 +23,8 @@
 //! [`SAME_FILE_TAG`], [`KEPT_AT_TAG`], [`INCOMING_KEPT_AT_TAG`], [`BUSY_TAG`], [`IN_DOUBT_TAG`],
 //! [`CANNOT_SWAP_TAG`], [`INSIDE_TAG`], [`KEEP_FAILED_TAG`],
 //! [`NOT_ON_THIS_COMPUTER_TAG`], [`PROJECT_UNREADABLE_TAG`],
-//! [`SET_ASIDE_FAILED_TAG`], [`NOT_WRITTEN_TAG`], [`CANCELLED_AFTER_RECOVERY_TAG`].
+//! [`SET_ASIDE_FAILED_TAG`], [`NOT_WRITTEN_TAG`], [`CANCELLED_AFTER_RECOVERY_TAG`],
+//! [`COPY_DOUBTFUL_TAG`].
 //! What a caller sent that cannot be acted on is told
 //! the same way, apart from a failure: [`NO_PLACE_TAG`], [`UNPAIRED_ANSWERS_TAG`],
 //! [`NOT_AN_ANSWER_TAG`], and for a presence file (`crate::staged`)
@@ -112,6 +113,14 @@ pub const INCOMING_KEPT_AT_TAG: &str = "[copies-incoming-kept-at]";
 /// What the text of an error starts with when the copy to bring in is the project's
 /// own file: this, then its path.
 pub const SAME_FILE_TAG: &str = "[copies-same-file]";
+
+/// What the text of an error starts with when the copy to bring in is a folder an earlier
+/// build left half written, where tags, statuses or other things may be attached to the
+/// wrong items (`skrib_format::doubtful_links`): this, then, in the place of a path, the
+/// reasons as the JSON a session holds of a folder open for reading
+/// (`skrib_format::seal::Reason`), which the window words for both alike. Nothing was
+/// done. Opened as a project, the copy can be checked, accepted and saved, then brought in.
+pub const COPY_DOUBTFUL_TAG: &str = "[copies-doubtful]";
 
 /// What the text of an error starts with when another replacement of the same project
 /// folder, in this process or another, held it for longer than a replacement
@@ -324,7 +333,8 @@ pub(crate) enum Unread {
     NeedsNewerVersion,
     Unreadable,
     /// Not the file's doing: this computer's scratch folder failed, or the read was
-    /// stopped. An error, never an answer about the file.
+    /// stopped. Or what it holds is doubtful ([`COPY_DOUBTFUL_TAG`]). An error, never an
+    /// answer.
     Local(anyhow::Error),
 }
 
@@ -335,9 +345,27 @@ pub fn is_scratch_failure(e: &anyhow::Error) -> bool {
         .any(|c| c.is::<skrib_format::scratch::ScratchFailed>())
 }
 
-/// The file that came from elsewhere, read as any project opened from elsewhere.
+/// The file that came from elsewhere, read as any project opened from elsewhere, to be
+/// merged or put in place of the project: one with anything doubtful is refused.
 pub(crate) fn read_other(path: &str) -> std::result::Result<WorkBundle, Unread> {
-    read_other_until(path, &|| false)
+    let other = read_other_until(path, &|| false)?;
+    if !matches!(
+        skrib_format::detect_shape(path),
+        Ok(SkribShape::ExplodedFolder)
+    ) {
+        return Ok(other);
+    }
+    let root = disk_baseline::folder_root(Path::new(path));
+    let links = skrib_format::doubtful_links(&root, skrib_format::seal::read(&root).as_ref());
+    if links.is_empty() {
+        return Ok(other);
+    }
+    let reasons = serde_json::to_string(&[skrib_format::seal::Reason::Doubtful { links }]);
+    Err(Unread::Local(refused(
+        COPY_DOUBTFUL_TAG,
+        reasons.unwrap_or_default(),
+        format!("the folder '{path}' was left half written by an earlier version"),
+    )))
 }
 
 /// [`read_other`], looking at `stop` while it reads.
@@ -1234,6 +1262,7 @@ mod tests {
             CANCELLED_AFTER_RECOVERY_KEPT_AT_TAG,
             KEPT_AT_TAG,
             INCOMING_KEPT_AT_TAG,
+            COPY_DOUBTFUL_TAG,
             SAME_FILE_TAG,
             BUSY_TAG,
             IN_DOUBT_TAG,

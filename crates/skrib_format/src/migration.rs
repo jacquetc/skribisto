@@ -37,6 +37,9 @@ use super::convert::plain_text_to_djot_verbatim;
 /// ones stored as Djot to the nesting ceiling ([`crate::djot_depth`]).
 pub(crate) const COMMENT_BODIES_ARE_DJOT_FROM: u32 = 12;
 
+/// The first format version in which each milestone says its kind ([`step_v12_to_v13`]).
+pub(crate) const MILESTONES_SAY_THEIR_KIND_FROM: u32 = 13;
+
 /// Walk `bundle` forward to [`FORMAT_VERSION`], one arm per transition.
 ///
 /// **This does not decide whether the bundle is too new** — [`crate::version_gate`] does,
@@ -53,6 +56,24 @@ pub(crate) const COMMENT_BODIES_ARE_DJOT_FROM: u32 = 12;
 /// `mapping::from_entities` builds it), so a from-the-future in-memory value never
 /// reaches disk.
 pub fn migrate_bundle(bundle: &mut WorkBundle) -> Result<()> {
+    advance(bundle, Ahead::default())
+}
+
+/// What of a bundle is as this build writes it already, although its manifest says an
+/// older format: read from a folder an older build wrote, over which a save of today was
+/// cut short before the manifest. Every step but the two these name can be run again on
+/// what is past it.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Ahead {
+    /// The bodies of the comments are Djot, all of them: the reader turned those that
+    /// were not, file by file ([`step_v11_to_v12`]).
+    pub(crate) bodies: bool,
+    /// Each milestone says its kind ([`step_v12_to_v13`]).
+    pub(crate) milestones: bool,
+}
+
+/// [`migrate_bundle`], but for what is `ahead`.
+pub(crate) fn advance(bundle: &mut WorkBundle, ahead: Ahead) -> Result<()> {
     let v = bundle.manifest.format_version;
     if v == 0 {
         // The gate catches this pre-parse for every `read_bundle` call; kept here so the
@@ -75,8 +96,8 @@ pub fn migrate_bundle(bundle: &mut WorkBundle) -> Result<()> {
             8 => step_v8_to_v9(bundle),
             9 => step_v9_to_v10(bundle),
             10 => step_v10_to_v11(bundle),
-            11 => step_v11_to_v12(bundle),
-            12 => step_v12_to_v13(bundle),
+            11 => step_v11_to_v12(bundle, ahead.bodies),
+            12 => step_v12_to_v13(bundle, ahead.milestones),
             13 => step_v13_to_v14(bundle),
             14 => step_v14_to_v15(bundle),
             15 => step_v15_to_v16(bundle),
@@ -191,32 +212,48 @@ fn step_v10_to_v11(bundle: &mut WorkBundle) {
 ///
 /// So nothing is quietly dropped: what changes is the *encoding* of a break the writer
 /// will still see — which is why this step owes them no reporting channel.
-fn step_v11_to_v12(bundle: &mut WorkBundle) {
+fn step_v11_to_v12(bundle: &mut WorkBundle, bodies_are_djot: bool) {
+    heal_reply_uids(bundle);
+    if bodies_are_djot {
+        return;
+    }
+    bodies_to_djot(&mut bundle.orphan_comments);
+    for bb in &mut bundle.binders {
+        for bi in &mut bb.items {
+            for list in bi.comments.values_mut() {
+                bodies_to_djot(list);
+            }
+        }
+    }
+}
+
+fn heal_reply_uids(bundle: &mut WorkBundle) {
+    let in_binders = bundle
+        .binders
+        .iter_mut()
+        .flat_map(|bb| &mut bb.items)
+        .flat_map(|bi| bi.comments.values_mut())
+        .flatten();
+    for c in bundle.orphan_comments.iter_mut().chain(in_binders) {
+        for r in &mut c.replies {
+            r.uid = common::uid::heal_uid(r.uid);
+        }
+    }
+}
+
+/// The plain text of the threads of one file as the Djot that means the same (see
+/// [`step_v11_to_v12`]).
+pub(crate) fn bodies_to_djot(threads: &mut [crate::bundle::CommentFile]) {
     fn heal_body(body: &mut String) {
         let djot = plain_text_to_djot_verbatim(body);
         if djot != *body {
             *body = djot;
         }
     }
-
-    for c in &mut bundle.orphan_comments {
+    for c in threads {
         heal_body(&mut c.body);
         for r in &mut c.replies {
-            r.uid = common::uid::heal_uid(r.uid);
             heal_body(&mut r.body);
-        }
-    }
-    for bb in &mut bundle.binders {
-        for bi in &mut bb.items {
-            for list in bi.comments.values_mut() {
-                for c in list {
-                    heal_body(&mut c.body);
-                    for r in &mut c.replies {
-                        r.uid = common::uid::heal_uid(r.uid);
-                        heal_body(&mut r.body);
-                    }
-                }
-            }
         }
     }
 }
@@ -256,7 +293,7 @@ fn step_v11_to_v12(bundle: &mut WorkBundle) {
 /// waypoint, carrying a `target_word_count` copied from the vanished chapter and presenting
 /// it as a figure the writer had typed. After this step the same situation is a state the
 /// UI can name: kind `Item`, target gone.
-fn step_v12_to_v13(bundle: &mut WorkBundle) {
+fn step_v12_to_v13(bundle: &mut WorkBundle, milestones_say_their_kind: bool) {
     let mut any_word_goal = false;
     let mut any_char_goal = false;
     for bb in &bundle.binders {
@@ -271,7 +308,15 @@ fn step_v12_to_v13(bundle: &mut WorkBundle) {
         GoalUnit::Words
     };
 
-    for pace in &mut bundle.paces {
+    if milestones_say_their_kind {
+        return;
+    }
+    kinds_of_milestones(&mut bundle.paces);
+}
+
+/// The kind of each milestone of a project written before they said it.
+pub(crate) fn kinds_of_milestones(paces: &mut [crate::bundle::PaceFile]) {
+    for pace in paces {
         for m in &mut pace.milestones {
             m.kind = if m.target_item.is_some() {
                 MilestoneKind::Item

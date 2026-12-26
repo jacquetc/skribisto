@@ -115,6 +115,12 @@ impl LoadWorkUseCase {
         // used to be two projects: opened twice, backed up inside itself. See
         // `skrib_format::canonical_project_path`.
         let file_name = skrib::canonical_project_path(&dto.file_name);
+        // Closed a moment ago, the project may still be being saved: what is read is
+        // what that save leaves.
+        crate::disk_baseline::wait_for_the_writes_of_a_closed_project(
+            self.uow_factory.create().open_work(0),
+            std::path::Path::new(&file_name),
+        );
         // A replacement of the whole folder that was interrupted is finished or
         // undone before anything is looked at.
         crate::folder_swap::recover_quietly(std::path::Path::new(&file_name));

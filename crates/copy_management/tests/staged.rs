@@ -258,6 +258,28 @@ fn a_folder_holding_a_file_its_seal_does_not_name_is_not_whole() {
     );
 }
 
+/// Half of one save and half of another, with no seal to say so nor any record of
+/// what was last saved: an item bears a tag no list has.
+#[test]
+fn a_folder_with_no_seal_whose_lists_do_not_agree_is_not_whole() {
+    let (_dir, staging) = staging();
+    let root = project(&staging.join("Novel"), true);
+    std::fs::remove_file(root.join("seal.ron")).unwrap();
+    std::fs::remove_file(root.join("lineage.ron")).unwrap();
+    assert_eq!(inspect(&root).condition, StagedCopyCondition::Whole);
+    let binders = std::fs::read_dir(root.join("binders")).unwrap();
+    let mut lists = binders.map(|b| b.unwrap().path().join("items.ron"));
+    let list = lists
+        .find(|l| std::fs::read_to_string(l).unwrap().contains("tag_ids: []"))
+        .expect("an item without a tag");
+    let text = std::fs::read_to_string(&list).unwrap();
+    let text = text.replacen("tag_ids: []", "tag_ids: [987654]", 1);
+    std::fs::write(&list, text).unwrap();
+    let seen = inspect(&root);
+    assert_eq!(seen.condition, StagedCopyCondition::FolderNotWhole);
+    assert_eq!(seen.state_fp, "");
+}
+
 /// With no seal at all, the folder is judged by what its lists name and by
 /// the marks of a sync service: a conflict copy a sync service kept inside it
 /// makes it not whole.

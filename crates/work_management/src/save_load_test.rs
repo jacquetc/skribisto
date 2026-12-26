@@ -6773,6 +6773,7 @@ fn a_baseline_forgotten_by_a_close_is_neither_reopened_nor_brought_back() {
     let here = Computer::create(&path);
     let work = here.work();
     let expect = crate::disk_baseline::expectation(work, &path, true).unwrap();
+    let stand = crate::disk_baseline::stand(work).unwrap();
 
     crate::disk_baseline::forget(work);
     std::fs::write(&path, b"another computer's version").unwrap();
@@ -6781,7 +6782,7 @@ fn a_baseline_forgotten_by_a_close_is_neither_reopened_nor_brought_back() {
         crate::disk_baseline::check_against(&expect, &path, "").map_err(|r| r.refusal),
         Err(crate::disk_baseline::Refusal::ChangedOnDisk)
     );
-    crate::disk_baseline::moved(work, &path, crate::disk_baseline::Expect::Nothing);
+    stand.moved(&path, crate::disk_baseline::Expect::Nothing, true);
     assert_eq!(crate::disk_baseline::get(work, &path), None);
 }
 
@@ -6933,3 +6934,11 @@ mod manuscript_save;
 /// What a save of a large project costs: a measurement, run by hand.
 #[path = "save_cost_test.rs"]
 mod save_cost;
+
+/// Which file is the project's own when a Save As and other writes cross.
+#[path = "project_moves_test.rs"]
+mod project_moves;
+
+/// A folder project reopened, edited, and saved by a save stopped at each of its writes.
+#[path = "cut_short_save_test.rs"]
+mod cut_short_save;

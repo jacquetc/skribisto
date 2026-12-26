@@ -242,10 +242,19 @@ impl LongOperation for SaveWorkUseCase {
         progress_callback(OperationProgress::new(0.0, Some("Starting…".to_string())));
 
         let uow = self.uow_factory.create();
-        uow.begin_transaction()?;
-        let outcome = run_save(&*uow, &self.dto, &progress_callback, &cancel_flag);
+        // Noted as the store is frozen for the read: an empty path is the project's own,
+        // and where that is, and which of several saves read last, is told by this.
+        let work = uow.open_work(self.dto.work_id as EntityId);
+        let _own_write = crate::disk_baseline::OwnWrite::begin(work, &self.dto.file_name);
+        let since = crate::disk_baseline::stand_at(work, || uow.begin_transaction())?;
+        let outcome = run_save(
+            &*uow,
+            &self.dto,
+            since.as_ref(),
+            &progress_callback,
+            &cancel_flag,
+        );
         uow.end_transaction()?;
-
         let (work_id, result) = outcome?;
         // "A save landed" is what the event says, so a save the check stopped
         // does not publish it.
@@ -260,13 +269,17 @@ impl LongOperation for SaveWorkUseCase {
 fn run_save(
     uow: &dyn SaveWorkUnitOfWorkTrait,
     dto: &SaveWorkDto,
+    since: Option<&crate::disk_baseline::Stand>,
     progress: &(dyn Fn(OperationProgress) + Send),
     cancel: &AtomicBool,
 ) -> Result<(EntityId, SaveResultDto)> {
-    let g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    let mut g = work_io::gather(uow, dto.work_id as EntityId, progress, cancel)?;
+    if let Some(since) = since {
+        since.lead(&mut g.work_info);
+    }
     let work_id = g.work.id;
     let result = crate::save_in_place::run(
-        &g,
+        &mut g,
         uow.open_work(work_id),
         &crate::save_in_place::Terms {
             file_name: &dto.file_name,
@@ -275,6 +288,7 @@ fn run_save(
             without_history: dto.without_history,
             copied_out: None,
             over: None,
+            since,
         },
     )?;
     Ok((work_id, result))

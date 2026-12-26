@@ -43,10 +43,12 @@ struct OwnLine {
     /// The lineage of the project's file as this session last read or wrote
     /// it, whole: the record, the snapshots, the texts they pin.
     lineage: Option<skrib::lineage::Lineage>,
-    /// The lineage the last write of this session put down, wherever it went.
-    /// It becomes [`Self::lineage`] when that write turns out to have been of
-    /// the project's own file ([`opened_is_on_record`]).
-    written: Option<skrib::lineage::Lineage>,
+    /// The lineages the last writes of this session put down, each with the
+    /// place it went to, the latest last. One becomes [`Self::lineage`] when
+    /// its write turns out to have been of the project's own file
+    /// ([`opened_is_on_record`]). More than one, because two writes of a project
+    /// can cross: a Save As lands while a save is between its write and its end.
+    written: Vec<(String, skrib::lineage::Lineage)>,
     /// The records of this session's writes since the last one known to have
     /// put down the project's own file, as each was about to be written. A
     /// folder save stopped half way may already have put its record and its
@@ -63,6 +65,10 @@ struct OwnLine {
 /// How many [`OwnLine::attempts`] are remembered: writes that each stopped
 /// before the next one landed.
 const ATTEMPTS_KEPT: usize = 16;
+
+/// How many [`OwnLine::written`] are remembered: writes of one project under way at
+/// once, a copy elsewhere (a rescue copy) included.
+const WRITTEN_KEPT: usize = 4;
 
 /// The line each open project stands on. Kept apart from [`opened_states`]: a
 /// project just created was opened on no state, and has a line from its first
@@ -121,7 +127,7 @@ pub(crate) fn opened_with_lineage(
             OwnLine {
                 unique_id: unique_id.to_string(),
                 lineage: Some(lineage),
-                written: None,
+                written: Vec::new(),
                 attempts: Vec::new(),
                 recorded: Default::default(),
             },
@@ -129,8 +135,7 @@ pub(crate) fn opened_with_lineage(
 }
 
 /// Forget the state `work` was opened on: the project is closed, or was read
-/// from a file that names no state (a project of the first Skribisto). The key
-/// is used again by the next project opened in its place.
+/// from a file that names no state (a project of the first Skribisto).
 pub(crate) fn forget_opened(work: common::open_work::OpenWork) {
     pending_marks()
         .lock()
@@ -222,15 +227,18 @@ pub(crate) fn put_down_pending_marks_at_close(work: common::open_work::OpenWork)
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let Some((path, expect)) = crate::disk_baseline::baseline_of(work) else {
+    let Some(stand) = crate::disk_baseline::stand(work) else {
         eprintln!(
             "skrib: the copies {} of a project closing could not be marked: the session knows no file",
             labels()
         );
         return;
     };
+    let path = stand.path().to_path_buf();
     let lock = crate::disk_baseline::lock(&path);
     let _writing = crate::disk_baseline::guard(&lock);
+    // What a save that had this lock before left there.
+    let expect = stand.now().expectation(&path, false);
     let look =
         || crate::disk_baseline::check_against(&expect, &path, "").map_err(anyhow::Error::new);
     let written = look().and_then(|()| {
@@ -254,12 +262,15 @@ pub(crate) fn put_down_pending_marks_at_close(work: common::open_work::OpenWork)
             &mut look.clone(),
         )
     });
-    if let Err(e) = written {
-        eprintln!(
+    match written {
+        // A save still under way finds the record as this left it.
+        Ok(Some(written)) => stand.record_rewritten(written),
+        Ok(None) => {}
+        Err(e) => eprintln!(
             "skrib: the copies {} could not be marked in '{}' as the project closed: {e:#}",
             labels(),
             path.display()
-        );
+        ),
     }
 }
 
@@ -314,9 +325,46 @@ fn pending_marks_on_record(
     }
 }
 
-/// A write of `work` put down the file the project lives in: the state the session was
-/// opened on is on its record now, or was the state written.
-pub(crate) fn opened_is_on_record(work: common::open_work::OpenWork) {
+/// Held while a write is recorded as the project's own, which takes two steps: where
+/// the project stands ([`crate::disk_baseline`]) and which line it is on
+/// ([`opened_is_on_record`]). Without it a save and a Save As ending together could
+/// leave the place of one with the line of the other.
+fn landing() -> std::sync::MutexGuard<'static, ()> {
+    static LANDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LANDING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A save of `work`, read where the project stood at `stand`, put the project's own file
+/// down at `target`: from now on the session expects `after` there.
+pub(crate) fn landed(
+    work: common::open_work::OpenWork,
+    target: &str,
+    stand: &crate::disk_baseline::Stand,
+    after: crate::disk_baseline::Expect,
+) {
+    let _landing = landing();
+    stand.moved(Path::new(target), after, true);
+    opened_is_on_record(work, target);
+}
+
+/// A Save As of `work` put the project down at `target`: it is the project's own file
+/// from now on. See [`crate::disk_baseline::becomes`], whose arguments these are.
+pub(crate) fn became(
+    work: common::open_work::OpenWork,
+    target: &str,
+    shape: WorkShape,
+    expect: crate::disk_baseline::Expect,
+    named: Option<&WorkInfo>,
+    since: Option<&crate::disk_baseline::Stand>,
+) {
+    let _landing = landing();
+    crate::disk_baseline::becomes(work, target, shape, expect, named, since);
+    opened_is_on_record(work, target);
+}
+
+/// A write of `work` put down the file the project lives in, `target`: the state the
+/// session was opened on is on its record now, or was the state written.
+fn opened_is_on_record(work: common::open_work::OpenWork, target: &str) {
     if let Some(opened) = opened_states()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -328,8 +376,9 @@ pub(crate) fn opened_is_on_record(work: common::open_work::OpenWork) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_mut(&work)
-        && let Some(written) = line.written.take()
+        && let Some(at) = line.written.iter().position(|(to, _)| to == target)
     {
+        let (_, written) = line.written.remove(at);
         pending_marks_on_record(work, Some(&written));
         line.lineage = Some(written);
         line.attempts.clear();
@@ -378,15 +427,21 @@ fn attempting(
     }
 }
 
-/// A write of the project `unique_id`, open as `work`, put `lineage` down, in
-/// the project's file or in a copy.
+/// A write of the project `unique_id`, open as `work`, put `lineage` down at `target`,
+/// the project's file or a copy.
 fn wrote_lineage(
     work: common::open_work::OpenWork,
     unique_id: &str,
+    target: &str,
     lineage: &skrib::lineage::Lineage,
 ) {
     let mut lines = own_lines().lock().unwrap_or_else(|e| e.into_inner());
-    line_of(&mut lines, work, unique_id).written = Some(lineage.clone());
+    let written = &mut line_of(&mut lines, work, unique_id).written;
+    written.retain(|(to, _)| to != target);
+    if written.len() == WRITTEN_KEPT {
+        written.remove(0);
+    }
+    written.push((target.to_string(), lineage.clone()));
 }
 
 /// Which versions of a history are this project's own, and which another
@@ -918,6 +973,54 @@ pub fn carry_project_files(g: &Gathered, from: &ProjectDirs, to: &ProjectDirs) -
         }
     }
     Ok(())
+}
+
+/// Bring into `to`, the directories of the project standing at `now`, the pictures and
+/// stored files of `g` that are not there and are where a Save As took the project from.
+///
+/// A picture is put in the project's folder before the save that names it. One put there
+/// just before a Save As took the project elsewhere came too late for the Save As, and
+/// the next save would write the project without it. What cannot be brought is left where
+/// it is and said on stderr: the save goes on without it, as without any missing picture.
+pub(crate) fn bring_left_behind(
+    g: &Gathered,
+    now: &crate::disk_baseline::Stand,
+    to: &ProjectDirs,
+    media_root: &Path,
+) {
+    let bring = |src: std::path::PathBuf, dest: &Path, noted: &Path| {
+        match skrib::Blob::file(src).place_at(dest) {
+            // In a folder project it is there before the save that names it.
+            Ok(_) => skrib::folder_state::note_own_write(noted),
+            Err(e) => eprintln!("skrib: '{}' was not brought along: {e}", dest.display()),
+        }
+    };
+    for place in now.places_left() {
+        let from = ProjectDirs::of(Path::new(place), &g.work.unique_id, media_root);
+        for a in g.assets.iter().filter(|_| from.media != to.media) {
+            let ext = skrib::media::extension_for(&a.mime_type);
+            let name = format!("{}.{ext}", a.content_hash);
+            let (src, dest) = (from.media.join(&name), to.media.join(&name));
+            if std::fs::symlink_metadata(&dest).is_err() && own_file(&from.base, &src) {
+                bring(src, &dest, &dest);
+            }
+        }
+        let stored = g
+            .resources
+            .iter()
+            .filter(|r| r.kind == common::entities::ResourceKind::StoredFile);
+        for r in stored.filter(|_| from.resources != to.resources) {
+            let src = skrib::media::resource_file(&from.resources, r.uid, &r.file_name);
+            let dest = skrib::media::resource_file(&to.resources, r.uid, &r.file_name);
+            let Some(folder) = dest.parent() else {
+                continue;
+            };
+            // The folder is there: the project has had this file, and it is gone from it.
+            if std::fs::symlink_metadata(folder).is_err() && own_file(&from.base, &src) {
+                bring(src, &dest, folder);
+            }
+        }
+    }
 }
 
 /// Point at the file of every gathered asset in the project's media directory.
@@ -1464,12 +1567,10 @@ fn write_project(
         }
         anyhow!("writing '{target}': {e:#}")
     })?;
-    wrote_lineage(work, &g.work.unique_id, &bundle.lineage);
-    // The file the project now lives in names the state the session was opened
-    // on. A save says so itself (`save_in_place`), once it knows it wrote the
-    // project's own file and not a copy somewhere else.
-    if matches!(kind, crate::lifecycle::SaveKind::SaveAs) {
-        opened_is_on_record(work);
+    // Whether this was the project's own file is the caller's to say (`landed`,
+    // `became`), once it knows. A copy for another computer never is.
+    if !matches!(mark, Mark::Copy(_)) {
+        wrote_lineage(work, &g.work.unique_id, &target, &bundle.lineage);
     }
     // The backend seam's "a write landed" hook, beside the contributor call it
     // mirrors: same function, same `unique_id`, same once-per-write cardinality
