@@ -2501,6 +2501,72 @@ fn a_save_landing_while_a_copy_is_prepared_does_not_refuse_the_copy() {
     }
 }
 
+/// A save with nothing new in it, read later than the copy was, that lands before the
+/// project is marked leaves the very same file there: the mark was taken for written with
+/// it, and was lost. It waits for the next save, and is put down then, or at the close.
+#[test]
+fn a_save_of_nothing_landing_before_the_mark_does_not_lose_it() {
+    for (while_read, close) in [(true, false), (false, false), (true, true), (false, true)] {
+        let case = format!("while read: {while_read}, close: {close}");
+        let dir = tempfile::tempdir().unwrap();
+        let here = Desk::create(&dir.path().join("Novel.skrib"), false);
+        here.write_scene(0, "As it is.");
+        here.save();
+        let work_id = here.work_id();
+        let (db, hub) = (here.db.clone(), here.hub.clone());
+        let save_of_nothing = Arc::new(move || {
+            let mut mgr = LongOperationManager::new();
+            let dto = SaveWorkDto {
+                work_id,
+                ..Default::default()
+            };
+            let id = works::save_work(&db, &hub, &mut mgr, &dto).unwrap();
+            finished(&mgr, &id).unwrap();
+        });
+        let (reading, after) = (save_of_nothing.clone(), save_of_nothing);
+        copy_management::write_shared_copy_through(
+            &here.db,
+            &here.hub,
+            &WriteSharedCopyDto {
+                work_id,
+                file_name: s(&dir.path().join("Novel copy.skrib")),
+                replace: String::new(),
+                media_root: String::new(),
+                label: "the laptop".into(),
+            },
+            Box::new(move |p| {
+                if while_read && p.percentage == 50.0 {
+                    reading();
+                }
+            }),
+            Box::new(move || {
+                if !while_read {
+                    after();
+                }
+            }),
+        )
+        .unwrap();
+        if close {
+            works::close_work(
+                &here.db,
+                &here.hub,
+                &work_management::CloseWorkDto { work_id },
+            )
+            .unwrap();
+        } else {
+            here.save();
+        }
+        let state = state_at(&here.path);
+        assert_eq!(
+            record_at(&here.path)
+                .shared_mark(&state)
+                .map(|mark| mark.label.clone()),
+            Some("the laptop".to_string()),
+            "{case}"
+        );
+    }
+}
+
 /// What the folder of the place is, read through links: a link to a folder is that
 /// folder, and the copy is written in it; a link to nothing, or to a file, is no folder,
 /// refused before the project is saved.

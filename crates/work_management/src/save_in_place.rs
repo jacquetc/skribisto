@@ -137,6 +137,11 @@ fn write_here(
         detail: String::new(),
     };
     if own_path && now.is_some_and(Stand::overtaken) {
+        // What was read later holds all of it but the mark of the copy, which nobody but
+        // this would put down: said, for the caller to leave it to the next save.
+        if terms.copied_out.is_some() {
+            return Err(anyhow::Error::new(SavedSince(path)));
+        }
         // As long as what holds it all is there. The writer's word (`terms.replace`) was
         // about the file they saw: with another since, or none, they are asked again.
         return Ok(match look("") {
