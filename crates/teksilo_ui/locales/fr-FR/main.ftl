@@ -5313,8 +5313,8 @@ copies-merge-title = Fusionner les deux
 # { $name } is the copy's file name.
 copies-merge-intro = Ce que ferait la fusion de { $name } dans ce projet. Rien n’est écrit tant que vous n’avez pas choisi Fusionner.
 copies-merge-base-snapshot = Mesuré par rapport à l’état que les deux avaient en commun : ce que l’un seulement a modifié est conservé sans question.
-copies-merge-base-text-history = Seuls certains textes ont une version commune enregistrée. Tout le reste qui diffère dans votre travail est une question, car rien ne dit lequel des deux l’a modifié.
-copies-merge-base-none = Aucun des deux fichiers ne garde la trace de ce que les deux avaient en commun. Chaque différence dans votre travail est une question, et rien n’est supprimé.
+copies-merge-base-text-history = Le dernier état que les deux avaient en commun n’est plus enregistré en entier. Ce qui diffère entre les deux vous est demandé, sauf dans un texte dont la version commune est encore enregistrée. Ce que l’un seulement contient est gardé quand rien ne montre que l’autre l’a eu, et les étiquettes et les liens des deux sont réunis : quelque chose que vous avez supprimé peut donc revenir.
+copies-merge-base-none = Aucun des deux fichiers ne garde la trace de ce que les deux avaient en commun. Ce qui diffère vous est demandé. Ce que l’un seulement contient est gardé, et les étiquettes et les liens des deux sont réunis : quelque chose que vous avez supprimé peut donc revenir.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = L’ordre de « { $subject } » n’a pas pu être fusionné. L’ordre de ce projet est conservé, et ce que la copie ajoute vient après ses voisins.
 copies-merge-notice-reading-changed = Dans « { $subject } », certains éléments se lisent désormais dans un livre, une partie ou un chapitre où aucun des deux fichiers ne les avait. Vérifiez où ils se trouvent.
@@ -5343,6 +5343,8 @@ copies-merge-kind-text = Texte
 copies-merge-kind-item = Élément
 copies-merge-kind-binder = Classeur
 copies-merge-unnamed-binder = Classeur { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = dans la copie
 copies-merge-kind-tag = Étiquette
 copies-merge-kind-status = Statut
 copies-merge-kind-template = Modèle
@@ -5392,6 +5394,8 @@ copies-merge-field-language = Langue
 copies-merge-field-other = Autre réglage
 copies-merge-conflict-removed-mine = Supprimé dans ce projet, modifié dans la copie.
 copies-merge-conflict-removed-other = Modifié dans ce projet, supprimé dans la copie.
+copies-merge-conflict-gone-mine = Supprimé dans ce projet, toujours dans la copie.
+copies-merge-conflict-gone-other = Toujours dans ce projet, supprimé dans la copie.
 copies-merge-conflict-trashed-mine = Mis à la corbeille dans ce projet, modifié dans la copie.
 copies-merge-conflict-trashed-other = Modifié dans ce projet, mis à la corbeille dans la copie.
 copies-merge-conflict-moved = Déplacé à deux endroits.

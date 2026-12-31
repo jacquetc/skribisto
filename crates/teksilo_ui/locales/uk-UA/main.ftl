@@ -5662,8 +5662,8 @@ copies-merge-title = Об’єднати проєкт і копію
 # { $name } is the copy's file name.
 copies-merge-intro = Що станеться, якщо об’єднати { $name } із цим проєктом. Нічого не записується, доки ви не виберете Об’єднати.
 copies-merge-base-snapshot = Порівняння зі станом, який був у обох спільним: те, що змінив лише один із них, зберігається без запитання.
-copies-merge-base-text-history = Спільну версію записано лише для деяких текстів. Усе інше, що відрізняється у вашій роботі, стає запитанням, бо ніщо не каже, хто з двох це змінив.
-copies-merge-base-none = Ні в одному з файлів не записано, що було в обох спільним. Кожна відмінність у вашій роботі стає запитанням, і нічого не видаляється.
+copies-merge-base-text-history = Останній спільний стан обох записано вже не повністю. Про те, що в них відрізняється, вас запитають, крім тексту, спільну версію якого ще записано. Те, що є лише в одному з них, зберігається, якщо ніщо не показує, що воно було і в іншому, а мітки й посилання обох об’єднуються: тому щось видалене вами може повернутися.
+copies-merge-base-none = Ні в одному з файлів не записано, що було в обох спільним. Про те, що в них відрізняється, вас запитають. Те, що є лише в одному з них, зберігається, а мітки й посилання обох об’єднуються: тому щось видалене вами може повернутися.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Порядок у «{ $subject }» не вдалося об’єднати. Зберігається порядок цього проєкту, а те, що додає копія, йде після його сусідів.
 copies-merge-notice-reading-changed = У «{ $subject }» деякі елементи тепер читаються в книзі, частині чи розділі, у яких їх не було ні в одному з файлів. Перевірте, де вони.
@@ -5694,6 +5694,8 @@ copies-merge-kind-text = Текст
 copies-merge-kind-item = Елемент
 copies-merge-kind-binder = Підшивка
 copies-merge-unnamed-binder = Підшивка { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = у копії
 copies-merge-kind-tag = Мітка
 copies-merge-kind-status = Статус
 copies-merge-kind-template = Шаблон
@@ -5743,6 +5745,8 @@ copies-merge-field-language = Мова
 copies-merge-field-other = Інше налаштування
 copies-merge-conflict-removed-mine = Видалено в цьому проєкті, змінено в копії.
 copies-merge-conflict-removed-other = Змінено в цьому проєкті, видалено в копії.
+copies-merge-conflict-gone-mine = Видалено в цьому проєкті, але залишилося в копії.
+copies-merge-conflict-gone-other = Залишилося в цьому проєкті, але видалено в копії.
 copies-merge-conflict-trashed-mine = Переміщено до кошика в цьому проєкті, змінено в копії.
 copies-merge-conflict-trashed-other = Змінено в цьому проєкті, переміщено до кошика в копії.
 copies-merge-conflict-moved = Переміщено в два місця.

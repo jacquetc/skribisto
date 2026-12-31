@@ -390,11 +390,11 @@ fn a_fresh_label_is_one_neither_file_has() {
     let mut labels: std::collections::BTreeSet<String> =
         ["fn1", "fn3"].into_iter().map(String::from).collect();
     let mut next = 1;
-    assert_eq!(fresh_label(&mut labels, &mut next), "fn2");
-    assert_eq!(fresh_label(&mut labels, &mut next), "fn4");
+    assert_eq!(crate::notes::fresh_label(&mut labels, &mut next), "fn2");
+    assert_eq!(crate::notes::fresh_label(&mut labels, &mut next), "fn4");
     let mut next = u64::MAX;
     labels.insert(format!("fn{}", u64::MAX));
-    assert_eq!(fresh_label(&mut labels, &mut next), "fn5");
+    assert_eq!(crate::notes::fresh_label(&mut labels, &mut next), "fn5");
 }
 
 fn said(n: u128, body: &str, reply: Option<&str>) -> CommentFile {

@@ -5218,8 +5218,8 @@ copies-merge-title = מיזוג השניים
 # { $name } is the copy's file name.
 copies-merge-intro = מה יעשה מיזוג של { $name } לתוך הפרויקט הזה. דבר לא נכתב עד שבוחרים למזג.
 copies-merge-base-snapshot = ההשוואה היא למצב המשותף לשניים: מה ששונה רק בצד אחד נשמר בלי לשאול.
-copies-merge-base-text-history = רק לחלק מהטקסטים רשומה גרסה משותפת. כל שאר ההבדלים בעבודה שלכם הם שאלה, כי שום דבר לא אומר מי משני הצדדים שינה אותם.
-copies-merge-base-none = אף אחד מהקבצים לא מתעד מה היה משותף לשניים. כל הבדל בעבודה שלכם הוא שאלה, ושום דבר לא נמחק.
+copies-merge-base-text-history = המצב האחרון שהיה משותף לשניים כבר אינו רשום במלואו. על ההבדלים ביניהם תישאלו, חוץ מאשר בטקסט שהגרסה המשותפת שלו עדיין רשומה. מה שיש רק באחד מהם נשמר כאשר שום דבר לא מראה שהיה פעם גם בשני, והתגיות והקישורים של שניהם מאוחדים: לכן משהו שמחקתם עלול לחזור.
+copies-merge-base-none = אף אחד מהקבצים לא מתעד מה היה משותף לשניים. על ההבדלים ביניהם תישאלו. מה שיש רק באחד מהם נשמר, והתגיות והקישורים של שניהם מאוחדים: לכן משהו שמחקתם עלול לחזור.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = לא ניתן היה למזג את הסדר של “{ $subject }”. הסדר של הפרויקט הזה נשמר, ומה שהעותק מוסיף בא אחרי שכניו.
 copies-merge-notice-reading-changed = ב־“{ $subject }”, פריטים מסוימים נקראים עכשיו בספר, בחלק או בפרק שבאף אחד מהקבצים הם לא היו בו. כדאי לבדוק איפה הם.
@@ -5249,6 +5249,8 @@ copies-merge-kind-text = טקסט
 copies-merge-kind-item = פריט
 copies-merge-kind-binder = קלסר
 copies-merge-unnamed-binder = קלסר { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = בעותק
 copies-merge-kind-tag = תג
 copies-merge-kind-status = מצב
 copies-merge-kind-template = תבנית
@@ -5298,6 +5300,8 @@ copies-merge-field-language = שפה
 copies-merge-field-other = הגדרה אחרת
 copies-merge-conflict-removed-mine = הוסר בפרויקט הזה, שונה בעותק.
 copies-merge-conflict-removed-other = שונה בפרויקט הזה, הוסר בעותק.
+copies-merge-conflict-gone-mine = הוסר בפרויקט הזה, עדיין נמצא בעותק.
+copies-merge-conflict-gone-other = עדיין נמצא בפרויקט הזה, הוסר בעותק.
 copies-merge-conflict-trashed-mine = הושם באשפה בפרויקט הזה, שונה בעותק.
 copies-merge-conflict-trashed-other = שונה בפרויקט הזה, הושם באשפה בעותק.
 copies-merge-conflict-moved = הועבר לשני מקומות.

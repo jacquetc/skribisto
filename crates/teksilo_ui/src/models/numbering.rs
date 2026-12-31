@@ -24,9 +24,8 @@ use frontend::AppContext;
 use frontend::commands::work_commands;
 use frontend::common::entities::BinderItemSubRole;
 use frontend::direct_access::BinderItemDto;
-use skribisto_model::SubRoleExt;
 use skribisto_model::compile::ItemMeta;
-use skribisto_model::numbering::{self, Numbered, NumberingRules};
+use skribisto_model::numbering::{self, GeneratedName, Numbered, NumberingRules};
 
 /// One binder item as the numbering pass sees it.
 ///
@@ -169,52 +168,47 @@ fn fallback_label_in(
     if !it.title.trim().is_empty() {
         return None; // it has a name of its own
     }
-    // The end-of-book marker. It opens no level, so `level_of` answers `None` for it and
-    // it can carry no ordinal — and it is contentless by construction, so it can never
-    // have a title either. That combination rendered a row with an icon and no text at
-    // all: not "the end of the book", just a blank line under the last chapter, on every
-    // project the New Work templates have ever made. It is the one row that is *always*
-    // nameless, so it is named after what it is.
-    if it.sub_role.closes_book() {
-        return Some(tr!(create_book_end()).resolve_now());
-    }
-    let tags: &[String] = if it.dict_language.iter().any(|t| !t.is_empty()) {
-        &it.dict_language
-    } else {
-        work_langs
-    };
+    let name = numbering::generated_name(&it.sub_role, numbers.get(&it.id), numbers.scene(it.id))?;
     // A project with no language yet has no book language to name the row in. The
     // writer is reading the app in one, so that is the language the row speaks:
     // the export, which has the same gap, is a book and keeps its own rule.
-    let lang = match skribisto_model::language::primary(tags) {
+    let lang = match numbering::naming_language(&it.dict_language, work_langs) {
         "" => interface,
         tag => tag,
     };
-    // A scene is born untitled, so a writer who does not name scenes reads "Scene 2", the
-    // second scene of its chapter. One that sits in no chapter has no ordinal, and reads
-    // the bare word. Never a badge: `label_and_badge` is handed no number for a scene.
-    if it.sub_role == BinderItemSubRole::Scene {
-        return Some(match numbers.scene(it.id) {
-            Some(n) => skribisto_compiler::headings::scene_numbered(
-                lang,
-                n,
-                skribisto_compiler::DigitStyle::Western,
-            ),
-            None => skribisto_compiler::headings::scene_word(lang),
-        });
+    Some(generated_name_in(name, lang))
+}
+
+/// `name` in the language `lang`; in the interface's when `lang` is empty.
+pub fn say_generated_name(name: GeneratedName, lang: &str) -> String {
+    if lang.is_empty() {
+        let interface = crate::shared::ui_locale::current_tag().unwrap_or_default();
+        generated_name_in(name, &interface)
+    } else {
+        generated_name_in(name, lang)
     }
-    // Otherwise structural rows only. A note or a paratext has no generated name to fall
-    // back on.
-    let level = skribisto_model::numbering::level_of(&it.sub_role)?;
-    Some(match numbers.get(&it.id) {
+}
+
+fn generated_name_in(name: GeneratedName, lang: &str) -> String {
+    use skribisto_compiler::{DigitStyle, headings};
+    match name {
+        // It opens no level, so it can carry no ordinal, and it is contentless by
+        // construction, so it can never have a title either. That combination rendered a
+        // row with an icon and no text at all: not "the end of the book", just a blank
+        // line under the last chapter, on every project the New Work templates have ever
+        // made.
+        GeneratedName::BookEnd => tr!(create_book_end()).resolve_now(),
+        // A scene is born untitled, so a writer who does not name scenes reads "Scene 2",
+        // the second scene of its chapter. One that sits in no chapter has no ordinal,
+        // and reads the bare word. Never a badge: `label_and_badge` is handed no number
+        // for a scene.
+        GeneratedName::Scene(Some(n)) => headings::scene_numbered(lang, n, DigitStyle::Western),
+        GeneratedName::Scene(None) => headings::scene_word(lang),
         // Numbered: the full heading, "Chapter 3".
-        Some(n) => skribisto_compiler::headings::numbered(
-            lang,
-            level,
-            n.number(),
-            skribisto_compiler::DigitStyle::Western,
-        ),
-        // **Neither numbered nor titled** — an untitled prologue, the combination Tidy
+        GeneratedName::Level(level, Some(n)) => {
+            headings::numbered(lang, level, n, DigitStyle::Western)
+        }
+        // **Neither numbered nor titled**: an untitled prologue, the combination Tidy
         // chapter titles… made reachable. It has no ordinal and no name, and it used to
         // render as a completely blank row: not "an unnamed chapter", just nothing.
         // The bare structural word at least says what the row *is*.
@@ -223,8 +217,8 @@ fn fallback_label_in(
         // number and the title has said what they want, and synthesising the word
         // "Chapter" as a heading would put a word in their book that they did not write;
         // there, the chapter's page break carries the boundary instead.
-        None => skribisto_compiler::headings::word(lang, level).to_string(),
-    })
+        GeneratedName::Level(level, None) => headings::word(lang, level),
+    }
 }
 
 /// What a row **out of the stream** is called when it has no title: one deleted since a
@@ -360,6 +354,17 @@ impl NameContext {
     /// into one, and the second is the one that must overwrite a stale caption.
     pub fn item(&self, item_id: u64) -> Option<&BinderItemDto> {
         self.items.get(&item_id)
+    }
+
+    /// What the item `uid` is called on screen: its title, or its generated name. `None`
+    /// when this Work has no such item, or it has neither.
+    pub fn shown_name(&self, uid: uuid::Uuid) -> Option<String> {
+        let it = self.items.values().find(|it| it.uid == uid)?;
+        if it.title.trim().is_empty() {
+            self.generated_name(it)
+        } else {
+            Some(it.title.clone())
+        }
     }
 
     /// The name an **untitled** row is shown under — "Chapter 3", or "Chapter" when the

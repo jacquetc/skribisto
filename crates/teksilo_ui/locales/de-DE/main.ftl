@@ -4904,8 +4904,8 @@ copies-merge-title = Die beiden zusammenführen
 # { $name } is the copy's file name.
 copies-merge-intro = Das würde geschehen, wenn { $name } in dieses Projekt zusammengeführt wird. Es wird nichts geschrieben, bis Sie Zusammenführen wählen.
 copies-merge-base-snapshot = Gemessen an dem Stand, den beide gemeinsam hatten: Was nur eines von ihnen geändert hat, wird ohne Rückfrage übernommen.
-copies-merge-base-text-history = Nur für einige Texte ist eine gemeinsame Version verzeichnet. Alles andere, was sich in Ihrem Werk unterscheidet, ist eine Frage, denn nichts sagt, welches von beiden es geändert hat.
-copies-merge-base-none = Keine der beiden Dateien verzeichnet, was beide gemeinsam hatten. Jeder Unterschied in Ihrem Werk ist eine Frage, und nichts wird entfernt.
+copies-merge-base-text-history = Der letzte gemeinsame Stand der beiden ist nicht mehr vollständig verzeichnet. Zu allem, worin sie sich unterscheiden, werden Sie gefragt, außer bei einem Text, dessen gemeinsame Version noch verzeichnet ist. Was nur eines von beiden hat, bleibt erhalten, wenn nichts zeigt, dass das andere es einmal hatte, und Schlagwörter und Verknüpfungen beider werden zusammengelegt: Etwas, das Sie gelöscht haben, kann also wiederkommen.
+copies-merge-base-none = Keine der beiden Dateien verzeichnet, was beide gemeinsam hatten. Zu allem, worin sie sich unterscheiden, werden Sie gefragt. Was nur eine von beiden hat, bleibt erhalten, und Schlagwörter und Verknüpfungen beider werden zusammengelegt: Etwas, das Sie gelöscht haben, kann also wiederkommen.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Die Reihenfolge von „{ $subject }“ konnte nicht zusammengeführt werden. Die Reihenfolge dieses Projekts bleibt, und was die Kopie hinzufügt, steht nach seinen Nachbarn.
 copies-merge-notice-reading-changed = In „{ $subject }“ stehen einige Elemente jetzt in einem Buch, einem Teil oder einem Kapitel, in dem sie in keiner der beiden Dateien standen. Prüfen Sie, wo sie sind.
@@ -4934,6 +4934,8 @@ copies-merge-kind-text = Text
 copies-merge-kind-item = Element
 copies-merge-kind-binder = Projektmappe
 copies-merge-unnamed-binder = Projektmappe { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = in der Kopie
 copies-merge-kind-tag = Schlagwort
 copies-merge-kind-status = Status
 copies-merge-kind-template = Vorlage
@@ -4983,6 +4985,8 @@ copies-merge-field-language = Sprache
 copies-merge-field-other = Andere Einstellung
 copies-merge-conflict-removed-mine = In diesem Projekt entfernt, in der Kopie geändert.
 copies-merge-conflict-removed-other = In diesem Projekt geändert, in der Kopie entfernt.
+copies-merge-conflict-gone-mine = In diesem Projekt entfernt, in der Kopie noch vorhanden.
+copies-merge-conflict-gone-other = In diesem Projekt noch vorhanden, in der Kopie entfernt.
 copies-merge-conflict-trashed-mine = In diesem Projekt in den Papierkorb gelegt, in der Kopie geändert.
 copies-merge-conflict-trashed-other = In diesem Projekt geändert, in der Kopie in den Papierkorb gelegt.
 copies-merge-conflict-moved = An zwei Stellen verschoben.

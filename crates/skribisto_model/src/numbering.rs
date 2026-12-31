@@ -237,6 +237,49 @@ pub fn scene_ordinals(items: &[ItemMeta]) -> HashMap<u64, usize> {
     out
 }
 
+/// What a row with no title is called, before it is said in any language: "Scene 2",
+/// "Chapter 3", the end of a book.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GeneratedName {
+    /// The marker that closes a book. Always nameless, so named after what it is.
+    BookEnd,
+    /// A scene, and which of its chapter it is; `None` for one that sits in no chapter,
+    /// or is in the trash.
+    Scene(Option<usize>),
+    /// A book, a part or a chapter, and its number; `None` for one that holds none.
+    Level(StreamLevel, Option<usize>),
+}
+
+/// The name a row of the type `sub_role` has while it has no title, from its own entries
+/// in [`number_map`] and [`scene_ordinals`]. `None` for a type with no generated name (a
+/// note, a paratext).
+///
+/// The one rule of what an untitled row is called. The binder and every list of the app
+/// say it, and a merge names the rows of its plan by it.
+pub fn generated_name(
+    sub_role: &BinderItemSubRole,
+    number: Option<&Numbered>,
+    scene: Option<usize>,
+) -> Option<GeneratedName> {
+    if sub_role.closes_book() {
+        return Some(GeneratedName::BookEnd);
+    }
+    if *sub_role == BinderItemSubRole::Scene {
+        return Some(GeneratedName::Scene(scene));
+    }
+    level_of(sub_role).map(|level| GeneratedName::Level(level, number.map(Numbered::number)))
+}
+
+/// The language a generated name is said in: the row's own when it has one, else the
+/// Work's. Empty when neither has one: the row then speaks the interface's.
+pub fn naming_language<'a>(row: &'a [String], work: &'a [String]) -> &'a str {
+    crate::language::primary(if row.iter().any(|tag| !tag.is_empty()) {
+        row
+    } else {
+        work
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,6 +310,50 @@ mod tests {
             meta(6, Item, SR::ChapterScene),
             meta(7, Item, SR::BookEnd),
         ]
+    }
+
+    #[test]
+    fn an_untitled_row_is_named_by_its_type_and_its_number() {
+        let rows = book_of_three();
+        let (numbers, scenes) = (
+            number_map(&rows, NumberingRules::default()),
+            scene_ordinals(&rows),
+        );
+        let named = |row: &ItemMeta| {
+            generated_name(
+                &row.sub_role,
+                numbers.get(&row.id),
+                scenes.get(&row.id).copied(),
+            )
+        };
+        let level = |level, n| Some(GeneratedName::Level(level, n));
+        assert_eq!(named(&rows[0]), level(StreamLevel::Book, Some(1)));
+        assert_eq!(named(&rows[3]), level(StreamLevel::Chapter, Some(2)));
+        assert_eq!(
+            named(&rows[4]),
+            Some(GeneratedName::Scene(scenes.get(&5).copied()))
+        );
+        assert_eq!(named(&rows[6]), Some(GeneratedName::BookEnd));
+        // In no chapter, or holding no number: the bare word.
+        assert_eq!(
+            generated_name(&SR::Scene, None, None),
+            Some(GeneratedName::Scene(None))
+        );
+        assert_eq!(
+            generated_name(&SR::ChapterScene, None, None),
+            level(StreamLevel::Chapter, None)
+        );
+        // A note has no name but its own.
+        assert_eq!(generated_name(&SR::Note, None, None), None);
+    }
+
+    #[test]
+    fn a_row_is_named_in_its_own_language_before_that_of_the_work() {
+        let tags = |tag: &str| vec![tag.to_string()];
+        assert_eq!(naming_language(&tags("fr-FR"), &tags("en-US")), "fr-FR");
+        assert_eq!(naming_language(&[], &tags("en-US")), "en-US");
+        assert_eq!(naming_language(&tags(""), &tags("en-US")), "en-US");
+        assert_eq!(naming_language(&[], &[]), "");
     }
 
     fn chapter_of(map: &HashMap<u64, Numbered>, id: u64) -> Option<usize> {

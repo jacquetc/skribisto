@@ -4769,8 +4769,8 @@ copies-merge-title = Unisci i due
 # { $name } is the copy's file name.
 copies-merge-intro = Cosa farebbe unire { $name } a questo progetto. Non viene scritto nulla finché non scegli Unisci.
 copies-merge-base-snapshot = Misurato rispetto allo stato che i due avevano in comune: ciò che solo uno dei due ha modificato viene mantenuto senza domande.
-copies-merge-base-text-history = Solo alcuni testi hanno una versione comune registrata. Tutto il resto che differisce nel tuo lavoro è una domanda, perché nulla dice quale dei due l’ha modificato.
-copies-merge-base-none = Nessuno dei due file registra ciò che i due avevano in comune. Ogni differenza nel tuo lavoro è una domanda, e nulla viene rimosso.
+copies-merge-base-text-history = L’ultimo stato che i due avevano in comune non è più registrato per intero. Ti viene chiesto di ciò che differisce tra i due, tranne in un testo la cui versione comune è ancora registrata. Ciò che ha solo uno dei due viene mantenuto quando nulla mostra che l’altro l’abbia mai avuto, e le etichette e i collegamenti di entrambi vengono riuniti: qualcosa che hai eliminato può quindi tornare.
+copies-merge-base-none = Nessuno dei due file registra ciò che i due avevano in comune. Ti viene chiesto di ciò che differisce. Ciò che ha solo uno dei due viene mantenuto, e le etichette e i collegamenti di entrambi vengono riuniti: qualcosa che hai eliminato può quindi tornare.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Non è stato possibile unire l’ordine di «{ $subject }». Viene mantenuto l’ordine di questo progetto, e ciò che la copia aggiunge viene dopo i suoi vicini.
 copies-merge-notice-reading-changed = In «{ $subject }», alcuni elementi ora si leggono in un libro, una parte o un capitolo in cui nessuno dei due file li aveva. Controlla dove si trovano.
@@ -4799,6 +4799,8 @@ copies-merge-kind-text = Testo
 copies-merge-kind-item = Elemento
 copies-merge-kind-binder = Raccoglitore
 copies-merge-unnamed-binder = Raccoglitore { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = nella copia
 copies-merge-kind-tag = Etichetta
 copies-merge-kind-status = Stato
 copies-merge-kind-template = Modello
@@ -4848,6 +4850,8 @@ copies-merge-field-language = Lingua
 copies-merge-field-other = Altra impostazione
 copies-merge-conflict-removed-mine = Rimosso in questo progetto, modificato nella copia.
 copies-merge-conflict-removed-other = Modificato in questo progetto, rimosso nella copia.
+copies-merge-conflict-gone-mine = Rimosso in questo progetto, ancora presente nella copia.
+copies-merge-conflict-gone-other = Ancora presente in questo progetto, rimosso nella copia.
 copies-merge-conflict-trashed-mine = Messo nel cestino in questo progetto, modificato nella copia.
 copies-merge-conflict-trashed-other = Modificato in questo progetto, messo nel cestino nella copia.
 copies-merge-conflict-moved = Spostato in due posti.

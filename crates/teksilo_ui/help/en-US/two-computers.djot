@@ -105,7 +105,7 @@ right even when the clock of one device is wrong.
   of Skribisto that kept no record. Nothing is replaced. *Open the copy* comes first: it opens the
   copy as a separate project and keeps the two as they are. *Bring them together…* is offered too,
   but with nothing to measure the two against, every difference may be a question, and there can
-  be many.
+  be many. What only one of the two has is kept, so something you deleted may come back.
 - *Another project*: the file you picked is not a copy of this project.
 
 Before anything is compared, save your project: the comparison is between the two files. A
@@ -130,9 +130,15 @@ shows what it would do. Nothing is written until you choose *Bring together*.
   of you changed different paragraphs.
 - What only the copy changed is taken, and what only your project changed stays.
 
+After you made the same change in both, Skribisto may no longer have the last state the two had in
+common, and says so at the top. It then asks before it removes something one of the two no longer
+has, such as a scene, a comment, a footnote or a holiday, if an earlier state it kept shows that
+both had it. What the other one still has in the trash, unchanged, goes without a question. If
+nothing shows that both had it, the thing is kept, and the tags and links of both are put together:
+something you deleted may come back.
+
 Every question about a text needs your answer. The other questions already have one: what your
-project has, or, when one of the two removed something the other changed, keeping it. Change it if
-you wish.
+project has, or, when only one of the two removed something, keeping it. Change it if you wish.
 
 Under each question, the two values are shown in words: what your project has, and what the copy
 has.

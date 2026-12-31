@@ -4923,8 +4923,8 @@ copies-merge-title = Συγχώνευση των δύο
 # { $name } is the copy's file name.
 copies-merge-intro = Τι θα έκανε η συγχώνευση του { $name } με αυτό το έργο. Δεν γράφεται τίποτα μέχρι να επιλέξετε Συγχώνευση.
 copies-merge-base-snapshot = Σύγκριση με την κατάσταση που είχαν τα δύο από κοινού: ό,τι άλλαξε μόνο το ένα κρατιέται χωρίς ερώτηση.
-copies-merge-base-text-history = Μόνο ορισμένα κείμενα έχουν καταγεγραμμένη κοινή εκδοχή. Ό,τι άλλο διαφέρει στη δουλειά σας είναι ερώτηση, επειδή τίποτα δεν λέει ποιο από τα δύο το άλλαξε.
-copies-merge-base-none = Κανένα από τα δύο αρχεία δεν έχει καταγράψει τι είχαν τα δύο από κοινού. Κάθε διαφορά στη δουλειά σας είναι ερώτηση και τίποτα δεν αφαιρείται.
+copies-merge-base-text-history = Η τελευταία κατάσταση που είχαν τα δύο από κοινού δεν είναι πια καταγεγραμμένη ολόκληρη. Για ό,τι διαφέρει ανάμεσά τους θα ερωτηθείτε, εκτός από ένα κείμενο του οποίου η κοινή εκδοχή είναι ακόμη καταγεγραμμένη. Ό,τι έχει μόνο το ένα κρατιέται όταν τίποτα δεν δείχνει ότι το είχε και το άλλο, και οι ετικέτες και οι σύνδεσμοι των δύο ενώνονται: κάτι που διαγράψατε μπορεί λοιπόν να επιστρέψει.
+copies-merge-base-none = Κανένα από τα δύο αρχεία δεν έχει καταγράψει τι είχαν τα δύο από κοινού. Για ό,τι διαφέρει θα ερωτηθείτε. Ό,τι έχει μόνο το ένα κρατιέται, και οι ετικέτες και οι σύνδεσμοι των δύο ενώνονται: κάτι που διαγράψατε μπορεί λοιπόν να επιστρέψει.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Η σειρά στο «{ $subject }» δεν μπόρεσε να συγχωνευτεί. Κρατιέται η σειρά αυτού του έργου και ό,τι προσθέτει το αντίγραφο μπαίνει μετά τα γειτονικά του.
 copies-merge-notice-reading-changed = Στο «{ $subject }», ορισμένα στοιχεία διαβάζονται τώρα σε βιβλίο, μέρος ή κεφάλαιο όπου δεν ήταν σε κανένα από τα δύο αρχεία. Ελέγξτε πού βρίσκονται.
@@ -4953,6 +4953,8 @@ copies-merge-kind-text = Κείμενο
 copies-merge-kind-item = Στοιχείο
 copies-merge-kind-binder = Ντοσιέ
 copies-merge-unnamed-binder = Ντοσιέ { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = στο αντίγραφο
 copies-merge-kind-tag = Ετικέτα
 copies-merge-kind-status = Κατάσταση
 copies-merge-kind-template = Πρότυπο
@@ -5002,6 +5004,8 @@ copies-merge-field-language = Γλώσσα
 copies-merge-field-other = Άλλη ρύθμιση
 copies-merge-conflict-removed-mine = Αφαιρέθηκε σε αυτό το έργο, άλλαξε στο αντίγραφο.
 copies-merge-conflict-removed-other = Άλλαξε σε αυτό το έργο, αφαιρέθηκε στο αντίγραφο.
+copies-merge-conflict-gone-mine = Αφαιρέθηκε σε αυτό το έργο, υπάρχει ακόμη στο αντίγραφο.
+copies-merge-conflict-gone-other = Υπάρχει ακόμη σε αυτό το έργο, αφαιρέθηκε στο αντίγραφο.
 copies-merge-conflict-trashed-mine = Μπήκε στον κάδο απορριμμάτων σε αυτό το έργο, άλλαξε στο αντίγραφο.
 copies-merge-conflict-trashed-other = Άλλαξε σε αυτό το έργο, μπήκε στον κάδο απορριμμάτων στο αντίγραφο.
 copies-merge-conflict-moved = Μετακινήθηκε σε δύο θέσεις.

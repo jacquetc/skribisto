@@ -4884,8 +4884,8 @@ copies-merge-title = Yhdistä nämä kaksi
 # { $name } is the copy's file name.
 copies-merge-intro = Mitä tapahtuisi, jos { $name } yhdistettäisiin tähän projektiin. Mitään ei kirjoiteta, ennen kuin valitset Yhdistä.
 copies-merge-base-snapshot = Verrattuna tilaan, joka niillä oli yhteinen: se, minkä vain toinen on muuttanut, säilytetään kysymättä.
-copies-merge-base-text-history = Vain joillekin teksteille on kirjattu yhteinen versio. Kaikki muu, mikä työssäsi eroaa, on kysymys, koska mikään ei kerro, kumpi on sitä muuttanut.
-copies-merge-base-none = Kumpaankaan tiedostoon ei ole kirjattu, mikä niillä oli yhteistä. Jokainen ero työssäsi on kysymys, eikä mitään poisteta.
+copies-merge-base-text-history = Viimeistä tilaa, joka näillä kahdella oli yhteinen, ei ole enää kirjattu kokonaan. Siitä, mikä niissä eroaa, kysytään sinulta, paitsi tekstissä, jonka yhteinen versio on yhä kirjattu. Se, mikä on vain toisessa, säilytetään, kun mikään ei osoita sen olleen toisessakin, ja kummankin tunnisteet ja linkit yhdistetään: jokin poistamasi voi siis palata.
+copies-merge-base-none = Kumpaankaan tiedostoon ei ole kirjattu, mikä niillä oli yhteistä. Eroavista kohdista kysytään sinulta. Se, mikä on vain toisessa, säilytetään, ja kummankin tunnisteet ja linkit yhdistetään: jokin poistamasi voi siis palata.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Kohteen ”{ $subject }” järjestystä ei voitu yhdistää. Tämän projektin järjestys säilyy, ja kopion lisäämät kohdat tulevat naapuriensa jälkeen.
 copies-merge-notice-reading-changed = Kohteessa ”{ $subject }” jotkin kohdat ovat nyt kirjassa, osassa tai luvussa, jossa kummassakaan tiedostossa ei niitä ollut. Tarkista, missä ne ovat.
@@ -4914,6 +4914,8 @@ copies-merge-kind-text = Teksti
 copies-merge-kind-item = Kohde
 copies-merge-kind-binder = Mappi
 copies-merge-unnamed-binder = Mappi { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = kopiossa
 copies-merge-kind-tag = Tunniste
 copies-merge-kind-status = Tila
 copies-merge-kind-template = Malli
@@ -4963,6 +4965,8 @@ copies-merge-field-language = Kieli
 copies-merge-field-other = Toinen asetus
 copies-merge-conflict-removed-mine = Poistettu tässä projektissa, muutettu kopiossa.
 copies-merge-conflict-removed-other = Muutettu tässä projektissa, poistettu kopiossa.
+copies-merge-conflict-gone-mine = Poistettu tässä projektissa, yhä kopiossa.
+copies-merge-conflict-gone-other = Yhä tässä projektissa, poistettu kopiossa.
 copies-merge-conflict-trashed-mine = Siirretty roskakoriin tässä projektissa, muutettu kopiossa.
 copies-merge-conflict-trashed-other = Muutettu tässä projektissa, siirretty roskakoriin kopiossa.
 copies-merge-conflict-moved = Siirretty kahteen paikkaan.

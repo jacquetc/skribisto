@@ -109,7 +109,8 @@ wtedy, gdy zegar jednego z urządzeń źle chodzi.
   pliku w wersji Skribisto, która nie prowadziła takiego zapisu. Nic nie zostaje zastąpione.
   *Otwórz kopię* jest na pierwszym miejscu: otwiera kopię jako osobny projekt i zachowuje obie
   wersje bez zmian. *Połącz je…* jest dostępne także tutaj, ale skoro nie ma do czego porównać obu
-  wersji, każda różnica może stać się pytaniem, a pytań może być wiele.
+  wersji, każda różnica może stać się pytaniem, a pytań może być wiele. To, co ma tylko jedna z
+  nich, zostaje zachowane: coś, co usunięto, może więc wrócić.
 - *Inny projekt*: wybrany plik nie jest kopią tego projektu.
 
 Zanim cokolwiek zostanie porównane, zapisz swój projekt: porównywane są dwa pliki. Projekt trzymany
@@ -136,9 +137,15 @@ zrobione. Nic nie jest zapisywane, dopóki nie wybierzesz *Połącz*.
 - To, co zmieniono tylko w kopii, zostaje przejęte, a to, co zmieniono tylko w Twoim projekcie,
   zostaje.
 
+Gdy w obu zrobiono tę samą zmianę, Skribisto może już nie mieć ostatniego stanu, który był im
+wspólny; mówi o tym na górze. Pyta wtedy, zanim usunie coś, czego jedna ze stron już nie ma, na
+przykład scenę, komentarz, przypis albo dzień wolny, jeśli zachowany wcześniejszy stan pokazuje, że
+miały to obie. To, co w drugiej leży jeszcze w koszu bez zmian, znika bez pytania. Jeśli nic nie
+pokazuje, że miały to obie, ta rzecz zostaje, a etykiety i odnośniki obu są łączone: coś, co
+usunięto, może wrócić.
+
 Każde pytanie o tekst wymaga Twojej odpowiedzi. Pozostałe mają już odpowiedź: to, co jest w Twoim
-projekcie, albo – gdy po jednej stronie usunięto coś, co po drugiej zmieniono – zachowanie tego.
-Zmień ją, jeśli chcesz.
+projekcie, albo, gdy coś usunięto tylko po jednej stronie, zachowanie tego. Zmień ją, jeśli chcesz.
 
 Pod każdym pytaniem widać obie wartości, opisane słowami: to, co ma Twój projekt, i to, co ma
 kopia.

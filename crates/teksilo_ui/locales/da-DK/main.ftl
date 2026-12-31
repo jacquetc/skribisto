@@ -5280,8 +5280,8 @@ copies-merge-title = Flet de to sammen
 # { $name } is the copy's file name.
 copies-merge-intro = Det, der ville ske, hvis { $name } flettes ind i dette projekt. Intet bliver skrevet, før du vælger Flet sammen.
 copies-merge-base-snapshot = Målt mod den tilstand, de to havde til fælles: det, kun den ene har ændret, beholdes uden spørgsmål.
-copies-merge-base-text-history = Kun nogle tekster har en fælles version registreret. Alt andet, der er forskelligt i dit arbejde, er et spørgsmål, for intet fortæller, hvilken af de to der har ændret det.
-copies-merge-base-none = Ingen af filerne har registreret, hvad de to havde til fælles. Hver forskel i dit arbejde er et spørgsmål, og intet fjernes.
+copies-merge-base-text-history = Den sidste tilstand, de to havde til fælles, er ikke længere registreret i sin helhed. Du bliver spurgt om det, der er forskelligt i de to, undtagen i en tekst, hvis fælles version stadig er registreret. Det, kun den ene har, beholdes, når intet viser, at den anden har haft det, og mærker og links fra begge lægges sammen: noget, du har slettet, kan altså komme tilbage.
+copies-merge-base-none = Ingen af filerne har registreret, hvad de to havde til fælles. Du bliver spurgt om det, der er forskelligt. Det, kun den ene har, beholdes, og mærker og links fra begge lægges sammen: noget, du har slettet, kan altså komme tilbage.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Rækkefølgen af »{ $subject }« kunne ikke flettes. Dette projekts rækkefølge beholdes, og det, kopien tilføjer, kommer efter naboerne.
 copies-merge-notice-reading-changed = I »{ $subject }« står nogle elementer nu i en bog, en del eller et kapitel, hvor ingen af filerne havde dem. Tjek, hvor de er.
@@ -5310,6 +5310,8 @@ copies-merge-kind-text = Tekst
 copies-merge-kind-item = Element
 copies-merge-kind-binder = Ringbind
 copies-merge-unnamed-binder = Ringbind { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = i kopien
 copies-merge-kind-tag = Mærke
 copies-merge-kind-status = Status
 copies-merge-kind-template = Skabelon
@@ -5359,6 +5361,8 @@ copies-merge-field-language = Sprog
 copies-merge-field-other = En anden indstilling
 copies-merge-conflict-removed-mine = Fjernet i dette projekt, ændret i kopien.
 copies-merge-conflict-removed-other = Ændret i dette projekt, fjernet i kopien.
+copies-merge-conflict-gone-mine = Fjernet i dette projekt, findes stadig i kopien.
+copies-merge-conflict-gone-other = Findes stadig i dette projekt, fjernet i kopien.
 copies-merge-conflict-trashed-mine = Lagt i papirkurven i dette projekt, ændret i kopien.
 copies-merge-conflict-trashed-other = Ændret i dette projekt, lagt i papirkurven i kopien.
 copies-merge-conflict-moved = Flyttet to steder hen.

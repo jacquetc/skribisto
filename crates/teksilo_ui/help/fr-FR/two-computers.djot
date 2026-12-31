@@ -117,7 +117,8 @@ même quand l’horloge d’un des appareils est fausse.
   cette trace. Rien n’est remplacé. *Ouvrir la copie* vient en premier : la copie s’ouvre comme un
   projet distinct, et les deux restent tels qu’ils sont. *Fusionner…* est proposé aussi, mais sans
   rien à quoi mesurer les deux, chaque différence peut devenir une question, et il peut y en avoir
-  beaucoup.
+  beaucoup. Ce que l’un seulement contient est gardé : quelque chose que vous avez supprimé peut
+  donc revenir.
 - *Un autre projet* : le fichier que vous avez sélectionné n’est pas une copie de ce projet.
 
 Avant toute comparaison, enregistrez votre projet : la comparaison porte sur les deux fichiers. Un
@@ -143,9 +144,17 @@ montre ce qu’il ferait. Rien n’est écrit tant que vous n’avez pas choisi 
   un texte dont chacun a modifié des paragraphes différents.
 - Ce que seule la copie a modifié est repris, et ce que seul votre projet a modifié reste.
 
+Quand vous avez fait la même modification dans les deux, il arrive que Skribisto n’ait plus le
+dernier état que les deux avaient en commun ; il le dit en haut. Il vous demande alors avant de
+retirer ce que l’un des deux n’a plus, comme une scène, un commentaire, une note de bas de page ou
+un congé, si un état plus ancien qu’il a gardé montre que les deux l’avaient. Ce que l’autre garde
+encore dans la corbeille, sans l’avoir modifié, part sans question. Une chose dont rien ne montre
+que les deux l’avaient est gardée, et les étiquettes et les liens des deux sont réunis : quelque
+chose que vous avez supprimé peut revenir.
+
 Chaque question portant sur un texte attend votre réponse. Les autres en ont déjà une : ce que
-contient votre projet ou, quand l’un des deux a supprimé ce que l’autre a modifié, le fait de le
-garder. Changez-la si vous le souhaitez.
+contient votre projet ou, quand un seul des deux a supprimé quelque chose, le fait de le garder.
+Changez-la si vous le souhaitez.
 
 Sous chaque question, les deux valeurs sont écrites en toutes lettres : ce que contient votre
 projet, et ce que contient la copie.

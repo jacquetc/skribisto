@@ -3819,8 +3819,8 @@ copies-merge-title = 둘을 병합
 # { $name } is the copy's file name.
 copies-merge-intro = { $name }을(를) 이 프로젝트에 병합하면 처리될 내용입니다. 병합을 선택하기 전에는 아무것도 쓰지 않습니다.
 copies-merge-base-snapshot = 둘이 공통으로 가졌던 상태를 기준으로 비교했습니다. 한쪽만 변경한 내용은 묻지 않고 그대로 둡니다.
-copies-merge-base-text-history = 일부 텍스트만 공통 버전이 기록되어 있습니다. 작품에서 그 밖에 다른 부분은 모두 질문이 됩니다. 어느 쪽이 변경했는지 알려 주는 것이 없기 때문입니다.
-copies-merge-base-none = 어느 파일에도 둘이 공통으로 가졌던 상태가 기록되어 있지 않습니다. 작품의 모든 차이가 질문이 되며, 아무것도 제거되지 않습니다.
+copies-merge-base-text-history = 둘이 마지막으로 공통으로 가졌던 상태가 더는 온전히 기록되어 있지 않습니다. 공통 버전이 아직 기록되어 있는 텍스트를 제외하고, 내용이 다른 부분은 묻습니다. 한쪽에만 있는 것은 다른 쪽에도 있었다는 기록이 없으면 그대로 두고, 태그와 링크는 양쪽의 것을 합칩니다. 따라서 삭제한 것이 다시 나타날 수 있습니다.
+copies-merge-base-none = 어느 파일에도 둘이 공통으로 가졌던 상태가 기록되어 있지 않습니다. 내용이 다른 부분은 묻습니다. 한쪽에만 있는 것은 그대로 두고, 태그와 링크는 양쪽의 것을 합칩니다. 따라서 삭제한 것이 다시 나타날 수 있습니다.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = “{ $subject }”의 순서를 병합하지 못했습니다. 이 프로젝트의 순서를 유지하며, 사본이 추가한 항목은 이웃한 항목 뒤에 놓입니다.
 copies-merge-notice-reading-changed = “{ $subject }”에서 일부 항목이 어느 파일에도 없던 책, 부 또는 장에 속하게 읽힙니다. 위치를 확인하세요.
@@ -3848,6 +3848,8 @@ copies-merge-kind-text = 텍스트
 copies-merge-kind-item = 항목
 copies-merge-kind-binder = 문서 트리
 copies-merge-unnamed-binder = 문서 트리 { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = 사본에 있음
 copies-merge-kind-tag = 태그
 copies-merge-kind-status = 상태
 copies-merge-kind-template = 템플릿
@@ -3897,6 +3899,8 @@ copies-merge-field-language = 언어
 copies-merge-field-other = 다른 설정
 copies-merge-conflict-removed-mine = 이 프로젝트에서는 삭제되고, 사본에서는 변경되었습니다.
 copies-merge-conflict-removed-other = 이 프로젝트에서는 변경되고, 사본에서는 삭제되었습니다.
+copies-merge-conflict-gone-mine = 이 프로젝트에서는 삭제되었고, 사본에는 아직 있습니다.
+copies-merge-conflict-gone-other = 이 프로젝트에는 아직 있고, 사본에서는 삭제되었습니다.
 copies-merge-conflict-trashed-mine = 이 프로젝트에서는 휴지통에 넣었고, 사본에서는 변경되었습니다.
 copies-merge-conflict-trashed-other = 이 프로젝트에서는 변경되었고, 사본에서는 휴지통에 넣었습니다.
 copies-merge-conflict-moved = 두 곳으로 옮겨졌습니다.

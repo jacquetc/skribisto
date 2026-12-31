@@ -5801,8 +5801,8 @@ copies-merge-title = Объединить проект и копию
 # { $name } is the copy's file name.
 copies-merge-intro = Что произойдёт, если объединить { $name } с этим проектом. Ничего не записывается, пока вы не выберете Объединить.
 copies-merge-base-snapshot = Сравнение с состоянием, которое было у обоих общим: то, что изменил только один из них, сохраняется без вопроса.
-copies-merge-base-text-history = Общая версия записана лишь для некоторых текстов. Всё остальное, что различается в вашей работе, становится вопросом, потому что ничто не говорит, кто из двоих это изменил.
-copies-merge-base-none = Ни в одном из файлов не записано, что было у обоих общим. Каждое различие в вашей работе становится вопросом, и ничего не удаляется.
+copies-merge-base-text-history = Последнее общее состояние обоих записано уже не полностью. О том, что в них различается, вас спросят, кроме текста, общая версия которого ещё записана. То, что есть только в одном из них, сохраняется, если ничто не показывает, что оно было и в другом, а метки и ссылки обоих объединяются: поэтому что-то удалённое вами может вернуться.
+copies-merge-base-none = Ни в одном из файлов не записано, что было у обоих общим. О том, что в них различается, вас спросят. То, что есть только в одном из них, сохраняется, а метки и ссылки обоих объединяются: поэтому что-то удалённое вами может вернуться.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Порядок в «{ $subject }» не удалось объединить. Сохраняется порядок этого проекта, а то, что добавляет копия, идёт после его соседей.
 copies-merge-notice-reading-changed = В «{ $subject }» некоторые элементы теперь читаются в книге, части или главе, в которых их не было ни в одном из файлов. Проверьте, где они находятся.
@@ -5833,6 +5833,8 @@ copies-merge-kind-text = Текст
 copies-merge-kind-item = Элемент
 copies-merge-kind-binder = Подшивка
 copies-merge-unnamed-binder = Подшивка { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = в копии
 copies-merge-kind-tag = Метка
 copies-merge-kind-status = Статус
 copies-merge-kind-template = Шаблон
@@ -5882,6 +5884,8 @@ copies-merge-field-language = Язык
 copies-merge-field-other = Другой параметр
 copies-merge-conflict-removed-mine = Удалено в этом проекте, изменено в копии.
 copies-merge-conflict-removed-other = Изменено в этом проекте, удалено в копии.
+copies-merge-conflict-gone-mine = Удалено в этом проекте, но осталось в копии.
+copies-merge-conflict-gone-other = Осталось в этом проекте, но удалено в копии.
 copies-merge-conflict-trashed-mine = Помещено в корзину в этом проекте, изменено в копии.
 copies-merge-conflict-trashed-other = Изменено в этом проекте, помещено в корзину в копии.
 copies-merge-conflict-moved = Перемещено в два места.

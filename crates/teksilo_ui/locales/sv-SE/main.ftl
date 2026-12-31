@@ -4678,8 +4678,8 @@ copies-merge-title = Slå ihop de två
 # { $name } is the copy's file name.
 copies-merge-intro = Vad det skulle innebära att slå ihop { $name } med det här projektet. Inget skrivs förrän du väljer Slå ihop.
 copies-merge-base-snapshot = Mätt mot det skick som de två hade gemensamt: det som bara en av dem har ändrat behålls utan fråga.
-copies-merge-base-text-history = Bara vissa texter har en gemensam version antecknad. Allt annat som skiljer sig i ditt arbete är en fråga, eftersom inget säger vilken av de två som har ändrat det.
-copies-merge-base-none = Ingen av filerna har antecknat vad de två hade gemensamt. Varje skillnad i ditt arbete är en fråga, och inget tas bort.
+copies-merge-base-text-history = Det senaste läget som de två hade gemensamt är inte längre antecknat i sin helhet. Du får frågor om det som skiljer sig mellan de två, utom i en text vars gemensamma version ännu är antecknad. Det som bara en av dem har behålls när inget visar att den andra har haft det, och taggar och länkar från båda läggs ihop: något du har tagit bort kan alltså komma tillbaka.
+copies-merge-base-none = Ingen av filerna har antecknat vad de två hade gemensamt. Du får frågor om det som skiljer sig. Det som bara en av dem har behålls, och taggar och länkar från båda läggs ihop: något du har tagit bort kan alltså komma tillbaka.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Ordningen i ”{ $subject }” kunde inte slås ihop. Det här projektets ordning behålls, och det som kopian lägger till kommer efter sina grannar.
 copies-merge-notice-reading-changed = I ”{ $subject }” ligger några objekt nu i en bok, en del eller ett kapitel där ingen av filerna hade dem. Kontrollera var de finns.
@@ -4708,6 +4708,8 @@ copies-merge-kind-text = Text
 copies-merge-kind-item = Objekt
 copies-merge-kind-binder = Pärm
 copies-merge-unnamed-binder = Pärm { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = i kopian
 copies-merge-kind-tag = Tagg
 copies-merge-kind-status = Status
 copies-merge-kind-template = Mall
@@ -4757,6 +4759,8 @@ copies-merge-field-language = Språk
 copies-merge-field-other = En annan inställning
 copies-merge-conflict-removed-mine = Borttaget i det här projektet, ändrat i kopian.
 copies-merge-conflict-removed-other = Ändrat i det här projektet, borttaget i kopian.
+copies-merge-conflict-gone-mine = Borttaget i det här projektet, finns kvar i kopian.
+copies-merge-conflict-gone-other = Finns kvar i det här projektet, borttaget i kopian.
 copies-merge-conflict-trashed-mine = Lagt i papperskorgen i det här projektet, ändrat i kopian.
 copies-merge-conflict-trashed-other = Ändrat i det här projektet, lagt i papperskorgen i kopian.
 copies-merge-conflict-moved = Flyttat till två ställen.

@@ -113,7 +113,8 @@ eso es correcta incluso cuando el reloj de uno de los dispositivos está mal.
   copiando el archivo a mano con una versión de Skribisto que no llevaba ese registro. No se
   reemplaza nada. *Abrir la copia* aparece primero: abre la copia como un proyecto aparte y
   conserva los dos tal como están. *Combinar…* también se ofrece, pero sin nada con que medir los
-  dos, cada diferencia puede ser una pregunta, y pueden ser muchas.
+  dos, cada diferencia puede ser una pregunta, y pueden ser muchas. Lo que solo tiene uno de los
+  dos se conserva: algo que usted eliminó puede, por tanto, volver.
 - *Otro proyecto*: el archivo que ha seleccionado no es una copia de este proyecto.
 
 Antes de comparar nada, guarde su proyecto: la comparación se hace entre los dos archivos. Un
@@ -139,9 +140,15 @@ que haría. No se escribe nada hasta que elija *Combinar*.
   el que cada uno cambió párrafos diferentes.
 - Lo que solo cambió la copia se toma, y lo que solo cambió su proyecto se queda.
 
+Cuando ha hecho el mismo cambio en los dos, puede que Skribisto ya no tenga el último estado que
+tenían en común; lo dice arriba. Entonces pregunta antes de quitar algo que uno de los dos ya no
+tiene, como una escena, un comentario, una nota al pie o un día libre, si un estado anterior que
+guardó muestra que ambos lo tenían. Lo que el otro aún tiene en la papelera, sin cambios, se va sin
+pregunta. Si nada muestra que ambos lo tenían, se conserva, y las etiquetas y los enlaces de ambos
+se reúnen: algo que usted eliminó puede volver.
+
 Cada pregunta sobre un texto necesita su respuesta. Las demás ya tienen una: lo que contiene su
-proyecto o, cuando uno de los dos eliminó algo que el otro cambió, conservarlo. Cámbiela si lo
-desea.
+proyecto o, cuando solo uno de los dos eliminó algo, conservarlo. Cámbiela si lo desea.
 
 Bajo cada pregunta se muestran los dos valores en palabras: lo que tiene su proyecto y lo que tiene
 la copia.

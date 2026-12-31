@@ -5256,8 +5256,8 @@ copies-merge-title = Sloučení obou
 # { $name } is the copy's file name.
 copies-merge-intro = Co by udělalo sloučení souboru { $name } s tímto projektem. Nic se nezapíše, dokud nezvolíte Sloučit.
 copies-merge-base-snapshot = Porovnáno se stavem, který měly oba společný: co změnil jen jeden z nich, se zachová bez otázky.
-copies-merge-base-text-history = Jen některé texty mají zaznamenanou společnou verzi. Všechno ostatní, co se ve vaší práci liší, je otázka, protože nic neříká, který z obou to změnil.
-copies-merge-base-none = Žádný soubor nemá zaznamenáno, co měly oba společné. Každý rozdíl ve vaší práci je otázka a nic se neodstraní.
+copies-merge-base-text-history = Poslední stav, který měly obě společný, už není zaznamenán celý. Na to, v čem se liší, se vás Skribisto zeptá, kromě textu, jehož společná verze je stále zaznamenaná. Co má jen jedna z nich, zůstane, pokud nic neukazuje, že to měla i druhá, a štítky a odkazy obou se spojí: něco, co jste smazali, se tedy může vrátit.
+copies-merge-base-none = Žádný soubor nemá zaznamenáno, co měly oba společné. Na to, v čem se liší, se vás Skribisto zeptá. Co má jen jeden z nich, zůstane, a štítky a odkazy obou se spojí: něco, co jste smazali, se tedy může vrátit.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Pořadí v „{ $subject }“ se nepodařilo sloučit. Ponechává se pořadí z tohoto projektu a co kopie přidává, přijde za jeho sousedy.
 copies-merge-notice-reading-changed = V „{ $subject }“ se některé položky nyní čtou v knize, části nebo kapitole, ve které je neměl žádný ze souborů. Zkontrolujte, kde jsou.
@@ -5288,6 +5288,8 @@ copies-merge-kind-text = Text
 copies-merge-kind-item = Položka
 copies-merge-kind-binder = Pořadač
 copies-merge-unnamed-binder = Pořadač { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = v kopii
 copies-merge-kind-tag = Štítek
 copies-merge-kind-status = Stav
 copies-merge-kind-template = Šablona
@@ -5337,6 +5339,8 @@ copies-merge-field-language = Jazyk
 copies-merge-field-other = Jiné nastavení
 copies-merge-conflict-removed-mine = Odstraněno v tomto projektu, změněno v kopii.
 copies-merge-conflict-removed-other = Změněno v tomto projektu, odstraněno v kopii.
+copies-merge-conflict-gone-mine = Odstraněno v tomto projektu, v kopii stále je.
+copies-merge-conflict-gone-other = V tomto projektu stále je, odstraněno v kopii.
 copies-merge-conflict-trashed-mine = Přesunuto do koše v tomto projektu, změněno v kopii.
 copies-merge-conflict-trashed-other = Změněno v tomto projektu, přesunuto do koše v kopii.
 copies-merge-conflict-moved = Přesunuto na dvě místa.

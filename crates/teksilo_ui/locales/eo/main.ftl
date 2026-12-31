@@ -4657,8 +4657,8 @@ copies-merge-title = Kunfandi la du
 # { $name } is the copy's file name.
 copies-merge-intro = Kion farus la kunfando de { $name } en ĉi tiun verkon. Nenio estas skribita, ĝis vi elektos Kunfandi.
 copies-merge-base-snapshot = Mezurite laŭ la stato, kiun la du havis komune: tio, kion nur unu el ili ŝanĝis, estas konservata sen demando.
-copies-merge-base-text-history = Nur kelkaj tekstoj havas registritan komunan version. Ĉio alia malsama en via verko estas demando, ĉar nenio diras, kiu el la du ŝanĝis ĝin.
-copies-merge-base-none = Neniu el la dosieroj registras, kion la du havis komune. Ĉiu diferenco en via verko estas demando, kaj nenio estas forigata.
+copies-merge-base-text-history = La lasta stato, kiun la du havis komune, ne plu estas plene registrita. Pri tio, kio malsamas inter ili, vi estas demandata, krom en teksto, kies komuna versio ankoraŭ estas registrita. Tio, kion havas nur unu el ili, estas konservata, kiam nenio montras, ke la alia iam havis ĝin, kaj la etikedoj kaj ligoj de ambaŭ estas kunigataj: io, kion vi forigis, do povas reveni.
+copies-merge-base-none = Neniu el la dosieroj registras, kion la du havis komune. Pri tio, kio malsamas, vi estas demandata. Tio, kion havas nur unu el ili, estas konservata, kaj la etikedoj kaj ligoj de ambaŭ estas kunigataj: io, kion vi forigis, do povas reveni.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Ne eblis kunfandi la ordon de «{ $subject }». La ordo de ĉi tiu verko estas konservita, kaj tio, kion la kopio aldonas, venas post ĝiaj najbaroj.
 copies-merge-notice-reading-changed = En «{ $subject }», kelkaj eroj nun legiĝas en libro, parto aŭ ĉapitro, en kiu neniu el la dosieroj havis ilin. Kontrolu, kie ili estas.
@@ -4687,6 +4687,8 @@ copies-merge-kind-text = Teksto
 copies-merge-kind-item = Ero
 copies-merge-kind-binder = Kolektujo
 copies-merge-unnamed-binder = Kolektujo { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = en la kopio
 copies-merge-kind-tag = Etikedo
 copies-merge-kind-status = Stato
 copies-merge-kind-template = Ŝablono
@@ -4736,6 +4738,8 @@ copies-merge-field-language = Lingvo
 copies-merge-field-other = Alia agordo
 copies-merge-conflict-removed-mine = Forigite en ĉi tiu verko, ŝanĝite en la kopio.
 copies-merge-conflict-removed-other = Ŝanĝite en ĉi tiu verko, forigite en la kopio.
+copies-merge-conflict-gone-mine = Forigite en ĉi tiu verko, ankoraŭ en la kopio.
+copies-merge-conflict-gone-other = Ankoraŭ en ĉi tiu verko, forigite en la kopio.
 copies-merge-conflict-trashed-mine = Metite en la rubujon en ĉi tiu verko, ŝanĝite en la kopio.
 copies-merge-conflict-trashed-other = Ŝanĝite en ĉi tiu verko, metite en la rubujon en la kopio.
 copies-merge-conflict-moved = Movite al du lokoj.

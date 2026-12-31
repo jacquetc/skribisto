@@ -118,7 +118,8 @@ Dateien. Sie stimmt also auch dann, wenn die Uhr eines Geräts falsch geht.
   aufzeichnete. Es wird nichts ersetzt. *Kopie öffnen* steht an erster Stelle: Es öffnet die Kopie
   als eigenes Projekt und lässt beide, wie sie sind. *Zusammenführen…* wird auch angeboten; da es
   aber nichts gibt, woran sich die beiden messen ließen, kann jeder Unterschied zu einer Frage
-  werden, und das können viele sein.
+  werden, und das können viele sein. Was nur eines von beiden hat, bleibt erhalten: Etwas, das Sie
+  gelöscht haben, kann also wiederkommen.
 - *Ein anderes Projekt*: Die ausgewählte Datei ist keine Kopie dieses Projekts.
 
 Speichern Sie Ihr Projekt, bevor verglichen wird: Verglichen werden die beiden Dateien. Ein Projekt,
@@ -146,9 +147,17 @@ zeigt, was geschehen würde. Es wird nichts geschrieben, bevor Sie *Zusammenfüh
   ein Text, in dem jede Seite andere Absätze geändert hat.
 - Was nur die Kopie geändert hat, wird übernommen, und was nur Ihr Projekt geändert hat, bleibt.
 
+Wenn Sie in beiden dieselbe Änderung gemacht haben, kann es sein, dass Skribisto den letzten
+gemeinsamen Stand nicht mehr hat. Das steht dann ganz oben. Skribisto fragt in diesem Fall, bevor es
+etwas entfernt, das eines der beiden nicht mehr hat, etwa eine Szene, einen Kommentar, eine Fußnote
+oder einen freien Tag, wenn ein früherer aufbewahrter Stand zeigt, dass beide es hatten. Was im
+anderen noch unverändert im Papierkorb liegt, verschwindet ohne Rückfrage. Zeigt nichts, dass beide
+es hatten, bleibt es erhalten, und Schlagwörter und Verknüpfungen beider werden zusammengelegt:
+Etwas, das Sie gelöscht haben, kann wiederkommen.
+
 Jede Frage zu einem Text braucht Ihre Antwort. Die anderen Fragen haben schon eine: das, was Ihr
-Projekt enthält, oder, wenn eine Seite etwas entfernt hat, das die andere geändert hat, es zu
-behalten. Ändern Sie sie, wenn Sie möchten.
+Projekt enthält, oder, wenn nur eine Seite etwas entfernt hat, es zu behalten. Ändern Sie sie, wenn
+Sie möchten.
 
 Unter jeder Frage stehen die beiden Werte in Worten: was Ihr Projekt enthält und was die Kopie
 enthält.

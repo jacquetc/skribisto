@@ -466,6 +466,19 @@ fn rewrite_scene(project: &RealProject, text: &str) {
     contents.insert(id, content);
 }
 
+/// Add an untitled scene to `project` just before the scene `next`, in the same chapter.
+fn add_untitled_scene_before(project: &RealProject, next: u64) {
+    let rows =
+        crate::models::binder_stream::ordered_binder_items(&project.app_ctx, project.work_id);
+    let at = rows.iter().position(|row| row.id == next).unwrap();
+    let (added, _) = project.add_scene_after(rows[at - 1].id, "");
+    let store = project.app_ctx.db_context.get_store();
+    let mut items = store.binder_items.write().unwrap();
+    let mut item = items.get(&added).cloned().unwrap();
+    item.indent = items.get(&next).unwrap().indent;
+    items.insert(added, item);
+}
+
 /// The text of the first scene in the file at `path`.
 fn first_scene(path: &str) -> String {
     let bundle = skrib_format::read_bundle(path).unwrap();
@@ -826,6 +839,64 @@ fn a_text_both_rewrote_is_not_merged_before_the_writer_answers() {
             "the copy's paragraphs come after the project's: {text}"
         );
         assert_eq!(kept(desk.aside.path()).len(), 2);
+    });
+}
+
+/// An untitled scene has one name for the writer, the binder's: in the review, that of the
+/// project they have before them; in the message at the end, that of the merged project
+/// now open, where a scene the copy added before it gave it another number.
+#[test]
+fn an_untitled_scene_to_reread_is_named_as_the_binder_names_it() {
+    use teksilo::widgets::{NotificationArchiveModel, ToastInstallOptions, ToastRegistry};
+    with_real_messages(|| {
+        let mut desk = Desk::new();
+        let archive = Rc::new(NotificationArchiveModel::in_memory());
+        let toasts = ToastRegistry::with_archive(
+            ToastInstallOptions {
+                archive: None,
+                ..ToastInstallOptions::default()
+            },
+            archive.clone(),
+        );
+        desk.tree = crate::test_support::tree_with_toast_registry(&desk.project.app_ctx, &toasts);
+        let shown_name = |desk: &Desk, uid: uuid::Uuid| {
+            let work = frontend::commands::work_commands::get_all_work(&desk.project.app_ctx)
+                .unwrap()
+                .pop()
+                .unwrap()
+                .id;
+            crate::models::NameContext::read(&desk.project.app_ctx, work).shown_name(uid)
+        };
+        let (_, uid) = desk.project.scenes()[0];
+        assert_eq!(shown_name(&desk, uid).as_deref(), Some("Scene 1"));
+
+        desk.share();
+        let copy = desk.copy();
+        let elsewhere = RealProject::opened(copy.into(), desk.away.take().unwrap());
+        add_untitled_scene_before(&elsewhere, elsewhere.scenes()[0].0);
+        rewrite_scene(&elsewhere, "Written elsewhere.");
+        elsewhere.save();
+        desk.away = Some(elsewhere.into_place().1);
+        desk.rewrite_the_scene_here("Written here.");
+
+        let session = desk.review();
+        let key = session.review().conflicts()[0].key.clone();
+        assert_eq!(
+            session.review().row(&key).unwrap().label().resolve_now(),
+            "Text: Scene 1"
+        );
+        desk.vm.answer_conflict(&session, &key, merge::Answer::Both);
+        assert!(desk.bring_together(&session));
+        desk.finish();
+
+        assert_eq!(shown_name(&desk, uid).as_deref(), Some("Scene 2"));
+        let bodies: Vec<String> = (0..archive.entries().len())
+            .filter_map(|i| archive.entries().with_item(i, |e| format!("{:?}", e.body)))
+            .collect();
+        assert!(
+            bodies.iter().any(|b| b.contains("Reread “Scene 2”")),
+            "{bodies:?}"
+        );
     });
 }
 

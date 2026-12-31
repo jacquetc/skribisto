@@ -4812,8 +4812,8 @@ copies-merge-title = Juntar os dois
 # { $name } is the copy's file name.
 copies-merge-intro = O que faria juntar { $name } a este projeto. Nada é escrito até escolher Juntar.
 copies-merge-base-snapshot = Medido em relação ao estado que os dois tinham em comum: o que só um deles alterou é guardado sem perguntar.
-copies-merge-base-text-history = Só alguns textos têm uma versão comum registada. Tudo o resto que difere no seu trabalho é uma pergunta, porque nada diz qual dos dois o alterou.
-copies-merge-base-none = Nenhum dos dois ficheiros regista o que os dois tinham em comum. Cada diferença no seu trabalho é uma pergunta, e nada é removido.
+copies-merge-base-text-history = O último estado que os dois tinham em comum já não está registado por inteiro. O que difere entre os dois é-lhe perguntado, exceto num texto cuja versão comum ainda está registada. O que só um deles tem é guardado quando nada mostra que o outro alguma vez o teve, e as etiquetas e as ligações de ambos são reunidas: algo que eliminou pode, portanto, voltar.
+copies-merge-base-none = Nenhum dos dois ficheiros regista o que os dois tinham em comum. O que difere é-lhe perguntado. O que só um deles tem é guardado, e as etiquetas e as ligações de ambos são reunidas: algo que eliminou pode, portanto, voltar.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Não foi possível juntar a ordem de «{ $subject }». A ordem deste projeto é mantida, e o que a cópia acrescenta vem depois dos seus vizinhos.
 copies-merge-notice-reading-changed = Em «{ $subject }», alguns elementos lêem-se agora num livro, numa parte ou num capítulo em que nenhum dos dois ficheiros os tinha. Verifique onde estão.
@@ -4842,6 +4842,8 @@ copies-merge-kind-text = Texto
 copies-merge-kind-item = Item
 copies-merge-kind-binder = Arquivador
 copies-merge-unnamed-binder = Arquivador { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = na cópia
 copies-merge-kind-tag = Etiqueta
 copies-merge-kind-status = Estado
 copies-merge-kind-template = Modelo
@@ -4891,6 +4893,8 @@ copies-merge-field-language = Idioma
 copies-merge-field-other = Outra definição
 copies-merge-conflict-removed-mine = Removido neste projeto, alterado na cópia.
 copies-merge-conflict-removed-other = Alterado neste projeto, removido na cópia.
+copies-merge-conflict-gone-mine = Removido neste projeto, ainda presente na cópia.
+copies-merge-conflict-gone-other = Ainda presente neste projeto, removido na cópia.
 copies-merge-conflict-trashed-mine = Posto no lixo neste projeto, alterado na cópia.
 copies-merge-conflict-trashed-other = Alterado neste projeto, posto no lixo na cópia.
 copies-merge-conflict-moved = Movido para dois lugares.

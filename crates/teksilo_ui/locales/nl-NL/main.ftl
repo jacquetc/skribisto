@@ -4818,8 +4818,8 @@ copies-merge-title = De twee samenvoegen
 # { $name } is the copy's file name.
 copies-merge-intro = Wat het samenvoegen van { $name } met dit project zou doen. Er wordt niets geschreven totdat u Samenvoegen kiest.
 copies-merge-base-snapshot = Afgemeten aan de staat die de twee gemeen hadden: wat maar een van beide heeft gewijzigd, wordt zonder vraag overgenomen.
-copies-merge-base-text-history = Slechts van enkele teksten is een gemeenschappelijke versie vastgelegd. Al het andere dat in uw werk verschilt is een vraag, want niets zegt welke van de twee het heeft gewijzigd.
-copies-merge-base-none = Geen van beide bestanden heeft vastgelegd wat de twee gemeen hadden. Elk verschil in uw werk is een vraag, en er wordt niets verwijderd.
+copies-merge-base-text-history = De laatste toestand die de twee gemeen hadden, is niet meer volledig vastgelegd. Over wat in de twee verschilt, krijgt u een vraag, behalve in een tekst waarvan de gemeenschappelijke versie nog is vastgelegd. Wat maar een van beide heeft, blijft behouden als niets laat zien dat de andere het ooit had, en de tags en koppelingen van beide worden samengevoegd: iets wat u hebt verwijderd, kan dus terugkomen.
+copies-merge-base-none = Geen van beide bestanden heeft vastgelegd wat de twee gemeen hadden. Over wat verschilt, krijgt u een vraag. Wat maar een van beide heeft, blijft behouden, en de tags en koppelingen van beide worden samengevoegd: iets wat u hebt verwijderd, kan dus terugkomen.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = De volgorde van “{ $subject }” kon niet worden samengevoegd. De volgorde van dit project blijft, en wat de kopie toevoegt komt na zijn buren.
 copies-merge-notice-reading-changed = In “{ $subject }” staan enkele onderdelen nu in een boek, een deel of een hoofdstuk waarin ze in geen van beide bestanden stonden. Controleer waar ze staan.
@@ -4848,6 +4848,8 @@ copies-merge-kind-text = Tekst
 copies-merge-kind-item = Onderdeel
 copies-merge-kind-binder = Ordner
 copies-merge-unnamed-binder = Ordner { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = in de kopie
 copies-merge-kind-tag = Tag
 copies-merge-kind-status = Status
 copies-merge-kind-template = Sjabloon
@@ -4897,6 +4899,8 @@ copies-merge-field-language = Taal
 copies-merge-field-other = Een andere instelling
 copies-merge-conflict-removed-mine = In dit project verwijderd, in de kopie gewijzigd.
 copies-merge-conflict-removed-other = In dit project gewijzigd, in de kopie verwijderd.
+copies-merge-conflict-gone-mine = In dit project verwijderd, nog aanwezig in de kopie.
+copies-merge-conflict-gone-other = Nog aanwezig in dit project, in de kopie verwijderd.
 copies-merge-conflict-trashed-mine = In dit project in de prullenbak gezet, in de kopie gewijzigd.
 copies-merge-conflict-trashed-other = In dit project gewijzigd, in de kopie in de prullenbak gezet.
 copies-merge-conflict-moved = Naar twee plekken verplaatst.

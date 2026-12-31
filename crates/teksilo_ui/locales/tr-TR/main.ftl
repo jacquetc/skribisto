@@ -4772,8 +4772,8 @@ copies-merge-title = İkisini birleştir
 # { $name } is the copy's file name.
 copies-merge-intro = { $name } dosyasını bu projeye birleştirmenin ne yapacağı. Birleştir düğmesini seçene kadar hiçbir şey yazılmaz.
 copies-merge-base-snapshot = İkisinin ortak olduğu hâle göre ölçüldü: yalnızca birinin değiştirdiği şey soru sorulmadan korunur.
-copies-merge-base-text-history = Yalnızca bazı metinlerin kayıtlı bir ortak sürümü var. Çalışmanızda farklı olan geri kalan her şey bir sorudur, çünkü hiçbir şey ikisinden hangisinin değiştirdiğini söylemiyor.
-copies-merge-base-none = İki dosyadan hiçbiri ikisinin neyi ortak taşıdığını kaydetmemiş. Çalışmanızdaki her fark bir sorudur ve hiçbir şey silinmez.
+copies-merge-base-text-history = İkisinin ortak olan son durumu artık bütünüyle kayıtlı değil. Ortak sürümü hâlâ kayıtlı olan bir metin dışında, ikisi arasında farklı olan şeyler size sorulur. Yalnızca birinde olan şey, diğerinde de bulunduğunu gösteren bir kayıt yoksa korunur ve ikisinin etiketleriyle bağlantıları birleştirilir: bu yüzden sildiğiniz bir şey geri gelebilir.
+copies-merge-base-none = İki dosyadan hiçbiri ikisinin neyi ortak taşıdığını kaydetmemiş. Farklı olan şeyler size sorulur. Yalnızca birinde olan şey korunur ve ikisinin etiketleriyle bağlantıları birleştirilir: bu yüzden sildiğiniz bir şey geri gelebilir.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = “{ $subject }” sırası birleştirilemedi. Bu projenin sırası korunur, kopyanın eklediği şeyler komşularından sonra gelir.
 copies-merge-notice-reading-changed = “{ $subject }” içinde bazı öğeler artık iki dosyada da olmayan bir kitapta, bölümde ya da kısımda okunuyor. Nerede olduklarını kontrol edin.
@@ -4802,6 +4802,8 @@ copies-merge-kind-text = Metin
 copies-merge-kind-item = Öğe
 copies-merge-kind-binder = Dizin
 copies-merge-unnamed-binder = Dizin { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = kopyada
 copies-merge-kind-tag = Etiket
 copies-merge-kind-status = Durum
 copies-merge-kind-template = Şablon
@@ -4851,6 +4853,8 @@ copies-merge-field-language = Dil
 copies-merge-field-other = Başka bir ayar
 copies-merge-conflict-removed-mine = Bu projede kaldırıldı, kopyada değiştirildi.
 copies-merge-conflict-removed-other = Bu projede değiştirildi, kopyada kaldırıldı.
+copies-merge-conflict-gone-mine = Bu projede kaldırıldı, kopyada hâlâ duruyor.
+copies-merge-conflict-gone-other = Bu projede hâlâ duruyor, kopyada kaldırıldı.
 copies-merge-conflict-trashed-mine = Bu projede çöp kutusuna atıldı, kopyada değiştirildi.
 copies-merge-conflict-trashed-other = Bu projede değiştirildi, kopyada çöp kutusuna atıldı.
 copies-merge-conflict-moved = İki yere taşındı.

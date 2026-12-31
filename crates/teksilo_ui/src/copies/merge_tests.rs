@@ -222,12 +222,17 @@ fn what_needs_no_answer_is_listed_by_where_it_comes_from() {
     assert!(review.merged_rows()[0].is_text());
 }
 
+fn kept_both(review: &Review) -> Vec<&str> {
+    let rows = review.texts_kept_both();
+    rows.into_iter().map(|row| row.title.as_str()).collect()
+}
+
 #[test]
 fn the_texts_answered_both_are_the_ones_to_reread() {
     let mut review = review();
     assert!(review.texts_kept_both().is_empty());
     review.set_answer(TEXT, Answer::Both);
-    assert_eq!(review.texts_kept_both(), strings(&["The harbour"]));
+    assert_eq!(kept_both(&review), ["The harbour"]);
     review.set_answer(TEXT, Answer::Other);
     assert!(review.texts_kept_both().is_empty());
 }
@@ -951,6 +956,7 @@ fn files_that_cannot_be_kept_together_are_named() {
             base: String::new(),
             default: None,
             allowed: vec![Answer::Mine, Answer::Other],
+            measured: true,
         };
         let sentence = said(conflict.sentence());
         assert!(sentence.contains("cannot be kept together"), "{sentence}");
@@ -966,18 +972,28 @@ fn what_the_merge_is_measured_against_is_said_for_each_base() {
             said(base_line(&CopyMergeBase::Snapshot)),
             "Measured against the state the two had in common: what only one of them changed is kept without a question."
         );
+        // With no common state for the whole project, what differs is asked; what one of
+        // the two has alone is kept, and the writer is told what that means.
         let history = said(base_line(&CopyMergeBase::TextHistory));
-        assert!(history.starts_with("Only some texts have a common version on record."));
         assert!(
-            history.contains("differs in your work is a question"),
-            "{history}"
+            history.starts_with(
+                "The last state the two had in common is no longer on record in full."
+            )
         );
         let none = said(base_line(&CopyMergeBase::None));
+        assert!(none.starts_with("Neither file records what the two had in common."));
         assert!(
-            none.contains("Every difference in your work is a question"),
-            "{none}"
+            history.contains("is kept when nothing shows the other ever had it"),
+            "{history}"
         );
-        assert!(none.contains("nothing is removed"), "{none}");
+        assert!(none.contains("What only one of them has is kept"), "{none}");
+        for line in [&history, &none] {
+            assert!(line.contains("You are asked about"), "{line}");
+            assert!(
+                line.contains("something you deleted may therefore come back"),
+                "{line}"
+            );
+        }
     });
 }
 
@@ -1152,4 +1168,126 @@ fn a_binder_with_no_name_is_said_in_the_writers_language() {
         super::spoken(&format!("{MARK}{MARK}")),
         tr!(untitled()).resolve_now()
     );
+}
+
+const NOTES: &str = "notes/0a/SceneText";
+const COMMENT: &str = "notes/0a/SceneText/0f/removed";
+
+/// [`plan`], with one more question: a comment of the first text, which this project
+/// deleted and the copy still has.
+fn plan_with_a_comment() -> CopyMergePlanDto {
+    let mut plan = plan();
+    plan.row_keys.push(NOTES.to_string());
+    plan.row_kinds.push("note".to_string());
+    plan.row_titles.push("The harbour".to_string());
+    plan.row_classes.push("conflict".to_string());
+    plan.conflict_keys.push(COMMENT.to_string());
+    plan.conflict_row_keys.push(NOTES.to_string());
+    plan.conflict_kinds.push("removed_vs_changed".to_string());
+    plan.conflict_whats.push("Is it late enough?".to_string());
+    plan.conflict_mine.push(String::new());
+    plan.conflict_other.push("Is it late enough?".to_string());
+    plan.conflict_base.push("Is it late enough?".to_string());
+    plan.conflict_defaults.push("other".to_string());
+    plan.conflict_allowed.push("mine,other".to_string());
+    plan
+}
+
+/// A question about a comment names its text, and shows which comment it is. One
+/// about a whole row, which its title already names, shows nothing more.
+#[test]
+fn a_question_about_a_comment_names_its_text_and_shows_the_comment() {
+    with_real_messages(|| {
+        let mut review = Review::of(&plan_with_a_comment(), "a", "b");
+        let group = review
+            .groups()
+            .into_iter()
+            .find(|g| g.row.key == NOTES)
+            .unwrap();
+        assert_eq!(said(group.row.label()), "Comment or footnote: The harbour");
+        assert_eq!(group.conflicts.len(), 1);
+
+        let shown: Vec<String> = review
+            .conflict(COMMENT)
+            .unwrap()
+            .value_lines()
+            .into_iter()
+            .map(said)
+            .collect();
+        assert_eq!(
+            shown,
+            ["This project: (nothing)", "The copy: Is it late enough?"]
+        );
+        assert!(review.conflict(REMOVED).unwrap().value_lines().is_empty());
+
+        // Kept until answered, and answered either way.
+        assert_eq!(review.answer(COMMENT), Some(Answer::Other));
+        review.set_answer(COMMENT, Answer::Mine);
+        assert_eq!(review.answer(COMMENT), Some(Answer::Mine));
+    });
+}
+
+/// "Changed" is said only of what was measured against the state the two had in common:
+/// without it, all that is known is that one of the two no longer has the thing.
+#[test]
+fn what_one_side_removed_is_said_to_be_changed_only_when_that_is_known() {
+    with_real_messages(|| {
+        for (base, mine, other) in [
+            (
+                CopyMergeBase::Snapshot,
+                "Removed in this project, changed in the copy.",
+                "Changed in this project, removed in the copy.",
+            ),
+            (
+                CopyMergeBase::TextHistory,
+                "Removed in this project, still in the copy.",
+                "Still in this project, removed in the copy.",
+            ),
+            (
+                CopyMergeBase::None,
+                "Removed in this project, still in the copy.",
+                "Still in this project, removed in the copy.",
+            ),
+        ] {
+            let mut plan = plan_with_a_comment();
+            plan.base_kind = base;
+            let review = Review::of(&plan, "a", "b");
+            assert_eq!(said(review.conflict(COMMENT).unwrap().sentence()), mine);
+            *plan.conflict_defaults.last_mut().unwrap() = "mine".to_string();
+            let review = Review::of(&plan, "a", "b");
+            assert_eq!(said(review.conflict(COMMENT).unwrap().sentence()), other);
+        }
+    });
+}
+
+/// An untitled scene or chapter, which a plan names by a mark of its number and its
+/// language, is said as the binder says it, in the language of the book.
+#[test]
+fn an_untitled_scene_is_said_as_the_binder_says_it() {
+    use frontend::copy_management::merging::UNNAMED_BINDER_MARK as MARK;
+    with_real_messages(|| {
+        for (mark, name) in [
+            ("scene 2 fr-FR", "Scène 2"),
+            ("scene 2 en-US", "Scene 2"),
+            ("scene 0 en-US", "Scene"),
+            ("chapter 3 fr-FR", "Chapitre 3"),
+            ("chapter 0 fr-FR", "Chapitre"),
+            // A project with no language is named in the interface's.
+            ("scene 2 ", "Scene 2"),
+        ] {
+            assert_eq!(super::spoken(&format!("{MARK}{mark}{MARK}")), name);
+            assert_eq!(
+                super::spoken(&format!("« {MARK}{mark}{MARK} »")),
+                format!("« {name} »")
+            );
+        }
+        // One that only the copy has is said to be there.
+        assert_eq!(
+            super::spoken(&format!("{MARK}scene 3 fr-FR{MARK} ({MARK}copy{MARK})")),
+            "Scène 3 (in the copy)"
+        );
+        // A name a later version may write is left as it is, not lost.
+        let unknown = format!("{MARK}verse 2 fr-FR{MARK}");
+        assert_eq!(super::spoken(&unknown), unknown);
+    });
 }

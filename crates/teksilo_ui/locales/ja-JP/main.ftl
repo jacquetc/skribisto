@@ -3897,8 +3897,8 @@ copies-merge-title = 2つを統合
 # { $name } is the copy's file name.
 copies-merge-intro = { $name } をこのプロジェクトに統合すると行われる内容です。「統合」を選ぶまで、何も書き込まれません。
 copies-merge-base-snapshot = 2つに共通していた状態を基準にしています。片方だけが変更した内容は、確認なしで残されます。
-copies-merge-base-text-history = 共通のバージョンが記録されているのは一部のテキストだけです。作品のそれ以外の違いはすべて確認の対象になります。どちらが変更したのかを示すものがないためです。
-copies-merge-base-none = どちらのファイルにも、2つに共通していた状態が記録されていません。作品のすべての違いが確認の対象になり、何も削除されません。
+copies-merge-base-text-history = 2つに最後に共通していた状態は、もう完全には記録されていません。2つの内容が異なるところは確認します。ただし、共通のバージョンがまだ記録されているテキストは除きます。片方だけにあるものは、もう片方にもあったことを示す記録がなければ残し、タグとリンクは両方のものを合わせます。そのため、削除したものが戻ることがあります。
+copies-merge-base-none = どちらのファイルにも、2つに共通していた状態が記録されていません。内容が異なるところは確認します。片方だけにあるものは残し、タグとリンクは両方のものを合わせます。そのため、削除したものが戻ることがあります。
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = 「{ $subject }」の順序を統合できませんでした。このプロジェクトの順序が残され、コピーが追加した項目は、その隣の項目の後ろに入ります。
 copies-merge-notice-reading-changed = 「{ $subject }」で、どちらのファイルにもなかった本、部、章の中に読まれる項目があります。場所を確認してください。
@@ -3926,6 +3926,8 @@ copies-merge-kind-text = テキスト
 copies-merge-kind-item = 項目
 copies-merge-kind-binder = バインダー
 copies-merge-unnamed-binder = バインダー { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = コピー内
 copies-merge-kind-tag = タグ
 copies-merge-kind-status = 状態
 copies-merge-kind-template = テンプレート
@@ -3975,6 +3977,8 @@ copies-merge-field-language = 言語
 copies-merge-field-other = その他の設定
 copies-merge-conflict-removed-mine = このプロジェクトでは削除、コピーでは変更されました。
 copies-merge-conflict-removed-other = このプロジェクトでは変更、コピーでは削除されました。
+copies-merge-conflict-gone-mine = このプロジェクトでは削除されていますが、コピーには残っています。
+copies-merge-conflict-gone-other = このプロジェクトには残っていますが、コピーでは削除されています。
 copies-merge-conflict-trashed-mine = このプロジェクトではごみ箱に入れられ、コピーでは変更されました。
 copies-merge-conflict-trashed-other = このプロジェクトでは変更され、コピーではごみ箱に入れられました。
 copies-merge-conflict-moved = 2か所に移動されました。

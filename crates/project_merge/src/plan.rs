@@ -208,7 +208,8 @@ pub enum Notice {
     /// Nothing says what the two files had in common: every difference was
     /// decided without a third side.
     NoCommonState,
-    /// Only some texts have a common version to be compared against.
+    /// No copy of the newest common state is at hand: some texts may have a common version
+    /// to be compared against, and earlier common states say what both had.
     TextsOnly,
     /// The order of this binder could not be merged: the project's was kept
     /// and the copy's new items put after their neighbours.

@@ -6314,8 +6314,8 @@ copies-merge-title = دمج الاثنين
 # { $name } is the copy's file name.
 copies-merge-intro = ما الذي سيفعله دمج { $name } في هذا المشروع. لا يُكتب شيء حتى تختار دمج.
 copies-merge-base-snapshot = القياس بالنسبة إلى الحالة المشتركة بين الاثنين: ما غيّره أحدهما فقط يُبقى دون سؤال.
-copies-merge-base-text-history = لبعض النصوص فقط نسخة مشتركة مسجّلة. كل ما عدا ذلك مما يختلف في عملك هو سؤال، لأن لا شيء يبيّن أيّ الاثنين غيّره.
-copies-merge-base-none = لا يسجّل أيٌّ من الملفين ما كان مشتركًا بين الاثنين. كل فرق في عملك هو سؤال، ولا يُحذف شيء.
+copies-merge-base-text-history = لم تعد آخر حالة مشتركة بين الاثنين مسجّلة كاملةً. ما يختلف بينهما تُسأل عنه، إلا في نص ما زالت نسخته المشتركة مسجّلة. وما يوجد في أحدهما فقط يُبقى حين لا يبيّن شيء أن الآخر كان يحويه، وتُجمع الوسوم والروابط من الاثنين: قد يعود إذن شيء حذفته.
+copies-merge-base-none = لا يسجّل أيٌّ من الملفين ما كان مشتركًا بين الاثنين. ما يختلف بينهما تُسأل عنه. وما يوجد في أحدهما فقط يُبقى، وتُجمع الوسوم والروابط من الاثنين: قد يعود إذن شيء حذفته.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = تعذّر دمج ترتيب «{ $subject }». يُبقى ترتيب هذا المشروع، وما تضيفه النسخة يأتي بعد جيرانه.
 copies-merge-notice-reading-changed = في «{ $subject }»، صارت بعض العناصر تُقرأ في كتاب أو جزء أو فصل لم تكن فيه في أي من الملفين. تحقّق من أماكنها.
@@ -6347,6 +6347,8 @@ copies-merge-kind-text = نص
 copies-merge-kind-item = عنصر
 copies-merge-kind-binder = الحافظة
 copies-merge-unnamed-binder = الحافظة { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = في النسخة
 copies-merge-kind-tag = وسم
 copies-merge-kind-status = حالة
 copies-merge-kind-template = قالب
@@ -6396,6 +6398,8 @@ copies-merge-field-language = اللغة
 copies-merge-field-other = إعداد آخر
 copies-merge-conflict-removed-mine = حُذف في هذا المشروع، وتغيّر في النسخة.
 copies-merge-conflict-removed-other = تغيّر في هذا المشروع، وحُذف في النسخة.
+copies-merge-conflict-gone-mine = حُذف في هذا المشروع، وما زال في النسخة.
+copies-merge-conflict-gone-other = ما زال في هذا المشروع، وحُذف في النسخة.
 copies-merge-conflict-trashed-mine = وُضع في سلة المهملات في هذا المشروع، وتغيّر في النسخة.
 copies-merge-conflict-trashed-other = تغيّر في هذا المشروع، ووُضع في سلة المهملات في النسخة.
 copies-merge-conflict-moved = نُقل إلى مكانين.

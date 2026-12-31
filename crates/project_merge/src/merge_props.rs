@@ -318,6 +318,14 @@ fn edit() -> impl Strategy<Value = Edit> {
     (op, any::<u8>(), any::<u8>())
 }
 
+/// An [`edit`], a comment or a footnote added or removed as often as anything else.
+fn note_edit() -> impl Strategy<Value = Edit> {
+    prop_oneof![
+        1 => edit(),
+        1 => (prop_oneof![19u8..21, Just(28)], any::<u8>(), any::<u8>()),
+    ]
+}
+
 /// What a removal of the items `gone` takes with it, as the application
 /// does: every reference to them, and their trash entries.
 fn forget(b: &mut WorkBundle, gone: &[u64]) {
@@ -504,11 +512,12 @@ fn edited_at(base: &WorkBundle, edits: &[Edit], who: u64, when: &str) -> WorkBun
                 if items[p].item.activated && !under_trash(items, p) && !trashed {
                     let n = 100 * who + counter;
                     let mut new = item(n, &format!("New {who}.{counter}"), 0, Some("x\n"));
-                    new.item.file_id = 500 + counter;
+                    // Numbers of this side's own: a file never has one twice, though
+                    // edited by one side and then by the other.
+                    new.item.file_id = 500 + n;
                     let (_, _) = new.prose.pop_first().unwrap();
-                    new.item.prose_refs[0].file_id = 5000 + counter;
-                    new.prose
-                        .insert(5000 + counter, format!("W{who}n{counter}.\n"));
+                    new.item.prose_refs[0].file_id = 5000 + n;
+                    new.prose.insert(5000 + n, format!("W{who}n{counter}.\n"));
                     // Under a folder, or after the row and what is under it.
                     let is_folder = items[p].prose.is_empty();
                     if is_folder && y % 2 == 0 {
@@ -1215,6 +1224,18 @@ fn removals_followed(merged: &Merged) -> Result<(), TestCaseError> {
     Ok(())
 }
 
+/// Every comment, reply and footnote of `b`, on a text or detached, by its identity.
+fn notes_of(b: &WorkBundle) -> BTreeSet<String> {
+    let comments = crate::notes::rows::<CommentFile>(b).map(|(_, c)| c.uid);
+    let footnotes = crate::notes::rows::<FootnoteFile>(b).map(|(_, f)| f.uid);
+    let replies = replies_of(b).into_iter();
+    comments
+        .map(|uid| format!("comment/{uid}"))
+        .chain(footnotes.map(|uid| format!("footnote/{uid}")))
+        .chain(replies.map(|(comment, reply)| format!("reply/{comment}/{reply}")))
+        .collect()
+}
+
 /// What every merged project is, whatever was merged: a file the application
 /// reads, in which nothing points at nothing, nothing lost a reference
 /// unasked or untold, and every answer to remove a row was followed. `was`
@@ -1830,6 +1851,83 @@ proptest! {
         answers_hold(&mine_edits, &other_edits, &picks, false)?;
     }
 
+    /// Both make the same changes, then each its own. A comment or a footnote both had
+    /// and one deleted since is asked about and stays until answered; nothing else among
+    /// the notes is, and what one added is there.
+    #[test]
+    fn a_note_one_side_deleted_after_the_same_changes_is_asked_about(
+        shared in prop::collection::vec(edit(), 1..4),
+        mine_edits in prop::collection::vec(note_edit(), 0..6),
+        other_edits in prop::collection::vec(note_edit(), 0..6),
+    ) {
+        let (mine, other) = start();
+        let (a, b) = (edited(&mine, &shared, 1), edited(&other, &shared, 1));
+        // What both had where they parted is in that state's snapshot. What the same
+        // changes added is in no file's: nothing then says that both had it.
+        let (on_record, off_record) = (notes_of(&mine), notes_of(&a));
+        let a = edited_at(&a, &mine_edits, 2, "2026-08-05T09:00:00+00:00");
+        let b = edited_at(&b, &other_edits, 3, "2026-08-05T10:00:00+00:00");
+        let merged = run(&a, &b, &[]);
+        if merged.plan.base != BaseKind::TextHistory {
+            return Ok(());
+        }
+        let (in_a, in_b, now) = (notes_of(&a), notes_of(&b), notes_of(&merged.bundle));
+        // The notes of an item one of the two deleted go as that item does.
+        let in_both: BTreeSet<Uuid> = {
+            let there: BTreeSet<Uuid> = all(&b).into_iter().collect();
+            all(&a).into_iter().filter(|u| there.contains(u)).collect()
+        };
+        let of_these: BTreeSet<String> = [&a, &b]
+            .into_iter()
+            .flat_map(|file| {
+                let mut file = file.clone();
+                for bb in &mut file.binders {
+                    bb.items.retain(|i| in_both.contains(&i.item.uid));
+                }
+                notes_of(&file)
+            })
+            .collect();
+        let questions: Vec<&str> = merged.plan.conflicts().map(|(_, c)| &*c.key).collect();
+        for note in of_these {
+            let one_has_it = in_a.contains(&note) != in_b.contains(&note);
+            let id = note.rsplit('/').next().unwrap_or_default();
+            let asked = questions
+                .iter()
+                .filter(|key| key.starts_with("notes/") && key.ends_with(&format!("{id}/removed")))
+                .count();
+            if on_record.contains(&note) || !off_record.contains(&note) {
+                prop_assert_eq!(
+                    asked,
+                    usize::from(one_has_it && on_record.contains(&note)),
+                    "{}: {:?}", note, questions
+                );
+            }
+            prop_assert!(now.contains(&note), "{note} is gone: {questions:?}");
+        }
+        // Each answered to be removed is gone, with its marks, whatever is kept of the
+        // texts, and the questions are the same.
+        let removal = |c: &Conflict| c.key.starts_with("notes/") && c.key.ends_with("/removed");
+        let answers: Vec<(&str, Choice)> = merged
+            .plan
+            .conflicts()
+            .map(|(_, c)| match c.default {
+                None => (&*c.key, Choice::Both),
+                Some(Choice::Mine) if removal(c) => (&*c.key, Choice::Other),
+                Some(_) if removal(c) => (&*c.key, Choice::Mine),
+                Some(default) => (&*c.key, default),
+            })
+            .collect();
+        let answered = run(&a, &b, &answers);
+        let still: Vec<&str> = answered.plan.conflicts().map(|(_, c)| &*c.key).collect();
+        prop_assert_eq!(&still, &questions);
+        let left = notes_of(&answered.bundle);
+        for (_, c) in merged.plan.conflicts().filter(|(_, c)| removal(c)) {
+            let id = c.key.rsplit('/').nth(1).unwrap_or_default();
+            prop_assert!(!left.iter().any(|note| note.ends_with(id)), "{} is left", c.key);
+        }
+        sound(&answered, Some(&mine), &a, &b)?;
+    }
+
     #[test]
     fn a_change_one_side_made_and_undid_is_not_made_again(
         shared in prop::collection::vec(edit(), 1..6),
@@ -1896,8 +1994,13 @@ proptest! {
                 // The text the copy holds is the one the project wrote and
                 // left: the project's going back is the change.
                 if m.text != w.text && t.text == m.text {
+                    // Its footnote may have a new label, when the copy gave the old one
+                    // to another.
+                    let said = |text: &Option<String>| {
+                        text.as_deref().map(|t| (bare(t), labels_in(t).len()))
+                    };
                     prop_assert_eq!(
-                        &n.text, &w.text,
+                        said(&n.text), said(&w.text),
                         "{}: a change the project undid is made again", &w.title
                     );
                 }

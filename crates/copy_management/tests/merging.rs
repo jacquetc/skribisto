@@ -2945,23 +2945,30 @@ fn write_back(path: &Path, b: &skrib::WorkBundle) {
     }
 }
 
-/// Change what the project file at `path` carries, as a save does: the state it
-/// leaves is on record.
-fn carry(path: &Path, change: impl FnOnce(&mut std::collections::BTreeMap<String, Vec<u8>>)) {
+/// Change the project file at `path`, as a save does: the state it leaves is on
+/// record.
+fn rewrite(path: &Path, change: impl FnOnce(&mut skrib::WorkBundle)) {
     let mut b = skrib::read_bundle(&s(path)).unwrap();
-    let mut files = b
-        .carried
-        .iter()
-        .map(|(path, f)| (path.clone(), f.bytes.clone()))
-        .collect();
-    change(&mut files);
-    b.carried = files
-        .into_iter()
-        .map(|(path, bytes)| (path, skrib::CarriedFile::new(bytes)))
-        .collect();
+    change(&mut b);
     let state = lineage::state_fingerprint(&b);
     b.lineage.stamp(&state, &chrono::Utc::now().to_rfc3339());
     write_back(path, &b);
+}
+
+/// Change what the project file at `path` carries, as a save does.
+fn carry(path: &Path, change: impl FnOnce(&mut std::collections::BTreeMap<String, Vec<u8>>)) {
+    rewrite(path, |b| {
+        let mut files = b
+            .carried
+            .iter()
+            .map(|(path, f)| (path.clone(), f.bytes.clone()))
+            .collect();
+        change(&mut files);
+        b.carried = files
+            .into_iter()
+            .map(|(path, bytes)| (path, skrib::CarriedFile::new(bytes)))
+            .collect();
+    });
 }
 
 fn carried_at(path: &Path) -> std::collections::BTreeMap<String, String> {
@@ -3352,4 +3359,131 @@ fn a_merge_that_was_not_made_is_not_told() {
     let (status, _) = merge_cancelled_at(PHASE_WRITING_MERGED, &answered);
     assert_eq!(status, OperationStatus::Completed);
     assert_eq!(heard.events().len(), 1);
+}
+
+// ── What one side deleted, with no copy of the newest state they had in common ──
+
+/// The first two scenes of `b`, by place.
+fn scenes_of(b: &skrib::WorkBundle) -> Vec<(usize, usize)> {
+    let scenes = b.binders.iter().enumerate().flat_map(|(at, binder)| {
+        let rows = binder.items.iter().enumerate();
+        rows.filter(|(_, it)| {
+            let mut prose = it.item.prose_refs.iter();
+            prose.any(|r| r.role == ContentRole::SceneText)
+        })
+        .map(move |(nth, _)| (at, nth))
+    });
+    scenes.take(2).collect()
+}
+
+/// The comments on the first scene of `b`.
+fn comments_of(b: &mut skrib::WorkBundle) -> &mut Vec<skrib::CommentFile> {
+    let (binder, nth) = scenes_of(b)[0];
+    let row = &mut b.binders[binder].items[nth];
+    let refs = &row.item.prose_refs;
+    let text = refs.iter().find(|r| r.role == ContentRole::SceneText);
+    let key = text.unwrap().file_id;
+    row.comments.entry(key).or_default()
+}
+
+/// A project and its copy, with a comment on the first scene, "The harbour". Both then
+/// made the same change to another scene, so no copy of the newest state they had in
+/// common is kept. The comment is then deleted at the desk, or on the laptop.
+fn a_comment_one_deleted(at_the_desk: bool) -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let here = Desk::create(&dir.path().join("Novel.skrib"), false).path;
+    rewrite(&here, |b| {
+        let (binder, nth) = scenes_of(b)[0];
+        b.binders[binder].items[nth].item.title = "The harbour".into();
+        let now = "2026-08-04T09:00:00+00:00".to_string();
+        comments_of(b).push(skrib::CommentFile {
+            file_id: 1,
+            uid: uuid::Uuid::from_u128(0xC0),
+            created_at: now.clone(),
+            updated_at: now,
+            kind: common::entities::CommentAnchorKind::Document,
+            author_name: "A. Writer".into(),
+            author_initials: "AW".into(),
+            body: "Is it late enough?".into(),
+            resolved: false,
+            orphaned: false,
+            orphan_reason: common::entities::CommentOrphanReason::NotOrphaned,
+            range_start: 0,
+            range_length: 0,
+            quote_prefix: String::new(),
+            quote_exact: String::new(),
+            quote_exact_truncated: false,
+            quote_suffix: String::new(),
+            block_ordinal_hint: 0,
+            replies: Vec::new(),
+        });
+    });
+    let there = dir.path().join("Copy.skrib");
+    Desk::open(&here).share(&there);
+    for path in [&here, &there] {
+        rewrite(path, |b| {
+            let (binder, nth) = scenes_of(b)[1];
+            b.binders[binder].items[nth].item.title = "The storm".into();
+        });
+    }
+    rewrite(if at_the_desk { &here } else { &there }, |b| {
+        comments_of(b).clear()
+    });
+    let untouched = if at_the_desk { &there } else { &here };
+    rewrite(untouched, |b| {
+        let (binder, nth) = scenes_of(b)[1];
+        b.binders[binder].items[nth].item.title = "The storm at night".into();
+    });
+    (dir, here, there)
+}
+
+/// The plan asks about a comment one of the two deleted: under its text, by what it
+/// says, with a default that keeps it. It is kept until the writer says otherwise, and
+/// goes when they do, whichever of the two deleted it.
+#[test]
+fn a_comment_one_side_deleted_is_a_question_of_the_plan() {
+    for at_the_desk in [true, false] {
+        for answer in [None, Some("mine"), Some("other")] {
+            let case = format!("deleted at the desk: {at_the_desk}, answered {answer:?}");
+            let (dir, here, there) = a_comment_one_deleted(at_the_desk);
+            let plan = analyze(&here, &there);
+            assert_eq!(plan.outcome, CopyMergeAnalysis::Ready, "{case}");
+            assert_ne!(plan.base_kind, CopyMergeBase::Snapshot, "{case}");
+            let at = plan
+                .conflict_keys
+                .iter()
+                .position(|key| key.starts_with("notes/"))
+                .unwrap_or_else(|| panic!("no question, {case}: {plan:?}"));
+            let row = plan
+                .row_keys
+                .iter()
+                .position(|key| *key == plan.conflict_row_keys[at])
+                .unwrap();
+            assert_eq!(plan.row_kinds[row], "note", "{case}");
+            assert_eq!(plan.row_titles[row], "The harbour", "{case}");
+            assert_eq!(plan.conflict_kinds[at], "removed_vs_changed", "{case}");
+            assert_eq!(plan.conflict_allowed[at], "mine,other", "{case}");
+            let (kept, holds, lacks) = if at_the_desk {
+                ("other", &plan.conflict_other, &plan.conflict_mine)
+            } else {
+                ("mine", &plan.conflict_mine, &plan.conflict_other)
+            };
+            assert_eq!(plan.conflict_defaults[at], kept, "{case}");
+            assert_eq!(holds[at], "Is it late enough?", "{case}");
+            assert_eq!(lacks[at], "", "{case}");
+
+            let key = plan.conflict_keys[at].clone();
+            let aside = dir.path().join("aside");
+            let dto = merging(&plan, &here, &there, &aside, &|k| {
+                answer.filter(|_| k == key)
+            });
+            let done = try_apply(&dto).unwrap();
+            assert_eq!(done.outcome, CopyMergeOutcome::Merged, "{case}");
+            let mut merged = skrib::read_bundle(&s(&here)).unwrap();
+            let held = comments_of(&mut merged).len();
+            let expected = usize::from(answer.unwrap_or(kept) == kept);
+            assert_eq!(held, expected, "{case}");
+            assert!(merged.orphan_comments.is_empty(), "{case}");
+        }
+    }
 }

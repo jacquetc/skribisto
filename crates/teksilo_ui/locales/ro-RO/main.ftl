@@ -5670,8 +5670,8 @@ copies-merge-title = Îmbină cele două
 # { $name } is the copy's file name.
 copies-merge-intro = Ce ar face îmbinarea lui { $name } cu acest proiect. Nu se scrie nimic până nu alegeți Îmbină.
 copies-merge-base-snapshot = Măsurat față de starea pe care cele două o aveau în comun: ce a modificat doar unul dintre ele se păstrează fără întrebare.
-copies-merge-base-text-history = Doar unele texte au o versiune comună consemnată. Tot restul care diferă în munca dumneavoastră este o întrebare, pentru că nimic nu spune care dintre cele două l-a modificat.
-copies-merge-base-none = Niciunul dintre fișiere nu consemnează ce aveau cele două în comun. Fiecare diferență din munca dumneavoastră este o întrebare, și nu se elimină nimic.
+copies-merge-base-text-history = Ultima stare pe care cele două o aveau în comun nu mai este consemnată în întregime. Despre ce diferă între ele, Skribisto vă întreabă, în afară de un text a cărui versiune comună este încă consemnată. Ce are doar unul dintre ele se păstrează când nimic nu arată că celălalt l-a avut vreodată, iar etichetele și legăturile ambelor se reunesc: ceva ce ați șters poate deci să revină.
+copies-merge-base-none = Niciunul dintre fișiere nu consemnează ce aveau cele două în comun. Despre ce diferă, Skribisto vă întreabă. Ce are doar unul dintre ele se păstrează, iar etichetele și legăturile ambelor se reunesc: ceva ce ați șters poate deci să revină.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = Ordinea din „{ $subject }” nu a putut fi îmbinată. Ordinea acestui proiect este păstrată, iar ce adaugă copia vine după vecinii săi.
 copies-merge-notice-reading-changed = În „{ $subject }”, unele elemente se citesc acum într-o carte, o parte sau un capitol în care niciunul dintre fișiere nu le avea. Verificați unde se află.
@@ -5701,6 +5701,8 @@ copies-merge-kind-text = Text
 copies-merge-kind-item = Element
 copies-merge-kind-binder = Clasor
 copies-merge-unnamed-binder = Clasor { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = în copie
 copies-merge-kind-tag = Etichetă
 copies-merge-kind-status = Stare
 copies-merge-kind-template = Șablon
@@ -5750,6 +5752,8 @@ copies-merge-field-language = Limba
 copies-merge-field-other = Altă setare
 copies-merge-conflict-removed-mine = Eliminat în acest proiect, modificat în copie.
 copies-merge-conflict-removed-other = Modificat în acest proiect, eliminat în copie.
+copies-merge-conflict-gone-mine = Eliminat în acest proiect, încă prezent în copie.
+copies-merge-conflict-gone-other = Încă prezent în acest proiect, eliminat în copie.
 copies-merge-conflict-trashed-mine = Pus în coșul de gunoi în acest proiect, modificat în copie.
 copies-merge-conflict-trashed-other = Modificat în acest proiect, pus în coșul de gunoi în copie.
 copies-merge-conflict-moved = Mutat în două locuri.

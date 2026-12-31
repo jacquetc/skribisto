@@ -4806,8 +4806,8 @@ copies-merge-title = A kettő összeolvasztása
 # { $name } is the copy's file name.
 copies-merge-intro = Mit tenne a(z) { $name } összeolvasztása ezzel a projekttel. Semmi sem íródik, amíg Ön az Összeolvasztás gombot nem választja.
 copies-merge-base-snapshot = A kettő közös állapotához mérve: ami csak az egyikben módosult, az kérdés nélkül megmarad.
-copies-merge-base-text-history = Csak néhány szövegnek van rögzített közös változata. A munkájában minden más eltérés kérdés, mert semmi sem mondja meg, a kettő közül melyik módosította.
-copies-merge-base-none = Egyik fájl sem rögzíti, mi volt a kettőben közös. A munkájában minden eltérés kérdés, és semmi sem törlődik.
+copies-merge-base-text-history = A kettő utolsó közös állapota már nincs teljes egészében rögzítve. Arról, amiben eltérnek, kérdést kap, kivéve az olyan szöveget, amelynek a közös változata még rögzítve van. Ami csak az egyikben van meg, az megmarad, ha semmi sem mutatja, hogy a másikban is megvolt, és a kettő címkéi és hivatkozásai egyesülnek: így valami, amit törölt, visszatérhet.
+copies-merge-base-none = Egyik fájl sem rögzíti, mi volt a kettőben közös. Arról, amiben eltérnek, kérdést kap. Ami csak az egyikben van meg, az megmarad, és a kettő címkéi és hivatkozásai egyesülnek: így valami, amit törölt, visszatérhet.
 # { $subject } is the name of a binder, the title of an item, or a date.
 copies-merge-notice-order-kept-mine = A(z) „{ $subject }” sorrendjét nem sikerült összeolvasztani. Ennek a projektnek a sorrendje marad, és amit a másolat hozzáad, az a szomszédai után kerül.
 copies-merge-notice-reading-changed = A(z) „{ $subject }” alatt néhány elem most olyan könyvben, részben vagy fejezetben olvasható, amelyben egyik fájlban sem volt. Nézze meg, hol vannak.
@@ -4836,6 +4836,8 @@ copies-merge-kind-text = Szöveg
 copies-merge-kind-item = Elem
 copies-merge-kind-binder = Iratrendező
 copies-merge-unnamed-binder = Iratrendező { $place }
+# In parentheses, after the name of a scene, a chapter or a note that only the copy has: “Scene 3 (in the copy)”.
+copies-merge-in-copy = a másolatban
 copies-merge-kind-tag = Címke
 copies-merge-kind-status = Állapot
 copies-merge-kind-template = Sablon
@@ -4885,6 +4887,8 @@ copies-merge-field-language = Nyelv
 copies-merge-field-other = Másik beállítás
 copies-merge-conflict-removed-mine = Ebben a projektben eltávolítva, a másolatban módosítva.
 copies-merge-conflict-removed-other = Ebben a projektben módosítva, a másolatban eltávolítva.
+copies-merge-conflict-gone-mine = Ebben a projektben eltávolítva, a másolatban még megvan.
+copies-merge-conflict-gone-other = Ebben a projektben még megvan, a másolatban eltávolítva.
 copies-merge-conflict-trashed-mine = Ebben a projektben a kukába került, a másolatban módosítva.
 copies-merge-conflict-trashed-other = Ebben a projektben módosítva, a másolatban a kukába került.
 copies-merge-conflict-moved = Két helyre áthelyezve.

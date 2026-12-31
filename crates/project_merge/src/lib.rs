@@ -13,6 +13,7 @@ mod fields;
 mod ids;
 pub mod log;
 pub mod merge;
+mod notes;
 pub mod order;
 pub mod plan;
 pub mod prose;

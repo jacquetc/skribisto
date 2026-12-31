@@ -113,7 +113,8 @@ quando l'orologio di uno dei dispositivi è sbagliato.
   mano con una versione di Skribisto che non teneva questa traccia. Nulla viene sostituito. *Apri
   la copia* viene per primo: apre la copia come progetto separato e mantiene i due così come sono.
   *Unisci…* è proposto anche qui, ma senza nulla con cui misurare i due, ogni differenza può
-  diventare una domanda, e possono essere molte.
+  diventare una domanda, e possono essere molte. Ciò che ha solo uno dei due viene mantenuto:
+  qualcosa che hai eliminato può quindi tornare.
 - *Un altro progetto*: il file che hai selezionato non è una copia di questo progetto.
 
 Prima di qualsiasi confronto, salva il tuo progetto: il confronto avviene tra i due file. Un
@@ -141,9 +142,16 @@ mostra che cosa farebbe. Nulla viene scritto finché non scegli *Unisci*.
 - Ciò che solo la copia ha modificato viene preso, e ciò che solo il tuo progetto ha modificato
   resta.
 
+Quando hai fatto la stessa modifica in entrambi, può darsi che Skribisto non abbia più l'ultimo
+stato che i due avevano in comune; lo dice in alto. In quel caso chiede prima di togliere qualcosa
+che uno dei due non ha più, come una scena, un commento, una nota a piè di pagina o un giorno di
+pausa, se uno stato precedente che ha conservato mostra che entrambi l'avevano. Ciò che l'altro ha
+ancora nel cestino, senza modifiche, se ne va senza domande. Se nulla mostra che entrambi l'avevano,
+viene mantenuto, e le etichette e i collegamenti di entrambi vengono riuniti: qualcosa che hai
+eliminato può tornare.
+
 Ogni domanda su un testo attende la tua risposta. Le altre ne hanno già una: ciò che contiene il
-tuo progetto oppure, quando uno dei due ha rimosso qualcosa che l'altro ha modificato, mantenerlo.
-Cambiala se vuoi.
+tuo progetto oppure, quando solo uno dei due ha rimosso qualcosa, mantenerlo. Cambiala se vuoi.
 
 Sotto ogni domanda sono mostrati i due valori a parole: ciò che ha il tuo progetto e ciò che ha la
 copia.

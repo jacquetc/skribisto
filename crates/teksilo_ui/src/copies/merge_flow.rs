@@ -546,7 +546,22 @@ impl CopiesViewModel {
         // Backups lists the app's own folder, not the project's: only what is
         // kept there can be said to be in Backups.
         let in_backups = kept_in_backups(self.aside_dir.as_deref(), aside, &done.mine_aside_path);
-        let details = merge::merged_details(done, in_backups, &session.review().texts_kept_both());
+        // The binder shows the merged project by now, where an untitled scene may have
+        // another number than when the review was made: the texts to reread are named as
+        // it names them.
+        let names = shown.then(|| self.names_shown(target)).flatten();
+        let reread: Vec<String> = session
+            .review()
+            .texts_kept_both()
+            .into_iter()
+            .map(|row| {
+                names
+                    .as_ref()
+                    .and_then(|names| names.shown_name(row.item_uid()?))
+                    .unwrap_or_else(|| row.title.clone())
+            })
+            .collect();
+        let details = merge::merged_details(done, in_backups, &reread);
         let body = localized(move || {
             details
                 .iter()
@@ -577,6 +592,16 @@ impl CopiesViewModel {
         }
         ctx.show_toast(self.merge_toast(toast, tracked));
         shown
+    }
+
+    /// What the binder calls the items of the project just opened from `target`.
+    fn names_shown(&self, target: &str) -> Option<crate::models::NameContext> {
+        let open = frontend::commands::work_info_commands::get_all_work_info(&self.app_ctx).ok()?;
+        let work = open
+            .iter()
+            .find(|info| info.file_name.as_deref() == Some(target))?
+            .work?;
+        Some(crate::models::NameContext::read(&self.app_ctx, work))
     }
 
     /// The merge ended with nothing brought together: say which way, and offer

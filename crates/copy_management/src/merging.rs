@@ -51,7 +51,12 @@ use work_management::folder_swap::{self, Step};
 /// writer's language; it may stand in any text of the plan (a row's title, what a
 /// question is about and its answers, a notice's subject), alone or inside an
 /// item's name ("<mark>2<mark> 4", the fourth item of the second binder).
-pub use project_merge::merge::UNNAMED_BINDER_MARK;
+///
+/// An untitled scene, chapter, part or book, and the end of a book, stand between two of
+/// them as well, by the name the binder shows them under and the language it is said in:
+/// `scene 2 fr-FR` ([`marked_name`] reads it). [`IN_COPY`] stands between two of them in
+/// parentheses after a name, to say that it is that of a row of the copy.
+pub use project_merge::merge::{IN_COPY, UNNAMED_BINDER_MARK, marked_name};
 
 /// The phase reported while the two files are merged in memory.
 pub const PHASE_MERGING: &str = "copies.merging";
@@ -88,8 +93,9 @@ fn merged(mine: &WorkBundle, other: &WorkBundle, choices: &BTreeMap<String, Choi
 
 /// A notice as the plan says it: its kind, and what it is about. Every notice
 /// about an item, a binder or a day names it (`project_merge` names an untitled
-/// item by its binder and place); the two about the whole merge, with no common
-/// state or only some texts in common, have no subject, and are worded without one.
+/// item as the binder shows it, or by its binder and place). The two about the
+/// whole merge, with no common state or with one that is not on record in full,
+/// have no subject, and are worded without one.
 fn notice(n: &Notice) -> (&'static str, String) {
     match n {
         Notice::NoCommonState => ("no_common_state", String::new()),

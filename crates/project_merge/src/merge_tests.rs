@@ -1338,14 +1338,15 @@ fn seen_place(bundle: &WorkBundle, n: u128) -> usize {
         + 1
 }
 
-/// An item with no title is named alike by every row, question and notice of a
+/// A note with no title is named alike by every row, question and notice of a
 /// plan: by its binder and its place among the rows the writer sees in the
 /// merged project, a row in the trash before it not counted.
 #[test]
-fn an_untitled_item_is_named_alike_everywhere_by_its_place_in_what_the_writer_sees() {
+fn an_untitled_note_is_named_alike_everywhere_by_its_place_in_what_the_writer_sees() {
     let (mut mine, mut other) = pair();
     for b in [&mut mine, &mut other] {
         it(b, 3).item.title = String::new();
+        it(b, 3).item.sub_role = BinderItemSubRole::Note;
     }
     trash(&mut mine, 2);
     trash(&mut other, 2);

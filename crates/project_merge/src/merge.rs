@@ -23,6 +23,7 @@ use crate::fields::{
     Rows, Rule, Spec, agreed, differs, merge_rows, merge_struct, nothing_else, plain, scalar, usual,
 };
 use crate::ids::{Ids, Kind, TriggerFold, Which, name_key, rekey};
+use crate::notes::{self, Labels, cited, places, relabelled, without_marks};
 use crate::order::{BinderList, ItemKind, OrderInput, OrderNotice, Place, Placed, merge_order};
 use crate::plan::{At, BaseKind, Choice, Conflict, ConflictKind, Cx, Notice, Plan, RowKind};
 use crate::prose::{TextOutcome, merge_text};
@@ -36,7 +37,11 @@ use skrib_format::{
     FootnoteFile, HolidayFile, InlineContent, JoinedPart, MilestoneFile, PaceFile,
     ProgressSnapshotFile, ProseRef, TrashInfoFile, WorkBundle,
 };
+use skribisto_model::SubRoleExt;
 use skribisto_model::comment_anchor::{self, Resolution, StoredAnchor};
+use skribisto_model::compile::{ItemMeta, StreamLevel};
+use skribisto_model::numbering::{self, GeneratedName, NumberingRules};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
@@ -181,6 +186,13 @@ struct Flat<'a> {
     parent: Option<u64>,
 }
 
+/// Every text of `b`, by its number.
+fn prose_in(b: &WorkBundle) -> BTreeMap<u64, String> {
+    notes::items_of(b)
+        .flat_map(|it| it.prose.iter().map(|(c, text)| (*c, text.clone())))
+        .collect()
+}
+
 fn flatten(b: &WorkBundle) -> BTreeMap<u64, Flat<'_>> {
     let mut out: BTreeMap<u64, Flat<'_>> = BTreeMap::new();
     for bb in &b.binders {
@@ -293,7 +305,7 @@ fn references(b: &WorkBundle) -> BTreeSet<(Kind, u64, Referrer)> {
     out
 }
 
-fn comment_id(c: &CommentFile) -> String {
+pub(crate) fn comment_id(c: &CommentFile) -> String {
     if c.uid.is_nil() {
         format!(
             "b:{}",
@@ -315,7 +327,7 @@ fn reply_id(r: &CommentReplyFile) -> String {
     }
 }
 
-fn footnote_id(f: &FootnoteFile) -> String {
+pub(crate) fn footnote_id(f: &FootnoteFile) -> String {
     if f.uid.is_nil() {
         format!("l:{}", f.label)
     } else {
@@ -323,43 +335,171 @@ fn footnote_id(f: &FootnoteFile) -> String {
     }
 }
 
-/// Whether `text` cites the footnote `label`.
-fn cites(text: &str, label: &str) -> bool {
-    !skribisto_model::footnote_numbering::references_in(text, &[label.to_string()]).is_empty()
+/// What a question calls a comment: how it begins, or the words it is on when it says
+/// nothing.
+fn comment_title(c: &CommentFile) -> String {
+    match short(&c.body) {
+        body if body.is_empty() => short(&c.quote_exact),
+        body => body,
+    }
 }
 
-/// `text` with every reference to the footnote `from` made one to `to`.
-fn relabel(text: &str, from: &str, to: &str) -> String {
-    let found = skribisto_model::footnote_numbering::references_in(text, &[from.to_string()]);
-    let needle = format!("[^{from}]");
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    for (start, _) in found {
-        out.push_str(&text[at..start]);
-        out.push_str(&format!("[^{to}]"));
-        at = start + needle.len();
+/// What a question calls a footnote: how it begins, or its label when it says nothing.
+fn footnote_title(f: &FootnoteFile) -> String {
+    match short(&f.body) {
+        body if body.is_empty() => f.label.clone(),
+        body => body,
     }
-    out.push_str(&text[at..]);
+}
+
+fn holiday_id(h: &HolidayFile) -> String {
+    format!("{}|{}", h.label, h.start_date)
+}
+
+fn milestone_id(ms: &MilestoneFile, ids: &Ids) -> String {
+    format!(
+        "{}|{}|{}",
+        ms.label,
+        ms.target_date,
+        ms.target_item
+            .map(|id| ids.key(Kind::Item, id))
+            .unwrap_or_default()
+    )
+}
+
+/// Read as one row a day off or a milestone the two files hold differently because one
+/// of them changed it: it is known by its name and its day, and nothing else says that
+/// the renamed one and the one it was are one. `before` holds the rows of the states
+/// both files were in, the newest first.
+///
+/// Told only when it is sure: `alike` (what the change left as it was) names one row in
+/// each file and one in the newest of those states that has any, and one of the two
+/// files still has that one. `take` then gives that file the other's change. Returned:
+/// which side made each change.
+fn follow_change<T>(
+    mine: &mut [T],
+    other: &mut [T],
+    before: &[&[T]],
+    id: &dyn Fn(&T) -> String,
+    alike: &dyn Fn(&T) -> String,
+    take: &dyn Fn(&mut T, &T),
+) -> Vec<Side> {
+    /// The row of `list` that `alike` names `key`, when there is one and no other.
+    fn only<T>(list: &[T], alike: &dyn Fn(&T) -> String, key: &str) -> Option<usize> {
+        let mut found = (0..list.len()).filter(|at| alike(&list[*at]) == key);
+        found.next().filter(|_| found.next().is_none())
+    }
+    let mut out = Vec::new();
+    for at in 0..mine.len() {
+        let key = alike(&mine[at]);
+        let (Some(_), Some(there)) = (only(mine, alike, &key), only(other, alike, &key)) else {
+            continue;
+        };
+        let was = before
+            .iter()
+            .find(|rows| rows.iter().any(|row| alike(row) == key))
+            .and_then(|rows| Some(id(&rows[only(rows, alike, &key)?])));
+        let (here, in_other) = (id(&mine[at]), id(&other[there]));
+        if here == in_other {
+            continue;
+        }
+        if was.as_ref() == Some(&here) {
+            take(&mut mine[at], &other[there]);
+            out.push(Side::Other);
+        } else if was == Some(in_other) {
+            take(&mut other[there], &mine[at]);
+            out.push(Side::Mine);
+        }
+    }
     out
 }
 
-/// The number a label ends with, as the application gives them (`fn12`).
-fn label_number(label: &str) -> u64 {
-    let digits = label.trim_start_matches(|c: char| !c.is_ascii_digit());
-    digits.parse().unwrap_or(0)
+/// What a question calls a row of a writing plan: its name and its day.
+fn dated(label: &str, day: &str) -> String {
+    [label.trim(), day]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
-/// A footnote label neither file has, as the application makes them
-/// (`fn12`): the one after `next`, or the first free one when the numbers run
-/// out. `labels` holds every label taken, this one included once given.
-fn fresh_label(labels: &mut BTreeSet<String>, next: &mut u64) -> String {
-    loop {
-        *next = next.checked_add(1).unwrap_or(1);
-        let label = format!("fn{next}");
-        if labels.insert(label.clone()) {
-            return label;
+/// Every reply of `b`, each by its comment's identity and its own.
+fn replies_of(b: &WorkBundle) -> BTreeSet<(String, String)> {
+    notes::rows::<CommentFile>(b)
+        .flat_map(|(_, c)| {
+            let id = comment_id(c);
+            c.replies.iter().map(move |r| (id.clone(), reply_id(r)))
+        })
+        .collect()
+}
+
+/// What the replies of the comment `id` say, each by its reply; `None` without it.
+fn said_under<'c>(
+    list: &BTreeMap<String, &'c CommentFile>,
+    id: &str,
+) -> Option<BTreeSet<(String, &'c str)>> {
+    let replies = list.get(id)?.replies.iter();
+    Some(replies.map(|r| (reply_id(r), &*r.body)).collect())
+}
+
+/// The comments of a list by their identity.
+fn by_id(list: &[CommentFile]) -> BTreeMap<String, &CommentFile> {
+    let mut out = BTreeMap::new();
+    for c in list {
+        out.entry(comment_id(c)).or_insert(c);
+    }
+    out
+}
+
+/// Put `comment` where a text it was followed into says it is: whether it moved, and
+/// whether it lost its place.
+fn put_back(comment: &mut CommentFile, mut verdict: comment_anchor::Reanchored) -> (bool, bool) {
+    // A quote that no longer says what is at the place is stored anew, even where the
+    // place itself did not move.
+    if let Some(quote) = verdict.quote.take() {
+        comment.quote_prefix = quote.prefix;
+        comment.quote_exact = quote.exact;
+        comment.quote_exact_truncated = quote.exact_truncated;
+        comment.quote_suffix = quote.suffix;
+        comment.block_ordinal_hint = quote.block_ordinal as u64;
+    }
+    if !verdict.changed {
+        return (false, false);
+    }
+    match verdict.resolution {
+        Resolution::Anchored { start, length } => {
+            comment.range_start = start as u64;
+            comment.range_length = length as u64;
+            comment.orphaned = false;
+            comment.orphan_reason = CommentOrphanReason::NotOrphaned;
+            (true, false)
+        }
+        Resolution::Orphan(reason) => {
+            comment.orphaned = true;
+            comment.orphan_reason = reason;
+            (false, true)
         }
     }
+}
+
+fn anchor_stored(comment: &CommentFile) -> StoredAnchor<'_> {
+    StoredAnchor {
+        is_paragraph: comment.kind == CommentAnchorKind::Paragraph,
+        range_start: comment.range_start,
+        range_length: comment.range_length,
+        quote_prefix: &comment.quote_prefix,
+        quote_exact: &comment.quote_exact,
+        quote_exact_truncated: comment.quote_exact_truncated,
+        quote_suffix: &comment.quote_suffix,
+        block_ordinal_hint: comment.block_ordinal_hint,
+        orphaned: comment.orphaned,
+        orphan_reason: &comment.orphan_reason,
+    }
+}
+
+/// Whether `text` cites the footnote `label`.
+fn cites(text: &str, label: &str) -> bool {
+    !skribisto_model::footnote_numbering::references_in(text, &[label.to_string()]).is_empty()
 }
 
 fn short(text: &str) -> String {
@@ -809,28 +949,220 @@ fn binder_named(name: &str, uid: Uuid) -> String {
 /// words as untitled. A writer's text never holds the mark ([`as_typed`]).
 pub const UNNAMED_BINDER_MARK: char = '\u{1}';
 
+/// What stands between two [`UNNAMED_BINDER_MARK`]s, in parentheses after the name of an
+/// untitled row of the copy that this project has not in use: "Scene 3 (in the copy)".
+/// The number is the copy's own.
+pub const IN_COPY: &str = "copy";
+
+/// How a plan says the name `name` of an untitled row, to be worded in `lang`: between
+/// two [`UNNAMED_BINDER_MARK`]s, read back by [`marked_name`]. An empty `lang` is the
+/// interface's language.
+fn mark_of(name: GeneratedName, lang: &str) -> String {
+    let (kind, n) = match name {
+        GeneratedName::BookEnd => ("book-end", None),
+        GeneratedName::Scene(n) => ("scene", n),
+        GeneratedName::Level(StreamLevel::Book, n) => ("book", n),
+        GeneratedName::Level(StreamLevel::Part, n) => ("part", n),
+        GeneratedName::Level(StreamLevel::Chapter, n) => ("chapter", n),
+    };
+    let lang = as_typed(lang);
+    format!(
+        "{UNNAMED_BINDER_MARK}{kind} {} {lang}{UNNAMED_BINDER_MARK}",
+        n.unwrap_or(0)
+    )
+}
+
+/// The name of an untitled row and the language it is said in, from what stands between
+/// two [`UNNAMED_BINDER_MARK`]s of a plan: `scene 2 fr-FR`, the number `0` when the row
+/// has none. `None` when no such name stands there.
+pub fn marked_name(between: &str) -> Option<(GeneratedName, &str)> {
+    let mut parts = between.splitn(3, ' ');
+    let (kind, n, lang) = (parts.next()?, parts.next()?, parts.next()?);
+    let n = Some(n.parse::<usize>().ok()?).filter(|n| *n > 0);
+    let name = match kind {
+        "book-end" => GeneratedName::BookEnd,
+        "scene" => GeneratedName::Scene(n),
+        "book" => GeneratedName::Level(StreamLevel::Book, n),
+        "part" => GeneratedName::Level(StreamLevel::Part, n),
+        "chapter" => GeneratedName::Level(StreamLevel::Chapter, n),
+        _ => return None,
+    };
+    Some((name, lang))
+}
+
 /// The names a plan resolves its tokens to, from the merged project and the two
 /// files: one name for each item and each binder, whatever row, question or
 /// notice names it.
 ///
-/// An item is named by its title in any of the three, the merged project's first;
-/// with none, by the binder it stands in and its place there, counted from one
-/// among the rows the writer sees (in use, not in the trash): "Manuscript 4". That
-/// place is the one it has in the merged project, or in the first file where it is
-/// in use when it is not in use there. A binder is named by its name in any of the
-/// three; with none, by its place among the binders ([`UNNAMED_BINDER_MARK`]).
+/// An item is named by its title in any of the three, the merged project's first.
+/// With none, it has the name the binder shows it under ("Scene 2",
+/// [`skribisto_model::numbering::generated_name`]), as a mark the window words
+/// ([`marked_name`]). One whose type has no such name (a note) is named by the binder it
+/// stands in and its place there: "Notes 4". The number and the place are the project's
+/// own, which are the ones the writer has before them. For an item the project does not
+/// have, or has in the trash while the copy has it in use, they are the copy's, and the
+/// name says so ([`IN_COPY`]): the project may have a "Scene 3" of its own.
+///
+/// Two untitled items never bear one name: "Scene 2 (Chapter 1)" and "Scene 2
+/// (Chapter 2)" say the chapter, the part and the book as far as it takes, then the
+/// binder and the place in it ([`Untitled::told_apart_by`]).
+///
+/// A binder is named by its name in any of the three; with none, by its place among the
+/// binders ([`UNNAMED_BINDER_MARK`]).
 struct Naming {
     items: BTreeMap<Uuid, String>,
     binders: BTreeMap<Uuid, String>,
 }
 
+/// An item with no title, as one file has it.
+struct Untitled {
+    uid: Uuid,
+    in_use: bool,
+    binder: Uuid,
+    /// Counted from one among the rows in use, those in the trash after them.
+    place: usize,
+    /// Its generated name as a plan says it ([`mark_of`]), for a type that has one.
+    name: Option<String>,
+    /// The chapter, the part and the book it is in, those there are, by the stream (see
+    /// [`numbering::scene_ordinals`]).
+    inside: Vec<Uuid>,
+}
+
+impl Untitled {
+    /// What it is called before it is told apart from another of that name.
+    fn called(&self, binders: &BTreeMap<Uuid, String>) -> String {
+        self.name.clone().unwrap_or_else(|| self.at_place(binders))
+    }
+
+    fn at_place(&self, binders: &BTreeMap<Uuid, String>) -> String {
+        let binder = binders.get(&self.binder).map_or("", String::as_str);
+        format!("{binder} {}", self.place)
+    }
+
+    /// What may tell it apart from another of its name, the simplest first.
+    fn told_apart_by(
+        &self,
+        items: &BTreeMap<Uuid, String>,
+        binders: &BTreeMap<Uuid, String>,
+        binder_marks: &BTreeMap<Uuid, String>,
+    ) -> Vec<String> {
+        let mut inside = self.inside.iter().map(|uid| items.get(uid).cloned());
+        // Three steps for each, so that the binder is said at the same one.
+        let mut out: Vec<String> = (0..3)
+            .map(|_| inside.next().flatten().unwrap_or_default())
+            .collect();
+        if self.name.is_some() {
+            out.push(binders.get(&self.binder).cloned().unwrap_or_default());
+        }
+        out.push(binder_marks.get(&self.binder).cloned().unwrap_or_default());
+        if self.name.is_some() {
+            out.push(self.at_place(binders));
+        }
+        out
+    }
+}
+
+/// Every item of `b` with no title.
+fn untitled(b: &WorkBundle) -> Vec<Untitled> {
+    let rows = || {
+        b.binders
+            .iter()
+            .enumerate()
+            .flat_map(|(at, bb)| bb.items.iter().map(move |it| (at, &it.item)))
+    };
+    let metas: Vec<ItemMeta> = rows()
+        .enumerate()
+        .map(|(at, (binder, item))| ItemMeta {
+            id: at as u64,
+            binder_id: binder as u64,
+            role: item.role.clone(),
+            sub_role: item.sub_role.clone(),
+            indent: item.indent as i32,
+            activated: item.activated,
+            is_exportable: item.is_exportable,
+            exclude_from_numbering: item.exclude_from_numbering,
+        })
+        .collect();
+    let work = &b.manifest.work;
+    let numbers = if work.number_chapters {
+        numbering::number_map(
+            &metas,
+            NumberingRules {
+                part_resets_chapter: work.part_resets_chapter,
+            },
+        )
+    } else {
+        Default::default()
+    };
+    let scenes = numbering::scene_ordinals(&metas);
+    let langs = skribisto_model::language::parse_legacy_list(&work.dict_language.join(" "));
+    let mut out = Vec::new();
+    // The chapter, the part and the book open at this row.
+    let mut open: [Option<Uuid>; 3] = [None; 3];
+    let mut at_binder = None;
+    let (mut in_use, mut in_trash) = (0, 0);
+    for ((binder, item), meta) in rows().zip(&metas) {
+        if at_binder != Some(binder) {
+            at_binder = Some(binder);
+            open = [None; 3];
+            (in_use, in_trash) = (0, 0);
+        }
+        let bb = &b.binders[binder];
+        let place = if item.activated {
+            in_use += 1;
+            in_use
+        } else {
+            in_trash += 1;
+            bb.items.iter().filter(|it| it.item.activated).count() + in_trash
+        };
+        let opens = match numbering::level_of(&item.sub_role) {
+            Some(StreamLevel::Chapter) => Some(0),
+            Some(StreamLevel::Part) => Some(1),
+            Some(StreamLevel::Book) => Some(2),
+            None if item.sub_role.closes_book() => Some(1),
+            None => None,
+        };
+        if item.title.trim().is_empty() {
+            let name = numbering::generated_name(
+                &item.sub_role,
+                numbers.get(&meta.id),
+                scenes.get(&meta.id).copied(),
+            );
+            let lang = numbering::naming_language(&item.dict_language, &langs);
+            out.push(Untitled {
+                uid: item.uid,
+                in_use: item.activated,
+                binder: bb.binder.uid,
+                place,
+                name: name.map(|name| mark_of(name, lang)),
+                inside: open[opens.map_or(0, |level| level + 1)..]
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect(),
+            });
+        }
+        if let (Some(level), true) = (opens, item.activated) {
+            open[..=level].fill(None);
+            if item.sub_role.closes_book() {
+                open[2] = None;
+            } else {
+                open[level] = Some(item.uid);
+            }
+        }
+    }
+    out
+}
+
 impl Naming {
     fn of(bundles: [&WorkBundle; 3]) -> Self {
         let mut binders: BTreeMap<Uuid, String> = BTreeMap::new();
-        let mut places: BTreeMap<Uuid, usize> = BTreeMap::new();
+        let mut binder_marks: BTreeMap<Uuid, String> = BTreeMap::new();
         for b in bundles {
             for (at, bb) in b.binders.iter().enumerate() {
-                places.entry(bb.binder.uid).or_insert(at + 1);
+                binder_marks.entry(bb.binder.uid).or_insert_with(|| {
+                    format!("{UNNAMED_BINDER_MARK}{}{UNNAMED_BINDER_MARK}", at + 1)
+                });
                 if !bb.binder.name.trim().is_empty() {
                     binders
                         .entry(bb.binder.uid)
@@ -838,10 +1170,8 @@ impl Naming {
                 }
             }
         }
-        for (uid, place) in &places {
-            binders
-                .entry(*uid)
-                .or_insert_with(|| format!("{UNNAMED_BINDER_MARK}{place}{UNNAMED_BINDER_MARK}"));
+        for (uid, mark) in &binder_marks {
+            binders.entry(*uid).or_insert_with(|| mark.clone());
         }
         let mut items: BTreeMap<Uuid, String> = BTreeMap::new();
         for b in bundles {
@@ -855,22 +1185,67 @@ impl Naming {
                 }
             }
         }
-        // In use first, then anywhere: the place the writer sees it at.
-        for in_use_only in [true, false] {
-            for b in bundles {
-                for bb in &b.binders {
-                    let binder = binders.get(&bb.binder.uid).cloned().unwrap_or_default();
-                    let mut place = 0;
-                    for it in &bb.items {
-                        if in_use_only && !it.item.activated {
-                            continue;
-                        }
-                        place += 1;
-                        items
-                            .entry(it.item.uid)
-                            .or_insert_with(|| format!("{binder} {place}"));
+        // Where it is in use first, the project before the copy. The merged project has
+        // no say: its numbers move with the answers.
+        let [_, mine, other] = bundles;
+        let mut rows: Vec<(bool, Untitled)> = [(false, mine), (true, other)]
+            .into_iter()
+            .flat_map(|(in_copy, b)| untitled(b).into_iter().map(move |row| (in_copy, row)))
+            .collect();
+        rows.sort_by_key(|(in_copy, row)| (!row.in_use, *in_copy));
+        rows.retain(|(_, row)| match items.entry(row.uid) {
+            Entry::Vacant(at) => {
+                at.insert(row.called(&binders));
+                true
+            }
+            Entry::Occupied(_) => false,
+        });
+        // Each with what is said after its name.
+        struct Said {
+            uid: Uuid,
+            name: String,
+            in_copy: bool,
+            after: Vec<String>,
+            apart: Vec<String>,
+        }
+        let mut said: Vec<Said> = rows
+            .into_iter()
+            .map(|(in_copy, row)| Said {
+                uid: row.uid,
+                name: row.called(&binders),
+                in_copy,
+                after: Vec::new(),
+                apart: row.told_apart_by(&items, &binders, &binder_marks),
+            })
+            .collect();
+        let steps = said.iter().map(|one| one.apart.len()).max();
+        for step in 0..steps.unwrap_or(0) {
+            let mut alike: BTreeMap<(String, bool, Vec<String>), Vec<usize>> = BTreeMap::new();
+            for (at, one) in said.iter().enumerate() {
+                let key = (one.name.clone(), one.in_copy, one.after.clone());
+                alike.entry(key).or_default().push(at);
+            }
+            for group in alike.into_values() {
+                let apart = |at: usize| said[at].apart.get(step).cloned().unwrap_or_default();
+                let by: Vec<String> = group.iter().map(|at| apart(*at)).collect();
+                if by.iter().all(|one| *one == by[0]) {
+                    continue;
+                }
+                for (at, by) in group.into_iter().zip(by) {
+                    if !by.is_empty() {
+                        said[at].after.push(by);
                     }
                 }
+            }
+        }
+        for mut one in said {
+            if one.in_copy {
+                let mark = format!("{UNNAMED_BINDER_MARK}{IN_COPY}{UNNAMED_BINDER_MARK}");
+                one.after.push(mark);
+            }
+            if !one.after.is_empty() {
+                let name = format!("{} ({})", one.name, one.after.join(", "));
+                items.insert(one.uid, name);
             }
         }
         Naming { items, binders }
@@ -990,6 +1365,38 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         }
     }
     rekey(&mut o, &mut ids, Which::Other, &unify);
+    // Each text of the two files as it is there, which is how its history names it.
+    let (written_m, written_o) = (prose_in(&m), prose_in(&o));
+    // One label for one footnote and one place for one comment, before anything is
+    // compared (`crate::notes`).
+    let mut common_texts = found.texts.clone();
+    let comments_were = [places::<CommentFile>(&m), places::<CommentFile>(&o)];
+    let (mut labels, comments_moved_to, footnotes_moved_to) = {
+        let mut states: Vec<&mut WorkBundle> = base_bundles
+            .iter_mut()
+            .chain(before_bundles.iter_mut())
+            .collect();
+        let numbers: BTreeMap<(Uuid, &str), u64> = [&m, &o]
+            .into_iter()
+            .flat_map(notes::items_of)
+            .flat_map(|it| {
+                let uid = ids.uid(Kind::Item, it.item.file_id);
+                it.item.prose_refs.iter().filter_map(move |r| {
+                    Some(((uid, skrib_format::prose_kind(&r.role)?), r.file_id))
+                })
+            })
+            .collect();
+        let versions = common_texts
+            .iter_mut()
+            .map(|((uid, kind), t)| (numbers.get(&(*uid, kind.as_str())).copied(), &mut t.text));
+        let labels = Labels::settle(&mut m, &mut o, &mut states, versions);
+        let name = |text: u64| ids.key(Kind::Content, text);
+        (
+            labels,
+            notes::align::<CommentFile>(&mut m, &mut o, &mut states, &name),
+            notes::align::<FootnoteFile>(&mut m, &mut o, &mut states, &name),
+        )
+    };
     let bases: Vec<&WorkBundle> = base_bundles.iter().collect();
     // One word whichever way its letters were typed, its case kept: the
     // dictionary matches case (and `ids` keys it the same way).
@@ -999,9 +1406,15 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         Some(id) => ids.key(Kind::Item, id),
         None => String::new(),
     };
-    // The rows of those earlier states, by the key `merge_rows` gives them. Not the
-    // pictures: one that stays where it was removed changes no text, and one a text
-    // shows stays whatever is answered.
+    // The rows of those earlier states, by the key `merge_rows` gives them. The comments
+    // and footnotes of a text are noted where it is merged (`notes_before`). Not noted,
+    // because nothing the writer deleted can come back by them:
+    // - the pictures: the application deletes none. One no text shows any more stays in
+    //   the file, seen nowhere, and one a text shows stays whatever is answered;
+    // - an item's title rows and texts: they go with their item, which is asked about. A
+    //   title cleared is an empty row, not a row that is gone;
+    // - the entries of the trash: one stays only over an item or a binder that is in the
+    //   trash of the merged project, and each of those is decided by itself.
     for b in &before_bundles {
         let mut known = |prefix: &str, id: String| cx.known_before.insert(format!("{prefix}/{id}"));
         for t in &b.tags {
@@ -1026,10 +1439,44 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             known("binder", ids.key(Kind::Binder, bb.binder.file_id));
         }
         for p in &b.paces {
-            known("pace", pace_id(p));
+            let id = pace_id(p);
+            for h in &p.holidays {
+                known("pace", format!("{id}/holiday/{}", holiday_id(h)));
+            }
+            for ms in &p.milestones {
+                known("pace", format!("{id}/milestone/{}", milestone_id(ms, &ids)));
+            }
+            known("pace", id);
         }
     }
-
+    // The comments, replies and footnotes of those states: one that a single file still
+    // has on a text both have was deleted in the other.
+    let comments_before: BTreeSet<String> = before_bundles
+        .iter()
+        .flat_map(places::<CommentFile>)
+        .map(|(id, _)| id)
+        .collect();
+    let replies_before: BTreeSet<(String, String)> =
+        before_bundles.iter().flat_map(replies_of).collect();
+    let footnotes_before: BTreeSet<String> = before_bundles
+        .iter()
+        .flat_map(places::<FootnoteFile>)
+        .map(|(id, _)| id)
+        .collect();
+    let shared_texts = notes::shared_texts(&m, &o);
+    // A detached one is asked about when the other file has it nowhere, and nothing is
+    // asked about it on a text already.
+    let detached_and_gone = |id: &str, here: &notes::Places, there: &notes::Places| {
+        let asked_on_a_text = here[id].iter().any(|place| match place {
+            notes::Place::Text(text) => shared_texts.contains(text),
+            notes::Place::Detached => false,
+        });
+        !there.contains_key(id) && !asked_on_a_text
+    };
+    let footnote_shown = |f: &FootnoteFile| match footnote_title(f) {
+        title if title == f.label => labels.had(&f.label).to_string(),
+        title => title,
+    };
     // What each file refers to. A row one side removed while the other came
     // to refer to it was changed by that other side: its removal is asked.
     // "Came to refer" is a matter of each referrer: a status one scene wore
@@ -1727,7 +2174,29 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 || is.under.iter().any(|child| !fb.contains_key(child))
         })
     };
-    let item_changed = |id: u64, side: Side| changed_since(&fbs, id, side);
+    // The texts each side moved a comment into, now that every state has it there.
+    let moved_into = [Side::Mine, Side::Other].map(|side| -> BTreeSet<u64> {
+        let were = &comments_were[usize::from(side == Side::Other)];
+        comments_moved_to
+            .iter()
+            .filter(|(id, to)| were.get(*id).is_some_and(|at| at.contains(&to.home)))
+            .filter_map(|(_, to)| match to.home {
+                notes::Place::Text(text) => Some(text),
+                notes::Place::Detached => None,
+            })
+            .collect()
+    });
+    let item_changed = |id: u64, side: Side| {
+        let (now, texts) = match side {
+            Side::Mine => (&fm, &moved_into[0]),
+            Side::Other => (&fo, &moved_into[1]),
+        };
+        let comment_put_there = now.get(&id).is_some_and(|f| {
+            let mut refs = f.it.item.prose_refs.iter();
+            refs.any(|r| texts.contains(&r.file_id))
+        });
+        comment_put_there || changed_since(&fbs, id, side)
+    };
     // The earlier states both files were in, when what they last had in common is
     // known by name only. What was done between the two is unknown: a row one side
     // removed goes by itself only from the other's trash, as one of these states held
@@ -1757,10 +2226,11 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             continue;
         };
         let key = format!("item/{}", item_uid(*id).hyphenated());
+        let title = item_named(&flat.it.item.title, flat.it.item.uid);
         let at = At {
             key: &key,
             kind: RowKind::Item,
-            title: &flat.it.item.title,
+            title: &title,
         };
         // Nowhere in what the two had in common: added. In all of it and
         // unchanged: removed by the other side. Else the writer is asked.
@@ -1774,7 +2244,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 return false;
             };
             let text = flat.it.prose.get(&pr.file_id).map_or("", String::as_str);
-            match found.texts.get(&(item_uid(*id), kind.to_string())) {
+            match common_texts.get(&(item_uid(*id), kind.to_string())) {
                 Some(was) => text != was.text,
                 None => !text.trim().is_empty(),
             }
@@ -1798,7 +2268,6 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 Side::Mine => Choice::Mine,
                 Side::Other => Choice::Other,
             };
-            let title = item_named(&flat.it.item.title, flat.it.item.uid);
             let chosen = cx.conflict(
                 &at,
                 Conflict {
@@ -1815,7 +2284,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                     } else {
                         String::new()
                     },
-                    base: title,
+                    base: title.clone(),
                     default: Some(stay),
                     allowed: vec![Choice::Mine, Choice::Other],
                     chosen: None,
@@ -1943,21 +2412,45 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     let mut items: BTreeMap<u64, BundledItem> = BTreeMap::new();
     // The footnotes whose reference the merged text does not hold: kept,
     // with those no text cites.
-    let mut detached_footnotes: Vec<FootnoteFile> = Vec::new();
-    // The highest number a footnote label has in either file: a label made
-    // here is one neither has.
-    let mut labels: BTreeSet<String> = [&m, &o]
-        .into_iter()
-        .flat_map(|b| {
-            b.binders
-                .iter()
-                .flat_map(|bb| &bb.items)
-                .flat_map(|it| it.footnotes.values().flatten())
-                .chain(&b.orphan_footnotes)
-        })
-        .map(|f| f.label.clone())
-        .collect();
-    let mut highest_label: u64 = labels.iter().map(|l| label_number(l)).max().unwrap_or(0);
+    let mut detached_footnotes: Vec<(String, FootnoteFile)> = Vec::new();
+    let notes_key = |c: u64, item: Uuid| {
+        let text = ids.key(Kind::Content, c);
+        let kind = text.rsplit(':').next().unwrap_or("text").to_string();
+        format!("notes/{}/{kind}", item.hyphenated())
+    };
+    // The footnotes the writer answered to remove, by label, each with the file that
+    // still has it. Read ahead of their questions, because their marks may stand in any
+    // text.
+    let removed_footnotes: BTreeMap<String, Side> = {
+        let mut out = BTreeMap::new();
+        for (b, side) in [(&m, Side::Mine), (&o, Side::Other)] {
+            let items: BTreeMap<u64, u64> = notes::items_of(b)
+                .flat_map(|it| {
+                    let refs = it.item.prose_refs.iter();
+                    refs.map(|r| (r.file_id, it.item.file_id))
+                })
+                .collect();
+            for (place, note) in notes::rows::<FootnoteFile>(b) {
+                if !labels.one_sided.contains(&note.label) {
+                    continue;
+                }
+                let id = footnote_id(note);
+                let key = match place {
+                    notes::Place::Text(c) if shared_texts.contains(&c) => {
+                        format!("{}/footnote/{id}", notes_key(c, item_uid(items[&c])))
+                    }
+                    notes::Place::Text(_) => continue,
+                    notes::Place::Detached => format!("notes/detached/footnote/{id}"),
+                };
+                let answer = inputs.choices.get(&format!("{key}/removed"));
+                if answer.and_then(|choice| choice.side()) == Some(side.opposite()) {
+                    out.insert(note.label.clone(), side);
+                }
+            }
+        }
+        out
+    };
+    let removed_labels: BTreeSet<String> = removed_footnotes.keys().cloned().collect();
     // The moments of the saves each file's own line made after the common
     // states (`lineage::Record::moments_after`): what tells a version a file
     // held since the two parted from one it held before. `None` when a file
@@ -2108,81 +2601,9 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 title: &title,
             };
             let footnotes_in = |f: &Flat<'_>| f.it.footnotes.get(&c).cloned().unwrap_or_default();
-            let (mut mine_notes, mut other_notes) = (footnotes_in(mine), footnotes_in(other));
+            let (mine_notes, other_notes) = (footnotes_in(mine), footnotes_in(other));
             let base_notes: Vec<Vec<FootnoteFile>> = was.iter().map(|f| footnotes_in(f)).collect();
-            let (mut mt, mut ot) = (mine_prose.get(&c).cloned(), other_prose.get(&c).cloned());
-            // Two footnotes under one label, one in each file: a text can
-            // name only one of them. The one made later takes a label
-            // neither file has, in its text and on its row, before anything
-            // is compared.
-            for index in 0..other_notes.len() {
-                let label = other_notes[index].label.clone();
-                let theirs = footnote_id(&other_notes[index]);
-                // The same footnote under another label on one side was
-                // given that label there: a change like any other.
-                if mine_notes.iter().any(|f| footnote_id(f) == theirs) {
-                    continue;
-                }
-                let Some(ours) = mine_notes.iter().position(|f| {
-                    f.label == label
-                        && !other_notes
-                            .iter()
-                            .any(|theirs| footnote_id(theirs) == footnote_id(f))
-                }) else {
-                    continue;
-                };
-                // One of the two was removed by the other file, which left
-                // this text as it was: that file's text is the merged one,
-                // and it names its own footnote alone.
-                let left_alone = |text: &Option<String>, notes: &[FootnoteFile], id: &str| {
-                    let of = |notes: &[FootnoteFile]| {
-                        notes.iter().find(|f| footnote_id(f) == id).cloned()
-                    };
-                    !was.is_empty()
-                        && was.iter().all(|f| {
-                            f.it.prose.get(&c) == text.as_ref() && of(&footnotes_in(f)) == of(notes)
-                        })
-                };
-                if left_alone(&ot, &other_notes, &theirs)
-                    || left_alone(&mt, &mine_notes, &footnote_id(&mine_notes[ours]))
-                {
-                    continue;
-                }
-                let in_common = |id: &str| {
-                    !base_notes.is_empty()
-                        && base_notes
-                            .iter()
-                            .all(|notes| notes.iter().any(|f| footnote_id(f) == id))
-                };
-                let rename_mine = in_common(&theirs) && !in_common(&footnote_id(&mine_notes[ours]));
-                let fresh = fresh_label(&mut labels, &mut highest_label);
-                let (side, notes, text, at) = if rename_mine {
-                    (Side::Mine, &mut mine_notes, &mut mt, ours)
-                } else {
-                    (Side::Other, &mut other_notes, &mut ot, index)
-                };
-                notes[at].label = fresh.clone();
-                if let Some(text) = text {
-                    *text = relabel(text, &label, &fresh);
-                }
-                let notes_key = format!(
-                    "notes/{}/{}",
-                    uid.hyphenated(),
-                    content_key(c).rsplit(':').next().unwrap_or(kind)
-                );
-                cx.changed(
-                    &At {
-                        key: &notes_key,
-                        kind: RowKind::Note,
-                        title: &title,
-                    },
-                    side,
-                );
-                cx.notice(Notice::FootnoteRelabelled {
-                    item: subject.clone(),
-                });
-            }
-            let (mt, ot) = (mt.as_ref(), ot.as_ref());
+            let (mt, ot) = (mine_prose.get(&c), other_prose.get(&c));
             // The common version: the common state's, an empty text when
             // that state had the item without this text, else the version
             // the two histories show.
@@ -2195,8 +2616,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             }));
             let from_common_state = matches!(in_common, Some(Some(_)));
             let known_base: Option<String> = in_common.flatten().or_else(|| {
-                found
-                    .texts
+                common_texts
                     .get(&(uid, kind.to_string()))
                     .map(|t| t.text.clone())
             });
@@ -2217,15 +2637,17 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             } else {
                 &after_fork
             };
+            let written =
+                |texts: &BTreeMap<u64, String>| texts.get(&c).cloned().unwrap_or_default();
             let known_base = match (&known_base, mt, ot) {
                 (Some(base), Some(mt), Some(ot)) if mt != ot => {
                     let left = |log: &skrib_format::history::HistoryLog,
                                 after: &Option<BTreeSet<String>>,
-                                version: &str| {
+                                version: String| {
                         let Some(after) = after else {
                             return false;
                         };
-                        let version = skrib_format::lineage::text_hash(version);
+                        let version = skrib_format::lineage::text_hash(&version);
                         log.entries.iter().any(|e| {
                             !e.another_line
                                 && e.item_uid == uid
@@ -2234,9 +2656,11 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                                 && after.contains(&e.at)
                         })
                     };
-                    if mt == base && left(&inputs.mine.history, &after.0, ot) {
+                    if mt == base && left(&inputs.mine.history, &after.0, written(&written_o)) {
                         Some(ot.clone())
-                    } else if ot == base && left(&inputs.other.history, &after.1, mt) {
+                    } else if ot == base
+                        && left(&inputs.other.history, &after.1, written(&written_m))
+                    {
                         Some(mt.clone())
                     } else {
                         known_base
@@ -2322,42 +2746,69 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 (None, None) => String::new(),
             };
 
-            // Comments and footnotes of this text.
-            let notes_key = format!(
-                "notes/{}/{}",
-                uid.hyphenated(),
-                content_key(c).rsplit(':').next().unwrap_or(kind)
-            );
+            // Comments and footnotes of this text. With a text only one of the two has,
+            // they stay as that text does, and none is asked about by itself.
+            let notes_key = notes_key(c, uid);
+            let both_have_it = mt.is_some() && ot.is_some();
+            for note in mine_notes.iter().chain(&other_notes) {
+                let id = footnote_id(note);
+                if both_have_it && footnotes_before.contains(&id) {
+                    cx.known_before.insert(format!("{notes_key}/footnote/{id}"));
+                }
+            }
+            // A footnote answered to be removed goes with its marks, wherever they are.
+            // (Its question is asked where its row is.)
+            for label in cited(&text) {
+                if let Some(side) = removed_footnotes.get(&label) {
+                    cx.changed(&text_at, side.opposite());
+                }
+            }
+            let text = without_marks(&text, &removed_labels);
+            if let Some(versions) = texts.get_mut(&text_key) {
+                versions.merged.clone_from(&text);
+            }
             let notes_at = At {
                 key: &notes_key,
                 kind: RowKind::Note,
                 title: &title,
             };
-            let none: Vec<CommentFile> = Vec::new();
             let comments_in = |f: &Flat<'_>| f.it.comments.get(&c).cloned().unwrap_or_default();
             let (mc, oc) = (comments_in(mine), comments_in(other));
             let bcs: Vec<Vec<CommentFile>> = was.iter().map(|f| comments_in(f)).collect();
+            let (mine_by_id, other_by_id) = (by_id(&mc), by_id(&oc));
+            let base_by_id: Vec<_> = bcs.iter().map(|bc| by_id(bc)).collect();
+            for comment in mc.iter().chain(&oc) {
+                let id = comment_id(comment);
+                if both_have_it && comments_before.contains(&id) {
+                    cx.known_before.insert(format!("{notes_key}/{id}"));
+                }
+                for reply in comment.replies.iter().map(reply_id) {
+                    let known = (id.clone(), reply);
+                    if both_have_it && replies_before.contains(&known) {
+                        cx.known_before
+                            .insert(format!("{notes_key}/{id}/reply/{}", known.1));
+                    }
+                }
+            }
             let mut comments = merge_rows(
                 &mut cx,
                 &Rows::<CommentFile> {
                     kind: RowKind::Note,
                     prefix: &notes_key,
                     id: &comment_id,
-                    title: &|c| short(&c.body),
+                    title: &comment_title,
                     spec: sp(&show, &rule_comment),
                     on: Some(notes_at),
                     also_changed: &|id, side| {
-                        let replies = |list: &[CommentFile]| {
-                            list.iter()
-                                .find(|c| comment_id(c) == id)
-                                .map(|c| c.replies.len())
-                        };
-                        let now = match side {
-                            Side::Mine => &mc,
-                            Side::Other => &oc,
-                        };
-                        bcs.is_empty() && replies(&none) != replies(now)
-                            || bcs.iter().any(|bc| replies(bc) != replies(now))
+                        let now = said_under(
+                            match side {
+                                Side::Mine => &mine_by_id,
+                                Side::Other => &other_by_id,
+                            },
+                            id,
+                        );
+                        base_by_id.is_empty() && now.is_some()
+                            || base_by_id.iter().any(|was| said_under(was, id) != now)
                     },
                     ordered: false,
                 },
@@ -2368,11 +2819,13 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             let mut plain_text: Option<Option<(String, Vec<usize>)>> = None;
             for comment in &mut comments {
                 let id = comment_id(comment);
-                let of = |list: &[CommentFile]| list.iter().find(|c| comment_id(c) == id).cloned();
                 let (in_mine, in_other, in_base) = (
-                    of(&mc),
-                    of(&oc),
-                    bcs.iter().filter_map(|bc| of(bc)).collect::<Vec<_>>(),
+                    mine_by_id.get(&id).map(|c| (*c).clone()),
+                    other_by_id.get(&id).map(|c| (*c).clone()),
+                    base_by_id
+                        .iter()
+                        .filter_map(|bc| bc.get(&id).map(|c| (*c).clone()))
+                        .collect::<Vec<_>>(),
                 );
                 if let (Some(a), Some(b)) = (&in_mine, &in_other) {
                     comment.replies = merge_rows(
@@ -2399,28 +2852,16 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 // that side put it, by its stored words and offsets, not
                 // where the other side's offsets would put it in a text they
                 // were never about.
-                let anchor_of = |from: &CommentFile, to: &mut CommentFile| {
-                    to.kind = from.kind.clone();
-                    to.range_start = from.range_start;
-                    to.range_length = from.range_length;
-                    to.quote_prefix = from.quote_prefix.clone();
-                    to.quote_exact = from.quote_exact.clone();
-                    to.quote_exact_truncated = from.quote_exact_truncated;
-                    to.quote_suffix = from.quote_suffix.clone();
-                    to.block_ordinal_hint = from.block_ordinal_hint;
-                    to.orphaned = from.orphaned;
-                    to.orphan_reason = from.orphan_reason.clone();
-                };
                 let was_detached = comment.orphaned;
                 if ot == Some(&text)
                     && mt != Some(&text)
                     && let Some(theirs) = &in_other
                 {
-                    anchor_of(theirs, comment);
+                    notes::Note::stand_as(comment, theirs);
                 } else if mt == Some(&text)
                     && let Some(ours) = &in_mine
                 {
-                    anchor_of(ours, comment);
+                    notes::Note::stand_as(comment, ours);
                 }
                 if comment.orphaned
                     && !was_detached
@@ -2455,18 +2896,8 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 let Some((plain, starts)) = read else {
                     continue;
                 };
-                let stored = StoredAnchor {
-                    is_paragraph: comment.kind == CommentAnchorKind::Paragraph,
-                    range_start: comment.range_start,
-                    range_length: comment.range_length,
-                    quote_prefix: &comment.quote_prefix,
-                    quote_exact: &comment.quote_exact,
-                    quote_exact_truncated: comment.quote_exact_truncated,
-                    quote_suffix: &comment.quote_suffix,
-                    block_ordinal_hint: comment.block_ordinal_hint,
-                    orphaned: comment.orphaned,
-                    orphan_reason: &comment.orphan_reason,
-                };
+                let held = comment.clone();
+                let stored = anchor_stored(&held);
                 // The side whose text the comment's stored place is in: a side
                 // holding this very row, whose text has the comment's words at
                 // that place. A row both sides hold is in step with one text at
@@ -2570,34 +3001,13 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                         };
                     }
                 }
-                // A quote that no longer says what is at the place is stored
-                // anew, even where the place itself did not move.
-                if let Some(quote) = verdict.quote.take() {
-                    comment.quote_prefix = quote.prefix;
-                    comment.quote_exact = quote.exact;
-                    comment.quote_exact_truncated = quote.exact_truncated;
-                    comment.quote_suffix = quote.suffix;
-                    comment.block_ordinal_hint = quote.block_ordinal as u64;
-                }
-                if !verdict.changed {
-                    continue;
-                }
-                match verdict.resolution {
-                    Resolution::Anchored { start, length } => {
-                        comment.range_start = start as u64;
-                        comment.range_length = length as u64;
-                        comment.orphaned = false;
-                        comment.orphan_reason = CommentOrphanReason::NotOrphaned;
-                        comments_moved += 1;
-                    }
-                    Resolution::Orphan(reason) => {
-                        comment.orphaned = true;
-                        comment.orphan_reason = reason;
-                        comments_orphaned += 1;
-                        cx.notice(Notice::CommentDetached {
-                            item: subject.clone(),
-                        });
-                    }
+                let (moved, orphaned) = put_back(comment, verdict);
+                comments_moved += u64::from(moved);
+                if orphaned {
+                    comments_orphaned += 1;
+                    cx.notice(Notice::CommentDetached {
+                        item: subject.clone(),
+                    });
                 }
             }
             let mut footnotes = merge_rows(
@@ -2606,7 +3016,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                     kind: RowKind::Note,
                     prefix: &format!("{notes_key}/footnote"),
                     id: &footnote_id,
-                    title: &|f| f.label.clone(),
+                    title: &footnote_shown,
                     spec: sp(&show, &usual),
                     on: Some(notes_at),
                     also_changed: &nothing_else,
@@ -2651,10 +3061,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             if !leave.is_empty() {
                 cx.changed(&notes_at, Side::Mine);
                 cx.changed(&notes_at, Side::Other);
-                cx.notice(Notice::FootnoteDetached {
-                    item: subject.clone(),
-                });
-                detached_footnotes.extend(leave);
+                detached_footnotes.extend(leave.into_iter().map(|note| (subject.clone(), note)));
             }
             merged.prose.insert(c, text);
             if !comments.is_empty() {
@@ -2747,13 +3154,49 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         }
     }
 
+    let (comments_m, comments_o) = (places::<CommentFile>(&m), places::<CommentFile>(&o));
+    let (replies_m, replies_o) = (replies_of(&m), replies_of(&o));
+    for (list, here, there) in [
+        (&m.orphan_comments, &comments_m, &comments_o),
+        (&o.orphan_comments, &comments_o, &comments_m),
+    ] {
+        for comment in list {
+            let id = comment_id(comment);
+            if comments_before.contains(&id) && detached_and_gone(&id, here, there) {
+                cx.known_before.insert(format!("notes/detached/{id}"));
+            }
+            for reply in comment.replies.iter().map(reply_id) {
+                let known = (id.clone(), reply);
+                if replies_before.contains(&known)
+                    && !(replies_m.contains(&known) && replies_o.contains(&known))
+                {
+                    cx.known_before
+                        .insert(format!("notes/detached/{id}/reply/{}", known.1));
+                }
+            }
+        }
+    }
+    let (footnotes_m, footnotes_o) = (places::<FootnoteFile>(&m), places::<FootnoteFile>(&o));
+    for (list, here, there) in [
+        (&m.orphan_footnotes, &footnotes_m, &footnotes_o),
+        (&o.orphan_footnotes, &footnotes_o, &footnotes_m),
+    ] {
+        for id in list.iter().map(footnote_id) {
+            if footnotes_before.contains(&id) && detached_and_gone(&id, here, there) {
+                cx.known_before
+                    .insert(format!("notes/detached/footnote/{id}"));
+            }
+        }
+    }
+    let (detached_m, detached_o) = (by_id(&m.orphan_comments), by_id(&o.orphan_comments));
+    let detached_bases: Vec<_> = bases.iter().map(|b| by_id(&b.orphan_comments)).collect();
     out.orphan_comments = merge_rows(
         &mut cx,
         &Rows::<CommentFile> {
             kind: RowKind::Note,
             prefix: "notes/detached",
             id: &comment_id,
-            title: &|c| short(&c.body),
+            title: &comment_title,
             spec: sp(&show, &|field| {
                 if field == "replies" {
                     Rule::Skip
@@ -2762,20 +3205,61 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
                 }
             }),
             on: None,
-            also_changed: &nothing_else,
+            // A reply is a change of its comment: one written since is not lost with a
+            // comment the other file deleted.
+            also_changed: &|id, side| {
+                let now = said_under(
+                    match side {
+                        Side::Mine => &detached_m,
+                        Side::Other => &detached_o,
+                    },
+                    id,
+                );
+                detached_bases.iter().any(|was| said_under(was, id) != now)
+            },
             ordered: false,
         },
         &each(&bases, |b| b.orphan_comments.as_slice()),
         &m.orphan_comments,
         &o.orphan_comments,
     );
+    for comment in &mut out.orphan_comments {
+        let id = comment_id(comment);
+        let (Some(mine), Some(other)) = (detached_m.get(&id), detached_o.get(&id)) else {
+            continue;
+        };
+        let key = format!("notes/detached/{id}");
+        comment.replies = merge_rows(
+            &mut cx,
+            &Rows::<CommentReplyFile> {
+                kind: RowKind::Note,
+                prefix: &format!("{key}/reply"),
+                id: &reply_id,
+                title: &|r| short(&r.body),
+                spec: sp(&show, &usual),
+                on: Some(At {
+                    key: &key,
+                    kind: RowKind::Note,
+                    title: &comment_title(comment),
+                }),
+                also_changed: &nothing_else,
+                ordered: false,
+            },
+            &detached_bases
+                .iter()
+                .filter_map(|was| was.get(&id).map(|c| c.replies.as_slice()))
+                .collect::<Vec<_>>(),
+            &mine.replies,
+            &other.replies,
+        );
+    }
     out.orphan_footnotes = merge_rows(
         &mut cx,
         &Rows::<FootnoteFile> {
             kind: RowKind::Note,
             prefix: "notes/detached/footnote",
             id: &footnote_id,
-            title: &|f| f.label.clone(),
+            title: &footnote_shown,
             spec: sp(&show, &usual),
             on: None,
             also_changed: &nothing_else,
@@ -2785,11 +3269,254 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
         &m.orphan_footnotes,
         &o.orphan_footnotes,
     );
-    for note in detached_footnotes {
+
+    // A text only one file has, kept as it is there: a footnote removed leaves it too.
+    for it in items.values_mut() {
+        for (c, text) in &mut it.prose {
+            let without = without_marks(text, &removed_labels);
+            if without == *text {
+                continue;
+            }
+            if let Some(list) = it.comments.get_mut(c)
+                && let Ok((old, _)) = skrib_format::convert::djot_plain_text(text)
+                && let Ok((plain, starts)) = skrib_format::convert::djot_plain_text(&without)
+            {
+                let followed = comment_anchor::Rewrite::new(&old, &plain, &starts);
+                for comment in list {
+                    let held = comment.clone();
+                    put_back(comment, followed.reanchor(&anchor_stored(&held)));
+                }
+            }
+            *text = without;
+        }
+        for list in it.footnotes.values_mut() {
+            list.retain(|f| !removed_labels.contains(&f.label));
+        }
+    }
+    out.orphan_footnotes
+        .retain(|f| !removed_labels.contains(&f.label));
+
+    // ── One place for each comment and each footnote ────────────────────────
+    // A comment held twice under one identity, on its text and detached, is one comment.
+    // An earlier merge that kept a scene the other file had deleted could leave it so.
+    // Answered to be removed, it goes from both places.
+    let mut comments_gone: BTreeSet<(String, String)> = BTreeSet::new();
+    for (b, there, side) in [
+        (&m, &comments_o, Side::Mine),
+        (&o, &comments_m, Side::Other),
+    ] {
+        for it in notes::items_of(b) {
+            for (c, list) in &it.comments {
+                for comment in list {
+                    let id = comment_id(comment);
+                    let place = notes::Place::Text(*c);
+                    if there.get(&id).is_none_or(|at| at.contains(&place)) {
+                        continue;
+                    }
+                    let key = format!("{}/{id}", notes_key(*c, item_uid(it.item.file_id)));
+                    let answer = inputs.choices.get(&format!("{key}/removed"));
+                    if answer.and_then(|choice| choice.side()) == Some(side.opposite()) {
+                        comments_gone.insert((id, comment.body.clone()));
+                    }
+                }
+            }
+        }
+    }
+    out.orphan_comments
+        .retain(|c| !comments_gone.contains(&(comment_id(c), c.body.clone())));
+    // The replies each comment has or had in each place: one its other row has, and that
+    // was never there, was written on that other row, and is kept with it.
+    let replies_seen: BTreeSet<(notes::Place, String, String)> = [&m, &o]
+        .into_iter()
+        .chain(&base_bundles)
+        .chain(&before_bundles)
+        .flat_map(notes::rows::<CommentFile>)
+        .flat_map(|(place, c)| {
+            let id = comment_id(c);
+            let of = move |r: &CommentReplyFile| (place, id.clone(), reply_id(r));
+            c.replies.iter().map(of).collect::<Vec<_>>()
+        })
+        .collect();
+    notes::one_place(
+        &mut items,
+        &mut out.orphan_comments,
+        |id, mut rows: Vec<(notes::Place, CommentFile)>| {
+            if let Some(one) = notes::moved_home(&rows, comments_moved_to.get(id)) {
+                return vec![one];
+            }
+            let (place, mut kept) = rows.remove(0);
+            rows.retain(|(_, twin)| {
+                twin.body != kept.body || {
+                    for reply in &twin.replies {
+                        let known = (place, id.to_string(), reply_id(reply));
+                        let there = kept.replies.iter().any(|r| reply_id(r) == known.2);
+                        if !there && !replies_seen.contains(&known) {
+                            kept.replies.push(reply.clone());
+                        }
+                    }
+                    false
+                }
+            });
+            rows.insert(0, (place, kept));
+            rows
+        },
+    );
+    let mut left_their_text: BTreeMap<String, String> = BTreeMap::new();
+    for (item, note) in detached_footnotes {
         let id = footnote_id(&note);
         if !out.orphan_footnotes.iter().any(|f| footnote_id(f) == id) {
             out.orphan_footnotes.push(note);
         }
+        left_their_text.entry(id).or_insert(item);
+    }
+    let marks: BTreeMap<u64, BTreeSet<String>> = items
+        .values()
+        .flat_map(|it| &it.prose)
+        .map(|(c, text)| (*c, cited(text)))
+        .collect();
+    let is_cited_on = |place: notes::Place, note: &FootnoteFile| match place {
+        notes::Place::Text(c) => marks.get(&c).is_some_and(|m| m.contains(&note.label)),
+        notes::Place::Detached => false,
+    };
+    notes::one_place(
+        &mut items,
+        &mut out.orphan_footnotes,
+        |id, mut rows: Vec<(notes::Place, FootnoteFile)>| {
+            // Each text that cites it has its row: two texts do when nothing says that
+            // they are one, as in two files with no uid in common.
+            let cited_on: Vec<notes::Place> = rows
+                .iter()
+                .filter(|(place, note)| is_cited_on(*place, note))
+                .map(|(place, _)| *place)
+                .collect();
+            if let Some((home, note)) = notes::moved_home(&rows, footnotes_moved_to.get(id)) {
+                let places = if cited_on.is_empty() {
+                    vec![home]
+                } else {
+                    cited_on
+                };
+                return places.into_iter().map(|at| (at, note.clone())).collect();
+            }
+            let body = rows[0].1.body.clone();
+            if cited_on.is_empty() {
+                let mut first = true;
+                rows.retain(|(_, twin)| std::mem::take(&mut first) || twin.body != body);
+            } else {
+                rows.retain(|(place, twin)| cited_on.contains(place) || twin.body != body);
+            }
+            rows
+        },
+    );
+
+    // ── No mark without its footnote ────────────────────────────────────────
+    // A text that was kept may cite a footnote whose row went, or was detached from
+    // another text: the row comes to the text that cites it.
+    let mut have: BTreeSet<String> = items
+        .values()
+        .flat_map(|it| it.footnotes.values().flatten())
+        .chain(
+            out.orphan_footnotes
+                .iter()
+                .filter(|f| !left_their_text.contains_key(&footnote_id(f))),
+        )
+        .map(|f| f.label.clone())
+        .collect();
+    let mut rows_by_label: BTreeMap<&str, (&FootnoteFile, Side)> = BTreeMap::new();
+    for (b, side) in [(&m, Side::Mine), (&o, Side::Other)] {
+        for (_, note) in notes::rows::<FootnoteFile>(b) {
+            rows_by_label.entry(&note.label).or_insert((note, side));
+        }
+    }
+    for it in items.values_mut() {
+        for (c, text) in &it.prose {
+            for label in cited(text) {
+                if have.contains(&label) {
+                    continue;
+                }
+                let at = out.orphan_footnotes.iter().position(|f| f.label == label);
+                let note = match (at, rows_by_label.get(&*label)) {
+                    (Some(at), _) => out.orphan_footnotes.remove(at),
+                    (None, Some((note, side))) => {
+                        let title = item_named(&it.item.title, it.item.uid);
+                        cx.changed(
+                            &At {
+                                key: &notes_key(*c, item_uid(it.item.file_id)),
+                                kind: RowKind::Note,
+                                title: &title,
+                            },
+                            *side,
+                        );
+                        (*note).clone()
+                    }
+                    (None, None) => continue,
+                };
+                it.footnotes.entry(*c).or_default().push(note);
+                have.insert(label);
+            }
+        }
+    }
+    for note in &out.orphan_footnotes {
+        if let Some(item) = left_their_text.get(&footnote_id(note)) {
+            cx.notice(Notice::FootnoteDetached { item: item.clone() });
+        }
+    }
+
+    // ── The labels footnotes have again ─────────────────────────────────────
+    let in_use: BTreeSet<String> = items
+        .values()
+        .flat_map(|it| it.footnotes.values().flatten())
+        .chain(&out.orphan_footnotes)
+        .map(|f| f.label.clone())
+        .collect();
+    let given = labels.given_back(&in_use);
+    let again = |text: &str| relabelled(text, &|label| given.get(label).cloned());
+    for it in items.values_mut() {
+        for text in it.prose.values_mut() {
+            *text = again(text);
+        }
+        for (c, list) in &mut it.footnotes {
+            for note in list {
+                let had = labels.had(&note.label);
+                let label = given.get(&note.label).map_or(&*note.label, String::as_str);
+                if label != had || labels.renamed.contains(&footnote_id(note)) {
+                    let title = item_named(&it.item.title, it.item.uid);
+                    cx.changed(
+                        &At {
+                            key: &notes_key(*c, item_uid(it.item.file_id)),
+                            kind: RowKind::Note,
+                            title: &title,
+                        },
+                        Side::Other,
+                    );
+                    cx.notice(Notice::FootnoteRelabelled { item: title });
+                }
+                note.label = label.to_string();
+            }
+        }
+    }
+    for note in &mut out.orphan_footnotes {
+        if let Some(label) = given.get(&note.label) {
+            note.label.clone_from(label);
+        }
+        // Its text was not kept, but the version left out that cites it is shown.
+        let id = footnote_id(note);
+        if labels.renamed.contains(&id)
+            && let Some(item) = left_their_text.get(&id)
+        {
+            cx.notice(Notice::FootnoteRelabelled { item: item.clone() });
+        }
+    }
+    for versions in texts.values_mut() {
+        versions.merged = again(&versions.merged);
+        for text in [&mut versions.base, &mut versions.mine, &mut versions.other]
+            .into_iter()
+            .flatten()
+        {
+            *text = again(text);
+        }
+    }
+    for version in &mut left_out {
+        version.text = again(&version.text);
     }
 
     // ── The trash ───────────────────────────────────────────────────────────
@@ -3311,6 +4038,7 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             .and_then(|id| names.get(&(Kind::Item, id)).cloned())
             .unwrap_or_default()
     };
+    let items_kept: BTreeSet<u64> = notes::items_of(&out).map(|it| it.item.file_id).collect();
     out.paces = merge_rows(
         &mut cx,
         &Rows::<PaceFile> {
@@ -3343,9 +4071,10 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
     for pace in &mut out.paces {
         let id = pace_id(pace);
         let of = |bundle: &WorkBundle| bundle.paces.iter().find(|p| pace_id(p) == id).cloned();
-        let (Some(mine), Some(other)) = (of(&m), of(&o)) else {
+        let (Some(mut mine), Some(mut other)) = (of(&m), of(&o)) else {
             continue;
         };
+        let (here, there) = (mine.milestones.clone(), other.milestones.clone());
         let was: Vec<PaceFile> = bases.iter().filter_map(|b| of(b)).collect();
         let key = format!("pace/{id}");
         let title = pace_title(pace);
@@ -3354,13 +4083,95 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             kind: RowKind::Pace,
             title: &title,
         };
+        // Milestones that lost their item in one of the two when it was deleted there.
+        let mut lost_item: BTreeSet<String> = BTreeSet::new();
+        // Over a common state, what one of the two changed is told by that state.
+        if bases.is_empty() {
+            let before: Vec<PaceFile> = before_bundles.iter().filter_map(of).collect();
+            let on_day = |ms: &MilestoneFile| (ms.label.clone(), ms.target_date.clone());
+            for (without, with, items) in [
+                (&mut mine.milestones, &there, &fm),
+                (&mut other.milestones, &here, &fo),
+            ] {
+                for ms in without {
+                    if ms.kind != common::entities::MilestoneKind::Item || ms.target_item.is_some()
+                    {
+                        continue;
+                    }
+                    let mut twins = with.iter().filter(|with| on_day(with) == on_day(ms));
+                    if let (Some(twin), None) = (twins.next(), twins.next())
+                        && twin.target_item.is_some_and(|id| !items.contains_key(&id))
+                    {
+                        ms.target_item = twin.target_item;
+                        lost_item.insert(milestone_id(ms, &ids));
+                    }
+                }
+            }
+            let days_off: Vec<&[HolidayFile]> = before.iter().map(|p| &*p.holidays).collect();
+            let waypoints: Vec<&[MilestoneFile]> = before.iter().map(|p| &*p.milestones).collect();
+            let (days, others) = (&mut mine.holidays, &mut other.holidays);
+            // Renamed, then put on another day.
+            let mut changed = follow_change(
+                days,
+                others,
+                &days_off,
+                &holiday_id,
+                &|h| h.start_date.clone(),
+                &|h, now| h.label.clone_from(&now.label),
+            );
+            changed.extend(follow_change(
+                days,
+                others,
+                &days_off,
+                &holiday_id,
+                &|h| h.label.clone(),
+                &|h, now| {
+                    h.start_date.clone_from(&now.start_date);
+                    h.end_date.clone_from(&now.end_date);
+                },
+            ));
+            let (marks, others) = (&mut mine.milestones, &mut other.milestones);
+            let id = |ms: &MilestoneFile| milestone_id(ms, &ids);
+            // Renamed, then put on another day, then set on another item.
+            changed.extend(follow_change(
+                marks,
+                others,
+                &waypoints,
+                &id,
+                &|ms| format!("{}|{:?}", ms.target_date, ms.target_item),
+                &|ms, now| ms.label.clone_from(&now.label),
+            ));
+            changed.extend(follow_change(
+                marks,
+                others,
+                &waypoints,
+                &id,
+                &|ms| format!("{}|{:?}", ms.label, ms.target_item),
+                &|ms, now| ms.target_date.clone_from(&now.target_date),
+            ));
+            changed.extend(follow_change(
+                marks,
+                others,
+                &waypoints,
+                &id,
+                &|ms| format!("{}|{}", ms.label, ms.target_date),
+                &|ms, now| {
+                    ms.target_item = now.target_item;
+                    ms.kind = now.kind.clone();
+                    ms.target_word_count = now.target_word_count;
+                },
+            ));
+            for side in changed {
+                cx.changed(&at, side);
+            }
+        }
         pace.holidays = merge_rows(
             &mut cx,
             &Rows::<HolidayFile> {
                 kind: RowKind::Pace,
                 prefix: &format!("{key}/holiday"),
-                id: &|h| format!("{}|{}", h.label, h.start_date),
-                title: &|h| h.label.clone(),
+                id: &holiday_id,
+                title: &|h| dated(&h.label, &h.start_date),
                 spec: sp(&show, &usual),
                 on: Some(at),
                 also_changed: &nothing_else,
@@ -3377,17 +4188,8 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             &Rows::<MilestoneFile> {
                 kind: RowKind::Pace,
                 prefix: &format!("{key}/milestone"),
-                id: &|ms| {
-                    format!(
-                        "{}|{}|{}",
-                        ms.label,
-                        ms.target_date,
-                        ms.target_item
-                            .map(|id| ids.key(Kind::Item, id))
-                            .unwrap_or_default()
-                    )
-                },
-                title: &|ms| ms.label.clone(),
+                id: &|ms| milestone_id(ms, &ids),
+                title: &|ms| dated(&ms.label, &ms.target_date),
                 spec: sp(&show, &|field| {
                     if field == "target_item" {
                         Rule::Skip
@@ -3405,6 +4207,14 @@ pub fn merge(inputs: &Inputs<'_>) -> Merged {
             &mine.milestones,
             &other.milestones,
         );
+        // Deleted here too in the end: one of the two had already said that it lost it.
+        for ms in &mut pace.milestones {
+            if lost_item.contains(&milestone_id(ms, &ids))
+                && !ms.target_item.is_some_and(|id| items_kept.contains(&id))
+            {
+                ms.target_item = None;
+            }
+        }
     }
 
     // ── The files carried for others ────────────────────────────────────────
@@ -3786,6 +4596,10 @@ mod tests;
 #[cfg(test)]
 #[path = "merge_review_tests.rs"]
 mod review_tests;
+
+#[cfg(test)]
+#[path = "merge_notes_tests.rs"]
+mod notes_tests;
 
 #[cfg(test)]
 #[path = "merge_history_tests.rs"]

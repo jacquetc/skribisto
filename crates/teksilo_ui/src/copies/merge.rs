@@ -182,12 +182,14 @@ impl RowClass {
     }
 }
 
-/// `text` from a plan, each binder with no name in it
-/// (`frontend::copy_management::merging::UNNAMED_BINDER_MARK`, its place between two
-/// marks) said in the writer's language: "Binder 2"; two marks with nothing
-/// between, what no file holds, said as untitled.
+/// `text` from a plan, with what it says by a mark
+/// (`frontend::copy_management::merging::UNNAMED_BINDER_MARK`, two of them around it) said
+/// in the writer's language: a binder with no name by its place, "Binder 2"; an untitled
+/// scene or chapter by the name the binder shows it under; what only the copy has, by
+/// those words after its name; and what no file holds, two marks with nothing between, as
+/// untitled.
 pub(crate) fn spoken(text: &str) -> String {
-    use frontend::copy_management::merging::UNNAMED_BINDER_MARK as MARK;
+    use frontend::copy_management::merging::{IN_COPY, UNNAMED_BINDER_MARK as MARK, marked_name};
     if !text.contains(MARK) {
         return text.to_string();
     }
@@ -198,13 +200,21 @@ pub(crate) fn spoken(text: &str) -> String {
             (1, Ok(place)) => {
                 out.push_str(&tr!(copies_merge_unnamed_binder(place = place as i64)).resolve_now())
             }
+            (1, Err(_)) if part == IN_COPY => {
+                out.push_str(&tr!(copies_merge_in_copy()).resolve_now())
+            }
             // Two marks with nothing between: what no file holds, untitled.
             (1, Err(_)) if part.is_empty() => out.push_str(&tr!(untitled()).resolve_now()),
-            (1, Err(_)) => {
-                out.push(MARK);
-                out.push_str(part);
-                out.push(MARK);
-            }
+            (1, Err(_)) => match marked_name(part) {
+                Some((name, lang)) => {
+                    out.push_str(&crate::models::say_generated_name(name, lang));
+                }
+                None => {
+                    out.push(MARK);
+                    out.push_str(part);
+                    out.push(MARK);
+                }
+            },
             _ => out.push_str(part),
         }
     }
@@ -222,6 +232,16 @@ pub(crate) struct Row {
 }
 
 impl Row {
+    /// The item whose text this row is.
+    pub(crate) fn item_uid(&self) -> Option<uuid::Uuid> {
+        self.key
+            .strip_prefix("text/")?
+            .split('/')
+            .next()?
+            .parse()
+            .ok()
+    }
+
     /// A text can be read side by side.
     pub(crate) fn is_text(&self) -> bool {
         self.kind == Some(RowKind::Text)
@@ -580,6 +600,9 @@ pub(crate) struct Conflict {
     /// written until they do.
     pub(crate) default: Option<Answer>,
     pub(crate) allowed: Vec<Answer>,
+    /// Whether the plan measured both files against a whole state they had in common.
+    /// Without one, that a row one side removed was changed on the other is not known.
+    pub(crate) measured: bool,
 }
 
 impl Conflict {
@@ -599,10 +622,11 @@ impl Conflict {
             // The default keeps it, so it names the side that still has it: a
             // title cannot tell, an item may have none.
             ConflictKind::RemovedVsChanged => {
-                if self.default == Some(Answer::Other) {
-                    tr!(copies_merge_conflict_removed_mine())
-                } else {
-                    tr!(copies_merge_conflict_removed_other())
+                match (self.default == Some(Answer::Other), self.measured) {
+                    (true, true) => tr!(copies_merge_conflict_removed_mine()),
+                    (false, true) => tr!(copies_merge_conflict_removed_other()),
+                    (true, false) => tr!(copies_merge_conflict_gone_mine()),
+                    (false, false) => tr!(copies_merge_conflict_gone_other()),
                 }
             }
             // Neither side gives a reading here. The default leaves the item
@@ -622,13 +646,18 @@ impl Conflict {
 
     /// The two versions and the common one, as lines to show under the
     /// sentence: for the kinds whose readings are values. The others carry a
-    /// title or a path there, which the sentence and the row already say.
+    /// title or a path there, which the sentence and the row already say. Not so a
+    /// thing removed inside its row (a comment of a text, a day off of a plan): the
+    /// row names the text, and only the reading says which comment.
     pub(crate) fn value_lines(&self) -> Vec<LocalizedString> {
         // A move's readings are the places, and those of files that cannot stand
         // side by side their paths, which are written out as they are.
         let what = match self.kind {
             ConflictKind::Moved | ConflictKind::Clash => String::new(),
             ConflictKind::Scalar => self.what.clone(),
+            ConflictKind::RemovedVsChanged if self.key != format!("{}/removed", self.row_key) => {
+                String::new()
+            }
             _ => return Vec::new(),
         };
         let (mine, other, base) = (self.mine.clone(), self.other.clone(), self.base.clone());
@@ -646,7 +675,7 @@ impl Conflict {
                 })
             },
         ];
-        if !self.base.is_empty() {
+        if !self.base.is_empty() && self.kind != ConflictKind::RemovedVsChanged {
             lines.push(teksilo::i18n::localized(move || {
                 tr!(copies_merge_value_base(value = said(&what, &base))).resolve_now()
             }));
@@ -932,6 +961,7 @@ impl Review {
                     .split(',')
                     .filter_map(|name| Answer::named(name.trim()))
                     .collect(),
+                measured: plan.base_kind == CopyMergeBase::Snapshot,
             })
             .collect();
         let rows = (0..plan.row_keys.len())
@@ -1095,16 +1125,15 @@ impl Review {
             .count()
     }
 
-    /// The titles of the texts answered Both: the copy's paragraphs are put
+    /// The rows of the texts answered Both: the copy's paragraphs are put
     /// after the project's there, unmarked, so the writer rereads them.
-    pub(crate) fn texts_kept_both(&self) -> Vec<String> {
+    pub(crate) fn texts_kept_both(&self) -> Vec<&Row> {
         self.conflicts
             .iter()
             .filter(|c| {
                 c.kind == ConflictKind::Text && self.answers.get(&c.key) == Some(&Answer::Both)
             })
             .filter_map(|c| self.row(&c.row_key))
-            .map(|row| row.title.clone())
             .collect()
     }
 }

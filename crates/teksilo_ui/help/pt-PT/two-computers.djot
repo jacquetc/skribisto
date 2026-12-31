@@ -111,7 +111,8 @@ quando o relógio de um dos dispositivos está errado.
   copiando o ficheiro à mão com uma versão do Skribisto que não mantinha esse registo. Nada é
   substituído. *Abrir a cópia* aparece primeiro: abre a cópia como um projeto separado e mantém os
   dois como estão. *Juntar…* também é oferecido, mas sem nada com que medir os dois, cada diferença
-  pode ser uma pergunta, e podem ser muitas.
+  pode ser uma pergunta, e podem ser muitas. O que só um dos dois tem é guardado: algo que eliminou
+  pode, portanto, voltar.
 - *Outro projeto*: o ficheiro que selecionou não é uma cópia deste projeto.
 
 Antes de qualquer comparação, guarde o seu projeto: a comparação é feita entre os dois ficheiros. Um
@@ -137,8 +138,15 @@ que faria. Nada é escrito enquanto não escolher *Juntar*.
   cada um alterou parágrafos diferentes.
 - O que só a cópia alterou é aproveitado, e o que só o seu projeto alterou fica.
 
+Quando fez a mesma alteração nos dois, o Skribisto pode já não ter o último estado que os dois
+tinham em comum; di-lo no topo. Nesse caso, pergunta antes de retirar algo que um dos dois já não
+tem, como uma cena, um comentário, uma nota de rodapé ou um feriado, se um estado anterior que
+guardou mostrar que ambos o tinham. O que o outro ainda tem no lixo, sem alterações, sai sem
+pergunta. Se nada mostrar que ambos o tinham, é mantido, e as etiquetas e as ligações de ambos são
+reunidas: algo que eliminou pode voltar.
+
 Cada pergunta sobre um texto precisa da sua resposta. As outras já têm uma: o que o seu projeto
-contém ou, quando um dos dois removeu algo que o outro alterou, mantê-lo. Altere-a se quiser.
+contém ou, quando só um dos dois removeu algo, mantê-lo. Altere-a se quiser.
 
 Por baixo de cada pergunta são mostrados os dois valores por extenso: o que o seu projeto tem e o
 que a cópia tem.
